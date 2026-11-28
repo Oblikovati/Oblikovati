@@ -484,6 +484,13 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_boundary_patch(feature, input)
     }
+    fn evaluate_freeform(
+        &mut self,
+        feature: FeatureId,
+        input: oblikovati_model::feature::freeform::ResolvedFreeform,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_freeform(feature, input)
+    }
     fn evaluate_shell(
         &mut self,
         feature: FeatureId,

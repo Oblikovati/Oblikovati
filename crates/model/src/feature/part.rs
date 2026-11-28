@@ -22,6 +22,7 @@ mod delete_face_evaluation;
 mod extend_surface_evaluation;
 mod finish_evaluation;
 mod fit_mesh_face_evaluation;
+mod freeform_evaluation;
 
 mod direct_edit_evaluation;
 mod hole_evaluation;
@@ -93,6 +94,7 @@ pub enum PartFeatureDefinition {
     RuledSurface(Box<super::ruled_surface::RuledSurfaceDefinition>),
     FitMeshFace(Box<super::fit_mesh_face::FitMeshFaceDefinition>),
     BendPart(Box<super::bend_part::BendPartDefinition>),
+    Freeform(Box<super::freeform::FreeformDefinition>),
     MoveBody(Box<super::move_body::MoveBodyDefinition>),
     Shell(Box<super::shell::ShellDefinition>),
     Mirror(Box<super::mirror::MirrorDefinition>),
@@ -167,6 +169,7 @@ impl PartFeatureDefinition {
             Self::RuledSurface(_) => "ruled-surface",
             Self::FitMeshFace(_) => "fit-mesh-face",
             Self::BendPart(_) => "bend-part",
+            Self::Freeform(_) => "freeform",
             Self::MoveBody(_) => "move-body",
             Self::Shell(_) => "shell",
             Self::Mirror(_) => "mirror",
@@ -218,6 +221,7 @@ impl PartFeatureDefinition {
                 | Self::RuledSurface(_)
                 | Self::FitMeshFace(_)
                 | Self::BendPart(_)
+                | Self::Freeform(_)
                 | Self::Shell(_)
                 | Self::MoveBody(_)
                 | Self::Mirror(_)

@@ -144,3 +144,7 @@ path = "tests/circular_pattern_replay.rs"
 [[test]]
 name = "sketch_driven_pattern_replay"
 path = "tests/sketch_driven_pattern_replay.rs"
+
+[[test]]
+name = "freeform_box_replay"
+path = "tests/freeform_box_replay.rs"

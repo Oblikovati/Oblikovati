@@ -456,6 +456,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::BendPart(definition) => {
                 self.evaluate_bend_part(snapshot, backend, id, definition)
             }
+            PartFeatureDefinition::Freeform(definition) => {
+                self.evaluate_freeform(backend, id, definition)
+            }
             PartFeatureDefinition::Mirror(def) => self.evaluate_mirror(snapshot, backend, id, def),
             PartFeatureDefinition::CircularPattern(def) => {
                 self.evaluate_circular_pattern(snapshot, backend, id, def)

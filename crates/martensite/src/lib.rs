@@ -132,6 +132,7 @@ mod decal;
 mod derive;
 mod emboss;
 mod fit_mesh_face;
+mod freeform;
 pub mod import;
 mod revolve;
 mod rib;

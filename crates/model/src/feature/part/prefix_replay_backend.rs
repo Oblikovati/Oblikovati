@@ -267,6 +267,16 @@ where
         evaluate_boundary_patch: crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>,
     );
 
+    fn evaluate_freeform(
+        &mut self,
+        feature: FeatureId,
+        input: crate::feature::freeform::ResolvedFreeform,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        self.0
+            .evaluate_freeform(feature, input)
+            .map(PrefixBody::Created)
+    }
+
     fn evaluate_surface_trim(
         &mut self,
         feature: FeatureId,

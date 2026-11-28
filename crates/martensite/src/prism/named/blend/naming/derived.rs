@@ -333,6 +333,27 @@ impl BlendNamedTopology {
         )
     }
 
+    pub(crate) fn from_freeform_solid(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let body = SemanticReferenceName::new(document, feature.0, 4, "freeform", "body", &[1])?
+            .encode()?;
+        Self::from_derived_with_bodies(
+            history,
+            document,
+            feature,
+            body.clone(),
+            body,
+            Vec::new(),
+            shape,
+            resolution,
+        )
+    }
+
     pub(crate) fn from_mirror_shell(
         history: &DocumentEditHistory,
         document: DocumentGuid,

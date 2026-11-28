@@ -8,6 +8,8 @@ mod boundary_patch_create;
 mod copy_object_create;
 #[path = "fit_mesh_face_create.rs"]
 mod fit_mesh_face_create;
+#[path = "freeform_create.rs"]
+mod freeform_create;
 use super::*;
 use crate::feature::{FeatureId, hole::HoleDefinition, part::PartFeatureDefinition};
 

@@ -45,6 +45,7 @@ pub enum WorkPlaneDefinitionRecipe {
     BoundaryPatch(crate::feature::boundary_patch::BoundaryPatchRecipe),
     FitMeshFace(crate::feature::fit_mesh_face::FitMeshFaceRecipe),
     BendPart(crate::feature::bend_part::BendPartRecipe),
+    Freeform(crate::feature::freeform::FreeformRecipe),
     MoveBody(crate::feature::move_body::MoveBodyRecipe),
     Shell(crate::feature::shell::ShellRecipe),
     Mirror(crate::feature::mirror::MirrorRecipe),
@@ -121,6 +122,7 @@ impl WorkPlaneDefinition {
             Self::BoundaryPatch(definition) => Source::BoundaryPatch(definition.recipe()),
             Self::FitMeshFace(definition) => Source::FitMeshFace(definition.recipe()),
             Self::BendPart(definition) => Source::BendPart(definition.recipe()),
+            Self::Freeform(definition) => Source::Freeform(definition.recipe()),
             Self::MoveBody(definition) => Source::MoveBody(definition.recipe()),
             Self::Shell(definition) => Source::Shell(definition.recipe()),
             Self::Mirror(mirror) => Source::Mirror(mirror.recipe().clone()),
@@ -264,6 +266,7 @@ fn restore_definition(
         FitMeshFace(recipe) => crate::feature::fit_mesh_face::restore_definition(recipe),
         CopyObject(recipe) => crate::feature::copy_object::restore_definition(recipe),
         BendPart(recipe) => crate::feature::bend_part::restore_definition(recipe),
+        Freeform(recipe) => crate::feature::freeform::restore_definition(recipe),
         BoundaryPatch(recipe) => {
             crate::feature::boundary_patch::BoundaryPatchDefinition::from_recipe(recipe)
                 .map(|definition| WorkPlaneDefinition::BoundaryPatch(Box::new(definition)))

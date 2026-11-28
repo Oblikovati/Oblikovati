@@ -26,6 +26,7 @@ pub mod fillet_options;
 pub mod finish;
 pub mod fit_mesh_face;
 mod footprint;
+pub mod freeform;
 pub mod hole;
 pub mod imported_model;
 pub mod mark;
