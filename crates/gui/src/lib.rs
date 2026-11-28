@@ -372,6 +372,8 @@ pub use import_dialog::{
     GuiImportAction, GuiImportEditSeed, GuiImportPreview, GuiImportPreviewState, GuiImportRequest,
     GuiImportSourceSummary,
 };
+mod ipart_dialog;
+pub use ipart_dialog::{GuiIpartAction, GuiIpartParameterCandidate};
 mod unwrap_dialog;
 pub use unwrap_dialog::{
     GuiUnwrapAction, GuiUnwrapEdgeMode, GuiUnwrapEditSeed, GuiUnwrapFacePick, GuiUnwrapPreview,

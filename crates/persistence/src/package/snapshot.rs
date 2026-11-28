@@ -232,6 +232,8 @@ fn capture_nonparameter_sections(
     candidate
         .with_model_states(snapshot.model_states.as_ref())
         .map_err(SnapshotPackageError::Codec)?
+        .with_ipart_factory(snapshot.ipart_factory.as_ref())
+        .map_err(SnapshotPackageError::Codec)?
         .with_drawing(snapshot.drawing.as_ref())
         .map_err(SnapshotPackageError::Codec)?
         .with_work_geometry(&snapshot.work_geometry, feature_high_water)

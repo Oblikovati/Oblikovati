@@ -47,6 +47,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::CopyObject(action) => action.enabled(state),
         GuiShellAction::BendPart(action) => action.enabled(state),
         GuiShellAction::RepairBodies(action) => action.enabled(state),
+        GuiShellAction::Ipart(action) => action.enabled(state),
         GuiShellAction::FilletV2(action) => action.enabled(state),
         GuiShellAction::ChamferV2(action) => action.enabled(state),
         GuiShellAction::ShellV2(action) => action.enabled(state),

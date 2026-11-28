@@ -14,6 +14,8 @@ mod solid_coil;
 mod solid_combine;
 #[path = "../copy_object/steps.rs"]
 mod solid_copy_object;
+#[path = "../create_ipart/steps.rs"]
+mod solid_create_ipart;
 #[path = "../decal/steps.rs"]
 mod solid_decal;
 #[path = "../delete_face/steps.rs"]

@@ -164,15 +164,12 @@ fn manage_author(
     );
     let (position, size) = owners.icons.appearance.cell(1);
     owners.icons.cursor(ui, origin, position);
-    muted::muted_command(
-        ui,
-        "Create iPart",
-        NOT_PORTED,
-        owners.icons,
-        Some(Glyph::NewPart),
-        false,
-        size,
-    );
+    let action = GuiShellAction::Ipart(crate::GuiIpartAction::Open);
+    crate::chrome::command_control(ui, "Create iPart", action, state, actions, || {
+        owners
+            .icons
+            .button(ui, "Create iPart", Glyph::NewPart, size)
+    });
 }
 
 fn unavailable_tooltip(ui: &Ui) {

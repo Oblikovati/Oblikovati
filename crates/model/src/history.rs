@@ -114,6 +114,7 @@ pub struct DocumentSnapshot {
     /// Drawing content belongs to the document history, not to a GUI window.
     pub drawing: Option<crate::drawing::DrawingDocument>,
     pub model_states: Option<crate::model_state::ModelStateMembers>,
+    pub ipart_factory: Option<crate::ipart_factory::IpartFactory>,
     pub body_names: std::collections::BTreeMap<String, String>,
     /// Named design views, in the order they were made.
     pub design_views: Vec<String>,
@@ -469,7 +470,6 @@ impl DocumentEditHistory {
         Ok(())
     }
 }
-
 mod metadata_recipe;
 mod model_state_ids;
 mod model_state_parameter_validation;

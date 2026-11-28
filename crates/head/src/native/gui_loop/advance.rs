@@ -69,14 +69,20 @@ impl NativeHeadWindow {
         self.publish_status_telemetry(event, extent, commands);
         let backing_scale = desktop_gui_scale(self.view.backing_scale(), commands.ui_scale);
         self.ensure_native_gui()?;
+        let elapsed = self.gui_epoch.elapsed();
         let now = match event {
-            Some(_) => *self
-                .input_batch_now
-                .get_or_insert_with(|| self.gui_epoch.elapsed()),
-            None => {
-                self.input_batch_now = None;
-                self.gui_epoch.elapsed()
+            Some(_) => {
+                let batch = match self.input_batch_now {
+                    Some(previous) => previous + Duration::from_millis(1),
+                    None => elapsed,
+                };
+                self.input_batch_now = Some(batch);
+                batch
             }
+            None => self
+                .input_batch_now
+                .take()
+                .map_or(elapsed, |previous| elapsed.max(previous)),
         };
         let notice = self.native_gui_notice()?;
         let gui = self.gui.as_mut().expect("initialized GUI");

@@ -53,6 +53,8 @@ pub enum GuiBrowserChoice {
     },
     /// Activate a document-owned model state.
     ActivateModelState(u64),
+    /// Activate a member row from the document's iPart Table.
+    ActivateIpartMember(u64),
     /// Change whether a feature edit affects one member or all members.
     ToggleModelStateEditScope,
     /// No row stays chosen, as after a click on empty space.

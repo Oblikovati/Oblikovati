@@ -11,18 +11,26 @@ impl DocumentSnapshot {
     {
         self.work_geometry
             .with_effective_suppression(|id, authored| {
-                self.model_states
+                let state = self
+                    .model_states
                     .as_ref()
-                    .map_or(authored, |states| states.suppressed(id.0, authored))
+                    .map_or(authored, |states| states.suppressed(id.0, authored));
+                self.ipart_factory
+                    .as_ref()
+                    .map_or(state, |factory| factory.suppressed(id.0, state))
             })
     }
     /// Read effective suppression in the active member. Example: `snapshot.feature_suppressed(id)?`.
     pub fn feature_suppressed(&self, id: FeatureId) -> Result<bool, FeatureSequenceError> {
         let authored = self.work_geometry.get(id)?.suppressed();
-        Ok(self
+        let state = self
             .model_states
             .as_ref()
-            .map_or(authored, |states| states.suppressed(id.0, authored)))
+            .map_or(authored, |states| states.suppressed(id.0, authored));
+        Ok(self
+            .ipart_factory
+            .as_ref()
+            .map_or(state, |factory| factory.suppressed(id.0, state)))
     }
     /// Edit suppression in the current member scope. Example: `snapshot.set_feature_suppressed(id, true)?`.
     pub fn set_feature_suppressed(

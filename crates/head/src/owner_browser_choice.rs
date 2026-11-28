@@ -17,12 +17,12 @@ impl<
         choice: &oblikovati_gui::GuiBrowserChoice,
     ) -> Result<bool, String> {
         use oblikovati_gui::GuiBrowserChoice::{
-            ActivateModelState, ActivatePartView, Body, BodyVisible, CopyModelState, CopyPartView,
-            CreateModelState, DatumVisible, LockPartView, Nothing, Occurrence,
-            PartViewAnnotationScale, PartViewAutosave, PartViewBodyVisibility, PublishPartView,
-            RenameModelState, RenamePartView, RestorePartViewCamera, Root, SavePartViewCamera,
-            SetOccurrenceSuppressed, ShowFeatureDimensions, SketchDimensionsShown,
-            ToggleModelStateEditScope,
+            ActivateIpartMember, ActivateModelState, ActivatePartView, Body, BodyVisible,
+            CopyModelState, CopyPartView, CreateModelState, DatumVisible, LockPartView, Nothing,
+            Occurrence, PartViewAnnotationScale, PartViewAutosave, PartViewBodyVisibility,
+            PublishPartView, RenameModelState, RenamePartView, RestorePartViewCamera, Root,
+            SavePartViewCamera, SetOccurrenceSuppressed, ShowFeatureDimensions,
+            SketchDimensionsShown, ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
         if let Body { key, feature, .. } = choice
@@ -181,6 +181,9 @@ impl<
                 .map_err(|cause| cause.to_string())?;
             return Ok(true);
         }
+        if let ActivateIpartMember(id) = choice {
+            return self.activate_ipart_member(document, *id);
+        }
         if let ShowFeatureDimensions(feature) = choice {
             self.shown_feature_dimensions = feature.map(|feature| (document, feature));
             return Ok(true);
@@ -237,6 +240,7 @@ impl<
             | RenameModelState { .. }
             | RenamePartView { .. }
             | ActivateModelState(_)
+            | ActivateIpartMember(_)
             | ToggleModelStateEditScope
             | ShowFeatureDimensions(_)
             | SketchDimensionsShown { .. }

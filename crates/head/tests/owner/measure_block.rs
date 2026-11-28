@@ -14,6 +14,7 @@ fn fixture() -> (DocumentSnapshot, crate::HeadSketchEdit, SketchEntityId) {
         resources: Default::default(),
         assets: Default::default(),
         model_states: None,
+        ipart_factory: None,
         assembly: None,
         drawing: None,
         body_names: Default::default(),

@@ -37,6 +37,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) bend_part: crate::bend_part_dialog::BendPartDialog,
     pub(super) freeform_box: crate::freeform_box_dialog::FreeformBoxDialog,
     pub(super) repair_bodies: crate::repair_bodies_dialog::RepairBodiesDialog,
+    pub(super) ipart: crate::ipart_dialog::IpartDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -74,6 +75,7 @@ impl CreateFeatureDialogs {
         self.bend_part.register_dockable(registry)?;
         self.freeform_box.register_dockable(registry)?;
         self.repair_bodies.register_dockable(registry)?;
+        self.ipart.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -109,6 +111,7 @@ impl CreateFeatureDialogs {
         self.copy_object.synchronize(state, actions);
         self.bend_part.synchronize(state, actions);
         self.repair_bodies.synchronize(state, actions);
+        self.ipart.synchronize(state);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.grounded_point.synchronize(state);
@@ -228,6 +231,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::BendPart(crate::GuiBendPartAction::OpenEdit(feature)) => {
                 self.bend_part.open(state, Some(feature), actions);
             }
+            GuiShellAction::Ipart(crate::GuiIpartAction::Open) => {
+                self.ipart.open(state);
+            }
             GuiShellAction::Revolve(crate::GuiRevolveAction::Open) => {
                 self.revolve.open(state, None)
             }
@@ -339,6 +345,7 @@ impl CreateFeatureDialogs {
         self.bend_part.close(actions);
         self.freeform_box.close(actions);
         self.repair_bodies.close(actions);
+        self.ipart.close();
     }
     pub(super) fn draw(
         &mut self,
@@ -394,5 +401,6 @@ impl CreateFeatureDialogs {
         self.freeform_box
             .panel(ui, commands, (area, icons), selected);
         self.repair_bodies.panel(ui, commands, area, selected);
+        self.ipart.panel(ui, commands, area, selected);
     }
 }

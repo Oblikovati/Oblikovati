@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The model-state branch menu.
 use super::*;
+#[path = "browser_ipart.rs"]
+pub(super) mod ipart;
 
 #[derive(Debug, Default)]
 pub(crate) struct ModelStateEdit {
@@ -84,6 +86,7 @@ impl ModelStateEdit {
 
 impl BrowserTree<'_> {
     pub(super) fn model_states(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        ipart::draw(self.ui, self.state, self.browser, self.expansion, actions);
         let Some(states) = &self.browser.model_states else {
             return;
         };

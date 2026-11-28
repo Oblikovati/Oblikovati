@@ -178,6 +178,7 @@ enum Draft {
     BendPart,
     FreeformBox,
     RepairBodies,
+    Ipart,
     MoveBody,
 }
 
@@ -305,6 +306,7 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Simplify(
             crate::GuiSimplifyAction::Open | crate::GuiSimplifyAction::OpenEdit(_),
         ) => Draft::Simplify,
+        GuiShellAction::Ipart(crate::GuiIpartAction::Open) => Draft::Ipart,
         _ => return None,
     })
 }
