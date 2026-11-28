@@ -332,6 +332,7 @@ pub enum GuiShellAction {
     CopyObject(crate::GuiCopyObjectAction),
     BendPart(crate::GuiBendPartAction),
     FreeformBox(crate::GuiFreeformBoxAction),
+    FreeformFace(crate::GuiFreeformFaceAction),
     Freeform(crate::GuiFreeformAction),
     ValidateOffsetPlane {
         document: u64,

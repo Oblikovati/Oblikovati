@@ -35,6 +35,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) copy_object: crate::copy_object_dialog::CopyObjectDialog,
     pub(super) bend_part: crate::bend_part_dialog::BendPartDialog,
     pub(super) freeform_box: crate::freeform_box_dialog::FreeformBoxDialog,
+    pub(super) freeform_face: crate::freeform_face_dialog::FreeformFaceDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -70,6 +71,7 @@ impl CreateFeatureDialogs {
         self.copy_object.register_dockable(registry)?;
         self.bend_part.register_dockable(registry)?;
         self.freeform_box.register_dockable(registry)?;
+        self.freeform_face.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -112,6 +114,7 @@ impl CreateFeatureDialogs {
         self.work_plane
             .status_prompt()
             .or_else(|| self.unwrap.status_prompt())
+            .or_else(|| self.freeform_face.status_prompt())
             .or_else(|| state.ucs.status_prompt())
     }
 
@@ -277,6 +280,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => {
                 self.freeform_box.open(state, actions)
             }
+            GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open) => {
+                self.freeform_face.open(state)
+            }
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }
@@ -316,6 +322,7 @@ impl CreateFeatureDialogs {
         self.copy_object.close(actions);
         self.bend_part.close(actions);
         self.freeform_box.close(actions);
+        self.freeform_face.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -368,6 +375,8 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, (area, icons), selected);
         self.bend_part.panel(ui, commands, (area, icons), selected);
         self.freeform_box
+            .panel(ui, commands, (area, icons), selected);
+        self.freeform_face
             .panel(ui, commands, (area, icons), selected);
     }
 }

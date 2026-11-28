@@ -8,6 +8,7 @@ mod appearance_sketch;
 mod appearance_tools;
 pub(super) use appearance_tools::highlight_new;
 mod appearance_view;
+mod freeform;
 mod muted;
 pub(crate) use muted::{
     FLOATING_NOTES_HEIGHT, FLOATING_NOTES_WIDTH, compact_modify_commands, compact_modify_width,
@@ -242,16 +243,7 @@ pub(crate) fn draw_panel_content(
             );
         }
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
-            let (position, size) = owners.icons.appearance.cell(0);
-            owners.icons.cursor(ui, origin, position);
-            owners.icons.command_button(
-                ui,
-                "Box",
-                GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open),
-                state,
-                size,
-                actions,
-            );
+            freeform::draw(ui, origin, state, owners.icons, actions);
         }
         RibbonPanel::PartSurface => {
             for (index, (label, action)) in [

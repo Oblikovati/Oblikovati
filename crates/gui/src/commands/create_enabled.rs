@@ -40,6 +40,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::Mirror(action) => action.enabled(state),
         GuiShellAction::FitMeshFace(action) => action.enabled(state),
         GuiShellAction::FreeformBox(action) => action.enabled(state),
+        GuiShellAction::FreeformFace(action) => action.enabled(state),
         GuiShellAction::Freeform(action) => action.enabled(state),
         GuiShellAction::RectangularPattern(action) => action.enabled(state),
         GuiShellAction::SketchDrivenPattern(action) => action.enabled(state),

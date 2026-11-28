@@ -186,6 +186,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::CopyObject(_)
         | GuiShellAction::BendPart(_)
         | GuiShellAction::FreeformBox(_)
+        | GuiShellAction::FreeformFace(_)
         | GuiShellAction::Freeform(_)
         | GuiShellAction::FilletV2(_)
         | GuiShellAction::ChamferV2(_)
