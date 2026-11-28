@@ -38,6 +38,11 @@ impl<
         if let Body { key, .. } = choice {
             let _ = self.handle_move_body_browser_body(document, key)?;
         }
+        if self.create_features.repair_bodies.dialog_active
+            && let Body { feature, .. } = choice
+        {
+            return self.try_select_repair_body_feature(document, *feature);
+        }
         if matches!(choice, Body { toggle: true, .. })
             && self.chosen_model_face(document).is_some()
             && self.current_face_appearance_picks(document).is_empty()
@@ -198,8 +203,8 @@ impl<
                 .as_ref()
                 .and_then(|views| views.active())
                 .map(|view| view.id());
-            if let Some(id) = active {
-                oblikovati_api::client::Client::new(self.document_host())
+            if let Some(id) = active
+                && oblikovati_api::client::Client::new(self.document_host())
                     .part_design_views()
                     .set_body_visibility(
                         &oblikovati_api::wire::SetPartDesignViewBodyVisibilityArgs {
@@ -208,7 +213,8 @@ impl<
                             visible: *visible,
                         },
                     )
-                    .map_err(|cause| cause.to_string())?;
+                    .is_ok()
+            {
                 return Ok(true);
             }
         }

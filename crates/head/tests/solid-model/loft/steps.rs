@@ -52,6 +52,8 @@ mod solid_move_bodies;
 mod solid_rectangular_pattern;
 #[path = "../replace_face/steps.rs"]
 mod solid_replace_face;
+#[path = "../repair-bodies/steps.rs"]
+mod solid_repair_bodies;
 #[path = "../rib/steps.rs"]
 mod solid_rib;
 #[path = "../ruled-surface/steps.rs"]

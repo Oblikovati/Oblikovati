@@ -70,6 +70,7 @@ pub(super) fn feature_kind_name(
         }
         oblikovati_model::feature::part::PartFeatureDefinition::BendPart(_) => "Bend Part",
         oblikovati_model::feature::part::PartFeatureDefinition::Freeform(_) => "Freeform",
+        oblikovati_model::feature::part::PartFeatureDefinition::RepairBodies(_) => "Repair Bodies",
         oblikovati_model::feature::part::PartFeatureDefinition::ThickenOffset(def) => {
             if def.output().is_surface() {
                 "Offset Surface"

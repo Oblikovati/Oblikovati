@@ -237,6 +237,15 @@ macro_rules! hole_work_methods {
                 "freeform {action:?}: expected a certified part owner"
             ))
         }
+        /// Dispatch a Repair Bodies / Repair Environment action; example: `work.repair_bodies_from_gui(action)?`.
+        fn repair_bodies_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiRepairBodiesAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "repair bodies {action:?}: expected a certified part owner"
+            ))
+        }
         /// Dispatch a Fillet v2 Properties panel action; example: `work.fillet_v2_from_gui(action)?`.
         fn fillet_v2_from_gui(
             &mut self,
@@ -428,6 +437,12 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiFreeformAction,
         ) -> Result<bool, String> {
             self.$owner.freeform_from_gui(action)
+        }
+        fn repair_bodies_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiRepairBodiesAction,
+        ) -> Result<bool, String> {
+            self.$owner.repair_bodies_from_gui(action)
         }
         fn fillet_v2_from_gui(
             &mut self,

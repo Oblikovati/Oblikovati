@@ -192,6 +192,22 @@ fn project_work_point_overlays(
     for marker in &mut commands.work_points {
         marker.pixel = window.model_pixel(marker.position).ok();
     }
+    if let Some(arrow) = commands
+        .repair_environment
+        .as_mut()
+        .and_then(|env| env.normal_arrow.as_mut())
+    {
+        let origin = arrow.origin_3d;
+        let tip = [
+            origin[0] + arrow.normal_3d[0] * 1.6,
+            origin[1] + arrow.normal_3d[1] * 1.6,
+            origin[2] + arrow.normal_3d[2] * 1.6,
+        ];
+        if let (Ok(o), Ok(t)) = (window.model_pixel(origin), window.model_pixel(tip)) {
+            arrow.origin_px = [o[0] as f32, o[1] as f32];
+            arrow.tip_px = [t[0] as f32, t[1] as f32];
+        }
+    }
     let Some(grounded) = commands
         .work_point
         .as_mut()

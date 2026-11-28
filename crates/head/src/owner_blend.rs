@@ -53,6 +53,8 @@ pub(super) mod owner_move_body;
 pub(super) mod owner_rectangular_pattern;
 #[path = "owner_replace_face.rs"]
 pub(super) mod owner_replace_face;
+#[path = "owner_repair_bodies.rs"]
+pub(super) mod owner_repair_bodies;
 #[path = "owner_revolve.rs"]
 pub(super) mod owner_revolve;
 #[path = "owner_rib.rs"]
@@ -129,6 +131,7 @@ pub(super) struct CreateFeatureState {
     pub(super) sketch_driven_pattern: owner_sketch_driven_pattern::SketchDrivenPatternOwnerState,
     pub(super) bend_part: owner_bend_part::BendPartOwnerState,
     pub(super) freeform: owner_freeform::FreeformOwnerState,
+    pub(super) repair_bodies: owner_repair_bodies::RepairBodiesOwnerState,
     pub(super) fillet_v2: owner_fillet_v2::FilletV2OwnerState,
     pub(super) chamfer_v2: owner_chamfer_v2::ChamferV2OwnerState,
     pub(super) shell_v2: owner_shell_v2::ShellV2OwnerState,

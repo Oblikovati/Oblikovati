@@ -181,7 +181,7 @@ impl DesktopPartScenes {
         self.ensure_current(files, document)?;
         self.present_current(files, document, AssemblyViewMode::Live)
     }
-    fn ensure_current<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn ensure_current<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         &mut self,
         files: &mut FileWorkspace<O, W, F>,
         document: u64,

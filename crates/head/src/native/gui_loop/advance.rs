@@ -69,7 +69,15 @@ impl NativeHeadWindow {
         self.publish_status_telemetry(event, extent, commands);
         let backing_scale = desktop_gui_scale(self.view.backing_scale(), commands.ui_scale);
         self.ensure_native_gui()?;
-        let now = self.gui_epoch.elapsed();
+        let now = match event {
+            Some(_) => *self
+                .input_batch_now
+                .get_or_insert_with(|| self.gui_epoch.elapsed()),
+            None => {
+                self.input_batch_now = None;
+                self.gui_epoch.elapsed()
+            }
+        };
         let notice = self.native_gui_notice()?;
         let gui = self.gui.as_mut().expect("initialized GUI");
         let previous_area = gui.document_area;

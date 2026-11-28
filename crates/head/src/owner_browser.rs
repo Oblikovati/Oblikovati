@@ -185,6 +185,8 @@ fn populate_browser<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     browser.ruled_surface_edits = super::owner_blend::owner_ruled_surface::edit_seeds(snapshot);
     browser.ucs_features = super::owner_blend::owner_ucs::browser_entries(snapshot);
     browser.extend_surface_edits = super::owner_blend::owner_extend_surface::edit_seeds(snapshot);
+    browser.repair_bodies_entries =
+        super::owner_blend::owner_repair_bodies::browser_entries(snapshot);
     browser.third_party_entries = super::owner_blend::owner_import::third_party_entries(snapshot);
     browser.extrusion_edits = snapshot
         .work_geometry
