@@ -445,7 +445,7 @@ fn resolved_body_color(
         .color;
     Ok([color.r, color.g, color.b, 1.])
 }
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 pub(crate) use face_display::THREAD_OVERLAY_COLOR;
 pub(crate) use face_display::render_part_scene;
 

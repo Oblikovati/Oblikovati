@@ -366,7 +366,7 @@ impl<
         Ok(true)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "linux"))]
     pub(crate) fn ucs_solid_vertices(&self, document: u64) -> Result<Vec<SolidVertex>, String> {
         self.solid_vertices(document)
     }
