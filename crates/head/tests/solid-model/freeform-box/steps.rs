@@ -262,12 +262,14 @@ fn then_both_checkboxes_are_checked(world: &mut ApplicationWorld) {
 #[then("the additional preview disappears")]
 fn then_additional_preview_disappears(world: &mut ApplicationWorld) {
     assert!(
-        super::super::diagnostics::window_geometry(BOX_WINDOW).is_none(),
-        "expected Box dialog closed after Cancel"
+        super::super::diagnostics::window_geometry(BOX_WINDOW).is_none()
+            && super::super::diagnostics::window_geometry("Sphere").is_none(),
+        "expected Freeform primitive dialog closed after Cancel"
     );
+    let state = world.state();
     assert!(
-        world.state().freeform_box_preview.is_none(),
-        "expected freeform_box_preview cleared after Cancel"
+        state.freeform_box_preview.is_none() && state.freeform_sphere_preview.is_none(),
+        "expected freeform preview cleared after Cancel"
     );
     assert_eq!(
         count_color_triangles(world, PURPLE),

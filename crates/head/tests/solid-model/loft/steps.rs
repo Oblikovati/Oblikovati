@@ -46,6 +46,8 @@ mod solid_finish;
 mod solid_fit_mesh_face;
 #[path = "../freeform-box/steps.rs"]
 mod solid_freeform_box;
+#[path = "../freeform-sphere/steps.rs"]
+mod solid_freeform_sphere;
 #[path = "../hole/steps.rs"]
 mod solid_hole;
 #[path = "../imate/steps.rs"]

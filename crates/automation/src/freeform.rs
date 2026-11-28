@@ -4,7 +4,7 @@ use oblikovati_api::Error;
 use oblikovati_model::{
     feature::{
         FeatureId,
-        freeform::{FreeformBoxSpec, FreeformDefinition, FreeformPrimitive},
+        freeform::{FreeformBoxSpec, FreeformDefinition, FreeformPrimitive, FreeformSphereSpec},
     },
     history::{DocumentSnapshot, RecipeReservations},
 };
@@ -47,6 +47,20 @@ pub fn prepare_freeform_box(
     finished: bool,
 ) -> Result<PreparedFreeform, Error> {
     let definition = FreeformDefinition::from_box(spec, finished).map_err(Error)?;
+    Ok(PreparedFreeform {
+        name: crate::fillet::next_name(snapshot, "Form")?,
+        definition,
+    })
+}
+
+/// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Sphere primitive.
+/// Example: `prepare_freeform_sphere(snapshot, spec, false)?`.
+pub fn prepare_freeform_sphere(
+    snapshot: &DocumentSnapshot,
+    spec: FreeformSphereSpec,
+    finished: bool,
+) -> Result<PreparedFreeform, Error> {
+    let definition = FreeformDefinition::from_sphere(spec, finished).map_err(Error)?;
     Ok(PreparedFreeform {
         name: crate::fillet::next_name(snapshot, "Form")?,
         definition,

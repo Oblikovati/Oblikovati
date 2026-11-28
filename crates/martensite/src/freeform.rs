@@ -13,17 +13,21 @@ use martensite_tkernel::message::ProgressRange;
 use martensite_tkfillet::{brep_fillet_api::BRepFilletAPIMakeFillet, chfi3d::FilletShape};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Axis3, Direction3, Point3, Transform3};
-use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox;
+use martensite_tkprim::brep_prim_api::{BRepPrimAPIMakeBox, BRepPrimAPIMakeSphere};
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
     brep_check::BRepCheckAnalyzer,
 };
-use oblikovati_model::feature::{
-    FeatureId,
-    freeform::{
-        FreeformBoxDirection, ResolvedFreeform, ResolvedFreeformBox, ResolvedFreeformPrimitive,
+use oblikovati_model::{
+    feature::{
+        FeatureId,
+        freeform::{
+            FreeformBoxDirection, ResolvedFreeform, ResolvedFreeformBox, ResolvedFreeformPrimitive,
+            ResolvedFreeformSphere,
+        },
+        part::PartFeatureFailure,
     },
-    part::PartFeatureFailure,
+    sketch::SketchPlane,
 };
 
 impl CertifiedNamedSolidEvaluator<'_> {
@@ -50,6 +54,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         for primitive in &input.primitives {
             let solid = match primitive {
                 ResolvedFreeformPrimitive::Box(spec) => build_rounded_freeform_box(spec)
+                    .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
+                ResolvedFreeformPrimitive::Sphere(spec) => build_freeform_sphere(spec)
                     .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
             };
             solids.push(solid);
@@ -90,8 +96,21 @@ fn build_rounded_freeform_box(spec: &ResolvedFreeformBox) -> Result<Shape, Strin
         .max(1.0e-4);
     let radius = (min_dim * 0.22).clamp(1.0e-4, min_dim * 0.35);
     let rounded = round_all_box_edges(&raw_box, radius)?;
-    let oriented = orient_to_plane(&rounded, spec)?;
-    validate_freeform_solid(&oriented)?;
+    let oriented = orient_shape_to_plane(&rounded, &spec.plane, spec.center_cm, "freeform box")?;
+    validate_freeform_solid(&oriented, "freeform box")?;
+    Ok(oriented)
+}
+
+fn build_freeform_sphere(spec: &ResolvedFreeformSphere) -> Result<Shape, String> {
+    let mut sphere_maker = BRepPrimAPIMakeSphere::new(spec.radius_cm)
+        .map_err(|cause| format!("freeform sphere primitive: {cause}"))?;
+    let raw_sphere = sphere_maker
+        .shape()
+        .map_err(|cause| format!("freeform sphere shape: {cause}"))?
+        .clone();
+    let oriented =
+        orient_shape_to_plane(&raw_sphere, &spec.plane, spec.center_cm, "freeform sphere")?;
+    validate_freeform_solid(&oriented, "freeform sphere")?;
     Ok(oriented)
 }
 
@@ -123,16 +142,21 @@ fn round_all_box_edges(raw_box: &Shape, radius: f64) -> Result<Shape, String> {
         .clone())
 }
 
-fn orient_to_plane(shape: &Shape, spec: &ResolvedFreeformBox) -> Result<Shape, String> {
-    let recipe = spec.plane.recipe();
+fn orient_shape_to_plane(
+    shape: &Shape,
+    plane: &SketchPlane,
+    center_cm: [f64; 2],
+    label: &str,
+) -> Result<Shape, String> {
+    let recipe = plane.recipe();
     let origin = recipe.origin;
     let x = recipe.x_axis;
     let y = recipe.y_axis;
-    let n = spec.plane.normal();
+    let n = plane.normal();
     let center = [
-        origin[0] + x[0] * spec.center_cm[0] + y[0] * spec.center_cm[1],
-        origin[1] + x[1] * spec.center_cm[0] + y[1] * spec.center_cm[1],
-        origin[2] + x[2] * spec.center_cm[0] + y[2] * spec.center_cm[1],
+        origin[0] + x[0] * center_cm[0] + y[0] * center_cm[1],
+        origin[1] + x[1] * center_cm[0] + y[1] * center_cm[1],
+        origin[2] + x[2] * center_cm[0] + y[2] * center_cm[1],
     ];
     let from = Axis3::new(
         Point3::new(0.0, 0.0, 0.0),
@@ -149,28 +173,30 @@ fn orient_to_plane(shape: &Shape, spec: &ResolvedFreeformBox) -> Result<Shape, S
     let mut trsf = Transform3::default();
     trsf.set_displacement(from, to);
     let mut moved = BRepBuilderAPITransform::with_shape(shape, trsf, true, false)
-        .map_err(|cause| format!("freeform box transform: {cause}"))?;
+        .map_err(|cause| format!("{label} transform: {cause}"))?;
     moved
         .build(&ProgressRange::default())
-        .map_err(|cause| format!("freeform box transform build: {cause}"))?;
+        .map_err(|cause| format!("{label} transform build: {cause}"))?;
     Ok(moved
         .shape()
-        .map_err(|cause| format!("freeform box transform shape: {cause}"))?
+        .map_err(|cause| format!("{label} transform shape: {cause}"))?
         .clone())
 }
 
-fn validate_freeform_solid(shape: &Shape) -> Result<(), String> {
+fn validate_freeform_solid(shape: &Shape, label: &str) -> Result<(), String> {
     let valid = BRepCheckAnalyzer::new(shape, true, false, false)
         .and_then(|analyzer| analyzer.is_valid())
-        .map_err(|cause| format!("freeform box check: {cause}"))?;
+        .map_err(|cause| format!("{label} check: {cause}"))?;
     if !valid {
-        return Err("freeform box solid: BRepCheckAnalyzer reported invalid topology".into());
+        return Err(format!(
+            "{label} solid: BRepCheckAnalyzer reported invalid topology"
+        ));
     }
-    let props = crate::analytic_body::volume_integrals(shape, "freeform box")?;
-    let summary = crate::analytic_body::geometry_integrals(&props, "freeform box")?;
+    let props = crate::analytic_body::volume_integrals(shape, label)?;
+    let summary = crate::analytic_body::geometry_integrals(&props, label)?;
     if !summary.volume.is_finite() || summary.volume <= 1.0e-6 {
         return Err(format!(
-            "freeform box volume {}: expected positive finite solid volume",
+            "{label} volume {}: expected positive finite solid volume",
             summary.volume
         ));
     }

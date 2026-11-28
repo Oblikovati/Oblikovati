@@ -164,6 +164,7 @@ glyph_catalog! {
     ExportObjects => "export-objects",
     ExtractIFeature => "extract-ifeature",
     EditFactoryScope => "edit-factory-scope",
+    FreeformSphere => "freeform-sphere",
 }
 
 pub(crate) fn document_glyph(kind: crate::GuiTemplateKind) -> IconGlyph {

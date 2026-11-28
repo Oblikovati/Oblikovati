@@ -322,6 +322,12 @@ pub struct GuiCommandState {
     pub freeform_box_preview: Option<crate::GuiFreeformBoxPreviewState>,
     /// Latest plane or center pick routed to the active Freeform Box dialog.
     pub freeform_box_pick: Option<crate::GuiFreeformBoxPick>,
+    /// True while the Freeform Sphere dialog is open for placement/center picking.
+    pub freeform_sphere_active: bool,
+    /// Generation-scoped preview snapshot for the active Freeform Sphere draft.
+    pub freeform_sphere_preview: Option<crate::GuiFreeformSpherePreviewState>,
+    /// Latest plane or center pick routed to the active Freeform Sphere dialog.
+    pub freeform_sphere_pick: Option<crate::GuiFreeformSpherePick>,
 }
 impl GuiCommandState {
     /// Find an unambiguous sketch for starting a placement from the Part workspace.

@@ -190,6 +190,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::CopyObject(_)
         | GuiShellAction::BendPart(_)
         | GuiShellAction::FreeformBox(_)
+        | GuiShellAction::FreeformSphere(_)
         | GuiShellAction::Freeform(_)
         | GuiShellAction::RepairBodies(_)
         | GuiShellAction::Ipart(_)

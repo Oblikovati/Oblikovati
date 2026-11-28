@@ -99,6 +99,13 @@ pub(crate) fn origin_row(
                 crate::GuiFreeformBoxAction::PickOriginPlane(plane),
             ));
         }
+        if state.freeform_sphere_active
+            && let Some(plane) = picked_plane
+        {
+            actions.push(GuiShellAction::FreeformSphere(
+                crate::GuiFreeformSphereAction::PickOriginPlane(plane),
+            ));
+        }
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         choose_origin_row(state, view, row, actions);

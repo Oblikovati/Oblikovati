@@ -141,6 +141,9 @@ impl<
         if let Some(changed) = self.pick_repair_bodies_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
+        if let Some(changed) = self.pick_freeform_sphere_geometry(document, line)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_fillet_v2_geometry(document, line, depth_window)? {
             return Ok(changed);
         }

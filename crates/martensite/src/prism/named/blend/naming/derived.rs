@@ -351,10 +351,11 @@ impl BlendNamedTopology {
     ) -> Result<Self, String> {
         let body = SemanticReferenceName::new(document, feature.0, 4, "freeform", "body", &[1])?
             .encode()?;
-        Self::from_derived_with_bodies(
+        Self::from_tagged_shell_with_bodies(
             history,
             document,
             feature,
+            "freeform",
             body.clone(),
             body,
             Vec::new(),
