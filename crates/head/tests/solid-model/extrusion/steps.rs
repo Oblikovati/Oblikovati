@@ -214,6 +214,15 @@ fn cancel_extrusion(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    for title in ["Copy Object", "Composite1"] {
+        if super::diagnostics::window_geometry(title).is_some() {
+            let button = world.run_in_window(title, "Cancel").center();
+            world.click(super::diagnostics::pointer_pixels(button));
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
+    }
     world.click_text("Cancel");
     world.pump(Vec::new());
 }

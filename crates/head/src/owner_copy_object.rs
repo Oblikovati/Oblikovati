@@ -325,4 +325,70 @@ impl<
         }
         Ok(())
     }
+
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) fn create_zero_offset_surfaces_for_first_body(
+        &mut self,
+        document: u64,
+    ) -> Result<(), String> {
+        use oblikovati_model::feature::thicken_offset::{
+            ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean,
+            ThickenDirection, ThickenOutputMode,
+        };
+        let (body_key, face_keys) = {
+            let workspace = self.files.workspace();
+            let session = workspace
+                .session(document)
+                .map_err(|cause| cause.to_string())?;
+            let guid = workspace
+                .identity(document)
+                .map_err(|cause| cause.to_string())?
+                .internal_name;
+            let eval = self.part_scenes.current(session)?;
+            let block = eval
+                .ordered_bodies()
+                .next()
+                .ok_or("expected first solid body")?;
+            let body_key = block.body_reference_key(session.history(), guid)?.to_vec();
+            let face_keys = block.face_reference_keys(session.history(), guid)?;
+            (body_key, face_keys)
+        };
+        for face_key in face_keys {
+            let inputs = oblikovati_automation::ThickenOffsetInputs {
+                target_body: body_key.clone(),
+                faces: vec![face_key],
+                output: ThickenOutputMode::Surface,
+                distance: 0.0,
+                direction: ThickenDirection::Positive,
+                boolean: ThickenBoolean::NewSolid,
+                automatic_face_chain: false,
+                automatic_blending: false,
+                allow_approximation: false,
+                approximation_type: ThickenApproximationType::Mean,
+                approximation_tolerance: ThickenApproximationTolerance::Optimized,
+                approximation_percent: None,
+            };
+            let prepared = {
+                let session = self
+                    .files
+                    .workspace()
+                    .session(document)
+                    .map_err(|cause| cause.to_string())?;
+                oblikovati_automation::prepare_thicken_offset_definition(
+                    session.snapshot(),
+                    &inputs,
+                )
+                .map_err(|cause| cause.to_string())?
+            };
+            oblikovati_automation::edit_part_with_checkpoints(
+                &mut self.files,
+                &mut self.part_scenes,
+                document,
+                "Offset Surface",
+                |snapshot, ids| prepared.create(snapshot, ids),
+            )
+            .map_err(|cause| cause.to_string())?;
+        }
+        Ok(())
+    }
 }

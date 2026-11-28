@@ -46,7 +46,7 @@ pub(super) fn decode_hex_key(hex: &str) -> Result<Vec<u8>, String> {
         return Err(format!("body key {hex:?}: expected even-length hex bytes"));
     }
     let mut bytes = Vec::with_capacity(hex.len() / 2);
-    for pair in hex.as_bytes().chunks_exact(2) {
+    for pair in hex.as_bytes().as_chunks::<2>().0 {
         let text = std::str::from_utf8(pair).map_err(|cause| cause.to_string())?;
         let byte = u8::from_str_radix(text, 16)
             .map_err(|cause| format!("body key byte {text:?}: {cause}"))?;

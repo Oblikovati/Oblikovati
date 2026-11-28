@@ -186,7 +186,8 @@ impl CopyObjectDialog {
         let height = if is_redefine { 230.0_f32 } else { 320.0_f32 }
             .min((area.bottom - area.top) - 24.0)
             .max(180.0);
-        widget_abi::fit_viewport_properties(ui, &title, area, [280.0, height]);
+        let width = if is_redefine { 280.0_f32 } else { 360.0_f32 };
+        widget_abi::fit_viewport_properties(ui, &title, area, [width, height]);
         let _border = crate::theme::property_window_border(ui);
 
         let mut open = true;
