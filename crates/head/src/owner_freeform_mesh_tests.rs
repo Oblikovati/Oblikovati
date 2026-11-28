@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unit tests for smooth vs faceted Freeform Box display meshes (#3918).
+//! Unit tests for smooth/faceted and translucent Freeform Box display meshes (#3918).
 use super::*;
 use oblikovati_model::feature::work_plane::{WorkPlaneOrigin, WorkPlaneReference};
 
@@ -24,8 +24,8 @@ fn default_spec() -> FreeformBoxSpec {
 fn smooth_and_faceted_meshes_distinguish_subdivided_and_control_cage_geometry() {
     let plane = SketchPlane::xy();
     let spec = default_spec();
-    let smooth = build_freeform_box_display_triangles(&plane, &spec, true);
-    let faceted = build_freeform_box_display_triangles(&plane, &spec, false);
+    let smooth = build_freeform_box_display_triangles(&plane, &spec, true, false);
+    let faceted = build_freeform_box_display_triangles(&plane, &spec, false, false);
 
     let smooth_surface: Vec<_> = smooth
         .iter()
@@ -55,4 +55,32 @@ fn smooth_and_faceted_meshes_distinguish_subdivided_and_control_cage_geometry() 
     // Faceted cage reaches exact sharp box corners; Catmull-Clark rounds corners inward.
     assert!((max_corner_radius(&faceted_surface) - box_corner_r).abs() < 1e-4);
     assert!(max_corner_radius(&smooth_surface) < box_corner_r - 0.25);
+}
+
+#[test]
+fn translucent_mode_lowers_surface_alpha_and_adds_mesh_lines() {
+    let plane = SketchPlane::xy();
+    let spec = default_spec();
+    let opaque = build_freeform_box_preview_triangles(&plane, &spec, false);
+    let translucent = build_freeform_box_preview_triangles(&plane, &spec, true);
+
+    let opaque_surfaces = opaque.iter().filter(|t| t.color == FREEFORM_PURPLE).count();
+    let translucent_surfaces = translucent
+        .iter()
+        .filter(|t| t.color == FREEFORM_PURPLE_TRANSLUCENT)
+        .count();
+    assert!(opaque_surfaces > 100);
+    assert_eq!(opaque_surfaces, translucent_surfaces);
+
+    let opaque_extra = opaque
+        .iter()
+        .filter(|t| t.color == TRANSLUCENT_MESH_LINE_COLOR)
+        .count();
+    let translucent_extra = translucent
+        .iter()
+        .filter(|t| t.color == TRANSLUCENT_MESH_LINE_COLOR)
+        .count();
+    assert_eq!(opaque_extra, 0);
+    assert!(translucent_extra > 500);
+    assert!(translucent.len() > opaque.len());
 }

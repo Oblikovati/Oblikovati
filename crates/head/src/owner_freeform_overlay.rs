@@ -31,8 +31,15 @@ impl<
         &self,
         document: u64,
     ) -> Result<Vec<oblikovati_viewport::ViewportTriangle>, String> {
+        Ok(self.active_form_overlay_with_replace(document)?.0)
+    }
+
+    pub(super) fn active_form_overlay_with_replace(
+        &self,
+        document: u64,
+    ) -> Result<(Vec<oblikovati_viewport::ViewportTriangle>, bool), String> {
         let Some(form_id) = self.active_freeform_for(document) else {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), false));
         };
         let session = self
             .files
@@ -40,21 +47,27 @@ impl<
             .session(document)
             .map_err(|cause| cause.to_string())?;
         let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), false));
         };
         let PartFeatureDefinition::Freeform(def) = feature.definition() else {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), false));
         };
         let smooth = !self.create_features.freeform.faceted_display;
-        if def.is_finished() && smooth {
-            return Ok(Vec::new());
+        let translucent = self.create_features.freeform.translucent;
+        if def.is_finished() && smooth && !translucent {
+            return Ok((Vec::new(), false));
         }
         let mut tris = Vec::new();
         for primitive in def.primitives() {
             match primitive {
                 FreeformPrimitive::Box(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_box_display_triangles(&plane, spec, smooth));
+                    tris.extend(build_freeform_box_display_triangles(
+                        &plane,
+                        spec,
+                        smooth,
+                        translucent,
+                    ));
                 }
                 FreeformPrimitive::Sphere(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
@@ -78,7 +91,7 @@ impl<
                 }
             }
         }
-        Ok(tris)
+        Ok((tris, def.is_finished() && translucent))
     }
 
     pub(super) fn resolve_freeform_plane_ref(

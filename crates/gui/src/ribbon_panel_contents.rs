@@ -253,6 +253,20 @@ pub(crate) fn draw_panel_content(
                 size1,
                 actions,
             );
+            let (pos2, size2) = owners.icons.appearance.cell(2);
+            owners.icons.cursor(ui, origin, pos2);
+            let lit = ui.style_color(imgui::StyleColor::ButtonActive);
+            let _highlight = state
+                .freeform_translucent
+                .then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
+            owners.icons.command_button(
+                ui,
+                "Toggle Translucent",
+                GuiShellAction::Freeform(crate::GuiFreeformAction::ToggleTranslucent),
+                state,
+                size2,
+                actions,
+            );
         }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);

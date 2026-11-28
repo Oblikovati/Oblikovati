@@ -56,6 +56,7 @@ pub(in crate::owner) struct FreeformBoxPreview {
 pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) active_form: Option<(u64, FeatureId)>,
     pub(in crate::owner) faceted_display: bool,
+    pub(in crate::owner) translucent: bool,
     pub(in crate::owner) box_active: bool,
     pub(in crate::owner) pick_target: GuiFreeformBoxPickTarget,
     pub(in crate::owner) picked_plane: Option<WorkPlaneReference>,
@@ -211,6 +212,7 @@ impl<
                 }
                 self.create_features.freeform.active_form = Some((document, feature_id));
                 self.create_features.freeform.faceted_display = false;
+                self.create_features.freeform.translucent = false;
                 self.create_features.freeform.clear_all_drafts();
                 self.refresh_active_freeform_overlay()?;
                 Ok(false)
@@ -224,9 +226,19 @@ impl<
                 self.refresh_active_freeform_overlay()?;
                 Ok(false)
             }
+            GuiFreeformAction::ToggleTranslucent => self.toggle_freeform_translucent(),
             GuiFreeformAction::AddDistance => Ok(false),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
         }
+    }
+
+    fn toggle_freeform_translucent(&mut self) -> Result<bool, String> {
+        if self.create_features.freeform.active_form.is_none() {
+            return Ok(false);
+        }
+        self.create_features.freeform.translucent = !self.create_features.freeform.translucent;
+        self.refresh_active_freeform_overlay()?;
+        Ok(true)
     }
 
     pub(in crate::owner) fn pick_freeform_box_geometry(
@@ -297,7 +309,13 @@ impl<
             let plane = self.resolve_freeform_plane_ref(request.document, &spec.plane)?;
             let mut triangles = self.active_form_overlay_triangles(request.document)?;
             let smooth = !self.create_features.freeform.faceted_display;
-            triangles.extend(build_freeform_box_display_triangles(&plane, &spec, smooth));
+            let translucent = self.create_features.freeform.translucent;
+            triangles.extend(build_freeform_box_display_triangles(
+                &plane,
+                &spec,
+                smooth,
+                translucent,
+            ));
             let scene = ViewportScene {
                 background: self.part_background(),
                 triangles,
@@ -376,6 +394,7 @@ impl<
             return Ok(false);
         };
         self.create_features.freeform.faceted_display = false;
+        self.create_features.freeform.translucent = false;
         self.create_features.freeform.clear_all_drafts();
         let needs_finish = {
             let session = self
@@ -421,7 +440,7 @@ impl<
             .session(document)
             .map_err(|cause| cause.to_string())?
             .generation();
-        let triangles = self.active_form_overlay_triangles(document)?;
+        let (triangles, replace_solid) = self.active_form_overlay_with_replace(document)?;
         if triangles.is_empty() {
             self.clear_extrusion_preview();
         } else {
@@ -429,7 +448,11 @@ impl<
                 background: self.part_background(),
                 triangles,
             };
-            let kind = super::super::owner_extrusion_preview::PreviewKind::Additive;
+            let kind = if replace_solid {
+                super::super::owner_extrusion_preview::PreviewKind::Replacement
+            } else {
+                super::super::owner_extrusion_preview::PreviewKind::Additive
+            };
             self.extrusion_preview = Some((document, generation, scene, kind));
             self.part_scenes.invalidate_presentation();
         }

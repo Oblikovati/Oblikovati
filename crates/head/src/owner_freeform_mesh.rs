@@ -7,10 +7,14 @@ use oblikovati_model::{
 use oblikovati_viewport::ViewportTriangle;
 use std::collections::BTreeMap;
 
-/// Purple preview tint matching Freeform Box visual language.
-pub(crate) const FREEFORM_PURPLE: [f32; 4] = [0.54, 0.34, 0.72, 0.88];
+/// Opaque purple editing tint matching Freeform Box visual language.
+pub(crate) const FREEFORM_PURPLE: [f32; 4] = [0.54, 0.34, 0.72, 1.0];
+/// Translucent purple editing tint when Toggle Translucent is active (#3918).
+pub(crate) const FREEFORM_PURPLE_TRANSLUCENT: [f32; 4] = [0.54, 0.34, 0.72, 0.35];
 /// Dark-purple subdivision grid line tint on the rounded freeform surface.
 pub(crate) const SUBDIVISION_LINE_COLOR: [f32; 4] = [0.22, 0.10, 0.36, 1.0];
+/// Additional internal/fine mesh lines visible through the translucent form (#3918).
+pub(crate) const TRANSLUCENT_MESH_LINE_COLOR: [f32; 4] = [0.36, 0.20, 0.56, 0.90];
 /// Distinct teal/gold translucent symmetry plane indicator color.
 pub(crate) const SYMMETRY_PLANE_COLOR: [f32; 4] = [0.16, 0.78, 0.62, 0.52];
 
@@ -19,11 +23,12 @@ pub(crate) fn build_freeform_box_display_triangles(
     plane: &SketchPlane,
     spec: &FreeformBoxSpec,
     smooth: bool,
+    translucent: bool,
 ) -> Vec<ViewportTriangle> {
     if smooth {
-        build_freeform_box_preview_triangles(plane, spec)
+        build_freeform_box_preview_triangles(plane, spec, translucent)
     } else {
-        build_freeform_box_faceted_triangles(plane, spec)
+        build_freeform_box_faceted_triangles(plane, spec, translucent)
     }
 }
 
@@ -31,16 +36,29 @@ pub(crate) fn build_freeform_box_display_triangles(
 pub(crate) fn build_freeform_box_faceted_triangles(
     plane: &SketchPlane,
     spec: &FreeformBoxSpec,
+    translucent: bool,
 ) -> Vec<ViewportTriangle> {
     let (cage_verts, cage_quads) = build_box_control_cage(spec);
     let to_world = |p: [f64; 3]| local_to_world(plane, spec.center_cm, p);
     let world_verts: Vec<[f64; 3]> = cage_verts.iter().copied().map(to_world).collect();
+    let surface_color = if translucent {
+        FREEFORM_PURPLE_TRANSLUCENT
+    } else {
+        FREEFORM_PURPLE
+    };
 
     let mut triangles = Vec::with_capacity(cage_quads.len() * 6 + 12);
     for quad in &cage_quads {
-        push_quad_triangles(&mut triangles, &world_verts, *quad, FREEFORM_PURPLE);
+        push_quad_triangles(&mut triangles, &world_verts, *quad, surface_color);
     }
-    push_subdivision_grid_lines(&mut triangles, &cage_verts, &cage_quads, to_world);
+    push_subdivision_grid_lines(
+        &mut triangles,
+        &cage_verts,
+        &cage_quads,
+        0.025,
+        SUBDIVISION_LINE_COLOR,
+        to_world,
+    );
     push_symmetry_planes(&mut triangles, spec, to_world);
     triangles
 }
@@ -49,19 +67,42 @@ pub(crate) fn build_freeform_box_faceted_triangles(
 pub(crate) fn build_freeform_box_preview_triangles(
     plane: &SketchPlane,
     spec: &FreeformBoxSpec,
+    translucent: bool,
 ) -> Vec<ViewportTriangle> {
     let (cage_verts, cage_quads) = build_box_control_cage(spec);
     let (v1, q1) = catmull_clark_step(&cage_verts, &cage_quads);
     let (v2, q2) = catmull_clark_step(&v1, &q1);
 
     let to_world = |p: [f64; 3]| local_to_world(plane, spec.center_cm, p);
-    let world_verts: Vec<[f64; 3]> = v2.into_iter().map(to_world).collect();
+    let world_verts: Vec<[f64; 3]> = v2.iter().copied().map(to_world).collect();
+    let surface_color = if translucent {
+        FREEFORM_PURPLE_TRANSLUCENT
+    } else {
+        FREEFORM_PURPLE
+    };
 
     let mut triangles = Vec::with_capacity(q2.len() * 2 + cage_quads.len() * 16 + 12);
     for quad in &q2 {
-        push_quad_triangles(&mut triangles, &world_verts, *quad, FREEFORM_PURPLE);
+        push_quad_triangles(&mut triangles, &world_verts, *quad, surface_color);
     }
-    push_subdivision_grid_lines(&mut triangles, &v1, &q1, to_world);
+    push_subdivision_grid_lines(
+        &mut triangles,
+        &v1,
+        &q1,
+        0.025,
+        SUBDIVISION_LINE_COLOR,
+        to_world,
+    );
+    if translucent {
+        push_subdivision_grid_lines(
+            &mut triangles,
+            &v2,
+            &q2,
+            0.015,
+            TRANSLUCENT_MESH_LINE_COLOR,
+            to_world,
+        );
+    }
     push_symmetry_planes(&mut triangles, spec, to_world);
     triangles
 }
@@ -266,10 +307,11 @@ pub(super) fn push_subdivision_grid_lines<F: Fn([f64; 3]) -> [f64; 3]>(
     out: &mut Vec<ViewportTriangle>,
     verts: &[[f64; 3]],
     quads: &[[usize; 4]],
+    half_w: f64,
+    color: [f32; 4],
     to_world: F,
 ) {
     let mut seen = BTreeMap::<(usize, usize), ()>::new();
-    let half_w = 0.025;
     for q in quads {
         for k in 0..4 {
             let key = ordered(q[k], q[(k + 1) % 4]);
@@ -278,7 +320,7 @@ pub(super) fn push_subdivision_grid_lines<F: Fn([f64; 3]) -> [f64; 3]>(
             }
             let a = to_world(verts[key.0]);
             let b = to_world(verts[key.1]);
-            push_ribbon_segment(out, a, b, half_w, SUBDIVISION_LINE_COLOR);
+            push_ribbon_segment(out, a, b, half_w, color);
         }
     }
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Catmull-Clark Freeform Torus preview mesh, subdivision lines, and blue symmetry planes (#3918).
 use super::mesh::{
-    FREEFORM_PURPLE, catmull_clark_step, local_to_world, push_quad_triangles,
-    push_subdivision_grid_lines, push_world_quad,
+    FREEFORM_PURPLE, SUBDIVISION_LINE_COLOR, catmull_clark_step, local_to_world,
+    push_quad_triangles, push_subdivision_grid_lines, push_world_quad,
 };
 use oblikovati_model::{feature::freeform::FreeformTorusSpec, sketch::SketchPlane};
 use oblikovati_viewport::ViewportTriangle;
@@ -27,7 +27,14 @@ pub(crate) fn build_freeform_torus_preview_triangles(
     for quad in &q2 {
         push_quad_triangles(&mut triangles, &world_verts, *quad, FREEFORM_PURPLE);
     }
-    push_subdivision_grid_lines(&mut triangles, &v1, &q1, to_world);
+    push_subdivision_grid_lines(
+        &mut triangles,
+        &v1,
+        &q1,
+        0.025,
+        SUBDIVISION_LINE_COLOR,
+        to_world,
+    );
     push_torus_symmetry_planes(&mut triangles, spec, to_world);
     triangles
 }

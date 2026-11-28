@@ -58,6 +58,8 @@ mod solid_freeform_quadball;
 mod solid_freeform_sphere;
 #[path = "../freeform-toggle-smooth/steps.rs"]
 mod solid_freeform_toggle_smooth;
+#[path = "../freeform-toggle-translucent/steps.rs"]
+mod solid_freeform_toggle_translucent;
 #[path = "../freeform-torus/steps.rs"]
 mod solid_freeform_torus;
 #[path = "../hole/steps.rs"]

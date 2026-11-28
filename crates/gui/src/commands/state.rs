@@ -318,6 +318,8 @@ pub struct GuiCommandState {
     pub active_freeform_feature: Option<oblikovati_model::feature::FeatureId>,
     /// True when Toggle Smooth has switched the active Freeform display to faceted control-cage view.
     pub freeform_faceted_display: bool,
+    /// Whether the active Freeform editing display is currently translucent (#3918).
+    pub freeform_translucent: bool,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.

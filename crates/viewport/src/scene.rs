@@ -81,6 +81,14 @@ fn triangle_aspect(
     aspects.set_interior_color_rgba(
         ColorRgba::new(red, green, blue, alpha).map_err(|error| error.to_string())?,
     );
+    if alpha < 0.999 {
+        let mut material = aspects.front_material();
+        material
+            .set_transparency(1.0 - alpha)
+            .map_err(|error| error.to_string())?;
+        aspects.set_front_material(material);
+        aspects.set_alpha_mode(Graphic3dAlphaMode::Blend, 0.);
+    }
     Ok(aspects)
 }
 fn batch_vertices(
