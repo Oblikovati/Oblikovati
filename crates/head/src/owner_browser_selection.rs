@@ -54,6 +54,9 @@ impl<
         if let Some(changed) = self.handle_mirror_browser_feature(document, feature)? {
             return Ok(changed);
         }
+        if self.handle_rectangular_pattern_browser_feature(document, feature)? {
+            return Ok(true);
+        }
         self.files
             .commands(document)
             .map_err(|cause| cause.to_string())?

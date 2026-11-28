@@ -64,17 +64,6 @@ fn expand_mirror_options(world: &mut ApplicationWorld) {
     click_mirror_control(world, ">> More");
 }
 
-#[then("Creation Method offers Optimized, Identical, and Adjust")]
-fn creation_method_offers_three_choices(world: &mut ApplicationWorld) {
-    let text = super::super::world::squeezed(&world.window_text(MIRROR_WINDOW));
-    for expected in ["CreationMethod", "Optimized", "Identical", "Adjust"] {
-        assert!(
-            text.contains(expected),
-            "expected {expected} in Mirror options, saw {text}"
-        );
-    }
-}
-
 #[then("Identical is selected")]
 fn identical_is_selected(world: &mut ApplicationWorld) {
     let preview = world
@@ -229,16 +218,6 @@ fn dialog_closes_and_part_displayed_with_mirror1(world: &mut ApplicationWorld) {
         browser.surface_bodies
     );
     assert!(!world.app().window.scene_triangles.is_empty());
-}
-
-#[given("the part contains a saved 1 mm raised Emboss1 from the circular top-face profile")]
-fn part_contains_saved_emboss1(world: &mut ApplicationWorld) {
-    let browser = world.state().browser.expect("expected browser");
-    assert!(
-        browser.features.iter().any(|f| f.name == "Emboss1"),
-        "expected saved Emboss1 in emboss-centered-seed-current.opd: {:?}",
-        browser.features
-    );
 }
 
 #[given("the user creates Mirror1 from Emboss1 across the YZ plane")]

@@ -285,6 +285,15 @@ fn click_ok(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if diagnostics::window_geometry("Rectangular Pattern##part").is_some() {
+        let button = world
+            .run_in_window("Rectangular Pattern##part", "OK")
+            .center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     if diagnostics::window_geometry("Hole").is_some() {
         let button = world.run_in_window("Hole", "OK").center();
         world.click(diagnostics::pointer_pixels(button));

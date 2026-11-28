@@ -167,6 +167,13 @@ pub use boundary_patch_dialog::{
     GuiBoundaryPatchEditSeed, GuiBoundaryPatchPick, GuiBoundaryPatchPreview,
     GuiBoundaryPatchPreviewState, GuiBoundaryPatchRequest, GuiBoundaryPatchSelectionMode,
 };
+mod rectangular_pattern_dialog;
+pub use rectangular_pattern_dialog::{
+    GuiPatternBoundaryDraft, GuiPatternDirectionIndicator, GuiPatternIrregularRow,
+    GuiPatternSelectionTarget, GuiRectangularPatternAction, GuiRectangularPatternEditSeed,
+    GuiRectangularPatternPick, GuiRectangularPatternPickPayload, GuiRectangularPatternPreview,
+    GuiRectangularPatternPreviewState, GuiRectangularPatternRequest,
+};
 mod chamfer_panel;
 pub use chamfer_panel::{
     GuiChamferPartialState, GuiChamferPickMode, GuiChamferTab, GuiChamferV2Action,

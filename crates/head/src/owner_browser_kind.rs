@@ -51,6 +51,9 @@ pub(super) fn feature_kind_name(
         }
         oblikovati_model::feature::part::PartFeatureDefinition::Mirror(_) => "Mirror",
         oblikovati_model::feature::part::PartFeatureDefinition::FitMeshFace(_) => "Fit Mesh Face",
+        oblikovati_model::feature::part::PartFeatureDefinition::RectangularPattern(_) => {
+            "Rectangular Pattern"
+        }
         oblikovati_model::feature::part::PartFeatureDefinition::ThickenOffset(def) => {
             if def.output().is_surface() {
                 "Offset Surface"

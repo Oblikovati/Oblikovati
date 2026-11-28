@@ -94,6 +94,9 @@ pub struct GuiModelBrowser {
     pub mirror_edits: std::collections::BTreeMap<FeatureId, crate::GuiMirrorEditSeed>,
     /// Authored options for editable Fit Mesh Face features.
     pub fit_mesh_face_edits: std::collections::BTreeMap<FeatureId, crate::GuiFitMeshFaceEditSeed>,
+    /// Authored options for editable Part Rectangular Pattern features.
+    pub part_rectangular_pattern_edits:
+        std::collections::BTreeMap<FeatureId, crate::GuiRectangularPatternEditSeed>,
     /// Named imported mesh entries listed under the 3rd Party browser folder.
     pub third_party_entries: Vec<String>,
     /// Editable extrusion distance sources, indexed by their current feature identities.

@@ -201,15 +201,26 @@ pub(crate) fn draw_panel_content(
         }
         RibbonPanel::PartPattern => {
             use crate::icons::IconGlyph;
-            muted_icon_commands(
+            let (position, size) = owners.icons.appearance.cell(0);
+            owners.icons.cursor(ui, origin, position);
+            owners.icons.command_button(
                 ui,
-                origin,
+                "Rectangular",
+                GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::Open),
+                state,
+                size,
+                actions,
+            );
+            let (position, size) = owners.icons.appearance.cell(1);
+            owners.icons.cursor(ui, origin, position);
+            muted::muted_command(
+                ui,
+                "Circular",
+                NOT_PORTED,
                 owners.icons,
-                &[
-                    ("Rectangular", Some(IconGlyph::RectangularPattern)),
-                    ("Circular", Some(IconGlyph::CircularPattern)),
-                ],
+                Some(IconGlyph::CircularPattern),
                 false,
+                size,
             );
             let (position, size) = owners.icons.appearance.cell(2);
             owners.icons.cursor(ui, origin, position);

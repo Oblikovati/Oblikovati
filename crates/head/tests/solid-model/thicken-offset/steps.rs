@@ -248,7 +248,14 @@ fn reports_edit_thicken_error(world: &mut ApplicationWorld) {
 
 #[when("the user cancels the error")]
 fn cancel_edit_thicken_error(world: &mut ApplicationWorld) {
-    let center = world.run_in_window(EDIT_ERROR_WINDOW, "Cancel").center();
+    let modal = if super::super::diagnostics::window_geometry("Edit rectangular pattern failed")
+        .is_some()
+    {
+        "Edit rectangular pattern failed"
+    } else {
+        EDIT_ERROR_WINDOW
+    };
+    let center = world.run_in_window(modal, "Cancel").center();
     world.click(super::super::diagnostics::pointer_pixels(center));
     world.pump(Vec::new());
     world.pump(Vec::new());

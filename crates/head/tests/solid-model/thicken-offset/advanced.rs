@@ -25,7 +25,14 @@ fn enter_zero_distance_solid(world: &mut ApplicationWorld) {
 #[then("the properties show a validation error and OK is disabled")]
 #[then("the field shows a validation indicator and OK is disabled")]
 fn validation_error_and_ok_disabled(world: &mut ApplicationWorld) {
-    let text = super::super::super::world::squeezed(&world.window_text(THICKEN_WINDOW));
+    let window = if super::super::super::diagnostics::window_geometry("Rectangular Pattern##part")
+        .is_some()
+    {
+        "Rectangular Pattern##part"
+    } else {
+        THICKEN_WINDOW
+    };
+    let text = super::super::super::world::squeezed(&world.window_text(window));
     assert!(
         text.contains('!'),
         "expected validation indicator, saw {text}"

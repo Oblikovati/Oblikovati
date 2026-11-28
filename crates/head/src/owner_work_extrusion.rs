@@ -221,6 +221,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.fit_mesh_face_command(action)
         }
+        fn rectangular_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiRectangularPatternAction,
+        ) -> Result<bool, String> {
+            self.rectangular_pattern_command(action)
+        }
         fn fillet_v2_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFilletV2Action,

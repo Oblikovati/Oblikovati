@@ -169,6 +169,7 @@ enum Draft {
     Stitch,
     Mirror,
     FitMeshFace,
+    RectangularPattern,
     MoveBody,
 }
 
@@ -270,6 +271,10 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
             | crate::GuiFitMeshFaceAction::OpenRepeat
             | crate::GuiFitMeshFaceAction::OpenRedefine(_),
         ) => Draft::FitMeshFace,
+        GuiShellAction::RectangularPattern(
+            crate::GuiRectangularPatternAction::Open
+            | crate::GuiRectangularPatternAction::OpenEdit(_),
+        ) => Draft::RectangularPattern,
         GuiShellAction::OpenMoveBody => Draft::MoveBody,
         _ => return None,
     })
@@ -475,7 +480,10 @@ pub(super) fn open_drafts(
         | GuiShellAction::RuledSurface(_)
         | GuiShellAction::ReplaceFace(_)
         | GuiShellAction::Mirror(_)
-        | GuiShellAction::FitMeshFace(_)) => create.open_surface_or_pattern(state, action, actions),
+        | GuiShellAction::FitMeshFace(_)
+        | GuiShellAction::RectangularPattern(_)) => {
+            create.open_surface_or_pattern(state, action, actions)
+        }
         GuiShellAction::OpenMoveBody => motion.open(state),
         _ => {}
     }

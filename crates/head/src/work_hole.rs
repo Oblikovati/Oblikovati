@@ -167,6 +167,15 @@ macro_rules! hole_work_methods {
                 "fit mesh face {action:?}: expected a certified part owner"
             ))
         }
+        /// Dispatch a Part Rectangular Pattern Properties panel action.
+        fn rectangular_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiRectangularPatternAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "rectangular pattern {action:?}: expected a certified part owner"
+            ))
+        }
         /// Dispatch a Fillet v2 Properties panel action; example: `work.fillet_v2_from_gui(action)?`.
         fn fillet_v2_from_gui(
             &mut self,
@@ -310,6 +319,12 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiFitMeshFaceAction,
         ) -> Result<bool, String> {
             self.$owner.fit_mesh_face_from_gui(action)
+        }
+        fn rectangular_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiRectangularPatternAction,
+        ) -> Result<bool, String> {
+            self.$owner.rectangular_pattern_from_gui(action)
         }
         fn fillet_v2_from_gui(
             &mut self,

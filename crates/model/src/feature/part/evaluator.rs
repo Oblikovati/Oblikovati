@@ -19,6 +19,18 @@ macro_rules! unsupported_body_eval {
             }
         )+
     };
+    (@create $($(#[$meta:meta])* $method:ident($input:ty) => $msg:expr;)+) => {
+        $(
+            $(#[$meta])*
+            fn $method(
+                &mut self,
+                _feature: FeatureId,
+                _input: $input,
+            ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+                Err(PartFeatureFailure::Unsupported($msg.into()))
+            }
+        )+
+    };
 }
 
 /// The model resolves current source inputs; the injected adapter owns kernel construction and validation.
@@ -343,36 +355,35 @@ pub trait PartFeatureEvaluator {
             "mirror solid: expected an available B-rep mirror evaluator".into(),
         ))
     }
-    /// Mirror an individual feature (Emboss, Chamfer, Fillet, etc.) on a target body.
-    fn evaluate_mirror_feature(
-        &mut self,
-        _feature: FeatureId,
-        _body: &Self::Body,
-        _input: crate::feature::mirror::ResolvedMirrorFeature<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "mirror feature: expected an available B-rep feature mirror evaluator".into(),
-        ))
+    unsupported_body_eval! {
+        /// Mirror an individual feature (Emboss, Chamfer, Fillet, etc.) on a target body.
+        evaluate_mirror_feature(crate::feature::mirror::ResolvedMirrorFeature<'_>) => "mirror feature: expected an available B-rep feature mirror evaluator";
     }
-    /// Construct a named solid from solved Loft sections. Example: `backend.evaluate_loft(feature, sections)?`.
-    fn evaluate_loft(
+    /// Apply generalized feature or solid pattern tools with optional boundary filtering.
+    fn evaluate_feature_pattern(
         &mut self,
-        _feature: FeatureId,
-        _input: crate::feature::sketch_loft::ResolvedSketchLoft,
+        feature: FeatureId,
+        body: &Self::Body,
+        sources: &[crate::feature::extrusion_pattern::PatternFeatureSource<'_>],
+        occurrences: &[crate::feature::extrusion_pattern::ExtrusionPatternOccurrence],
+        boundary: Option<&crate::feature::extrusion_pattern::ResolvedPatternBoundary>,
     ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "loft: expected an available section evaluator".into(),
-        ))
+        super::extrusion_pattern::fallback_feature_pattern(
+            self,
+            feature,
+            body,
+            sources,
+            occurrences,
+            boundary,
+        )
     }
-    /// Construct a named solid from a solved Revolve profile and axis. Example: `backend.evaluate_revolve(feature, input)?`.
-    fn evaluate_revolve(
-        &mut self,
-        _feature: FeatureId,
-        _input: crate::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "revolve: expected an available revolution evaluator".into(),
-        ))
+    unsupported_body_eval! { @create
+        /// Construct a named solid from solved Loft sections. Example: `backend.evaluate_loft(feature, sections)?`.
+        evaluate_loft(crate::feature::sketch_loft::ResolvedSketchLoft) => "loft: expected an available section evaluator";
+        /// Construct a named solid from a solved Revolve profile and axis. Example: `backend.evaluate_revolve(feature, input)?`.
+        evaluate_revolve(crate::feature::sketch_revolve::ResolvedSketchRevolve<'_>) => "revolve: expected an available revolution evaluator";
+        /// Construct a named solid from a solved Coil profile and axis. Example: `backend.evaluate_coil(feature, input)?`.
+        evaluate_coil(crate::feature::sketch_coil::ResolvedSketchCoil<'_>) => "coil: expected an available coil evaluator";
     }
     /// Replace a named body with a Revolve Boolean result. Example: `backend.evaluate_revolve_boolean(feature, body, input, op)?`.
     fn evaluate_revolve_boolean(
@@ -385,16 +396,6 @@ pub trait PartFeatureEvaluator {
         Err(PartFeatureFailure::Unsupported(format!(
             "revolve {operation}: expected a named Boolean evaluator"
         )))
-    }
-    /// Construct a named solid from a solved Coil profile and axis. Example: `backend.evaluate_coil(feature, input)?`.
-    fn evaluate_coil(
-        &mut self,
-        _feature: FeatureId,
-        _input: crate::feature::sketch_coil::ResolvedSketchCoil<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "coil: expected an available coil evaluator".into(),
-        ))
     }
     /// Replace a named body with a Coil Boolean result. Example: `backend.evaluate_coil_boolean(feature, body, input, op)?`.
     fn evaluate_coil_boolean(

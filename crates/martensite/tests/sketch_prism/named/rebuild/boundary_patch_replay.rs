@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Martensite unit and ordered replay tests for Surface Boundary Patch (#3918).
+#[path = "rectangular_pattern_replay.rs"]
+mod rectangular_pattern_replay;
 use super::*;
 use oblikovati_martensite::{
     CertifiedNamedSolidEvaluator, chain_sketch_boundary_loop, is_interior_diagonal_curve,

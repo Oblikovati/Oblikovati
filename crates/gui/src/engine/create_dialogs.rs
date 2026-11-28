@@ -27,6 +27,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) replace_face: crate::replace_face_dialog::ReplaceFaceDialog,
     pub(super) mirror: crate::mirror_dialog::MirrorDialog,
     pub(super) fit_mesh_face: crate::fit_mesh_face_dialog::FitMeshFaceDialog,
+    pub(super) rectangular_pattern: crate::rectangular_pattern_dialog::PartRectangularPatternDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -55,6 +56,7 @@ impl CreateFeatureDialogs {
         self.replace_face.register_dockable(registry)?;
         self.mirror.register_dockable(registry)?;
         self.fit_mesh_face.register_dockable(registry)?;
+        self.rectangular_pattern.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -82,6 +84,7 @@ impl CreateFeatureDialogs {
         self.surface_trim.synchronize(state, actions);
         self.mirror.synchronize(state, actions);
         self.fit_mesh_face.synchronize(state, actions);
+        self.rectangular_pattern.synchronize(state, actions);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.grounded_point.synchronize(state);
@@ -154,6 +157,12 @@ impl CreateFeatureDialogs {
                 self.fit_mesh_face
                     .handle_open_action(state, action, actions);
             }
+            GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::Open) => {
+                self.rectangular_pattern.open(state, None, actions)
+            }
+            GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::OpenEdit(
+                feature,
+            )) => self.rectangular_pattern.open(state, Some(feature), actions),
             _ => {}
         }
     }
@@ -180,6 +189,7 @@ impl CreateFeatureDialogs {
         self.surface_trim.close(actions);
         self.mirror.close(actions);
         self.fit_mesh_face.close(actions);
+        self.rectangular_pattern.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -220,6 +230,8 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, (area, icons), selected);
         self.mirror.panel(ui, commands, (area, icons), selected);
         self.fit_mesh_face
+            .panel(ui, commands, (area, icons), selected);
+        self.rectangular_pattern
             .panel(ui, commands, (area, icons), selected);
     }
 }

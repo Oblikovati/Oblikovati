@@ -146,6 +146,7 @@ fn prepare_rectangular(
     };
     let counts = [count(input.count_x, 2)?, count(input.count_y, 1)?];
     RectangularPatternDefinition::new(RectangularPatternRecipe {
+        version: 1,
         sources: source_ids(snapshot, input.source_features)?,
         counts,
         steps: [
@@ -155,6 +156,7 @@ fn prepare_rectangular(
         mid_plane: [input.mid_plane_x, input.mid_plane_y],
         fitted,
         suppressed: suppression(options)?,
+        options: Default::default(),
     })
     .map_err(Error)
 }

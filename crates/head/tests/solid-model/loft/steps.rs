@@ -36,6 +36,8 @@ mod solid_import;
 mod solid_mark;
 #[path = "../mirror/steps.rs"]
 mod solid_mirror;
+#[path = "../rectangular_pattern/steps.rs"]
+mod solid_rectangular_pattern;
 #[path = "../replace_face/steps.rs"]
 mod solid_replace_face;
 #[path = "../rib/steps.rs"]
