@@ -7,6 +7,7 @@ impl DocumentSnapshot {
         self.assembly == other.assembly
             && self.drawing == other.drawing
             && self.model_states == other.model_states
+            && self.ipart_factory == other.ipart_factory
             && self.properties.same_recipe(&other.properties)
             && self.assets == other.assets
             && self.body_names == other.body_names

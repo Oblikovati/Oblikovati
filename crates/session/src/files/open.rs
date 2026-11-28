@@ -213,6 +213,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
             resources: prepared.resources,
             assets: prepared.assets,
             model_states: prepared.model_states,
+            ipart_factory: prepared.ipart_factory,
             drawing: prepared.drawing,
             assembly: prepared.assembly,
             body_names: prepared.body_names,

@@ -19,6 +19,7 @@ fn document_with_depth() -> DocumentSnapshot {
         assembly: None,
         drawing: None,
         model_states: None,
+        ipart_factory: None,
         body_names: Default::default(),
         design_views: Default::default(),
         part_design_views: None,

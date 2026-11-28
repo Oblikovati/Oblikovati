@@ -114,6 +114,9 @@ fn initial_history(package: &DocumentPackage) -> Result<DocumentEditHistory, Fil
         model_states: package
             .restore_model_states()
             .map_err(FileWorkspaceError::Package)?,
+        ipart_factory: package
+            .restore_ipart_factory()
+            .map_err(FileWorkspaceError::Package)?,
         drawing: package
             .restore_drawing()
             .map_err(FileWorkspaceError::Package)?,

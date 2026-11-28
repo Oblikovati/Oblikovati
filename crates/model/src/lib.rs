@@ -15,6 +15,7 @@ pub mod feature;
 pub mod fits;
 pub mod history;
 pub mod identity;
+pub mod ipart_factory;
 mod metadata_value;
 pub mod orientation_preferences;
 pub mod parameter;
