@@ -131,4 +131,20 @@ mod tests {
             Some("New Item0")
         );
     }
+
+    #[test]
+    fn edit_scope_defaults_to_factory_and_switches_cleanly() {
+        let mut factory = IpartFactory::new_for_document("Part9");
+        assert_eq!(factory.edit_scope, IpartEditScope::Factory);
+        assert_eq!(factory.edit_scope.label(), "Edit Factory Scope");
+
+        factory.set_edit_scope(IpartEditScope::Member);
+        assert_eq!(factory.edit_scope, IpartEditScope::Member);
+        assert_eq!(factory.edit_scope.label(), "Edit Member Scope");
+
+        factory.set_edit_scope(IpartEditScope::Factory);
+        assert_eq!(factory.edit_scope, IpartEditScope::Factory);
+        assert_eq!(factory.edit_scope.label(), "Edit Factory Scope");
+        factory.validate().unwrap();
+    }
 }

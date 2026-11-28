@@ -165,6 +165,21 @@ impl<
                 self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
+            GuiIpartAction::SetScope { document, scope } => {
+                self.files
+                    .commands(document)
+                    .map_err(|cause| cause.to_string())?
+                    .run(scope.label(), |snapshot, _| {
+                        let mut factory = snapshot.ipart_factory.clone().ok_or_else(|| {
+                            "iPart factory None: expected an authored iPart table".to_string()
+                        })?;
+                        factory.set_edit_scope(scope);
+                        snapshot.ipart_factory = Some(factory);
+                        Ok::<(), String>(())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
         }
     }
 

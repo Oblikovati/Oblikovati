@@ -82,6 +82,7 @@ mod tests {
             .values
             .insert("suppress:2".into(), IPART_SUPPRESS.into());
         factory.activate(2).unwrap();
+        factory.set_edit_scope(oblikovati_model::ipart_factory::IpartEditScope::Member);
 
         let encoded = package
             .with_ipart_factory(Some(&factory))
@@ -91,6 +92,10 @@ mod tests {
         let decoded = DocumentPackage::decode(&encoded).unwrap();
         let restored = decoded.restore_ipart_factory().unwrap().unwrap();
         assert_eq!(restored, factory);
+        assert_eq!(
+            restored.edit_scope,
+            oblikovati_model::ipart_factory::IpartEditScope::Member
+        );
         super::super::validation::validate_root(&decoded.root).unwrap();
     }
 

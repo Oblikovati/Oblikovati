@@ -10,6 +10,26 @@ mod validate;
 pub const IPART_COMPUTE: &str = "Compute";
 pub const IPART_SUPPRESS: &str = "Suppress";
 
+/// Member edit scope for an iPart factory.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum IpartEditScope {
+    #[default]
+    Factory,
+    Member,
+}
+
+impl IpartEditScope {
+    /// Canonical ribbon and menu label for this edit scope.
+    /// Example: `IpartEditScope::Factory.label()` -> `"Edit Factory Scope"`.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Factory => "Edit Factory Scope",
+            Self::Member => "Edit Member Scope",
+        }
+    }
+}
+
 /// Controls used to generate part numbers and member names for new iPart rows.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -145,6 +165,8 @@ pub struct IpartFactory {
     pub next_other_index: u32,
     #[serde(default)]
     pub naming: IpartNamingOptions,
+    #[serde(default)]
+    pub edit_scope: IpartEditScope,
 }
 
 impl IpartFactory {
@@ -165,7 +187,14 @@ impl IpartFactory {
             next_member_id: 2,
             next_other_index: 0,
             naming,
+            edit_scope: IpartEditScope::Factory,
         }
+    }
+
+    /// Update the factory's member edit scope.
+    /// Example: `factory.set_edit_scope(IpartEditScope::Member)`.
+    pub fn set_edit_scope(&mut self, scope: IpartEditScope) {
+        self.edit_scope = scope;
     }
 
     /// Return the currently active member row, if present.

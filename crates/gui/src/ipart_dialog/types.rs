@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types and actions for Create iPart / Edit iPart Table (#3918).
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::ipart_factory::IpartFactory;
+use oblikovati_model::ipart_factory::{IpartEditScope, IpartFactory};
 
 /// One document parameter offered on the iPart Author Parameters tab.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ impl GuiIpartParameterCandidate {
     }
 }
 
-/// Actions dispatched by the iPart Author dialog and Manage > Author > Create iPart command.
+/// Actions dispatched by the iPart Author dialog and Manage > Author commands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiIpartAction {
     /// Open iPart Author for the active part (creating a draft or editing the committed table).
@@ -33,13 +33,27 @@ pub enum GuiIpartAction {
         document: u64,
         factory: Box<IpartFactory>,
     },
+    /// Switch the active iPart factory's member edit scope (Factory vs Member).
+    SetScope {
+        document: u64,
+        scope: IpartEditScope,
+    },
 }
 
 impl GuiIpartAction {
     /// Whether this iPart action is allowed in the current workspace state.
     pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        state.document.is_some()
+        let base = state.document.is_some()
             && !state.transaction_open
-            && state.authoring == GuiAuthoringContext::Part
+            && state.authoring == GuiAuthoringContext::Part;
+        match self {
+            Self::Open | Self::Commit { .. } => base,
+            Self::SetScope { .. } => {
+                base && state
+                    .browser
+                    .as_ref()
+                    .is_some_and(|browser| browser.ipart_factory.is_some())
+            }
+        }
     }
 }

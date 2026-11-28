@@ -190,6 +190,7 @@ fn manage_author(
         size,
         actions,
     );
+    super::factory_scope::draw(ui, origin, state, owners.icons, actions);
 }
 
 fn unavailable_tooltip(ui: &Ui) {
