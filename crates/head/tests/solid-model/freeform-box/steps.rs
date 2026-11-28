@@ -265,7 +265,8 @@ fn then_additional_preview_disappears(world: &mut ApplicationWorld) {
         super::super::diagnostics::window_geometry(BOX_WINDOW).is_none()
             && super::super::diagnostics::window_geometry("Sphere").is_none()
             && super::super::diagnostics::window_geometry("Cylinder").is_none()
-            && super::super::diagnostics::window_geometry("Torus").is_none(),
+            && super::super::diagnostics::window_geometry("Torus").is_none()
+            && super::super::diagnostics::window_geometry("Quadball").is_none(),
         "expected Freeform primitive dialog closed after Cancel"
     );
     let state = world.state();
@@ -273,7 +274,8 @@ fn then_additional_preview_disappears(world: &mut ApplicationWorld) {
         state.freeform_box_preview.is_none()
             && state.freeform_sphere_preview.is_none()
             && state.freeform_cylinder_preview.is_none()
-            && state.freeform_torus_preview.is_none(),
+            && state.freeform_torus_preview.is_none()
+            && state.freeform_quadball_preview.is_none(),
         "expected freeform preview cleared after Cancel"
     );
     assert_eq!(

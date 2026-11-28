@@ -52,6 +52,8 @@ mod solid_freeform_cylinder;
 mod solid_freeform_sphere;
 #[path = "../freeform-torus/steps.rs"]
 mod solid_freeform_torus;
+#[path = "../freeform-quadball/steps.rs"]
+mod solid_freeform_quadball;
 #[path = "../hole/steps.rs"]
 mod solid_hole;
 #[path = "../imate/steps.rs"]
