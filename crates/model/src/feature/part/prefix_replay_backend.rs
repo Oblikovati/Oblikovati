@@ -290,6 +290,18 @@ where
             .evaluate_surface_trim(feature, body.get(), tool_body.map(PrefixBody::get), input)
             .map(PrefixBody::Created)
     }
+    fn evaluate_sculpt(
+        &mut self,
+        feature: FeatureId,
+        target: Option<&Self::Body>,
+        surfaces: &[&Self::Body],
+        input: crate::feature::sculpt::ResolvedSculpt,
+    ) -> Result<Option<Self::Body>, PartFeatureFailure<Self::Failure>> {
+        let refs: Vec<&Backend::Body> = surfaces.iter().map(|s| s.get()).collect();
+        self.0
+            .evaluate_sculpt(feature, target.map(PrefixBody::get), &refs, input)
+            .map(|opt| opt.map(PrefixBody::Created))
+    }
     fn evaluate_shell(
         &mut self,
         feature: FeatureId,

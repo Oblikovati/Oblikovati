@@ -13,6 +13,7 @@ impl WorkPlaneDefinition {
             (Hole(first), Hole(second)) => first.same_recipe(second),
             (ThickenOffset(first), ThickenOffset(second)) => first == second,
             (Stitch(first), Stitch(second)) => first == second,
+            (Sculpt(first), Sculpt(second)) => first == second,
             (Split(first), Split(second)) => first == second,
             (ReplaceFace(first), ReplaceFace(second)) => first == second,
             (SurfaceTrim(first), SurfaceTrim(second)) => first == second,

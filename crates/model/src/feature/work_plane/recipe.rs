@@ -35,6 +35,7 @@ pub enum WorkPlaneDefinitionRecipe {
     ReplaceFace(crate::feature::replace_face::ReplaceFaceRecipe),
     ThickenOffset(crate::feature::thicken_offset::ThickenOffsetRecipe),
     Stitch(crate::feature::stitch::StitchRecipe),
+    Sculpt(crate::feature::sculpt::SculptRecipe),
     Split(crate::feature::split::SplitRecipe),
     SurfaceTrim(crate::feature::surface_trim::SurfaceTrimRecipe),
     Mark(crate::feature::mark::MarkRecipe),
@@ -115,6 +116,7 @@ impl WorkPlaneDefinition {
             Self::ReplaceFace(definition) => Source::ReplaceFace(definition.recipe()),
             Self::ThickenOffset(definition) => Source::ThickenOffset(definition.recipe()),
             Self::Stitch(definition) => Source::Stitch(definition.recipe()),
+            Self::Sculpt(definition) => Source::Sculpt(definition.recipe()),
             Self::Split(definition) => Source::Split(definition.recipe()),
             Self::SurfaceTrim(definition) => Source::SurfaceTrim(definition.recipe()),
             Self::Mark(definition) => Source::Mark(definition.recipe()),
@@ -245,6 +247,9 @@ fn restore_definition(
         }
         Stitch(recipe) => crate::feature::stitch::StitchDefinition::from_recipe(recipe)
             .map(|definition| WorkPlaneDefinition::Stitch(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        Sculpt(recipe) => crate::feature::sculpt::SculptDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Sculpt(Box::new(definition)))
             .map_err(WorkPlaneError::BodyReference),
         Split(recipe) => crate::feature::split::SplitDefinition::from_recipe(recipe)
             .map(|definition| WorkPlaneDefinition::Split(Box::new(definition)))

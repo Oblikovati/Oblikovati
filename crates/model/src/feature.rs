@@ -39,6 +39,7 @@ pub mod repair_bodies;
 pub mod replace_face;
 mod replay;
 pub mod ruled_surface;
+pub mod sculpt;
 pub mod shell;
 pub mod simplify;
 pub mod sketch_coil;

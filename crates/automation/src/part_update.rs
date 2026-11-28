@@ -420,6 +420,7 @@ fn feature_kind(definition: &PartFeatureDefinition) -> &'static str {
         ReplaceFace(_) => "replace-face",
         ThickenOffset(_) => "thicken-offset",
         Stitch(_) => "stitch",
+        Sculpt(_) => "sculpt",
         Split(_) => "split",
         SurfaceTrim(_) => "surface-trim",
         Mark(_) => "mark",

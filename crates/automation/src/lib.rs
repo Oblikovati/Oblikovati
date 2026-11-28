@@ -64,6 +64,7 @@ mod replace_face;
 mod revolve;
 mod rib;
 mod ruled_surface;
+mod sculpt;
 mod shell;
 mod shell_v2;
 mod simplify;
@@ -111,6 +112,10 @@ pub use rib::{
 pub use ruled_surface::{
     PreparedRuledSurface, RuledSurfaceInputs, build_ruled_surface_definition,
     prepare_ruled_surface_definition, replace_ruled_surface,
+};
+pub use sculpt::{
+    PreparedSculpt, SculptFeatureInputs, build_sculpt_definition, prepare_sculpt_definition,
+    replace_sculpt,
 };
 pub use shell::{PreparedShell, prepare_shell};
 pub use shell_v2::{

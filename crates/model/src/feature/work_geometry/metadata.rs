@@ -23,6 +23,7 @@ impl AuthoredFeature<WorkGeometryDefinition> {
                     | WorkGeometryDefinition::DeleteFace(_)
                     | WorkGeometryDefinition::ReplaceFace(_)
                     | WorkGeometryDefinition::Split(_)
+                    | WorkGeometryDefinition::Sculpt(_)
                     | WorkGeometryDefinition::SurfaceTrim(_)
                     | WorkGeometryDefinition::Shell(_)
                     | WorkGeometryDefinition::MoveBody(_)

@@ -119,6 +119,14 @@ fn track_replacement(
             owners.insert(id, id);
             return;
         }
+        PartFeatureDefinition::Sculpt(sculpt) => {
+            if let Some(source) = sculpt.target_solid_source() {
+                source
+            } else {
+                owners.insert(id, id);
+                return;
+            }
+        }
         PartFeatureDefinition::Split(split) => split.body_source(),
         PartFeatureDefinition::SurfaceTrim(trim) => trim.body_source(),
         PartFeatureDefinition::Mark(mark) => mark.body_source(),
