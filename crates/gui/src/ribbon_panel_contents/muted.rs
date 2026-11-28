@@ -258,6 +258,10 @@ pub(super) fn part_freeform_controls(
             "Plane",
             crate::GuiShellAction::FreeformPlane(crate::GuiFreeformPlaneAction::Open),
         ),
+        (
+            "Face",
+            crate::GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open),
+        ),
     ]
     .into_iter()
     .enumerate()
