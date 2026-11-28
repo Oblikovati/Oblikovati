@@ -411,6 +411,15 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_combine(feature, base, tools, input)
     }
+    fn evaluate_copy_object(
+        &mut self,
+        feature: FeatureId,
+        sources: &[&NamedSolid],
+        target: Option<&NamedSolid>,
+        input: oblikovati_model::feature::copy_object::ResolvedCopyObject,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_copy_object(feature, sources, target, input)
+    }
     fn evaluate_draft(
         &mut self,
         feature: FeatureId,

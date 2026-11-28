@@ -8,6 +8,8 @@ mod boundary_patch_replay;
 mod chamfer_v2;
 #[path = "combine_replay.rs"]
 mod combine_replay;
+#[path = "copy_object_replay.rs"]
+mod copy_object_replay;
 #[path = "delete_face_replay.rs"]
 mod delete_face_replay;
 #[path = "direct_edit_replay.rs"]

@@ -199,39 +199,6 @@ pub trait PartFeatureEvaluator {
             "combine: expected an available solid Boolean evaluator".into(),
         ))
     }
-    /// Construct a named face draft; example: `backend.evaluate_draft(id, body, input)`.
-    fn evaluate_draft(
-        &mut self,
-        _feature: FeatureId,
-        _body: &Self::Body,
-        _input: crate::feature::draft::ResolvedDraft,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "draft: expected an available named-face evaluator".into(),
-        ))
-    }
-    /// Apply a cosmetic/specification thread to a cylindrical or conical face.
-    fn evaluate_thread(
-        &mut self,
-        _feature: FeatureId,
-        _body: &Self::Body,
-        _input: crate::feature::thread::ResolvedThread,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "thread: expected an available cylindrical/conical face evaluator".into(),
-        ))
-    }
-    /// Remove selected faces with optional healing; example: `backend.evaluate_delete_face(id, body, input)`.
-    fn evaluate_delete_face(
-        &mut self,
-        _feature: FeatureId,
-        _body: &Self::Body,
-        _input: crate::feature::delete_face::ResolvedDeleteFace,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "delete face: expected an available named-face evaluator".into(),
-        ))
-    }
     /// Replace selected faces on a solid with replacement surfaces/faces; example: `backend.evaluate_replace_face(id, body, &new_bodies, input)`.
     fn evaluate_replace_face(
         &mut self,
@@ -245,6 +212,15 @@ pub trait PartFeatureEvaluator {
         ))
     }
     unsupported_body_eval! {
+        /// Construct a named face draft; example: `backend.evaluate_draft(id, body, input)`.
+        evaluate_draft(crate::feature::draft::ResolvedDraft) =>
+            "draft: expected an available named-face evaluator";
+        /// Apply a cosmetic/specification thread to a cylindrical or conical face.
+        evaluate_thread(crate::feature::thread::ResolvedThread) =>
+            "thread: expected an available cylindrical/conical face evaluator";
+        /// Remove selected faces with optional healing; example: `backend.evaluate_delete_face(id, body, input)`.
+        evaluate_delete_face(crate::feature::delete_face::ResolvedDeleteFace) =>
+            "delete face: expected an available named-face evaluator";
         /// Thicken selected faces into a solid or offset them into a surface shell.
         evaluate_thicken_offset(crate::feature::thicken_offset::ResolvedThickenOffset) =>
             "thicken/offset: expected an available face thicken/offset evaluator";
@@ -419,6 +395,18 @@ pub trait PartFeatureEvaluator {
     ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
         Err(PartFeatureFailure::Unsupported(
             "derive: expected an available derived-part evaluator".into(),
+        ))
+    }
+    /// Copy selected bodies into a surface, composite, or joined surface body.
+    fn evaluate_copy_object(
+        &mut self,
+        _feature: FeatureId,
+        _sources: &[&Self::Body],
+        _target: Option<&Self::Body>,
+        _input: crate::feature::copy_object::ResolvedCopyObject,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported(
+            "copy object: expected an available copy-object evaluator".into(),
         ))
     }
     /// Construct a fitted surface body from selected facets of an imported mesh body.

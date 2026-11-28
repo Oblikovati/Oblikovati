@@ -181,6 +181,7 @@ impl DatumCollection {
             | WorkGeometryDefinition::Hole(_)
             | WorkGeometryDefinition::Slot(_)
             | WorkGeometryDefinition::Combine(_)
+            | WorkGeometryDefinition::CopyObject(_)
             | WorkGeometryDefinition::DirectEdit(_)
             | WorkGeometryDefinition::Draft(_)
             | WorkGeometryDefinition::Thread(_)

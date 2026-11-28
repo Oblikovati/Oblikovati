@@ -195,6 +195,18 @@ where
             .evaluate_replace_face(feature, body.get(), &inner, input)
             .map(PrefixBody::Created)
     }
+    fn evaluate_copy_object(
+        &mut self,
+        feature: FeatureId,
+        sources: &[&Self::Body],
+        target: Option<&Self::Body>,
+        input: crate::feature::copy_object::ResolvedCopyObject,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        let inner: Vec<_> = sources.iter().map(|body| body.get()).collect();
+        self.0
+            .evaluate_copy_object(feature, &inner, target.map(PrefixBody::get), input)
+            .map(PrefixBody::Created)
+    }
     fn evaluate_stitch(
         &mut self,
         feature: FeatureId,

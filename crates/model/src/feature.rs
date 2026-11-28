@@ -11,6 +11,7 @@ pub mod chamfer;
 pub mod chamfer_options;
 pub mod circular_pattern;
 pub mod combine;
+pub mod copy_object;
 pub mod delete_face;
 pub mod derived_part;
 pub mod direct_edit;

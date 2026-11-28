@@ -16,6 +16,7 @@ mod boundary_patch_evaluation;
 mod checkpoints;
 mod circular_pattern_evaluation;
 mod combine_evaluation;
+mod copy_object_evaluation;
 mod delete_face_evaluation;
 mod extend_surface_evaluation;
 mod finish_evaluation;
@@ -74,6 +75,7 @@ pub enum PartFeatureDefinition {
     Hole(Box<super::hole::HoleDefinition>),
     Slot(Box<super::slot::SlotDefinition>),
     Combine(Box<super::combine::CombineDefinition>),
+    CopyObject(Box<super::copy_object::CopyObjectDefinition>),
     DirectEdit(Box<super::direct_edit::DirectEditDefinition>),
     Draft(Box<super::draft::DraftDefinition>),
     Thread(Box<super::thread::ThreadDefinition>),
@@ -146,6 +148,7 @@ impl PartFeatureDefinition {
             Self::Hole(_) => "hole",
             Self::Slot(_) => "slot",
             Self::Combine(_) => "combine",
+            Self::CopyObject(_) => "copy-object",
             Self::DirectEdit(_) => "direct-edit",
             Self::Draft(_) => "draft",
             Self::Thread(_) => "thread",
@@ -195,6 +198,7 @@ impl PartFeatureDefinition {
                 | Self::Hole(_)
                 | Self::Slot(_)
                 | Self::Combine(_)
+                | Self::CopyObject(_)
                 | Self::DirectEdit(_)
                 | Self::Draft(_)
                 | Self::Thread(_)

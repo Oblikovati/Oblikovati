@@ -27,6 +27,7 @@ pub enum WorkPlaneDefinitionRecipe {
     Hole(crate::feature::hole::HoleRecipe),
     Slot(crate::feature::slot::SlotRecipe),
     Combine(crate::feature::combine::CombineRecipe),
+    CopyObject(crate::feature::copy_object::CopyObjectRecipe),
     DirectEdit(crate::feature::direct_edit::DirectEditRecipe),
     Draft(crate::feature::draft::DraftRecipe),
     Thread(crate::feature::thread::ThreadRecipe),
@@ -101,6 +102,7 @@ impl WorkPlaneDefinition {
             Self::Hole(definition) => Source::Hole(definition.recipe()),
             Self::Slot(definition) => Source::Slot(definition.recipe()),
             Self::Combine(definition) => Source::Combine(definition.recipe()),
+            Self::CopyObject(definition) => Source::CopyObject(definition.recipe()),
             Self::DirectEdit(definition) => Source::DirectEdit(definition.recipe()),
             Self::Draft(definition) => Source::Draft(definition.recipe()),
             Self::Thread(definition) => Source::Thread(definition.recipe()),
@@ -258,6 +260,7 @@ fn restore_definition(
             .map_err(WorkPlaneError::BodyReference),
         ExtendSurface(recipe) => crate::feature::extend_surface::restore_definition(recipe),
         FitMeshFace(recipe) => crate::feature::fit_mesh_face::restore_definition(recipe),
+        CopyObject(recipe) => crate::feature::copy_object::restore_definition(recipe),
         BoundaryPatch(recipe) => {
             crate::feature::boundary_patch::BoundaryPatchDefinition::from_recipe(recipe)
                 .map(|definition| WorkPlaneDefinition::BoundaryPatch(Box::new(definition)))

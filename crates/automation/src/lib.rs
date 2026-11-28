@@ -33,6 +33,7 @@ mod circular_pattern;
 mod coil;
 mod combine;
 mod command_owner;
+mod copy_object;
 mod decal;
 mod delete_face;
 mod derive;
