@@ -17,6 +17,7 @@ pub struct LoadedParameterPackage {
     pub interests: oblikovati_model::interest::DocumentInterests,
     pub resources: std::collections::BTreeMap<String, oblikovati_model::resource::DocumentResource>,
     pub body_names: std::collections::BTreeMap<String, String>,
+    pub export_objects: std::collections::BTreeMap<String, bool>,
     pub design_views: Vec<String>,
     pub part_design_views: Option<oblikovati_model::part_design_view::PartDesignViews>,
     pub model_states: Option<oblikovati_model::model_state::ModelStateMembers>,
@@ -56,6 +57,7 @@ pub fn load_parameter_package(
         interests: prepared.interests,
         resources: prepared.resources,
         body_names: prepared.body_names,
+        export_objects: prepared.export_objects,
         design_views: prepared.design_views,
         part_design_views: prepared.part_design_views,
         model_states: prepared.model_states,
@@ -80,6 +82,7 @@ pub struct PreparedParameterPackage {
     pub interests: oblikovati_model::interest::DocumentInterests,
     pub resources: std::collections::BTreeMap<String, oblikovati_model::resource::DocumentResource>,
     pub body_names: std::collections::BTreeMap<String, String>,
+    pub export_objects: std::collections::BTreeMap<String, bool>,
     pub design_views: Vec<String>,
     pub part_design_views: Option<oblikovati_model::part_design_view::PartDesignViews>,
     pub model_states: Option<oblikovati_model::model_state::ModelStateMembers>,
@@ -118,6 +121,9 @@ pub fn read_parameter_package(
         .map_err(|error| load_error(path, LoadFailure::Codec(error)))?;
     let body_names = package
         .restore_body_names()
+        .map_err(|error| load_error(path, LoadFailure::Codec(error)))?;
+    let export_objects = package
+        .restore_export_objects()
         .map_err(|error| load_error(path, LoadFailure::Codec(error)))?;
     let design_views = package
         .restore_design_views()
@@ -175,6 +181,7 @@ pub fn read_parameter_package(
         resources,
         assets,
         body_names,
+        export_objects,
         design_views,
         part_design_views,
         model_states,
