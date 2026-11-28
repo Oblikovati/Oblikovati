@@ -72,6 +72,7 @@ pub(crate) fn feature_glyph(kind: &str) -> Option<IconGlyph> {
         "Shell" => IconGlyph::Shell,
         "Split" => IconGlyph::Split,
         "Trim" | "Surface Trim" => IconGlyph::TrimSurface,
+        "Sculpt" => IconGlyph::Sculpt,
         "Finish" => IconGlyph::Finish,
         "iMate" => IconGlyph::IMate,
         "Extend Surface" => IconGlyph::ExtendSurface,

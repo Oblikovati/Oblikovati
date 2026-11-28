@@ -80,6 +80,7 @@ pub struct GuiModelBrowser {
     pub split_edits: std::collections::BTreeMap<FeatureId, crate::GuiSplitEditSeed>,
     /// Authored options for editable Surface Trim features.
     pub surface_trim_edits: std::collections::BTreeMap<FeatureId, crate::GuiSurfaceTrimEditSeed>,
+    pub sculpt_edits: std::collections::BTreeMap<FeatureId, crate::GuiSculptEditSeed>,
     /// Authored options for editable Mark features.
     pub mark_edits: std::collections::BTreeMap<FeatureId, crate::GuiMarkEditSeed>,
     /// Authored options for editable Finish features.

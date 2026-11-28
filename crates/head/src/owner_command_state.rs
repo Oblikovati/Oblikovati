@@ -80,6 +80,7 @@ impl<
             .workspace()
             .session(document)
             .map_err(|cause| cause.to_string())?;
+        let doc_gen = session.generation();
         let (inference_scope, inference_scope_error) = self.gui_inference_scope()?;
         let active_edit = self
             .active_sketch_edit()
@@ -288,6 +289,8 @@ impl<
             split_pick: self.gui_split_pick(document, session.generation()),
             surface_trim_preview: self.gui_surface_trim_preview(document, session.generation()),
             surface_trim_pick: self.gui_surface_trim_pick(document, session.generation()),
+            sculpt_preview: self.gui_sculpt_preview(document, session.generation()),
+            sculpt_pick: self.gui_sculpt_pick(document, session.generation()),
             mark_eligibility: self.part_mark_eligibility(document),
             mark_preview: self.gui_mark_preview(document, session.generation()),
             mark_face_pick: self.gui_mark_face_pick(document, session.generation()),
@@ -313,37 +316,31 @@ impl<
             fit_mesh_face_pick: self.gui_fit_mesh_face_pick(document, session.generation()),
             simplify_preview: self.gui_simplify_preview(document, session.generation()),
             simplify_pick: self.gui_simplify_pick(document, session.generation()),
-            rectangular_pattern_preview: self
-                .gui_rectangular_pattern_preview(document, session.generation()),
-            rectangular_pattern_pick: self
-                .gui_rectangular_pattern_pick(document, session.generation()),
+            rectangular_pattern_preview: self.gui_rectangular_pattern_preview(document, doc_gen),
+            rectangular_pattern_pick: self.gui_rectangular_pattern_pick(document, doc_gen),
             rectangular_pattern_active: self.create_features.rectangular_pattern.active,
-            circular_pattern_preview: self
-                .gui_circular_pattern_preview(document, session.generation()),
-            circular_pattern_pick: self.gui_circular_pattern_pick(document, session.generation()),
+            circular_pattern_preview: self.gui_circular_pattern_preview(document, doc_gen),
+            circular_pattern_pick: self.gui_circular_pattern_pick(document, doc_gen),
             sketch_driven_pattern_preview: self
-                .gui_sketch_driven_pattern_preview(document, session.generation()),
-            sketch_driven_pattern_pick: self
-                .gui_sketch_driven_pattern_pick(document, session.generation()),
-            copy_object_preview: self.gui_copy_object_preview(document, session.generation()),
-            copy_object_pick: self.gui_copy_object_pick(document, session.generation()),
-            bend_part_preview: self.gui_bend_part_preview(document, session.generation()),
-            bend_part_pick: self.gui_bend_part_pick(document, session.generation()),
+                .gui_sketch_driven_pattern_preview(document, doc_gen),
+            sketch_driven_pattern_pick: self.gui_sketch_driven_pattern_pick(document, doc_gen),
+            copy_object_preview: self.gui_copy_object_preview(document, doc_gen),
+            copy_object_pick: self.gui_copy_object_pick(document, doc_gen),
+            bend_part_preview: self.gui_bend_part_preview(document, doc_gen),
+            bend_part_pick: self.gui_bend_part_pick(document, doc_gen),
             active_freeform_feature: self.active_freeform_for(document),
             freeform_box_active: self.create_features.freeform.box_active,
-            freeform_box_preview: self.gui_freeform_box_preview(document, session.generation()),
-            freeform_box_pick: self.gui_freeform_box_pick(document, session.generation()),
-            repair_bodies_pick: self.gui_repair_bodies_pick(document, session.generation()),
+            freeform_box_preview: self.gui_freeform_box_preview(document, doc_gen),
+            freeform_box_pick: self.gui_freeform_box_pick(document, doc_gen),
+            repair_bodies_pick: self.gui_repair_bodies_pick(document, doc_gen),
             repair_bodies_dialog_active: self.create_features.repair_bodies.dialog_active,
             repair_environment: self.gui_repair_environment_state(document),
             freeform_sphere_active: self.create_features.freeform.sphere.active,
-            freeform_sphere_preview: self
-                .gui_freeform_sphere_preview(document, session.generation()),
-            freeform_sphere_pick: self.gui_freeform_sphere_pick(document, session.generation()),
+            freeform_sphere_preview: self.gui_freeform_sphere_preview(document, doc_gen),
+            freeform_sphere_pick: self.gui_freeform_sphere_pick(document, doc_gen),
             freeform_cylinder_active: self.create_features.freeform.cylinder_active,
-            freeform_cylinder_preview: self
-                .gui_freeform_cylinder_preview(document, session.generation()),
-            freeform_cylinder_pick: self.gui_freeform_cylinder_pick(document, session.generation()),
+            freeform_cylinder_preview: self.gui_freeform_cylinder_preview(document, doc_gen),
+            freeform_cylinder_pick: self.gui_freeform_cylinder_pick(document, doc_gen),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

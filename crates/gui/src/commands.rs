@@ -373,6 +373,7 @@ pub enum GuiShellAction {
     DirectEdit(crate::GuiDirectEditAction),
     Split(crate::GuiSplitAction),
     SurfaceTrim(crate::GuiSurfaceTrimAction),
+    Sculpt(crate::GuiSculptAction),
     Mark(crate::GuiMarkAction),
     Finish(crate::GuiFinishAction),
     IMate(crate::GuiIMateAction),

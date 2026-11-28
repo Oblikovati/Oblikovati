@@ -188,6 +188,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.surface_trim_command(action)
         }
+        fn sculpt_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSculptAction,
+        ) -> Result<bool, String> {
+            self.sculpt_command(action)
+        }
         fn mark_from_gui(&mut self, action: oblikovati_gui::GuiMarkAction) -> Result<bool, String> {
             self.mark_command(action)
         }

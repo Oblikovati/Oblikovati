@@ -68,7 +68,8 @@ pub(crate) fn feature_row<'ui>(
         (false, Some(open)) => node.opened(open, Condition::Always),
         (false, None) => node,
     };
-    let muted = feature.suppressed.then(|| {
+    let hidden = browser.hidden_datums.contains(&feature.id);
+    let muted = (feature.suppressed || hidden).then(|| {
         ui.push_style_color(
             imgui::StyleColor::Text,
             ui.style_color(imgui::StyleColor::TextDisabled),

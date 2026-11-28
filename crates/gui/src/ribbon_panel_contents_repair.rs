@@ -35,6 +35,10 @@ pub(super) fn part_surface(
             GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::Open),
         ),
         (
+            "Sculpt",
+            GuiShellAction::Sculpt(crate::GuiSculptAction::Open),
+        ),
+        (
             "Fit Mesh Face",
             GuiShellAction::FitMeshFace(crate::GuiFitMeshFaceAction::Open),
         ),

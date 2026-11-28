@@ -67,6 +67,8 @@ pub(super) mod owner_revolve;
 pub(super) mod owner_rib;
 #[path = "owner_ruled_surface.rs"]
 pub(super) mod owner_ruled_surface;
+#[path = "owner_sculpt.rs"]
+pub(super) mod owner_sculpt;
 #[path = "owner_shell_face_body.rs"]
 mod owner_shell_face_body;
 #[path = "owner_shell_feature.rs"]
@@ -124,6 +126,7 @@ pub(super) struct CreateFeatureState {
     pub(super) stitch: owner_stitch::StitchOwnerState,
     pub(super) split: owner_split::SplitOwnerState,
     pub(super) surface_trim: owner_surface_trim::SurfaceTrimOwnerState,
+    pub(super) sculpt: owner_sculpt::SculptOwnerState,
     pub(super) mark: owner_mark::MarkOwnerState,
     pub(super) finish: owner_finish::FinishOwnerState,
     pub(super) imate: owner_imate::IMateOwnerState,

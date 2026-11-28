@@ -173,6 +173,8 @@ pub struct GuiCommandState {
     pub split_pick: Option<crate::GuiSplitPick>,
     pub surface_trim_preview: Option<crate::GuiSurfaceTrimPreviewState>,
     pub surface_trim_pick: Option<crate::GuiSurfaceTrimPick>,
+    pub sculpt_preview: Option<crate::GuiSculptPreviewState>,
+    pub sculpt_pick: Option<crate::GuiSculptPick>,
     pub mark_eligibility: crate::GuiMarkEligibility,
     pub mark_preview: Option<crate::GuiMarkPreviewState>,
     pub mark_face_pick: Option<crate::GuiMarkFacePick>,

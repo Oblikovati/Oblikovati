@@ -169,6 +169,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::Stitch(_)
         | GuiShellAction::Split(_)
         | GuiShellAction::SurfaceTrim(_)
+        | GuiShellAction::Sculpt(_)
         | GuiShellAction::Mark(_)
         | GuiShellAction::Finish(_)
         | GuiShellAction::IMate(_)

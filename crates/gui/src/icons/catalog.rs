@@ -156,6 +156,7 @@ glyph_catalog! {
     ExtendSurface => "extend-surface",
     RuledSurface => "ruled-surface",
     Stitch => "stitch",
+    Sculpt => "sculpt",
     TrimSurface => "trim-surface",
     FitMeshFace => "fit-mesh-face",
     FreeformBox => "freeform-box",

@@ -228,6 +228,7 @@ mod mark_dialog;
 mod mirror_dialog;
 mod repair_bodies_dialog;
 mod replace_face_dialog;
+mod sculpt_dialog;
 mod simplify_dialog;
 mod sketch_driven_pattern_dialog;
 mod slot_dialog;
@@ -308,6 +309,10 @@ pub use repair_bodies_dialog::{
 pub use replace_face_dialog::{
     GuiReplaceFaceAction, GuiReplaceFaceEditSeed, GuiReplaceFacePick, GuiReplaceFacePickMode,
     GuiReplaceFacePreview, GuiReplaceFacePreviewState, GuiReplaceFaceRequest,
+};
+pub use sculpt_dialog::{
+    GuiSculptAction, GuiSculptEditSeed, GuiSculptPick, GuiSculptPickKind, GuiSculptPickMode,
+    GuiSculptPreview, GuiSculptPreviewState, GuiSculptRequest,
 };
 pub use simplify_dialog::{
     GuiSimplifyAction, GuiSimplifyBodySummary, GuiSimplifyEditSeed, GuiSimplifyPick,

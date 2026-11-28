@@ -123,6 +123,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::Stitch(action) => owner.stitch_from_gui(action.clone()),
         GuiShellAction::Split(action) => owner.split_from_gui(action.clone()),
         GuiShellAction::SurfaceTrim(action) => owner.surface_trim_from_gui(action.clone()),
+        GuiShellAction::Sculpt(action) => owner.sculpt_from_gui(action.clone()),
         GuiShellAction::Mark(action) => owner.mark_from_gui(action.clone()),
         GuiShellAction::Finish(action) => owner.finish_from_gui(action.clone()),
         GuiShellAction::IMate(action) => owner.imate_from_gui(action.clone()),

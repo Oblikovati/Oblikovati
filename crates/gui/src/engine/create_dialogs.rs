@@ -22,6 +22,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) export_objects: crate::export_objects_dialog::ExportObjectsDialog,
     pub(super) extract_ifeature: crate::extract_ifeature_dialog::ExtractIFeatureDialog,
     pub(super) stitch: crate::stitch_dialog::StitchDialog,
+    pub(super) sculpt: crate::sculpt_dialog::SculptDialog,
     pub(super) surface_trim: crate::surface_trim_dialog::SurfaceTrimDialog,
     pub(super) grounded_point: crate::work_point::overlay::GroundedPointHud,
     pub(super) work_plane: crate::work_plane_dialog::WorkPlaneDialog,
@@ -67,6 +68,7 @@ impl CreateFeatureDialogs {
         self.export_objects.register_dockable(registry)?;
         self.extract_ifeature.register_dockable(registry)?;
         self.stitch.register_dockable(registry)?;
+        self.sculpt.register_dockable(registry)?;
         self.surface_trim.register_dockable(registry)?;
         self.grounded_point.register_dockable(registry)?;
         self.extend_surface.register_dockable(registry)?;
@@ -114,6 +116,7 @@ impl CreateFeatureDialogs {
         self.ruled_surface.synchronize(state, actions);
         self.replace_face.synchronize(state, actions);
         self.stitch.synchronize(state, actions);
+        self.sculpt.synchronize(state, actions);
         self.surface_trim.synchronize(state, actions);
         self.mirror.synchronize(state, actions);
         self.fit_mesh_face.synchronize(state, actions);
@@ -314,6 +317,12 @@ impl CreateFeatureDialogs {
             GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::OpenEdit(f)) => {
                 self.surface_trim.open(state, Some(f), actions)
             }
+            GuiShellAction::Sculpt(crate::GuiSculptAction::Open) => {
+                self.sculpt.open(state, None, actions)
+            }
+            GuiShellAction::Sculpt(crate::GuiSculptAction::OpenEdit(f)) => {
+                self.sculpt.open(state, Some(f), actions)
+            }
             GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => {
                 self.freeform_sphere.close(actions);
                 self.freeform_box.open(state, actions)
@@ -367,6 +376,7 @@ impl CreateFeatureDialogs {
         self.ruled_surface.close(actions);
         self.replace_face.close(actions);
         self.stitch.close(actions);
+        self.sculpt.close(actions);
         self.surface_trim.close(actions);
         self.mirror.close(actions);
         self.fit_mesh_face.close(actions);
@@ -417,6 +427,7 @@ impl CreateFeatureDialogs {
         self.extract_ifeature
             .panel(ui, commands, (area, icons), selected);
         self.stitch.panel(ui, commands, (area, icons), selected);
+        self.sculpt.panel(ui, commands, area, selected);
         self.grounded_point.panel(ui, commands, area, selected);
         self.extend_surface
             .panel(ui, commands, (area, icons), selected);
