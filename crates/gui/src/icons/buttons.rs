@@ -286,6 +286,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::Freeform(crate::GuiFreeformAction::ToggleTranslucent) => {
             IconGlyph::FreeformToggleTranslucent
         }
+        GuiShellAction::Freeform(
+            crate::GuiFreeformAction::OpenCrease | crate::GuiFreeformAction::OpenUncrease,
+        ) => IconGlyph::FreeformCreaseEdges,
         GuiShellAction::Freeform(crate::GuiFreeformAction::Finish) => IconGlyph::FinishSketch,
         GuiShellAction::IMate(crate::GuiIMateAction::Open) => IconGlyph::IMate,
         GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open) => IconGlyph::RepairBodies,

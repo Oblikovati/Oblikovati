@@ -46,6 +46,8 @@ mod solid_finish;
 mod solid_fit_mesh_face;
 #[path = "../freeform-box/steps.rs"]
 mod solid_freeform_box;
+#[path = "../freeform-crease-edges/steps.rs"]
+mod solid_freeform_crease_edges;
 #[path = "../freeform-cylinder/steps.rs"]
 mod solid_freeform_cylinder;
 #[path = "../freeform-face/steps.rs"]

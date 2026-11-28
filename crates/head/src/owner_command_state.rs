@@ -334,6 +334,7 @@ impl<
             active_freeform_feature: self.active_freeform_for(document),
             freeform_faceted_display: self.create_features.freeform.faceted_display,
             freeform_translucent: self.create_features.freeform.translucent,
+            freeform_crease: self.gui_freeform_crease_state(document),
             freeform_box_active: self.create_features.freeform.box_active,
             freeform_box_preview: self.gui_freeform_box_preview(document, session.generation()),
             freeform_box_pick: self.gui_freeform_box_pick(document, session.generation()),

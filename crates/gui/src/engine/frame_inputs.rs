@@ -26,7 +26,12 @@ pub(super) fn sketch_activation(
 ) -> (bool, bool) {
     let now_open = crate::widget_abi::any_popup_open(ui);
     let popup = std::mem::replace(popup_was_open, now_open) || now_open;
-    let activation = request.commands.sketch_at_ready
+    let activation = (request.commands.sketch_at_ready
+        || request
+            .commands
+            .freeform_crease
+            .as_ref()
+            .is_some_and(|c| c.mode.is_some()))
         && !request.commands.transaction_open
         && !popup
         && !ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel())

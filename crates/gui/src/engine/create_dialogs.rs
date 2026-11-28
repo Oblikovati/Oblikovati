@@ -47,6 +47,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_quadball: crate::freeform_quadball_dialog::FreeformQuadballDialog,
     pub(super) freeform_plane: crate::freeform_plane_dialog::FreeformPlaneDialog,
     pub(super) freeform_face: crate::freeform_face_dialog::FreeformFaceDialog,
+    pub(super) freeform_crease: crate::freeform_crease_dialog::FreeformCreaseDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -94,6 +95,7 @@ impl CreateFeatureDialogs {
         self.freeform_quadball.register_dockable(registry)?;
         self.freeform_plane.register_dockable(registry)?;
         self.freeform_face.register_dockable(registry)?;
+        self.freeform_crease.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -143,6 +145,7 @@ impl CreateFeatureDialogs {
             .status_prompt()
             .or_else(|| self.unwrap.status_prompt())
             .or_else(|| self.freeform_face.status_prompt())
+            .or_else(|| self.freeform_crease.status_prompt())
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| {
                 state
@@ -342,6 +345,12 @@ impl CreateFeatureDialogs {
             GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open) => {
                 self.freeform_face.open(state)
             }
+            GuiShellAction::Freeform(crate::GuiFreeformAction::OpenCrease) => self
+                .freeform_crease
+                .open(state, crate::GuiFreeformCreaseMode::Crease, actions),
+            GuiShellAction::Freeform(crate::GuiFreeformAction::OpenUncrease) => self
+                .freeform_crease
+                .open(state, crate::GuiFreeformCreaseMode::Uncrease, actions),
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }
@@ -406,6 +415,7 @@ impl CreateFeatureDialogs {
         self.freeform_quadball.close(actions);
         self.freeform_plane.close(actions);
         self.freeform_face.close(actions);
+        self.freeform_crease.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -479,6 +489,8 @@ impl CreateFeatureDialogs {
         self.freeform_plane
             .panel(ui, commands, (area, icons), selected);
         self.freeform_face
+            .panel(ui, commands, (area, icons), selected);
+        self.freeform_crease
             .panel(ui, commands, (area, icons), selected);
     }
 }

@@ -54,43 +54,47 @@ impl<
         };
         let smooth = !self.create_features.freeform.faceted_display;
         let translucent = self.create_features.freeform.translucent;
-        if def.is_finished() && smooth && !translucent {
+        let has_creases = self.has_freeform_crease_overlay(document, form_id);
+        if def.is_finished() && smooth && !translucent && !has_creases {
             return Ok((Vec::new(), false));
         }
         let mut tris = Vec::new();
-        for primitive in def.primitives() {
-            match primitive {
-                FreeformPrimitive::Box(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_box_display_triangles(
-                        &plane,
-                        spec,
-                        smooth,
-                        translucent,
-                    ));
-                }
-                FreeformPrimitive::Sphere(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_sphere_preview_triangles(&plane, spec));
-                }
-                FreeformPrimitive::Cylinder(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_cylinder_preview_triangles(&plane, spec));
-                }
-                FreeformPrimitive::Torus(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_torus_preview_triangles(&plane, spec));
-                }
-                FreeformPrimitive::Quadball(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_quadball_preview_triangles(&plane, spec));
-                }
-                FreeformPrimitive::Plane(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_plane_preview_triangles(&plane, spec));
+        if !def.is_finished() || !smooth || translucent {
+            for primitive in def.primitives() {
+                match primitive {
+                    FreeformPrimitive::Box(spec) => {
+                        let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                        tris.extend(build_freeform_box_display_triangles(
+                            &plane,
+                            spec,
+                            smooth,
+                            translucent,
+                        ));
+                    }
+                    FreeformPrimitive::Sphere(spec) => {
+                        let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                        tris.extend(build_freeform_sphere_preview_triangles(&plane, spec));
+                    }
+                    FreeformPrimitive::Cylinder(spec) => {
+                        let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                        tris.extend(build_freeform_cylinder_preview_triangles(&plane, spec));
+                    }
+                    FreeformPrimitive::Torus(spec) => {
+                        let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                        tris.extend(build_freeform_torus_preview_triangles(&plane, spec));
+                    }
+                    FreeformPrimitive::Quadball(spec) => {
+                        let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                        tris.extend(build_freeform_quadball_preview_triangles(&plane, spec));
+                    }
+                    FreeformPrimitive::Plane(spec) => {
+                        let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                        tris.extend(build_freeform_plane_preview_triangles(&plane, spec));
+                    }
                 }
             }
         }
+        self.append_freeform_crease_overlay(document, form_id, &mut tris)?;
         Ok((tris, def.is_finished() && translucent))
     }
 

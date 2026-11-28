@@ -76,6 +76,11 @@ pub enum GuiFreeformAction {
     ToggleSmooth,
     ToggleTranslucent,
     AddDistance,
+    OpenCrease,
+    OpenUncrease,
+    BeginCrease(crate::GuiFreeformCreaseMode),
+    CommitCrease,
+    CancelCrease,
     Finish,
 }
 
@@ -134,9 +139,21 @@ impl GuiFreeformAction {
                         .as_ref()
                         .is_some_and(|browser| browser.freeform_features.contains(id))
             }
-            Self::ToggleSmooth | Self::ToggleTranslucent | Self::Finish => {
-                doc_ready && state.authoring == GuiAuthoringContext::Freeform
+            Self::ToggleSmooth
+            | Self::ToggleTranslucent
+            | Self::OpenCrease
+            | Self::OpenUncrease
+            | Self::BeginCrease(_)
+            | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
+            Self::CommitCrease => {
+                doc_ready
+                    && state.authoring == GuiAuthoringContext::Freeform
+                    && state
+                        .freeform_crease
+                        .as_ref()
+                        .is_some_and(|c| c.mode.is_some() && c.selected_edge_count > 0)
             }
+            Self::CancelCrease => true,
             Self::AddDistance => {
                 doc_ready
                     && state.authoring == GuiAuthoringContext::Freeform

@@ -232,6 +232,15 @@ pub(crate) fn draw_panel_content(
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
             muted::part_freeform_controls(ui, origin, state, owners.icons, actions);
         }
+        RibbonPanel::FreeformModify => {
+            crate::freeform_crease_dialog::ribbon_menu::draw(
+                ui,
+                origin,
+                state,
+                owners.icons,
+                actions,
+            );
+        }
         RibbonPanel::FreeformTools => {
             let (pos0, size0) = owners.icons.appearance.cell(0);
             owners.icons.cursor(ui, origin, pos0);
