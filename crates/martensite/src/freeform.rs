@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Certified Part Freeform B-rep solid evaluation (#3918).
+//! Certified Part Freeform B-rep solid and surface evaluation (#3918).
+#[path = "freeform_cylinder.rs"]
+mod cylinder;
+
 use crate::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure,
     EvaluationFailureKind, EvaluationPhase, NamedSolid,
@@ -7,7 +10,7 @@ use crate::{
 use martensite_tkbrep::{
     brep::BRepBuilder,
     topexp::Explorer,
-    topods::{self, Compound, Shape},
+    topods::{self, Compound, Shape, Shell},
 };
 use martensite_tkernel::message::ProgressRange;
 use martensite_tkfillet::{brep_fillet_api::BRepFilletAPIMakeFillet, chfi3d::FilletShape};
@@ -50,17 +53,21 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 "freeform primitives []: expected at least one primitive".into(),
             ));
         }
-        let mut solids = Vec::with_capacity(input.primitives.len());
+        let mut shapes = Vec::with_capacity(input.primitives.len());
         for primitive in &input.primitives {
-            let solid = match primitive {
+            let built = match primitive {
                 ResolvedFreeformPrimitive::Box(spec) => build_rounded_freeform_box(spec)
                     .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
                 ResolvedFreeformPrimitive::Sphere(spec) => build_freeform_sphere(spec)
                     .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
+                ResolvedFreeformPrimitive::Cylinder(spec) => {
+                    cylinder::build_freeform_cylinder(spec)
+                        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?
+                }
             };
-            solids.push(solid);
+            shapes.push(built);
         }
-        let shape = combine_freeform_solids(solids)
+        let shape = combine_freeform_shapes(shapes)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let topology = BlendNamedTopology::from_freeform_solid(
             self.history,
@@ -96,7 +103,7 @@ fn build_rounded_freeform_box(spec: &ResolvedFreeformBox) -> Result<Shape, Strin
         .max(1.0e-4);
     let radius = (min_dim * 0.22).clamp(1.0e-4, min_dim * 0.35);
     let rounded = round_all_box_edges(&raw_box, radius)?;
-    let oriented = orient_shape_to_plane(&rounded, &spec.plane, spec.center_cm, "freeform box")?;
+    let oriented = orient_to_plane(&rounded, &spec.plane, spec.center_cm)?;
     validate_freeform_solid(&oriented, "freeform box")?;
     Ok(oriented)
 }
@@ -108,8 +115,7 @@ fn build_freeform_sphere(spec: &ResolvedFreeformSphere) -> Result<Shape, String>
         .shape()
         .map_err(|cause| format!("freeform sphere shape: {cause}"))?
         .clone();
-    let oriented =
-        orient_shape_to_plane(&raw_sphere, &spec.plane, spec.center_cm, "freeform sphere")?;
+    let oriented = orient_to_plane(&raw_sphere, &spec.plane, spec.center_cm)?;
     validate_freeform_solid(&oriented, "freeform sphere")?;
     Ok(oriented)
 }
@@ -142,11 +148,10 @@ fn round_all_box_edges(raw_box: &Shape, radius: f64) -> Result<Shape, String> {
         .clone())
 }
 
-fn orient_shape_to_plane(
+pub(super) fn orient_to_plane(
     shape: &Shape,
     plane: &SketchPlane,
     center_cm: [f64; 2],
-    label: &str,
 ) -> Result<Shape, String> {
     let recipe = plane.recipe();
     let origin = recipe.origin;
@@ -173,17 +178,17 @@ fn orient_shape_to_plane(
     let mut trsf = Transform3::default();
     trsf.set_displacement(from, to);
     let mut moved = BRepBuilderAPITransform::with_shape(shape, trsf, true, false)
-        .map_err(|cause| format!("{label} transform: {cause}"))?;
+        .map_err(|cause| format!("freeform transform: {cause}"))?;
     moved
         .build(&ProgressRange::default())
-        .map_err(|cause| format!("{label} transform build: {cause}"))?;
+        .map_err(|cause| format!("freeform transform build: {cause}"))?;
     Ok(moved
         .shape()
-        .map_err(|cause| format!("{label} transform shape: {cause}"))?
+        .map_err(|cause| format!("freeform transform shape: {cause}"))?
         .clone())
 }
 
-fn validate_freeform_solid(shape: &Shape, label: &str) -> Result<(), String> {
+pub(super) fn validate_freeform_solid(shape: &Shape, label: &str) -> Result<(), String> {
     let valid = BRepCheckAnalyzer::new(shape, true, false, false)
         .and_then(|analyzer| analyzer.is_valid())
         .map_err(|cause| format!("{label} check: {cause}"))?;
@@ -203,15 +208,36 @@ fn validate_freeform_solid(shape: &Shape, label: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn combine_freeform_solids(mut solids: Vec<Shape>) -> Result<Shape, String> {
-    if solids.len() == 1 {
-        return Ok(solids.remove(0));
+fn combine_freeform_shapes(mut shapes: Vec<Shape>) -> Result<Shape, String> {
+    if shapes.len() == 1 {
+        return Ok(shapes.remove(0));
     }
+    let all_shells = shapes
+        .iter()
+        .all(|shape| matches!(shape.shape_type(), Ok(ShapeEnum::Shell)));
     let builder = BRepBuilder::default();
+    if all_shells {
+        let mut shell = Shell::default();
+        builder.make_shell(&mut shell);
+        let mut result = shell.to_shape().clone();
+        for part in shapes {
+            let mut explorer = Explorer::new(&part, ShapeEnum::Face, ShapeEnum::Shape)
+                .map_err(|cause| format!("freeform shell explorer: {cause}"))?;
+            while explorer.more() {
+                builder
+                    .add(&mut result, explorer.current())
+                    .map_err(|cause| format!("freeform shell add: {cause}"))?;
+                explorer
+                    .next()
+                    .map_err(|cause| format!("freeform shell next: {cause}"))?;
+            }
+        }
+        return Ok(result);
+    }
     let mut compound = Compound::default();
     builder.make_compound(&mut compound);
     let mut result = compound.to_shape().clone();
-    for solid in solids {
+    for solid in shapes {
         builder
             .add(&mut result, &solid)
             .map_err(|cause| format!("freeform compound add: {cause}"))?;

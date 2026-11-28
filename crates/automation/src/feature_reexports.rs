@@ -78,7 +78,8 @@ pub use super::fit_mesh_face::{
     prepare_fit_mesh_face_definition, replace_fit_mesh_face,
 };
 pub use super::freeform::{
-    PreparedFreeform, append_freeform_primitive, prepare_freeform_box, prepare_freeform_sphere,
+    PreparedFreeform, append_freeform_primitive, prepare_freeform_box, prepare_freeform_cylinder,
+    prepare_freeform_sphere,
     replace_freeform,
 };
 pub use super::imate::{

@@ -160,3 +160,7 @@ path = "tests/repair_bodies.rs"
 [[test]]
 name = "freeform_sphere_replay"
 path = "tests/freeform_sphere_replay.rs"
+
+[[test]]
+name = "freeform_cylinder_replay"
+path = "tests/freeform_cylinder_replay.rs"
