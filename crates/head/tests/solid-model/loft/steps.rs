@@ -12,6 +12,8 @@ mod solid_circular_pattern;
 mod solid_coil;
 #[path = "../combine/steps.rs"]
 mod solid_combine;
+#[path = "../content-center-feature/steps.rs"]
+mod solid_content_center_feature;
 #[path = "../copy_object/steps.rs"]
 mod solid_copy_object;
 #[path = "../create_ipart/steps.rs"]
