@@ -68,6 +68,9 @@ pub(super) fn feature_edit_action(
     if browser.finish_edits.contains_key(&feature.id) {
         return GuiShellAction::Finish(crate::GuiFinishAction::OpenEdit(feature.id));
     }
+    if browser.imate_edits.contains_key(&feature.id) {
+        return GuiShellAction::IMate(crate::GuiIMateAction::OpenEdit(feature.id));
+    }
     if browser.extend_surface_edits.contains_key(&feature.id) {
         return GuiShellAction::ExtendSurface(crate::GuiExtendSurfaceAction::OpenEdit(feature.id));
     }
@@ -171,6 +174,8 @@ pub(super) fn feature_edit_label(
 ) -> &'static str {
     if browser.derive_edits.contains_key(&feature.id) {
         "Edit Derived Part"
+    } else if browser.imate_edits.contains_key(&feature.id) {
+        "Edit iMate"
     } else {
         "Edit Feature"
     }

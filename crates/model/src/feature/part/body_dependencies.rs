@@ -123,6 +123,7 @@ fn track_replacement(
         PartFeatureDefinition::SurfaceTrim(trim) => trim.body_source(),
         PartFeatureDefinition::Mark(mark) => mark.body_source(),
         PartFeatureDefinition::Finish(finish) => finish.body_source(),
+        PartFeatureDefinition::IMate(imate) => imate.body_source(),
         PartFeatureDefinition::ExtendSurface(extend) => extend.body_source(),
         PartFeatureDefinition::RuledSurface(_)
         | PartFeatureDefinition::FitMeshFace(_)

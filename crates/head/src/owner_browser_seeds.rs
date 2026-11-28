@@ -33,6 +33,8 @@ impl<
                 owner_blend::owner_thread::edit_seeds(snapshot, current_eval, history, name);
             browser.finish_edits =
                 owner_blend::owner_finish::edit_seeds(snapshot, current_eval, history, name);
+            browser.imate_edits =
+                owner_blend::owner_imate::edit_seeds(snapshot, current_eval, history, name);
         }
         let name = self
             .files

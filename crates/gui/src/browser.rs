@@ -373,7 +373,7 @@ impl BrowserTree<'_> {
     }
     fn features(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         if let Some(_features) = self.branch("Features", true) {
-            for feature in self.browser.features.iter().filter(|f| f.kind != "Finish") {
+            for feature in browser_finish::regular_features(&self.browser.features) {
                 self.feature(feature, self.expansion, view, actions, true);
             }
         }

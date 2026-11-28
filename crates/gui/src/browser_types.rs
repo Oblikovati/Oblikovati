@@ -80,6 +80,8 @@ pub struct GuiModelBrowser {
     pub mark_edits: std::collections::BTreeMap<FeatureId, crate::GuiMarkEditSeed>,
     /// Authored options for editable Finish features.
     pub finish_edits: std::collections::BTreeMap<FeatureId, crate::GuiFinishEditSeed>,
+    /// Authored options for editable iMate features.
+    pub imate_edits: std::collections::BTreeMap<FeatureId, crate::GuiIMateEditSeed>,
     /// Authored options for editable Ruled Surface features.
     pub ruled_surface_edits: std::collections::BTreeMap<FeatureId, crate::GuiRuledSurfaceEditSeed>,
     /// Authored UCS features mapped to their persisted visibility flag.

@@ -424,6 +424,7 @@ fn feature_kind(definition: &PartFeatureDefinition) -> &'static str {
         SurfaceTrim(_) => "surface-trim",
         Mark(_) => "mark",
         Finish(_) => "finish",
+        IMate(_) => "imate",
         ExtendSurface(_) => "extend-surface",
         BoundaryPatch(_) => "boundary-patch",
         RuledSurface(_) => "ruled-surface",

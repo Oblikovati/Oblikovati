@@ -38,6 +38,7 @@ fn active_tool() -> &'static str {
         "Replace Face",
         "Fit Mesh Face",
         "Copy Object",
+        "Create iMate",
     ]
     .into_iter()
     .find(|tool| super::super::diagnostics::window_geometry(tool).is_some())

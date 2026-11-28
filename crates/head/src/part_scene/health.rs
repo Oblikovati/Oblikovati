@@ -108,6 +108,7 @@ fn status_reason(
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::SurfaceTrimInput(cause))
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::MarkInput(cause))
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::FinishInput(cause))
+        | FeatureEvaluationStatus::Failed(PartFeatureFailure::IMateInput(cause))
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::RuledSurfaceInput(cause))
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::ShellInput(cause))
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::MoveBodyInput(cause))

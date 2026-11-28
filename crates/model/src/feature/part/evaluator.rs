@@ -233,6 +233,9 @@ pub trait PartFeatureEvaluator {
         /// Apply a surface finish assignment to selected faces; example: `backend.evaluate_finish(id, body, input)`.
         evaluate_finish(crate::feature::finish::ResolvedFinish) =>
             "finish: expected an available named-face evaluator";
+        /// Verify and attach a Part Author iMate to a selected face; example: `backend.evaluate_imate(id, body, input)`.
+        evaluate_imate(crate::feature::imate::ResolvedIMate) =>
+            "iMate: expected an available named-face evaluator";
         /// Extend selected boundary edges of an open surface body; example: `backend.evaluate_extend_surface(id, body, input)`.
         evaluate_extend_surface(crate::feature::extend_surface::ResolvedExtendSurface) =>
             "extend surface: expected an available surface extension evaluator";

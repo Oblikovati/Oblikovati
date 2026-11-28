@@ -193,6 +193,7 @@ impl DatumCollection {
             | WorkGeometryDefinition::SurfaceTrim(_)
             | WorkGeometryDefinition::Mark(_)
             | WorkGeometryDefinition::Finish(_)
+            | WorkGeometryDefinition::IMate(_)
             | WorkGeometryDefinition::RuledSurface(_)
             | WorkGeometryDefinition::Ucs(_)
             | WorkGeometryDefinition::ExtendSurface(_)

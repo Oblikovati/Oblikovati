@@ -381,6 +381,7 @@ pub enum GuiShellAction {
     SurfaceTrim(crate::GuiSurfaceTrimAction),
     Mark(crate::GuiMarkAction),
     Finish(crate::GuiFinishAction),
+    IMate(crate::GuiIMateAction),
     RuledSurface(crate::GuiRuledSurfaceAction),
     Ucs(crate::GuiUcsAction),
     WorkPoint(crate::GuiWorkPointAction),

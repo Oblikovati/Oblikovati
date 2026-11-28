@@ -28,6 +28,7 @@ pub mod fit_mesh_face;
 mod footprint;
 pub mod freeform;
 pub mod hole;
+pub mod imate;
 pub mod imported_model;
 pub mod mark;
 pub mod mirror;

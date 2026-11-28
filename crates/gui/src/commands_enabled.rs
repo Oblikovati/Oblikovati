@@ -344,49 +344,6 @@ impl GuiShellAction {
             Self::SetMoveBodyPickTarget(_) => hole_enabled::open(state),
             Self::OpenShellFeature => shell_enabled::open(state),
             Self::OpenShellEdit(feature) => shell_enabled::open_edit(state, *feature),
-            Self::Revolve(_)
-            | Self::Sweep(_)
-            | Self::Loft(_)
-            | Self::Coil(_)
-            | Self::Emboss(_)
-            | Self::Derive(_)
-            | Self::Rib(_)
-            | Self::Decal(_)
-            | Self::Import(_)
-            | Self::Unwrap(_)
-            | Self::Hole(_)
-            | Self::Slot(_)
-            | Self::Combine(_)
-            | Self::Draft(_)
-            | Self::Thread(_)
-            | Self::DeleteFace(_)
-            | Self::ReplaceFace(_)
-            | Self::ThickenOffset(_)
-            | Self::Stitch(_)
-            | Self::DirectEdit(_)
-            | Self::Split(_)
-            | Self::SurfaceTrim(_)
-            | Self::Mark(_)
-            | Self::Finish(_)
-            | Self::RuledSurface(_)
-            | Self::WorkAxis(_)
-            | Self::Ucs(_)
-            | Self::WorkPoint(_)
-            | Self::WorkPlane(_)
-            | Self::ExtendSurface(_)
-            | Self::BoundaryPatch(_)
-            | Self::CircularPattern(_)
-            | Self::Mirror(_)
-            | Self::FitMeshFace(_)
-            | Self::FreeformBox(_)
-            | Self::Freeform(_)
-            | Self::RectangularPattern(_)
-            | Self::SketchDrivenPattern(_)
-            | Self::CopyObject(_)
-            | Self::BendPart(_)
-            | Self::FilletV2(_)
-            | Self::ChamferV2(_)
-            | Self::ShellV2(_) => false,
             Self::PreviewMoveBody(None) | Self::PreviewShellFeature(None) => true,
             Self::PreviewMoveBody(Some(r)) | Self::CreateMoveBody(r) => motion::request(state, r),
             Self::PreviewShellFeature(Some(r)) | Self::CreateShellFeature(r) => {
@@ -494,6 +451,7 @@ impl GuiShellAction {
             | Self::SetKeymap(_)
             | Self::NewPart
             | Self::Home => true,
+            _ => false,
         }
     }
 }

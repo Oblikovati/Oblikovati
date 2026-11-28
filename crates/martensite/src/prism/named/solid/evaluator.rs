@@ -450,6 +450,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         evaluate_direct_edit(oblikovati_model::feature::direct_edit::ResolvedDirectEdit) => evaluate_named_direct_edit;
         evaluate_mark(oblikovati_model::feature::mark::ResolvedMark) => evaluate_named_mark;
         evaluate_finish(oblikovati_model::feature::finish::ResolvedFinish) => evaluate_named_finish;
+        evaluate_imate(oblikovati_model::feature::imate::ResolvedIMate) => evaluate_named_imate;
         evaluate_extend_surface(oblikovati_model::feature::extend_surface::ResolvedExtendSurface) => evaluate_named_extend_surface;
         evaluate_ruled_surface(oblikovati_model::feature::ruled_surface::ResolvedRuledSurface) => evaluate_named_ruled_surface;
         evaluate_fit_mesh_face(oblikovati_model::feature::fit_mesh_face::ResolvedFitMeshFace) => evaluate_named_fit_mesh_face;

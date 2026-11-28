@@ -39,6 +39,8 @@ pub(super) mod owner_fit_mesh_face;
 pub(super) mod owner_freeform;
 #[path = "owner_hole.rs"]
 pub(super) mod owner_hole;
+#[path = "owner_imate.rs"]
+pub(super) mod owner_imate;
 #[path = "owner_import.rs"]
 pub(super) mod owner_import;
 #[path = "owner_mark.rs"]
@@ -114,6 +116,7 @@ pub(super) struct CreateFeatureState {
     pub(super) surface_trim: owner_surface_trim::SurfaceTrimOwnerState,
     pub(super) mark: owner_mark::MarkOwnerState,
     pub(super) finish: owner_finish::FinishOwnerState,
+    pub(super) imate: owner_imate::IMateOwnerState,
     pub(super) ruled_surface: owner_ruled_surface::RuledSurfaceOwnerState,
     pub(super) ucs: owner_ucs::UcsOwnerState,
     pub(super) extend_surface: owner_extend_surface::ExtendSurfaceOwnerState,

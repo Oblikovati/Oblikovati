@@ -448,6 +448,7 @@ mod feature_pattern;
 mod finish_evaluation;
 mod hole_evaluation;
 mod hole_placement;
+mod imate_evaluation;
 mod loft_revolve;
 mod mark_evaluation;
 mod mirror_evaluation;

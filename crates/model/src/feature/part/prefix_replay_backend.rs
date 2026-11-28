@@ -243,6 +243,7 @@ where
         evaluate_direct_edit: crate::feature::direct_edit::ResolvedDirectEdit,
         evaluate_mark: crate::feature::mark::ResolvedMark,
         evaluate_finish: crate::feature::finish::ResolvedFinish,
+        evaluate_imate: crate::feature::imate::ResolvedIMate,
         evaluate_extend_surface: crate::feature::extend_surface::ResolvedExtendSurface,
         evaluate_ruled_surface: crate::feature::ruled_surface::ResolvedRuledSurface,
         evaluate_fit_mesh_face: crate::feature::fit_mesh_face::ResolvedFitMeshFace,

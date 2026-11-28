@@ -23,6 +23,7 @@ pub(super) fn draw(
                 owners.workspaces.request_insert();
             }
         }
+        RibbonPanel::ManageAuthor => manage_author(ui, origin, state, owners, actions),
         _ => return unavailable(ui, panel, origin, owners.icons),
     }
     true
@@ -123,7 +124,6 @@ fn unavailable(
         RibbonPanel::ManageStyles => &[("Styles Editor", Some(Glyph::AppearanceBrowser))],
         RibbonPanel::ManagePointCloud => &[("Attach", Some(Glyph::Point))],
         RibbonPanel::ManageLayout => &[("Make Components", Some(Glyph::NewAssembly))],
-        RibbonPanel::ManageAuthor => &[("Create iPart", Some(Glyph::NewPart))],
         RibbonPanel::ManageRules => &[("Add Rule", Some(Glyph::Parameters))],
         RibbonPanel::ManageContentCenter => &[("Editor", Some(Glyph::InsertModel))],
         _ => return false,
@@ -143,6 +143,36 @@ fn unavailable(
         muted_icon_commands(ui, origin, icons, entries, false);
     }
     true
+}
+
+fn manage_author(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (position, size) = owners.icons.appearance.cell(0);
+    owners.icons.cursor(ui, origin, position);
+    owners.icons.command_button(
+        ui,
+        "iMate",
+        GuiShellAction::IMate(crate::GuiIMateAction::Open),
+        state,
+        size,
+        actions,
+    );
+    let (position, size) = owners.icons.appearance.cell(1);
+    owners.icons.cursor(ui, origin, position);
+    muted::muted_command(
+        ui,
+        "Create iPart",
+        NOT_PORTED,
+        owners.icons,
+        Some(Glyph::NewPart),
+        false,
+        size,
+    );
 }
 
 fn unavailable_tooltip(ui: &Ui) {

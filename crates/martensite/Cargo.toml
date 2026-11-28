@@ -148,3 +148,7 @@ path = "tests/sketch_driven_pattern_replay.rs"
 [[test]]
 name = "freeform_box_replay"
 path = "tests/freeform_box_replay.rs"
+
+[[test]]
+name = "imate_replay"
+path = "tests/imate_replay.rs"

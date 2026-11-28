@@ -294,6 +294,8 @@ impl<
             mark_sketch_pick: self.gui_mark_sketch_pick(document, session.generation()),
             finish_preview: self.gui_finish_preview(document, session.generation()),
             finish_pick: self.gui_finish_pick(document, session.generation()),
+            imate_preview: self.gui_imate_preview(document, session.generation()),
+            imate_pick: self.gui_imate_pick(document, session.generation()),
             ruled_surface_preview: self.gui_ruled_surface_preview(document, session.generation()),
             ruled_surface_pick: self.gui_ruled_surface_pick(document, session.generation()),
             ucs: self.gui_ucs_state(document, session.generation()),
