@@ -41,6 +41,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::FitMeshFace(action) => action.enabled(state),
         GuiShellAction::FreeformBox(action) => action.enabled(state),
         GuiShellAction::Freeform(action) => action.enabled(state),
+        GuiShellAction::ShapeGenerator(action) => action.enabled(state),
         GuiShellAction::RectangularPattern(action) => action.enabled(state),
         GuiShellAction::SketchDrivenPattern(action) => action.enabled(state),
         GuiShellAction::CopyObject(action) => action.enabled(state),

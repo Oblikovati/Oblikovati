@@ -216,7 +216,9 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::Create | RibbonPanel::Sketch | RibbonPanel::DrawingSketch => {
             IconGlyph::CreateSketch
         }
-        RibbonPanel::Exit | RibbonPanel::FreeformExit => IconGlyph::FinishSketch,
+        RibbonPanel::Exit | RibbonPanel::FreeformExit | RibbonPanel::AnalysisExit => {
+            IconGlyph::FinishSketch
+        }
         RibbonPanel::Constrain => IconGlyph::Coincident,
         RibbonPanel::Layout => IconGlyph::CreateBlock,
         RibbonPanel::Modify | RibbonPanel::PresentationModel => IconGlyph::Move,
@@ -261,7 +263,15 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::PartPrimitives => IconGlyph::CreateBlock,
         RibbonPanel::PartModify => IconGlyph::Fillet,
         RibbonPanel::PartWorkFeatures => IconGlyph::WorkPlane,
-        RibbonPanel::PartSimplification | RibbonPanel::PartShapeGenerator => IconGlyph::Simplify,
+        RibbonPanel::PartSimplification => IconGlyph::Simplify,
+        RibbonPanel::PartShapeGenerator
+        | RibbonPanel::AnalysisManage
+        | RibbonPanel::AnalysisGeometry
+        | RibbonPanel::AnalysisConstraints
+        | RibbonPanel::AnalysisLoads
+        | RibbonPanel::AnalysisMesh
+        | RibbonPanel::AnalysisGenerate
+        | RibbonPanel::AnalysisResult => IconGlyph::ShapeGenerator,
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => IconGlyph::FreeformBox,
         RibbonPanel::PartPlastic => IconGlyph::Shell,
         RibbonPanel::PartHarness => IconGlyph::WorkAxis,

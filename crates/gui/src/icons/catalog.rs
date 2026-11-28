@@ -160,6 +160,7 @@ glyph_catalog! {
     FitMeshFace => "fit-mesh-face",
     FreeformBox => "freeform-box",
     IMate => "imate",
+    ShapeGenerator => "shape-generator",
 }
 
 pub(crate) fn document_glyph(kind: crate::GuiTemplateKind) -> IconGlyph {

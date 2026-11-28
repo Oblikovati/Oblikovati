@@ -275,6 +275,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.freeform_command(action)
         }
+        fn shape_generator_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiShapeGeneratorAction,
+        ) -> Result<bool, String> {
+            self.shape_generator_command(action)
+        }
         fn fillet_v2_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFilletV2Action,

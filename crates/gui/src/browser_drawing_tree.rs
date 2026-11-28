@@ -62,6 +62,35 @@ pub(crate) fn drawing_row_glyph(name: &str) -> crate::icons::IconGlyph {
     }
 }
 
+/// A selectable row that is also a branch: its arrow opens it, its text selects it.
+pub(crate) fn title_block_row(
+    ui: &imgui::Ui,
+    expansion: Option<bool>,
+    selected: bool,
+    view: &crate::application::workspace_layout::browser_view::BrowserView,
+) -> bool {
+    let node = ui
+        .tree_node_config(format!("    {SHEET_TITLE_BLOCK}###sheet-title-block"))
+        .open_on_arrow(true)
+        .default_open(true)
+        .selected(selected);
+    let token = match expansion {
+        Some(open) => node.opened(open, imgui::Condition::Always).push(),
+        None => node.push(),
+    };
+    super::browser_art::prefix(
+        ui,
+        view,
+        crate::icons::IconGlyph::Annotation,
+        super::browser_art::tree_label_anchor(ui),
+    );
+    let chosen = ui.is_item_clicked() && !ui.is_item_toggled_open();
+    if token.is_some() {
+        ui.text(TITLE_BLOCK_FIELD);
+    }
+    chosen
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -176,6 +176,7 @@ enum Draft {
     CopyObject,
     BendPart,
     FreeformBox,
+    ShapeGenerator,
     MoveBody,
 }
 
@@ -299,6 +300,24 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
             crate::GuiBendPartAction::Open | crate::GuiBendPartAction::OpenEdit(_),
         ) => Draft::BendPart,
         GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => Draft::FreeformBox,
+        GuiShellAction::ShapeGenerator(
+            crate::GuiShapeGeneratorAction::OpenSettings
+            | crate::GuiShapeGeneratorAction::OpenPreserveRegion
+            | crate::GuiShapeGeneratorAction::OpenSymmetryPlane
+            | crate::GuiShapeGeneratorAction::OpenMeshSettings
+            | crate::GuiShapeGeneratorAction::OpenFixedConstraint
+            | crate::GuiShapeGeneratorAction::OpenFrictionlessConstraint
+            | crate::GuiShapeGeneratorAction::OpenPinConstraint
+            | crate::GuiShapeGeneratorAction::OpenForce
+            | crate::GuiShapeGeneratorAction::OpenPressure
+            | crate::GuiShapeGeneratorAction::OpenGravity
+            | crate::GuiShapeGeneratorAction::OpenMoment
+            | crate::GuiShapeGeneratorAction::OpenBearingLoad
+            | crate::GuiShapeGeneratorAction::OpenEditLoad(_)
+            | crate::GuiShapeGeneratorAction::OpenGenerateShape
+            | crate::GuiShapeGeneratorAction::OpenPromoteShape
+            | crate::GuiShapeGeneratorAction::OpenReport,
+        ) => Draft::ShapeGenerator,
         _ => return None,
     })
 }

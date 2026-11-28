@@ -11,6 +11,7 @@ pub enum GuiAuthoringContext {
     Part,
     Sketch,
     Freeform,
+    ShapeGenerator,
 }
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -180,6 +181,7 @@ pub struct GuiCommandState {
     pub finish_pick: Option<crate::GuiFinishPick>,
     pub imate_preview: Option<crate::GuiIMatePreviewState>,
     pub imate_pick: Option<crate::GuiIMatePick>,
+    pub shape_generator: Option<crate::GuiShapeGeneratorState>,
     pub ruled_surface_preview: Option<crate::GuiRuledSurfacePreviewState>,
     pub ruled_surface_pick: Option<crate::GuiRuledSurfacePick>,
     pub ucs: crate::GuiUcsState,

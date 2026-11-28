@@ -328,6 +328,7 @@ impl<
             freeform_box_active: self.create_features.freeform.box_active,
             freeform_box_preview: self.gui_freeform_box_preview(document, session.generation()),
             freeform_box_pick: self.gui_freeform_box_pick(document, session.generation()),
+            shape_generator: self.gui_shape_generator_state(document)?,
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

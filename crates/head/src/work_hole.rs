@@ -237,6 +237,15 @@ macro_rules! hole_work_methods {
                 "freeform {action:?}: expected a certified part owner"
             ))
         }
+        /// Dispatch a Shape Generator action; example: `work.shape_generator_from_gui(action)?`.
+        fn shape_generator_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiShapeGeneratorAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "shape generator {action:?}: expected a certified part owner"
+            ))
+        }
         /// Dispatch a Fillet v2 Properties panel action; example: `work.fillet_v2_from_gui(action)?`.
         fn fillet_v2_from_gui(
             &mut self,
@@ -428,6 +437,12 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiFreeformAction,
         ) -> Result<bool, String> {
             self.$owner.freeform_from_gui(action)
+        }
+        fn shape_generator_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiShapeGeneratorAction,
+        ) -> Result<bool, String> {
+            self.$owner.shape_generator_from_gui(action)
         }
         fn fillet_v2_from_gui(
             &mut self,

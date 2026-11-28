@@ -227,4 +227,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // Viewport-anchored direct-edit manipulator HUD and transient work-plane angle prompt.
     ("direct_edit_dialog/manipulator.rs", "MANIPULATOR_WINDOW"),
     ("work_plane_dialog/mod.rs", "ANGLE_WINDOW"),
+    // Shape Generator transient intro/notice modals and viewport mass HUD overlay.
+    ("shape_generator/modals.rs", "modal:INTRO_TITLE"),
+    ("shape_generator/modals.rs", "modal:NOTICE_TITLE"),
+    ("shape_generator/modals.rs", "MASS_HUD_WINDOW"),
 ];

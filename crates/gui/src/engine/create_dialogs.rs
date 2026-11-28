@@ -35,6 +35,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) copy_object: crate::copy_object_dialog::CopyObjectDialog,
     pub(super) bend_part: crate::bend_part_dialog::BendPartDialog,
     pub(super) freeform_box: crate::freeform_box_dialog::FreeformBoxDialog,
+    pub(super) shape_generator: crate::shape_generator::ShapeGeneratorDialogs,
 }
 
 impl CreateFeatureDialogs {
@@ -70,6 +71,7 @@ impl CreateFeatureDialogs {
         self.copy_object.register_dockable(registry)?;
         self.bend_part.register_dockable(registry)?;
         self.freeform_box.register_dockable(registry)?;
+        self.shape_generator.register_dockables(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -105,6 +107,7 @@ impl CreateFeatureDialogs {
         self.bend_part.synchronize(state, actions);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
+        self.shape_generator.synchronize(state, actions);
         self.grounded_point.synchronize(state);
     }
 
@@ -283,6 +286,10 @@ impl CreateFeatureDialogs {
             GuiShellAction::IMate(crate::GuiIMateAction::OpenEdit(feature)) => {
                 self.imate.open(state, Some(feature), actions)
             }
+            GuiShellAction::ShapeGenerator(ref sg_action) => {
+                self.shape_generator
+                    .handle_open_action(state, sg_action, actions);
+            }
             _ => {}
         }
     }
@@ -316,6 +323,7 @@ impl CreateFeatureDialogs {
         self.copy_object.close(actions);
         self.bend_part.close(actions);
         self.freeform_box.close(actions);
+        self.shape_generator.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -369,5 +377,6 @@ impl CreateFeatureDialogs {
         self.bend_part.panel(ui, commands, (area, icons), selected);
         self.freeform_box
             .panel(ui, commands, (area, icons), selected);
+        self.shape_generator.panel(ui, commands, area, selected);
     }
 }

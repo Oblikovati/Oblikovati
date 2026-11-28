@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="t d">
+  <title id="t">Shape Generator</title>
+  <desc id="d">Topology-optimized structural bracket truss bridging two mounting bosses with organic Teal/Indigo lattice.</desc>
+  <g id="layer-body">
+    <polygon points="4.5,18 11,14.8 11,25.5 4.5,22.5" class="f-icon-body-front s-icon-body-stroke" fill="#9EA6B8" stroke="#181B22" stroke-width="1.1" stroke-linejoin="round" />
+    <polygon points="27.5,18 21,14.8 21,25.5 27.5,22.5" class="f-icon-body-side s-icon-body-stroke" fill="#677084" stroke="#181B22" stroke-width="1.1" stroke-linejoin="round" />
+  </g>
+  <g id="layer-accent">
+    <path fill-rule="evenodd" d="M6.5,21 L14,7.5 H18 L25.5,21 L22.5,24 H9.5 Z M16,11.8 L12.2,19.8 H19.8 Z" class="f-icon-sel-front s-icon-sel-stroke" fill="#14B8A6" stroke="#0B2926" stroke-width="1.15" stroke-linejoin="round" />
+    <circle cx="16" cy="9.5" r="2.1" class="f-icon-mod-top s-icon-mod-stroke" fill="#B4AAFF" stroke="#1D1840" stroke-width="0.9"/>
+    <circle cx="9.2" cy="21.8" r="1.8" class="f-icon-mod-top s-icon-mod-stroke" fill="#B4AAFF" stroke="#1D1840" stroke-width="0.9"/>
+    <circle cx="22.8" cy="21.8" r="1.8" class="f-icon-mod-top s-icon-mod-stroke" fill="#B4AAFF" stroke="#1D1840" stroke-width="0.9"/>
+  </g>
+</svg>

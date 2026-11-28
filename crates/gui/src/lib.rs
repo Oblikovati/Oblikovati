@@ -80,10 +80,16 @@ mod ribbon_split;
 mod selection_filter;
 pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind};
 mod freeform_box_dialog;
+mod shape_generator;
 mod work_plane_dialog;
 pub use freeform_box_dialog::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
     GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,
+};
+pub use shape_generator::{
+    GuiConstraintDraft, GuiLoadDraft, GuiPreserveRegionDraft, GuiShapeGeneratorAction,
+    GuiShapeGeneratorEdgePick, GuiShapeGeneratorFacePick, GuiShapeGeneratorGlyphs,
+    GuiShapeGeneratorPickMode, GuiShapeGeneratorState, GuiSymmetryPlaneDraft,
 };
 pub use work_plane_dialog::types::{
     GuiWorkPlaneAction, GuiWorkPlaneMode, GuiWorkPlanePick, GuiWorkPlaneRequest,

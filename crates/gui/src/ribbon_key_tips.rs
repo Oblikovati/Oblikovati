@@ -262,6 +262,7 @@ pub(crate) fn tab_tip(tab: RibbonTab) -> char {
         RibbonTab::PlaceViews | RibbonTab::Presentation => 'P',
         RibbonTab::Sketch => 'S',
         RibbonTab::Freeform => 'F',
+        RibbonTab::Analysis => 'N',
         RibbonTab::Tools => 'T',
         RibbonTab::Manage => 'G',
         RibbonTab::View => 'V',
