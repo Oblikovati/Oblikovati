@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="t d">
+  <title id="t">Sketch Driven Pattern</title>
+  <desc id="d">Patterned Indigo-Violet prisms placed directly at highlighted sketch point coordinates.</desc>
+  <g id="layer-body">
+    <circle class="f-accent-selection-bright" cx="8" cy="22" r="2" fill="#2DD4BF"/><circle class="f-accent-selection-bright" cx="17" cy="13" r="2" fill="#2DD4BF"/><circle class="f-accent-selection-bright" cx="25" cy="21" r="2" fill="#2DD4BF"/><polygon class="f-icon-body-top s-icon-body-stroke" points="8,15.1 11.8,17 8,18.9 4.2,17" fill="#D2D7E2" stroke="#181B22" stroke-width="1.0" stroke-linejoin="round"/>
+    <polygon class="f-icon-body-front s-icon-body-stroke" points="4.2,17 8,18.9 8,22.9 4.2,21" fill="#9EA6B8" stroke="#181B22" stroke-width="1.0" stroke-linejoin="round"/>
+    <polygon class="f-icon-body-side s-icon-body-stroke" points="11.8,17 8,18.9 8,22.9 11.8,21" fill="#677084" stroke="#181B22" stroke-width="1.0" stroke-linejoin="round"/>
+  </g>
+  <g id="layer-accent">
+    <polygon class="f-icon-mod-top s-icon-mod-stroke" points="17,6.1 20.8,8 17,9.9 13.2,8" fill="#B4AAFF" stroke="#1D1840" stroke-width="1.0" stroke-linejoin="round"/>
+    <polygon class="f-icon-mod-front s-icon-mod-stroke" points="13.2,8 17,9.9 17,13.9 13.2,12" fill="#8172FA" stroke="#1D1840" stroke-width="1.0" stroke-linejoin="round"/>
+    <polygon class="f-icon-mod-side s-icon-mod-stroke" points="20.8,8 17,9.9 17,13.9 20.8,12" fill="#5948D4" stroke="#1D1840" stroke-width="1.0" stroke-linejoin="round"/>
+    <polygon class="f-icon-mod-top s-icon-mod-stroke" points="25,14.1 28.8,16 25,17.9 21.2,16" fill="#B4AAFF" stroke="#1D1840" stroke-width="1.0" stroke-linejoin="round"/>
+    <polygon class="f-icon-mod-front s-icon-mod-stroke" points="21.2,16 25,17.9 25,21.9 21.2,20" fill="#8172FA" stroke="#1D1840" stroke-width="1.0" stroke-linejoin="round"/>
+    <polygon class="f-icon-mod-side s-icon-mod-stroke" points="28.8,16 25,17.9 25,21.9 28.8,20" fill="#5948D4" stroke="#1D1840" stroke-width="1.0" stroke-linejoin="round"/>
+  </g>
+</svg>

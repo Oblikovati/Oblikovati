@@ -314,6 +314,10 @@ impl<
             circular_pattern_preview: self
                 .gui_circular_pattern_preview(document, session.generation()),
             circular_pattern_pick: self.gui_circular_pattern_pick(document, session.generation()),
+            sketch_driven_pattern_preview: self
+                .gui_sketch_driven_pattern_preview(document, session.generation()),
+            sketch_driven_pattern_pick: self
+                .gui_sketch_driven_pattern_pick(document, session.generation()),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

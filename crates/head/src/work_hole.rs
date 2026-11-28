@@ -185,6 +185,15 @@ macro_rules! hole_work_methods {
                 "circular pattern {action:?}: expected a certified part owner"
             ))
         }
+        /// Dispatch a Sketch Driven Pattern Properties panel action.
+        fn sketch_driven_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchDrivenPatternAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "sketch driven pattern {action:?}: expected a certified part owner"
+            ))
+        }
         /// Dispatch a Fillet v2 Properties panel action; example: `work.fillet_v2_from_gui(action)?`.
         fn fillet_v2_from_gui(
             &mut self,
@@ -340,6 +349,12 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiCircularPatternAction,
         ) -> Result<bool, String> {
             self.$owner.circular_pattern_from_gui(action)
+        }
+        fn sketch_driven_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchDrivenPatternAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_driven_pattern_from_gui(action)
         }
         fn fillet_v2_from_gui(
             &mut self,

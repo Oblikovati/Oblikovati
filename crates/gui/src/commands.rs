@@ -383,6 +383,7 @@ pub enum GuiShellAction {
     CircularPattern(crate::GuiCircularPatternAction),
     Mirror(crate::GuiMirrorAction),
     RectangularPattern(crate::GuiRectangularPatternAction),
+    SketchDrivenPattern(crate::GuiSketchDrivenPatternAction),
     FilletV2(crate::GuiFilletV2Action),
     ChamferV2(crate::GuiChamferV2Action),
     ShellV2(crate::GuiShellV2Action),

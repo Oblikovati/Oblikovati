@@ -100,6 +100,11 @@ pub struct GuiModelBrowser {
     /// Authored options for editable Part Rectangular Pattern features.
     pub part_rectangular_pattern_edits:
         std::collections::BTreeMap<FeatureId, crate::GuiRectangularPatternEditSeed>,
+    /// Authored options for editable Sketch Driven Pattern features.
+    pub sketch_driven_pattern_edits:
+        std::collections::BTreeMap<FeatureId, crate::GuiSketchDrivenPatternEditSeed>,
+    /// Auto-detected completed point sketch for Sketch Driven Pattern.
+    pub sketch_driven_pattern_auto_points: Option<crate::GuiSketchDrivenPatternAutoPoints>,
     /// Named imported mesh entries listed under the 3rd Party browser folder.
     pub third_party_entries: Vec<String>,
     /// Editable extrusion distance sources, indexed by their current feature identities.

@@ -96,6 +96,14 @@ pub(super) fn feature_edit_action(
             feature.id,
         ));
     }
+    if browser
+        .sketch_driven_pattern_edits
+        .contains_key(&feature.id)
+    {
+        return GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::OpenEdit(
+            feature.id,
+        ));
+    }
     if browser.shell_v2_edits.contains_key(&feature.id) {
         return GuiShellAction::OpenShellEdit(feature.id);
     }

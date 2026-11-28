@@ -105,6 +105,7 @@ glyph_catalog! {
     RectangularPattern => "rectangular-pattern",
     CircularPattern => "circular-pattern",
     Mirror => "mirror",
+    SketchDrivenPattern => "sketch-driven-pattern",
     Simplify => "simplify",
     WorkPlane => "work-plane-offset",
     WorkAxis => "work-axis",

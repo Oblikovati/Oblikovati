@@ -202,6 +202,7 @@ mod hole_dialog;
 mod mark_dialog;
 mod mirror_dialog;
 mod replace_face_dialog;
+mod sketch_driven_pattern_dialog;
 mod slot_dialog;
 mod split_dialog;
 mod stitch_dialog;
@@ -258,6 +259,14 @@ pub use mirror_dialog::{
 pub use replace_face_dialog::{
     GuiReplaceFaceAction, GuiReplaceFaceEditSeed, GuiReplaceFacePick, GuiReplaceFacePickMode,
     GuiReplaceFacePreview, GuiReplaceFacePreviewState, GuiReplaceFaceRequest,
+};
+pub use sketch_driven_pattern_dialog::{
+    GuiSketchDrivenPatternAction, GuiSketchDrivenPatternAutoPoints,
+    GuiSketchDrivenPatternBasePoint, GuiSketchDrivenPatternComputeMethod,
+    GuiSketchDrivenPatternEditSeed, GuiSketchDrivenPatternOrientation, GuiSketchDrivenPatternPick,
+    GuiSketchDrivenPatternPickKind, GuiSketchDrivenPatternPickTarget,
+    GuiSketchDrivenPatternPreview, GuiSketchDrivenPatternPreviewState,
+    GuiSketchDrivenPatternRequest,
 };
 pub use slot_dialog::{
     GuiSlotAction, GuiSlotEditSeed, GuiSlotPick, GuiSlotPreview, GuiSlotPreviewState,

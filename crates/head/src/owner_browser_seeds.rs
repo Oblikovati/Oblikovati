@@ -44,6 +44,15 @@ impl<
         browser.circular_pattern_edits = owner_blend::owner_circular_pattern::edit_seeds(snapshot);
         browser.mirror_edits =
             owner_blend::owner_mirror::edit_seeds(snapshot, current_eval, history, name);
+        browser.sketch_driven_pattern_edits =
+            owner_blend::owner_sketch_driven_pattern::edit_seeds(
+                snapshot,
+                current_eval,
+                history,
+                name,
+            );
+        browser.sketch_driven_pattern_auto_points =
+            owner_blend::owner_sketch_driven_pattern::auto_point_sketch(snapshot);
         browser.fit_mesh_face_edits = owner_blend::owner_fit_mesh_face::edit_seeds(snapshot);
         browser.part_rectangular_pattern_edits =
             owner_blend::owner_rectangular_pattern::edit_seeds(snapshot);
