@@ -173,6 +173,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::IMate(_)
         | GuiShellAction::ExportObjects(_)
         | GuiShellAction::ExtractIFeature(_)
+        | GuiShellAction::InsertIFeature(_)
         | GuiShellAction::RuledSurface(_)
         | GuiShellAction::WorkAxis(_)
         | GuiShellAction::Ucs(_)

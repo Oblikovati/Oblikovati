@@ -18,6 +18,11 @@ const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open),
     },
     SearchableCommand {
+        label: "Insert iFeature",
+        category: "3D Model > Manage > Insert",
+        action: || GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open),
+    },
+    SearchableCommand {
         label: "iMate",
         category: "Manage > Author",
         action: || GuiShellAction::IMate(crate::GuiIMateAction::Open),

@@ -375,6 +375,7 @@ pub enum GuiShellAction {
     IMate(crate::GuiIMateAction),
     ExportObjects(crate::GuiExportObjectsAction),
     ExtractIFeature(crate::GuiExtractIFeatureAction),
+    InsertIFeature(crate::GuiInsertIFeatureAction),
     RuledSurface(crate::GuiRuledSurfaceAction),
     Ucs(crate::GuiUcsAction),
     WorkPoint(crate::GuiWorkPointAction),

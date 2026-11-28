@@ -20,6 +20,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) imate: crate::imate_dialog::IMateDialog,
     pub(super) export_objects: crate::export_objects_dialog::ExportObjectsDialog,
     pub(super) extract_ifeature: crate::extract_ifeature_dialog::ExtractIFeatureDialog,
+    pub(super) insert_ifeature: crate::insert_ifeature_dialog::InsertIFeatureDialog,
     pub(super) stitch: crate::stitch_dialog::StitchDialog,
     pub(super) surface_trim: crate::surface_trim_dialog::SurfaceTrimDialog,
     pub(super) grounded_point: crate::work_point::overlay::GroundedPointHud,
@@ -62,6 +63,7 @@ impl CreateFeatureDialogs {
         self.imate.register_dockable(registry)?;
         self.export_objects.register_dockable(registry)?;
         self.extract_ifeature.register_dockable(registry)?;
+        self.insert_ifeature.register_dockable(registry)?;
         self.stitch.register_dockable(registry)?;
         self.surface_trim.register_dockable(registry)?;
         self.grounded_point.register_dockable(registry)?;
@@ -102,6 +104,7 @@ impl CreateFeatureDialogs {
         self.imate.synchronize(state, actions);
         self.export_objects.synchronize(state, actions);
         self.extract_ifeature.synchronize(state, actions);
+        self.insert_ifeature.synchronize(state, actions);
         self.extend_surface.synchronize(state, actions);
         self.boundary_patch.synchronize(state, actions);
         self.ruled_surface.synchronize(state, actions);
@@ -143,7 +146,10 @@ impl CreateFeatureDialogs {
     }
 
     pub(super) fn is_opening(&self) -> bool {
-        self.derive.is_opening() || self.import.is_opening() || self.extract_ifeature.is_opening()
+        self.derive.is_opening()
+            || self.import.is_opening()
+            || self.extract_ifeature.is_opening()
+            || self.insert_ifeature.is_opening()
     }
 
     pub(super) fn open_surface_or_pattern(
@@ -322,6 +328,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open) => {
                 self.extract_ifeature.open(state, actions)
             }
+            GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open) => {
+                self.insert_ifeature.open(state, actions)
+            }
             _ => {}
         }
     }
@@ -343,6 +352,7 @@ impl CreateFeatureDialogs {
         self.imate.close(actions);
         self.export_objects.close(actions);
         self.extract_ifeature.close(actions);
+        self.insert_ifeature.close(actions);
         self.extend_surface.close(actions);
         self.boundary_patch.close(actions);
         self.ruled_surface.close(actions);
@@ -392,6 +402,8 @@ impl CreateFeatureDialogs {
         self.export_objects
             .panel(ui, commands, (area, icons), selected);
         self.extract_ifeature
+            .panel(ui, commands, (area, icons), selected);
+        self.insert_ifeature
             .panel(ui, commands, (area, icons), selected);
         self.stitch.panel(ui, commands, (area, icons), selected);
         self.grounded_point.panel(ui, commands, area, selected);

@@ -125,6 +125,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::IMate(action) => owner.imate_from_gui(action.clone()),
         GuiShellAction::ExportObjects(action) => owner.export_objects_from_gui(action.clone()),
         GuiShellAction::ExtractIFeature(action) => owner.extract_ifeature_from_gui(action.clone()),
+        GuiShellAction::InsertIFeature(action) => owner.insert_ifeature_from_gui(action.clone()),
         GuiShellAction::RuledSurface(action) => owner.ruled_surface_from_gui(action.clone()),
         GuiShellAction::WorkAxis(action) => owner.work_axis_from_gui(*action),
         GuiShellAction::Ucs(action) => owner.ucs_from_gui(action.clone()),

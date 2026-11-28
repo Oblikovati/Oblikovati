@@ -264,6 +264,7 @@ mod command_search;
 mod export_objects_dialog;
 mod extract_ifeature_dialog;
 mod imate_dialog;
+mod insert_ifeature_dialog;
 pub use export_objects_dialog::{
     GuiExportObjectCategory, GuiExportObjectItem, GuiExportObjectsAction, GuiExportObjectsSort,
     GuiExportObjectsState,
@@ -280,6 +281,11 @@ pub use hole_dialog::{
 pub use imate_dialog::{
     GuiIMateAction, GuiIMateAssemblyType, GuiIMateCategory, GuiIMateEditSeed, GuiIMateMotionType,
     GuiIMatePick, GuiIMatePreview, GuiIMatePreviewState, GuiIMateRequest, GuiIMateSolution,
+};
+pub use insert_ifeature_dialog::{
+    GuiInsertIFeatureAction, GuiInsertIFeatureCompletionMode, GuiInsertIFeatureError,
+    GuiInsertIFeatureFacePick, GuiInsertIFeaturePlacementRequest, GuiInsertIFeaturePositionRow,
+    GuiInsertIFeatureSizeRow, GuiInsertIFeatureState, GuiInsertIFeatureStep,
 };
 pub use mark_dialog::{
     GuiMarkAction, GuiMarkEditSeed, GuiMarkEligibility, GuiMarkFacePick, GuiMarkGeometrySet,

@@ -22,6 +22,7 @@ macro_rules! for_each_part_gui_work_method {
             (imate_from_gui, GuiIMateAction, "iMate"),
             (export_objects_from_gui, GuiExportObjectsAction, "Export Objects"),
             (extract_ifeature_from_gui, GuiExtractIFeatureAction, "Extract iFeature"),
+            (insert_ifeature_from_gui, GuiInsertIFeatureAction, "Insert iFeature"),
             (ruled_surface_from_gui, GuiRuledSurfaceAction, "ruled surface"),
             (ucs_from_gui, GuiUcsAction, "ucs"),
             (work_plane_from_gui, GuiWorkPlaneAction, "work plane"),

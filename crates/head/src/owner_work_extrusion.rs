@@ -206,6 +206,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.extract_ifeature_command(action)
         }
+        fn insert_ifeature_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiInsertIFeatureAction,
+        ) -> Result<bool, String> {
+            self.insert_ifeature_command(action)
+        }
         fn ruled_surface_from_gui(
             &mut self,
             action: oblikovati_gui::GuiRuledSurfaceAction,
