@@ -163,6 +163,7 @@ enum Draft {
     SurfaceTrim,
     Mark,
     Finish,
+    IMate,
     ExtendSurface,
     BoundaryPatch,
     RuledSurface,
@@ -255,6 +256,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Finish(
             crate::GuiFinishAction::Open | crate::GuiFinishAction::OpenEdit(_),
         ) => Draft::Finish,
+        GuiShellAction::IMate(crate::GuiIMateAction::Open | crate::GuiIMateAction::OpenEdit(_)) => {
+            Draft::IMate
+        }
         GuiShellAction::ExtendSurface(
             crate::GuiExtendSurfaceAction::Open | crate::GuiExtendSurfaceAction::OpenEdit(_),
         ) => Draft::ExtendSurface,

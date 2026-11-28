@@ -368,6 +368,7 @@ impl GuiShellAction {
             | Self::SurfaceTrim(_)
             | Self::Mark(_)
             | Self::Finish(_)
+            | Self::IMate(_)
             | Self::RuledSurface(_)
             | Self::WorkAxis(_)
             | Self::Ucs(_)

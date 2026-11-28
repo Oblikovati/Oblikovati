@@ -121,6 +121,7 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::FitMeshFace => {
             include_str!("../../assets/identity/cmd-model-fit-mesh-face-32.svg")
         }
+        IconGlyph::IMate => include_str!("../../assets/identity/cmd-model-imate-32.svg"),
         IconGlyph::CircularPattern => {
             include_str!("../../assets/identity/cmd-model-circular-pattern-32.svg")
         }

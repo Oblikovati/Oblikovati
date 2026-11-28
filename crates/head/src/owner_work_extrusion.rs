@@ -188,6 +188,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.finish_command(action)
         }
+        fn imate_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiIMateAction,
+        ) -> Result<bool, String> {
+            self.imate_command(action)
+        }
         fn ruled_surface_from_gui(
             &mut self,
             action: oblikovati_gui::GuiRuledSurfaceAction,

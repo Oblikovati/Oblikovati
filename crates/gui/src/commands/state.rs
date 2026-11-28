@@ -178,6 +178,8 @@ pub struct GuiCommandState {
     pub mark_sketch_pick: Option<crate::GuiMarkSketchPick>,
     pub finish_preview: Option<crate::GuiFinishPreviewState>,
     pub finish_pick: Option<crate::GuiFinishPick>,
+    pub imate_preview: Option<crate::GuiIMatePreviewState>,
+    pub imate_pick: Option<crate::GuiIMatePick>,
     pub ruled_surface_preview: Option<crate::GuiRuledSurfacePreviewState>,
     pub ruled_surface_pick: Option<crate::GuiRuledSurfacePick>,
     pub ucs: crate::GuiUcsState,

@@ -258,9 +258,14 @@ pub use finish_dialog::{
     GuiFinishAction, GuiFinishEditSeed, GuiFinishPick, GuiFinishPreview, GuiFinishPreviewState,
     GuiFinishRequest, GuiFinishSelectionMode, GuiFinishType,
 };
+mod imate_dialog;
 pub use hole_dialog::{
     GuiHoleAction, GuiHoleEditSeed, GuiHolePick, GuiHolePreview, GuiHolePreviewState,
     GuiHoleRequest, GuiHoleSeatKind, GuiHoleTermination,
+};
+pub use imate_dialog::{
+    GuiIMateAction, GuiIMateAssemblyType, GuiIMateCategory, GuiIMateEditSeed, GuiIMateMotionType,
+    GuiIMatePick, GuiIMatePreview, GuiIMatePreviewState, GuiIMateRequest, GuiIMateSolution,
 };
 pub use mark_dialog::{
     GuiMarkAction, GuiMarkEditSeed, GuiMarkEligibility, GuiMarkFacePick, GuiMarkGeometrySet,

@@ -109,6 +109,13 @@ macro_rules! hole_work_methods {
                 "finish {action:?}: expected a certified part owner"
             ))
         }
+        /// Dispatch an iMate dialog action; example: `work.imate_from_gui(action)?`.
+        fn imate_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiIMateAction,
+        ) -> Result<bool, String> {
+            Err(format!("iMate {action:?}: expected a certified part owner"))
+        }
         /// Dispatch a Ruled Surface Properties panel action; example: `work.ruled_surface_from_gui(action)?`.
         fn ruled_surface_from_gui(
             &mut self,
@@ -334,6 +341,12 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiFinishAction,
         ) -> Result<bool, String> {
             self.$owner.finish_from_gui(action)
+        }
+        fn imate_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiIMateAction,
+        ) -> Result<bool, String> {
+            self.$owner.imate_from_gui(action)
         }
         fn ruled_surface_from_gui(
             &mut self,

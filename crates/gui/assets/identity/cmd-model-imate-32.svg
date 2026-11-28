@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="t d">
+  <title id="t">iMate</title>
+  <desc id="d">Isometric component face carrying a concentric glowing Teal iMate target glyph.</desc>
+  <g id="layer-body">
+    <polygon points="13.5,9.4 22.3,13.8 13.5,18.200000000000003 4.699999999999999,13.8" class="f-icon-body-top s-icon-body-stroke" fill="#D2D7E2" stroke="#181B22" stroke-width="1.15" stroke-linejoin="round" />
+    <polygon points="4.699999999999999,13.8 13.5,18.200000000000003 13.5,27.400000000000002 4.699999999999999,23.0" class="f-icon-body-front s-icon-body-stroke" fill="#9EA6B8" stroke="#181B22" stroke-width="1.15" stroke-linejoin="round" />
+    <polygon points="22.3,13.8 13.5,18.200000000000003 13.5,27.400000000000002 22.3,23.0" class="f-icon-body-side s-icon-body-stroke" fill="#677084" stroke="#181B22" stroke-width="1.15" stroke-linejoin="round" />
+  </g>
+  <g id="layer-accent">
+    <circle cx="21.5" cy="19.5" r="5.5" class="f-icon-cutout" fill="#121317"/>
+    <circle cx="21.5" cy="19.5" r="4.4" class="f-icon-sel-front s-icon-sel-stroke" fill="#14B8A6" stroke="#0B2926" stroke-width="1.0"/>
+    <circle cx="21.5" cy="19.5" r="1.9" class="f-icon-cutout" fill="#121317"/>
+    <circle cx="21.5" cy="19.5" r="1.0" class="f-accent-work" fill="#F59E0B"/>
+  </g>
+</svg>

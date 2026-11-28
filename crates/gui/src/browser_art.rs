@@ -70,6 +70,7 @@ pub(crate) fn feature_glyph(kind: &str) -> Option<IconGlyph> {
         "Split" => IconGlyph::Split,
         "Trim" | "Surface Trim" => IconGlyph::TrimSurface,
         "Finish" => IconGlyph::Finish,
+        "iMate" => IconGlyph::IMate,
         "Extend Surface" => IconGlyph::ExtendSurface,
         "Boundary Patch" => IconGlyph::BoundaryPatch,
         "Circular Pattern" => IconGlyph::CircularPattern,

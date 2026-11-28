@@ -85,6 +85,10 @@ impl<
                 .is_empty()
         {
             self.create_features.replace_face.highlighted_faces.clone()
+        } else if self.create_features.imate.active
+            && !self.create_features.imate.preview_faces.is_empty()
+        {
+            self.create_features.imate.preview_faces.clone()
         } else {
             self.current_face_appearance_picks(document)
                 .iter()
