@@ -174,6 +174,15 @@ macro_rules! hole_work_methods {
                 "fit mesh face {action:?}: expected a certified part owner"
             ))
         }
+        /// Dispatch a Simplify Properties panel action; example: `work.simplify_from_gui(action)?`.
+        fn simplify_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSimplifyAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "simplify {action:?}: expected a certified part owner"
+            ))
+        }
         /// Dispatch a Part Rectangular Pattern Properties panel action.
         fn rectangular_pattern_from_gui(
             &mut self,
@@ -395,6 +404,12 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiFitMeshFaceAction,
         ) -> Result<bool, String> {
             self.$owner.fit_mesh_face_from_gui(action)
+        }
+        fn simplify_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSimplifyAction,
+        ) -> Result<bool, String> {
+            self.$owner.simplify_from_gui(action)
         }
         fn rectangular_pattern_from_gui(
             &mut self,

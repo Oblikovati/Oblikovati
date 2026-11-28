@@ -183,52 +183,6 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         };
         self.apply_derived_tool_boolean(feature, body, tool, operation, "coil")
     }
-    fn evaluate_derived_part(
-        &mut self,
-        feature: FeatureId,
-        input: oblikovati_model::feature::derived_part::ResolvedDerivedPart,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_derived_part(feature, input)
-    }
-    fn evaluate_imported_model(
-        &mut self,
-        feature: FeatureId,
-        input: oblikovati_model::feature::imported_model::ResolvedImportedModel,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_imported_model(feature, input)
-    }
-    fn evaluate_unwrap(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::unwrap::ResolvedUnwrap<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_unwrap(feature, body, input)
-    }
-    fn evaluate_emboss(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::sketch_emboss::ResolvedSketchEmboss<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_emboss(feature, body, input)
-    }
-    fn evaluate_rib(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::sketch_rib::ResolvedSketchRib<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_rib(feature, body, input)
-    }
-    fn evaluate_decal(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::sketch_decal::ResolvedSketchDecal<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_decal(feature, body, input)
-    }
     fn evaluate_sweep(
         &mut self,
         feature: FeatureId,
@@ -450,9 +404,15 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         evaluate_sketch_driven_pattern(oblikovati_model::feature::sketch_driven_pattern::ResolvedSketchDrivenPattern<'_>) => evaluate_named_sketch_driven_pattern;
         evaluate_bend_part(oblikovati_model::feature::bend_part::ResolvedBendPart) => evaluate_named_bend_part;
         evaluate_repair_bodies(oblikovati_model::feature::repair_bodies::ResolvedRepairBodies) => evaluate_named_repair_bodies;
+        evaluate_unwrap(oblikovati_model::feature::unwrap::ResolvedUnwrap<'_>) => evaluate_named_unwrap;
+        evaluate_emboss(oblikovati_model::feature::sketch_emboss::ResolvedSketchEmboss<'_>) => evaluate_named_emboss;
+        evaluate_rib(oblikovati_model::feature::sketch_rib::ResolvedSketchRib<'_>) => evaluate_named_rib;
+        evaluate_decal(oblikovati_model::feature::sketch_decal::ResolvedSketchDecal<'_>) => evaluate_named_decal;
     }
     delegate_named_body_eval! {
         @create
+        evaluate_derived_part(oblikovati_model::feature::derived_part::ResolvedDerivedPart) => evaluate_named_derived_part;
+        evaluate_imported_model(oblikovati_model::feature::imported_model::ResolvedImportedModel) => evaluate_named_imported_model;
         evaluate_boundary_patch(oblikovati_model::feature::boundary_patch::ResolvedBoundaryPatch<'_>) => evaluate_named_boundary_patch;
         evaluate_freeform(oblikovati_model::feature::freeform::ResolvedFreeform) => evaluate_named_freeform;
     }
@@ -483,11 +443,23 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     }
     fn evaluate_shell(
         &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
+        f: FeatureId,
+        b: &NamedSolid,
         openings: &[Vec<u8>],
-        input: oblikovati_model::feature::shell::ResolvedShell,
+        i: oblikovati_model::feature::shell::ResolvedShell,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_shell(feature, body, openings, input)
+        self.evaluate_named_shell(f, b, openings, i)
+    }
+    fn body_bounding_diagonal(&self, body: &NamedSolid) -> Result<f64, String> {
+        self.named_body_bounding_diagonal(body)
+    }
+    fn evaluate_simplify_envelope(
+        &mut self,
+        f: FeatureId,
+        b: &[&NamedSolid],
+        o: u32,
+        t: oblikovati_model::feature::simplify::SimplifyEnvelopeType,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_simplify_envelope(f, b, o, t)
     }
 }

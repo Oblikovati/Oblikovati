@@ -111,6 +111,7 @@ fn status_reason(
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::IMateInput(cause))
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::RuledSurfaceInput(cause))
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::ShellInput(cause))
+        | FeatureEvaluationStatus::Failed(PartFeatureFailure::SimplifyInput(cause))
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::MoveBodyInput(cause))
         | FeatureEvaluationStatus::Failed(PartFeatureFailure::Unsupported(cause)) => cause.clone(),
         FeatureEvaluationStatus::ConditionFailed(cause) => cause.to_string(),

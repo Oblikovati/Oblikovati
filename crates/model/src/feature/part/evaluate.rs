@@ -69,6 +69,7 @@ pub enum PartFeatureFailure<Failure> {
     IMateInput(String),
     RuledSurfaceInput(String),
     ShellInput(String),
+    SimplifyInput(String),
     MoveBodyInput(String),
     Unsupported(String),
 }
@@ -462,6 +463,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             }
             PartFeatureDefinition::Freeform(definition) => {
                 self.evaluate_freeform(backend, id, definition)
+            }
+            PartFeatureDefinition::Simplify(definition) => {
+                self.evaluate_simplify(backend, id, definition)
             }
             PartFeatureDefinition::Mirror(def) => self.evaluate_mirror(snapshot, backend, id, def),
             PartFeatureDefinition::CircularPattern(def) => {

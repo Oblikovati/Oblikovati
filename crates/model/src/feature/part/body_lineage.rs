@@ -136,4 +136,20 @@ impl BodyLineageIndex {
             !owners.slots.is_empty()
         });
     }
+    pub(super) fn replace_many(
+        &mut self,
+        replacements: &[(BodySlot, BodySlot)],
+        next: FeatureId,
+        new_slots: BTreeSet<BodySlot>,
+    ) -> Result<(), String> {
+        self.register_outputs(next, new_slots)?;
+        for &(current, replacement) in replacements {
+            for (owner, outputs) in &mut self.owners {
+                if *owner != next && outputs.slots.remove(&current) {
+                    outputs.slots.insert(replacement);
+                }
+            }
+        }
+        Ok(())
+    }
 }

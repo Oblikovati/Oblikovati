@@ -32,6 +32,7 @@ impl WorkGeometryDefinition {
             Self::BendPart(definition) => return definition.reads(),
             Self::Freeform(definition) => return definition.reads(),
             Self::RepairBodies(definition) => return definition.reads(),
+            Self::Simplify(definition) => return definition.reads(),
             Self::Shell(definition) => return definition.reads(),
             Self::Mirror(definition) => return definition.reads(),
             Self::CircularPattern(definition) => return definition.reads(),

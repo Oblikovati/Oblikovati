@@ -308,6 +308,8 @@ impl<
             has_mesh_bodies: self.part_has_mesh_bodies(document),
             fit_mesh_face_preview: self.gui_fit_mesh_face_preview(document, session.generation()),
             fit_mesh_face_pick: self.gui_fit_mesh_face_pick(document, session.generation()),
+            simplify_preview: self.gui_simplify_preview(document, session.generation()),
+            simplify_pick: self.gui_simplify_pick(document, session.generation()),
             rectangular_pattern_preview: self
                 .gui_rectangular_pattern_preview(document, session.generation()),
             rectangular_pattern_pick: self

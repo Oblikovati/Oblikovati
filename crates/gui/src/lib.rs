@@ -218,6 +218,7 @@ mod mark_dialog;
 mod mirror_dialog;
 mod repair_bodies_dialog;
 mod replace_face_dialog;
+mod simplify_dialog;
 mod sketch_driven_pattern_dialog;
 mod slot_dialog;
 mod split_dialog;
@@ -285,6 +286,10 @@ pub use repair_bodies_dialog::{
 pub use replace_face_dialog::{
     GuiReplaceFaceAction, GuiReplaceFaceEditSeed, GuiReplaceFacePick, GuiReplaceFacePickMode,
     GuiReplaceFacePreview, GuiReplaceFacePreviewState, GuiReplaceFaceRequest,
+};
+pub use simplify_dialog::{
+    GuiSimplifyAction, GuiSimplifyBodySummary, GuiSimplifyEditSeed, GuiSimplifyPick,
+    GuiSimplifyPickMode, GuiSimplifyPreview, GuiSimplifyPreviewState, GuiSimplifyRequest,
 };
 pub use sketch_driven_pattern_dialog::{
     GuiSketchDrivenPatternAction, GuiSketchDrivenPatternAutoPoints,

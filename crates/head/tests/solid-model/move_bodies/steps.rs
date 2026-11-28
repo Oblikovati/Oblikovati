@@ -300,11 +300,20 @@ fn displayed_rotation_arrow_and_preview_change(world: &mut ApplicationWorld) {
 
 #[then("the user can cancel the edit.")]
 fn user_can_cancel_the_edit(world: &mut ApplicationWorld) {
-    click_move_control(world, "Cancel");
-    assert!(
-        super::super::diagnostics::window_geometry(MOVE_WINDOW).is_none(),
-        "expected Move Bodies dialog to close after Cancel"
-    );
+    for window in [MOVE_WINDOW, "Simplify"] {
+        if super::super::diagnostics::window_geometry(window).is_some() {
+            let center = world.run_in_window(window, "Cancel").center();
+            world.click(super::super::diagnostics::pointer_pixels(center));
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            assert!(
+                super::super::diagnostics::window_geometry(window).is_none(),
+                "expected {window} dialog to close after Cancel"
+            );
+            return;
+        }
+    }
+    panic!("expected Move Bodies or Simplify dialog open to cancel");
 }
 
 #[given("an added Move along ray entry has a 10 mm offset and X Axis direction")]

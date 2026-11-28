@@ -9,23 +9,16 @@ pub enum GuiShellAction {
     SetMarkingMenuPreferences(Vec<MarkingMenuView>, MarkingMenuDisplay),
     SetKeymap(oblikovati_model::keymap::KeymapPreferences),
     PlaceSketchBlock(String),
-    /// Enter or leave the Create Block geometry selection mode.
     SelectBlockGeometry(bool),
-    /// Open the active sketch's scope draft.
     OpenInferenceScope,
-    /// Restore or clear the scope draft's visible selection.
     SelectInferenceGeometry(Option<Vec<u64>>),
-    /// Apply the accepted scope through the typed host API.
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
-    /// Group the editor's current checked selection under this name.
     CreateSketchBlock(String),
-    /// Replace one placed block with its independent sketch members.
     ExplodeSketchBlock {
         document: u64,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
         instance: oblikovati_model::sketch::SketchEntityId,
     },
-    /// Explode the placed block hit by the current sketch context menu.
     ExplodeSketchContext {
         token: u64,
         instance: oblikovati_model::sketch::SketchEntityId,
@@ -35,20 +28,16 @@ pub enum GuiShellAction {
         request: oblikovati_api::wire::SetDocumentUnitsArgs,
     },
     CreateDrawingBaseView(GuiBaseViewRequest),
-    /// Place an open component in the active assembly.
     PlaceComponent {
         assembly: u64,
         request: oblikovati_api::wire::PlaceOccurrenceArgs,
     },
-    /// Open a component file in the background and place it.
     PlaceComponentFile {
         assembly: u64,
         path: String,
         name: String,
     },
-    /// Show or clear a transient open-component placement preview.
     PreviewComponent(Option<(u64, u64)>),
-    /// Show a transient preview of a component file.
     PreviewComponentFile {
         assembly: u64,
         path: String,
@@ -333,6 +322,7 @@ pub enum GuiShellAction {
     BendPart(crate::GuiBendPartAction),
     FreeformBox(crate::GuiFreeformBoxAction),
     Freeform(crate::GuiFreeformAction),
+    Simplify(crate::GuiSimplifyAction),
     ValidateOffsetPlane {
         document: u64,
         offset: String,

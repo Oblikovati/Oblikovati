@@ -263,14 +263,13 @@ pub(crate) fn draw_panel_content(
             repair_panels::repair_modify(ui, origin, state, owners.icons, actions);
         }
         RibbonPanel::PartSimplification => {
-            muted::muted_command(
+            owners.icons.command_button(
                 ui,
                 "Simplify",
-                NOT_PORTED,
-                owners.icons,
-                Some(crate::icons::IconGlyph::Simplify),
-                false,
+                GuiShellAction::Simplify(crate::GuiSimplifyAction::Open),
+                state,
                 owners.icons.appearance.single_cell(),
+                actions,
             );
         }
         RibbonPanel::PartSimulation => muted::muted_command(

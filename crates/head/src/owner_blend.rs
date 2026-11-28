@@ -67,6 +67,8 @@ mod owner_shell_face_body;
 mod owner_shell_feature;
 #[path = "owner_shell_v2.rs"]
 pub(super) mod owner_shell_v2;
+#[path = "owner_simplify.rs"]
+pub(super) mod owner_simplify;
 #[path = "owner_sketch_driven_pattern.rs"]
 pub(super) mod owner_sketch_driven_pattern;
 #[path = "owner_slot.rs"]
@@ -126,6 +128,7 @@ pub(super) struct CreateFeatureState {
     pub(super) mirror: owner_mirror::MirrorOwnerState,
     pub(super) move_body: owner_move_body::MoveBodyOwnerState,
     pub(super) fit_mesh_face: owner_fit_mesh_face::FitMeshFaceOwnerState,
+    pub(super) simplify: owner_simplify::SimplifyOwnerState,
     pub(super) rectangular_pattern: owner_rectangular_pattern::RectangularPatternOwnerState,
     pub(super) circular_pattern: owner_circular_pattern::CircularPatternOwnerState,
     pub(super) sketch_driven_pattern: owner_sketch_driven_pattern::SketchDrivenPatternOwnerState,

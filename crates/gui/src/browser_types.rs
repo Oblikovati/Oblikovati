@@ -101,6 +101,8 @@ pub struct GuiModelBrowser {
     pub fit_mesh_face_edits: std::collections::BTreeMap<FeatureId, crate::GuiFitMeshFaceEditSeed>,
     /// Authored Freeform features (`Form1`, ...) that can be reopened for Freeform editing.
     pub freeform_features: std::collections::BTreeSet<FeatureId>,
+    /// Authored options for editable Simplify features.
+    pub simplify_edits: std::collections::BTreeMap<FeatureId, crate::GuiSimplifyEditSeed>,
     /// Authored options for editable Part Rectangular Pattern features.
     pub part_rectangular_pattern_edits:
         std::collections::BTreeMap<FeatureId, crate::GuiRectangularPatternEditSeed>,

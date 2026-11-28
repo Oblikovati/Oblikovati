@@ -4,6 +4,22 @@ use super::{result_names::require_unique, section_body::incident_names, *};
 use oblikovati_model::identity::SemanticReferenceName;
 
 macro_rules! tagged_shell_ctors {
+    (@preserving $($name:ident => $tag:literal),+ $(,)?) => {
+        $(
+            #[allow(clippy::too_many_arguments)]
+            pub(crate) fn $name(
+                history: &DocumentEditHistory,
+                document: DocumentGuid,
+                feature: FeatureId,
+                primary_body: Vec<u8>,
+                deleted: Vec<Vec<u8>>,
+                shape: Shape,
+                resolution: Option<PrismResolution>,
+            ) -> Result<Self, String> {
+                Self::from_preserving_body(history, document, feature, $tag, primary_body, deleted, shape, resolution)
+            }
+        )+
+    };
     ($($name:ident => $tag:literal),+ $(,)?) => {
         $(
             pub(crate) fn $name(
@@ -33,6 +49,30 @@ impl BlendNamedTopology {
     ) -> Result<Self, String> {
         let body =
             SemanticReferenceName::new(document, feature.0, 4, "derived-part", "body", &[1])?
+                .encode()?;
+        Self::from_derived_with_bodies(
+            history,
+            document,
+            feature,
+            body.clone(),
+            body,
+            Vec::new(),
+            shape,
+            resolution,
+        )
+    }
+
+    pub(crate) fn from_simplify_envelope(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        output_index: u32,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let ordinal = u64::from(output_index).saturating_add(1);
+        let body =
+            SemanticReferenceName::new(document, feature.0, 4, "simplify", "body", &[ordinal])?
                 .encode()?;
         Self::from_derived_with_bodies(
             history,
@@ -234,47 +274,10 @@ impl BlendNamedTopology {
         )
     }
 
-    pub(crate) fn from_trimmed_shell_preserving_body(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        primary_body: Vec<u8>,
-        deleted: Vec<Vec<u8>>,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        Self::from_preserving_body(
-            history,
-            document,
-            feature,
-            "surface-trim",
-            primary_body,
-            deleted,
-            shape,
-            resolution,
-        )
-    }
-
-    pub(crate) fn from_repair_shape_preserving_body(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        primary_body: Vec<u8>,
-        deleted: Vec<Vec<u8>>,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        Self::from_preserving_body(
-            history,
-            document,
-            feature,
-            "repair-bodies",
-            primary_body,
-            deleted,
-            shape,
-            resolution,
-        )
-    }
+    tagged_shell_ctors!(@preserving
+        from_trimmed_shell_preserving_body => "surface-trim",
+        from_repair_shape_preserving_body => "repair-bodies",
+    );
 
     pub(crate) fn from_copy_object_shell(
         history: &DocumentEditHistory,

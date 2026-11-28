@@ -426,12 +426,30 @@ pub trait PartFeatureEvaluator {
             "copy object: expected an available copy-object evaluator".into(),
         ))
     }
+    /// Measure the 3D bounding-box diagonal of a body in cm for Part Simplify.
+    fn body_bounding_diagonal(&self, _body: &Self::Body) -> Result<f64, String> {
+        Err("simplify bounds: expected an analytic bounding-box evaluator".into())
+    }
+    /// Construct a bounding box or cylinder envelope B-rep solid for Part Simplify.
+    fn evaluate_simplify_envelope(
+        &mut self,
+        _feature: FeatureId,
+        _bodies: &[&Self::Body],
+        _output_index: u32,
+        _envelope_type: crate::feature::simplify::SimplifyEnvelopeType,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported(
+            "simplify envelope: expected an available evaluator".into(),
+        ))
+    }
     unsupported_body_eval! {
         @create
         /// Construct a finished Freeform B-rep solid body from resolved Freeform primitives.
         evaluate_freeform(crate::feature::freeform::ResolvedFreeform) => "freeform: expected an available freeform evaluator";
         /// Construct a named imported body from an external STL or STEP file.
         evaluate_imported_model(crate::feature::imported_model::ResolvedImportedModel) => "import: expected an available imported-model evaluator";
+        /// Construct a named solid from a solved profile and path. Example: `backend.evaluate_sweep(feature, input)?`.
+        evaluate_sweep(crate::feature::sketch_sweep::ResolvedSketchSweep<'_>) => "sweep: expected an available named sweep evaluator";
     }
     unsupported_body_eval! {
         /// Construct a fitted surface body from selected facets of an imported mesh body.
@@ -446,16 +464,6 @@ pub trait PartFeatureEvaluator {
         evaluate_decal(crate::feature::sketch_decal::ResolvedSketchDecal<'_>) => "decal: expected an available decal evaluator";
         /// Apply a Sketch Driven Pattern of features at resolved sketch points.
         evaluate_sketch_driven_pattern(crate::feature::sketch_driven_pattern::ResolvedSketchDrivenPattern<'_>) => "sketch driven pattern: expected an available evaluator";
-    }
-    /// Construct a named solid from a solved profile and path. Example: `backend.evaluate_sweep(feature, input)?`.
-    fn evaluate_sweep(
-        &mut self,
-        _feature: FeatureId,
-        _input: crate::feature::sketch_sweep::ResolvedSketchSweep<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "sweep: expected an available named sweep evaluator".into(),
-        ))
     }
     /// Combine a solved Sweep with a live target. Example: `backend.evaluate_sweep_boolean(feature, body, input, operation)?`.
     fn evaluate_sweep_boolean(

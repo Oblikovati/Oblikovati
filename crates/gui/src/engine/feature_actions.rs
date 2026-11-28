@@ -170,6 +170,7 @@ enum Draft {
     Stitch,
     Mirror,
     FitMeshFace,
+    Simplify,
     RectangularPattern,
     CircularPattern,
     SketchDrivenPattern,
@@ -301,6 +302,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         ) => Draft::BendPart,
         GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => Draft::FreeformBox,
         GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open) => Draft::RepairBodies,
+        GuiShellAction::Simplify(
+            crate::GuiSimplifyAction::Open | crate::GuiSimplifyAction::OpenEdit(_),
+        ) => Draft::Simplify,
         _ => return None,
     })
 }

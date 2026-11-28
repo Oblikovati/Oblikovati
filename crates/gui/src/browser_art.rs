@@ -80,6 +80,7 @@ pub(crate) fn feature_glyph(kind: &str) -> Option<IconGlyph> {
         "Mirror" => IconGlyph::Mirror,
         "Fit Mesh Face" => IconGlyph::FitMeshFace,
         "Freeform" => IconGlyph::FreeformBox,
+        "Simplify" => IconGlyph::Simplify,
         "Rectangular Pattern" => IconGlyph::RectangularPattern,
         "Sketch Driven Pattern" => IconGlyph::SketchDrivenPattern,
         "Copy Object" | "Composite" => IconGlyph::CopyObject,
