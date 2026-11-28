@@ -82,6 +82,7 @@ pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelec
 mod freeform_box_dialog;
 mod freeform_cylinder_dialog;
 mod freeform_sphere_dialog;
+mod freeform_torus_dialog;
 mod work_plane_dialog;
 pub use freeform_box_dialog::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
@@ -94,6 +95,10 @@ pub use freeform_cylinder_dialog::{
 pub use freeform_sphere_dialog::{
     GuiFreeformSphereAction, GuiFreeformSpherePick, GuiFreeformSpherePickTarget,
     GuiFreeformSpherePreview, GuiFreeformSpherePreviewState, GuiFreeformSphereRequest,
+};
+pub use freeform_torus_dialog::{
+    GuiFreeformTorusAction, GuiFreeformTorusPick, GuiFreeformTorusPreview,
+    GuiFreeformTorusPreviewState, GuiFreeformTorusRequest,
 };
 pub use work_plane_dialog::types::{
     GuiWorkPlaneAction, GuiWorkPlaneMode, GuiWorkPlanePick, GuiWorkPlaneRequest,

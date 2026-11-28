@@ -119,29 +119,46 @@ fn when_increases_counts_to_5_and_x_symmetry(world: &mut ApplicationWorld) {
     click_dialog_control(world, SPHERE_WINDOW, "X Symmetry");
 }
 
+fn active_freeform_primitive_window() -> &'static str {
+    [SPHERE_WINDOW, "Cylinder", "Torus", "Quadball", "Plane"]
+        .into_iter()
+        .find(|title| super::super::diagnostics::window_geometry(title).is_some())
+        .unwrap_or(SPHERE_WINDOW)
+}
+
 #[then("the preview subdivisions change")]
 fn then_preview_subdivisions_change(world: &mut ApplicationWorld) {
-    let preview = world
-        .state()
-        .freeform_sphere_preview
-        .expect("expected sphere preview state");
-    assert_eq!(preview.request.longitude, 5);
-    assert_eq!(preview.request.latitude, 5);
-    // Active Form1 unfinished box (384 subdiv tris) + sphere 5x5 ((5+4)*24*2 = 432 tris) = 816.
-    let subdiv_tris = count_color_triangles(world, SUBDIV_LINE);
-    assert!(
-        subdiv_tris >= 800,
-        "expected subdivision triangles >= 800 for box + 5x5 sphere, saw {subdiv_tris}"
-    );
+    let state = world.state();
+    if let Some(preview) = state.freeform_sphere_preview {
+        assert_eq!(preview.request.longitude, 5);
+        assert_eq!(preview.request.latitude, 5);
+        let subdiv_tris = count_color_triangles(world, SUBDIV_LINE);
+        assert!(
+            subdiv_tris >= 800,
+            "expected subdivision triangles >= 800 for box + 5x5 sphere, saw {subdiv_tris}"
+        );
+    } else if let Some(preview) = state.freeform_torus_preview {
+        assert_eq!(preview.request.radius_faces, 9);
+        assert_eq!(preview.request.ring_faces, 5);
+        let subdiv_tris = count_color_triangles(world, SUBDIV_LINE);
+        assert!(
+            subdiv_tris >= 680,
+            "expected torus subdivision triangles >= 680 for 9x5 faces, saw {subdiv_tris}"
+        );
+    } else {
+        panic!("expected sphere or torus preview state");
+    }
 }
 
 #[then("a blue symmetry plane appears")]
 fn then_blue_symmetry_plane_appears(world: &mut ApplicationWorld) {
-    let preview = world
-        .state()
+    let state = world.state();
+    let sym_x = state
         .freeform_sphere_preview
-        .expect("expected sphere preview state");
-    assert!(preview.request.symmetry_x, "expected X symmetry checked");
+        .map(|p| p.request.symmetry_x)
+        .or_else(|| state.freeform_torus_preview.map(|p| p.request.symmetry_x))
+        .expect("expected freeform preview state");
+    assert!(sym_x, "expected X symmetry checked");
     let blue_tris = count_color_triangles(world, BLUE_SYMMETRY);
     assert!(
         blue_tris >= 2,
@@ -158,7 +175,8 @@ fn given_configured_sphere_preview_on_xy(world: &mut ApplicationWorld) {
 
 #[when("the user accepts it and finishes Freeform")]
 fn when_accepts_and_finishes_freeform(world: &mut ApplicationWorld) {
-    click_dialog_control(world, SPHERE_WINDOW, "OK");
+    let window = active_freeform_primitive_window();
+    click_dialog_control(world, window, "OK");
     world.pump(Vec::new());
     click_finish_freeform(world);
 }
@@ -231,18 +249,25 @@ fn then_preview_becomes_larger(world: &mut ApplicationWorld) {
 
 #[when("the user enables Y and Z Symmetry")]
 fn when_enables_y_and_z_symmetry(world: &mut ApplicationWorld) {
-    click_dialog_control(world, SPHERE_WINDOW, "Y Symmetry");
-    click_dialog_control(world, SPHERE_WINDOW, "Z Symmetry");
+    let window = active_freeform_primitive_window();
+    click_dialog_control(world, window, "Y Symmetry");
+    click_dialog_control(world, window, "Z Symmetry");
 }
 
 #[then("both controls are checked and symmetry indicators appear")]
 fn then_both_controls_checked_and_indicators_appear(world: &mut ApplicationWorld) {
-    let preview = world
-        .state()
+    let state = world.state();
+    let (sym_y, sym_z) = state
         .freeform_sphere_preview
-        .expect("expected sphere preview state");
-    assert!(preview.request.symmetry_y, "expected Y Symmetry checked");
-    assert!(preview.request.symmetry_z, "expected Z Symmetry checked");
+        .map(|p| (p.request.symmetry_y, p.request.symmetry_z))
+        .or_else(|| {
+            state
+                .freeform_torus_preview
+                .map(|p| (p.request.symmetry_y, p.request.symmetry_z))
+        })
+        .expect("expected freeform preview state");
+    assert!(sym_y, "expected Y Symmetry checked");
+    assert!(sym_z, "expected Z Symmetry checked");
     let blue_tris = count_color_triangles(world, BLUE_SYMMETRY);
     assert!(
         blue_tris >= 4,

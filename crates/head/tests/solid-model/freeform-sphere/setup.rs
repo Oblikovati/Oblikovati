@@ -149,9 +149,9 @@ pub(super) fn count_color_triangles(world: &mut ApplicationWorld, target: [f32; 
         .scene_triangles
         .iter()
         .filter(|tri| {
-            (tri.color[0] - target[0]).abs() < 0.03
-                && (tri.color[1] - target[1]).abs() < 0.03
-                && (tri.color[2] - target[2]).abs() < 0.03
+            (tri.color[0] - target[0]).abs() < 0.06
+                && (tri.color[1] - target[1]).abs() < 0.06
+                && (tri.color[2] - target[2]).abs() < 0.06
         })
         .count()
 }

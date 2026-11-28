@@ -334,6 +334,12 @@ pub struct GuiCommandState {
     pub freeform_cylinder_preview: Option<crate::GuiFreeformCylinderPreviewState>,
     /// Latest plane or center pick routed to the active Freeform Cylinder dialog.
     pub freeform_cylinder_pick: Option<crate::GuiFreeformCylinderPick>,
+    /// True while the Freeform Torus dialog is open for placement/center picking.
+    pub freeform_torus_active: bool,
+    /// Generation-scoped preview snapshot for the active Freeform Torus draft.
+    pub freeform_torus_preview: Option<crate::GuiFreeformTorusPreviewState>,
+    /// Latest plane or center pick routed to the active Freeform Torus dialog.
+    pub freeform_torus_pick: Option<crate::GuiFreeformTorusPick>,
 }
 impl GuiCommandState {
     /// Find an unambiguous sketch for starting a placement from the Part workspace.

@@ -308,6 +308,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.freeform_cylinder_command(action)
         }
+        fn freeform_torus_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformTorusAction,
+        ) -> Result<bool, String> {
+            self.freeform_torus_command(action)
+        }
         fn freeform_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFreeformAction,

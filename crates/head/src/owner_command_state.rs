@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Everything the GUI draws from in one frame, read from the owner's documents and settings.
+#[path = "owner_command_state_helpers.rs"]
+mod helpers;
 use super::*;
 impl<
     O: TransactionObserver,
@@ -344,6 +346,9 @@ impl<
             freeform_cylinder_preview: self
                 .gui_freeform_cylinder_preview(document, session.generation()),
             freeform_cylinder_pick: self.gui_freeform_cylinder_pick(document, session.generation()),
+            freeform_torus_active: self.create_features.freeform.torus.active,
+            freeform_torus_preview: self.gui_freeform_torus_preview(document, session.generation()),
+            freeform_torus_pick: self.gui_freeform_torus_pick(document, session.generation()),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),
@@ -442,57 +447,5 @@ impl<
                 .preview
                 .is_some_and(|(doc, _)| doc == document),
         })
-    }
-    fn gui_inference_scope(
-        &self,
-    ) -> Result<
-        (
-            Option<oblikovati_api::wire::SketchInferenceScopeView>,
-            Option<String>,
-        ),
-        String,
-    > {
-        let Some(edit) = self.active_sketch_edit() else {
-            return Ok((None, None));
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|error| error.to_string())?;
-        let sketch_index =
-            crate::sketch_geometric::wire_sketch_index(&session.snapshot().sketches, edit.sketch)?;
-        let (scope, entities, error) = match session.sketch_inference_scope(edit.sketch) {
-            Ok(scope) => (
-                scope.mode().clone(),
-                scope.selected().iter().map(|id| id.0).collect(),
-                None,
-            ),
-            Err(error) => (
-                oblikovati_api::types::INFERENCE_SCOPE_CURRENT_COMMAND,
-                Vec::new(),
-                Some(error.to_string()),
-            ),
-        };
-        let view = oblikovati_api::wire::SketchInferenceScopeView {
-            sketch_index,
-            scope,
-            entities: Some(entities),
-        };
-        Ok((Some(view), error))
-    }
-    fn gui_drawing_documents(
-        &self,
-    ) -> Result<std::collections::BTreeMap<u64, oblikovati_model::drawing::DrawingDocument>, String>
-    {
-        let workspace = self.files.workspace();
-        let mut drawings = std::collections::BTreeMap::new();
-        for &id in workspace.documents() {
-            let session = workspace.session(id).map_err(|cause| cause.to_string())?;
-            if let Some(drawing) = &session.snapshot().drawing {
-                drawings.insert(id, drawing.clone());
-            }
-        }
-        Ok(drawings)
     }
 }

@@ -6,7 +6,7 @@ use oblikovati_model::{
         FeatureId,
         freeform::{
             FreeformBoxSpec, FreeformCylinderSpec, FreeformDefinition, FreeformPrimitive,
-            FreeformSphereSpec,
+            FreeformSphereSpec, FreeformTorusSpec,
         },
     },
     history::{DocumentSnapshot, RecipeReservations},
@@ -78,6 +78,20 @@ pub fn prepare_freeform_cylinder(
     finished: bool,
 ) -> Result<PreparedFreeform, Error> {
     let definition = FreeformDefinition::from_cylinder(spec, finished).map_err(Error)?;
+    Ok(PreparedFreeform {
+        name: crate::fillet::next_name(snapshot, "Form")?,
+        definition,
+    })
+}
+
+/// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Torus primitive.
+/// Example: `prepare_freeform_torus(snapshot, spec, false)?`.
+pub fn prepare_freeform_torus(
+    snapshot: &DocumentSnapshot,
+    spec: FreeformTorusSpec,
+    finished: bool,
+) -> Result<PreparedFreeform, Error> {
+    let definition = FreeformDefinition::from_torus(spec, finished).map_err(Error)?;
     Ok(PreparedFreeform {
         name: crate::fillet::next_name(snapshot, "Form")?,
         definition,

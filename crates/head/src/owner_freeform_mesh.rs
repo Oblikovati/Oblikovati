@@ -136,7 +136,7 @@ fn build_box_control_cage(spec: &FreeformBoxSpec) -> (Vec<[f64; 3]>, Vec<[usize;
     (verts, quads)
 }
 
-fn catmull_clark_step(
+pub(super) fn catmull_clark_step(
     verts: &[[f64; 3]],
     quads: &[[usize; 4]],
 ) -> (Vec<[f64; 3]>, Vec<[usize; 4]>) {
@@ -231,7 +231,7 @@ fn catmull_clark_step(
     (new_verts, new_quads)
 }
 
-fn push_subdivision_grid_lines<F: Fn([f64; 3]) -> [f64; 3]>(
+pub(super) fn push_subdivision_grid_lines<F: Fn([f64; 3]) -> [f64; 3]>(
     out: &mut Vec<ViewportTriangle>,
     verts: &[[f64; 3]],
     quads: &[[usize; 4]],
@@ -302,7 +302,7 @@ fn push_symmetry_planes<F: Fn([f64; 3]) -> [f64; 3]>(
     }
 }
 
-fn push_quad_triangles(
+pub(super) fn push_quad_triangles(
     out: &mut Vec<ViewportTriangle>,
     verts: &[[f64; 3]],
     q: [usize; 4],

@@ -246,6 +246,10 @@ pub(super) fn part_freeform_controls(
             "Cylinder",
             crate::GuiShellAction::FreeformCylinder(crate::GuiFreeformCylinderAction::Open),
         ),
+        (
+            "Torus",
+            crate::GuiShellAction::FreeformTorus(crate::GuiFreeformTorusAction::Open),
+        ),
     ]
     .into_iter()
     .enumerate()

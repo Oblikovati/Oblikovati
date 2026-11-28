@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored Part Freeform feature recipe, validation, and resolution (#3918).
+mod box_spec;
 mod cylinder;
 mod sphere;
 
+pub use box_spec::{
+    DEFAULT_BOX_FACES, DEFAULT_BOX_HEIGHT_CM, DEFAULT_BOX_LENGTH_CM, DEFAULT_BOX_WIDTH_CM,
+    FreeformBoxDirection, FreeformBoxSpec, MAX_BOX_FACES, ResolvedFreeformBox,
+};
 pub use cylinder::{
     DEFAULT_CYLINDER_DIAMETER_FACES, DEFAULT_CYLINDER_HEIGHT_CM, DEFAULT_CYLINDER_HEIGHT_FACES,
     DEFAULT_CYLINDER_RADIUS_CM, FreeformCylinderDirection, FreeformCylinderSpec,
@@ -15,125 +20,17 @@ pub use sphere::{
 
 use super::{
     FeatureId, FeatureReadFootprint, FeatureReadKey,
-    work_plane::{WorkPlaneDefinition, WorkPlaneError, WorkPlaneOrigin, WorkPlaneReference},
+    work_plane::{WorkPlaneDefinition, WorkPlaneError, WorkPlaneReference},
 };
 use crate::sketch::SketchPlane;
-use std::fmt;
 
-/// Default Freeform Box length in internal model units (75 mm = 7.5 cm).
-pub const DEFAULT_BOX_LENGTH_CM: f64 = 7.5;
-/// Default Freeform Box width in internal model units (50 mm = 5.0 cm).
-pub const DEFAULT_BOX_WIDTH_CM: f64 = 5.0;
-/// Default Freeform Box height in internal model units (25 mm = 2.5 cm).
-pub const DEFAULT_BOX_HEIGHT_CM: f64 = 2.5;
-/// Default Freeform Box subdivision face count per axis.
-pub const DEFAULT_BOX_FACES: u32 = 2;
-/// Maximum allowed Freeform Box subdivision face count per axis.
-pub const MAX_BOX_FACES: u32 = 64;
-
-/// Height placement direction relative to the selected placement plane.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum FreeformBoxDirection {
-    /// Box spans `[0, +height]` along the placement plane normal.
-    #[default]
-    OneSide,
-    /// Box spans `[-height/2, +height/2]` symmetrically about the placement plane.
-    Symmetric,
-}
-
-impl FreeformBoxDirection {
-    /// Human-readable label for UI tooltips and diagnostics.
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::OneSide => "One Side",
-            Self::Symmetric => "Symmetric",
-        }
-    }
-}
-
-impl fmt::Display for FreeformBoxDirection {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.label())
-    }
-}
-
-/// Authored Freeform Box primitive parameters (stored in internal cm units).
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FreeformBoxSpec {
-    pub plane: WorkPlaneReference,
-    pub center_cm: [f64; 2],
-    pub length_cm: f64,
-    pub width_cm: f64,
-    pub height_cm: f64,
-    pub length_faces: u32,
-    pub width_faces: u32,
-    pub height_faces: u32,
-    #[serde(default)]
-    pub direction: FreeformBoxDirection,
-    #[serde(default)]
-    pub symmetry_length: bool,
-    #[serde(default)]
-    pub symmetry_width: bool,
-    #[serde(default)]
-    pub symmetry_height: bool,
-}
-
-impl Default for FreeformBoxSpec {
-    fn default() -> Self {
-        Self {
-            plane: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
-            center_cm: [0.0, 0.0],
-            length_cm: DEFAULT_BOX_LENGTH_CM,
-            width_cm: DEFAULT_BOX_WIDTH_CM,
-            height_cm: DEFAULT_BOX_HEIGHT_CM,
-            length_faces: DEFAULT_BOX_FACES,
-            width_faces: DEFAULT_BOX_FACES,
-            height_faces: DEFAULT_BOX_FACES,
-            direction: FreeformBoxDirection::OneSide,
-            symmetry_length: false,
-            symmetry_width: false,
-            symmetry_height: false,
-        }
-    }
-}
-
-impl FreeformBoxSpec {
-    /// Validate dimensions, face counts, and center coordinates; example: `spec.validate()?`.
-    pub fn validate(&self) -> Result<(), String> {
-        for (name, value) in [
-            ("center_x", self.center_cm[0]),
-            ("center_y", self.center_cm[1]),
-        ] {
-            if !value.is_finite() {
-                return Err(format!("freeform box {name} {value}: expected finite cm"));
-            }
-        }
-        for (name, value) in [
-            ("length", self.length_cm),
-            ("width", self.width_cm),
-            ("height", self.height_cm),
-        ] {
-            if !value.is_finite() || value <= 1.0e-5 {
-                return Err(format!(
-                    "freeform box {name} {value}: expected finite positive cm > 1e-5"
-                ));
-            }
-        }
-        for (name, faces) in [
-            ("length_faces", self.length_faces),
-            ("width_faces", self.width_faces),
-            ("height_faces", self.height_faces),
-        ] {
-            if !(1..=MAX_BOX_FACES).contains(&faces) {
-                return Err(format!(
-                    "freeform box {name} {faces}: expected 1..={MAX_BOX_FACES}"
-                ));
-            }
-        }
-        Ok(())
-    }
-}
+#[path = "../freeform_torus.rs"]
+mod torus;
+pub use torus::{
+    DEFAULT_TORUS_RADIUS_CM, DEFAULT_TORUS_RADIUS_FACES, DEFAULT_TORUS_RING_CM,
+    DEFAULT_TORUS_RING_FACES, FreeformTorusSpec, MAX_TORUS_FACES, MIN_TORUS_FACES,
+    ResolvedFreeformTorus,
+};
 
 /// Extensible Freeform primitive union inside a Form feature.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -142,6 +39,7 @@ pub enum FreeformPrimitive {
     Box(FreeformBoxSpec),
     Sphere(FreeformSphereSpec),
     Cylinder(FreeformCylinderSpec),
+    Torus(FreeformTorusSpec),
 }
 
 impl FreeformPrimitive {
@@ -151,6 +49,7 @@ impl FreeformPrimitive {
             Self::Box(spec) => spec.validate(),
             Self::Sphere(spec) => spec.validate(),
             Self::Cylinder(spec) => spec.validate(),
+            Self::Torus(spec) => spec.validate(),
         }
     }
 
@@ -160,11 +59,12 @@ impl FreeformPrimitive {
             Self::Box(spec) => &spec.plane,
             Self::Sphere(spec) => &spec.plane,
             Self::Cylinder(spec) => &spec.plane,
+            Self::Torus(spec) => &spec.plane,
         }
     }
 }
 
-/// Persisted Part Freeform feature recipe (Box: v87/v77; Sphere: v90/v80; Cylinder: v92/v82).
+/// Persisted Part Freeform feature recipe (Box: v87/v77; Sphere: v90/v80; Cylinder: v92/v82; Torus: v93/v83).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FreeformRecipe {
@@ -174,18 +74,20 @@ pub struct FreeformRecipe {
 }
 
 impl FreeformRecipe {
-    /// True when the recipe contains at least one Sphere primitive (Program v90 / Source v80).
     pub fn has_sphere(&self) -> bool {
         self.primitives
             .iter()
-            .any(|primitive| matches!(primitive, FreeformPrimitive::Sphere(_)))
+            .any(|p| matches!(p, FreeformPrimitive::Sphere(_)))
     }
-
-    /// True when the recipe contains at least one Cylinder primitive (Program v92 / Source v82).
     pub fn has_cylinder(&self) -> bool {
         self.primitives
             .iter()
-            .any(|primitive| matches!(primitive, FreeformPrimitive::Cylinder(_)))
+            .any(|p| matches!(p, FreeformPrimitive::Cylinder(_)))
+    }
+    pub fn has_torus(&self) -> bool {
+        self.primitives
+            .iter()
+            .any(|p| matches!(p, FreeformPrimitive::Torus(_)))
     }
 }
 
@@ -195,29 +97,13 @@ pub struct FreeformDefinition {
     recipe: FreeformRecipe,
 }
 
-/// Resolved Freeform Box primitive with concrete placement frame for Martensite evaluation.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ResolvedFreeformBox {
-    pub plane: SketchPlane,
-    pub center_cm: [f64; 2],
-    pub length_cm: f64,
-    pub width_cm: f64,
-    pub height_cm: f64,
-    pub length_faces: u32,
-    pub width_faces: u32,
-    pub height_faces: u32,
-    pub direction: FreeformBoxDirection,
-    pub symmetry_length: bool,
-    pub symmetry_width: bool,
-    pub symmetry_height: bool,
-}
-
 /// Resolved Freeform primitive ready for B-rep solid or surface conversion.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ResolvedFreeformPrimitive {
     Box(ResolvedFreeformBox),
     Sphere(ResolvedFreeformSphere),
     Cylinder(ResolvedFreeformCylinder),
+    Torus(ResolvedFreeformTorus),
 }
 
 /// Resolved Freeform feature ready for Martensite B-rep evaluation.
@@ -254,7 +140,6 @@ impl FreeformDefinition {
         })
     }
 
-    /// Construct a single-sphere Freeform definition; example: `FreeformDefinition::from_sphere(spec, false)?`.
     pub fn from_sphere(spec: FreeformSphereSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -262,13 +147,18 @@ impl FreeformDefinition {
             primitives: vec![FreeformPrimitive::Sphere(spec)],
         })
     }
-
-    /// Construct a single-cylinder Freeform definition; example: `FreeformDefinition::from_cylinder(spec, false)?`.
     pub fn from_cylinder(spec: FreeformCylinderSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
             finished,
             primitives: vec![FreeformPrimitive::Cylinder(spec)],
+        })
+    }
+    pub fn from_torus(spec: FreeformTorusSpec, finished: bool) -> Result<Self, String> {
+        Self::from_recipe(FreeformRecipe {
+            version: 1,
+            finished,
+            primitives: vec![FreeformPrimitive::Torus(spec)],
         })
     }
 
@@ -354,6 +244,20 @@ impl FreeformDefinition {
                         radius_cm: spec.radius_cm,
                         longitude: spec.longitude,
                         latitude: spec.latitude,
+                        symmetry_x: spec.symmetry_x,
+                        symmetry_y: spec.symmetry_y,
+                        symmetry_z: spec.symmetry_z,
+                    }));
+                }
+                FreeformPrimitive::Torus(spec) => {
+                    let plane = resolve_plane(&spec.plane)?;
+                    primitives.push(ResolvedFreeformPrimitive::Torus(ResolvedFreeformTorus {
+                        plane,
+                        center_cm: spec.center_cm,
+                        radius_cm: spec.radius_cm,
+                        ring_cm: spec.ring_cm,
+                        radius_faces: spec.radius_faces,
+                        ring_faces: spec.ring_faces,
                         symmetry_x: spec.symmetry_x,
                         symmetry_y: spec.symmetry_y,
                         symmetry_z: spec.symmetry_z,
@@ -449,5 +353,27 @@ mod tests {
             PartFeatureDefinition::from_recipe(recipe).unwrap(),
             PartFeatureDefinition::Freeform(Box::new(cyl))
         );
+    }
+
+    #[test]
+    fn freeform_torus_validates_and_roundtrips_v83_v93() {
+        let spec = FreeformTorusSpec::default();
+        let def = FreeformDefinition::from_torus(spec.clone(), true).unwrap();
+        assert!(def.is_finished());
+        assert_eq!(def.primitives().len(), 1);
+
+        let wrapped = PartFeatureDefinition::Freeform(Box::new(def));
+        let recipe = wrapped.recipe();
+        assert_eq!(recipe.version, 83);
+        let restored = PartFeatureDefinition::from_recipe(recipe).unwrap();
+        assert_eq!(restored, wrapped);
+
+        let mut self_intersecting = spec.clone();
+        self_intersecting.ring_cm = self_intersecting.radius_cm;
+        assert!(FreeformDefinition::from_torus(self_intersecting, false).is_err());
+
+        let mut bad_faces = spec;
+        bad_faces.ring_faces = 2;
+        assert!(FreeformDefinition::from_torus(bad_faces, false).is_err());
     }
 }

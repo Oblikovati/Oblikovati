@@ -184,6 +184,7 @@ enum Draft {
     Ipart,
     FreeformSphere,
     FreeformCylinder,
+    FreeformTorus,
     MoveBody,
 }
 
@@ -325,6 +326,7 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::FreeformCylinder(crate::GuiFreeformCylinderAction::Open) => {
             Draft::FreeformCylinder
         }
+        GuiShellAction::FreeformTorus(crate::GuiFreeformTorusAction::Open) => Draft::FreeformTorus,
         _ => return None,
     })
 }
