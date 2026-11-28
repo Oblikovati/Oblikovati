@@ -21,7 +21,7 @@ pub(super) fn open_blank_metric_part(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-pub(super) fn open_box_command(world: &mut ApplicationWorld) {
+pub(in super::super) fn open_box_command(world: &mut ApplicationWorld) {
     if world.frame.runs.iter().any(|r| r.text == "Box") {
         let center = world.run("Box").center();
         world.click(super::super::super::diagnostics::pointer_pixels(center));
@@ -46,7 +46,7 @@ pub(super) fn open_box_command(world: &mut ApplicationWorld) {
     );
 }
 
-pub(super) fn expand_origin_and_click_xy_plane(world: &mut ApplicationWorld) {
+pub(in super::super) fn expand_origin_and_click_xy_plane(world: &mut ApplicationWorld) {
     let text = super::super::super::world::squeezed(&world.window_text("Model"));
     if !text.contains("XYPlane") {
         let center = world.run_in_window("Model", "Origin").center();
@@ -67,7 +67,7 @@ pub(super) fn expand_origin_and_click_xy_plane(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-pub(super) fn click_viewport_center(world: &mut ApplicationWorld) {
+pub(in super::super) fn click_viewport_center(world: &mut ApplicationWorld) {
     let pixel = crate::HeadWindow::model_pixel(&world.app().window.native, [0.0, 0.0, 0.0])
         .unwrap_or_else(|e| panic!("model_pixel(origin): {e}"));
     world.click(pixel);
@@ -76,7 +76,7 @@ pub(super) fn click_viewport_center(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-pub(super) fn assert_box_preview_ready(world: &mut ApplicationWorld) {
+pub(in super::super) fn assert_box_preview_ready(world: &mut ApplicationWorld) {
     let preview = world
         .state()
         .freeform_box_preview
@@ -110,7 +110,7 @@ pub(super) fn replace_field_below_label(world: &mut ApplicationWorld, label: &st
     world.pump(Vec::new());
 }
 
-pub(super) fn click_box_control(world: &mut ApplicationWorld, label: &str) {
+pub(in super::super) fn click_box_control(world: &mut ApplicationWorld, label: &str) {
     let squeezed = super::super::super::world::squeezed(label);
     let center = world.run_in_window(BOX_WINDOW, &squeezed).center();
     world.click(super::super::super::diagnostics::pointer_pixels(center));
@@ -119,7 +119,10 @@ pub(super) fn click_box_control(world: &mut ApplicationWorld, label: &str) {
     world.pump(Vec::new());
 }
 
-pub(super) fn count_color_triangles(world: &mut ApplicationWorld, target: [f32; 4]) -> usize {
+pub(in super::super) fn count_color_triangles(
+    world: &mut ApplicationWorld,
+    target: [f32; 4],
+) -> usize {
     world
         .app()
         .window
@@ -151,7 +154,7 @@ pub(super) fn purple_x_span(world: &mut ApplicationWorld) -> f32 {
     }
 }
 
-pub(super) fn reopen_form1_for_editing(world: &mut ApplicationWorld) {
+pub(in super::super) fn reopen_form1_for_editing(world: &mut ApplicationWorld) {
     let row = world.run_in_window("Model", "Form1").center();
     world.right_click(super::super::super::diagnostics::pointer_pixels(row));
     world.pump(Vec::new());

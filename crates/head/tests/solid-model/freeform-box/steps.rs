@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop Wayland BDD bindings for Part Freeform Box scenarios (#3918).
-mod setup;
+pub(super) mod setup;
 
 use super::super::*;
 use cucumber::{given, then, when};
