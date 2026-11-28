@@ -242,6 +242,8 @@ fn capture_nonparameter_sections(
         .map_err(SnapshotPackageError::Codec)?
         .with_body_names(&snapshot.body_names)
         .map_err(SnapshotPackageError::Codec)?
+        .with_export_objects(&snapshot.export_objects)
+        .map_err(SnapshotPackageError::Codec)?
         .with_design_views(&snapshot.design_views)
         .map_err(SnapshotPackageError::Codec)?
         .with_part_design_views(snapshot.part_design_views.as_ref())

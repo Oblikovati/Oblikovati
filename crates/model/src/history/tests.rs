@@ -18,6 +18,7 @@ fn empty_history() -> DocumentEditHistory {
             assembly: None,
             drawing: None,
             body_names: Default::default(),
+            export_objects: Default::default(),
             design_views: Default::default(),
             part_design_views: None,
             sketch_settings: None,

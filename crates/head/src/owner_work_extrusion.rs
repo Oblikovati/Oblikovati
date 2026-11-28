@@ -194,6 +194,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.imate_command(action)
         }
+        fn export_objects_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiExportObjectsAction,
+        ) -> Result<bool, String> {
+            self.export_objects_command(action)
+        }
         fn ruled_surface_from_gui(
             &mut self,
             action: oblikovati_gui::GuiRuledSurfaceAction,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop Wayland BDD bindings for all 9 canonical Part Author iMate scenarios (#3918).
-mod setup;
+pub(in super::super) mod setup;
 
 use super::super::*;
 use cucumber::{given, then, when};

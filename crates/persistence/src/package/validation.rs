@@ -9,6 +9,7 @@ const MAPPING_FIELDS: &[&str] = &[
     "previewPicture",
     "sketchSettings",
     "bodyNames",
+    "exportObjects",
     "bodyColorStyles",
     "resources",
     "model",

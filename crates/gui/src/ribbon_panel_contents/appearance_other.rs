@@ -164,6 +164,16 @@ fn manage_author(
     );
     let (position, size) = owners.icons.appearance.cell(1);
     owners.icons.cursor(ui, origin, position);
+    owners.icons.command_button(
+        ui,
+        "Export Objects",
+        GuiShellAction::ExportObjects(crate::GuiExportObjectsAction::Open),
+        state,
+        size,
+        actions,
+    );
+    let (position, size) = owners.icons.appearance.cell(2);
+    owners.icons.cursor(ui, origin, position);
     let action = GuiShellAction::Ipart(crate::GuiIpartAction::Open);
     crate::chrome::command_control(ui, "Create iPart", action, state, actions, || {
         owners

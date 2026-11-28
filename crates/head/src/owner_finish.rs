@@ -60,6 +60,23 @@ impl<
         if self.active_sketch_edit().is_some() {
             return None;
         }
+        if self.create_features.export_objects.active
+            && !self
+                .create_features
+                .export_objects
+                .highlighted_faces
+                .is_empty()
+        {
+            return Some((
+                document,
+                generation,
+                self.create_features
+                    .export_objects
+                    .highlighted_faces
+                    .clone(),
+                [34, 196, 94],
+            ));
+        }
         let finish = &self.create_features.finish;
         if finish.active && !finish.preview_hidden && !finish.preview_faces.is_empty() {
             return Some((

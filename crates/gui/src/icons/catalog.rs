@@ -161,6 +161,7 @@ glyph_catalog! {
     FreeformBox => "freeform-box",
     IMate => "imate",
     RepairBodies => "repair-bodies",
+    ExportObjects => "export-objects",
 }
 
 pub(crate) fn document_glyph(kind: crate::GuiTemplateKind) -> IconGlyph {
