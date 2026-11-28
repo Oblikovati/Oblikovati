@@ -29,6 +29,7 @@ pub mod marking_menu;
 pub mod model_state;
 pub mod named_view;
 pub mod part_design_view;
+pub mod shape_generator;
 
 pub mod document_sketch;
 pub mod sketch;
