@@ -2,7 +2,7 @@
 //! Active Freeform overlay assembly and plane resolution helpers (#3918).
 use super::{
     cylinder_mesh::build_freeform_cylinder_preview_triangles,
-    mesh::build_freeform_box_preview_triangles, plane_mesh::build_freeform_plane_preview_triangles,
+    mesh::build_freeform_box_display_triangles, plane_mesh::build_freeform_plane_preview_triangles,
     quadball_mesh::build_freeform_quadball_preview_triangles,
     sphere_mesh::build_freeform_sphere_preview_triangles,
     torus_mesh::build_freeform_torus_preview_triangles,
@@ -45,7 +45,8 @@ impl<
         let PartFeatureDefinition::Freeform(def) = feature.definition() else {
             return Ok(Vec::new());
         };
-        if def.is_finished() {
+        let smooth = !self.create_features.freeform.faceted_display;
+        if def.is_finished() && smooth {
             return Ok(Vec::new());
         }
         let mut tris = Vec::new();
@@ -53,7 +54,7 @@ impl<
             match primitive {
                 FreeformPrimitive::Box(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_box_preview_triangles(&plane, spec));
+                    tris.extend(build_freeform_box_display_triangles(&plane, spec, smooth));
                 }
                 FreeformPrimitive::Sphere(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;

@@ -316,6 +316,8 @@ pub struct GuiCommandState {
     pub sketch_formats: oblikovati_api::types::SketchFormatModes,
     /// Active Freeform feature being edited in the Freeform environment, if any.
     pub active_freeform_feature: Option<oblikovati_model::feature::FeatureId>,
+    /// True when Toggle Smooth has switched the active Freeform display to faceted control-cage view.
+    pub freeform_faceted_display: bool,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.
@@ -354,6 +356,13 @@ pub struct GuiCommandState {
     pub freeform_plane_pick: Option<crate::GuiFreeformPlanePick>,
 }
 impl GuiCommandState {
+    /// Whether the active Freeform editing display is smooth (true) or faceted (false).
+    ///
+    /// Example: `assert!(GuiCommandState::default().freeform_smooth_display());`
+    pub fn freeform_smooth_display(&self) -> bool {
+        !self.freeform_faceted_display
+    }
+
     /// Find an unambiguous sketch for starting a placement from the Part workspace.
     /// For example, `state.placement_sketch_entry()` returns None for an empty Part.
     pub fn placement_sketch_entry(

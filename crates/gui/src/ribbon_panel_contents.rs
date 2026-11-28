@@ -232,6 +232,28 @@ pub(crate) fn draw_panel_content(
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
             muted::part_freeform_controls(ui, origin, state, owners.icons, actions);
         }
+        RibbonPanel::FreeformTools => {
+            let (pos0, size0) = owners.icons.appearance.cell(0);
+            owners.icons.cursor(ui, origin, pos0);
+            owners.icons.command_button(
+                ui,
+                "Toggle Smooth",
+                GuiShellAction::Freeform(crate::GuiFreeformAction::ToggleSmooth),
+                state,
+                size0,
+                actions,
+            );
+            let (pos1, size1) = owners.icons.appearance.cell(1);
+            owners.icons.cursor(ui, origin, pos1);
+            owners.icons.command_button(
+                ui,
+                "Add Distance",
+                GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance),
+                state,
+                size1,
+                actions,
+            );
+        }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);
         }

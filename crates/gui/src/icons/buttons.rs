@@ -279,6 +279,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::FreeformPlane
         }
         GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open) => IconGlyph::FreeformFace,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::ToggleSmooth) => {
+            IconGlyph::FreeformToggleSmooth
+        }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance) => IconGlyph::Dimension,
         GuiShellAction::Freeform(crate::GuiFreeformAction::Finish) => IconGlyph::FinishSketch,
         GuiShellAction::IMate(crate::GuiIMateAction::Open) => IconGlyph::IMate,
         GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open) => IconGlyph::RepairBodies,

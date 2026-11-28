@@ -14,6 +14,37 @@ pub(crate) const SUBDIVISION_LINE_COLOR: [f32; 4] = [0.22, 0.10, 0.36, 1.0];
 /// Distinct teal/gold translucent symmetry plane indicator color.
 pub(crate) const SYMMETRY_PLANE_COLOR: [f32; 4] = [0.16, 0.78, 0.62, 0.52];
 
+/// Build triangles for a Freeform Box in either smooth (Catmull-Clark) or faceted (control-cage) view.
+pub(crate) fn build_freeform_box_display_triangles(
+    plane: &SketchPlane,
+    spec: &FreeformBoxSpec,
+    smooth: bool,
+) -> Vec<ViewportTriangle> {
+    if smooth {
+        build_freeform_box_preview_triangles(plane, spec)
+    } else {
+        build_freeform_box_faceted_triangles(plane, spec)
+    }
+}
+
+/// Build triangles for a faceted (un-subdivided control-cage) Freeform Box, its cage lines, and symmetry planes.
+pub(crate) fn build_freeform_box_faceted_triangles(
+    plane: &SketchPlane,
+    spec: &FreeformBoxSpec,
+) -> Vec<ViewportTriangle> {
+    let (cage_verts, cage_quads) = build_box_control_cage(spec);
+    let to_world = |p: [f64; 3]| local_to_world(plane, spec.center_cm, p);
+    let world_verts: Vec<[f64; 3]> = cage_verts.iter().copied().map(to_world).collect();
+
+    let mut triangles = Vec::with_capacity(cage_quads.len() * 6 + 12);
+    for quad in &cage_quads {
+        push_quad_triangles(&mut triangles, &world_verts, *quad, FREEFORM_PURPLE);
+    }
+    push_subdivision_grid_lines(&mut triangles, &cage_verts, &cage_quads, to_world);
+    push_symmetry_planes(&mut triangles, spec, to_world);
+    triangles
+}
+
 /// Build triangles for a rounded Catmull-Clark Freeform Box, its subdivision lines, and symmetry planes.
 pub(crate) fn build_freeform_box_preview_triangles(
     plane: &SketchPlane,
@@ -390,16 +421,12 @@ pub(super) fn normalize3(a: [f64; 3]) -> [f64; 3] {
     }
 }
 
-pub(super) fn intersect_ray_with_plane(
+pub(crate) fn intersect_ray_with_plane(
     line: [[f64; 3]; 2],
     plane: &SketchPlane,
 ) -> Option<[f64; 2]> {
     let p0 = line[0];
-    let dir = [
-        line[1][0] - line[0][0],
-        line[1][1] - line[0][1],
-        line[1][2] - line[0][2],
-    ];
+    let dir = sub3(line[1], line[0]);
     let n = plane.normal();
     let denom = dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2];
     if denom.abs() <= 1.0e-9 {
@@ -408,11 +435,15 @@ pub(super) fn intersect_ray_with_plane(
     let recipe = plane.recipe();
     let o = recipe.origin;
     let t = ((o[0] - p0[0]) * n[0] + (o[1] - p0[1]) * n[1] + (o[2] - p0[2]) * n[2]) / denom;
-    let hit = [p0[0] + dir[0] * t, p0[1] + dir[1] * t, p0[2] + dir[2] * t];
-    let rel = [hit[0] - o[0], hit[1] - o[1], hit[2] - o[2]];
+    let hit = add3(p0, scale3(dir, t));
+    let rel = sub3(hit, o);
     let x = recipe.x_axis;
     let y = recipe.y_axis;
     let u = rel[0] * x[0] + rel[1] * x[1] + rel[2] * x[2];
     let v = rel[0] * y[0] + rel[1] * y[1] + rel[2] * y[2];
     (u.is_finite() && v.is_finite()).then_some([u, v])
 }
+
+#[cfg(test)]
+#[path = "owner_freeform_mesh_tests.rs"]
+mod tests;

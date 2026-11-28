@@ -164,6 +164,7 @@ glyph_catalog! {
     FreeformQuadball => "freeform-quadball",
     FreeformPlane => "freeform-plane",
     FreeformFace => "freeform-face",
+    FreeformToggleSmooth => "freeform-toggle-smooth",
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",
