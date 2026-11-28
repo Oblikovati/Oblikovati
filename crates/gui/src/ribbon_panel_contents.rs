@@ -230,25 +230,7 @@ pub(crate) fn draw_panel_content(
             }
         }
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
-            for (index, (label, action)) in [
-                (
-                    "Box",
-                    GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open),
-                ),
-                (
-                    "Sphere",
-                    GuiShellAction::FreeformSphere(crate::GuiFreeformSphereAction::Open),
-                ),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let (pos, size) = owners.icons.appearance.cell(index);
-                owners.icons.cursor(ui, origin, pos);
-                owners
-                    .icons
-                    .command_button(ui, label, action, state, size, actions);
-            }
+            muted::part_freeform_controls(ui, origin, state, owners.icons, actions);
         }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);

@@ -225,3 +225,33 @@ pub(crate) fn floating_notes(ui: &Ui, icons: &crate::icons::GuiRibbonIcons) {
         );
     }
 }
+
+pub(super) fn part_freeform_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &crate::GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<crate::GuiShellAction>,
+) {
+    for (index, (label, action)) in [
+        (
+            "Box",
+            crate::GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open),
+        ),
+        (
+            "Sphere",
+            crate::GuiShellAction::FreeformSphere(crate::GuiFreeformSphereAction::Open),
+        ),
+        (
+            "Cylinder",
+            crate::GuiShellAction::FreeformCylinder(crate::GuiFreeformCylinderAction::Open),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (position, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, position);
+        icons.command_button(ui, label, action, state, size, actions);
+    }
+}

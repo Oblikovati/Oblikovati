@@ -349,19 +349,17 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let body = SemanticReferenceName::new(document, feature.0, 4, "freeform", "body", &[1])?
-            .encode()?;
-        Self::from_tagged_shell_with_bodies(
-            history,
-            document,
-            feature,
-            "freeform",
-            body.clone(),
-            body,
-            Vec::new(),
-            shape,
-            resolution,
-        )
+        if matches!(shape.shape_type(), Ok(ShapeEnum::Shell)) {
+            return Self::from_tagged_shell(
+                history,
+                document,
+                feature,
+                "freeform-surface",
+                shape,
+                resolution,
+            );
+        }
+        Self::from_tagged_shell(history, document, feature, "freeform", shape, resolution)
     }
 
     pub(crate) fn from_mirror_shell(

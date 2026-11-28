@@ -302,6 +302,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.freeform_sphere_command(action)
         }
+        fn freeform_cylinder_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformCylinderAction,
+        ) -> Result<bool, String> {
+            self.freeform_cylinder_command(action)
+        }
         fn freeform_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFreeformAction,

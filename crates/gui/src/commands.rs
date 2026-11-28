@@ -322,6 +322,7 @@ pub enum GuiShellAction {
     BendPart(crate::GuiBendPartAction),
     FreeformBox(crate::GuiFreeformBoxAction),
     FreeformSphere(crate::GuiFreeformSphereAction),
+    FreeformCylinder(crate::GuiFreeformCylinderAction),
     Freeform(crate::GuiFreeformAction),
     Simplify(crate::GuiSimplifyAction),
     Ipart(crate::GuiIpartAction),

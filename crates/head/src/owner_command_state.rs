@@ -340,6 +340,10 @@ impl<
             freeform_sphere_preview: self
                 .gui_freeform_sphere_preview(document, session.generation()),
             freeform_sphere_pick: self.gui_freeform_sphere_pick(document, session.generation()),
+            freeform_cylinder_active: self.create_features.freeform.cylinder_active,
+            freeform_cylinder_preview: self
+                .gui_freeform_cylinder_preview(document, session.generation()),
+            freeform_cylinder_pick: self.gui_freeform_cylinder_pick(document, session.generation()),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

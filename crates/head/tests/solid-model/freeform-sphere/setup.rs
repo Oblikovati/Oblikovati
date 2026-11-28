@@ -118,9 +118,13 @@ pub(super) fn click_dialog_control(world: &mut ApplicationWorld, window: &str, l
 }
 
 pub(super) fn replace_sphere_field(world: &mut ApplicationWorld, label: &str, value: &str) {
+    let window = [SPHERE_WINDOW, "Cylinder", "Torus", "Quadball", "Plane"]
+        .into_iter()
+        .find(|title| super::super::super::diagnostics::window_geometry(title).is_some())
+        .unwrap_or(SPHERE_WINDOW);
     let squeezed = super::super::super::world::squeezed(label);
-    let lbl = world.run_in_window(SPHERE_WINDOW, &squeezed).clone();
-    let (origin, size) = super::super::super::diagnostics::window_geometry(SPHERE_WINDOW).unwrap();
+    let lbl = world.run_in_window(window, &squeezed).clone();
+    let (origin, size) = super::super::super::diagnostics::window_geometry(window).unwrap();
     let field = super::super::super::diagnostics::pointer_pixels([
         origin[0] + size[0] * 0.56,
         lbl.center()[1],

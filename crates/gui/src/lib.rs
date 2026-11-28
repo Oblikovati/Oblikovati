@@ -80,11 +80,16 @@ mod ribbon_split;
 mod selection_filter;
 pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind};
 mod freeform_box_dialog;
+mod freeform_cylinder_dialog;
 mod freeform_sphere_dialog;
 mod work_plane_dialog;
 pub use freeform_box_dialog::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
     GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,
+};
+pub use freeform_cylinder_dialog::{
+    GuiFreeformCylinderAction, GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget,
+    GuiFreeformCylinderPreview, GuiFreeformCylinderPreviewState, GuiFreeformCylinderRequest,
 };
 pub use freeform_sphere_dialog::{
     GuiFreeformSphereAction, GuiFreeformSpherePick, GuiFreeformSpherePickTarget,
