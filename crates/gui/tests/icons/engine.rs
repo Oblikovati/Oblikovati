@@ -172,7 +172,7 @@ fn model_ribbon_submits_icons_for_work_features_and_patterns() {
     let muted_icon = owner
         .icons
         .presentation
-        .key(IconGlyph::Simplify, IconSize::Large);
+        .key(IconGlyph::Print, IconSize::Large);
     assert_ne!(
         frame.resources.source(muted_icon).unwrap().pixels(),
         light_frame.resources.source(muted_icon).unwrap().pixels()

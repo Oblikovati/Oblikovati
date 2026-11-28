@@ -170,6 +170,7 @@ enum Draft {
     Stitch,
     Mirror,
     FitMeshFace,
+    Simplify,
     RectangularPattern,
     CircularPattern,
     SketchDrivenPattern,
@@ -301,6 +302,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         ) => Draft::BendPart,
         GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => Draft::FreeformBox,
         GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open) => Draft::RepairBodies,
+        GuiShellAction::Simplify(
+            crate::GuiSimplifyAction::Open | crate::GuiSimplifyAction::OpenEdit(_),
+        ) => Draft::Simplify,
         _ => return None,
     })
 }
@@ -425,5 +429,36 @@ pub(super) fn open_drafts(
         GuiShellAction::OpenMoveBody => motion.open(state, None, actions),
         GuiShellAction::OpenMoveBodyEdit(f) => motion.open(state, Some(f), actions),
         other => create.open_surface_or_pattern(state, other, actions),
+        GuiShellAction::Split(crate::GuiSplitAction::OpenEdit(feature)) => {
+            split.open(state, Some(feature))
+        }
+        GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::Open) => {
+            create.surface_trim.open(state, None, actions)
+        }
+        GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::OpenEdit(feature)) => {
+            create.surface_trim.open(state, Some(feature), actions)
+        }
+        GuiShellAction::Mark(crate::GuiMarkAction::Open) => create.mark.open(state, None, actions),
+        GuiShellAction::Mark(crate::GuiMarkAction::OpenEdit(feature)) => {
+            create.mark.open(state, Some(feature), actions)
+        }
+        GuiShellAction::Finish(crate::GuiFinishAction::Open) => {
+            create.finish.open(state, None, actions)
+        }
+        GuiShellAction::Finish(crate::GuiFinishAction::OpenEdit(feature)) => {
+            create.finish.open(state, Some(feature), actions)
+        }
+        GuiShellAction::ExtendSurface(action) => create.open_extend_surface(state, action, actions),
+        action @ (GuiShellAction::BoundaryPatch(_)
+        | GuiShellAction::RuledSurface(_)
+        | GuiShellAction::ReplaceFace(_)
+        | GuiShellAction::Mirror(_)
+        | GuiShellAction::FitMeshFace(_)
+        | GuiShellAction::Simplify(_)
+        | GuiShellAction::RectangularPattern(_)) => {
+            create.open_surface_or_pattern(state, action, actions)
+        }
+        GuiShellAction::OpenMoveBody => motion.open(state),
+        _ => {}
     }
 }

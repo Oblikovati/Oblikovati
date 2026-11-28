@@ -333,6 +333,7 @@ pub enum GuiShellAction {
     BendPart(crate::GuiBendPartAction),
     FreeformBox(crate::GuiFreeformBoxAction),
     Freeform(crate::GuiFreeformAction),
+    Simplify(crate::GuiSimplifyAction),
     ValidateOffsetPlane {
         document: u64,
         offset: String,

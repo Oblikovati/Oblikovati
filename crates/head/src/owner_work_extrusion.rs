@@ -233,6 +233,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.fit_mesh_face_command(action)
         }
+        fn simplify_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSimplifyAction,
+        ) -> Result<bool, String> {
+            self.simplify_command(action)
+        }
         fn rectangular_pattern_from_gui(
             &mut self,
             action: oblikovati_gui::GuiRectangularPatternAction,

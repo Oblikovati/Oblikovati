@@ -94,6 +94,9 @@ pub(super) fn feature_edit_action(
     if browser.freeform_features.contains(&feature.id) {
         return GuiShellAction::Freeform(crate::GuiFreeformAction::OpenEdit(feature.id));
     }
+    if browser.simplify_edits.contains_key(&feature.id) {
+        return GuiShellAction::Simplify(crate::GuiSimplifyAction::OpenEdit(feature.id));
+    }
     if browser
         .part_rectangular_pattern_edits
         .contains_key(&feature.id)

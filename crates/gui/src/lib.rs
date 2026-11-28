@@ -219,6 +219,7 @@ mod mirror_dialog;
 mod repair_bodies_dialog;
 mod replace_face_dialog;
 mod sketch_driven_pattern_dialog;
+mod simplify_dialog;
 mod slot_dialog;
 mod split_dialog;
 mod stitch_dialog;
@@ -293,6 +294,10 @@ pub use sketch_driven_pattern_dialog::{
     GuiSketchDrivenPatternPickKind, GuiSketchDrivenPatternPickTarget,
     GuiSketchDrivenPatternPreview, GuiSketchDrivenPatternPreviewState,
     GuiSketchDrivenPatternRequest,
+};
+pub use simplify_dialog::{
+    GuiSimplifyAction, GuiSimplifyBodySummary, GuiSimplifyEditSeed, GuiSimplifyPick,
+    GuiSimplifyPickMode, GuiSimplifyPreview, GuiSimplifyPreviewState, GuiSimplifyRequest,
 };
 pub use slot_dialog::{
     GuiSlotAction, GuiSlotEditSeed, GuiSlotPick, GuiSlotPreview, GuiSlotPreviewState,

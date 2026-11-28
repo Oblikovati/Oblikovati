@@ -194,6 +194,8 @@ pub struct GuiCommandState {
     pub has_mesh_bodies: bool,
     pub fit_mesh_face_preview: Option<crate::GuiFitMeshFacePreviewState>,
     pub fit_mesh_face_pick: Option<crate::GuiFitMeshFacePick>,
+    pub simplify_preview: Option<crate::GuiSimplifyPreviewState>,
+    pub simplify_pick: Option<crate::GuiSimplifyPick>,
     pub rectangular_pattern_preview: Option<crate::GuiRectangularPatternPreviewState>,
     pub rectangular_pattern_pick: Option<crate::GuiRectangularPatternPick>,
     pub rectangular_pattern_active: bool,

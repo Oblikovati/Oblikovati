@@ -142,8 +142,24 @@ impl DesktopPartScenes {
             .bodies_for_feature(feature)
             .map(|body| body.body_reference_key(session.history(), guid))
             .collect::<Result<std::collections::BTreeSet<_>, _>>()?;
+        let is_simplify = matches!(
+            candidate
+                .work_geometry
+                .get(feature)
+                .map_err(|cause| cause.to_string())?
+                .definition(),
+            oblikovati_model::feature::part::PartFeatureDefinition::Simplify(_)
+        );
         if edited.is_empty() {
-            return Err(preview_failure(&evaluated, feature));
+            let simplify_healthy = is_simplify
+                && evaluated.health().iter().any(|record| {
+                    record.feature == feature
+                        && record.status
+                            == oblikovati_model::feature::FeatureEvaluationStatus::Healthy
+                });
+            if !simplify_healthy {
+                return Err(preview_failure(&evaluated, feature));
+            }
         }
         #[cfg(test)]
         if used_checkpoint {
