@@ -267,6 +267,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::FinishSketch
         }
         GuiShellAction::Simplify(crate::GuiSimplifyAction::Open) => IconGlyph::Simplify,
+        GuiShellAction::ExportObjects(crate::GuiExportObjectsAction::Open) => {
+            IconGlyph::ExportObjects
+        }
         _ => return None,
     })
 }

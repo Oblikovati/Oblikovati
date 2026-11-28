@@ -373,6 +373,7 @@ pub enum GuiShellAction {
     Mark(crate::GuiMarkAction),
     Finish(crate::GuiFinishAction),
     IMate(crate::GuiIMateAction),
+    ExportObjects(crate::GuiExportObjectsAction),
     RuledSurface(crate::GuiRuledSurfaceAction),
     Ucs(crate::GuiUcsAction),
     WorkPoint(crate::GuiWorkPointAction),

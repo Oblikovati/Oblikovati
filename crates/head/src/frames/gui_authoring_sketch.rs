@@ -123,6 +123,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::Mark(action) => owner.mark_from_gui(action.clone()),
         GuiShellAction::Finish(action) => owner.finish_from_gui(action.clone()),
         GuiShellAction::IMate(action) => owner.imate_from_gui(action.clone()),
+        GuiShellAction::ExportObjects(action) => owner.export_objects_from_gui(action.clone()),
         GuiShellAction::RuledSurface(action) => owner.ruled_surface_from_gui(action.clone()),
         GuiShellAction::WorkAxis(action) => owner.work_axis_from_gui(*action),
         GuiShellAction::Ucs(action) => owner.ucs_from_gui(action.clone()),

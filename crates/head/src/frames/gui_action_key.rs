@@ -171,6 +171,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::Mark(_)
         | GuiShellAction::Finish(_)
         | GuiShellAction::IMate(_)
+        | GuiShellAction::ExportObjects(_)
         | GuiShellAction::RuledSurface(_)
         | GuiShellAction::WorkAxis(_)
         | GuiShellAction::Ucs(_)

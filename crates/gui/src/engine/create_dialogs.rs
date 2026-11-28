@@ -18,6 +18,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) mark: crate::mark_dialog::MarkDialog,
     pub(super) finish: crate::finish_dialog::FinishDialog,
     pub(super) imate: crate::imate_dialog::IMateDialog,
+    pub(super) export_objects: crate::export_objects_dialog::ExportObjectsDialog,
     pub(super) stitch: crate::stitch_dialog::StitchDialog,
     pub(super) surface_trim: crate::surface_trim_dialog::SurfaceTrimDialog,
     pub(super) grounded_point: crate::work_point::overlay::GroundedPointHud,
@@ -58,6 +59,7 @@ impl CreateFeatureDialogs {
         self.mark.register_dockable(registry)?;
         self.finish.register_dockable(registry)?;
         self.imate.register_dockable(registry)?;
+        self.export_objects.register_dockable(registry)?;
         self.stitch.register_dockable(registry)?;
         self.surface_trim.register_dockable(registry)?;
         self.grounded_point.register_dockable(registry)?;
@@ -96,6 +98,7 @@ impl CreateFeatureDialogs {
         self.mark.synchronize(state, actions);
         self.finish.synchronize(state, actions);
         self.imate.synchronize(state, actions);
+        self.export_objects.synchronize(state, actions);
         self.extend_surface.synchronize(state, actions);
         self.boundary_patch.synchronize(state, actions);
         self.ruled_surface.synchronize(state, actions);
@@ -310,6 +313,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open) => {
                 self.repair_bodies.open(state, actions)
             }
+            GuiShellAction::ExportObjects(crate::GuiExportObjectsAction::Open) => {
+                self.export_objects.open(state, actions)
+            }
             _ => {}
         }
     }
@@ -329,6 +335,7 @@ impl CreateFeatureDialogs {
         self.mark.close(actions);
         self.finish.close(actions);
         self.imate.close(actions);
+        self.export_objects.close(actions);
         self.extend_surface.close(actions);
         self.boundary_patch.close(actions);
         self.ruled_surface.close(actions);
@@ -375,6 +382,8 @@ impl CreateFeatureDialogs {
         self.mark.panel(ui, commands, (area, icons), selected);
         self.finish.panel(ui, commands, (area, icons), selected);
         self.imate.panel(ui, commands, (area, icons), selected);
+        self.export_objects
+            .panel(ui, commands, (area, icons), selected);
         self.stitch.panel(ui, commands, (area, icons), selected);
         self.grounded_point.panel(ui, commands, area, selected);
         self.extend_surface

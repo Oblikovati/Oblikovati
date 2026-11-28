@@ -116,6 +116,15 @@ macro_rules! hole_work_methods {
         ) -> Result<bool, String> {
             Err(format!("iMate {action:?}: expected a certified part owner"))
         }
+        /// Dispatch an Export Objects dialog action; example: `work.export_objects_from_gui(action)?`.
+        fn export_objects_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiExportObjectsAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "Export Objects {action:?}: expected a certified part owner"
+            ))
+        }
         /// Dispatch a Ruled Surface Properties panel action; example: `work.ruled_surface_from_gui(action)?`.
         fn ruled_surface_from_gui(
             &mut self,
@@ -372,6 +381,12 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiIMateAction,
         ) -> Result<bool, String> {
             self.$owner.imate_from_gui(action)
+        }
+        fn export_objects_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiExportObjectsAction,
+        ) -> Result<bool, String> {
+            self.$owner.export_objects_from_gui(action)
         }
         fn ruled_surface_from_gui(
             &mut self,

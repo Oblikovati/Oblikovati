@@ -27,6 +27,8 @@ pub(super) mod owner_direct_edit;
 pub(super) mod owner_draft;
 #[path = "owner_emboss.rs"]
 pub(super) mod owner_emboss;
+#[path = "owner_export_objects.rs"]
+pub(super) mod owner_export_objects;
 #[path = "owner_extend_surface.rs"]
 pub(super) mod owner_extend_surface;
 #[path = "owner_fillet_v2.rs"]
@@ -123,6 +125,7 @@ pub(super) struct CreateFeatureState {
     pub(super) mark: owner_mark::MarkOwnerState,
     pub(super) finish: owner_finish::FinishOwnerState,
     pub(super) imate: owner_imate::IMateOwnerState,
+    pub(super) export_objects: owner_export_objects::ExportObjectsOwnerState,
     pub(super) ruled_surface: owner_ruled_surface::RuledSurfaceOwnerState,
     pub(super) ucs: owner_ucs::UcsOwnerState,
     pub(super) extend_surface: owner_extend_surface::ExtendSurfaceOwnerState,

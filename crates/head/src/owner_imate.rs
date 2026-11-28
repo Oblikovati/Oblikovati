@@ -342,7 +342,7 @@ impl<
         }
     }
 
-    fn resolve_imate_face_owner(
+    pub(in crate::owner) fn resolve_imate_face_owner(
         &self,
         document: u64,
         face: &[u8],
