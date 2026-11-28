@@ -427,6 +427,7 @@ impl<
                 .last_pick
                 .clone()
                 .filter(|pick| pick.document == document),
+            content_center_catalog: oblikovati_gui::GuiContentCenterCatalog::default(),
             work_plane_preview_active: self
                 .create_features
                 .work_plane

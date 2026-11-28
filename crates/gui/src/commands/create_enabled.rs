@@ -9,6 +9,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::Loft(action) => action.enabled(state),
         GuiShellAction::Coil(action) => action.enabled(state),
         GuiShellAction::Emboss(action) => action.enabled(state),
+        GuiShellAction::ContentCenterFeature(action) => action.enabled(state),
         GuiShellAction::Derive(action) => action.enabled(state),
         GuiShellAction::Rib(action) => action.enabled(state),
         GuiShellAction::Decal(action) => action.enabled(state),

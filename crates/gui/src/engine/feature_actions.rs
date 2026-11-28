@@ -141,6 +141,7 @@ enum Draft {
     Revolve,
     Coil,
     Emboss,
+    ContentCenterFeature,
     Derive,
     Rib,
     Decal,
@@ -195,6 +196,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Emboss(
             crate::GuiEmbossAction::Open | crate::GuiEmbossAction::OpenEdit(_),
         ) => Draft::Emboss,
+        GuiShellAction::ContentCenterFeature(crate::GuiContentCenterAction::Open) => {
+            Draft::ContentCenterFeature
+        }
         GuiShellAction::Derive(
             crate::GuiDeriveAction::Open | crate::GuiDeriveAction::OpenEdit(_),
         ) => Draft::Derive,

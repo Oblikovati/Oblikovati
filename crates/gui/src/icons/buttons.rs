@@ -246,6 +246,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::Open) => {
             IconGlyph::RectangularPattern
         }
+        GuiShellAction::ContentCenterFeature(crate::GuiContentCenterAction::Open) => {
+            IconGlyph::Feature
+        }
         GuiShellAction::Derive(crate::GuiDeriveAction::Open) => IconGlyph::Derive,
         GuiShellAction::ExtendSurface(crate::GuiExtendSurfaceAction::Open) => {
             IconGlyph::ExtendSurface

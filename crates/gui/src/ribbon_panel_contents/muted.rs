@@ -20,8 +20,16 @@ pub(super) fn manage_insert_commands(
         size,
         actions,
     );
+    let size = muted_command_position(ui, origin, icons, 1);
+    icons.command_button(
+        ui,
+        "Feature",
+        crate::GuiShellAction::ContentCenterFeature(crate::GuiContentCenterAction::Open),
+        state,
+        size,
+        actions,
+    );
     for (slot, (label, glyph)) in [
-        (1, ("Feature", Some(IconGlyph::Feature))),
         (2, ("Insert iFeature", Some(IconGlyph::InsertIFeature))),
         (3, ("Insert Object", Some(IconGlyph::InsertModel))),
     ] {

@@ -65,6 +65,15 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.emboss_command(action)
         }
+        fn content_center_feature_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiContentCenterAction,
+        ) -> Result<bool, String> {
+            match action {
+                oblikovati_gui::GuiContentCenterAction::Open
+                | oblikovati_gui::GuiContentCenterAction::Clear => Ok(false),
+            }
+        }
         fn derive_from_gui(
             &mut self,
             action: oblikovati_gui::GuiDeriveAction,

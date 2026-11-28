@@ -88,6 +88,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::Revolve(action) => owner.revolve_from_gui(action.clone()),
         GuiShellAction::Coil(action) => owner.coil_from_gui(action.clone()),
         GuiShellAction::Emboss(action) => owner.emboss_from_gui(action.clone()),
+        GuiShellAction::ContentCenterFeature(action) => {
+            owner.content_center_feature_from_gui(action.clone())
+        }
         GuiShellAction::Derive(action) => owner.derive_from_gui(action.clone()),
         GuiShellAction::Rib(action) => owner.rib_from_gui(action.clone()),
         GuiShellAction::Decal(action) => owner.decal_from_gui(action.clone()),

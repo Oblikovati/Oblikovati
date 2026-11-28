@@ -364,6 +364,11 @@ mod emboss_dialog;
 pub use emboss_dialog::{
     GuiEmbossAction, GuiEmbossEditSeed, GuiEmbossPreview, GuiEmbossPreviewState, GuiEmbossRequest,
 };
+mod content_center_dialog;
+pub use content_center_dialog::{
+    GuiContentCenterAction, GuiContentCenterCatalog, GuiContentCenterCategory,
+    GuiContentCenterFamily, GuiContentCenterLookFor,
+};
 mod derive_dialog;
 pub use derive_dialog::{
     GuiDeriveAction, GuiDeriveEditSeed, GuiDerivePreview, GuiDerivePreviewState, GuiDeriveRequest,
