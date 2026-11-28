@@ -17,7 +17,7 @@ pub use named::{
     DrawingBaseProjection, DrawingProjectedCurve, DrawingProjection, DrawingProjectionCurveKind,
     DrawingProjectionFrame, MarkEligibility, NamedEdgeHit, NamedFaceMesh, NamedKeyedVertexHit,
     NamedPrismSnapshot, NamedSolid, NamedVertexHit, PrismFaceTopology, PrismSurfaceKind,
-    RigidMotion, RuledSurfaceArrow, SharedFilletVertex, SolidFilletEdgeGroups,
+    RepairBodyDiagnostic, RepairFaceNormalArrow, RigidMotion, RuledSurfaceArrow, SharedFilletVertex, SolidFilletEdgeGroups,
     StitchAnalysisReport, StitchFreeEdgeReport, SurfaceTrimRegionPreview, ThreadableFaceInfo,
     analyze_stitch_surfaces, capture_full_named_candidate, check_mark_eligibility,
     complete_named_candidate, complete_named_checkpoints, drawing_base_view_bodies,

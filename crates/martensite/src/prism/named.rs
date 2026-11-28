@@ -147,7 +147,7 @@ pub use captured::{
 pub use edge_pick::NamedEdgeHit;
 mod subentities;
 pub use blend::{
-    BlendCandidate, BlendHistoryRecord, BlendNamedTopology, MarkEligibility, RigidMotion,
+    BlendCandidate, BlendHistoryRecord, BlendNamedTopology, MarkEligibility, RepairBodyDiagnostic, RepairFaceNormalArrow, RigidMotion,
     RuledSurfaceArrow, SharedFilletVertex, SolidFilletEdgeGroups, StitchAnalysisReport,
     StitchFreeEdgeReport, SurfaceTrimRegionPreview, ThreadableFaceInfo, analyze_stitch_surfaces,
     check_mark_eligibility, finish_appearance_rgb_u8, finish_appearance_rgba,

@@ -4,6 +4,10 @@ use super::{result_names::require_unique, section_body::incident_names, *};
 use oblikovati_model::identity::SemanticReferenceName;
 
 impl BlendNamedTopology {
+    pub(in crate::prism::named::blend) fn raw_shape(&self) -> &Shape {
+        &self.shape
+    }
+
     pub(crate) fn from_derived(
         history: &DocumentEditHistory,
         document: DocumentGuid,
@@ -205,6 +209,32 @@ impl BlendNamedTopology {
             document,
             feature,
             "surface-trim",
+            primary_body,
+            active_body,
+            deleted,
+            shape,
+            resolution,
+        )
+    }
+
+
+    pub(crate) fn from_repair_shape_preserving_body(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        primary_body: Vec<u8>,
+        deleted: Vec<Vec<u8>>,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let active_body =
+            SemanticReferenceName::new(document, feature.0, 4, "repair-bodies", "body", &[1])?
+                .encode()?;
+        Self::from_tagged_shell_with_bodies(
+            history,
+            document,
+            feature,
+            "repair-bodies",
             primary_body,
             active_body,
             deleted,

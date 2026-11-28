@@ -152,3 +152,7 @@ path = "tests/freeform_box_replay.rs"
 [[test]]
 name = "imate_replay"
 path = "tests/imate_replay.rs"
+
+[[test]]
+name = "repair_bodies"
+path = "tests/repair_bodies.rs"

@@ -131,6 +131,7 @@ fn track_replacement(
             owners.insert(id, id);
             return;
         }
+        PartFeatureDefinition::RepairBodies(repair) => repair.body_source(),
         PartFeatureDefinition::Shell(shell) => shell.body_source(),
         PartFeatureDefinition::BendPart(bend) => bend.body_source(),
         PartFeatureDefinition::MoveBody(motion) => motion.body_source(),

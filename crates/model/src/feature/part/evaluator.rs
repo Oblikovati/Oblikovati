@@ -290,6 +290,17 @@ pub trait PartFeatureEvaluator {
             "boundary patch: expected an available surface patch evaluator".into(),
         ))
     }
+    /// Replay ordered Repair Bodies operations on a base body; example: `backend.evaluate_repair_bodies(id, body, input)`.
+    fn evaluate_repair_bodies(
+        &mut self,
+        _feature: FeatureId,
+        _body: &Self::Body,
+        _input: crate::feature::repair_bodies::ResolvedRepairBodies,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported(
+            "repair bodies: expected an available repair bodies evaluator".into(),
+        ))
+    }
     /// Resolve the sweep from a sketch plane to the current target body's bounds.
     /// Example: `backend.prism_through_all_span(body, plane, direction)?`.
     fn prism_through_all_span(

@@ -487,6 +487,14 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_surface_trim(feature, body, tool_body, input)
     }
+    fn evaluate_repair_bodies(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        input: oblikovati_model::feature::repair_bodies::ResolvedRepairBodies,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_repair_bodies(feature, body, input)
+    }
     fn evaluate_shell(
         &mut self,
         feature: FeatureId,

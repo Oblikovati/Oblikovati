@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Append an Imported Model feature to a Part candidate snapshot.
+#[path = "repair_bodies_create.rs"]
+mod repair_bodies_create;
 #[path = "unwrap_create.rs"]
 mod unwrap_create;
 use super::*;

@@ -36,6 +36,7 @@ pub mod move_body;
 pub mod part;
 pub mod rectangular_pattern;
 pub mod replace_face;
+pub mod repair_bodies;
 mod replay;
 pub mod ruled_surface;
 pub mod shell;

@@ -24,6 +24,7 @@ mod finish_evaluation;
 mod fit_mesh_face_evaluation;
 mod freeform_evaluation;
 mod imate_evaluation;
+mod repair_bodies_evaluation;
 
 mod direct_edit_evaluation;
 mod hole_evaluation;
@@ -97,6 +98,7 @@ pub enum PartFeatureDefinition {
     FitMeshFace(Box<super::fit_mesh_face::FitMeshFaceDefinition>),
     BendPart(Box<super::bend_part::BendPartDefinition>),
     Freeform(Box<super::freeform::FreeformDefinition>),
+    RepairBodies(Box<super::repair_bodies::RepairBodiesDefinition>),
     MoveBody(Box<super::move_body::MoveBodyDefinition>),
     Shell(Box<super::shell::ShellDefinition>),
     Mirror(Box<super::mirror::MirrorDefinition>),
@@ -173,6 +175,7 @@ impl PartFeatureDefinition {
             Self::FitMeshFace(_) => "fit-mesh-face",
             Self::BendPart(_) => "bend-part",
             Self::Freeform(_) => "freeform",
+            Self::RepairBodies(_) => "repair-bodies",
             Self::MoveBody(_) => "move-body",
             Self::Shell(_) => "shell",
             Self::Mirror(_) => "mirror",
@@ -226,6 +229,7 @@ impl PartFeatureDefinition {
                 | Self::FitMeshFace(_)
                 | Self::BendPart(_)
                 | Self::Freeform(_)
+                | Self::RepairBodies(_)
                 | Self::Shell(_)
                 | Self::MoveBody(_)
                 | Self::Mirror(_)
