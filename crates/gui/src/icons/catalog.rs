@@ -162,6 +162,7 @@ glyph_catalog! {
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",
+    ExtractIFeature => "extract-ifeature",
 }
 
 pub(crate) fn document_glyph(kind: crate::GuiTemplateKind) -> IconGlyph {

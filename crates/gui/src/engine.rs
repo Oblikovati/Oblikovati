@@ -114,6 +114,7 @@ pub struct GuiFrameEngine {
     inference_scope: crate::sketch::inference_scope::InferenceScopeDialog,
     sketch_pattern: crate::sketch::rectangular_pattern::RectangularPatternDialog,
     command_alias: crate::sketch::command_alias::CommandAliasBox,
+    command_search: crate::command_search::CommandSearch,
     /// A popup was open last frame: Escape closes it, and the frame that opens is already too
     /// late to ask, since Dear ImGui acts on the key as the frame begins.
     popup_was_open: bool,
@@ -214,6 +215,7 @@ impl GuiFrameEngine {
             inference_scope: Default::default(),
             sketch_pattern: Default::default(),
             command_alias: Default::default(),
+            command_search: Default::default(),
             popup_was_open: false,
             sketch_popup_token: None,
             widget_keys: Vec::new(),

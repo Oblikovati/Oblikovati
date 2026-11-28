@@ -112,6 +112,18 @@ impl FileTypeList {
         rows.push((ALL_FILES, FileFilter::Everything));
         Self { rows }
     }
+    /// Reusable iFeature files offered by Extract iFeature Save As.
+    pub(crate) fn ifeatures() -> Self {
+        Self {
+            rows: vec![
+                (
+                    "iFeature Files (*.oif;*.ide)",
+                    FileFilter::Extensions(&["oif", "ide"]),
+                ),
+                (ALL_FILES, FileFilter::Everything),
+            ],
+        }
+    }
     /// Only assemblies; example: inserting a model into a presentation.
     pub(crate) fn assemblies() -> Self {
         Self {

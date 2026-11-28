@@ -180,6 +180,16 @@ fn manage_author(
             .icons
             .button(ui, "Create iPart", Glyph::NewPart, size)
     });
+    let (position, size) = owners.icons.appearance.cell(3);
+    owners.icons.cursor(ui, origin, position);
+    owners.icons.command_button(
+        ui,
+        "Extract iFeature",
+        GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open),
+        state,
+        size,
+        actions,
+    );
 }
 
 fn unavailable_tooltip(ui: &Ui) {

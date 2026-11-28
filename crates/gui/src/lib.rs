@@ -260,11 +260,18 @@ pub use finish_dialog::{
     GuiFinishAction, GuiFinishEditSeed, GuiFinishPick, GuiFinishPreview, GuiFinishPreviewState,
     GuiFinishRequest, GuiFinishSelectionMode, GuiFinishType,
 };
+mod command_search;
 mod export_objects_dialog;
+mod extract_ifeature_dialog;
 mod imate_dialog;
 pub use export_objects_dialog::{
     GuiExportObjectCategory, GuiExportObjectItem, GuiExportObjectsAction, GuiExportObjectsSort,
     GuiExportObjectsState,
+};
+pub use extract_ifeature_dialog::{
+    GuiExtractFeatureNode, GuiExtractFeatureParameter, GuiExtractIFeatureAction,
+    GuiExtractIFeatureMode, GuiExtractIFeaturePick, GuiExtractIFeatureSaveRequest,
+    GuiExtractIFeatureState, GuiExtractPositionGeometry, GuiExtractSizeParameter,
 };
 pub use hole_dialog::{
     GuiHoleAction, GuiHoleEditSeed, GuiHolePick, GuiHolePreview, GuiHolePreviewState,

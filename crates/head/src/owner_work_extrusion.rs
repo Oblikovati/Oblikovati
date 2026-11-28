@@ -200,6 +200,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.export_objects_command(action)
         }
+        fn extract_ifeature_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiExtractIFeatureAction,
+        ) -> Result<bool, String> {
+            self.extract_ifeature_command(action)
+        }
         fn ruled_surface_from_gui(
             &mut self,
             action: oblikovati_gui::GuiRuledSurfaceAction,

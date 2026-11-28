@@ -181,6 +181,8 @@ pub struct GuiCommandState {
     pub imate_preview: Option<crate::GuiIMatePreviewState>,
     pub imate_pick: Option<crate::GuiIMatePick>,
     pub export_objects: Option<crate::GuiExportObjectsState>,
+    pub extract_ifeature_state: Option<crate::GuiExtractIFeatureState>,
+    pub extract_ifeature_pick: Option<crate::GuiExtractIFeaturePick>,
     pub ruled_surface_preview: Option<crate::GuiRuledSurfacePreviewState>,
     pub ruled_surface_pick: Option<crate::GuiRuledSurfacePick>,
     pub ucs: crate::GuiUcsState,

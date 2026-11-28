@@ -92,6 +92,9 @@ impl<
         if let Some(changed) = self.pick_imate_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
+        if let Some(changed) = self.pick_extract_ifeature_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_ruled_surface_geometry(document, line, depth_window)? {
             return Ok(changed);
         }

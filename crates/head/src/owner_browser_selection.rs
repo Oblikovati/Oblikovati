@@ -71,6 +71,9 @@ impl<
         if self.create_features.repair_bodies.dialog_active {
             return self.try_select_repair_body_feature(document, feature);
         }
+        if let Some(changed) = self.handle_extract_ifeature_browser_feature(document, feature)? {
+            return Ok(changed);
+        }
         let unchanged = self
             .files
             .workspace()

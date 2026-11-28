@@ -51,6 +51,7 @@ impl GuiFrameEngine {
                 workspace: &mut self.workspace,
                 workspaces: &mut self.workspaces,
                 quick_access: &mut self.quick_access,
+                command_search: &mut self.command_search,
                 plane_selection_active: self.plane_selection.active,
             },
             &mut selected,

@@ -297,6 +297,8 @@ impl<
             imate_preview: self.gui_imate_preview(document, session.generation()),
             imate_pick: self.gui_imate_pick(document, session.generation()),
             export_objects: self.gui_export_objects_state(document, session.generation()),
+            extract_ifeature_state: self.gui_extract_ifeature_state(document, session.generation()),
+            extract_ifeature_pick: self.gui_extract_ifeature_pick(document, session.generation()),
             ruled_surface_preview: self.gui_ruled_surface_preview(document, session.generation()),
             ruled_surface_pick: self.gui_ruled_surface_pick(document, session.generation()),
             ucs: self.gui_ucs_state(document, session.generation()),
