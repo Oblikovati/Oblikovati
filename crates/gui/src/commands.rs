@@ -381,7 +381,7 @@ pub enum GuiShellAction {
     WorkPoint(crate::GuiWorkPointAction),
     ExtendSurface(crate::GuiExtendSurfaceAction),
     BoundaryPatch(crate::GuiBoundaryPatchAction),
-    /// Selection mode, preview, or commit for Part Modify Fillet v2.
+    Mirror(crate::GuiMirrorAction),
     FilletV2(crate::GuiFilletV2Action),
     ChamferV2(crate::GuiChamferV2Action),
     ShellV2(crate::GuiShellV2Action),

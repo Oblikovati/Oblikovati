@@ -211,6 +211,16 @@ pub(crate) fn draw_panel_content(
                 ],
                 false,
             );
+            let (position, size) = owners.icons.appearance.cell(2);
+            owners.icons.cursor(ui, origin, position);
+            owners.icons.command_button(
+                ui,
+                "Mirror",
+                GuiShellAction::Mirror(crate::GuiMirrorAction::Open),
+                state,
+                size,
+                actions,
+            );
         }
         RibbonPanel::PartSurface => {
             for (index, (label, action)) in [

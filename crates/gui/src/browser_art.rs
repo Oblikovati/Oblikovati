@@ -72,6 +72,7 @@ pub(crate) fn feature_glyph(kind: &str) -> Option<IconGlyph> {
         "Finish" => IconGlyph::Finish,
         "Extend Surface" => IconGlyph::ExtendSurface,
         "Boundary Patch" => IconGlyph::BoundaryPatch,
+        "Mirror" => IconGlyph::Mirror,
         "Delete Face" => IconGlyph::DeleteFace,
         "Replace Face" => IconGlyph::ReplaceFace,
         "Move Body" => IconGlyph::MoveBodies,

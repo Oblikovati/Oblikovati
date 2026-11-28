@@ -33,6 +33,8 @@ pub(super) mod owner_hole;
 pub(super) mod owner_import;
 #[path = "owner_mark.rs"]
 pub(super) mod owner_mark;
+#[path = "owner_mirror.rs"]
+pub(super) mod owner_mirror;
 #[path = "owner_move_body.rs"]
 mod owner_move_body;
 #[path = "owner_replace_face.rs"]
@@ -101,6 +103,7 @@ pub(super) struct CreateFeatureState {
     pub(super) ucs: owner_ucs::UcsOwnerState,
     pub(super) extend_surface: owner_extend_surface::ExtendSurfaceOwnerState,
     pub(super) boundary_patch: owner_boundary_patch::BoundaryPatchOwnerState,
+    pub(super) mirror: owner_mirror::MirrorOwnerState,
     pub(super) fillet_v2: owner_fillet_v2::FilletV2OwnerState,
     pub(super) chamfer_v2: owner_chamfer_v2::ChamferV2OwnerState,
     pub(super) shell_v2: owner_shell_v2::ShellV2OwnerState,

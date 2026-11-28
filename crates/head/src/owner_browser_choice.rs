@@ -25,6 +25,11 @@ impl<
             ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
+        if let Body { key, feature, .. } = choice
+            && let Some(changed) = self.handle_mirror_browser_body(document, *feature, key)?
+        {
+            return Ok(changed);
+        }
         if matches!(choice, Body { toggle: true, .. })
             && self.chosen_model_face(document).is_some()
             && self.current_face_appearance_picks(document).is_empty()

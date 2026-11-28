@@ -167,6 +167,7 @@ enum Draft {
     BoundaryPatch,
     RuledSurface,
     Stitch,
+    Mirror,
     MoveBody,
 }
 
@@ -259,6 +260,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Stitch(
             crate::GuiStitchAction::Open | crate::GuiStitchAction::OpenEdit(_),
         ) => Draft::Stitch,
+        GuiShellAction::Mirror(
+            crate::GuiMirrorAction::Open | crate::GuiMirrorAction::OpenEdit(_),
+        ) => Draft::Mirror,
         GuiShellAction::OpenMoveBody => Draft::MoveBody,
         _ => return None,
     })
@@ -477,6 +481,12 @@ pub(super) fn open_drafts(
         }
         GuiShellAction::ReplaceFace(crate::GuiReplaceFaceAction::OpenEdit(feature)) => {
             create.replace_face.open(state, Some(feature), actions)
+        }
+        GuiShellAction::Mirror(crate::GuiMirrorAction::Open) => {
+            create.mirror.open(state, None, actions)
+        }
+        GuiShellAction::Mirror(crate::GuiMirrorAction::OpenEdit(feature)) => {
+            create.mirror.open(state, Some(feature), actions)
         }
         GuiShellAction::OpenMoveBody => motion.open(state),
         _ => {}

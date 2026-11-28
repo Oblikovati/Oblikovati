@@ -149,6 +149,15 @@ macro_rules! hole_work_methods {
                 "boundary patch {action:?}: expected a certified part owner"
             ))
         }
+        /// Dispatch a Mirror Properties panel action; example: `work.mirror_from_gui(action)?`.
+        fn mirror_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiMirrorAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "mirror {action:?}: expected a certified part owner"
+            ))
+        }
         /// Dispatch a Fillet v2 Properties panel action; example: `work.fillet_v2_from_gui(action)?`.
         fn fillet_v2_from_gui(
             &mut self,
@@ -280,6 +289,12 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiBoundaryPatchAction,
         ) -> Result<bool, String> {
             self.$owner.boundary_patch_from_gui(action)
+        }
+        fn mirror_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiMirrorAction,
+        ) -> Result<bool, String> {
+            self.$owner.mirror_from_gui(action)
         }
         fn fillet_v2_from_gui(
             &mut self,

@@ -90,6 +90,8 @@ pub struct GuiModelBrowser {
     /// Authored options for editable Boundary Patch features.
     pub boundary_patch_edits:
         std::collections::BTreeMap<FeatureId, crate::GuiBoundaryPatchEditSeed>,
+    /// Authored options for editable Mirror features.
+    pub mirror_edits: std::collections::BTreeMap<FeatureId, crate::GuiMirrorEditSeed>,
     /// Named imported mesh entries listed under the 3rd Party browser folder.
     pub third_party_entries: Vec<String>,
     /// Editable extrusion distance sources, indexed by their current feature identities.

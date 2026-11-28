@@ -370,6 +370,7 @@ impl GuiShellAction {
             | Self::WorkPlane(_)
             | Self::ExtendSurface(_)
             | Self::BoundaryPatch(_)
+            | Self::Mirror(_)
             | Self::FilletV2(_)
             | Self::ChamferV2(_)
             | Self::ShellV2(_) => false,
