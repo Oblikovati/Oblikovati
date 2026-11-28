@@ -227,6 +227,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.rectangular_pattern_command(action)
         }
+        fn circular_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiCircularPatternAction,
+        ) -> Result<bool, String> {
+            self.circular_pattern_command(action)
+        }
         fn fillet_v2_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFilletV2Action,

@@ -178,6 +178,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::Mirror(_)
         | GuiShellAction::FitMeshFace(_)
         | GuiShellAction::RectangularPattern(_)
+        | GuiShellAction::CircularPattern(_)
         | GuiShellAction::FilletV2(_)
         | GuiShellAction::ChamferV2(_)
         | GuiShellAction::ShellV2(_)

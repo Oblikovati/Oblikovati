@@ -213,14 +213,13 @@ pub(crate) fn draw_panel_content(
             );
             let (position, size) = owners.icons.appearance.cell(1);
             owners.icons.cursor(ui, origin, position);
-            muted::muted_command(
+            owners.icons.command_button(
                 ui,
                 "Circular",
-                NOT_PORTED,
-                owners.icons,
-                Some(IconGlyph::CircularPattern),
-                false,
+                GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::Open),
+                state,
                 size,
+                actions,
             );
             let (position, size) = owners.icons.appearance.cell(2);
             owners.icons.cursor(ui, origin, position);

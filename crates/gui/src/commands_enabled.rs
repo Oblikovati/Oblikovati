@@ -370,6 +370,7 @@ impl GuiShellAction {
             | Self::WorkPlane(_)
             | Self::ExtendSurface(_)
             | Self::BoundaryPatch(_)
+            | Self::CircularPattern(_)
             | Self::Mirror(_)
             | Self::FitMeshFace(_)
             | Self::RectangularPattern(_)

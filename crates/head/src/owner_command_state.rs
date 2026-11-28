@@ -311,6 +311,9 @@ impl<
             rectangular_pattern_pick: self
                 .gui_rectangular_pattern_pick(document, session.generation()),
             rectangular_pattern_active: self.create_features.rectangular_pattern.active,
+            circular_pattern_preview: self
+                .gui_circular_pattern_preview(document, session.generation()),
+            circular_pattern_pick: self.gui_circular_pattern_pick(document, session.generation()),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

@@ -64,6 +64,8 @@ impl<
         }
         browser.boundary_patch_edits =
             super::owner_blend::owner_boundary_patch::edit_seeds(snapshot);
+        browser.circular_pattern_edits =
+            super::owner_blend::owner_circular_pattern::edit_seeds(snapshot);
         browser.mirror_edits = super::owner_blend::owner_mirror::edit_seeds(
             snapshot,
             self.part_scenes.current(session).ok(),

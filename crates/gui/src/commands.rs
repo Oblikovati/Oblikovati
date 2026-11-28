@@ -380,6 +380,7 @@ pub enum GuiShellAction {
     WorkPoint(crate::GuiWorkPointAction),
     ExtendSurface(crate::GuiExtendSurfaceAction),
     BoundaryPatch(crate::GuiBoundaryPatchAction),
+    CircularPattern(crate::GuiCircularPatternAction),
     Mirror(crate::GuiMirrorAction),
     RectangularPattern(crate::GuiRectangularPatternAction),
     FilletV2(crate::GuiFilletV2Action),

@@ -28,6 +28,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) mirror: crate::mirror_dialog::MirrorDialog,
     pub(super) fit_mesh_face: crate::fit_mesh_face_dialog::FitMeshFaceDialog,
     pub(super) rectangular_pattern: crate::rectangular_pattern_dialog::PartRectangularPatternDialog,
+    pub(super) circular_pattern: crate::circular_pattern_dialog::CircularPatternDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -57,6 +58,7 @@ impl CreateFeatureDialogs {
         self.mirror.register_dockable(registry)?;
         self.fit_mesh_face.register_dockable(registry)?;
         self.rectangular_pattern.register_dockable(registry)?;
+        self.circular_pattern.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -85,6 +87,7 @@ impl CreateFeatureDialogs {
         self.mirror.synchronize(state, actions);
         self.fit_mesh_face.synchronize(state, actions);
         self.rectangular_pattern.synchronize(state, actions);
+        self.circular_pattern.synchronize(state, actions);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.grounded_point.synchronize(state);
@@ -163,6 +166,12 @@ impl CreateFeatureDialogs {
             GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::OpenEdit(
                 feature,
             )) => self.rectangular_pattern.open(state, Some(feature), actions),
+            GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::Open) => {
+                self.circular_pattern.open(state, None, actions)
+            }
+            GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::OpenEdit(feature)) => {
+                self.circular_pattern.open(state, Some(feature), actions)
+            }
             _ => {}
         }
     }
@@ -190,6 +199,7 @@ impl CreateFeatureDialogs {
         self.mirror.close(actions);
         self.fit_mesh_face.close(actions);
         self.rectangular_pattern.close(actions);
+        self.circular_pattern.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -232,6 +242,8 @@ impl CreateFeatureDialogs {
         self.fit_mesh_face
             .panel(ui, commands, (area, icons), selected);
         self.rectangular_pattern
+            .panel(ui, commands, (area, icons), selected);
+        self.circular_pattern
             .panel(ui, commands, (area, icons), selected);
     }
 }

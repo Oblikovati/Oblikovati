@@ -176,6 +176,15 @@ macro_rules! hole_work_methods {
                 "rectangular pattern {action:?}: expected a certified part owner"
             ))
         }
+        /// Dispatch a Circular Pattern Properties panel action; example: `work.circular_pattern_from_gui(action)?`.
+        fn circular_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiCircularPatternAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "circular pattern {action:?}: expected a certified part owner"
+            ))
+        }
         /// Dispatch a Fillet v2 Properties panel action; example: `work.fillet_v2_from_gui(action)?`.
         fn fillet_v2_from_gui(
             &mut self,
@@ -325,6 +334,12 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiRectangularPatternAction,
         ) -> Result<bool, String> {
             self.$owner.rectangular_pattern_from_gui(action)
+        }
+        fn circular_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiCircularPatternAction,
+        ) -> Result<bool, String> {
+            self.$owner.circular_pattern_from_gui(action)
         }
         fn fillet_v2_from_gui(
             &mut self,

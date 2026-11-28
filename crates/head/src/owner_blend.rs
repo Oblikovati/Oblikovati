@@ -5,6 +5,8 @@ use super::*;
 pub(super) mod owner_boundary_patch;
 #[path = "owner_chamfer_v2.rs"]
 pub(super) mod owner_chamfer_v2;
+#[path = "owner_circular_pattern.rs"]
+pub(super) mod owner_circular_pattern;
 #[path = "owner_coil.rs"]
 pub(super) mod owner_coil;
 #[path = "owner_combine.rs"]
@@ -110,6 +112,7 @@ pub(super) struct CreateFeatureState {
     pub(super) mirror: owner_mirror::MirrorOwnerState,
     pub(super) fit_mesh_face: owner_fit_mesh_face::FitMeshFaceOwnerState,
     pub(super) rectangular_pattern: owner_rectangular_pattern::RectangularPatternOwnerState,
+    pub(super) circular_pattern: owner_circular_pattern::CircularPatternOwnerState,
     pub(super) fillet_v2: owner_fillet_v2::FilletV2OwnerState,
     pub(super) chamfer_v2: owner_chamfer_v2::ChamferV2OwnerState,
     pub(super) shell_v2: owner_shell_v2::ShellV2OwnerState,

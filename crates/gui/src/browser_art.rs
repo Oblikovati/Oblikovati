@@ -72,6 +72,7 @@ pub(crate) fn feature_glyph(kind: &str) -> Option<IconGlyph> {
         "Finish" => IconGlyph::Finish,
         "Extend Surface" => IconGlyph::ExtendSurface,
         "Boundary Patch" => IconGlyph::BoundaryPatch,
+        "Circular Pattern" => IconGlyph::CircularPattern,
         "Mirror" => IconGlyph::Mirror,
         "Fit Mesh Face" => IconGlyph::FitMeshFace,
         "Rectangular Pattern" => IconGlyph::RectangularPattern,

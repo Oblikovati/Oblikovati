@@ -77,6 +77,11 @@ pub(super) fn feature_edit_action(
     if browser.ruled_surface_edits.contains_key(&feature.id) {
         return GuiShellAction::RuledSurface(crate::GuiRuledSurfaceAction::OpenEdit(feature.id));
     }
+    if browser.circular_pattern_edits.contains_key(&feature.id) {
+        return GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::OpenEdit(
+            feature.id,
+        ));
+    }
     if browser.mirror_edits.contains_key(&feature.id) {
         return GuiShellAction::Mirror(crate::GuiMirrorAction::OpenEdit(feature.id));
     }
