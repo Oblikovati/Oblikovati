@@ -26,6 +26,7 @@ mod clients;
 pub use clients::CLIENT_COMMAND_METHODS;
 mod attachments;
 mod attributes;
+mod bend_part;
 mod boundary_patch;
 mod chamfer;
 mod chamfer_v2;

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public part-feature automation helper re-exports.
+pub use super::bend_part::{
+    BendPartInputs, PreparedBendPart, build_bend_part_definition, prepare_bend_part_definition,
+    replace_bend_part,
+};
 pub use super::boundary_patch::{
     BoundaryPatchInputs, PreparedBoundaryPatch, build_boundary_patch_definition,
     prepare_boundary_patch_definition, replace_boundary_patch,

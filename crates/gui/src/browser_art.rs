@@ -78,6 +78,7 @@ pub(crate) fn feature_glyph(kind: &str) -> Option<IconGlyph> {
         "Rectangular Pattern" => IconGlyph::RectangularPattern,
         "Sketch Driven Pattern" => IconGlyph::SketchDrivenPattern,
         "Copy Object" | "Composite" => IconGlyph::CopyObject,
+        "Bend Part" => IconGlyph::BendPart,
         "Delete Face" => IconGlyph::DeleteFace,
         "Replace Face" => IconGlyph::ReplaceFace,
         "Move Body" => IconGlyph::MoveBodies,

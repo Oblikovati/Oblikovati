@@ -8,6 +8,7 @@ use super::{
     work_plane::{WorkPlaneDistance, WorkPlaneReference},
 };
 use crate::sketch::SketchPlane;
+mod bend_part_evaluation;
 mod blend_evaluation;
 mod body_dependencies;
 mod body_lineage;
@@ -91,6 +92,7 @@ pub enum PartFeatureDefinition {
     BoundaryPatch(Box<super::boundary_patch::BoundaryPatchDefinition>),
     RuledSurface(Box<super::ruled_surface::RuledSurfaceDefinition>),
     FitMeshFace(Box<super::fit_mesh_face::FitMeshFaceDefinition>),
+    BendPart(Box<super::bend_part::BendPartDefinition>),
     MoveBody(Box<super::move_body::MoveBodyDefinition>),
     Shell(Box<super::shell::ShellDefinition>),
     Mirror(Box<super::mirror::MirrorDefinition>),
@@ -164,6 +166,7 @@ impl PartFeatureDefinition {
             Self::BoundaryPatch(_) => "boundary-patch",
             Self::RuledSurface(_) => "ruled-surface",
             Self::FitMeshFace(_) => "fit-mesh-face",
+            Self::BendPart(_) => "bend-part",
             Self::MoveBody(_) => "move-body",
             Self::Shell(_) => "shell",
             Self::Mirror(_) => "mirror",
@@ -214,6 +217,7 @@ impl PartFeatureDefinition {
                 | Self::BoundaryPatch(_)
                 | Self::RuledSurface(_)
                 | Self::FitMeshFace(_)
+                | Self::BendPart(_)
                 | Self::Shell(_)
                 | Self::MoveBody(_)
                 | Self::Mirror(_)

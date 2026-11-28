@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exercise the Loft command through native ribbon and viewport input.
+#[path = "../bend_part/steps.rs"]
+mod solid_bend_part;
 #[path = "../boundary_patch/steps.rs"]
 mod solid_boundary_patch;
 #[path = "../chamfer/steps.rs"]

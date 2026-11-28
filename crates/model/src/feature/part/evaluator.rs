@@ -239,6 +239,9 @@ pub trait PartFeatureEvaluator {
         /// Build a ruled surface shell from selected boundary edges; example: `backend.evaluate_ruled_surface(id, body, input)`.
         evaluate_ruled_surface(crate::feature::ruled_surface::ResolvedRuledSurface) =>
             "ruled surface: expected an available named-edge ruled-surface evaluator";
+        /// Bend a solid body along a sketch bend line; example: `backend.evaluate_bend_part(id, body, input)`.
+        evaluate_bend_part(crate::feature::bend_part::ResolvedBendPart) =>
+            "bend part: expected an available B-rep solid bend evaluator";
     }
     /// Sew two or more selected surface bodies into a stitched surface shell or solid.
     fn evaluate_stitch(

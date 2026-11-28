@@ -32,6 +32,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) sketch_driven_pattern:
         crate::sketch_driven_pattern_dialog::SketchDrivenPatternDialog,
     pub(super) copy_object: crate::copy_object_dialog::CopyObjectDialog,
+    pub(super) bend_part: crate::bend_part_dialog::BendPartDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -64,6 +65,7 @@ impl CreateFeatureDialogs {
         self.circular_pattern.register_dockable(registry)?;
         self.sketch_driven_pattern.register_dockable(registry)?;
         self.copy_object.register_dockable(registry)?;
+        self.bend_part.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -95,6 +97,7 @@ impl CreateFeatureDialogs {
         self.circular_pattern.synchronize(state, actions);
         self.sketch_driven_pattern.synchronize(state, actions);
         self.copy_object.synchronize(state, actions);
+        self.bend_part.synchronize(state, actions);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.grounded_point.synchronize(state);
@@ -196,6 +199,76 @@ impl CreateFeatureDialogs {
             GuiShellAction::CopyObject(crate::GuiCopyObjectAction::OpenRedefine(feature)) => {
                 self.copy_object.open(state, Some(feature), actions);
             }
+            GuiShellAction::BendPart(crate::GuiBendPartAction::Open) => {
+                self.bend_part.open(state, None, actions);
+            }
+            GuiShellAction::BendPart(crate::GuiBendPartAction::OpenEdit(feature)) => {
+                self.bend_part.open(state, Some(feature), actions);
+            }
+            GuiShellAction::Revolve(crate::GuiRevolveAction::Open) => {
+                self.revolve.open(state, None)
+            }
+            GuiShellAction::Revolve(crate::GuiRevolveAction::OpenEdit(f)) => {
+                self.revolve.open(state, Some(f))
+            }
+            GuiShellAction::Coil(crate::GuiCoilAction::Open) => self.coil.open(state, None),
+            GuiShellAction::Coil(crate::GuiCoilAction::OpenEdit(f)) => {
+                self.coil.open(state, Some(f))
+            }
+            GuiShellAction::Emboss(crate::GuiEmbossAction::Open) => self.emboss.open(state, None),
+            GuiShellAction::Emboss(crate::GuiEmbossAction::OpenEdit(f)) => {
+                self.emboss.open(state, Some(f))
+            }
+            GuiShellAction::Derive(crate::GuiDeriveAction::Open) => {
+                self.derive.open(state, None, actions)
+            }
+            GuiShellAction::Derive(crate::GuiDeriveAction::OpenEdit(f)) => {
+                self.derive.open(state, Some(f), actions)
+            }
+            GuiShellAction::Rib(crate::GuiRibAction::Open) => self.rib.open(state, None),
+            GuiShellAction::Rib(crate::GuiRibAction::OpenEdit(f)) => self.rib.open(state, Some(f)),
+            GuiShellAction::Decal(crate::GuiDecalAction::Open) => self.decal.open(state, None),
+            GuiShellAction::Decal(crate::GuiDecalAction::OpenEdit(f)) => {
+                self.decal.open(state, Some(f))
+            }
+            GuiShellAction::Import(crate::GuiImportAction::Open) => {
+                self.import.open(state, None, actions)
+            }
+            GuiShellAction::Import(crate::GuiImportAction::OpenEdit(f)) => {
+                self.import.open(state, Some(f), actions)
+            }
+            GuiShellAction::Unwrap(crate::GuiUnwrapAction::Open) => self.unwrap.open(state, None),
+            GuiShellAction::Unwrap(crate::GuiUnwrapAction::OpenEdit(f)) => {
+                self.unwrap.open(state, Some(f))
+            }
+            GuiShellAction::Sweep(crate::GuiSweepAction::Open) => self.sweep.open(state, None),
+            GuiShellAction::Sweep(crate::GuiSweepAction::OpenEdit(f)) => {
+                self.sweep.open(state, Some(f))
+            }
+            GuiShellAction::Loft(crate::GuiLoftAction::Open) => {
+                self.loft.open(state, None, actions)
+            }
+            GuiShellAction::Loft(crate::GuiLoftAction::OpenEdit(f)) => {
+                self.loft.open(state, Some(f), actions)
+            }
+            GuiShellAction::Thread(crate::GuiThreadAction::Open) => {
+                self.thread.open(state, None, actions)
+            }
+            GuiShellAction::Thread(crate::GuiThreadAction::OpenEdit(f)) => {
+                self.thread.open(state, Some(f), actions)
+            }
+            GuiShellAction::Stitch(crate::GuiStitchAction::Open) => {
+                self.stitch.open(state, None, actions)
+            }
+            GuiShellAction::Stitch(crate::GuiStitchAction::OpenEdit(f)) => {
+                self.stitch.open(state, Some(f), actions)
+            }
+            GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::Open) => {
+                self.surface_trim.open(state, None, actions)
+            }
+            GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::OpenEdit(f)) => {
+                self.surface_trim.open(state, Some(f), actions)
+            }
             _ => {}
         }
     }
@@ -226,6 +299,7 @@ impl CreateFeatureDialogs {
         self.circular_pattern.close(actions);
         self.sketch_driven_pattern.close(actions);
         self.copy_object.close(actions);
+        self.bend_part.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -275,5 +349,6 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, (area, icons), selected);
         self.copy_object
             .panel(ui, commands, (area, icons), selected);
+        self.bend_part.panel(ui, commands, (area, icons), selected);
     }
 }

@@ -320,4 +320,8 @@ fn redefine_panel_closes(_world: &mut ApplicationWorld) {
             && super::super::super::diagnostics::window_geometry("Composite1").is_none(),
         "expected Redefine panel closed after Cancel"
     );
+    assert!(
+        super::super::super::diagnostics::window_geometry("Bend Part").is_none(),
+        "expected Bend Part panel closed after Cancel"
+    );
 }

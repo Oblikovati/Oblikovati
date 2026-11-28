@@ -41,6 +41,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::RectangularPattern(action) => action.enabled(state),
         GuiShellAction::SketchDrivenPattern(action) => action.enabled(state),
         GuiShellAction::CopyObject(action) => action.enabled(state),
+        GuiShellAction::BendPart(action) => action.enabled(state),
         GuiShellAction::FilletV2(action) => action.enabled(state),
         GuiShellAction::ChamferV2(action) => action.enabled(state),
         GuiShellAction::ShellV2(action) => action.enabled(state),

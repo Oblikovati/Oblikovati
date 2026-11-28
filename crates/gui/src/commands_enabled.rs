@@ -381,6 +381,7 @@ impl GuiShellAction {
             | Self::RectangularPattern(_)
             | Self::SketchDrivenPattern(_)
             | Self::CopyObject(_)
+            | Self::BendPart(_)
             | Self::FilletV2(_)
             | Self::ChamferV2(_)
             | Self::ShellV2(_) => false,

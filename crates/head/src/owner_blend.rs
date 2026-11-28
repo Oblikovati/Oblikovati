@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview and commit blends from exact desktop edge selections (#4045, #4046).
 use super::*;
+#[path = "owner_bend_part.rs"]
+pub(super) mod owner_bend_part;
 #[path = "owner_boundary_patch.rs"]
 pub(super) mod owner_boundary_patch;
 #[path = "owner_chamfer_v2.rs"]
@@ -120,6 +122,7 @@ pub(super) struct CreateFeatureState {
     pub(super) rectangular_pattern: owner_rectangular_pattern::RectangularPatternOwnerState,
     pub(super) circular_pattern: owner_circular_pattern::CircularPatternOwnerState,
     pub(super) sketch_driven_pattern: owner_sketch_driven_pattern::SketchDrivenPatternOwnerState,
+    pub(super) bend_part: owner_bend_part::BendPartOwnerState,
     pub(super) fillet_v2: owner_fillet_v2::FilletV2OwnerState,
     pub(super) chamfer_v2: owner_chamfer_v2::ChamferV2OwnerState,
     pub(super) shell_v2: owner_shell_v2::ShellV2OwnerState,

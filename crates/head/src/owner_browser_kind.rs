@@ -67,6 +67,7 @@ pub(super) fn feature_kind_name(
         oblikovati_model::feature::part::PartFeatureDefinition::SketchDrivenPattern(_) => {
             "Sketch Driven Pattern"
         }
+        oblikovati_model::feature::part::PartFeatureDefinition::BendPart(_) => "Bend Part",
         oblikovati_model::feature::part::PartFeatureDefinition::ThickenOffset(def) => {
             if def.output().is_surface() {
                 "Offset Surface"

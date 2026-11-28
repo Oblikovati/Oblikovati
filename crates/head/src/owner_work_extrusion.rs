@@ -251,6 +251,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.copy_object_command(action)
         }
+        fn bend_part_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiBendPartAction,
+        ) -> Result<bool, String> {
+            self.bend_part_command(action)
+        }
         fn fillet_v2_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFilletV2Action,

@@ -139,6 +139,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.sketch_driven_pattern_from_gui(action.clone())
         }
         GuiShellAction::CopyObject(action) => owner.copy_object_from_gui(action.clone()),
+        GuiShellAction::BendPart(action) => owner.bend_part_from_gui(action.clone()),
         GuiShellAction::FilletV2(action) => owner.fillet_v2_from_gui(action.clone()),
         GuiShellAction::ChamferV2(action) => owner.chamfer_v2_from_gui(action.clone()),
         GuiShellAction::ShellV2(action) => owner.shell_v2_from_gui(action.clone()),

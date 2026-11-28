@@ -107,6 +107,9 @@ pub(super) fn feature_edit_action(
     if browser.move_body_edits.contains_key(&feature.id) {
         return GuiShellAction::OpenMoveBodyEdit(feature.id);
     }
+    if browser.bend_part_edits.contains_key(&feature.id) {
+        return GuiShellAction::BendPart(crate::GuiBendPartAction::OpenEdit(feature.id));
+    }
     if browser.shell_v2_edits.contains_key(&feature.id) {
         return GuiShellAction::OpenShellEdit(feature.id);
     }

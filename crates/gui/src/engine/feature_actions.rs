@@ -173,6 +173,7 @@ enum Draft {
     CircularPattern,
     SketchDrivenPattern,
     CopyObject,
+    BendPart,
     MoveBody,
 }
 
@@ -289,6 +290,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
             crate::GuiCopyObjectAction::Open | crate::GuiCopyObjectAction::OpenRedefine(_),
         ) => Draft::CopyObject,
         GuiShellAction::OpenMoveBody | GuiShellAction::OpenMoveBodyEdit(_) => Draft::MoveBody,
+        GuiShellAction::BendPart(
+            crate::GuiBendPartAction::Open | crate::GuiBendPartAction::OpenEdit(_),
+        ) => Draft::BendPart,
         _ => return None,
     })
 }
@@ -366,101 +370,41 @@ pub(super) fn open_drafts(
         blend.close(actions);
     }
     match action {
-        GuiShellAction::Revolve(crate::GuiRevolveAction::Open) => create.revolve.open(state, None),
-        GuiShellAction::Revolve(crate::GuiRevolveAction::OpenEdit(feature)) => {
-            create.revolve.open(state, Some(feature))
-        }
-        GuiShellAction::Coil(crate::GuiCoilAction::Open) => create.coil.open(state, None),
-        GuiShellAction::Coil(crate::GuiCoilAction::OpenEdit(feature)) => {
-            create.coil.open(state, Some(feature))
-        }
-        GuiShellAction::Emboss(crate::GuiEmbossAction::Open) => create.emboss.open(state, None),
-        GuiShellAction::Emboss(crate::GuiEmbossAction::OpenEdit(feature)) => {
-            create.emboss.open(state, Some(feature))
-        }
-        GuiShellAction::Derive(crate::GuiDeriveAction::Open) => {
-            create.derive.open(state, None, actions)
-        }
-        GuiShellAction::Derive(crate::GuiDeriveAction::OpenEdit(feature)) => {
-            create.derive.open(state, Some(feature), actions)
-        }
-        GuiShellAction::Rib(crate::GuiRibAction::Open) => create.rib.open(state, None),
-        GuiShellAction::Rib(crate::GuiRibAction::OpenEdit(feature)) => {
-            create.rib.open(state, Some(feature))
-        }
-        GuiShellAction::Decal(crate::GuiDecalAction::Open) => create.decal.open(state, None),
-        GuiShellAction::Decal(crate::GuiDecalAction::OpenEdit(feature)) => {
-            create.decal.open(state, Some(feature))
-        }
-        GuiShellAction::Import(crate::GuiImportAction::Open) => {
-            create.import.open(state, None, actions)
-        }
-        GuiShellAction::Import(crate::GuiImportAction::OpenEdit(feature)) => {
-            create.import.open(state, Some(feature), actions)
-        }
-        GuiShellAction::Unwrap(crate::GuiUnwrapAction::Open) => create.unwrap.open(state, None),
-        GuiShellAction::Unwrap(crate::GuiUnwrapAction::OpenEdit(feature)) => {
-            create.unwrap.open(state, Some(feature))
-        }
-        GuiShellAction::Sweep(crate::GuiSweepAction::Open) => create.sweep.open(state, None),
-        GuiShellAction::Sweep(crate::GuiSweepAction::OpenEdit(feature)) => {
-            create.sweep.open(state, Some(feature))
-        }
-        GuiShellAction::Loft(crate::GuiLoftAction::Open) => create.loft.open(state, None, actions),
-        GuiShellAction::Loft(crate::GuiLoftAction::OpenEdit(feature)) => {
-            create.loft.open(state, Some(feature), actions)
-        }
         GuiShellAction::OpenExtrude if state.authoring == crate::GuiAuthoringContext::Sketch => {
             extrude.close(actions);
             extrude.wait_for_sketch(state.document);
         }
         GuiShellAction::OpenExtrude => extrude.requested = true,
-        GuiShellAction::OpenExtrudeEdit(feature) => extrude.open_edit(state, feature),
+        GuiShellAction::OpenExtrudeEdit(f) => extrude.open_edit(state, f),
         GuiShellAction::OpenFillet => blend.open(state),
         GuiShellAction::OpenChamfer => blend.open_chamfer(state),
-        GuiShellAction::OpenFilletEdit(feature) => blend.open_edit(state, feature),
-        GuiShellAction::OpenChamferEdit(feature) => blend.open_chamfer_edit(state, feature),
+        GuiShellAction::OpenFilletEdit(f) => blend.open_edit(state, f),
+        GuiShellAction::OpenChamferEdit(f) => blend.open_chamfer_edit(state, f),
         GuiShellAction::OpenShellFeature => shell.open(state),
-        GuiShellAction::OpenShellEdit(feature) => shell.open_edit(state, feature),
+        GuiShellAction::OpenShellEdit(f) => shell.open_edit(state, f),
         GuiShellAction::Hole(crate::GuiHoleAction::Open) => hole.open(state, None),
-        GuiShellAction::Hole(crate::GuiHoleAction::OpenEdit(feature)) => {
-            hole.open(state, Some(feature))
-        }
+        GuiShellAction::Hole(crate::GuiHoleAction::OpenEdit(f)) => hole.open(state, Some(f)),
         GuiShellAction::Slot(crate::GuiSlotAction::Open) => slot.open(state, None),
-        GuiShellAction::Slot(crate::GuiSlotAction::OpenEdit(feature)) => {
-            slot.open(state, Some(feature))
-        }
+        GuiShellAction::Slot(crate::GuiSlotAction::OpenEdit(f)) => slot.open(state, Some(f)),
         GuiShellAction::Combine(crate::GuiCombineAction::Open) => combine.open(state, None),
-        GuiShellAction::Combine(crate::GuiCombineAction::OpenEdit(feature)) => {
-            combine.open(state, Some(feature))
+        GuiShellAction::Combine(crate::GuiCombineAction::OpenEdit(f)) => {
+            combine.open(state, Some(f))
         }
         GuiShellAction::Draft(crate::GuiDraftAction::Open) => face_draft.open(state, None),
-        GuiShellAction::Draft(crate::GuiDraftAction::OpenEdit(feature)) => {
-            face_draft.open(state, Some(feature))
-        }
-        GuiShellAction::Thread(crate::GuiThreadAction::Open) => {
-            create.thread.open(state, None, actions)
-        }
-        GuiShellAction::Thread(crate::GuiThreadAction::OpenEdit(feature)) => {
-            create.thread.open(state, Some(feature), actions)
+        GuiShellAction::Draft(crate::GuiDraftAction::OpenEdit(f)) => {
+            face_draft.open(state, Some(f))
         }
         GuiShellAction::DeleteFace(crate::GuiDeleteFaceAction::Open) => {
             delete_face.open(state, None)
         }
-        GuiShellAction::DeleteFace(crate::GuiDeleteFaceAction::OpenEdit(feature)) => {
-            delete_face.open(state, Some(feature))
+        GuiShellAction::DeleteFace(crate::GuiDeleteFaceAction::OpenEdit(f)) => {
+            delete_face.open(state, Some(f))
         }
         GuiShellAction::ThickenOffset(crate::GuiThickenOffsetAction::Open) => {
             thicken.open(state, None, actions)
         }
-        GuiShellAction::ThickenOffset(crate::GuiThickenOffsetAction::OpenEdit(feature)) => {
-            thicken.open(state, Some(feature), actions)
-        }
-        GuiShellAction::Stitch(crate::GuiStitchAction::Open) => {
-            create.stitch.open(state, None, actions)
-        }
-        GuiShellAction::Stitch(crate::GuiStitchAction::OpenEdit(feature)) => {
-            create.stitch.open(state, Some(feature), actions)
+        GuiShellAction::ThickenOffset(crate::GuiThickenOffsetAction::OpenEdit(f)) => {
+            thicken.open(state, Some(f), actions)
         }
         GuiShellAction::DirectEdit(crate::GuiDirectEditAction::Open) => {
             direct_edit.open(state, None, actions)
@@ -469,29 +413,9 @@ pub(super) fn open_drafts(
             direct_edit.open(state, Some((feature, operation)), actions)
         }
         GuiShellAction::Split(crate::GuiSplitAction::Open) => split.open(state, None),
-        GuiShellAction::Split(crate::GuiSplitAction::OpenEdit(feature)) => {
-            split.open(state, Some(feature))
-        }
-        GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::Open) => {
-            create.surface_trim.open(state, None, actions)
-        }
-        GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::OpenEdit(feature)) => {
-            create.surface_trim.open(state, Some(feature), actions)
-        }
-        action @ (GuiShellAction::Mark(_)
-        | GuiShellAction::Finish(_)
-        | GuiShellAction::ExtendSurface(_)
-        | GuiShellAction::BoundaryPatch(_)
-        | GuiShellAction::RuledSurface(_)
-        | GuiShellAction::ReplaceFace(_)
-        | GuiShellAction::Mirror(_)
-        | GuiShellAction::FitMeshFace(_)
-        | GuiShellAction::RectangularPattern(_)
-        | GuiShellAction::CircularPattern(_)
-        | GuiShellAction::SketchDrivenPattern(_)
-        | GuiShellAction::CopyObject(_)) => create.open_surface_or_pattern(state, action, actions),
+        GuiShellAction::Split(crate::GuiSplitAction::OpenEdit(f)) => split.open(state, Some(f)),
         GuiShellAction::OpenMoveBody => motion.open(state, None, actions),
-        GuiShellAction::OpenMoveBodyEdit(feature) => motion.open(state, Some(feature), actions),
-        _ => {}
+        GuiShellAction::OpenMoveBodyEdit(f) => motion.open(state, Some(f), actions),
+        other => create.open_surface_or_pattern(state, other, actions),
     }
 }

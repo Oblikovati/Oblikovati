@@ -123,6 +123,7 @@ pub use prism::{
 };
 mod loft;
 pub use loft::check_loft_guide_closure;
+mod bend_part;
 mod boundary_patch;
 pub mod coil;
 mod copy_object;
