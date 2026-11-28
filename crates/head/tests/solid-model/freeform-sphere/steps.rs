@@ -64,10 +64,12 @@ fn then_longitude_and_latitude_are_4(world: &mut ApplicationWorld) {
 
 #[then("X, Y and Z symmetry are cleared")]
 fn then_xyz_symmetry_are_cleared(world: &mut ApplicationWorld) {
-    let text = super::super::world::squeezed(&world.window_text(SPHERE_WINDOW));
+    let window = active_freeform_primitive_window();
+    let text = super::super::world::squeezed(&world.window_text(window));
     assert!(
-        text.contains("XSymmetry") && text.contains("YSymmetry") && text.contains("ZSymmetry"),
-        "expected X/Y/Z Symmetry controls in Sphere dialog, saw {text}"
+        (text.contains("XSymmetry") && text.contains("YSymmetry") && text.contains("ZSymmetry"))
+            || text.contains("SymmetryXYZ"),
+        "expected X/Y/Z Symmetry controls in {window} dialog, saw {text}"
     );
     assert_eq!(
         count_color_triangles(world, BLUE_SYMMETRY),

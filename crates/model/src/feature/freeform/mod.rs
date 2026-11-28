@@ -2,6 +2,7 @@
 //! Authored Part Freeform feature recipe, validation, and resolution (#3918).
 mod box_spec;
 mod cylinder;
+mod quadball;
 mod sphere;
 
 pub use box_spec::{
@@ -12,6 +13,10 @@ pub use cylinder::{
     DEFAULT_CYLINDER_DIAMETER_FACES, DEFAULT_CYLINDER_HEIGHT_CM, DEFAULT_CYLINDER_HEIGHT_FACES,
     DEFAULT_CYLINDER_RADIUS_CM, FreeformCylinderDirection, FreeformCylinderSpec,
     MAX_CYLINDER_FACES, MIN_CYLINDER_DIAMETER_FACES, ResolvedFreeformCylinder,
+};
+pub use quadball::{
+    DEFAULT_QUADBALL_FACES, DEFAULT_QUADBALL_RADIUS_CM, FreeformQuadballSpec, MAX_QUADBALL_FACES,
+    MIN_QUADBALL_FACES, ResolvedFreeformQuadball,
 };
 pub use sphere::{
     DEFAULT_SPHERE_LATITUDE, DEFAULT_SPHERE_LONGITUDE, DEFAULT_SPHERE_RADIUS_CM,
@@ -40,6 +45,7 @@ pub enum FreeformPrimitive {
     Sphere(FreeformSphereSpec),
     Cylinder(FreeformCylinderSpec),
     Torus(FreeformTorusSpec),
+    Quadball(FreeformQuadballSpec),
 }
 
 impl FreeformPrimitive {
@@ -50,6 +56,7 @@ impl FreeformPrimitive {
             Self::Sphere(spec) => spec.validate(),
             Self::Cylinder(spec) => spec.validate(),
             Self::Torus(spec) => spec.validate(),
+            Self::Quadball(spec) => spec.validate(),
         }
     }
 
@@ -60,6 +67,7 @@ impl FreeformPrimitive {
             Self::Sphere(spec) => &spec.plane,
             Self::Cylinder(spec) => &spec.plane,
             Self::Torus(spec) => &spec.plane,
+            Self::Quadball(spec) => &spec.plane,
         }
     }
 }
@@ -89,6 +97,11 @@ impl FreeformRecipe {
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Torus(_)))
     }
+    pub fn has_quadball(&self) -> bool {
+        self.primitives
+            .iter()
+            .any(|p| matches!(p, FreeformPrimitive::Quadball(_)))
+    }
 }
 
 /// Validated authored Freeform feature definition (`Form1`, etc.).
@@ -104,6 +117,7 @@ pub enum ResolvedFreeformPrimitive {
     Sphere(ResolvedFreeformSphere),
     Cylinder(ResolvedFreeformCylinder),
     Torus(ResolvedFreeformTorus),
+    Quadball(ResolvedFreeformQuadball),
 }
 
 /// Resolved Freeform feature ready for Martensite B-rep evaluation.
@@ -159,6 +173,13 @@ impl FreeformDefinition {
             version: 1,
             finished,
             primitives: vec![FreeformPrimitive::Torus(spec)],
+        })
+    }
+    pub fn from_quadball(spec: FreeformQuadballSpec, finished: bool) -> Result<Self, String> {
+        Self::from_recipe(FreeformRecipe {
+            version: 1,
+            finished,
+            primitives: vec![FreeformPrimitive::Quadball(spec)],
         })
     }
 
@@ -248,6 +269,20 @@ impl FreeformDefinition {
                         symmetry_y: spec.symmetry_y,
                         symmetry_z: spec.symmetry_z,
                     }));
+                }
+                FreeformPrimitive::Quadball(spec) => {
+                    let plane = resolve_plane(&spec.plane)?;
+                    primitives.push(ResolvedFreeformPrimitive::Quadball(
+                        ResolvedFreeformQuadball {
+                            plane,
+                            center_cm: spec.center_cm,
+                            radius_cm: spec.radius_cm,
+                            faces: spec.faces,
+                            symmetry_x: spec.symmetry_x,
+                            symmetry_y: spec.symmetry_y,
+                            symmetry_z: spec.symmetry_z,
+                        },
+                    ));
                 }
                 FreeformPrimitive::Torus(spec) => {
                     let plane = resolve_plane(&spec.plane)?;

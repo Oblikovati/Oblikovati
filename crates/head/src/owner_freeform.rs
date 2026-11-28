@@ -7,6 +7,12 @@ pub(super) mod cylinder;
 pub(super) mod cylinder_mesh;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
+#[path = "owner_freeform_overlay.rs"]
+mod overlay;
+#[path = "owner_freeform_quadball.rs"]
+pub(super) mod quadball;
+#[path = "owner_freeform_quadball_mesh.rs"]
+pub(super) mod quadball_mesh;
 #[path = "owner_freeform_sphere.rs"]
 pub(super) mod sphere;
 #[path = "owner_freeform_sphere_mesh.rs"]
@@ -16,28 +22,26 @@ mod torus;
 #[path = "owner_freeform_torus_mesh.rs"]
 pub(super) mod torus_mesh;
 use cylinder::FreeformCylinderPreview;
-use cylinder_mesh::build_freeform_cylinder_preview_triangles;
 use mesh::{build_freeform_box_preview_triangles, intersect_ray_with_plane};
 use oblikovati_automation::{append_freeform_primitive, prepare_freeform_box, replace_freeform};
 use oblikovati_gui::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
     GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,
-    GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget, GuiOriginPlaneKind,
+    GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget, GuiFreeformQuadballPick,
+    GuiFreeformQuadballPickTarget, GuiOriginPlaneKind,
 };
 use oblikovati_model::{
     feature::{
         FeatureId,
-        freeform::{FreeformBoxSpec, FreeformPrimitive},
+        freeform::FreeformPrimitive,
         part::PartFeatureDefinition,
-        work_plane::{WorkPlaneOrigin, WorkPlaneReference, WorkPlaneResolver},
+        work_plane::{WorkPlaneOrigin, WorkPlaneReference},
     },
     history::DocumentSnapshot,
-    sketch::SketchPlane,
 };
 use oblikovati_viewport::ViewportScene;
-use sphere_mesh::build_freeform_sphere_preview_triangles;
+use overlay::request_to_box_spec;
 use std::collections::BTreeSet;
-use torus_mesh::build_freeform_torus_preview_triangles;
 
 pub(in crate::owner) struct FreeformBoxPreview {
     pub(super) request: GuiFreeformBoxRequest,
@@ -61,6 +65,12 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) cylinder_pick: Option<GuiFreeformCylinderPick>,
     pub(in crate::owner) cylinder_preview: Option<FreeformCylinderPreview>,
     pub(in crate::owner) torus: torus::FreeformTorusOwnerState,
+    pub(in crate::owner) quadball_active: bool,
+    pub(in crate::owner) quadball_pick_target: GuiFreeformQuadballPickTarget,
+    pub(in crate::owner) quadball_picked_plane: Option<WorkPlaneReference>,
+    pub(in crate::owner) quadball_pick_seq: u64,
+    pub(in crate::owner) quadball_pick: Option<GuiFreeformQuadballPick>,
+    pub(in crate::owner) quadball_preview: Option<quadball::FreeformQuadballPreview>,
 }
 
 impl FreeformOwnerState {
@@ -73,6 +83,9 @@ impl FreeformOwnerState {
         self.cylinder_picked_plane = None;
         self.cylinder_preview = None;
         self.torus.clear_draft();
+        self.quadball_active = false;
+        self.quadball_picked_plane = None;
+        self.quadball_preview = None;
     }
 }
 
@@ -398,101 +411,5 @@ impl<
             self.part_scenes.invalidate_presentation();
         }
         Ok(())
-    }
-
-    pub(super) fn active_form_overlay_triangles(
-        &self,
-        document: u64,
-    ) -> Result<Vec<oblikovati_viewport::ViewportTriangle>, String> {
-        let Some(form_id) = self.active_freeform_for(document) else {
-            return Ok(Vec::new());
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(Vec::new());
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
-            return Ok(Vec::new());
-        };
-        // Finished forms already render as B-rep solids in the part scene.
-        if def.is_finished() {
-            return Ok(Vec::new());
-        }
-        let mut tris = Vec::new();
-        for primitive in def.primitives() {
-            match primitive {
-                FreeformPrimitive::Box(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_box_preview_triangles(&plane, spec));
-                }
-                FreeformPrimitive::Sphere(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_sphere_preview_triangles(&plane, spec));
-                }
-                FreeformPrimitive::Cylinder(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_cylinder_preview_triangles(&plane, spec));
-                }
-                FreeformPrimitive::Torus(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_torus_preview_triangles(&plane, spec));
-                }
-            }
-        }
-        Ok(tris)
-    }
-
-    pub(super) fn resolve_freeform_plane_ref(
-        &self,
-        document: u64,
-        reference: &WorkPlaneReference,
-    ) -> Result<SketchPlane, String> {
-        match reference {
-            WorkPlaneReference::Origin(origin) => Ok(origin.plane()),
-            WorkPlaneReference::Feature(id) => {
-                let session = self
-                    .files
-                    .workspace()
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
-                let eval = self.part_scenes.current(session)?;
-                eval.plane(*id).map_err(|cause| cause.to_string())
-            }
-            WorkPlaneReference::Face(_) | WorkPlaneReference::GoPrismFace(_) => {
-                Ok(SketchPlane::xy())
-            }
-        }
-    }
-
-    pub(super) fn active_document_id(&self) -> Result<u64, String> {
-        self.files
-            .workspace()
-            .active_document()
-            .ok_or_else(|| "freeform: expected an active document".into())
-    }
-
-    pub(super) fn part_background(&self) -> [f64; 3] {
-        [0.14, 0.16, 0.19]
-    }
-}
-
-fn request_to_box_spec(req: &GuiFreeformBoxRequest) -> FreeformBoxSpec {
-    FreeformBoxSpec {
-        plane: req.plane.clone(),
-        center_cm: req.center_cm,
-        length_cm: req.length_cm,
-        width_cm: req.width_cm,
-        height_cm: req.height_cm,
-        length_faces: req.length_faces,
-        width_faces: req.width_faces,
-        height_faces: req.height_faces,
-        direction: req.direction,
-        symmetry_length: req.symmetry_length,
-        symmetry_width: req.symmetry_width,
-        symmetry_height: req.symmetry_height,
     }
 }

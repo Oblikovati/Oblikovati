@@ -314,6 +314,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.freeform_torus_command(action)
         }
+        fn freeform_quadball_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformQuadballAction,
+        ) -> Result<bool, String> {
+            self.freeform_quadball_command(action)
+        }
         fn freeform_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFreeformAction,

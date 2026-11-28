@@ -6,7 +6,7 @@ use oblikovati_model::{
         FeatureId,
         freeform::{
             FreeformBoxSpec, FreeformCylinderSpec, FreeformDefinition, FreeformPrimitive,
-            FreeformSphereSpec, FreeformTorusSpec,
+            FreeformQuadballSpec, FreeformSphereSpec, FreeformTorusSpec,
         },
     },
     history::{DocumentSnapshot, RecipeReservations},
@@ -92,6 +92,20 @@ pub fn prepare_freeform_torus(
     finished: bool,
 ) -> Result<PreparedFreeform, Error> {
     let definition = FreeformDefinition::from_torus(spec, finished).map_err(Error)?;
+    Ok(PreparedFreeform {
+        name: crate::fillet::next_name(snapshot, "Form")?,
+        definition,
+    })
+}
+
+/// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Quadball primitive.
+/// Example: `prepare_freeform_quadball(snapshot, spec, false)?`.
+pub fn prepare_freeform_quadball(
+    snapshot: &DocumentSnapshot,
+    spec: FreeformQuadballSpec,
+    finished: bool,
+) -> Result<PreparedFreeform, Error> {
+    let definition = FreeformDefinition::from_quadball(spec, finished).map_err(Error)?;
     Ok(PreparedFreeform {
         name: crate::fillet::next_name(snapshot, "Form")?,
         definition,

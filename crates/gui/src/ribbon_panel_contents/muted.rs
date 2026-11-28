@@ -250,6 +250,10 @@ pub(super) fn part_freeform_controls(
             "Torus",
             crate::GuiShellAction::FreeformTorus(crate::GuiFreeformTorusAction::Open),
         ),
+        (
+            "Quadball",
+            crate::GuiShellAction::FreeformQuadball(crate::GuiFreeformQuadballAction::Open),
+        ),
     ]
     .into_iter()
     .enumerate()

@@ -28,7 +28,7 @@ use oblikovati_model::{
         FeatureId,
         freeform::{
             FreeformBoxDirection, ResolvedFreeform, ResolvedFreeformBox, ResolvedFreeformPrimitive,
-            ResolvedFreeformSphere, ResolvedFreeformTorus,
+            ResolvedFreeformQuadball, ResolvedFreeformSphere, ResolvedFreeformTorus,
         },
         part::PartFeatureFailure,
     },
@@ -67,6 +67,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
                         .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?
                 }
                 ResolvedFreeformPrimitive::Torus(spec) => build_freeform_torus(spec)
+                    .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
+                ResolvedFreeformPrimitive::Quadball(spec) => build_freeform_quadball(spec)
                     .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
             };
             shapes.push(built);
@@ -121,6 +123,18 @@ fn build_freeform_sphere(spec: &ResolvedFreeformSphere) -> Result<Shape, String>
         .clone();
     let oriented = orient_to_plane(&raw_sphere, &spec.plane, spec.center_cm)?;
     validate_freeform_solid(&oriented, "freeform sphere")?;
+    Ok(oriented)
+}
+
+fn build_freeform_quadball(spec: &ResolvedFreeformQuadball) -> Result<Shape, String> {
+    let mut sphere_maker = BRepPrimAPIMakeSphere::new(spec.radius_cm)
+        .map_err(|cause| format!("freeform quadball primitive: {cause}"))?;
+    let raw = sphere_maker
+        .shape()
+        .map_err(|cause| format!("freeform quadball shape: {cause}"))?
+        .clone();
+    let oriented = orient_to_plane(&raw, &spec.plane, spec.center_cm)?;
+    validate_freeform_solid(&oriented, "freeform quadball")?;
     Ok(oriented)
 }
 

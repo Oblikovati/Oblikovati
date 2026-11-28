@@ -48,6 +48,8 @@ mod solid_fit_mesh_face;
 mod solid_freeform_box;
 #[path = "../freeform-cylinder/steps.rs"]
 mod solid_freeform_cylinder;
+#[path = "../freeform-quadball/steps.rs"]
+mod solid_freeform_quadball;
 #[path = "../freeform-sphere/steps.rs"]
 mod solid_freeform_sphere;
 #[path = "../freeform-torus/steps.rs"]

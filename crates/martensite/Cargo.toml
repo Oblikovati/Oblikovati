@@ -154,6 +154,10 @@ name = "freeform_torus_replay"
 path = "tests/freeform_torus_replay.rs"
 
 [[test]]
+name = "freeform_quadball_replay"
+path = "tests/freeform_quadball_replay.rs"
+
+[[test]]
 name = "imate_replay"
 path = "tests/imate_replay.rs"
 
