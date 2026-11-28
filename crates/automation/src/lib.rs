@@ -66,6 +66,7 @@ mod ruled_surface;
 mod shell;
 mod shell_v2;
 mod sketch_driven_pattern;
+mod simplify;
 mod slot;
 mod split;
 mod stitch;

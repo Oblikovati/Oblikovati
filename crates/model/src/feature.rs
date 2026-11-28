@@ -40,6 +40,7 @@ pub mod replace_face;
 mod replay;
 pub mod ruled_surface;
 pub mod shell;
+pub mod simplify;
 pub mod sketch_coil;
 pub mod sketch_decal;
 pub mod sketch_driven_pattern;

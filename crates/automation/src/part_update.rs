@@ -432,6 +432,7 @@ fn feature_kind(definition: &PartFeatureDefinition) -> &'static str {
         BendPart(_) => "bend-part",
         Freeform(_) => "freeform",
         RepairBodies(_) => "repair-bodies",
+        Simplify(_) => "simplify",
         Shell(_) => "shell",
         Mirror(_) => "mirror",
         CircularPattern(_) => "circular-pattern",

@@ -202,6 +202,7 @@ impl DatumCollection {
             | WorkGeometryDefinition::BendPart(_)
             | WorkGeometryDefinition::Freeform(_)
             | WorkGeometryDefinition::RepairBodies(_)
+            | WorkGeometryDefinition::Simplify(_)
             | WorkGeometryDefinition::Shell(_)
             | WorkGeometryDefinition::MoveBody(_)
             | WorkGeometryDefinition::Mirror(_)

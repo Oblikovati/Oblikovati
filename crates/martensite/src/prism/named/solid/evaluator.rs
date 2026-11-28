@@ -483,11 +483,23 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     }
     fn evaluate_shell(
         &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
+        f: FeatureId,
+        b: &NamedSolid,
         openings: &[Vec<u8>],
-        input: oblikovati_model::feature::shell::ResolvedShell,
+        i: oblikovati_model::feature::shell::ResolvedShell,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_shell(feature, body, openings, input)
+        self.evaluate_named_shell(f, b, openings, i)
+    }
+    fn body_bounding_diagonal(&self, body: &NamedSolid) -> Result<f64, String> {
+        self.named_body_bounding_diagonal(body)
+    }
+    fn evaluate_simplify_envelope(
+        &mut self,
+        f: FeatureId,
+        b: &[&NamedSolid],
+        o: u32,
+        t: oblikovati_model::feature::simplify::SimplifyEnvelopeType,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_simplify_envelope(f, b, o, t)
     }
 }

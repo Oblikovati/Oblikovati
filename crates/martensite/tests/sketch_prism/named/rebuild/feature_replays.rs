@@ -36,6 +36,8 @@ mod replace_face_replay;
 mod ruled_surface_replay;
 #[path = "shell_v2.rs"]
 mod shell_v2;
+#[path = "simplify_replay.rs"]
+mod simplify_replay;
 #[path = "slot_replay.rs"]
 mod slot_replay;
 #[path = "split_replay.rs"]

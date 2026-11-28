@@ -59,6 +59,7 @@ mod replay_boundary;
 mod replay_observer;
 mod ruled_surface_evaluation;
 mod shell_evaluation;
+mod simplify_evaluation;
 mod sketch_body_evaluation;
 mod sketch_driven_pattern_evaluation;
 mod sketch_recompute;
@@ -99,6 +100,7 @@ pub enum PartFeatureDefinition {
     BendPart(Box<super::bend_part::BendPartDefinition>),
     Freeform(Box<super::freeform::FreeformDefinition>),
     RepairBodies(Box<super::repair_bodies::RepairBodiesDefinition>),
+    Simplify(Box<super::simplify::SimplifyDefinition>),
     MoveBody(Box<super::move_body::MoveBodyDefinition>),
     Shell(Box<super::shell::ShellDefinition>),
     Mirror(Box<super::mirror::MirrorDefinition>),
@@ -176,6 +178,7 @@ impl PartFeatureDefinition {
             Self::BendPart(_) => "bend-part",
             Self::Freeform(_) => "freeform",
             Self::RepairBodies(_) => "repair-bodies",
+            Self::Simplify(_) => "simplify",
             Self::MoveBody(_) => "move-body",
             Self::Shell(_) => "shell",
             Self::Mirror(_) => "mirror",
@@ -230,6 +233,7 @@ impl PartFeatureDefinition {
                 | Self::BendPart(_)
                 | Self::Freeform(_)
                 | Self::RepairBodies(_)
+                | Self::Simplify(_)
                 | Self::Shell(_)
                 | Self::MoveBody(_)
                 | Self::Mirror(_)

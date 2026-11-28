@@ -46,6 +46,30 @@ impl BlendNamedTopology {
         )
     }
 
+    pub(crate) fn from_simplify_envelope(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        output_index: u32,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let ordinal = u64::from(output_index).saturating_add(1);
+        let body =
+            SemanticReferenceName::new(document, feature.0, 4, "simplify", "body", &[ordinal])?
+                .encode()?;
+        Self::from_derived_with_bodies(
+            history,
+            document,
+            feature,
+            body.clone(),
+            body,
+            Vec::new(),
+            shape,
+            resolution,
+        )
+    }
+
     pub(crate) fn from_derived_preserving_body(
         history: &DocumentEditHistory,
         document: DocumentGuid,

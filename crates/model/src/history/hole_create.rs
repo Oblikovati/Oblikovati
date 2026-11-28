@@ -12,6 +12,8 @@ mod fit_mesh_face_create;
 mod freeform_create;
 #[path = "imate_create.rs"]
 mod imate_create;
+#[path = "simplify_create.rs"]
+mod simplify_create;
 use super::*;
 use crate::feature::{FeatureId, hole::HoleDefinition, part::PartFeatureDefinition};
 

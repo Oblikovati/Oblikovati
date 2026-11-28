@@ -397,6 +397,21 @@ where
             .evaluate_prism_outputs(feature, input)
             .map(|bodies| bodies.into_iter().map(PrefixBody::Created).collect())
     }
+    fn body_bounding_diagonal(&self, body: &Self::Body) -> Result<f64, String> {
+        self.0.body_bounding_diagonal(body.get())
+    }
+    fn evaluate_simplify_envelope(
+        &mut self,
+        feature: FeatureId,
+        bodies: &[&Self::Body],
+        output_index: u32,
+        envelope_type: crate::feature::simplify::SimplifyEnvelopeType,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        let inner: Vec<_> = bodies.iter().map(|body| body.get()).collect();
+        self.0
+            .evaluate_simplify_envelope(feature, &inner, output_index, envelope_type)
+            .map(PrefixBody::Created)
+    }
     fn evaluate_prism(
         &mut self,
         feature: FeatureId,
