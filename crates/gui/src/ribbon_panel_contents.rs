@@ -236,6 +236,15 @@ pub(crate) fn draw_panel_content(
         RibbonPanel::FreeformEdit => {
             freeform::freeform_edit_controls(ui, origin, state, owners.icons, actions);
         }
+        RibbonPanel::FreeformModify => {
+            crate::freeform_crease_dialog::ribbon_menu::draw(
+                ui,
+                origin,
+                state,
+                owners.icons,
+                actions,
+            );
+        }
         RibbonPanel::FreeformTools => {
             freeform::freeform_tools_controls(ui, origin, state, owners.icons, actions);
         }

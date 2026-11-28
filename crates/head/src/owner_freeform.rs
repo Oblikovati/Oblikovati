@@ -3,6 +3,10 @@
 use super::*;
 #[path = "owner_freeform_add_distance.rs"]
 pub(super) mod add_distance;
+#[path = "owner_freeform_crease.rs"]
+pub(super) mod crease;
+#[path = "owner_freeform_crease_mesh.rs"]
+pub(super) mod crease_mesh;
 #[path = "owner_freeform_cylinder.rs"]
 pub(super) mod cylinder;
 #[path = "owner_freeform_cylinder_mesh.rs"]
@@ -90,6 +94,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) quadball_preview: Option<quadball::FreeformQuadballPreview>,
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
     pub(in crate::owner) add_distance: add_distance::FreeformAddDistanceOwnerState,
+    pub(in crate::owner) crease: crease::FreeformCreaseOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -109,6 +114,7 @@ impl FreeformOwnerState {
         self.plane.picked_plane = None;
         self.plane.preview = None;
         self.add_distance.clear_draft();
+        self.crease.clear_draft();
     }
 }
 
@@ -248,7 +254,13 @@ impl<
                 }
                 Ok(false)
             }
-            GuiFreeformAction::OpenEditForm | GuiFreeformAction::CloseEditForm => Ok(false),
+            GuiFreeformAction::OpenEditForm
+            | GuiFreeformAction::CloseEditForm
+            | GuiFreeformAction::OpenCrease
+            | GuiFreeformAction::OpenUncrease => Ok(false),
+            GuiFreeformAction::BeginCrease(mode) => self.begin_freeform_crease(mode),
+            GuiFreeformAction::CommitCrease => self.commit_freeform_crease(),
+            GuiFreeformAction::CancelCrease => self.cancel_freeform_crease(),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
         }

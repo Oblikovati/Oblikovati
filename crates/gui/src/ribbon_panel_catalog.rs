@@ -61,6 +61,7 @@ pub(crate) enum RibbonPanel {
     PartFreeform,
     FreeformCreate,
     FreeformEdit,
+    FreeformModify,
     FreeformTools,
     FreeformExit,
     PartSurface,
@@ -123,6 +124,7 @@ impl RibbonPanel {
             Self::PartFreeform => "Create Freeform",
             Self::FreeformCreate => "Create",
             Self::FreeformEdit => "Edit",
+            Self::FreeformModify => "Modify",
             Self::FreeformTools => "Tools",
             Self::FreeformExit => "Return",
             Self::PartSurface => "Surface",
@@ -216,6 +218,7 @@ impl RibbonPanel {
             | Self::PartFreeform
             | Self::FreeformCreate
             | Self::FreeformEdit
+            | Self::FreeformModify
             | Self::FreeformTools
             | Self::PartSurface
             | Self::PartPlastic
@@ -336,7 +339,13 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
         }
         RibbonTab::Annotate => vec![AnnotateDimension, AnnotateText, AnnotateSymbols],
         RibbonTab::Presentation => vec![PresentationModel],
-        RibbonTab::Freeform => vec![FreeformCreate, FreeformEdit, FreeformTools, FreeformExit],
+        RibbonTab::Freeform => vec![
+            FreeformCreate,
+            FreeformEdit,
+            FreeformModify,
+            FreeformTools,
+            FreeformExit,
+        ],
         RibbonTab::Sketch => {
             let mut panels = vec![
                 Create, Constrain, Layout, Modify, Insert, Format, Parameters, Exit,

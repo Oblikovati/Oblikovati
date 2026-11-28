@@ -291,6 +291,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::Freeform(crate::GuiFreeformAction::OpenEditForm) => {
             IconGlyph::FreeformEditForm
         }
+        GuiShellAction::Freeform(
+            crate::GuiFreeformAction::OpenCrease | crate::GuiFreeformAction::OpenUncrease,
+        ) => IconGlyph::FreeformCreaseEdges,
         GuiShellAction::Freeform(crate::GuiFreeformAction::Finish) => IconGlyph::FinishSketch,
         GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance(
             crate::GuiFreeformAddDistanceAction::Open,

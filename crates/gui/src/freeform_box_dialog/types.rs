@@ -78,6 +78,11 @@ pub enum GuiFreeformAction {
     ToggleSelectThrough,
     OpenEditForm,
     CloseEditForm,
+    OpenCrease,
+    OpenUncrease,
+    BeginCrease(crate::GuiFreeformCreaseMode),
+    CommitCrease,
+    CancelCrease,
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
 }
@@ -141,8 +146,19 @@ impl GuiFreeformAction {
             | Self::ToggleTranslucent
             | Self::ToggleSelectThrough
             | Self::OpenEditForm
+            | Self::OpenCrease
+            | Self::OpenUncrease
+            | Self::BeginCrease(_)
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
-            Self::CloseEditForm => true,
+            Self::CloseEditForm | Self::CancelCrease => true,
+            Self::CommitCrease => {
+                doc_ready
+                    && state.authoring == GuiAuthoringContext::Freeform
+                    && state
+                        .freeform_crease
+                        .as_ref()
+                        .is_some_and(|c| c.mode.is_some() && c.selected_edge_count > 0)
+            }
             Self::AddDistance(action) => {
                 if matches!(action, crate::GuiFreeformAddDistanceAction::Open)
                     && !state.freeform_smooth_display()
