@@ -56,6 +56,8 @@ mod solid_replace_face;
 mod solid_rib;
 #[path = "../ruled-surface/steps.rs"]
 mod solid_ruled_surface;
+#[path = "../shape-generator/steps.rs"]
+mod solid_shape_generator;
 #[path = "../shell/steps.rs"]
 mod solid_shell;
 #[path = "../sketch-driven-pattern/steps.rs"]
