@@ -79,7 +79,7 @@ pub use super::fit_mesh_face::{
 };
 pub use super::freeform::{
     PreparedFreeform, append_freeform_primitive, prepare_freeform_box, prepare_freeform_cylinder,
-    prepare_freeform_sphere, prepare_freeform_torus, replace_freeform,
+    prepare_freeform_quadball, prepare_freeform_sphere, prepare_freeform_torus, replace_freeform,
 };
 pub use super::imate::{
     IMateFeatureInputs, PreparedIMate, build_imate_definition, next_imate_name,
