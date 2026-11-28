@@ -28,6 +28,8 @@ mod solid_derive;
 mod solid_direct_edit;
 #[path = "../draft/steps.rs"]
 mod solid_draft;
+#[path = "../edit_factory_scope/steps.rs"]
+mod solid_edit_factory_scope;
 #[path = "../emboss/steps.rs"]
 mod solid_emboss;
 #[path = "../export-objects/steps.rs"]
