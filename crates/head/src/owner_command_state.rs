@@ -320,6 +320,8 @@ impl<
                 .gui_sketch_driven_pattern_pick(document, session.generation()),
             copy_object_preview: self.gui_copy_object_preview(document, session.generation()),
             copy_object_pick: self.gui_copy_object_pick(document, session.generation()),
+            bend_part_preview: self.gui_bend_part_preview(document, session.generation()),
+            bend_part_pick: self.gui_bend_part_pick(document, session.generation()),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

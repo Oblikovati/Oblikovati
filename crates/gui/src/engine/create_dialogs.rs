@@ -32,6 +32,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) sketch_driven_pattern:
         crate::sketch_driven_pattern_dialog::SketchDrivenPatternDialog,
     pub(super) copy_object: crate::copy_object_dialog::CopyObjectDialog,
+    pub(super) bend_part: crate::bend_part_dialog::BendPartDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -64,6 +65,7 @@ impl CreateFeatureDialogs {
         self.circular_pattern.register_dockable(registry)?;
         self.sketch_driven_pattern.register_dockable(registry)?;
         self.copy_object.register_dockable(registry)?;
+        self.bend_part.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -95,6 +97,7 @@ impl CreateFeatureDialogs {
         self.circular_pattern.synchronize(state, actions);
         self.sketch_driven_pattern.synchronize(state, actions);
         self.copy_object.synchronize(state, actions);
+        self.bend_part.synchronize(state, actions);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.grounded_point.synchronize(state);
@@ -196,6 +199,12 @@ impl CreateFeatureDialogs {
             GuiShellAction::CopyObject(crate::GuiCopyObjectAction::OpenRedefine(feature)) => {
                 self.copy_object.open(state, Some(feature), actions);
             }
+            GuiShellAction::BendPart(crate::GuiBendPartAction::Open) => {
+                self.bend_part.open(state, None, actions);
+            }
+            GuiShellAction::BendPart(crate::GuiBendPartAction::OpenEdit(feature)) => {
+                self.bend_part.open(state, Some(feature), actions);
+            }
             _ => {}
         }
     }
@@ -226,6 +235,7 @@ impl CreateFeatureDialogs {
         self.circular_pattern.close(actions);
         self.sketch_driven_pattern.close(actions);
         self.copy_object.close(actions);
+        self.bend_part.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -275,5 +285,6 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, (area, icons), selected);
         self.copy_object
             .panel(ui, commands, (area, icons), selected);
+        self.bend_part.panel(ui, commands, (area, icons), selected);
     }
 }

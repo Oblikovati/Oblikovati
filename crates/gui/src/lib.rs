@@ -155,6 +155,11 @@ pub use sketch_tools::GuiSketchTool;
 mod sketch_constraints;
 pub use sketch_constraints::GuiSketchConstraint;
 
+mod bend_part_dialog;
+pub use bend_part_dialog::{
+    GuiBendPartAction, GuiBendPartEditSeed, GuiBendPartPick, GuiBendPartPickKind,
+    GuiBendPartPickMode, GuiBendPartPreview, GuiBendPartPreviewState, GuiBendPartRequest,
+};
 mod blend_dialog;
 mod copy_object_dialog;
 pub use copy_object_dialog::{

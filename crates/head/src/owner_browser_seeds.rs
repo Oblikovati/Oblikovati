@@ -53,6 +53,7 @@ impl<
         browser.sketch_driven_pattern_auto_points =
             owner_blend::owner_sketch_driven_pattern::auto_point_sketch(snapshot);
         browser.fit_mesh_face_edits = owner_blend::owner_fit_mesh_face::edit_seeds(snapshot);
+        browser.bend_part_edits = owner_blend::owner_bend_part::edit_seeds(snapshot);
         browser.copy_object_edits = owner_blend::owner_copy_object::edit_seeds(snapshot);
         browser.move_body_edits =
             owner_blend::owner_move_body::edit_seeds(snapshot, current_eval, history, name);

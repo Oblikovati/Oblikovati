@@ -203,6 +203,15 @@ macro_rules! hole_work_methods {
                 "copy object {action:?}: expected a certified part owner"
             ))
         }
+        /// Dispatch a Bend Part Properties panel action; example: `work.bend_part_from_gui(action)?`.
+        fn bend_part_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiBendPartAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "bend part {action:?}: expected a certified part owner"
+            ))
+        }
         /// Dispatch a Fillet v2 Properties panel action; example: `work.fillet_v2_from_gui(action)?`.
         fn fillet_v2_from_gui(
             &mut self,
@@ -370,6 +379,12 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiCopyObjectAction,
         ) -> Result<bool, String> {
             self.$owner.copy_object_from_gui(action)
+        }
+        fn bend_part_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiBendPartAction,
+        ) -> Result<bool, String> {
+            self.$owner.bend_part_from_gui(action)
         }
         fn fillet_v2_from_gui(
             &mut self,

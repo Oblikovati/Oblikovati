@@ -81,11 +81,12 @@ pub(super) fn draw(
                     .as_ref()
                     .is_none_or(|action| !action.dispatchable(context.state)),
         );
-        let clicked = context.owners.icons.flyout_button(ui, label, glyph)
-            || bend && display.context_tab_press(ui);
+        let bend_context_click =
+            bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
+        let clicked = context.owners.icons.flyout_button(ui, label, glyph) || bend_context_click;
         if clicked && coordinate {
             coordinate_restriction::open(ui);
-        } else if clicked && bend {
+        } else if bend_context_click {
             bend_notice.request(context.state);
         } else if clicked && let Some(action) = action.as_ref() {
             context.actions.push(action.clone());
@@ -165,10 +166,12 @@ fn additional_icons(
                     .as_ref()
                     .is_none_or(|action| !action.dispatchable(context.state)),
         );
-        let clicked = icons.button(ui, label, glyph, size) || bend && display.context_tab_press(ui);
+        let bend_context_click =
+            bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
+        let clicked = icons.button(ui, label, glyph, size) || bend_context_click;
         if clicked && coordinate {
             coordinate_restriction::open(ui);
-        } else if clicked && bend {
+        } else if bend_context_click {
             bend_notice.request(context.state);
         } else if clicked && let Some(action) = action.as_ref() {
             context.actions.push(action.clone());
@@ -292,6 +295,13 @@ fn create_commands(
     drop(disabled);
 }
 
+fn has_visible_sketch(state: &GuiCommandState) -> bool {
+    state
+        .browser
+        .as_ref()
+        .is_some_and(|browser| browser.sketches.iter().any(|sketch| sketch.visible))
+}
+
 fn additional_action(label: &str) -> Option<GuiShellAction> {
     match label {
         "Coil" => Some(GuiShellAction::Coil(crate::GuiCoilAction::Open)),
@@ -301,6 +311,7 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
         "Unwrap" => Some(GuiShellAction::Unwrap(crate::GuiUnwrapAction::Open)),
         "Move Bodies" => Some(GuiShellAction::OpenMoveBody),
         "Copy Object" => Some(GuiShellAction::CopyObject(crate::GuiCopyObjectAction::Open)),
+        "Bend Part" => Some(GuiShellAction::BendPart(crate::GuiBendPartAction::Open)),
         crate::shell_ribbon::LABEL => Some(GuiShellAction::OpenShellFeature),
         "Slot" => Some(GuiShellAction::Slot(crate::GuiSlotAction::Open)),
         "Combine" => Some(GuiShellAction::Combine(crate::GuiCombineAction::Open)),
@@ -336,6 +347,9 @@ mod tests {
             additional_action("Constraint Inference Scope"),
             Some(GuiShellAction::OpenInferenceScope)
         );
-        assert_eq!(additional_action("Bend Part"), None);
+        assert_eq!(
+            additional_action("Bend Part"),
+            Some(GuiShellAction::BendPart(crate::GuiBendPartAction::Open))
+        );
     }
 }
