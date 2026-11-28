@@ -62,6 +62,8 @@ mod solid_ruled_surface;
 mod solid_shell;
 #[path = "../sketch-driven-pattern/steps.rs"]
 mod solid_sketch_driven_pattern;
+#[path = "../simplify/steps.rs"]
+mod solid_simplify;
 #[path = "../slot/steps.rs"]
 mod solid_slot;
 #[path = "../split/steps.rs"]

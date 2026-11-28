@@ -96,7 +96,7 @@ fn depth_preview(world: &mut ApplicationWorld) {
 
 #[when("the user cancels the edit")]
 fn cancel_edit(world: &mut ApplicationWorld) {
-    for window in ["Shell", "Split", "Move Bodies"] {
+    for window in ["Shell", "Split", "Move Bodies", "Simplify"] {
         if diagnostics::window_geometry(window).is_some() {
             let center = world.run_in_window(window, "Cancel").center();
             world.click(diagnostics::pointer_pixels(center));

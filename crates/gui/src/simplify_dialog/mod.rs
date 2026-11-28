@@ -159,6 +159,12 @@ impl SimplifyDialog {
             self.apply_preset(SimplifyPreset::ModerateDetail);
             actions.push(GuiShellAction::Simplify(GuiSimplifyAction::Open));
         }
+        if let Some(request) = self.current_request(state) {
+            self.attempted = Some(request.clone());
+            actions.push(GuiShellAction::Simplify(GuiSimplifyAction::Preview(
+                Box::new(request),
+            )));
+        }
     }
 
     fn load_seed(&mut self, seed: &GuiSimplifyEditSeed) {
@@ -321,8 +327,8 @@ impl SimplifyDialog {
             .as_ref()
             .map(|preview| preview.summary.clone())
             .unwrap_or_default();
-        let height = 560.0_f32.min((area.bottom - area.top) - 24.0).max(320.0);
-        widget_abi::fit_viewport_properties(ui, "Simplify", area, [300.0, height]);
+        let height = 680.0_f32.min((area.bottom - area.top) - 24.0).max(320.0);
+        widget_abi::fit_viewport_properties(ui, "Simplify", area, [336.0, height]);
         let _border = crate::theme::property_window_border(ui);
         let mut keep_open = true;
         let title = self
@@ -338,6 +344,8 @@ impl SimplifyDialog {
             .unwrap_or("Simplify");
         Self::dockable_window(ui, "Simplify", &mut keep_open).build(|| {
             crate::theme::floating_property_shadow(ui);
+            let _spacing = ui.push_style_var(imgui::StyleVar::ItemSpacing([6.0, 2.5]));
+            let _padding = ui.push_style_var(imgui::StyleVar::FramePadding([5.0, 2.0]));
             let header = draw_properties_header(
                 ui,
                 icons,

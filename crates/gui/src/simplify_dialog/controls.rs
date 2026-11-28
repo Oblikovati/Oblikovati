@@ -12,10 +12,12 @@ use oblikovati_model::feature::simplify::{
     SimplifyRemovalMode,
 };
 
+const LABEL_COL_WIDTH: f32 = 104.0;
+
 impl SimplifyDialog {
     pub(super) fn draw_preset_section(&mut self, ui: &Ui) {
-        crate::theme::property_label(ui, "Preset");
-        ui.set_next_item_width(ui.content_region_avail()[0].max(120.0));
+        row_label(ui, "Preset");
+        ui.set_next_item_width(-1.0);
         if let Some(_combo) = ui.begin_combo("##simplify-preset", self.preset.label()) {
             for preset in SimplifyPreset::ALL {
                 if ui
@@ -35,7 +37,6 @@ impl SimplifyDialog {
         summary: &GuiSimplifyBodySummary,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        ui.text("Components");
         let total = summary.total();
         let excluded = summary.excluded_count(
             self.body_mode,
@@ -44,7 +45,6 @@ impl SimplifyDialog {
             self.parsed_max_diagonal_cm(),
         );
         let included = total.saturating_sub(excluded);
-        let mode_label = self.body_mode.label();
         let pill_text = match self.body_mode {
             SimplifyBodyMode::Exclude => {
                 if excluded == 0 {
@@ -55,12 +55,12 @@ impl SimplifyDialog {
             }
             SimplifyBodyMode::Include => format!("{included} / {total} Bodies"),
         };
-        ui.text(mode_label);
+        row_label(ui, self.body_mode.label());
         let avail = ui.content_region_avail()[0];
         let has_manual = !self.selected_bodies.is_empty();
-        let clear_w = if has_manual { 26.0 } else { 0.0 };
+        let clear_w = if has_manual { 24.0 } else { 0.0 };
         let toggle_w = 28.0;
-        let pill_w = (avail - toggle_w - clear_w - if has_manual { 8.0 } else { 4.0 }).max(80.0);
+        let pill_w = (avail - toggle_w - clear_w - if has_manual { 8.0 } else { 4.0 }).max(70.0);
         let pill_label = format!("{pill_text}##simplify-body-selector");
         if selector_pill(
             ui,
@@ -94,8 +94,8 @@ impl SimplifyDialog {
             self.preset = SimplifyPreset::Custom;
         }
         if self.exclude_by_size {
-            crate::theme::property_label(ui, "Max. Diagonal");
-            ui.set_next_item_width(ui.content_region_avail()[0].max(100.0));
+            row_label(ui, "Max. Diagonal");
+            ui.set_next_item_width(-1.0);
             if ui
                 .input_text("##simplify-max-diagonal", &mut self.max_diagonal_text)
                 .build()
@@ -133,7 +133,8 @@ impl SimplifyDialog {
             return;
         }
         if self.envelope_mode == SimplifyEnvelopeMode::SelectedBodies {
-            ui.text("Envelopes");
+            row_label(ui, "Envelopes");
+            let row_avail = ui.content_region_avail()[0];
             let count = self.envelope_bodies.len();
             let caption = match count {
                 0 => "Select Bodies".to_string(),
@@ -141,8 +142,8 @@ impl SimplifyDialog {
                 n => format!("{n} Bodies"),
             };
             let has_env = count > 0;
-            let clear_w = if has_env { 26.0 } else { 0.0 };
-            let pill_w = (avail - clear_w - if has_env { 4.0 } else { 0.0 }).max(80.0);
+            let clear_w = if has_env { 24.0 } else { 0.0 };
+            let pill_w = (row_avail - clear_w - if has_env { 4.0 } else { 0.0 }).max(70.0);
             let pill_label = format!("{caption}##simplify-env-selector");
             if selector_pill(
                 ui,
@@ -167,8 +168,8 @@ impl SimplifyDialog {
                 }
             }
         }
-        crate::theme::property_label(ui, "Envelope Type");
-        ui.set_next_item_width(ui.content_region_avail()[0].max(120.0));
+        row_label(ui, "Envelope Type");
+        ui.set_next_item_width(-1.0);
         if let Some(_combo) = ui.begin_combo("##simplify-env-type", self.envelope_type.label()) {
             for kind in SimplifyEnvelopeType::ALL {
                 if ui
@@ -278,6 +279,12 @@ impl SimplifyDialog {
     }
 }
 
+fn row_label(ui: &Ui, label: &str) {
+    ui.align_text_to_frame_padding();
+    ui.text(label);
+    ui.same_line_with_pos(LABEL_COL_WIDTH);
+}
+
 fn draw_removal_row(
     ui: &Ui,
     label: &str,
@@ -287,8 +294,8 @@ fn draw_removal_row(
     text: &mut String,
 ) -> bool {
     let mut changed = false;
-    crate::theme::property_label(ui, label);
-    ui.set_next_item_width(ui.content_region_avail()[0].max(100.0));
+    row_label(ui, label);
+    ui.set_next_item_width(-1.0);
     if let Some(_combo) = ui.begin_combo(id, mode.label()) {
         for option in SimplifyRemovalMode::ALL {
             if ui
@@ -302,8 +309,8 @@ fn draw_removal_row(
         }
     }
     if *mode == SimplifyRemovalMode::Range {
-        crate::theme::property_label(ui, range_label);
-        ui.set_next_item_width(ui.content_region_avail()[0].max(100.0));
+        row_label(ui, range_label);
+        ui.set_next_item_width(-1.0);
         let range_id = format!("{id}-range");
         if ui.input_text(&range_id, text).build() {
             changed = true;
@@ -314,8 +321,8 @@ fn draw_removal_row(
 
 fn draw_binary_removal_row(ui: &Ui, label: &str, id: &str, mode: &mut SimplifyRemovalMode) -> bool {
     let mut changed = false;
-    crate::theme::property_label(ui, label);
-    ui.set_next_item_width(ui.content_region_avail()[0].max(100.0));
+    row_label(ui, label);
+    ui.set_next_item_width(-1.0);
     if let Some(_combo) = ui.begin_combo(id, mode.label()) {
         for option in SimplifyRemovalMode::BINARY {
             if ui
