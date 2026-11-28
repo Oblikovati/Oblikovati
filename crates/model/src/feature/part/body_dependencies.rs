@@ -92,6 +92,16 @@ fn track_replacement(
         PartFeatureDefinition::Hole(hole) => hole.body_source(),
         PartFeatureDefinition::Slot(slot) => slot.body_source(),
         PartFeatureDefinition::Combine(combine) => combine.base_source(),
+        PartFeatureDefinition::CopyObject(copy) => {
+            if copy.replaces_target_body()
+                && let Some(target) = copy.existing_target_source()
+            {
+                target
+            } else {
+                owners.insert(id, id);
+                return;
+            }
+        }
         PartFeatureDefinition::DirectEdit(direct) => direct.body_source(),
         PartFeatureDefinition::Draft(draft) => draft.body_source(),
         PartFeatureDefinition::Thread(thread) => thread.body_source(),

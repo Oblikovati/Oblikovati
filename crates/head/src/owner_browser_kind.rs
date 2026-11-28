@@ -31,6 +31,13 @@ pub(super) fn feature_kind_name(
         oblikovati_model::feature::part::PartFeatureDefinition::Hole(_) => "Hole",
         oblikovati_model::feature::part::PartFeatureDefinition::Slot(_) => "Slot",
         oblikovati_model::feature::part::PartFeatureDefinition::Combine(_) => "Combine",
+        oblikovati_model::feature::part::PartFeatureDefinition::CopyObject(def) => {
+            if def.output() == oblikovati_model::feature::copy_object::CopyObjectOutput::Composite {
+                "Composite"
+            } else {
+                "Copy Object"
+            }
+        }
         oblikovati_model::feature::part::PartFeatureDefinition::DirectEdit(_) => "Direct Edit",
         oblikovati_model::feature::part::PartFeatureDefinition::Draft(_) => "Draft",
         oblikovati_model::feature::part::PartFeatureDefinition::Split(_) => "Split",

@@ -31,6 +31,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) circular_pattern: crate::circular_pattern_dialog::CircularPatternDialog,
     pub(super) sketch_driven_pattern:
         crate::sketch_driven_pattern_dialog::SketchDrivenPatternDialog,
+    pub(super) copy_object: crate::copy_object_dialog::CopyObjectDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -62,6 +63,7 @@ impl CreateFeatureDialogs {
         self.rectangular_pattern.register_dockable(registry)?;
         self.circular_pattern.register_dockable(registry)?;
         self.sketch_driven_pattern.register_dockable(registry)?;
+        self.copy_object.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -92,6 +94,7 @@ impl CreateFeatureDialogs {
         self.rectangular_pattern.synchronize(state, actions);
         self.circular_pattern.synchronize(state, actions);
         self.sketch_driven_pattern.synchronize(state, actions);
+        self.copy_object.synchronize(state, actions);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.grounded_point.synchronize(state);
@@ -187,6 +190,12 @@ impl CreateFeatureDialogs {
             )) => self
                 .sketch_driven_pattern
                 .open(state, Some(feature), actions),
+            GuiShellAction::CopyObject(crate::GuiCopyObjectAction::Open) => {
+                self.copy_object.open(state, None, actions);
+            }
+            GuiShellAction::CopyObject(crate::GuiCopyObjectAction::OpenRedefine(feature)) => {
+                self.copy_object.open(state, Some(feature), actions);
+            }
             _ => {}
         }
     }
@@ -216,6 +225,7 @@ impl CreateFeatureDialogs {
         self.rectangular_pattern.close(actions);
         self.circular_pattern.close(actions);
         self.sketch_driven_pattern.close(actions);
+        self.copy_object.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -262,6 +272,8 @@ impl CreateFeatureDialogs {
         self.circular_pattern
             .panel(ui, commands, (area, icons), selected);
         self.sketch_driven_pattern
+            .panel(ui, commands, (area, icons), selected);
+        self.copy_object
             .panel(ui, commands, (area, icons), selected);
     }
 }

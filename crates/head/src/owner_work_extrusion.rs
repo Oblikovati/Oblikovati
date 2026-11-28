@@ -245,6 +245,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.sketch_driven_pattern_command(action)
         }
+        fn copy_object_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiCopyObjectAction,
+        ) -> Result<bool, String> {
+            self.copy_object_command(action)
+        }
         fn fillet_v2_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFilletV2Action,

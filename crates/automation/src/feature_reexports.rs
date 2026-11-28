@@ -17,6 +17,10 @@ pub use super::combine::{
     CombineInputs, PreparedCombine, build_combine_definition, prepare_combine_definition,
     replace_combine,
 };
+pub use super::copy_object::{
+    CopyObjectInputs, PreparedCopyObject, build_copy_object_definition,
+    prepare_copy_object_definition, replace_copy_object,
+};
 pub use super::decal::{
     DecalInputs, PreparedDecal, build_decal_definition, prepare_decal_definition, replace_decal,
 };

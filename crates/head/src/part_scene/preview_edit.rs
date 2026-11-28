@@ -167,6 +167,9 @@ impl DesktopPartScenes {
             | oblikovati_model::feature::part::PartFeatureDefinition::FitMeshFace(_) => {
                 [245. / 255., 158. / 255., 11. / 255., 0.42]
             }
+            oblikovati_model::feature::part::PartFeatureDefinition::CopyObject(_) => {
+                [129. / 255., 114. / 255., 250. / 255., 0.45]
+            }
             _ => [1., 0.65, 0.1, 1.],
         };
         render_preview(

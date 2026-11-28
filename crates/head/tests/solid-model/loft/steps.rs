@@ -10,6 +10,8 @@ mod solid_circular_pattern;
 mod solid_coil;
 #[path = "../combine/steps.rs"]
 mod solid_combine;
+#[path = "../copy_object/steps.rs"]
+mod solid_copy_object;
 #[path = "../decal/steps.rs"]
 mod solid_decal;
 #[path = "../delete_face/steps.rs"]

@@ -138,10 +138,7 @@ fn choose_on_press(
         view.picked_plane_reference = Some(format!("datum/v1/{}", feature.id.0));
     }
     if clicked && ui.is_mouse_double_clicked(MouseButton::Left) {
-        let double_click = edit::feature_double_click_action(browser, feature);
-        if double_click.enabled(state) {
-            actions.push(double_click);
-        }
+        edit::push_double_click_action(state, browser, feature, actions);
     }
 }
 fn feature_menu(

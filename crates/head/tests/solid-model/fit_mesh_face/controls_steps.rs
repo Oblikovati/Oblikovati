@@ -316,7 +316,8 @@ fn redefine_ok_disabled_before_body_selected(world: &mut ApplicationWorld) {
 #[then("the panel closes.")]
 fn redefine_panel_closes(_world: &mut ApplicationWorld) {
     assert!(
-        super::super::super::diagnostics::window_geometry(REDEFINE_WINDOW).is_none(),
+        super::super::super::diagnostics::window_geometry(REDEFINE_WINDOW).is_none()
+            && super::super::super::diagnostics::window_geometry("Composite1").is_none(),
         "expected Redefine panel closed after Cancel"
     );
 }

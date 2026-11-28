@@ -407,6 +407,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::Combine(definition) => {
                 self.evaluate_combine(backend, id, definition)
             }
+            PartFeatureDefinition::CopyObject(definition) => {
+                self.evaluate_copy_object(backend, id, definition)
+            }
             PartFeatureDefinition::Draft(definition) => {
                 self.evaluate_draft(backend, id, definition)
             }

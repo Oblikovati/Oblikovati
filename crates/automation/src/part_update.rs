@@ -412,6 +412,7 @@ fn feature_kind(definition: &PartFeatureDefinition) -> &'static str {
         Hole(_) => "hole",
         Slot(_) => "slot",
         Combine(_) => "combine",
+        CopyObject(_) => "copy-object",
         DirectEdit(_) => "direct-edit",
         Draft(_) => "draft",
         Thread(_) => "thread",

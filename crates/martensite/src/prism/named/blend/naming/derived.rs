@@ -264,6 +264,42 @@ impl BlendNamedTopology {
         )
     }
 
+    pub(crate) fn from_copy_object_shell(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        tag: &str,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        Self::from_tagged_shell(history, document, feature, tag, shape, resolution)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_copy_object_shell_preserving_body(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        tag: &str,
+        primary_body: Vec<u8>,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let active_body =
+            SemanticReferenceName::new(document, feature.0, 4, tag, "body", &[1])?.encode()?;
+        Self::from_tagged_shell_with_bodies(
+            history,
+            document,
+            feature,
+            tag,
+            primary_body,
+            active_body,
+            Vec::new(),
+            shape,
+            resolution,
+        )
+    }
+
     pub(crate) fn from_stitch_shell(
         history: &DocumentEditHistory,
         document: DocumentGuid,

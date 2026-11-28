@@ -11,6 +11,8 @@ pub(super) mod owner_circular_pattern;
 pub(super) mod owner_coil;
 #[path = "owner_combine.rs"]
 pub(super) mod owner_combine;
+#[path = "owner_copy_object.rs"]
+pub(super) mod owner_copy_object;
 #[path = "owner_decal.rs"]
 pub(super) mod owner_decal;
 #[path = "owner_delete_face.rs"]
@@ -96,6 +98,7 @@ pub(super) struct CreateFeatureState {
     pub(super) hole: owner_hole::HoleOwnerState,
     pub(super) slot: owner_slot::SlotOwnerState,
     pub(super) combine: owner_combine::CombineOwnerState,
+    pub(super) copy_object: owner_copy_object::CopyObjectOwnerState,
     pub(super) direct_edit: owner_direct_edit::DirectEditOwnerState,
     pub(super) draft: owner_draft::DraftOwnerState,
     pub(super) thread: owner_thread::ThreadOwnerState,

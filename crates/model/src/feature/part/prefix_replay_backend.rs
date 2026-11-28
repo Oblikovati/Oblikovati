@@ -24,6 +24,17 @@ pub(super) struct PrefixBackend<'backend, 'body, Backend>(
 );
 
 macro_rules! forward_body_eval {
+    (@create $($method:ident: $input:ty),+ $(,)?) => {
+        $(
+            fn $method(
+                &mut self,
+                feature: FeatureId,
+                input: $input,
+            ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+                self.0.$method(feature, input).map(PrefixBody::Created)
+            }
+        )+
+    };
     ($($method:ident: $input:ty),+ $(,)?) => {
         $(
             fn $method(
@@ -195,6 +206,18 @@ where
             .evaluate_replace_face(feature, body.get(), &inner, input)
             .map(PrefixBody::Created)
     }
+    fn evaluate_copy_object(
+        &mut self,
+        feature: FeatureId,
+        sources: &[&Self::Body],
+        target: Option<&Self::Body>,
+        input: crate::feature::copy_object::ResolvedCopyObject,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        let inner: Vec<_> = sources.iter().map(|body| body.get()).collect();
+        self.0
+            .evaluate_copy_object(feature, &inner, target.map(PrefixBody::get), input)
+            .map(PrefixBody::Created)
+    }
     fn evaluate_stitch(
         &mut self,
         feature: FeatureId,
@@ -204,16 +227,6 @@ where
         let inner: Vec<_> = surfaces.iter().map(|body| body.get()).collect();
         self.0
             .evaluate_stitch(feature, &inner, input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_direct_edit(
-        &mut self,
-        feature: FeatureId,
-        body: &Self::Body,
-        input: crate::feature::direct_edit::ResolvedDirectEdit,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_direct_edit(feature, body.get(), input)
             .map(PrefixBody::Created)
     }
     fn evaluate_split(
@@ -227,11 +240,30 @@ where
             .map(|bodies| bodies.into_iter().map(PrefixBody::Created).collect())
     }
     forward_body_eval!(
+        evaluate_direct_edit: crate::feature::direct_edit::ResolvedDirectEdit,
         evaluate_mark: crate::feature::mark::ResolvedMark,
         evaluate_finish: crate::feature::finish::ResolvedFinish,
         evaluate_extend_surface: crate::feature::extend_surface::ResolvedExtendSurface,
         evaluate_ruled_surface: crate::feature::ruled_surface::ResolvedRuledSurface,
         evaluate_fit_mesh_face: crate::feature::fit_mesh_face::ResolvedFitMeshFace,
+        evaluate_mirror_feature: crate::feature::mirror::ResolvedMirrorFeature<'_>,
+        evaluate_circular_pattern_feature:
+            crate::feature::circular_pattern::ResolvedCircularPatternFeature<'_>,
+        evaluate_unwrap: crate::feature::unwrap::ResolvedUnwrap<'_>,
+        evaluate_emboss: crate::feature::sketch_emboss::ResolvedSketchEmboss<'_>,
+        evaluate_rib: crate::feature::sketch_rib::ResolvedSketchRib<'_>,
+        evaluate_decal: crate::feature::sketch_decal::ResolvedSketchDecal<'_>,
+        evaluate_sketch_driven_pattern:
+            crate::feature::sketch_driven_pattern::ResolvedSketchDrivenPattern<'_>,
+    );
+    forward_body_eval!(@create
+        evaluate_loft: crate::feature::sketch_loft::ResolvedSketchLoft,
+        evaluate_revolve: crate::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
+        evaluate_coil: crate::feature::sketch_coil::ResolvedSketchCoil<'_>,
+        evaluate_derived_part: crate::feature::derived_part::ResolvedDerivedPart,
+        evaluate_imported_model: crate::feature::imported_model::ResolvedImportedModel,
+        evaluate_sweep: crate::feature::sketch_sweep::ResolvedSketchSweep<'_>,
+        evaluate_boundary_patch: crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>,
     );
 
     fn evaluate_surface_trim(
@@ -298,16 +330,6 @@ where
             .evaluate_mirror_solid(feature, solid.get(), &inner, input)
             .map(|bodies| bodies.into_iter().map(PrefixBody::Created).collect())
     }
-    fn evaluate_mirror_feature(
-        &mut self,
-        feature: FeatureId,
-        body: &Self::Body,
-        input: crate::feature::mirror::ResolvedMirrorFeature<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_mirror_feature(feature, body.get(), input)
-            .map(PrefixBody::Created)
-    }
     fn evaluate_feature_pattern(
         &mut self,
         feature: FeatureId,
@@ -318,34 +340,6 @@ where
     ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
         self.0
             .evaluate_feature_pattern(feature, body.get(), sources, occurrences, boundary)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_circular_pattern_feature(
-        &mut self,
-        feature: FeatureId,
-        body: &Self::Body,
-        input: crate::feature::circular_pattern::ResolvedCircularPatternFeature<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_circular_pattern_feature(feature, body.get(), input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_loft(
-        &mut self,
-        feature: FeatureId,
-        input: crate::feature::sketch_loft::ResolvedSketchLoft,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_loft(feature, input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_revolve(
-        &mut self,
-        feature: FeatureId,
-        input: crate::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_revolve(feature, input)
             .map(PrefixBody::Created)
     }
     fn evaluate_revolve_boolean(
@@ -359,15 +353,6 @@ where
             .evaluate_revolve_boolean(feature, body.get(), input, operation)
             .map(PrefixBody::Created)
     }
-    fn evaluate_coil(
-        &mut self,
-        feature: FeatureId,
-        input: crate::feature::sketch_coil::ResolvedSketchCoil<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_coil(feature, input)
-            .map(PrefixBody::Created)
-    }
     fn evaluate_coil_boolean(
         &mut self,
         feature: FeatureId,
@@ -377,92 +362,6 @@ where
     ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
         self.0
             .evaluate_coil_boolean(feature, body.get(), input, operation)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_derived_part(
-        &mut self,
-        feature: FeatureId,
-        input: crate::feature::derived_part::ResolvedDerivedPart,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_derived_part(feature, input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_imported_model(
-        &mut self,
-        feature: FeatureId,
-        input: crate::feature::imported_model::ResolvedImportedModel,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_imported_model(feature, input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_unwrap(
-        &mut self,
-        feature: FeatureId,
-        body: &Self::Body,
-        input: crate::feature::unwrap::ResolvedUnwrap<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_unwrap(feature, body.get(), input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_emboss(
-        &mut self,
-        feature: FeatureId,
-        body: &Self::Body,
-        input: crate::feature::sketch_emboss::ResolvedSketchEmboss<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_emboss(feature, body.get(), input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_rib(
-        &mut self,
-        feature: FeatureId,
-        body: &Self::Body,
-        input: crate::feature::sketch_rib::ResolvedSketchRib<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_rib(feature, body.get(), input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_decal(
-        &mut self,
-        feature: FeatureId,
-        body: &Self::Body,
-        input: crate::feature::sketch_decal::ResolvedSketchDecal<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_decal(feature, body.get(), input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_sketch_driven_pattern(
-        &mut self,
-        feature: FeatureId,
-        body: &Self::Body,
-        input: crate::feature::sketch_driven_pattern::ResolvedSketchDrivenPattern<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_sketch_driven_pattern(feature, body.get(), input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_sweep(
-        &mut self,
-        feature: FeatureId,
-        input: crate::feature::sketch_sweep::ResolvedSketchSweep<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_sweep(feature, input)
-            .map(PrefixBody::Created)
-    }
-    fn evaluate_boundary_patch(
-        &mut self,
-        feature: FeatureId,
-        input: crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        self.0
-            .evaluate_boundary_patch(feature, input)
             .map(PrefixBody::Created)
     }
     fn evaluate_sweep_boolean(

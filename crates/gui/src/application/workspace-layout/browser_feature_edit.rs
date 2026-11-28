@@ -131,14 +131,32 @@ pub(super) fn feature_edit_action(
     GuiShellAction::OpenExtrudeEdit(feature.id)
 }
 
+pub(super) fn push_double_click_action(
+    state: &GuiCommandState,
+    browser: &GuiModelBrowser,
+    feature: &GuiBrowserFeature,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if let Some(action) = feature_double_click_action(browser, feature)
+        && action.enabled(state)
+    {
+        actions.push(action);
+    }
+}
+
 pub(super) fn feature_double_click_action(
     browser: &GuiModelBrowser,
     feature: &GuiBrowserFeature,
-) -> GuiShellAction {
-    if browser.derive_edits.contains_key(&feature.id) {
-        return GuiShellAction::Derive(crate::GuiDeriveAction::OpenSource(feature.id));
+) -> Option<GuiShellAction> {
+    if browser.copy_object_edits.contains_key(&feature.id) {
+        return None;
     }
-    feature_edit_action(browser, feature)
+    if browser.derive_edits.contains_key(&feature.id) {
+        return Some(GuiShellAction::Derive(crate::GuiDeriveAction::OpenSource(
+            feature.id,
+        )));
+    }
+    Some(feature_edit_action(browser, feature))
 }
 
 pub(super) fn feature_edit_label(
