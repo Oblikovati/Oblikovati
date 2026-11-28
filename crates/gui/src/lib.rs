@@ -187,6 +187,7 @@ mod face_properties;
 mod finish_dialog;
 mod hole_dialog;
 mod mark_dialog;
+mod mirror_dialog;
 mod replace_face_dialog;
 mod slot_dialog;
 mod split_dialog;
@@ -227,6 +228,11 @@ pub use hole_dialog::{
 pub use mark_dialog::{
     GuiMarkAction, GuiMarkEditSeed, GuiMarkEligibility, GuiMarkFacePick, GuiMarkGeometrySet,
     GuiMarkPreview, GuiMarkPreviewState, GuiMarkRequest, GuiMarkSketchPick,
+};
+pub use mirror_dialog::{
+    GuiMirrorAction, GuiMirrorComputeMethod, GuiMirrorEditSeed, GuiMirrorMode,
+    GuiMirrorOriginPlane, GuiMirrorPick, GuiMirrorPickKind, GuiMirrorPickTarget, GuiMirrorPlaneRef,
+    GuiMirrorPreview, GuiMirrorPreviewState, GuiMirrorRequest, GuiMirrorSolidOperation,
 };
 pub use replace_face_dialog::{
     GuiReplaceFaceAction, GuiReplaceFaceEditSeed, GuiReplaceFacePick, GuiReplaceFacePickMode,

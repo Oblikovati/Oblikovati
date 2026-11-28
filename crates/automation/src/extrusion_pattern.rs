@@ -117,15 +117,15 @@ fn prepare_mirror(snapshot: &DocumentSnapshot, input: Mirror) -> Result<MirrorDe
             input.remove_original, input.operation
         )));
     }
-    MirrorDefinition::new(MirrorRecipe {
-        sources: source_ids(snapshot, input.source_features)?,
-        origin: input
+    MirrorDefinition::new(MirrorRecipe::v1_features(
+        source_ids(snapshot, input.source_features)?,
+        input
             .origin
             .map(|value| vector(value, "origin"))
             .transpose()?
             .unwrap_or([0.; 3]),
-        normal: vector(input.normal.unwrap_or_default(), "normal")?,
-    })
+        vector(input.normal.unwrap_or_default(), "normal")?,
+    ))
     .map_err(Error)
 }
 

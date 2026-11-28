@@ -25,6 +25,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) boundary_patch: crate::boundary_patch_dialog::BoundaryPatchDialog,
     pub(super) ruled_surface: crate::ruled_surface_dialog::RuledSurfaceDialog,
     pub(super) replace_face: crate::replace_face_dialog::ReplaceFaceDialog,
+    pub(super) mirror: crate::mirror_dialog::MirrorDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -51,6 +52,7 @@ impl CreateFeatureDialogs {
         self.boundary_patch.register_dockable(registry)?;
         self.ruled_surface.register_dockable(registry)?;
         self.replace_face.register_dockable(registry)?;
+        self.mirror.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -76,6 +78,7 @@ impl CreateFeatureDialogs {
         self.replace_face.synchronize(state, actions);
         self.stitch.synchronize(state, actions);
         self.surface_trim.synchronize(state, actions);
+        self.mirror.synchronize(state, actions);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.grounded_point.synchronize(state);
@@ -133,6 +136,7 @@ impl CreateFeatureDialogs {
         self.replace_face.close(actions);
         self.stitch.close(actions);
         self.surface_trim.close(actions);
+        self.mirror.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -171,5 +175,6 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, (area, icons, picked_axis), selected);
         self.replace_face
             .panel(ui, commands, (area, icons), selected);
+        self.mirror.panel(ui, commands, (area, icons), selected);
     }
 }

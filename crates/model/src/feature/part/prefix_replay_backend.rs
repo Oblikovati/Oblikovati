@@ -10,7 +10,6 @@ pub(super) enum PrefixBody<'a, Body> {
     Retained(&'a Body),
     Created(Body),
 }
-
 impl<Body> PrefixBody<'_, Body> {
     pub(super) fn get(&self) -> &Body {
         match self {
@@ -19,7 +18,6 @@ impl<Body> PrefixBody<'_, Body> {
         }
     }
 }
-
 pub(super) struct PrefixBackend<'backend, 'body, Backend>(
     pub(super) &'backend mut Backend,
     pub(super) std::marker::PhantomData<&'body ()>,
@@ -46,11 +44,9 @@ where
 {
     type Body = PrefixBody<'a, Backend::Body>;
     type Failure = Backend::Failure;
-
     fn verify_body_reference(&self, body: &Self::Body, key: &[u8]) -> Result<(), String> {
         self.0.verify_body_reference(body.get(), key)
     }
-
     fn resolve_planar_face(
         &self,
         body: &Self::Body,
@@ -58,11 +54,9 @@ where
     ) -> Result<crate::sketch::SketchPlane, String> {
         self.0.resolve_planar_face(body.get(), key)
     }
-
     fn resolve_topology_point(&self, body: &Self::Body, key: &[u8]) -> Result<[f64; 3], String> {
         self.0.resolve_topology_point(body.get(), key)
     }
-
     fn resolve_straight_edge(
         &self,
         body: &Self::Body,
@@ -70,7 +64,6 @@ where
     ) -> Result<crate::feature::work_axis::WorkAxisLine, String> {
         self.0.resolve_straight_edge(body.get(), key)
     }
-
     fn resolve_torus_midplane(
         &self,
         body: &Self::Body,
@@ -78,7 +71,6 @@ where
     ) -> Result<crate::sketch::SketchPlane, String> {
         self.0.resolve_torus_midplane(body.get(), key)
     }
-
     fn resolve_tangent_plane_through_point(
         &self,
         body: &Self::Body,
@@ -88,7 +80,6 @@ where
         self.0
             .resolve_tangent_plane_through_point(body.get(), face_key, point)
     }
-
     fn resolve_tangent_plane_through_line(
         &self,
         body: &Self::Body,
@@ -98,7 +89,6 @@ where
         self.0
             .resolve_tangent_plane_through_line(body.get(), face_key, line)
     }
-
     fn resolve_tangent_plane_parallel(
         &self,
         body: &Self::Body,
@@ -108,7 +98,6 @@ where
         self.0
             .resolve_tangent_plane_parallel(body.get(), face_key, plane)
     }
-
     fn evaluate_blend(
         &mut self,
         kind: PartBlendKind,
@@ -121,7 +110,6 @@ where
             .evaluate_blend(kind, feature, body.get(), edges, distance)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_fillet_v2(
         &mut self,
         feature: FeatureId,
@@ -133,7 +121,6 @@ where
             .evaluate_fillet_v2(feature, body.get(), edges, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_chamfer_v2(
         &mut self,
         feature: FeatureId,
@@ -145,7 +132,6 @@ where
             .evaluate_chamfer_v2(feature, body.get(), edges, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_move_body(
         &mut self,
         feature: FeatureId,
@@ -156,7 +142,6 @@ where
             .evaluate_move_body(feature, body.get(), motions)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_hole(
         &mut self,
         feature: FeatureId,
@@ -168,7 +153,6 @@ where
             .evaluate_hole(feature, body.get(), face, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_slot(
         &mut self,
         feature: FeatureId,
@@ -180,7 +164,6 @@ where
             .evaluate_slot(feature, body.get(), face, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_combine(
         &mut self,
         feature: FeatureId,
@@ -193,7 +176,6 @@ where
             .evaluate_combine(feature, base.get(), &inner, input)
             .map(PrefixBody::Created)
     }
-
     forward_body_eval!(
         evaluate_draft: crate::feature::draft::ResolvedDraft,
         evaluate_thread: crate::feature::thread::ResolvedThread,
@@ -213,7 +195,6 @@ where
             .evaluate_replace_face(feature, body.get(), &inner, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_stitch(
         &mut self,
         feature: FeatureId,
@@ -225,7 +206,6 @@ where
             .evaluate_stitch(feature, &inner, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_direct_edit(
         &mut self,
         feature: FeatureId,
@@ -236,7 +216,6 @@ where
             .evaluate_direct_edit(feature, body.get(), input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_split(
         &mut self,
         feature: FeatureId,
@@ -247,7 +226,6 @@ where
             .evaluate_split(feature, body.get(), input)
             .map(|bodies| bodies.into_iter().map(PrefixBody::Created).collect())
     }
-
     forward_body_eval!(
         evaluate_mark: crate::feature::mark::ResolvedMark,
         evaluate_finish: crate::feature::finish::ResolvedFinish,
@@ -266,7 +244,6 @@ where
             .evaluate_surface_trim(feature, body.get(), tool_body.map(PrefixBody::get), input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_shell(
         &mut self,
         feature: FeatureId,
@@ -278,7 +255,6 @@ where
             .evaluate_shell(feature, body.get(), openings, input)
             .map(PrefixBody::Created)
     }
-
     fn prism_through_all_span(
         &self,
         body: &Self::Body,
@@ -287,7 +263,6 @@ where
     ) -> Result<(f64, f64), String> {
         self.0.prism_through_all_span(body.get(), plane, direction)
     }
-
     fn evaluate_prism_boolean(
         &mut self,
         feature: FeatureId,
@@ -299,7 +274,6 @@ where
             .evaluate_prism_boolean(feature, body.get(), input, operation)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_extrusion_pattern(
         &mut self,
         feature: FeatureId,
@@ -311,7 +285,28 @@ where
             .evaluate_extrusion_pattern(feature, body.get(), sources, occurrences)
             .map(PrefixBody::Created)
     }
-
+    fn evaluate_mirror_solid(
+        &mut self,
+        feature: FeatureId,
+        solid: &Self::Body,
+        surfaces: &[&Self::Body],
+        input: crate::feature::mirror::ResolvedMirrorSolid,
+    ) -> Result<Vec<Self::Body>, PartFeatureFailure<Self::Failure>> {
+        let inner: Vec<_> = surfaces.iter().map(|s| s.get()).collect();
+        self.0
+            .evaluate_mirror_solid(feature, solid.get(), &inner, input)
+            .map(|bodies| bodies.into_iter().map(PrefixBody::Created).collect())
+    }
+    fn evaluate_mirror_feature(
+        &mut self,
+        feature: FeatureId,
+        body: &Self::Body,
+        input: crate::feature::mirror::ResolvedMirrorFeature<'_>,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        self.0
+            .evaluate_mirror_feature(feature, body.get(), input)
+            .map(PrefixBody::Created)
+    }
     fn evaluate_loft(
         &mut self,
         feature: FeatureId,
@@ -321,7 +316,6 @@ where
             .evaluate_loft(feature, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_revolve(
         &mut self,
         feature: FeatureId,
@@ -331,7 +325,6 @@ where
             .evaluate_revolve(feature, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_revolve_boolean(
         &mut self,
         feature: FeatureId,
@@ -343,7 +336,6 @@ where
             .evaluate_revolve_boolean(feature, body.get(), input, operation)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_coil(
         &mut self,
         feature: FeatureId,
@@ -353,7 +345,6 @@ where
             .evaluate_coil(feature, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_coil_boolean(
         &mut self,
         feature: FeatureId,
@@ -365,7 +356,6 @@ where
             .evaluate_coil_boolean(feature, body.get(), input, operation)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_derived_part(
         &mut self,
         feature: FeatureId,
@@ -375,7 +365,6 @@ where
             .evaluate_derived_part(feature, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_imported_model(
         &mut self,
         feature: FeatureId,
@@ -385,7 +374,6 @@ where
             .evaluate_imported_model(feature, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_unwrap(
         &mut self,
         feature: FeatureId,
@@ -396,7 +384,6 @@ where
             .evaluate_unwrap(feature, body.get(), input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_emboss(
         &mut self,
         feature: FeatureId,
@@ -407,7 +394,6 @@ where
             .evaluate_emboss(feature, body.get(), input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_rib(
         &mut self,
         feature: FeatureId,
@@ -418,7 +404,6 @@ where
             .evaluate_rib(feature, body.get(), input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_decal(
         &mut self,
         feature: FeatureId,
@@ -429,7 +414,6 @@ where
             .evaluate_decal(feature, body.get(), input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_sweep(
         &mut self,
         feature: FeatureId,
@@ -439,7 +423,6 @@ where
             .evaluate_sweep(feature, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_boundary_patch(
         &mut self,
         feature: FeatureId,
@@ -449,7 +432,6 @@ where
             .evaluate_boundary_patch(feature, input)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_sweep_boolean(
         &mut self,
         feature: FeatureId,
@@ -461,7 +443,6 @@ where
             .evaluate_sweep_boolean(feature, body.get(), input, operation)
             .map(PrefixBody::Created)
     }
-
     fn evaluate_prism_outputs(
         &mut self,
         feature: FeatureId,
@@ -471,7 +452,6 @@ where
             .evaluate_prism_outputs(feature, input)
             .map(|bodies| bodies.into_iter().map(PrefixBody::Created).collect())
     }
-
     fn evaluate_prism(
         &mut self,
         feature: FeatureId,

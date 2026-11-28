@@ -51,6 +51,9 @@ impl<
         if let Some(changed) = self.handle_work_point_browser_feature(document, feature)? {
             return Ok(changed);
         }
+        if let Some(changed) = self.handle_mirror_browser_feature(document, feature)? {
+            return Ok(changed);
+        }
         self.files
             .commands(document)
             .map_err(|cause| cause.to_string())?

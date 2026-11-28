@@ -121,6 +121,7 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::CircularPattern => {
             include_str!("../../assets/identity/cmd-model-circular-pattern-32.svg")
         }
+        IconGlyph::Mirror => include_str!("../../assets/identity/cmd-model-mirror-32.svg"),
         IconGlyph::Simplify => include_str!("../../assets/identity/cmd-model-simplify-32.svg"),
         IconGlyph::WorkAxis => include_str!("../../assets/identity/cmd-model-work-axis-32.svg"),
         IconGlyph::WorkPoint => include_str!("../../assets/identity/cmd-model-work-point-32.svg"),

@@ -132,3 +132,7 @@ path = "tests/import.rs"
 [[test]]
 name = "unwrap"
 path = "tests/unwrap.rs"
+
+[[test]]
+name = "mirror_replay"
+path = "tests/mirror_replay.rs"

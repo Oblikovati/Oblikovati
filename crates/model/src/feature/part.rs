@@ -22,6 +22,7 @@ mod finish_evaluation;
 mod direct_edit_evaluation;
 mod hole_evaluation;
 mod mark_evaluation;
+mod mirror_evaluation;
 mod move_body_evaluation;
 pub use checkpoints::{CheckpointedPart, PartReplayCheckpoints};
 mod delete;

@@ -184,6 +184,8 @@ pub struct GuiCommandState {
     pub extend_surface_pick: Option<crate::GuiExtendSurfacePick>,
     pub boundary_patch_preview: Option<crate::GuiBoundaryPatchPreviewState>,
     pub boundary_patch_pick: Option<crate::GuiBoundaryPatchPick>,
+    pub mirror_preview: Option<crate::GuiMirrorPreviewState>,
+    pub mirror_pick: Option<crate::GuiMirrorPick>,
     pub fillet_v2_preview: Option<crate::GuiFilletV2PreviewState>,
     pub fillet_v2_pick: Option<crate::GuiFilletV2Pick>,
     pub chamfer_v2_preview: Option<crate::GuiChamferV2PreviewState>,

@@ -331,6 +331,29 @@ pub trait PartFeatureEvaluator {
             "rectangular pattern: expected a named tool replay backend".into(),
         ))
     }
+    /// Mirror a solid body (plus optional surface bodies) across a plane.
+    fn evaluate_mirror_solid(
+        &mut self,
+        _feature: FeatureId,
+        _solid: &Self::Body,
+        _surfaces: &[&Self::Body],
+        _input: crate::feature::mirror::ResolvedMirrorSolid,
+    ) -> Result<Vec<Self::Body>, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported(
+            "mirror solid: expected an available B-rep mirror evaluator".into(),
+        ))
+    }
+    /// Mirror an individual feature (Emboss, Chamfer, Fillet, etc.) on a target body.
+    fn evaluate_mirror_feature(
+        &mut self,
+        _feature: FeatureId,
+        _body: &Self::Body,
+        _input: crate::feature::mirror::ResolvedMirrorFeature<'_>,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported(
+            "mirror feature: expected an available B-rep feature mirror evaluator".into(),
+        ))
+    }
     /// Construct a named solid from solved Loft sections. Example: `backend.evaluate_loft(feature, sections)?`.
     fn evaluate_loft(
         &mut self,
@@ -405,49 +428,15 @@ pub trait PartFeatureEvaluator {
             "import: expected an available imported-model evaluator".into(),
         ))
     }
-    /// Unfold one or more selected solid faces into a planar surface body.
-    fn evaluate_unwrap(
-        &mut self,
-        _feature: FeatureId,
-        _body: &Self::Body,
-        _input: crate::feature::unwrap::ResolvedUnwrap<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "unwrap: expected an available unwrap evaluator".into(),
-        ))
-    }
-    /// Apply a solved Emboss (raise, engrave, or level-to-plane) to a target body.
-    fn evaluate_emboss(
-        &mut self,
-        _feature: FeatureId,
-        _body: &Self::Body,
-        _input: crate::feature::sketch_emboss::ResolvedSketchEmboss<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "emboss: expected an available emboss evaluator".into(),
-        ))
-    }
-    /// Apply a solved Rib (open profile web/rib) to a target body.
-    fn evaluate_rib(
-        &mut self,
-        _feature: FeatureId,
-        _body: &Self::Body,
-        _input: crate::feature::sketch_rib::ResolvedSketchRib<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "rib: expected an available rib evaluator".into(),
-        ))
-    }
-    /// Apply a solved Decal (sketch image on a target face) to a target body.
-    fn evaluate_decal(
-        &mut self,
-        _feature: FeatureId,
-        _body: &Self::Body,
-        _input: crate::feature::sketch_decal::ResolvedSketchDecal<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "decal: expected an available decal evaluator".into(),
-        ))
+    unsupported_body_eval! {
+        /// Unfold one or more selected solid faces into a planar surface body.
+        evaluate_unwrap(crate::feature::unwrap::ResolvedUnwrap<'_>) => "unwrap: expected an available unwrap evaluator";
+        /// Apply a solved Emboss (raise, engrave, or level-to-plane) to a target body.
+        evaluate_emboss(crate::feature::sketch_emboss::ResolvedSketchEmboss<'_>) => "emboss: expected an available emboss evaluator";
+        /// Apply a solved Rib (open profile web/rib) to a target body.
+        evaluate_rib(crate::feature::sketch_rib::ResolvedSketchRib<'_>) => "rib: expected an available rib evaluator";
+        /// Apply a solved Decal (sketch image on a target face) to a target body.
+        evaluate_decal(crate::feature::sketch_decal::ResolvedSketchDecal<'_>) => "decal: expected an available decal evaluator";
     }
     /// Construct a named solid from a solved profile and path. Example: `backend.evaluate_sweep(feature, input)?`.
     fn evaluate_sweep(

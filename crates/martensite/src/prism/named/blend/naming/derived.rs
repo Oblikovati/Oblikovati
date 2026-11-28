@@ -256,6 +256,59 @@ impl BlendNamedTopology {
     ) -> Result<Self, String> {
         Self::from_tagged_shell(history, document, feature, "stitch", shape, resolution)
     }
+
+    pub(crate) fn from_mirror_solid(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        output_index: u64,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let body =
+            SemanticReferenceName::new(document, feature.0, 4, "mirror", "body", &[output_index])?
+                .encode()?;
+        Self::from_derived_with_bodies(
+            history,
+            document,
+            feature,
+            body.clone(),
+            body,
+            Vec::new(),
+            shape,
+            resolution,
+        )
+    }
+
+    pub(crate) fn from_mirror_shell(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        output_index: u64,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let body = SemanticReferenceName::new(
+            document,
+            feature.0,
+            4,
+            "mirror-surface",
+            "body",
+            &[output_index],
+        )?
+        .encode()?;
+        Self::from_tagged_shell_with_bodies(
+            history,
+            document,
+            feature,
+            "mirror-surface",
+            body.clone(),
+            body,
+            Vec::new(),
+            shape,
+            resolution,
+        )
+    }
     fn from_tagged_shell(
         history: &DocumentEditHistory,
         document: DocumentGuid,

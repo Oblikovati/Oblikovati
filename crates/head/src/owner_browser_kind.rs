@@ -49,6 +49,7 @@ pub(super) fn feature_kind_name(
         oblikovati_model::feature::part::PartFeatureDefinition::BoundaryPatch(_) => {
             "Boundary Patch"
         }
+        oblikovati_model::feature::part::PartFeatureDefinition::Mirror(_) => "Mirror",
         oblikovati_model::feature::part::PartFeatureDefinition::ThickenOffset(def) => {
             if def.output().is_surface() {
                 "Offset Surface"

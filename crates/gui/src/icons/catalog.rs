@@ -104,6 +104,7 @@ glyph_catalog! {
     ConstraintScope => "show-constraints",
     RectangularPattern => "rectangular-pattern",
     CircularPattern => "circular-pattern",
+    Mirror => "mirror",
     Simplify => "simplify",
     WorkPlane => "work-plane-offset",
     WorkAxis => "work-axis",
