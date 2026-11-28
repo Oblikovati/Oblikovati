@@ -48,6 +48,8 @@ mod solid_rib;
 mod solid_ruled_surface;
 #[path = "../shell/steps.rs"]
 mod solid_shell;
+#[path = "../sketch-driven-pattern/steps.rs"]
+mod solid_sketch_driven_pattern;
 #[path = "../slot/steps.rs"]
 mod solid_slot;
 #[path = "../split/steps.rs"]
