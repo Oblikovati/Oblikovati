@@ -37,6 +37,7 @@ macro_rules! for_each_part_gui_work_method {
             (copy_object_from_gui, GuiCopyObjectAction, "copy object"),
             (bend_part_from_gui, GuiBendPartAction, "bend part"),
             (freeform_box_from_gui, GuiFreeformBoxAction, "freeform box"),
+            (freeform_sphere_from_gui, GuiFreeformSphereAction, "freeform sphere"),
             (freeform_from_gui, GuiFreeformAction, "freeform"),
             (repair_bodies_from_gui, GuiRepairBodiesAction, "repair bodies"),
             (ipart_from_gui, GuiIpartAction, "ipart"),

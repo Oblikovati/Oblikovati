@@ -321,6 +321,7 @@ pub enum GuiShellAction {
     CopyObject(crate::GuiCopyObjectAction),
     BendPart(crate::GuiBendPartAction),
     FreeformBox(crate::GuiFreeformBoxAction),
+    FreeformSphere(crate::GuiFreeformSphereAction),
     Freeform(crate::GuiFreeformAction),
     Simplify(crate::GuiSimplifyAction),
     Ipart(crate::GuiIpartAction),

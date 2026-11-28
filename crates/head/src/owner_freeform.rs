@@ -3,6 +3,10 @@
 use super::*;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
+#[path = "owner_freeform_sphere.rs"]
+pub(super) mod sphere;
+#[path = "owner_freeform_sphere_mesh.rs"]
+pub(super) mod sphere_mesh;
 use mesh::build_freeform_box_preview_triangles;
 use oblikovati_automation::{append_freeform_primitive, prepare_freeform_box, replace_freeform};
 use oblikovati_gui::{
@@ -20,6 +24,7 @@ use oblikovati_model::{
     sketch::SketchPlane,
 };
 use oblikovati_viewport::ViewportScene;
+use sphere_mesh::build_freeform_sphere_preview_triangles;
 use std::collections::BTreeSet;
 
 pub(in crate::owner) struct FreeformBoxPreview {
@@ -36,6 +41,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) pick_seq: u64,
     pub(in crate::owner) pick: Option<GuiFreeformBoxPick>,
     pub(in crate::owner) preview: Option<FreeformBoxPreview>,
+    pub(in crate::owner) sphere: sphere::FreeformSphereOwnerState,
 }
 
 pub(in crate::owner) fn freeform_feature_ids(snapshot: &DocumentSnapshot) -> BTreeSet<FeatureId> {
@@ -151,6 +157,7 @@ impl<
                 }
                 self.create_features.freeform.active_form = Some((document, feature_id));
                 self.create_features.freeform.box_active = false;
+                self.create_features.freeform.sphere.clear();
                 self.refresh_active_freeform_overlay()?;
                 Ok(false)
             }
@@ -295,6 +302,7 @@ impl<
         self.create_features.freeform.box_active = false;
         self.create_features.freeform.picked_plane = None;
         self.create_features.freeform.preview = None;
+        self.create_features.freeform.sphere.clear();
         self.create_features.freeform.active_form = Some((document, form_id));
         self.refresh_active_freeform_overlay()?;
         Ok(true)
@@ -307,6 +315,7 @@ impl<
         self.create_features.freeform.box_active = false;
         self.create_features.freeform.picked_plane = None;
         self.create_features.freeform.preview = None;
+        self.create_features.freeform.sphere.clear();
         let needs_finish = {
             let session = self
                 .files
@@ -340,7 +349,7 @@ impl<
         Ok(true)
     }
 
-    fn refresh_active_freeform_overlay(&mut self) -> Result<(), String> {
+    pub(super) fn refresh_active_freeform_overlay(&mut self) -> Result<(), String> {
         let Some((document, _)) = self.create_features.freeform.active_form else {
             self.clear_extrusion_preview();
             return Ok(());
@@ -366,7 +375,7 @@ impl<
         Ok(())
     }
 
-    fn active_form_overlay_triangles(
+    pub(super) fn active_form_overlay_triangles(
         &self,
         document: u64,
     ) -> Result<Vec<oblikovati_viewport::ViewportTriangle>, String> {
@@ -395,12 +404,16 @@ impl<
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
                     tris.extend(build_freeform_box_preview_triangles(&plane, spec));
                 }
+                FreeformPrimitive::Sphere(spec) => {
+                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                    tris.extend(build_freeform_sphere_preview_triangles(&plane, spec));
+                }
             }
         }
         Ok(tris)
     }
 
-    fn resolve_freeform_plane_ref(
+    pub(super) fn resolve_freeform_plane_ref(
         &self,
         document: u64,
         reference: &WorkPlaneReference,
@@ -422,14 +435,14 @@ impl<
         }
     }
 
-    fn active_document_id(&self) -> Result<u64, String> {
+    pub(super) fn active_document_id(&self) -> Result<u64, String> {
         self.files
             .workspace()
             .active_document()
             .ok_or_else(|| "freeform: expected an active document".into())
     }
 
-    fn part_background(&self) -> [f64; 3] {
+    pub(super) fn part_background(&self) -> [f64; 3] {
         [0.14, 0.16, 0.19]
     }
 }
@@ -451,7 +464,10 @@ fn request_to_box_spec(req: &GuiFreeformBoxRequest) -> FreeformBoxSpec {
     }
 }
 
-fn intersect_ray_with_plane(line: [[f64; 3]; 2], plane: &SketchPlane) -> Option<[f64; 2]> {
+pub(super) fn intersect_ray_with_plane(
+    line: [[f64; 3]; 2],
+    plane: &SketchPlane,
+) -> Option<[f64; 2]> {
     let p0 = line[0];
     let dir = [
         line[1][0] - line[0][0],

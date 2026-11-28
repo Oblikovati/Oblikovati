@@ -201,58 +201,54 @@ pub(crate) fn draw_panel_content(
             part_modify_controls(ui, origin, state, actions, owners);
         }
         RibbonPanel::PartPattern => {
-            let (position, size) = owners.icons.appearance.cell(0);
-            owners.icons.cursor(ui, origin, position);
-            owners.icons.command_button(
-                ui,
-                "Rectangular",
-                GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::Open),
-                state,
-                size,
-                actions,
-            );
-            let (position, size) = owners.icons.appearance.cell(1);
-            owners.icons.cursor(ui, origin, position);
-            owners.icons.command_button(
-                ui,
-                "Circular",
-                GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::Open),
-                state,
-                size,
-                actions,
-            );
-            let (position, size) = owners.icons.appearance.cell(2);
-            owners.icons.cursor(ui, origin, position);
-            owners.icons.command_button(
-                ui,
-                "Mirror",
-                GuiShellAction::Mirror(crate::GuiMirrorAction::Open),
-                state,
-                size,
-                actions,
-            );
-            let (position, size) = owners.icons.appearance.cell(3);
-            owners.icons.cursor(ui, origin, position);
-            owners.icons.command_button(
-                ui,
-                "Sketch Driven",
-                GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::Open),
-                state,
-                size,
-                actions,
-            );
+            for (index, (label, action)) in [
+                (
+                    "Rectangular",
+                    GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::Open),
+                ),
+                (
+                    "Circular",
+                    GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::Open),
+                ),
+                (
+                    "Mirror",
+                    GuiShellAction::Mirror(crate::GuiMirrorAction::Open),
+                ),
+                (
+                    "Sketch Driven",
+                    GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::Open),
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let (pos, size) = owners.icons.appearance.cell(index);
+                owners.icons.cursor(ui, origin, pos);
+                owners
+                    .icons
+                    .command_button(ui, label, action, state, size, actions);
+            }
         }
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
-            let (position, size) = owners.icons.appearance.cell(0);
-            owners.icons.cursor(ui, origin, position);
-            owners.icons.command_button(
-                ui,
-                "Box",
-                GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open),
-                state,
-                size,
-                actions,
-            );
+            for (index, (label, action)) in [
+                (
+                    "Box",
+                    GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open),
+                ),
+                (
+                    "Sphere",
+                    GuiShellAction::FreeformSphere(crate::GuiFreeformSphereAction::Open),
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let (pos, size) = owners.icons.appearance.cell(index);
+                owners.icons.cursor(ui, origin, pos);
+                owners
+                    .icons
+                    .command_button(ui, label, action, state, size, actions);
+            }
         }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);

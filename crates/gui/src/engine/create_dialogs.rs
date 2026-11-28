@@ -41,6 +41,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_box: crate::freeform_box_dialog::FreeformBoxDialog,
     pub(super) repair_bodies: crate::repair_bodies_dialog::RepairBodiesDialog,
     pub(super) ipart: crate::ipart_dialog::IpartDialog,
+    pub(super) freeform_sphere: crate::freeform_sphere_dialog::FreeformSphereDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -82,6 +83,7 @@ impl CreateFeatureDialogs {
         self.freeform_box.register_dockable(registry)?;
         self.repair_bodies.register_dockable(registry)?;
         self.ipart.register_dockable(registry)?;
+        self.freeform_sphere.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -311,6 +313,7 @@ impl CreateFeatureDialogs {
                 self.surface_trim.open(state, Some(f), actions)
             }
             GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => {
+                self.freeform_sphere.close(actions);
                 self.freeform_box.open(state, actions)
             }
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
@@ -327,6 +330,10 @@ impl CreateFeatureDialogs {
             }
             GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open) => {
                 self.extract_ifeature.open(state, actions)
+            }
+            GuiShellAction::FreeformSphere(crate::GuiFreeformSphereAction::Open) => {
+                self.freeform_box.close(actions);
+                self.freeform_sphere.open(state, actions)
             }
             _ => {}
         }
@@ -367,6 +374,7 @@ impl CreateFeatureDialogs {
         self.freeform_box.close(actions);
         self.repair_bodies.close(actions);
         self.ipart.close();
+        self.freeform_sphere.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -429,5 +437,7 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, (area, icons), selected);
         self.repair_bodies.panel(ui, commands, area, selected);
         self.ipart.panel(ui, commands, area, selected);
+        self.freeform_sphere
+            .panel(ui, commands, (area, icons), selected);
     }
 }

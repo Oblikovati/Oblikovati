@@ -336,6 +336,10 @@ impl<
             repair_bodies_pick: self.gui_repair_bodies_pick(document, session.generation()),
             repair_bodies_dialog_active: self.create_features.repair_bodies.dialog_active,
             repair_environment: self.gui_repair_environment_state(document),
+            freeform_sphere_active: self.create_features.freeform.sphere.active,
+            freeform_sphere_preview: self
+                .gui_freeform_sphere_preview(document, session.generation()),
+            freeform_sphere_pick: self.gui_freeform_sphere_pick(document, session.generation()),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),
