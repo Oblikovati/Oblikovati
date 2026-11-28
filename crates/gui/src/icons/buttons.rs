@@ -260,6 +260,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::SketchDrivenPattern
         }
         GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => IconGlyph::FreeformBox,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::ToggleSmooth) => {
+            IconGlyph::FreeformToggleSmooth
+        }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance) => IconGlyph::Dimension,
         GuiShellAction::Freeform(crate::GuiFreeformAction::Finish) => IconGlyph::FinishSketch,
         GuiShellAction::IMate(crate::GuiIMateAction::Open) => IconGlyph::IMate,
         GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open) => IconGlyph::RepairBodies,

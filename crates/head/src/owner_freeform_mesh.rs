@@ -14,6 +14,37 @@ pub(crate) const SUBDIVISION_LINE_COLOR: [f32; 4] = [0.22, 0.10, 0.36, 1.0];
 /// Distinct teal/gold translucent symmetry plane indicator color.
 pub(crate) const SYMMETRY_PLANE_COLOR: [f32; 4] = [0.16, 0.78, 0.62, 0.52];
 
+/// Build triangles for a Freeform Box in either smooth (Catmull-Clark) or faceted (control-cage) view.
+pub(crate) fn build_freeform_box_display_triangles(
+    plane: &SketchPlane,
+    spec: &FreeformBoxSpec,
+    smooth: bool,
+) -> Vec<ViewportTriangle> {
+    if smooth {
+        build_freeform_box_preview_triangles(plane, spec)
+    } else {
+        build_freeform_box_faceted_triangles(plane, spec)
+    }
+}
+
+/// Build triangles for a faceted (un-subdivided control-cage) Freeform Box, its cage lines, and symmetry planes.
+pub(crate) fn build_freeform_box_faceted_triangles(
+    plane: &SketchPlane,
+    spec: &FreeformBoxSpec,
+) -> Vec<ViewportTriangle> {
+    let (cage_verts, cage_quads) = build_box_control_cage(spec);
+    let to_world = |p: [f64; 3]| local_to_world(plane, spec.center_cm, p);
+    let world_verts: Vec<[f64; 3]> = cage_verts.iter().copied().map(to_world).collect();
+
+    let mut triangles = Vec::with_capacity(cage_quads.len() * 6 + 12);
+    for quad in &cage_quads {
+        push_quad_triangles(&mut triangles, &world_verts, *quad, FREEFORM_PURPLE);
+    }
+    push_subdivision_grid_lines(&mut triangles, &cage_verts, &cage_quads, to_world);
+    push_symmetry_planes(&mut triangles, spec, to_world);
+    triangles
+}
+
 /// Build triangles for a rounded Catmull-Clark Freeform Box, its subdivision lines, and symmetry planes.
 pub(crate) fn build_freeform_box_preview_triangles(
     plane: &SketchPlane,
@@ -379,5 +410,88 @@ fn normalize3(a: [f64; 3]) -> [f64; 3] {
         [1.0, 0.0, 0.0]
     } else {
         scale3(a, 1.0 / len)
+    }
+}
+
+pub(crate) fn intersect_ray_with_plane(
+    line: [[f64; 3]; 2],
+    plane: &SketchPlane,
+) -> Option<[f64; 2]> {
+    let p0 = line[0];
+    let dir = sub3(line[1], line[0]);
+    let n = plane.normal();
+    let denom = dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2];
+    if denom.abs() <= 1.0e-9 {
+        return None;
+    }
+    let recipe = plane.recipe();
+    let o = recipe.origin;
+    let t = ((o[0] - p0[0]) * n[0] + (o[1] - p0[1]) * n[1] + (o[2] - p0[2]) * n[2]) / denom;
+    let hit = add3(p0, scale3(dir, t));
+    let rel = sub3(hit, o);
+    let x = recipe.x_axis;
+    let y = recipe.y_axis;
+    let u = rel[0] * x[0] + rel[1] * x[1] + rel[2] * x[2];
+    let v = rel[0] * y[0] + rel[1] * y[1] + rel[2] * y[2];
+    (u.is_finite() && v.is_finite()).then_some([u, v])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oblikovati_model::feature::work_plane::{WorkPlaneOrigin, WorkPlaneReference};
+
+    fn default_spec() -> FreeformBoxSpec {
+        FreeformBoxSpec {
+            plane: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
+            center_cm: [0.0, 0.0],
+            length_cm: 7.5,
+            width_cm: 5.0,
+            height_cm: 2.5,
+            length_faces: 2,
+            width_faces: 2,
+            height_faces: 2,
+            direction: FreeformBoxDirection::OneSide,
+            symmetry_length: false,
+            symmetry_width: false,
+            symmetry_height: false,
+        }
+    }
+
+    #[test]
+    fn smooth_and_faceted_meshes_distinguish_subdivided_and_control_cage_geometry() {
+        let plane = SketchPlane::xy();
+        let spec = default_spec();
+        let smooth = build_freeform_box_display_triangles(&plane, &spec, true);
+        let faceted = build_freeform_box_display_triangles(&plane, &spec, false);
+
+        let smooth_surface: Vec<_> = smooth
+            .iter()
+            .filter(|t| t.color == FREEFORM_PURPLE)
+            .collect();
+        let faceted_surface: Vec<_> = faceted
+            .iter()
+            .filter(|t| t.color == FREEFORM_PURPLE)
+            .collect();
+        // 2x2x2 cage: 24 quads = 48 faceted tris; 2x Catmull-Clark: 384 quads = 768 smooth tris.
+        assert_eq!(faceted_surface.len(), 48);
+        assert_eq!(smooth_surface.len(), 768);
+
+        let max_corner_radius = |tris: &[&ViewportTriangle]| {
+            tris.iter()
+                .flat_map(|t| {
+                    t.positions.iter().map(|p| {
+                        let dx = p[0];
+                        let dy = p[1];
+                        let dz = p[2] - 1.25;
+                        (dx * dx + dy * dy + dz * dz).sqrt()
+                    })
+                })
+                .fold(0.0_f32, f32::max)
+        };
+        let box_corner_r = (3.75_f32.powi(2) + 2.5_f32.powi(2) + 1.25_f32.powi(2)).sqrt();
+        // Faceted cage reaches exact sharp box corners; Catmull-Clark rounds corners inward.
+        assert!((max_corner_radius(&faceted_surface) - box_corner_r).abs() < 1e-4);
+        assert!(max_corner_radius(&smooth_surface) < box_corner_r - 0.25);
     }
 }

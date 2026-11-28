@@ -3,7 +3,7 @@
 use super::*;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
-use mesh::build_freeform_box_preview_triangles;
+use mesh::{build_freeform_box_display_triangles, intersect_ray_with_plane};
 use oblikovati_automation::{append_freeform_primitive, prepare_freeform_box, replace_freeform};
 use oblikovati_gui::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
@@ -30,6 +30,7 @@ pub(in crate::owner) struct FreeformBoxPreview {
 #[derive(Default)]
 pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) active_form: Option<(u64, FeatureId)>,
+    pub(in crate::owner) faceted_display: bool,
     pub(in crate::owner) box_active: bool,
     pub(in crate::owner) pick_target: GuiFreeformBoxPickTarget,
     pub(in crate::owner) picked_plane: Option<WorkPlaneReference>,
@@ -150,10 +151,21 @@ impl<
                     ));
                 }
                 self.create_features.freeform.active_form = Some((document, feature_id));
+                self.create_features.freeform.faceted_display = false;
                 self.create_features.freeform.box_active = false;
                 self.refresh_active_freeform_overlay()?;
                 Ok(false)
             }
+            GuiFreeformAction::ToggleSmooth => {
+                if self.create_features.freeform.active_form.is_none() {
+                    return Ok(false);
+                }
+                self.create_features.freeform.faceted_display =
+                    !self.create_features.freeform.faceted_display;
+                self.refresh_active_freeform_overlay()?;
+                Ok(false)
+            }
+            GuiFreeformAction::AddDistance => Ok(false),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
         }
     }
@@ -225,7 +237,8 @@ impl<
         let result = spec.validate().and_then(|()| {
             let plane = self.resolve_freeform_plane_ref(request.document, &spec.plane)?;
             let mut triangles = self.active_form_overlay_triangles(request.document)?;
-            triangles.extend(build_freeform_box_preview_triangles(&plane, &spec));
+            let smooth = !self.create_features.freeform.faceted_display;
+            triangles.extend(build_freeform_box_display_triangles(&plane, &spec, smooth));
             let scene = ViewportScene {
                 background: self.part_background(),
                 triangles,
@@ -271,6 +284,7 @@ impl<
                 )
                 .map_err(|cause| cause.to_string())?;
                 self.create_features.freeform.active_form = Some((document, id));
+                self.create_features.freeform.faceted_display = false;
                 id
             }
             Some(existing_id) => {
@@ -304,6 +318,7 @@ impl<
         let Some((document, form_id)) = self.create_features.freeform.active_form.take() else {
             return Ok(false);
         };
+        self.create_features.freeform.faceted_display = false;
         self.create_features.freeform.box_active = false;
         self.create_features.freeform.picked_plane = None;
         self.create_features.freeform.preview = None;
@@ -384,8 +399,10 @@ impl<
         let PartFeatureDefinition::Freeform(def) = feature.definition() else {
             return Ok(Vec::new());
         };
-        // Finished forms already render as B-rep solids in the part scene.
-        if def.is_finished() {
+        let smooth = !self.create_features.freeform.faceted_display;
+        // Finished forms already render as smooth B-rep solids in the part scene;
+        // only show the control-cage overlay on a finished form when faceted display is active.
+        if def.is_finished() && smooth {
             return Ok(Vec::new());
         }
         let mut tris = Vec::new();
@@ -393,7 +410,7 @@ impl<
             match primitive {
                 FreeformPrimitive::Box(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_box_preview_triangles(&plane, spec));
+                    tris.extend(build_freeform_box_display_triangles(&plane, spec, smooth));
                 }
             }
         }
@@ -449,28 +466,4 @@ fn request_to_box_spec(req: &GuiFreeformBoxRequest) -> FreeformBoxSpec {
         symmetry_width: req.symmetry_width,
         symmetry_height: req.symmetry_height,
     }
-}
-
-fn intersect_ray_with_plane(line: [[f64; 3]; 2], plane: &SketchPlane) -> Option<[f64; 2]> {
-    let p0 = line[0];
-    let dir = [
-        line[1][0] - line[0][0],
-        line[1][1] - line[0][1],
-        line[1][2] - line[0][2],
-    ];
-    let n = plane.normal();
-    let denom = dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2];
-    if denom.abs() <= 1.0e-9 {
-        return None;
-    }
-    let recipe = plane.recipe();
-    let o = recipe.origin;
-    let t = ((o[0] - p0[0]) * n[0] + (o[1] - p0[1]) * n[1] + (o[2] - p0[2]) * n[2]) / denom;
-    let hit = [p0[0] + dir[0] * t, p0[1] + dir[1] * t, p0[2] + dir[2] * t];
-    let rel = [hit[0] - o[0], hit[1] - o[1], hit[2] - o[2]];
-    let x = recipe.x_axis;
-    let y = recipe.y_axis;
-    let u = rel[0] * x[0] + rel[1] * x[1] + rel[2] * x[2];
-    let v = rel[0] * y[0] + rel[1] * y[1] + rel[2] * y[2];
-    (u.is_finite() && v.is_finite()).then_some([u, v])
 }
