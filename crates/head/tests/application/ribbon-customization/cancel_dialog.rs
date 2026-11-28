@@ -28,6 +28,7 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         "Mark",
         "Trim Surface",
         "Box",
+        "Sphere",
     ] {
         if let Some((position, size)) = diagnostics::window_geometry(title) {
             let center = world
