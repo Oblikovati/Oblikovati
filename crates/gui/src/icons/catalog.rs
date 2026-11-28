@@ -159,6 +159,7 @@ glyph_catalog! {
     TrimSurface => "trim-surface",
     FitMeshFace => "fit-mesh-face",
     FreeformBox => "freeform-box",
+    FreeformCylinder => "freeform-cylinder",
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",

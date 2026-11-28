@@ -1,17 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner state, picking, live Catmull-Clark preview, and Freeform environment lifecycle (#3918).
 use super::*;
+#[path = "owner_freeform_cylinder.rs"]
+pub(super) mod cylinder;
+#[path = "owner_freeform_cylinder_mesh.rs"]
+pub(super) mod cylinder_mesh;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
 #[path = "owner_freeform_sphere.rs"]
 pub(super) mod sphere;
 #[path = "owner_freeform_sphere_mesh.rs"]
 pub(super) mod sphere_mesh;
+use cylinder::FreeformCylinderPreview;
+use cylinder_mesh::build_freeform_cylinder_preview_triangles;
 use mesh::build_freeform_box_preview_triangles;
+pub(super) use mesh::intersect_ray_with_plane;
 use oblikovati_automation::{append_freeform_primitive, prepare_freeform_box, replace_freeform};
 use oblikovati_gui::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
-    GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest, GuiOriginPlaneKind,
+    GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,
+    GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget, GuiOriginPlaneKind,
 };
 use oblikovati_model::{
     feature::{
@@ -42,6 +50,12 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) pick: Option<GuiFreeformBoxPick>,
     pub(in crate::owner) preview: Option<FreeformBoxPreview>,
     pub(in crate::owner) sphere: sphere::FreeformSphereOwnerState,
+    pub(in crate::owner) cylinder_active: bool,
+    pub(in crate::owner) cylinder_pick_target: GuiFreeformCylinderPickTarget,
+    pub(in crate::owner) cylinder_picked_plane: Option<WorkPlaneReference>,
+    pub(in crate::owner) cylinder_pick_seq: u64,
+    pub(in crate::owner) cylinder_pick: Option<GuiFreeformCylinderPick>,
+    pub(in crate::owner) cylinder_preview: Option<FreeformCylinderPreview>,
 }
 
 pub(in crate::owner) fn freeform_feature_ids(snapshot: &DocumentSnapshot) -> BTreeSet<FeatureId> {
@@ -303,6 +317,9 @@ impl<
         self.create_features.freeform.picked_plane = None;
         self.create_features.freeform.preview = None;
         self.create_features.freeform.sphere.clear();
+        self.create_features.freeform.cylinder_active = false;
+        self.create_features.freeform.cylinder_picked_plane = None;
+        self.create_features.freeform.cylinder_preview = None;
         self.create_features.freeform.active_form = Some((document, form_id));
         self.refresh_active_freeform_overlay()?;
         Ok(true)
@@ -316,6 +333,9 @@ impl<
         self.create_features.freeform.picked_plane = None;
         self.create_features.freeform.preview = None;
         self.create_features.freeform.sphere.clear();
+        self.create_features.freeform.cylinder_active = false;
+        self.create_features.freeform.cylinder_picked_plane = None;
+        self.create_features.freeform.cylinder_preview = None;
         let needs_finish = {
             let session = self
                 .files
@@ -408,6 +428,10 @@ impl<
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
                     tris.extend(build_freeform_sphere_preview_triangles(&plane, spec));
                 }
+                FreeformPrimitive::Cylinder(spec) => {
+                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                    tris.extend(build_freeform_cylinder_preview_triangles(&plane, spec));
+                }
             }
         }
         Ok(tris)
@@ -464,29 +488,3 @@ fn request_to_box_spec(req: &GuiFreeformBoxRequest) -> FreeformBoxSpec {
     }
 }
 
-pub(super) fn intersect_ray_with_plane(
-    line: [[f64; 3]; 2],
-    plane: &SketchPlane,
-) -> Option<[f64; 2]> {
-    let p0 = line[0];
-    let dir = [
-        line[1][0] - line[0][0],
-        line[1][1] - line[0][1],
-        line[1][2] - line[0][2],
-    ];
-    let n = plane.normal();
-    let denom = dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2];
-    if denom.abs() <= 1.0e-9 {
-        return None;
-    }
-    let recipe = plane.recipe();
-    let o = recipe.origin;
-    let t = ((o[0] - p0[0]) * n[0] + (o[1] - p0[1]) * n[1] + (o[2] - p0[2]) * n[2]) / denom;
-    let hit = [p0[0] + dir[0] * t, p0[1] + dir[1] * t, p0[2] + dir[2] * t];
-    let rel = [hit[0] - o[0], hit[1] - o[1], hit[2] - o[2]];
-    let x = recipe.x_axis;
-    let y = recipe.y_axis;
-    let u = rel[0] * x[0] + rel[1] * x[1] + rel[2] * x[2];
-    let v = rel[0] * y[0] + rel[1] * y[1] + rel[2] * y[2];
-    (u.is_finite() && v.is_finite()).then_some([u, v])
-}

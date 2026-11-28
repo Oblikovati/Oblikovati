@@ -239,6 +239,10 @@ pub(crate) fn draw_panel_content(
                     "Sphere",
                     GuiShellAction::FreeformSphere(crate::GuiFreeformSphereAction::Open),
                 ),
+                (
+                    "Cylinder",
+                    GuiShellAction::FreeformCylinder(crate::GuiFreeformCylinderAction::Open),
+                ),
             ]
             .into_iter()
             .enumerate()

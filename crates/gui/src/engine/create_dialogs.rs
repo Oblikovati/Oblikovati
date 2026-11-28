@@ -42,6 +42,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) repair_bodies: crate::repair_bodies_dialog::RepairBodiesDialog,
     pub(super) ipart: crate::ipart_dialog::IpartDialog,
     pub(super) freeform_sphere: crate::freeform_sphere_dialog::FreeformSphereDialog,
+    pub(super) freeform_cylinder: crate::freeform_cylinder_dialog::FreeformCylinderDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -84,6 +85,7 @@ impl CreateFeatureDialogs {
         self.repair_bodies.register_dockable(registry)?;
         self.ipart.register_dockable(registry)?;
         self.freeform_sphere.register_dockable(registry)?;
+        self.freeform_cylinder.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -316,6 +318,9 @@ impl CreateFeatureDialogs {
                 self.freeform_sphere.close(actions);
                 self.freeform_box.open(state, actions)
             }
+            GuiShellAction::FreeformCylinder(crate::GuiFreeformCylinderAction::Open) => {
+                self.freeform_cylinder.open(state, actions)
+            }
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }
@@ -375,6 +380,7 @@ impl CreateFeatureDialogs {
         self.repair_bodies.close(actions);
         self.ipart.close();
         self.freeform_sphere.close(actions);
+        self.freeform_cylinder.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -438,6 +444,8 @@ impl CreateFeatureDialogs {
         self.repair_bodies.panel(ui, commands, area, selected);
         self.ipart.panel(ui, commands, area, selected);
         self.freeform_sphere
+            .panel(ui, commands, (area, icons), selected);
+        self.freeform_cylinder
             .panel(ui, commands, (area, icons), selected);
     }
 }

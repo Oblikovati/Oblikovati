@@ -389,3 +389,30 @@ fn normalize3(a: [f64; 3]) -> [f64; 3] {
         scale3(a, 1.0 / len)
     }
 }
+
+pub(super) fn intersect_ray_with_plane(
+    line: [[f64; 3]; 2],
+    plane: &SketchPlane,
+) -> Option<[f64; 2]> {
+    let p0 = line[0];
+    let dir = [
+        line[1][0] - line[0][0],
+        line[1][1] - line[0][1],
+        line[1][2] - line[0][2],
+    ];
+    let n = plane.normal();
+    let denom = dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2];
+    if denom.abs() <= 1.0e-9 {
+        return None;
+    }
+    let recipe = plane.recipe();
+    let o = recipe.origin;
+    let t = ((o[0] - p0[0]) * n[0] + (o[1] - p0[1]) * n[1] + (o[2] - p0[2]) * n[2]) / denom;
+    let hit = [p0[0] + dir[0] * t, p0[1] + dir[1] * t, p0[2] + dir[2] * t];
+    let rel = [hit[0] - o[0], hit[1] - o[1], hit[2] - o[2]];
+    let x = recipe.x_axis;
+    let y = recipe.y_axis;
+    let u = rel[0] * x[0] + rel[1] * x[1] + rel[2] * x[2];
+    let v = rel[0] * y[0] + rel[1] * y[1] + rel[2] * y[2];
+    (u.is_finite() && v.is_finite()).then_some([u, v])
+}

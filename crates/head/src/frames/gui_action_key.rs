@@ -191,6 +191,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::BendPart(_)
         | GuiShellAction::FreeformBox(_)
         | GuiShellAction::FreeformSphere(_)
+        | GuiShellAction::FreeformCylinder(_)
         | GuiShellAction::Freeform(_)
         | GuiShellAction::RepairBodies(_)
         | GuiShellAction::Ipart(_)

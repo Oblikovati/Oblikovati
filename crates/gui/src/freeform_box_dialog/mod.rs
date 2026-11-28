@@ -243,7 +243,7 @@ impl FreeformBoxDialog {
     }
 }
 
-pub(super) fn parse_length_cm(raw: &str) -> Option<f64> {
+pub(crate) fn parse_length_cm(raw: &str) -> Option<f64> {
     let trimmed = raw.trim();
     let (num_str, scale_to_cm) = if let Some(s) = trimmed.strip_suffix("mm") {
         (s.trim(), 0.1)
