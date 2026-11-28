@@ -3,6 +3,7 @@ use super::*;
 use crate::feature::{
     FeatureId, circular_pattern::CircularPatternDefinition, mirror::MirrorDefinition,
     part::PartFeatureDefinition, rectangular_pattern::RectangularPatternDefinition,
+    sketch_driven_pattern::SketchDrivenPatternDefinition,
 };
 
 impl DocumentSnapshot {
@@ -111,6 +112,44 @@ impl DocumentSnapshot {
             .replace(
                 feature,
                 PartFeatureDefinition::CircularPattern(Box::new(definition)),
+                reads,
+            )
+            .map_err(|cause| {
+                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
+                    cause,
+                ))
+            })
+            .map(|_| ())
+    }
+
+    /// Author a Sketch Driven Pattern in a private candidate.
+    /// Example: `snapshot.create_sketch_driven_pattern("Sketch Driven Pattern1", definition, ids)?`.
+    pub fn create_sketch_driven_pattern(
+        &mut self,
+        name: &str,
+        definition: SketchDrivenPatternDefinition,
+        ids: &mut RecipeReservations<'_>,
+    ) -> Result<FeatureId, HistoryError> {
+        let reads = definition.reads();
+        self.create_body_feature(
+            name,
+            PartFeatureDefinition::SketchDrivenPattern(Box::new(definition)),
+            reads,
+            ids,
+        )
+    }
+
+    /// Replace an existing Sketch Driven Pattern feature definition in-place.
+    pub fn replace_sketch_driven_pattern(
+        &mut self,
+        feature: FeatureId,
+        definition: SketchDrivenPatternDefinition,
+    ) -> Result<(), HistoryError> {
+        let reads = definition.reads();
+        self.work_geometry
+            .replace(
+                feature,
+                PartFeatureDefinition::SketchDrivenPattern(Box::new(definition)),
                 reads,
             )
             .map_err(|cause| {

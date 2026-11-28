@@ -57,6 +57,7 @@ mod rib;
 mod ruled_surface;
 mod shell;
 mod shell_v2;
+mod sketch_driven_pattern;
 mod slot;
 mod split;
 mod stitch;

@@ -48,6 +48,7 @@ pub enum WorkPlaneDefinitionRecipe {
     Mirror(crate::feature::mirror::MirrorRecipe),
     CircularPattern(crate::feature::circular_pattern::CircularPatternRecipe),
     RectangularPattern(crate::feature::rectangular_pattern::RectangularPatternRecipe),
+    SketchDrivenPattern(crate::feature::sketch_driven_pattern::SketchDrivenPatternRecipe),
     SketchPrism(crate::feature::sketch_prism::SketchPrismRecipe),
     SketchLoft(crate::feature::sketch_loft::SketchLoftRecipe),
     SketchRevolve(crate::feature::sketch_revolve::SketchRevolveRecipe),
@@ -123,6 +124,9 @@ impl WorkPlaneDefinition {
             Self::RectangularPattern(pattern) => {
                 Source::RectangularPattern(pattern.recipe().clone())
             }
+            Self::SketchDrivenPattern(pattern) => {
+                Source::SketchDrivenPattern(pattern.recipe().clone())
+            }
             Self::SketchLoft(definition) => Source::SketchLoft(definition.recipe().clone()),
             Self::SketchRevolve(definition) => Source::SketchRevolve(definition.recipe()),
             Self::SketchCoil(definition) => Source::SketchCoil(definition.recipe()),
@@ -179,6 +183,11 @@ fn restore_definition(
         RectangularPattern(recipe) => {
             crate::feature::rectangular_pattern::RectangularPatternDefinition::new(recipe)
                 .map(|definition| WorkPlaneDefinition::RectangularPattern(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
+        SketchDrivenPattern(recipe) => {
+            crate::feature::sketch_driven_pattern::SketchDrivenPatternDefinition::new(recipe)
+                .map(|definition| WorkPlaneDefinition::SketchDrivenPattern(Box::new(definition)))
                 .map_err(WorkPlaneError::BodyReference)
         }
         Shell(recipe) => crate::feature::shell::ShellDefinition::from_recipe(&recipe)

@@ -85,6 +85,10 @@ fn accept_thread_settings(world: &mut ApplicationWorld) {
         super::solid_mirror::accept_mirror_from_shared(world);
         return;
     }
+    if super::super::diagnostics::window_geometry("Sketch Driven Pattern").is_some() {
+        super::solid_sketch_driven_pattern::accept_sdp_from_shared(world);
+        return;
+    }
     accept_thread_and_wait(world);
 }
 

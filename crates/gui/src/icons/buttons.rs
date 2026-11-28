@@ -256,6 +256,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         }
         GuiShellAction::Mirror(crate::GuiMirrorAction::Open) => IconGlyph::Mirror,
         GuiShellAction::FitMeshFace(crate::GuiFitMeshFaceAction::Open) => IconGlyph::FitMeshFace,
+        GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::Open) => {
+            IconGlyph::SketchDrivenPattern
+        }
         _ => return None,
     })
 }

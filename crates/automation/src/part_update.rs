@@ -431,6 +431,7 @@ fn feature_kind(definition: &PartFeatureDefinition) -> &'static str {
         Mirror(_) => "mirror",
         CircularPattern(_) => "circular-pattern",
         RectangularPattern(_) => "rectangular-pattern",
+        SketchDrivenPattern(_) => "sketch-driven-pattern",
         MoveBody(_) => "move-body",
         Fixed(_) => "fixed-frame",
         Offset { .. } => "plane-offset",

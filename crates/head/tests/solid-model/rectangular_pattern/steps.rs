@@ -258,6 +258,9 @@ fn additional_occurrences_in_preview(world: &mut ApplicationWorld) {
 
 #[when("the user accepts and reopens the pattern")]
 fn accept_and_reopen_pattern(world: &mut ApplicationWorld) {
+    if super::solid_sketch_driven_pattern::accept_and_reopen_sdp_if_open(world) {
+        return;
+    }
     click_pattern_control(world, "OK");
     assert!(super::super::diagnostics::window_geometry(PATTERN_WINDOW).is_none());
     double_click_pattern1(world);

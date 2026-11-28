@@ -58,6 +58,9 @@ fn enter_3_and_accept_edit(world: &mut ApplicationWorld) {
 
 #[when("the user reopens the pattern")]
 fn user_reopens_pattern(world: &mut ApplicationWorld) {
+    if super::super::solid_sketch_driven_pattern::reopen_sdp1_if_present(world) {
+        return;
+    }
     double_click_pattern1(world);
 }
 
@@ -266,10 +269,12 @@ fn cancel_pending_edit(world: &mut ApplicationWorld) {
 
 #[then("the properties close")]
 fn properties_close(_world: &mut ApplicationWorld) {
-    assert!(
-        super::super::super::diagnostics::window_geometry(PATTERN_WINDOW).is_none(),
-        "expected Rectangular Pattern properties panel closed"
-    );
+    for win in [PATTERN_WINDOW, "Sketch Driven Pattern"] {
+        assert!(
+            super::super::super::diagnostics::window_geometry(win).is_none(),
+            "expected {win} properties panel closed"
+        );
+    }
 }
 
 #[when("the user enters 0 for Direction A Number")]

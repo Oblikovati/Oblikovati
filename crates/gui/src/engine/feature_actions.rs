@@ -171,6 +171,7 @@ enum Draft {
     FitMeshFace,
     RectangularPattern,
     CircularPattern,
+    SketchDrivenPattern,
     MoveBody,
 }
 
@@ -279,6 +280,10 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::CircularPattern(
             crate::GuiCircularPatternAction::Open | crate::GuiCircularPatternAction::OpenEdit(_),
         ) => Draft::CircularPattern,
+        GuiShellAction::SketchDrivenPattern(
+            crate::GuiSketchDrivenPatternAction::Open
+            | crate::GuiSketchDrivenPatternAction::OpenEdit(_),
+        ) => Draft::SketchDrivenPattern,
         GuiShellAction::OpenMoveBody => Draft::MoveBody,
         _ => return None,
     })
@@ -469,24 +474,17 @@ pub(super) fn open_drafts(
         GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::OpenEdit(feature)) => {
             create.surface_trim.open(state, Some(feature), actions)
         }
-        GuiShellAction::Mark(crate::GuiMarkAction::Open) => create.mark.open(state, None, actions),
-        GuiShellAction::Mark(crate::GuiMarkAction::OpenEdit(feature)) => {
-            create.mark.open(state, Some(feature), actions)
-        }
-        GuiShellAction::Finish(crate::GuiFinishAction::Open) => {
-            create.finish.open(state, None, actions)
-        }
-        GuiShellAction::Finish(crate::GuiFinishAction::OpenEdit(feature)) => {
-            create.finish.open(state, Some(feature), actions)
-        }
-        GuiShellAction::ExtendSurface(action) => create.open_extend_surface(state, action, actions),
-        action @ (GuiShellAction::BoundaryPatch(_)
+        action @ (GuiShellAction::Mark(_)
+        | GuiShellAction::Finish(_)
+        | GuiShellAction::ExtendSurface(_)
+        | GuiShellAction::BoundaryPatch(_)
         | GuiShellAction::RuledSurface(_)
         | GuiShellAction::ReplaceFace(_)
         | GuiShellAction::Mirror(_)
         | GuiShellAction::FitMeshFace(_)
         | GuiShellAction::RectangularPattern(_)
-        | GuiShellAction::CircularPattern(_)) => {
+        | GuiShellAction::CircularPattern(_)
+        | GuiShellAction::SketchDrivenPattern(_)) => {
             create.open_surface_or_pattern(state, action, actions)
         }
         GuiShellAction::OpenMoveBody => motion.open(state),

@@ -201,7 +201,8 @@ impl DatumCollection {
             | WorkGeometryDefinition::MoveBody(_)
             | WorkGeometryDefinition::Mirror(_)
             | WorkGeometryDefinition::CircularPattern(_)
-            | WorkGeometryDefinition::RectangularPattern(_) => {
+            | WorkGeometryDefinition::RectangularPattern(_)
+            | WorkGeometryDefinition::SketchDrivenPattern(_) => {
                 return false;
             }
             WorkGeometryDefinition::Axis(_) | WorkGeometryDefinition::AxisThroughPoints(_) => {

@@ -194,6 +194,8 @@ pub struct GuiCommandState {
     pub rectangular_pattern_preview: Option<crate::GuiRectangularPatternPreviewState>,
     pub rectangular_pattern_pick: Option<crate::GuiRectangularPatternPick>,
     pub rectangular_pattern_active: bool,
+    pub sketch_driven_pattern_preview: Option<crate::GuiSketchDrivenPatternPreviewState>,
+    pub sketch_driven_pattern_pick: Option<crate::GuiSketchDrivenPatternPick>,
     pub fillet_v2_preview: Option<crate::GuiFilletV2PreviewState>,
     pub fillet_v2_pick: Option<crate::GuiFilletV2Pick>,
     pub chamfer_v2_preview: Option<crate::GuiChamferV2PreviewState>,

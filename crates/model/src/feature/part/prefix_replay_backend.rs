@@ -437,6 +437,16 @@ where
             .evaluate_decal(feature, body.get(), input)
             .map(PrefixBody::Created)
     }
+    fn evaluate_sketch_driven_pattern(
+        &mut self,
+        feature: FeatureId,
+        body: &Self::Body,
+        input: crate::feature::sketch_driven_pattern::ResolvedSketchDrivenPattern<'_>,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        self.0
+            .evaluate_sketch_driven_pattern(feature, body.get(), input)
+            .map(PrefixBody::Created)
+    }
     fn evaluate_sweep(
         &mut self,
         feature: FeatureId,

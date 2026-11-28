@@ -301,8 +301,17 @@ fn cancel_failure_window(world: &mut ApplicationWorld) {
 fn returns_to_part_display(world: &mut ApplicationWorld) {
     assert!(super::super::diagnostics::window_geometry(FAILURE_WINDOW).is_none());
     assert!(super::super::diagnostics::window_geometry(MIRROR_WINDOW).is_none());
+    assert!(
+        super::super::diagnostics::window_geometry("Edit Sketch Driven Pattern Failure").is_none()
+    );
+    assert!(super::super::diagnostics::window_geometry("Sketch Driven Pattern").is_none());
     let browser = world.state().browser.expect("expected browser");
-    assert!(browser.features.iter().any(|f| f.name == "Mirror1"));
+    assert!(
+        browser
+            .features
+            .iter()
+            .any(|f| f.name == "Mirror1" || f.name == "Sketch Driven Pattern1")
+    );
     assert!(!world.app().window.scene_triangles.is_empty());
 }
 

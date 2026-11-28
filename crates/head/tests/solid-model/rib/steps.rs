@@ -146,6 +146,12 @@ fn user_cancels_rib_failure(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if super::super::diagnostics::window_geometry("Edit Sketch Driven Pattern Failure").is_some()
+        || super::super::diagnostics::window_geometry("Sketch Driven Pattern").is_some()
+    {
+        super::solid_sketch_driven_pattern::cancel_sdp_from_shared(world);
+        return;
+    }
     click_modal_control(world, CREATE_FAILED_WINDOW, "Cancel");
 }
 

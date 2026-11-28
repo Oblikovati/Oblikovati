@@ -230,6 +230,16 @@ pub(crate) fn draw_panel_content(
                 size,
                 actions,
             );
+            let (position, size) = owners.icons.appearance.cell(3);
+            owners.icons.cursor(ui, origin, position);
+            owners.icons.command_button(
+                ui,
+                "Sketch Driven",
+                GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::Open),
+                state,
+                size,
+                actions,
+            );
         }
         RibbonPanel::PartSurface => {
             for (index, (label, action)) in [

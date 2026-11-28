@@ -29,6 +29,8 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) fit_mesh_face: crate::fit_mesh_face_dialog::FitMeshFaceDialog,
     pub(super) rectangular_pattern: crate::rectangular_pattern_dialog::PartRectangularPatternDialog,
     pub(super) circular_pattern: crate::circular_pattern_dialog::CircularPatternDialog,
+    pub(super) sketch_driven_pattern:
+        crate::sketch_driven_pattern_dialog::SketchDrivenPatternDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -59,6 +61,7 @@ impl CreateFeatureDialogs {
         self.fit_mesh_face.register_dockable(registry)?;
         self.rectangular_pattern.register_dockable(registry)?;
         self.circular_pattern.register_dockable(registry)?;
+        self.sketch_driven_pattern.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -88,6 +91,7 @@ impl CreateFeatureDialogs {
         self.fit_mesh_face.synchronize(state, actions);
         self.rectangular_pattern.synchronize(state, actions);
         self.circular_pattern.synchronize(state, actions);
+        self.sketch_driven_pattern.synchronize(state, actions);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.grounded_point.synchronize(state);
@@ -110,21 +114,6 @@ impl CreateFeatureDialogs {
         self.derive.is_opening() || self.import.is_opening()
     }
 
-    pub(super) fn open_extend_surface(
-        &mut self,
-        state: &GuiCommandState,
-        action: crate::GuiExtendSurfaceAction,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        match action {
-            crate::GuiExtendSurfaceAction::Open => self.extend_surface.open(state, None, actions),
-            crate::GuiExtendSurfaceAction::OpenEdit(feature) => {
-                self.extend_surface.open(state, Some(feature), actions)
-            }
-            _ => {}
-        }
-    }
-
     pub(super) fn open_surface_or_pattern(
         &mut self,
         state: &GuiCommandState,
@@ -132,6 +121,24 @@ impl CreateFeatureDialogs {
         actions: &mut Vec<GuiShellAction>,
     ) {
         match action {
+            GuiShellAction::Mark(crate::GuiMarkAction::Open) => {
+                self.mark.open(state, None, actions)
+            }
+            GuiShellAction::Mark(crate::GuiMarkAction::OpenEdit(feature)) => {
+                self.mark.open(state, Some(feature), actions)
+            }
+            GuiShellAction::Finish(crate::GuiFinishAction::Open) => {
+                self.finish.open(state, None, actions)
+            }
+            GuiShellAction::Finish(crate::GuiFinishAction::OpenEdit(feature)) => {
+                self.finish.open(state, Some(feature), actions)
+            }
+            GuiShellAction::ExtendSurface(crate::GuiExtendSurfaceAction::Open) => {
+                self.extend_surface.open(state, None, actions)
+            }
+            GuiShellAction::ExtendSurface(crate::GuiExtendSurfaceAction::OpenEdit(feature)) => {
+                self.extend_surface.open(state, Some(feature), actions)
+            }
             GuiShellAction::BoundaryPatch(crate::GuiBoundaryPatchAction::Open) => {
                 self.boundary_patch.open(state, None, actions)
             }
@@ -172,6 +179,14 @@ impl CreateFeatureDialogs {
             GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::OpenEdit(feature)) => {
                 self.circular_pattern.open(state, Some(feature), actions)
             }
+            GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::Open) => {
+                self.sketch_driven_pattern.open(state, None, actions)
+            }
+            GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::OpenEdit(
+                feature,
+            )) => self
+                .sketch_driven_pattern
+                .open(state, Some(feature), actions),
             _ => {}
         }
     }
@@ -200,6 +215,7 @@ impl CreateFeatureDialogs {
         self.fit_mesh_face.close(actions);
         self.rectangular_pattern.close(actions);
         self.circular_pattern.close(actions);
+        self.sketch_driven_pattern.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -244,6 +260,8 @@ impl CreateFeatureDialogs {
         self.rectangular_pattern
             .panel(ui, commands, (area, icons), selected);
         self.circular_pattern
+            .panel(ui, commands, (area, icons), selected);
+        self.sketch_driven_pattern
             .panel(ui, commands, (area, icons), selected);
     }
 }

@@ -60,6 +60,11 @@ impl<
         if let Some(changed) = self.handle_circular_pattern_browser_feature(document, feature)? {
             return Ok(changed);
         }
+        if let Some(changed) =
+            self.handle_sketch_driven_pattern_browser_feature(document, feature)?
+        {
+            return Ok(changed);
+        }
         self.files
             .commands(document)
             .map_err(|cause| cause.to_string())?

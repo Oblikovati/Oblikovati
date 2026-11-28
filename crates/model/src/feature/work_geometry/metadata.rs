@@ -29,6 +29,7 @@ impl AuthoredFeature<WorkGeometryDefinition> {
                     | WorkGeometryDefinition::Mirror(_)
                     | WorkGeometryDefinition::CircularPattern(_)
                     | WorkGeometryDefinition::RectangularPattern(_)
+                    | WorkGeometryDefinition::SketchDrivenPattern(_)
             )
         {
             return Err(WorkGeometryError::Kind(super::WorkGeometryKindMismatch {

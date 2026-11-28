@@ -57,6 +57,8 @@ mod owner_shell_face_body;
 mod owner_shell_feature;
 #[path = "owner_shell_v2.rs"]
 pub(super) mod owner_shell_v2;
+#[path = "owner_sketch_driven_pattern.rs"]
+pub(super) mod owner_sketch_driven_pattern;
 #[path = "owner_slot.rs"]
 pub(super) mod owner_slot;
 #[path = "owner_split.rs"]
@@ -113,6 +115,7 @@ pub(super) struct CreateFeatureState {
     pub(super) fit_mesh_face: owner_fit_mesh_face::FitMeshFaceOwnerState,
     pub(super) rectangular_pattern: owner_rectangular_pattern::RectangularPatternOwnerState,
     pub(super) circular_pattern: owner_circular_pattern::CircularPatternOwnerState,
+    pub(super) sketch_driven_pattern: owner_sketch_driven_pattern::SketchDrivenPatternOwnerState,
     pub(super) fillet_v2: owner_fillet_v2::FilletV2OwnerState,
     pub(super) chamfer_v2: owner_chamfer_v2::ChamferV2OwnerState,
     pub(super) shell_v2: owner_shell_v2::ShellV2OwnerState,

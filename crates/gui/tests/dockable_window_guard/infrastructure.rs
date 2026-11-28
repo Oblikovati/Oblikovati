@@ -215,6 +215,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:FAILURE_WINDOW_TITLE",
     ),
     (
+        "sketch_driven_pattern_dialog/controls.rs",
+        "modal:EDIT_FAILURE_TITLE",
+    ),
+    (
         "thicken_offset_dialog/controls.rs",
         "modal:EDIT_ERROR_TITLE",
     ),

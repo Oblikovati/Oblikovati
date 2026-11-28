@@ -135,6 +135,7 @@ fn track_replacement(
         },
         PartFeatureDefinition::CircularPattern(pattern) => pattern.recipe().sources[0],
         PartFeatureDefinition::RectangularPattern(pattern) => pattern.recipe().sources[0],
+        PartFeatureDefinition::SketchDrivenPattern(pattern) => pattern.recipe().sources[0],
         PartFeatureDefinition::DeleteBody(delete) => delete.source(),
         _ => return,
     };
