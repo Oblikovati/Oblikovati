@@ -168,6 +168,7 @@ enum Draft {
     RuledSurface,
     Stitch,
     Mirror,
+    FitMeshFace,
     MoveBody,
 }
 
@@ -263,6 +264,12 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Mirror(
             crate::GuiMirrorAction::Open | crate::GuiMirrorAction::OpenEdit(_),
         ) => Draft::Mirror,
+        GuiShellAction::FitMeshFace(
+            crate::GuiFitMeshFaceAction::Open
+            | crate::GuiFitMeshFaceAction::OpenEdit(_)
+            | crate::GuiFitMeshFaceAction::OpenRepeat
+            | crate::GuiFitMeshFaceAction::OpenRedefine(_),
+        ) => Draft::FitMeshFace,
         GuiShellAction::OpenMoveBody => Draft::MoveBody,
         _ => return None,
     })
@@ -488,6 +495,7 @@ pub(super) fn open_drafts(
         GuiShellAction::Mirror(crate::GuiMirrorAction::OpenEdit(feature)) => {
             create.mirror.open(state, Some(feature), actions)
         }
+        GuiShellAction::FitMeshFace(action) => create.open_fit_mesh_face(state, action, actions),
         GuiShellAction::OpenMoveBody => motion.open(state),
         _ => {}
     }

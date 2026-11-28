@@ -156,6 +156,11 @@ mod sketch_constraints;
 pub use sketch_constraints::GuiSketchConstraint;
 
 mod blend_dialog;
+mod fit_mesh_face_dialog;
+pub use fit_mesh_face_dialog::{
+    GuiFitMeshFaceAction, GuiFitMeshFaceEditSeed, GuiFitMeshFacePick, GuiFitMeshFacePreview,
+    GuiFitMeshFacePreviewState, GuiFitMeshFaceRequest,
+};
 mod boundary_patch_dialog;
 pub use boundary_patch_dialog::{
     GuiBoundaryCondition, GuiBoundaryCurveRef, GuiBoundaryEdgeSet, GuiBoundaryPatchAction,

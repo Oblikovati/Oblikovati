@@ -249,6 +249,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         }
         GuiShellAction::RuledSurface(crate::GuiRuledSurfaceAction::Open) => IconGlyph::RuledSurface,
         GuiShellAction::Mirror(crate::GuiMirrorAction::Open) => IconGlyph::Mirror,
+        GuiShellAction::FitMeshFace(crate::GuiFitMeshFaceAction::Open) => IconGlyph::FitMeshFace,
         _ => return None,
     })
 }

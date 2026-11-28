@@ -156,6 +156,7 @@ glyph_catalog! {
     RuledSurface => "ruled-surface",
     Stitch => "stitch",
     TrimSurface => "trim-surface",
+    FitMeshFace => "fit-mesh-face",
 }
 
 pub(crate) fn document_glyph(kind: crate::GuiTemplateKind) -> IconGlyph {
