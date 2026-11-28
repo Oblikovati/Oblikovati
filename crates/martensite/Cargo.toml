@@ -136,3 +136,7 @@ path = "tests/unwrap.rs"
 [[test]]
 name = "mirror_replay"
 path = "tests/mirror_replay.rs"
+
+[[test]]
+name = "circular_pattern_replay"
+path = "tests/circular_pattern_replay.rs"

@@ -434,6 +434,7 @@ impl<'a> CertifiedNamedSolidEvaluator<'a> {
 }
 
 mod blend_evaluation;
+mod circular_pattern_evaluation;
 mod combine_evaluation;
 mod delete_face_evaluation;
 mod direct_edit_evaluation;

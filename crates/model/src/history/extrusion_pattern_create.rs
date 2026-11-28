@@ -99,4 +99,25 @@ impl DocumentSnapshot {
             })
             .map(|_| ())
     }
+
+    /// Replace an existing Circular Pattern feature definition in-place.
+    pub fn replace_circular_pattern(
+        &mut self,
+        feature: FeatureId,
+        definition: CircularPatternDefinition,
+    ) -> Result<(), HistoryError> {
+        let reads = definition.reads();
+        self.work_geometry
+            .replace(
+                feature,
+                PartFeatureDefinition::CircularPattern(Box::new(definition)),
+                reads,
+            )
+            .map_err(|cause| {
+                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
+                    cause,
+                ))
+            })
+            .map(|_| ())
+    }
 }

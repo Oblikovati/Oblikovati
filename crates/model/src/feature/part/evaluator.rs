@@ -358,6 +358,8 @@ pub trait PartFeatureEvaluator {
     unsupported_body_eval! {
         /// Mirror an individual feature (Emboss, Chamfer, Fillet, etc.) on a target body.
         evaluate_mirror_feature(crate::feature::mirror::ResolvedMirrorFeature<'_>) => "mirror feature: expected an available B-rep feature mirror evaluator";
+        /// Circular-pattern an individual feature (Emboss, Chamfer, Fillet, etc.) on a target body.
+        evaluate_circular_pattern_feature(crate::feature::circular_pattern::ResolvedCircularPatternFeature<'_>) => "circular pattern feature: expected an available B-rep circular pattern evaluator";
     }
     /// Apply generalized feature or solid pattern tools with optional boundary filtering.
     fn evaluate_feature_pattern(

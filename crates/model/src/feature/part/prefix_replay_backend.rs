@@ -320,6 +320,16 @@ where
             .evaluate_feature_pattern(feature, body.get(), sources, occurrences, boundary)
             .map(PrefixBody::Created)
     }
+    fn evaluate_circular_pattern_feature(
+        &mut self,
+        feature: FeatureId,
+        body: &Self::Body,
+        input: crate::feature::circular_pattern::ResolvedCircularPatternFeature<'_>,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        self.0
+            .evaluate_circular_pattern_feature(feature, body.get(), input)
+            .map(PrefixBody::Created)
+    }
     fn evaluate_loft(
         &mut self,
         feature: FeatureId,

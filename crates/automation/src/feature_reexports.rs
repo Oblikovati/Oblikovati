@@ -8,6 +8,10 @@ pub use super::chamfer::{PreparedChamfer, prepare_chamfer};
 pub use super::chamfer_v2::{
     ChamferV2Inputs, build_chamfer_v2_definition, prepare_chamfer_v2, replace_chamfer,
 };
+pub use super::circular_pattern::{
+    CircularPatternInputs, PreparedCircularPattern, build_circular_pattern_definition,
+    prepare_circular_pattern_definition, replace_circular_pattern,
+};
 pub use super::coil::{CoilInputs, PreparedCoil, build_coil_definition, prepare_coil_definition};
 pub use super::combine::{
     CombineInputs, PreparedCombine, build_combine_definition, prepare_combine_definition,

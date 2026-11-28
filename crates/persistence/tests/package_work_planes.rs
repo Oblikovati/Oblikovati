@@ -165,18 +165,18 @@ fn invalid_versions_marks_and_unknown_fields_fail_before_restore() {
     assert_recipe_version_boundary(&captured);
 }
 fn assert_recipe_version_boundary(captured: &DocumentPackage) {
-    for version in 23..=80u64 {
+    for version in 23..=81u64 {
         let mut model = section(captured);
         model["workPlanes"]["recipe"]["version"] = version.into();
         assert!(from_section(&model, 3).restore_work_planes().is_ok());
     }
     let mut model = section(captured);
-    model["workPlanes"]["recipe"]["version"] = 81u64.into();
+    model["workPlanes"]["recipe"]["version"] = 82u64.into();
     let error = from_section(&model, 3).restore_work_planes().unwrap_err();
     assert!(
         error
             .to_string()
-            .contains("version 81: expected 1 through 80")
+            .contains("version 82: expected 1 through 81")
     );
 }
 
