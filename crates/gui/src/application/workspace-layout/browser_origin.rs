@@ -134,6 +134,13 @@ pub(crate) fn origin_row(
                 crate::GuiFreeformPlaneAction::PickOriginPlane(plane),
             ));
         }
+        if state.freeform_thicken_active
+            && let Some(axis) = picked_axis
+        {
+            actions.push(GuiShellAction::FreeformThicken(
+                crate::GuiFreeformThickenAction::PickOriginAxis(axis),
+            ));
+        }
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         choose_origin_row(state, view, row, actions);

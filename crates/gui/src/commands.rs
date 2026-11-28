@@ -326,6 +326,7 @@ pub enum GuiShellAction {
     FreeformTorus(crate::GuiFreeformTorusAction),
     FreeformQuadball(crate::GuiFreeformQuadballAction),
     FreeformPlane(crate::GuiFreeformPlaneAction),
+    FreeformThicken(crate::GuiFreeformThickenAction),
     Freeform(crate::GuiFreeformAction),
     Simplify(crate::GuiSimplifyAction),
     Ipart(crate::GuiIpartAction),
@@ -395,15 +396,10 @@ pub enum GuiShellAction {
     FilletV2(crate::GuiFilletV2Action),
     ChamferV2(crate::GuiChamferV2Action),
     ShellV2(crate::GuiShellV2Action),
-    /// Open the Shell properties draft.
     OpenShellFeature,
-    /// Reopen an existing Shell feature in the Shell Properties panel.
     OpenShellEdit(oblikovati_model::feature::FeatureId),
-    /// Show or clear the exact Shell preview.
     PreviewShellFeature(Option<GuiShellFeatureRequest>),
-    /// Commit the Shell draft.
     CreateShellFeature(GuiShellFeatureRequest),
-    /// Open an equal-distance chamfer draft for selected edges.
     OpenChamfer,
     OpenFilletEdit(oblikovati_model::feature::FeatureId),
     OpenChamferEdit(oblikovati_model::feature::FeatureId),

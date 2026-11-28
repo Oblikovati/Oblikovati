@@ -266,6 +266,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::PartWorkFeatures => IconGlyph::WorkPlane,
         RibbonPanel::PartSimplification | RibbonPanel::PartShapeGenerator => IconGlyph::Simplify,
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => IconGlyph::FreeformBox,
+        RibbonPanel::FreeformModify => IconGlyph::FreeformThicken,
         RibbonPanel::PartPlastic => IconGlyph::Shell,
         RibbonPanel::PartHarness => IconGlyph::WorkAxis,
         RibbonPanel::PartFactory => IconGlyph::NewAssembly,

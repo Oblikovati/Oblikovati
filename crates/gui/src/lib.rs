@@ -84,6 +84,7 @@ mod freeform_cylinder_dialog;
 mod freeform_plane_dialog;
 mod freeform_quadball_dialog;
 mod freeform_sphere_dialog;
+mod freeform_thicken_dialog;
 mod freeform_torus_dialog;
 mod work_plane_dialog;
 pub use freeform_box_dialog::{
@@ -105,6 +106,11 @@ pub use freeform_quadball_dialog::{
 pub use freeform_sphere_dialog::{
     GuiFreeformSphereAction, GuiFreeformSpherePick, GuiFreeformSpherePickTarget,
     GuiFreeformSpherePreview, GuiFreeformSpherePreviewState, GuiFreeformSphereRequest,
+};
+pub use freeform_thicken_dialog::{
+    GuiFreeformThickenAction, GuiFreeformThickenDirectionMode, GuiFreeformThickenPick,
+    GuiFreeformThickenPickTarget, GuiFreeformThickenPreview, GuiFreeformThickenPreviewState,
+    GuiFreeformThickenRequest,
 };
 pub use freeform_torus_dialog::{
     GuiFreeformTorusAction, GuiFreeformTorusPick, GuiFreeformTorusPreview,

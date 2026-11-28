@@ -352,6 +352,12 @@ pub struct GuiCommandState {
     pub freeform_plane_preview: Option<crate::GuiFreeformPlanePreviewState>,
     /// Latest plane or center pick routed to the active Freeform Plane dialog.
     pub freeform_plane_pick: Option<crate::GuiFreeformPlanePick>,
+    /// True while the Freeform Thicken dialog is open for body/axis picking.
+    pub freeform_thicken_active: bool,
+    /// Generation-scoped preview snapshot for the active Freeform Thicken draft.
+    pub freeform_thicken_preview: Option<crate::GuiFreeformThickenPreviewState>,
+    /// Latest body or axis pick routed to the active Freeform Thicken dialog.
+    pub freeform_thicken_pick: Option<crate::GuiFreeformThickenPick>,
 }
 impl GuiCommandState {
     /// Find an unambiguous sketch for starting a placement from the Part workspace.

@@ -21,6 +21,10 @@ pub(super) mod quadball_mesh;
 pub(super) mod sphere;
 #[path = "owner_freeform_sphere_mesh.rs"]
 pub(super) mod sphere_mesh;
+#[path = "owner_freeform_thicken.rs"]
+pub(super) mod thicken;
+#[path = "owner_freeform_thicken_mesh.rs"]
+pub(super) mod thicken_mesh;
 #[path = "owner_freeform_torus.rs"]
 mod torus;
 #[path = "owner_freeform_torus_mesh.rs"]
@@ -76,6 +80,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) quadball_pick: Option<GuiFreeformQuadballPick>,
     pub(in crate::owner) quadball_preview: Option<quadball::FreeformQuadballPreview>,
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
+    pub(in crate::owner) thicken: thicken::FreeformThickenOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -94,6 +99,7 @@ impl FreeformOwnerState {
         self.plane.active = false;
         self.plane.picked_plane = None;
         self.plane.preview = None;
+        self.thicken.clear();
     }
 }
 

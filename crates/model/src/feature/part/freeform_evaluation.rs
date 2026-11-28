@@ -30,9 +30,15 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         let lineage = &self.body_lineage;
         let datums = &self.datums;
         let resolved = definition
-            .resolve(|reference| {
-                resolve_freeform_plane(datums, bodies, lineage, backend, reference)
-            })
+            .resolve(
+                |reference| resolve_freeform_plane(datums, bodies, lineage, backend, reference),
+                |axis_ref| {
+                    axis_ref
+                        .line(datums)
+                        .map(|line| line.direction())
+                        .map_err(|cause| cause.to_string())
+                },
+            )
             .map_err(PartFeatureFailure::BodyReference)?;
         let result = backend.evaluate_freeform(feature, resolved)?;
         self.bodies.insert(feature.into(), result);

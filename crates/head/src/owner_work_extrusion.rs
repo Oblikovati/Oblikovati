@@ -326,6 +326,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.freeform_plane_command(action)
         }
+        fn freeform_thicken_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformThickenAction,
+        ) -> Result<bool, String> {
+            self.freeform_thicken_command(action)
+        }
         fn freeform_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFreeformAction,

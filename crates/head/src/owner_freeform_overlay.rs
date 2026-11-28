@@ -5,13 +5,14 @@ use super::{
     mesh::build_freeform_box_preview_triangles, plane_mesh::build_freeform_plane_preview_triangles,
     quadball_mesh::build_freeform_quadball_preview_triangles,
     sphere_mesh::build_freeform_sphere_preview_triangles,
+    thicken_mesh::build_freeform_thicken_plane_preview_triangles,
     torus_mesh::build_freeform_torus_preview_triangles,
 };
 use crate::owner::*;
 use oblikovati_gui::GuiFreeformBoxRequest;
 use oblikovati_model::{
     feature::{
-        freeform::{FreeformBoxSpec, FreeformPrimitive},
+        freeform::{FreeformBoxSpec, FreeformPrimitive, FreeformThickenDirection},
         part::PartFeatureDefinition,
         work_plane::{WorkPlaneReference, WorkPlaneResolver},
     },
@@ -49,7 +50,8 @@ impl<
             return Ok(Vec::new());
         }
         let mut tris = Vec::new();
-        for primitive in def.primitives() {
+        for (idx, primitive) in def.primitives().iter().enumerate() {
+            let thicken_op = def.thickens().iter().rev().find(|op| op.body_index == idx);
             match primitive {
                 FreeformPrimitive::Box(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
@@ -74,6 +76,21 @@ impl<
                 FreeformPrimitive::Plane(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
                     tris.extend(build_freeform_plane_preview_triangles(&plane, spec));
+                    if let Some(op) = thicken_op {
+                        let axis_dir = match op.direction {
+                            FreeformThickenDirection::Normal => None,
+                            FreeformThickenDirection::Axis(axis_ref) => {
+                                Some(self.resolve_freeform_axis_ref(document, axis_ref)?)
+                            }
+                        };
+                        tris.extend(build_freeform_thicken_plane_preview_triangles(
+                            &plane,
+                            spec,
+                            axis_dir,
+                            op.thickness_cm,
+                            op.reverse,
+                        ));
+                    }
                 }
             }
         }

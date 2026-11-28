@@ -6,7 +6,8 @@ use oblikovati_model::{
         FeatureId,
         freeform::{
             FreeformBoxSpec, FreeformCylinderSpec, FreeformDefinition, FreeformPlaneSpec,
-            FreeformPrimitive, FreeformQuadballSpec, FreeformSphereSpec, FreeformTorusSpec,
+            FreeformPrimitive, FreeformQuadballSpec, FreeformSphereSpec, FreeformThickenOp,
+            FreeformTorusSpec,
         },
     },
     history::{DocumentSnapshot, RecipeReservations},
@@ -156,6 +157,29 @@ pub fn append_freeform_primitive(
         )));
     };
     let updated = current.with_appended_primitive(primitive).map_err(Error)?;
+    replace_freeform(snapshot, id, updated.clone())?;
+    Ok(updated)
+}
+
+/// Append a validated Freeform Thicken operation to an existing Form feature in place.
+/// Example: `append_freeform_thicken(snapshot, id, op)?`.
+pub fn append_freeform_thicken(
+    snapshot: &mut DocumentSnapshot,
+    id: FeatureId,
+    op: FreeformThickenOp,
+) -> Result<FreeformDefinition, Error> {
+    let feature = snapshot
+        .work_geometry
+        .get(id)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let oblikovati_model::feature::part::PartFeatureDefinition::Freeform(current) =
+        feature.definition()
+    else {
+        return Err(Error(format!(
+            "feature {id:?}: expected a Freeform feature"
+        )));
+    };
+    let updated = current.with_appended_thicken(op).map_err(Error)?;
     replace_freeform(snapshot, id, updated.clone())?;
     Ok(updated)
 }
