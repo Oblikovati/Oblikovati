@@ -8,6 +8,7 @@ mod appearance_sketch;
 mod appearance_tools;
 pub(super) use appearance_tools::highlight_new;
 mod appearance_view;
+mod factory_scope;
 mod muted;
 pub(crate) use muted::{
     FLOATING_NOTES_HEIGHT, FLOATING_NOTES_WIDTH, compact_modify_commands, compact_modify_width,

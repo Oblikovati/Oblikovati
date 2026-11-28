@@ -163,6 +163,7 @@ glyph_catalog! {
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",
     ExtractIFeature => "extract-ifeature",
+    EditFactoryScope => "edit-factory-scope",
 }
 
 pub(crate) fn document_glyph(kind: crate::GuiTemplateKind) -> IconGlyph {
