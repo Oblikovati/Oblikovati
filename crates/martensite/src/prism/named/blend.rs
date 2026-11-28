@@ -22,7 +22,7 @@ mod hole;
 pub(super) mod mark;
 mod replace_face;
 mod replace_face_geom;
-mod rigid_motion;
+pub(super) mod rigid_motion;
 pub(super) mod ruled_surface;
 mod shell;
 mod slot;

@@ -354,6 +354,24 @@ pub trait PartFeatureEvaluator {
             "mirror feature: expected an available B-rep feature mirror evaluator".into(),
         ))
     }
+    /// Apply generalized feature or solid pattern tools with optional boundary filtering.
+    fn evaluate_feature_pattern(
+        &mut self,
+        feature: FeatureId,
+        body: &Self::Body,
+        sources: &[crate::feature::extrusion_pattern::PatternFeatureSource<'_>],
+        occurrences: &[crate::feature::extrusion_pattern::ExtrusionPatternOccurrence],
+        boundary: Option<&crate::feature::extrusion_pattern::ResolvedPatternBoundary>,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        super::extrusion_pattern::fallback_feature_pattern(
+            self,
+            feature,
+            body,
+            sources,
+            occurrences,
+            boundary,
+        )
+    }
     /// Construct a named solid from solved Loft sections. Example: `backend.evaluate_loft(feature, sections)?`.
     fn evaluate_loft(
         &mut self,

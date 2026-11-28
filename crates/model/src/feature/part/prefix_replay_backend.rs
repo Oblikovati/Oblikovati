@@ -308,6 +308,18 @@ where
             .evaluate_mirror_feature(feature, body.get(), input)
             .map(PrefixBody::Created)
     }
+    fn evaluate_feature_pattern(
+        &mut self,
+        feature: FeatureId,
+        body: &Self::Body,
+        sources: &[crate::feature::extrusion_pattern::PatternFeatureSource<'_>],
+        occurrences: &[crate::feature::extrusion_pattern::ExtrusionPatternOccurrence],
+        boundary: Option<&crate::feature::extrusion_pattern::ResolvedPatternBoundary>,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        self.0
+            .evaluate_feature_pattern(feature, body.get(), sources, occurrences, boundary)
+            .map(PrefixBody::Created)
+    }
     fn evaluate_loft(
         &mut self,
         feature: FeatureId,

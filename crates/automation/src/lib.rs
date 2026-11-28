@@ -4,6 +4,12 @@
 pub mod conditional_prism;
 mod datums;
 mod extrusion_pattern;
+mod rectangular_pattern;
+pub use rectangular_pattern::{
+    PreparedRectangularPattern, RectangularIrregularInput, RectangularPatternInputs,
+    build_rectangular_pattern_definition, parse_pattern_length_cm,
+    prepare_rectangular_pattern_definition, replace_rectangular_pattern,
+};
 pub mod legacy_profile;
 mod move_body;
 mod part_feature_transaction;

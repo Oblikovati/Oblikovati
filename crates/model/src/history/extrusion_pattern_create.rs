@@ -23,6 +23,28 @@ impl DocumentSnapshot {
         )
     }
 
+    /// Replace an existing rectangular pattern feature definition in a private candidate.
+    /// Example: `snapshot.edit_rectangular_feature_pattern(id, definition)?`.
+    pub fn edit_rectangular_feature_pattern(
+        &mut self,
+        id: FeatureId,
+        definition: RectangularPatternDefinition,
+    ) -> Result<(), HistoryError> {
+        let reads = definition.reads();
+        self.work_geometry
+            .replace(
+                id,
+                PartFeatureDefinition::RectangularPattern(Box::new(definition)),
+                reads,
+            )
+            .map_err(|cause| {
+                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
+                    cause,
+                ))
+            })
+            .map(|_| ())
+    }
+
     /// Author a circular pattern in a private candidate.
     /// Example: `snapshot.create_circular_feature_pattern("Pattern1", definition, ids)?`.
     pub fn create_circular_feature_pattern(

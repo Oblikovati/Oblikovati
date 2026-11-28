@@ -346,6 +346,16 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_mirror_feature(feature, body, input)
     }
+    fn evaluate_feature_pattern(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        sources: &[oblikovati_model::feature::extrusion_pattern::PatternFeatureSource<'_>],
+        occurrences: &[oblikovati_model::feature::extrusion_pattern::ExtrusionPatternOccurrence],
+        boundary: Option<&oblikovati_model::feature::extrusion_pattern::ResolvedPatternBoundary>,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_feature_pattern(feature, body, sources, occurrences, boundary)
+    }
     fn evaluate_blend(
         &mut self,
         kind: PartBlendKind,

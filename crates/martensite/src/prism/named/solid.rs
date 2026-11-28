@@ -443,6 +443,7 @@ mod extend_surface_evaluation;
 mod extrusion_boolean;
 mod extrusion_pattern;
 mod extrusion_span;
+mod feature_pattern;
 mod finish_evaluation;
 mod hole_evaluation;
 mod hole_placement;
