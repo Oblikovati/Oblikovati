@@ -28,6 +28,8 @@ mod solid_direct_edit;
 mod solid_draft;
 #[path = "../emboss/steps.rs"]
 mod solid_emboss;
+#[path = "../export-objects/steps.rs"]
+mod solid_export_objects;
 #[path = "../extend-surface/steps.rs"]
 mod solid_extend_surface;
 #[path = "../fillet/steps.rs"]

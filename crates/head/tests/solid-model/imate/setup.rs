@@ -141,7 +141,7 @@ pub(super) fn click_visible_side_face(world: &mut ApplicationWorld) {
     );
 }
 
-pub(super) fn create_imate_on_side_face(world: &mut ApplicationWorld) {
+pub(in super::super::super) fn create_imate_on_side_face(world: &mut ApplicationWorld) {
     click_imate_ribbon(world);
     click_visible_side_face(world);
     assert!(
