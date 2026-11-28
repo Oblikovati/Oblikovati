@@ -53,6 +53,9 @@ impl<
         if let Some(changed) = self.pick_combine_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
+        if let Some(changed) = self.pick_copy_object_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_draft_geometry(document, line, depth_window)? {
             return Ok(changed);
         }

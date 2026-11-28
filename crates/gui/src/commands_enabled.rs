@@ -380,6 +380,7 @@ impl GuiShellAction {
             | Self::FitMeshFace(_)
             | Self::RectangularPattern(_)
             | Self::SketchDrivenPattern(_)
+            | Self::CopyObject(_)
             | Self::FilletV2(_)
             | Self::ChamferV2(_)
             | Self::ShellV2(_) => false,

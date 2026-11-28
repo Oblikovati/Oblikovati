@@ -329,6 +329,7 @@ pub enum GuiShellAction {
     WorkAxis(crate::GuiWorkAxisAction),
     WorkPlane(crate::GuiWorkPlaneAction),
     FitMeshFace(crate::GuiFitMeshFaceAction),
+    CopyObject(crate::GuiCopyObjectAction),
     ValidateOffsetPlane {
         document: u64,
         offset: String,

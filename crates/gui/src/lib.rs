@@ -156,6 +156,11 @@ mod sketch_constraints;
 pub use sketch_constraints::GuiSketchConstraint;
 
 mod blend_dialog;
+mod copy_object_dialog;
+pub use copy_object_dialog::{
+    GuiCopyObjectAction, GuiCopyObjectEditSeed, GuiCopyObjectPick, GuiCopyObjectPickMode,
+    GuiCopyObjectPreview, GuiCopyObjectPreviewState, GuiCopyObjectRequest,
+};
 mod fit_mesh_face_dialog;
 pub use fit_mesh_face_dialog::{
     GuiFitMeshFaceAction, GuiFitMeshFaceEditSeed, GuiFitMeshFacePick, GuiFitMeshFacePreview,

@@ -172,6 +172,7 @@ enum Draft {
     RectangularPattern,
     CircularPattern,
     SketchDrivenPattern,
+    CopyObject,
     MoveBody,
 }
 
@@ -284,6 +285,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
             crate::GuiSketchDrivenPatternAction::Open
             | crate::GuiSketchDrivenPatternAction::OpenEdit(_),
         ) => Draft::SketchDrivenPattern,
+        GuiShellAction::CopyObject(
+            crate::GuiCopyObjectAction::Open | crate::GuiCopyObjectAction::OpenRedefine(_),
+        ) => Draft::CopyObject,
         GuiShellAction::OpenMoveBody | GuiShellAction::OpenMoveBodyEdit(_) => Draft::MoveBody,
         _ => return None,
     })
@@ -484,7 +488,8 @@ pub(super) fn open_drafts(
         | GuiShellAction::FitMeshFace(_)
         | GuiShellAction::RectangularPattern(_)
         | GuiShellAction::CircularPattern(_)
-        | GuiShellAction::SketchDrivenPattern(_)) => {
+        | GuiShellAction::SketchDrivenPattern(_)
+        | GuiShellAction::CopyObject(_)) => {
             create.open_surface_or_pattern(state, action, actions)
         }
         GuiShellAction::OpenMoveBody => motion.open(state, None, actions),

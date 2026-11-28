@@ -300,6 +300,7 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
         "Decal" => Some(GuiShellAction::Decal(crate::GuiDecalAction::Open)),
         "Unwrap" => Some(GuiShellAction::Unwrap(crate::GuiUnwrapAction::Open)),
         "Move Bodies" => Some(GuiShellAction::OpenMoveBody),
+        "Copy Object" => Some(GuiShellAction::CopyObject(crate::GuiCopyObjectAction::Open)),
         crate::shell_ribbon::LABEL => Some(GuiShellAction::OpenShellFeature),
         "Slot" => Some(GuiShellAction::Slot(crate::GuiSlotAction::Open)),
         "Combine" => Some(GuiShellAction::Combine(crate::GuiCombineAction::Open)),
