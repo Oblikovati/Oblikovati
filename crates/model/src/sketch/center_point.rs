@@ -7,6 +7,10 @@ impl Sketch2D {
     pub fn is_center_point(&self, point: SketchEntityId) -> bool {
         self.center_points.contains(&point)
     }
+    /// Count explicit center points on this sketch; example: `sketch.center_point_count()`.
+    pub fn center_point_count(&self) -> usize {
+        self.center_points.len()
+    }
     /// A circle's or arc's center, which reads as a center point whatever its saved role.
     pub fn is_implicit_circular_center(&self, point: SketchEntityId) -> bool {
         self.circles.iter().any(|circle| circle.center == point)

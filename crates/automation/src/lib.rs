@@ -43,6 +43,7 @@ mod draft;
 mod edit;
 mod emboss;
 mod extend_surface;
+mod extract_ifeature;
 mod extrusion;
 mod feature_reexports;
 mod feature_suppression;

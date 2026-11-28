@@ -51,6 +51,11 @@ pub use super::extend_surface::{
     ExtendSurfaceInputs, PreparedExtendSurface, build_extend_surface_definition,
     prepare_extend_surface_definition, replace_extend_surface,
 };
+pub use super::extract_ifeature::{
+    ExtractedFeatureNode, ExtractedFeatureParameter, ExtractedPositionGeometry,
+    ExtractedSizeParameter, IFeaturePackage, IFeatureType, PunchSketchEligibility,
+    inspect_extractable_feature, write_ifeature_file,
+};
 pub use super::extrusion::{
     CapturedExtrudeCandidate, ExtrudePrefixReplay, ExtrudeRegionAccess, ExtrudeReplayPrefix,
     PreparedExtrusion, commit_prepared_extrusion, evaluated_extrude_distance, prepare_extrusion,
