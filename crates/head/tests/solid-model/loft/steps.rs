@@ -26,6 +26,8 @@ mod solid_extend_surface;
 mod solid_fillet;
 #[path = "../finish/steps.rs"]
 mod solid_finish;
+#[path = "../fit_mesh_face/steps.rs"]
+mod solid_fit_mesh_face;
 #[path = "../hole/steps.rs"]
 mod solid_hole;
 #[path = "../import/steps.rs"]
