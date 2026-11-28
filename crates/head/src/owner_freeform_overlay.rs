@@ -54,10 +54,10 @@ impl<
         };
         let smooth = !self.create_features.freeform.faceted_display;
         let translucent = self.create_features.freeform.translucent;
+        let mut tris = self.active_form_distance_annotation_triangles(document, form_id);
         if def.is_finished() && smooth && !translucent {
-            return Ok((Vec::new(), false));
+            return Ok((tris, false));
         }
-        let mut tris = Vec::new();
         for primitive in def.primitives() {
             match primitive {
                 FreeformPrimitive::Box(spec) => {

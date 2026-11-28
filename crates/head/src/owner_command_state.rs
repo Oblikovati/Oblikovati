@@ -362,6 +362,12 @@ impl<
             freeform_plane_active: self.create_features.freeform.plane.active,
             freeform_plane_preview: self.gui_freeform_plane_preview(document, session.generation()),
             freeform_plane_pick: self.gui_freeform_plane_pick(document, session.generation()),
+            freeform_add_distance_active: self.create_features.freeform.add_distance.active,
+            freeform_add_distance_preview: self
+                .gui_freeform_add_distance_preview(document, session.generation()),
+            freeform_add_distance_pick: self
+                .gui_freeform_add_distance_pick(document, session.generation()),
+            freeform_distance_annotations: self.gui_freeform_distance_annotations(document),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

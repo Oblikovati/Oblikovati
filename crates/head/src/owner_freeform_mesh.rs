@@ -127,7 +127,7 @@ pub(super) fn local_to_world(
     ]
 }
 
-fn build_box_control_cage(spec: &FreeformBoxSpec) -> (Vec<[f64; 3]>, Vec<[usize; 4]>) {
+pub(super) fn build_box_control_cage(spec: &FreeformBoxSpec) -> (Vec<[f64; 3]>, Vec<[usize; 4]>) {
     let nx = spec.length_faces.clamp(1, 16) as usize;
     let ny = spec.width_faces.clamp(1, 16) as usize;
     let nz = spec.height_faces.clamp(1, 16) as usize;

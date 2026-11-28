@@ -64,6 +64,25 @@ fn select_original_top_and_offset_surface(world: &mut ApplicationWorld) {
 
 #[then("OK becomes available.")]
 fn ok_becomes_available(world: &mut ApplicationWorld) {
+    if super::super::diagnostics::window_geometry("Add Distance").is_some() {
+        let preview = world
+            .state()
+            .freeform_add_distance_preview
+            .expect("expected Freeform Add Distance preview");
+        assert!(
+            matches!(
+                preview.result,
+                oblikovati_gui::GuiFreeformAddDistancePreview::Ready { .. }
+            ),
+            "expected Ready Add Distance preview, got {:?}",
+            preview.result
+        );
+        assert!(
+            world.run_in_window("Add Distance", "OK").alpha >= 200,
+            "expected OK enabled in Add Distance"
+        );
+        return;
+    }
     let preview = world
         .state()
         .replace_face_preview

@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Public re-exports for Freeform dialog types and actions (#3918).
+pub use crate::freeform_add_distance_dialog::{
+    GuiFreeformAddDistanceAction, GuiFreeformAddDistancePick, GuiFreeformAddDistancePickTarget,
+    GuiFreeformAddDistancePreview, GuiFreeformAddDistancePreviewState,
+    GuiFreeformAddDistanceRequest, GuiFreeformDistanceAnnotation, GuiFreeformEntityFilter,
+};
+pub use crate::freeform_box_dialog::{
+    GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
+    GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,
+};
+pub use crate::freeform_cylinder_dialog::{
+    GuiFreeformCylinderAction, GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget,
+    GuiFreeformCylinderPreview, GuiFreeformCylinderPreviewState, GuiFreeformCylinderRequest,
+};
+pub use crate::freeform_face_dialog::{
+    GuiFreeformFaceAction, GuiFreeformFaceMode, GuiFreeformFaceSides,
+};
+pub use crate::freeform_plane_dialog::{
+    GuiFreeformPlaneAction, GuiFreeformPlanePick, GuiFreeformPlanePickTarget,
+    GuiFreeformPlanePreview, GuiFreeformPlanePreviewState, GuiFreeformPlaneRequest,
+};
+pub use crate::freeform_quadball_dialog::{
+    GuiFreeformQuadballAction, GuiFreeformQuadballPick, GuiFreeformQuadballPickTarget,
+    GuiFreeformQuadballPreview, GuiFreeformQuadballPreviewState, GuiFreeformQuadballRequest,
+};
+pub use crate::freeform_sphere_dialog::{
+    GuiFreeformSphereAction, GuiFreeformSpherePick, GuiFreeformSpherePickTarget,
+    GuiFreeformSpherePreview, GuiFreeformSpherePreviewState, GuiFreeformSphereRequest,
+};
+pub use crate::freeform_torus_dialog::{
+    GuiFreeformTorusAction, GuiFreeformTorusPick, GuiFreeformTorusPreview,
+    GuiFreeformTorusPreviewState, GuiFreeformTorusRequest,
+};

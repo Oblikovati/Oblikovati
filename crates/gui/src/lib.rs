@@ -79,40 +79,18 @@ mod ribbon_part_assets;
 mod ribbon_split;
 mod selection_filter;
 pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind};
+mod freeform_add_distance_dialog;
 mod freeform_box_dialog;
 mod freeform_cylinder_dialog;
 mod freeform_edit_form_dialog;
+mod freeform_exports;
 mod freeform_face_dialog;
 mod freeform_plane_dialog;
 mod freeform_quadball_dialog;
 mod freeform_sphere_dialog;
 mod freeform_torus_dialog;
 mod work_plane_dialog;
-pub use freeform_box_dialog::{
-    GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
-    GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,
-};
-pub use freeform_cylinder_dialog::{
-    GuiFreeformCylinderAction, GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget,
-    GuiFreeformCylinderPreview, GuiFreeformCylinderPreviewState, GuiFreeformCylinderRequest,
-};
-pub use freeform_face_dialog::{GuiFreeformFaceAction, GuiFreeformFaceMode, GuiFreeformFaceSides};
-pub use freeform_plane_dialog::{
-    GuiFreeformPlaneAction, GuiFreeformPlanePick, GuiFreeformPlanePickTarget,
-    GuiFreeformPlanePreview, GuiFreeformPlanePreviewState, GuiFreeformPlaneRequest,
-};
-pub use freeform_quadball_dialog::{
-    GuiFreeformQuadballAction, GuiFreeformQuadballPick, GuiFreeformQuadballPickTarget,
-    GuiFreeformQuadballPreview, GuiFreeformQuadballPreviewState, GuiFreeformQuadballRequest,
-};
-pub use freeform_sphere_dialog::{
-    GuiFreeformSphereAction, GuiFreeformSpherePick, GuiFreeformSpherePickTarget,
-    GuiFreeformSpherePreview, GuiFreeformSpherePreviewState, GuiFreeformSphereRequest,
-};
-pub use freeform_torus_dialog::{
-    GuiFreeformTorusAction, GuiFreeformTorusPick, GuiFreeformTorusPreview,
-    GuiFreeformTorusPreviewState, GuiFreeformTorusRequest,
-};
+pub use freeform_exports::*;
 pub use work_plane_dialog::types::{
     GuiWorkPlaneAction, GuiWorkPlaneMode, GuiWorkPlanePick, GuiWorkPlaneRequest,
     GuiWorkPlaneViewportPick,

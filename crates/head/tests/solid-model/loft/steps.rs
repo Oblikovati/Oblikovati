@@ -44,6 +44,8 @@ mod solid_fillet;
 mod solid_finish;
 #[path = "../fit_mesh_face/steps.rs"]
 mod solid_fit_mesh_face;
+#[path = "../freeform-add-distance/steps.rs"]
+mod solid_freeform_add_distance;
 #[path = "../freeform-box/steps.rs"]
 mod solid_freeform_box;
 #[path = "../freeform-cylinder/steps.rs"]

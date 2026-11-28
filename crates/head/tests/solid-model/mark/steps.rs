@@ -204,6 +204,8 @@ fn mark_open_no_sketch_geometry(world: &mut ApplicationWorld) {
 fn mark_ok_is_disabled(world: &mut ApplicationWorld) {
     let window = if super::super::diagnostics::window_geometry("Replace Face").is_some() {
         "Replace Face"
+    } else if super::super::diagnostics::window_geometry("Add Distance").is_some() {
+        "Add Distance"
     } else {
         MARK_WINDOW
     };

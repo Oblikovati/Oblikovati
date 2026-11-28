@@ -38,7 +38,9 @@ pub(super) fn freeform_tools_controls(
         ),
         (
             "Add Distance",
-            GuiShellAction::Freeform(GuiFreeformAction::AddDistance),
+            GuiShellAction::Freeform(GuiFreeformAction::AddDistance(
+                crate::GuiFreeformAddDistanceAction::Open,
+            )),
             false,
         ),
         (

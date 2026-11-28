@@ -49,6 +49,8 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_plane: crate::freeform_plane_dialog::FreeformPlaneDialog,
     pub(super) freeform_face: crate::freeform_face_dialog::FreeformFaceDialog,
     pub(super) freeform_edit_form: crate::freeform_edit_form_dialog::FreeformEditFormDialog,
+    pub(super) freeform_add_distance:
+        crate::freeform_add_distance_dialog::FreeformAddDistanceDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -98,6 +100,7 @@ impl CreateFeatureDialogs {
         self.freeform_plane.register_dockable(registry)?;
         self.freeform_face.register_dockable(registry)?;
         self.freeform_edit_form.register_dockable(registry)?;
+        self.freeform_add_distance.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -353,6 +356,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::Freeform(crate::GuiFreeformAction::OpenEditForm) => {
                 self.freeform_edit_form.open(state, actions)
             }
+            GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance(
+                crate::GuiFreeformAddDistanceAction::Open,
+            )) => self.freeform_add_distance.open(state, actions),
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }
@@ -422,6 +428,7 @@ impl CreateFeatureDialogs {
         self.freeform_plane.close(actions);
         self.freeform_face.close(actions);
         self.freeform_edit_form.close(actions);
+        self.freeform_add_distance.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -453,40 +460,29 @@ impl CreateFeatureDialogs {
         self.mark.panel(ui, commands, (area, icons), selected);
         self.finish.panel(ui, commands, (area, icons), selected);
         self.imate.panel(ui, commands, (area, icons), selected);
-        self.export_objects
-            .panel(ui, commands, (area, icons), selected);
-        self.extract_ifeature
-            .panel(ui, commands, (area, icons), selected);
-        self.insert_ifeature
-            .panel(ui, commands, (area, icons), selected);
-        self.stitch.panel(ui, commands, (area, icons), selected);
+        let ctx = (area, icons);
+        self.export_objects.panel(ui, commands, ctx, selected);
+        self.extract_ifeature.panel(ui, commands, ctx, selected);
+        self.insert_ifeature.panel(ui, commands, ctx, selected);
+        self.stitch.panel(ui, commands, ctx, selected);
         self.grounded_point.panel(ui, commands, area, selected);
-        self.extend_surface
-            .panel(ui, commands, (area, icons), selected);
-        self.boundary_patch
-            .panel(ui, commands, (area, icons), selected);
+        self.extend_surface.panel(ui, commands, ctx, selected);
+        self.boundary_patch.panel(ui, commands, ctx, selected);
         self.ruled_surface
             .panel(ui, commands, (area, icons, picked_axis), selected);
-        self.replace_face
-            .panel(ui, commands, (area, icons), selected);
-        self.mirror.panel(ui, commands, (area, icons), selected);
-        self.fit_mesh_face
-            .panel(ui, commands, (area, icons), selected);
-        self.simplify.panel(ui, commands, (area, icons), selected);
-        self.rectangular_pattern
-            .panel(ui, commands, (area, icons), selected);
-        self.circular_pattern
-            .panel(ui, commands, (area, icons), selected);
+        self.replace_face.panel(ui, commands, ctx, selected);
+        self.mirror.panel(ui, commands, ctx, selected);
+        self.fit_mesh_face.panel(ui, commands, ctx, selected);
+        self.simplify.panel(ui, commands, ctx, selected);
+        self.rectangular_pattern.panel(ui, commands, ctx, selected);
+        self.circular_pattern.panel(ui, commands, ctx, selected);
         self.sketch_driven_pattern
-            .panel(ui, commands, (area, icons), selected);
-        self.copy_object
-            .panel(ui, commands, (area, icons), selected);
-        self.bend_part.panel(ui, commands, (area, icons), selected);
-        self.freeform_box
-            .panel(ui, commands, (area, icons), selected);
+            .panel(ui, commands, ctx, selected);
+        self.copy_object.panel(ui, commands, ctx, selected);
+        self.bend_part.panel(ui, commands, ctx, selected);
+        self.freeform_box.panel(ui, commands, ctx, selected);
         self.repair_bodies.panel(ui, commands, area, selected);
         self.ipart.panel(ui, commands, area, selected);
-        let ctx = (area, icons);
         self.freeform_sphere.panel(ui, commands, ctx, selected);
         self.freeform_cylinder.panel(ui, commands, ctx, selected);
         self.freeform_torus.panel(ui, commands, ctx, selected);
@@ -494,5 +490,7 @@ impl CreateFeatureDialogs {
         self.freeform_plane.panel(ui, commands, ctx, selected);
         self.freeform_face.panel(ui, commands, ctx, selected);
         self.freeform_edit_form.panel(ui, commands, ctx, selected);
+        self.freeform_add_distance
+            .panel(ui, commands, ctx, selected);
     }
 }

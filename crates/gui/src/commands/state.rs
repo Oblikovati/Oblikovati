@@ -361,6 +361,14 @@ pub struct GuiCommandState {
     pub freeform_plane_preview: Option<crate::GuiFreeformPlanePreviewState>,
     /// Latest plane or center pick routed to the active Freeform Plane dialog.
     pub freeform_plane_pick: Option<crate::GuiFreeformPlanePick>,
+    /// True while the Freeform Add Distance dialog is open for entity/plane picking.
+    pub freeform_add_distance_active: bool,
+    /// Generation-scoped preview snapshot for the active Freeform Add Distance draft.
+    pub freeform_add_distance_preview: Option<crate::GuiFreeformAddDistancePreviewState>,
+    /// Latest entity or plane pick routed to the active Freeform Add Distance dialog.
+    pub freeform_add_distance_pick: Option<crate::GuiFreeformAddDistancePick>,
+    /// Visible distance annotations attached to the active Freeform editing session.
+    pub freeform_distance_annotations: Vec<crate::GuiFreeformDistanceAnnotation>,
 }
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).

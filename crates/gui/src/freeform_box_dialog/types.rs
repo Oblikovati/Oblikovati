@@ -78,8 +78,8 @@ pub enum GuiFreeformAction {
     ToggleSelectThrough,
     OpenEditForm,
     CloseEditForm,
-    AddDistance,
     Finish,
+    AddDistance(crate::GuiFreeformAddDistanceAction),
 }
 
 impl GuiFreeformBoxAction {
@@ -143,10 +143,14 @@ impl GuiFreeformAction {
             | Self::OpenEditForm
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
             Self::CloseEditForm => true,
-            Self::AddDistance => {
-                doc_ready
-                    && state.authoring == GuiAuthoringContext::Freeform
-                    && state.freeform_smooth_display()
+            Self::AddDistance(action) => {
+                if matches!(action, crate::GuiFreeformAddDistanceAction::Open)
+                    && !state.freeform_smooth_display()
+                {
+                    false
+                } else {
+                    action.enabled(state)
+                }
             }
         }
     }
@@ -160,6 +164,7 @@ mod tests {
         GuiCommandState {
             document: Some(1),
             authoring: GuiAuthoringContext::Freeform,
+            active_freeform_feature: Some(FeatureId(1)),
             certified_part_feature_available: true,
             freeform_faceted_display: faceted,
             ..GuiCommandState::default()
@@ -168,22 +173,23 @@ mod tests {
 
     #[test]
     fn toggle_smooth_and_add_distance_enablement_tracks_display_mode() {
+        let add_dist = GuiFreeformAction::AddDistance(crate::GuiFreeformAddDistanceAction::Open);
         let smooth = freeform_state(false);
         assert!(smooth.freeform_smooth_display());
         assert!(GuiFreeformAction::ToggleSmooth.enabled(&smooth));
-        assert!(GuiFreeformAction::AddDistance.enabled(&smooth));
+        assert!(add_dist.enabled(&smooth));
 
         let faceted = freeform_state(true);
         assert!(!faceted.freeform_smooth_display());
         assert!(GuiFreeformAction::ToggleSmooth.enabled(&faceted));
-        assert!(!GuiFreeformAction::AddDistance.enabled(&faceted));
+        assert!(!add_dist.enabled(&faceted));
 
         let part = GuiCommandState {
             authoring: GuiAuthoringContext::Part,
             ..smooth
         };
         assert!(!GuiFreeformAction::ToggleSmooth.enabled(&part));
-        assert!(!GuiFreeformAction::AddDistance.enabled(&part));
+        assert!(!add_dist.enabled(&part));
     }
 
     #[test]
