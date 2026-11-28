@@ -56,3 +56,7 @@ pub use super::finish::{
     FinishFeatureInputs, PreparedFinish, build_finish_definition, prepare_finish_definition,
     replace_finish,
 };
+pub use super::mirror::{
+    MirrorInputs, PreparedMirror, build_mirror_definition, prepare_mirror_definition,
+    replace_mirror,
+};

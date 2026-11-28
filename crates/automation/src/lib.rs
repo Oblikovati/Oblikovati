@@ -42,6 +42,7 @@ mod hole;
 mod import;
 mod loft;
 mod mark;
+mod mirror;
 mod replace_face;
 mod revolve;
 mod rib;

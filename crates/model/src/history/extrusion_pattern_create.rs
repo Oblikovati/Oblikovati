@@ -40,7 +40,7 @@ impl DocumentSnapshot {
         )
     }
 
-    /// Author a feature mirror in a private candidate.
+    /// Author a feature or solid mirror in a private candidate.
     /// Example: `snapshot.create_mirrored_features("Mirror1", definition, ids)?`.
     pub fn create_mirrored_features(
         &mut self,
@@ -55,5 +55,26 @@ impl DocumentSnapshot {
             reads,
             ids,
         )
+    }
+
+    /// Replace an existing Mirror feature definition in-place.
+    pub fn replace_mirror(
+        &mut self,
+        feature: FeatureId,
+        definition: MirrorDefinition,
+    ) -> Result<(), HistoryError> {
+        let reads = definition.reads();
+        self.work_geometry
+            .replace(
+                feature,
+                PartFeatureDefinition::Mirror(Box::new(definition)),
+                reads,
+            )
+            .map_err(|cause| {
+                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
+                    cause,
+                ))
+            })
+            .map(|_| ())
     }
 }

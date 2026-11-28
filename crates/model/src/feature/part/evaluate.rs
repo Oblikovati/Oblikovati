@@ -447,8 +447,8 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::RuledSurface(definition) => {
                 self.evaluate_ruled_surface(backend, id, definition)
             }
-            definition @ (PartFeatureDefinition::Mirror(_)
-            | PartFeatureDefinition::CircularPattern(_)
+            PartFeatureDefinition::Mirror(def) => self.evaluate_mirror(snapshot, backend, id, def),
+            definition @ (PartFeatureDefinition::CircularPattern(_)
             | PartFeatureDefinition::RectangularPattern(_)) => {
                 self.evaluate_extrusion_pattern(snapshot, backend, id, definition)
             }

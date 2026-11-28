@@ -331,6 +331,29 @@ pub trait PartFeatureEvaluator {
             "rectangular pattern: expected a named tool replay backend".into(),
         ))
     }
+    /// Mirror a solid body (plus optional surface bodies) across a plane.
+    fn evaluate_mirror_solid(
+        &mut self,
+        _feature: FeatureId,
+        _solid: &Self::Body,
+        _surfaces: &[&Self::Body],
+        _input: crate::feature::mirror::ResolvedMirrorSolid,
+    ) -> Result<Vec<Self::Body>, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported(
+            "mirror solid: expected an available B-rep mirror evaluator".into(),
+        ))
+    }
+    /// Mirror an individual feature (Emboss, Chamfer, Fillet, etc.) on a target body.
+    fn evaluate_mirror_feature(
+        &mut self,
+        _feature: FeatureId,
+        _body: &Self::Body,
+        _input: crate::feature::mirror::ResolvedMirrorFeature<'_>,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported(
+            "mirror feature: expected an available B-rep feature mirror evaluator".into(),
+        ))
+    }
     /// Construct a named solid from solved Loft sections. Example: `backend.evaluate_loft(feature, sections)?`.
     fn evaluate_loft(
         &mut self,

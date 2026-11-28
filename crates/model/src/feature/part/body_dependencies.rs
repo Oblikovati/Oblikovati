@@ -120,7 +120,19 @@ fn track_replacement(
         }
         PartFeatureDefinition::Shell(shell) => shell.body_source(),
         PartFeatureDefinition::MoveBody(motion) => motion.body_source(),
-        PartFeatureDefinition::Mirror(mirror) => mirror.recipe().sources[0],
+        PartFeatureDefinition::Mirror(mirror) => match mirror.mode() {
+            crate::feature::mirror::MirrorMode::Features => mirror.recipe().sources[0],
+            crate::feature::mirror::MirrorMode::Solid => {
+                if mirror.replaces_target_body()
+                    && let Some(source) = mirror.solid_body_source()
+                {
+                    source
+                } else {
+                    owners.insert(id, id);
+                    return;
+                }
+            }
+        },
         PartFeatureDefinition::CircularPattern(pattern) => pattern.recipe().sources[0],
         PartFeatureDefinition::RectangularPattern(pattern) => pattern.recipe().sources[0],
         PartFeatureDefinition::DeleteBody(delete) => delete.source(),
