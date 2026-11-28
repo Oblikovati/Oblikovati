@@ -68,6 +68,8 @@ mod solid_hole;
 mod solid_imate;
 #[path = "../import/steps.rs"]
 mod solid_import;
+#[path = "../insert_ifeature/steps.rs"]
+mod solid_insert_ifeature;
 #[path = "../mark/steps.rs"]
 mod solid_mark;
 #[path = "../mirror/steps.rs"]

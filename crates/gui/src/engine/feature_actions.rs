@@ -167,6 +167,7 @@ enum Draft {
     IMate,
     ExportObjects,
     ExtractIFeature,
+    InsertIFeature,
     ExtendSurface,
     BoundaryPatch,
     RuledSurface,
@@ -277,6 +278,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::ExportObjects(crate::GuiExportObjectsAction::Open) => Draft::ExportObjects,
         GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open) => {
             Draft::ExtractIFeature
+        }
+        GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open) => {
+            Draft::InsertIFeature
         }
         GuiShellAction::ExtendSurface(
             crate::GuiExtendSurfaceAction::Open | crate::GuiExtendSurfaceAction::OpenEdit(_),

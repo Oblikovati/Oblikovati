@@ -32,6 +32,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::IMate(action) => action.enabled(state),
         GuiShellAction::ExportObjects(action) => action.enabled(state),
         GuiShellAction::ExtractIFeature(action) => action.enabled(state),
+        GuiShellAction::InsertIFeature(action) => action.enabled(state),
         GuiShellAction::RuledSurface(action) => action.enabled(state),
         GuiShellAction::WorkAxis(action) => action.enabled(state),
         GuiShellAction::Ucs(action) => action.enabled(state),

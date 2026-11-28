@@ -29,13 +29,25 @@ pub(super) fn manage_insert_commands(
         size,
         actions,
     );
-    for (slot, (label, glyph)) in [
-        (2, ("Insert iFeature", Some(IconGlyph::InsertIFeature))),
-        (3, ("Insert Object", Some(IconGlyph::InsertModel))),
-    ] {
-        let size = muted_command_position(ui, origin, icons, slot);
-        muted_command(ui, label, NOT_PORTED, icons, glyph, false, size);
-    }
+    let size = muted_command_position(ui, origin, icons, 2);
+    icons.command_button(
+        ui,
+        "Insert iFeature",
+        crate::GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open),
+        state,
+        size,
+        actions,
+    );
+    let size = muted_command_position(ui, origin, icons, 3);
+    muted_command(
+        ui,
+        "Insert Object",
+        NOT_PORTED,
+        icons,
+        Some(IconGlyph::InsertModel),
+        false,
+        size,
+    );
     let size = muted_command_position(ui, origin, icons, 4);
     icons.command_button(
         ui,

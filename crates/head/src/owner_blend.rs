@@ -47,6 +47,8 @@ pub(super) mod owner_hole;
 pub(super) mod owner_imate;
 #[path = "owner_import.rs"]
 pub(super) mod owner_import;
+#[path = "owner_insert_ifeature.rs"]
+pub(super) mod owner_insert_ifeature;
 #[path = "owner_ipart.rs"]
 pub(super) mod owner_ipart;
 #[path = "owner_mark.rs"]
@@ -129,6 +131,7 @@ pub(super) struct CreateFeatureState {
     pub(super) imate: owner_imate::IMateOwnerState,
     pub(super) export_objects: owner_export_objects::ExportObjectsOwnerState,
     pub(super) extract_ifeature: owner_extract_ifeature::ExtractIFeatureOwnerState,
+    pub(super) insert_ifeature: owner_insert_ifeature::InsertIFeatureOwnerState,
     pub(super) ruled_surface: owner_ruled_surface::RuledSurfaceOwnerState,
     pub(super) ucs: owner_ucs::UcsOwnerState,
     pub(super) extend_surface: owner_extend_surface::ExtendSurfaceOwnerState,

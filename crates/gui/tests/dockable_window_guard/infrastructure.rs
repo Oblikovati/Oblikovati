@@ -232,6 +232,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "extract_ifeature_dialog/modals.rs",
         "modal:PUNCH_WARNING_TITLE",
     ),
+    ("insert_ifeature_dialog/modals.rs", "modal:OPEN_TITLE"),
+    ("insert_ifeature_dialog/modals.rs", "modal:ERROR_TITLE"),
     // Viewport-anchored direct-edit manipulator HUD and transient work-plane angle prompt.
     ("direct_edit_dialog/manipulator.rs", "MANIPULATOR_WINDOW"),
     ("ipart_dialog/options.rs", "modal:OPTIONS_TITLE"),

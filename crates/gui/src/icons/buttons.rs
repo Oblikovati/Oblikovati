@@ -299,6 +299,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open) => {
             IconGlyph::ExtractIFeature
         }
+        GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open) => {
+            IconGlyph::InsertIFeature
+        }
         _ => return None,
     })
 }

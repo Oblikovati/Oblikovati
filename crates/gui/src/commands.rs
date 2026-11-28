@@ -252,18 +252,13 @@ pub enum GuiShellAction {
         mutation: GuiParameterMutation,
         request: oblikovati_api::wire::ParameterSetArgs,
     },
-    /// Set a typed document property through the document owner.
     SetDocumentProperty(oblikovati_api::wire::SetPropertyArgs),
-    /// Open the metadata editor of the active document.
     OpenIProperties,
-    /// Open the active part model-state property table.
     OpenModelStateTable,
-    /// Check a model-state table draft without changing the document.
     VerifyModelStateTable {
         document: u64,
         request: oblikovati_api::wire::SetModelStateTableArgs,
     },
-    /// Apply one model-state table draft through the document owner.
     SetModelStateTable {
         document: u64,
         request_id: u64,
@@ -272,48 +267,35 @@ pub enum GuiShellAction {
     NewPart,
     CreateDocument(crate::GuiDocumentTemplate),
     CreateProjectTemplate(crate::GuiProjectTemplate),
-    /// Load or create a project from the Projects dialog.
     ProjectFile(GuiProjectAction),
     DrawingLayout(GuiDrawingLayoutAction),
-    /// Picture the active window for the Save As preview; the file is not changed.
     CaptureWindowPreview,
-    /// Render the active part from an isometric view for Save As.
     CaptureIsometricPreview {
         document: u64,
     },
-    /// Close the application through the window's own close policy.
     Exit,
-    /// Show the Home workspace in front of the active document.
     ShowHome,
     Recent(crate::GuiRecentAction),
     ActivateWindow(u64),
     NewDocumentWindow,
     CloseDocumentWindow(u64),
-    /// Show the origin planes; the sketch starts when one is chosen.
     ChooseSketchPlane,
-    /// Choose a sketch plane for a waiting extrusion.
     ChooseSketchPlaneForExtrude,
-    /// Measure the exact selected named face.
     MeasureSelectedFace {
         document: u64,
         key: String,
     },
-    /// Open analytic properties for the exact selected named face.
     OpenFaceProperties {
         document: u64,
         key: String,
     },
-    /// Close the face properties window.
     CloseFaceProperties,
-    /// Start an associative sketch on the one currently selected named face.
     StartSketchOnSelectedFace {
         document: u64,
         key: String,
     },
     StartSketchOn(crate::GuiOriginPlaneKind),
-    /// Start on a selected authored work plane.
     StartSketchOnWorkPlane(oblikovati_model::feature::FeatureId),
-    /// Open the offset-plane editor for the active part.
     OpenOffsetPlane,
     WorkAxis(crate::GuiWorkAxisAction),
     WorkPlane(crate::GuiWorkPlaneAction),
@@ -382,6 +364,7 @@ pub enum GuiShellAction {
     IMate(crate::GuiIMateAction),
     ExportObjects(crate::GuiExportObjectsAction),
     ExtractIFeature(crate::GuiExtractIFeatureAction),
+    InsertIFeature(crate::GuiInsertIFeatureAction),
     RuledSurface(crate::GuiRuledSurfaceAction),
     Ucs(crate::GuiUcsAction),
     WorkPoint(crate::GuiWorkPointAction),

@@ -56,6 +56,7 @@ mod freeform;
 mod hole;
 mod imate;
 mod import;
+mod insert_ifeature;
 mod loft;
 mod mark;
 mod mirror;
