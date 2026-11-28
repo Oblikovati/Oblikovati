@@ -55,6 +55,7 @@ mod replay_observer;
 mod ruled_surface_evaluation;
 mod shell_evaluation;
 mod sketch_body_evaluation;
+mod sketch_driven_pattern_evaluation;
 mod sketch_recompute;
 mod surface_trim_evaluation;
 mod thicken_offset_evaluation;
@@ -93,6 +94,7 @@ pub enum PartFeatureDefinition {
     Mirror(Box<super::mirror::MirrorDefinition>),
     CircularPattern(Box<super::circular_pattern::CircularPatternDefinition>),
     RectangularPattern(Box<super::rectangular_pattern::RectangularPatternDefinition>),
+    SketchDrivenPattern(Box<super::sketch_driven_pattern::SketchDrivenPatternDefinition>),
     SketchPrism(Box<super::sketch_prism::SketchPrismDefinition>),
     SketchCoil(Box<super::sketch_coil::SketchCoilDefinition>),
     SketchEmboss(Box<super::sketch_emboss::SketchEmbossDefinition>),
@@ -164,6 +166,7 @@ impl PartFeatureDefinition {
             Self::Mirror(_) => "mirror",
             Self::CircularPattern(_) => "circular-pattern",
             Self::RectangularPattern(_) => "rectangular-pattern",
+            Self::SketchDrivenPattern(_) => "sketch-driven-pattern",
             Self::Axis(_) | Self::AxisThroughPoints(_) => "work-axis",
             Self::Point(_) | Self::PointAtReference(_) | Self::WorkPoint(_) => "work-point",
             Self::Ucs(_) => "ucs",
@@ -212,6 +215,7 @@ impl PartFeatureDefinition {
                 | Self::Mirror(_)
                 | Self::CircularPattern(_)
                 | Self::RectangularPattern(_)
+                | Self::SketchDrivenPattern(_)
         )
     }
 }

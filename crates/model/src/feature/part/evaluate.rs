@@ -454,6 +454,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::CircularPattern(def) => {
                 self.evaluate_circular_pattern(snapshot, backend, id, def)
             }
+            PartFeatureDefinition::SketchDrivenPattern(def) => {
+                self.evaluate_sketch_driven_pattern(snapshot, backend, id, def)
+            }
             definition @ PartFeatureDefinition::RectangularPattern(_) => {
                 self.evaluate_extrusion_pattern(snapshot, backend, id, definition)
             }

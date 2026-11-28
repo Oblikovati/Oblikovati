@@ -68,3 +68,7 @@ pub use super::mirror::{
     MirrorInputs, PreparedMirror, build_mirror_definition, prepare_mirror_definition,
     replace_mirror,
 };
+pub use super::sketch_driven_pattern::{
+    PreparedSketchDrivenPattern, SketchDrivenPatternInputs, build_sketch_driven_pattern_definition,
+    prepare_sketch_driven_pattern_definition, replace_sketch_driven_pattern,
+};

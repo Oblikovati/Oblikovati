@@ -37,6 +37,7 @@ pub mod ruled_surface;
 pub mod shell;
 pub mod sketch_coil;
 pub mod sketch_decal;
+pub mod sketch_driven_pattern;
 pub mod sketch_emboss;
 pub mod sketch_loft;
 pub mod sketch_prism;

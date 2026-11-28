@@ -451,6 +451,8 @@ pub trait PartFeatureEvaluator {
         evaluate_rib(crate::feature::sketch_rib::ResolvedSketchRib<'_>) => "rib: expected an available rib evaluator";
         /// Apply a solved Decal (sketch image on a target face) to a target body.
         evaluate_decal(crate::feature::sketch_decal::ResolvedSketchDecal<'_>) => "decal: expected an available decal evaluator";
+        /// Apply a Sketch Driven Pattern of features at resolved sketch points.
+        evaluate_sketch_driven_pattern(crate::feature::sketch_driven_pattern::ResolvedSketchDrivenPattern<'_>) => "sketch driven pattern: expected an available evaluator";
     }
     /// Construct a named solid from a solved profile and path. Example: `backend.evaluate_sweep(feature, input)?`.
     fn evaluate_sweep(

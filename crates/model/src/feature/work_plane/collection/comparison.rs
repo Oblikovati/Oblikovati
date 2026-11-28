@@ -20,6 +20,7 @@ impl WorkPlaneDefinition {
             (Mirror(first), Mirror(second)) => first.same_recipe(second),
             (CircularPattern(first), CircularPattern(second)) => first.same_recipe(second),
             (RectangularPattern(first), RectangularPattern(second)) => first.same_recipe(second),
+            (SketchDrivenPattern(first), SketchDrivenPattern(second)) => first.same_recipe(second),
             (MoveBody(first), MoveBody(second)) => first.same_recipe(second),
             (SketchLoft(first), SketchLoft(second)) => first == second,
             (SketchRevolve(first), SketchRevolve(second)) => first.same_recipe(second),

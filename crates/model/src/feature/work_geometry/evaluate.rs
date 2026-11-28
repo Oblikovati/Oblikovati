@@ -166,6 +166,7 @@ impl WorkGeometryEvaluation {
                 | WorkPlaneDefinition::Mirror(_)
                 | WorkPlaneDefinition::CircularPattern(_)
                 | WorkPlaneDefinition::RectangularPattern(_)
+                | WorkPlaneDefinition::SketchDrivenPattern(_)
         ) {
             return Err(WorkPlaneError::Kind(super::WorkGeometryKindMismatch {
                 feature: id,
