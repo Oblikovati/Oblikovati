@@ -48,6 +48,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_quadball: crate::freeform_quadball_dialog::FreeformQuadballDialog,
     pub(super) freeform_plane: crate::freeform_plane_dialog::FreeformPlaneDialog,
     pub(super) freeform_face: crate::freeform_face_dialog::FreeformFaceDialog,
+    pub(super) freeform_edit_form: crate::freeform_edit_form_dialog::FreeformEditFormDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -96,6 +97,7 @@ impl CreateFeatureDialogs {
         self.freeform_quadball.register_dockable(registry)?;
         self.freeform_plane.register_dockable(registry)?;
         self.freeform_face.register_dockable(registry)?;
+        self.freeform_edit_form.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -348,6 +350,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open) => {
                 self.freeform_face.open(state)
             }
+            GuiShellAction::Freeform(crate::GuiFreeformAction::OpenEditForm) => {
+                self.freeform_edit_form.open(state, actions)
+            }
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }
@@ -416,6 +421,7 @@ impl CreateFeatureDialogs {
         self.freeform_quadball.close(actions);
         self.freeform_plane.close(actions);
         self.freeform_face.close(actions);
+        self.freeform_edit_form.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -480,17 +486,13 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, (area, icons), selected);
         self.repair_bodies.panel(ui, commands, area, selected);
         self.ipart.panel(ui, commands, area, selected);
-        self.freeform_sphere
-            .panel(ui, commands, (area, icons), selected);
-        self.freeform_cylinder
-            .panel(ui, commands, (area, icons), selected);
-        self.freeform_torus
-            .panel(ui, commands, (area, icons), selected);
-        self.freeform_quadball
-            .panel(ui, commands, (area, icons), selected);
-        self.freeform_plane
-            .panel(ui, commands, (area, icons), selected);
-        self.freeform_face
-            .panel(ui, commands, (area, icons), selected);
+        let ctx = (area, icons);
+        self.freeform_sphere.panel(ui, commands, ctx, selected);
+        self.freeform_cylinder.panel(ui, commands, ctx, selected);
+        self.freeform_torus.panel(ui, commands, ctx, selected);
+        self.freeform_quadball.panel(ui, commands, ctx, selected);
+        self.freeform_plane.panel(ui, commands, ctx, selected);
+        self.freeform_face.panel(ui, commands, ctx, selected);
+        self.freeform_edit_form.panel(ui, commands, ctx, selected);
     }
 }

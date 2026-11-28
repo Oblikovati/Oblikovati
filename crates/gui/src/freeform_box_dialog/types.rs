@@ -69,12 +69,15 @@ pub enum GuiFreeformBoxAction {
     Clear,
 }
 
-/// Typed GUI actions for the Freeform editing environment (`Form1` edit / display toggles / Finish Freeform).
+/// Typed GUI actions for the Freeform editing environment (`Form1` edit / Tools / Edit Form / Finish).
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiFreeformAction {
     OpenEdit(FeatureId),
     ToggleSmooth,
     ToggleTranslucent,
+    ToggleSelectThrough,
+    OpenEditForm,
+    CloseEditForm,
     AddDistance,
     Finish,
 }
@@ -134,9 +137,12 @@ impl GuiFreeformAction {
                         .as_ref()
                         .is_some_and(|browser| browser.freeform_features.contains(id))
             }
-            Self::ToggleSmooth | Self::ToggleTranslucent | Self::Finish => {
-                doc_ready && state.authoring == GuiAuthoringContext::Freeform
-            }
+            Self::ToggleSmooth
+            | Self::ToggleTranslucent
+            | Self::ToggleSelectThrough
+            | Self::OpenEditForm
+            | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
+            Self::CloseEditForm => true,
             Self::AddDistance => {
                 doc_ready
                     && state.authoring == GuiAuthoringContext::Freeform

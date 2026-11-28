@@ -54,6 +54,8 @@ mod solid_freeform_face;
 mod solid_freeform_plane;
 #[path = "../freeform-quadball/steps.rs"]
 mod solid_freeform_quadball;
+#[path = "../freeform-select-through/steps.rs"]
+mod solid_freeform_select_through;
 #[path = "../freeform-sphere/steps.rs"]
 mod solid_freeform_sphere;
 #[path = "../freeform-toggle-smooth/steps.rs"]

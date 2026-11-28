@@ -9,6 +9,7 @@ mod appearance_tools;
 pub(super) use appearance_tools::highlight_new;
 mod appearance_view;
 mod factory_scope;
+mod freeform;
 mod muted;
 pub(crate) use muted::{
     FLOATING_NOTES_HEIGHT, FLOATING_NOTES_WIDTH, compact_modify_commands, compact_modify_width,
@@ -232,41 +233,11 @@ pub(crate) fn draw_panel_content(
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
             muted::part_freeform_controls(ui, origin, state, owners.icons, actions);
         }
+        RibbonPanel::FreeformEdit => {
+            freeform::freeform_edit_controls(ui, origin, state, owners.icons, actions);
+        }
         RibbonPanel::FreeformTools => {
-            let (pos0, size0) = owners.icons.appearance.cell(0);
-            owners.icons.cursor(ui, origin, pos0);
-            owners.icons.command_button(
-                ui,
-                "Toggle Smooth",
-                GuiShellAction::Freeform(crate::GuiFreeformAction::ToggleSmooth),
-                state,
-                size0,
-                actions,
-            );
-            let (pos1, size1) = owners.icons.appearance.cell(1);
-            owners.icons.cursor(ui, origin, pos1);
-            owners.icons.command_button(
-                ui,
-                "Add Distance",
-                GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance),
-                state,
-                size1,
-                actions,
-            );
-            let (pos2, size2) = owners.icons.appearance.cell(2);
-            owners.icons.cursor(ui, origin, pos2);
-            let lit = ui.style_color(imgui::StyleColor::ButtonActive);
-            let _highlight = state
-                .freeform_translucent
-                .then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
-            owners.icons.command_button(
-                ui,
-                "Toggle Translucent",
-                GuiShellAction::Freeform(crate::GuiFreeformAction::ToggleTranslucent),
-                state,
-                size2,
-                actions,
-            );
+            freeform::freeform_tools_controls(ui, origin, state, owners.icons, actions);
         }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);

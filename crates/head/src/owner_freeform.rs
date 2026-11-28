@@ -52,11 +52,20 @@ pub(in crate::owner) struct FreeformBoxPreview {
     result: Result<(), String>,
 }
 
+pub(in crate::owner) struct FreeformSelectThrough(pub(in crate::owner) bool);
+
+impl Default for FreeformSelectThrough {
+    fn default() -> Self {
+        Self(true)
+    }
+}
+
 #[derive(Default)]
 pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) active_form: Option<(u64, FeatureId)>,
     pub(in crate::owner) faceted_display: bool,
     pub(in crate::owner) translucent: bool,
+    pub(in crate::owner) select_through: FreeformSelectThrough,
     pub(in crate::owner) box_active: bool,
     pub(in crate::owner) pick_target: GuiFreeformBoxPickTarget,
     pub(in crate::owner) picked_plane: Option<WorkPlaneReference>,
@@ -213,6 +222,7 @@ impl<
                 self.create_features.freeform.active_form = Some((document, feature_id));
                 self.create_features.freeform.faceted_display = false;
                 self.create_features.freeform.translucent = false;
+                self.create_features.freeform.select_through.0 = true;
                 self.create_features.freeform.clear_all_drafts();
                 self.refresh_active_freeform_overlay()?;
                 Ok(false)
@@ -227,6 +237,14 @@ impl<
                 Ok(false)
             }
             GuiFreeformAction::ToggleTranslucent => self.toggle_freeform_translucent(),
+            GuiFreeformAction::ToggleSelectThrough => {
+                if self.create_features.freeform.active_form.is_some() {
+                    self.create_features.freeform.select_through.0 =
+                        !self.create_features.freeform.select_through.0;
+                }
+                Ok(false)
+            }
+            GuiFreeformAction::OpenEditForm | GuiFreeformAction::CloseEditForm => Ok(false),
             GuiFreeformAction::AddDistance => Ok(false),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
         }
@@ -395,6 +413,7 @@ impl<
         };
         self.create_features.freeform.faceted_display = false;
         self.create_features.freeform.translucent = false;
+        self.create_features.freeform.select_through.0 = true;
         self.create_features.freeform.clear_all_drafts();
         let needs_finish = {
             let session = self

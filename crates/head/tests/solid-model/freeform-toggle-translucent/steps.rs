@@ -128,6 +128,10 @@ fn then_no_dialog_opens(_world: &mut ApplicationWorld) {
         "expected no Toggle Translucent dialog to open"
     );
     assert!(
+        super::super::diagnostics::window_geometry("Edit Form").is_none(),
+        "expected no Edit Form dialog to open"
+    );
+    assert!(
         super::super::diagnostics::window_geometry("Properties").is_none(),
         "expected no Properties dialog to open"
     );

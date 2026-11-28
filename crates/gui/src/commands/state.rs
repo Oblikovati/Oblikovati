@@ -323,6 +323,8 @@ pub struct GuiCommandState {
     pub freeform_faceted_display: bool,
     /// Whether the active Freeform editing display is currently translucent (#3918).
     pub freeform_translucent: bool,
+    /// Whether Select Through is active (highlighted) in the Freeform environment.
+    pub freeform_select_through: bool,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.
