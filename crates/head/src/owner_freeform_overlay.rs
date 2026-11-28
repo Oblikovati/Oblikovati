@@ -2,7 +2,7 @@
 //! Active Freeform overlay assembly and plane resolution helpers (#3918).
 use super::{
     cylinder_mesh::build_freeform_cylinder_preview_triangles,
-    mesh::build_freeform_box_preview_triangles,
+    mesh::build_freeform_box_preview_triangles, plane_mesh::build_freeform_plane_preview_triangles,
     quadball_mesh::build_freeform_quadball_preview_triangles,
     sphere_mesh::build_freeform_sphere_preview_triangles,
     torus_mesh::build_freeform_torus_preview_triangles,
@@ -70,6 +70,10 @@ impl<
                 FreeformPrimitive::Quadball(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
                     tris.extend(build_freeform_quadball_preview_triangles(&plane, spec));
+                }
+                FreeformPrimitive::Plane(spec) => {
+                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                    tris.extend(build_freeform_plane_preview_triangles(&plane, spec));
                 }
             }
         }

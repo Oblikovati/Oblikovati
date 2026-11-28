@@ -346,6 +346,12 @@ pub struct GuiCommandState {
     pub freeform_quadball_preview: Option<crate::GuiFreeformQuadballPreviewState>,
     /// Latest plane or center pick routed to the active Freeform Quadball dialog.
     pub freeform_quadball_pick: Option<crate::GuiFreeformQuadballPick>,
+    /// True while the Freeform Plane dialog is open for placement/center picking.
+    pub freeform_plane_active: bool,
+    /// Generation-scoped preview snapshot for the active Freeform Plane draft.
+    pub freeform_plane_preview: Option<crate::GuiFreeformPlanePreviewState>,
+    /// Latest plane or center pick routed to the active Freeform Plane dialog.
+    pub freeform_plane_pick: Option<crate::GuiFreeformPlanePick>,
 }
 impl GuiCommandState {
     /// Find an unambiguous sketch for starting a placement from the Part workspace.

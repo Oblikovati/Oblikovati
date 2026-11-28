@@ -44,11 +44,16 @@ fn then_default_dimensions(world: &mut ApplicationWorld) {
 
 #[then("each Faces count is 2")]
 fn then_each_faces_count_is_2(world: &mut ApplicationWorld) {
-    let text = super::super::world::squeezed(&world.window_text(BOX_WINDOW));
+    let (window, expected) = if super::super::diagnostics::window_geometry("Plane").is_some() {
+        ("Plane", 2)
+    } else {
+        (BOX_WINDOW, 3)
+    };
+    let text = super::super::world::squeezed(&world.window_text(window));
     let count_2 = text.matches("2-+").count();
     assert!(
-        count_2 >= 3,
-        "expected three Faces counts set to 2 in Box dialog, saw {text}"
+        count_2 >= expected,
+        "expected {expected} Faces counts set to 2 in {window} dialog, saw {text}"
     );
 }
 
@@ -90,27 +95,34 @@ fn when_increases_first_faces_to_3(world: &mut ApplicationWorld) {
     let before = count_color_triangles(world, SUBDIV_LINE);
     assert!(before > 0, "expected initial subdivision line triangles");
     replace_field_below_label(world, "Length Faces", "3");
-    let preview = world
-        .state()
+    let state = world.state();
+    let faces = state
         .freeform_box_preview
+        .map(|p| p.request.length_faces)
+        .or_else(|| state.freeform_plane_preview.map(|p| p.request.length_faces))
         .expect("expected preview after changing Length Faces");
-    assert_eq!(preview.request.length_faces, 3);
+    assert_eq!(faces, 3);
 }
 
 #[then("the preview subdivision lines change")]
 fn then_preview_subdivision_lines_change(world: &mut ApplicationWorld) {
-    let preview = world
-        .state()
-        .freeform_box_preview
-        .expect("expected preview state");
-    assert_eq!(preview.request.length_faces, 3);
-    // 2x2x2 cage -> 24 quads -> 96 sub-quads -> 192 edges (384 tris).
-    // 3x2x2 cage -> 32 quads -> 128 sub-quads -> 256 edges (512 tris).
+    let state = world.state();
     let subdiv_tris = count_color_triangles(world, SUBDIV_LINE);
-    assert!(
-        subdiv_tris >= 480,
-        "expected subdivision line triangles to increase for 3x2x2 faces, saw {subdiv_tris}"
-    );
+    if let Some(preview) = state.freeform_box_preview {
+        assert_eq!(preview.request.length_faces, 3);
+        assert!(
+            subdiv_tris >= 480,
+            "expected subdivision line triangles to increase for 3x2x2 faces, saw {subdiv_tris}"
+        );
+    } else if let Some(preview) = state.freeform_plane_preview {
+        assert_eq!(preview.request.length_faces, 3);
+        assert!(
+            subdiv_tris >= 14,
+            "expected planar subdivision line triangles to increase for 3x2 faces, saw {subdiv_tris}"
+        );
+    } else {
+        panic!("expected preview state");
+    }
 }
 
 #[when("the user enables Length Symmetry")]
@@ -120,14 +132,17 @@ fn when_enables_length_symmetry(world: &mut ApplicationWorld) {
 
 #[then("a symmetry plane is displayed in the preview")]
 fn then_symmetry_plane_displayed(world: &mut ApplicationWorld) {
-    let preview = world
-        .state()
+    let state = world.state();
+    let sym = state
         .freeform_box_preview
+        .map(|p| p.request.symmetry_length)
+        .or_else(|| {
+            state
+                .freeform_plane_preview
+                .map(|p| p.request.symmetry_length)
+        })
         .expect("expected preview state");
-    assert!(
-        preview.request.symmetry_length,
-        "expected symmetry_length true"
-    );
+    assert!(sym, "expected symmetry_length true");
     let sym_tris = count_color_triangles(world, SYMMETRY_PLANE);
     assert!(
         sym_tris >= 2,
@@ -216,19 +231,20 @@ fn when_changes_length_to_150mm(world: &mut ApplicationWorld) {
 
 #[then("the preview becomes longer")]
 fn then_preview_becomes_longer(world: &mut ApplicationWorld) {
-    let preview = world
-        .state()
+    let state = world.state();
+    let length_cm = state
         .freeform_box_preview
+        .map(|p| p.request.length_cm)
+        .or_else(|| state.freeform_plane_preview.map(|p| p.request.length_cm))
         .expect("expected preview after Length=150mm");
     assert!(
-        (preview.request.length_cm - 15.0).abs() < 1e-3,
-        "expected 15.0 cm length, got {}",
-        preview.request.length_cm
+        (length_cm - 15.0).abs() < 1e-3,
+        "expected 15.0 cm length, got {length_cm}"
     );
     let span = purple_x_span(world);
     assert!(
         span > 11.0,
-        "expected longer purple preview X span > 11 cm for 150 mm box, saw {span}"
+        "expected longer purple preview X span > 11 cm for 150 mm, saw {span}"
     );
 }
 
@@ -266,7 +282,8 @@ fn then_additional_preview_disappears(world: &mut ApplicationWorld) {
             && super::super::diagnostics::window_geometry("Sphere").is_none()
             && super::super::diagnostics::window_geometry("Cylinder").is_none()
             && super::super::diagnostics::window_geometry("Torus").is_none()
-            && super::super::diagnostics::window_geometry("Quadball").is_none(),
+            && super::super::diagnostics::window_geometry("Quadball").is_none()
+            && super::super::diagnostics::window_geometry("Plane").is_none(),
         "expected Freeform primitive dialog closed after Cancel"
     );
     let state = world.state();
@@ -275,7 +292,8 @@ fn then_additional_preview_disappears(world: &mut ApplicationWorld) {
             && state.freeform_sphere_preview.is_none()
             && state.freeform_cylinder_preview.is_none()
             && state.freeform_torus_preview.is_none()
-            && state.freeform_quadball_preview.is_none(),
+            && state.freeform_quadball_preview.is_none()
+            && state.freeform_plane_preview.is_none(),
         "expected freeform preview cleared after Cancel"
     );
     let purple = count_color_triangles(world, PURPLE);

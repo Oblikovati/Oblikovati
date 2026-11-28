@@ -261,7 +261,7 @@ pub(crate) fn parse_length_cm(raw: &str) -> Option<f64> {
     (cm.is_finite() && cm > 1.0e-5).then_some(cm)
 }
 
-pub(super) fn parse_faces_count(raw: &str) -> Option<u32> {
+pub(crate) fn parse_faces_count(raw: &str) -> Option<u32> {
     let val: u32 = raw.trim().parse().ok()?;
     (1..=MAX_BOX_FACES).contains(&val).then_some(val)
 }

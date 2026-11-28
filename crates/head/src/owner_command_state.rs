@@ -353,6 +353,9 @@ impl<
             freeform_quadball_preview: self
                 .gui_freeform_quadball_preview(document, session.generation()),
             freeform_quadball_pick: self.gui_freeform_quadball_pick(document, session.generation()),
+            freeform_plane_active: self.create_features.freeform.plane.active,
+            freeform_plane_preview: self.gui_freeform_plane_preview(document, session.generation()),
+            freeform_plane_pick: self.gui_freeform_plane_pick(document, session.generation()),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

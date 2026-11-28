@@ -89,10 +89,27 @@ pub(super) fn assert_box_preview_ready(world: &mut ApplicationWorld) {
     );
 }
 
+pub(super) fn active_box_or_plane_window() -> &'static str {
+    if super::super::super::diagnostics::window_geometry("Plane").is_some() {
+        "Plane"
+    } else {
+        BOX_WINDOW
+    }
+}
+
 pub(super) fn replace_field_below_label(world: &mut ApplicationWorld, label: &str, value: &str) {
+    replace_field_in_window(world, active_box_or_plane_window(), label, value);
+}
+
+pub(super) fn replace_field_in_window(
+    world: &mut ApplicationWorld,
+    window: &str,
+    label: &str,
+    value: &str,
+) {
     let squeezed = super::super::super::world::squeezed(label);
-    let lbl = world.run_in_window(BOX_WINDOW, &squeezed).clone();
-    let (origin, size) = super::super::super::diagnostics::window_geometry(BOX_WINDOW).unwrap();
+    let lbl = world.run_in_window(window, &squeezed).clone();
+    let (origin, size) = super::super::super::diagnostics::window_geometry(window).unwrap();
     let field = super::super::super::diagnostics::pointer_pixels([
         origin[0] + size[0] * 0.56,
         lbl.center()[1],
@@ -111,8 +128,12 @@ pub(super) fn replace_field_below_label(world: &mut ApplicationWorld, label: &st
 }
 
 pub(super) fn click_box_control(world: &mut ApplicationWorld, label: &str) {
+    click_control_in_window(world, active_box_or_plane_window(), label);
+}
+
+pub(super) fn click_control_in_window(world: &mut ApplicationWorld, window: &str, label: &str) {
     let squeezed = super::super::super::world::squeezed(label);
-    let center = world.run_in_window(BOX_WINDOW, &squeezed).center();
+    let center = world.run_in_window(window, &squeezed).center();
     world.click(super::super::super::diagnostics::pointer_pixels(center));
     world.pump(Vec::new());
     world.pump(Vec::new());

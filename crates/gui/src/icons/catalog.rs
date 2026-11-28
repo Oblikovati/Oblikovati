@@ -162,6 +162,7 @@ glyph_catalog! {
     FreeformCylinder => "freeform-cylinder",
     FreeformTorus => "freeform-torus",
     FreeformQuadball => "freeform-quadball",
+    FreeformPlane => "freeform-plane",
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",

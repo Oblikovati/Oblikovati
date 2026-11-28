@@ -186,6 +186,7 @@ enum Draft {
     FreeformCylinder,
     FreeformTorus,
     FreeformQuadball,
+    FreeformPlane,
     MoveBody,
 }
 
@@ -331,6 +332,7 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::FreeformQuadball(crate::GuiFreeformQuadballAction::Open) => {
             Draft::FreeformQuadball
         }
+        GuiShellAction::FreeformPlane(crate::GuiFreeformPlaneAction::Open) => Draft::FreeformPlane,
         _ => return None,
     })
 }
