@@ -29,6 +29,8 @@ fn validation_error_and_ok_disabled(world: &mut ApplicationWorld) {
         .is_some()
     {
         "Rectangular Pattern##part"
+    } else if super::super::super::diagnostics::window_geometry("Circular Pattern").is_some() {
+        "Circular Pattern"
     } else {
         THICKEN_WINDOW
     };

@@ -239,7 +239,7 @@ impl CircularPatternDefinition {
             let radians = overrides
                 .get(&member_index)
                 .copied()
-                .unwrap_or_else(|| increment * offset as f64);
+                .unwrap_or(increment * offset as f64);
             if !radians.is_finite() {
                 return Err(format!(
                     "circular pattern element {index}: expected a finite rotation"
@@ -311,7 +311,7 @@ fn validate_optional_point(
     label: &str,
 ) -> Result<(), String> {
     match point {
-        Some(CircularPatternPointRef::WorkPoint(id)) if id == FeatureId(0) => Err(format!(
+        Some(CircularPatternPointRef::WorkPoint(FeatureId(0))) => Err(format!(
             "circular pattern {label} FeatureId(0): expected a nonzero work point"
         )),
         Some(CircularPatternPointRef::Custom(coords))

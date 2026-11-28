@@ -383,8 +383,8 @@ impl CircularPatternDialog {
         }
         self.consume_picks(state);
         self.enter_submitted = false;
-        let height = ((area.bottom - area.top) - 16.0).clamp(400.0, 620.0);
-        widget_abi::fit_viewport_properties(ui, PANEL_WINDOW_TITLE, area, [296.0, height]);
+        let height = ((area.bottom - area.top) - 16.0).clamp(420.0, 660.0);
+        widget_abi::fit_viewport_properties(ui, PANEL_WINDOW_TITLE, area, [324.0, height]);
         let _border = crate::theme::property_window_border(ui);
         let mut open = true;
         Self::dockable_window(ui, PANEL_WINDOW_TITLE, &mut open).build(|| {

@@ -189,8 +189,8 @@ impl CircularPatternDialog {
     }
 
     fn draw_irregular_angles(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
-        crate::theme::property_label(ui, "Irregular Angles");
-        let avail = ui.content_region_avail()[0].max(160.0);
+        ui.text("Irregular Angles");
+        let avail = ui.content_region_avail()[0].max(180.0);
         if widget_abi::button(ui, "+ Add Irregular Angle##cp-add-irregular", [avail, 22.0]) {
             let row_idx = self.irregular_rows.len();
             self.irregular_rows.push(IrregularRowDraft {
@@ -205,6 +205,7 @@ impl CircularPatternDialog {
         let mut remove_idx = None;
         for idx in 0..self.irregular_rows.len() {
             ui.spacing();
+            let row_w = ui.content_region_avail()[0].max(180.0);
             let has_member = self.irregular_rows[idx].member_index.is_some();
             let member_label = if has_member {
                 format!("1 Member##cp-irreg-member-{idx}")
@@ -212,13 +213,13 @@ impl CircularPatternDialog {
                 format!("Select Members##cp-irreg-member-{idx}")
             };
             let active = self.pick_target == GuiCircularPatternPickTarget::IrregularMember(idx);
-            let pill_w = (avail * 0.48).max(96.0);
+            let pill_w = (row_w * 0.48).max(96.0);
             if selector_pill(ui, &member_label, has_member, active, [pill_w, 22.0]) {
                 self.set_pick_target(GuiCircularPatternPickTarget::IrregularMember(idx), actions);
             }
             ui.same_line_with_spacing(0.0, 4.0);
             let remove_w = 24.0;
-            let field_w = (avail - pill_w - remove_w - 8.0).max(56.0);
+            let field_w = (row_w - pill_w - remove_w - 8.0).max(60.0);
             ui.set_next_item_width(field_w);
             ui.input_text(
                 format!("##cp-irreg-angle-{idx}"),
@@ -248,7 +249,6 @@ impl CircularPatternDialog {
         if !self.extents_expanded {
             return;
         }
-        let avail = ui.content_region_avail()[0].max(160.0);
         ui.spacing();
         crate::theme::property_label(ui, "Boundary");
         let has_boundary = self.boundary_face.is_some();
@@ -257,8 +257,9 @@ impl CircularPatternDialog {
         } else {
             "Select Boundary##cp-boundary-pill"
         };
-        let clear_w = if has_boundary { 46.0 } else { 0.0 };
-        let pill_w = (avail - clear_w - if has_boundary { 4.0 } else { 0.0 }).max(80.0);
+        let b_avail = ui.content_region_avail()[0].max(110.0);
+        let clear_w = if has_boundary { 44.0 } else { 0.0 };
+        let pill_w = (b_avail - clear_w - if has_boundary { 4.0 } else { 0.0 }).max(80.0);
         if selector_pill(
             ui,
             b_label,
@@ -281,13 +282,14 @@ impl CircularPatternDialog {
         ui.spacing();
         let _ext_disabled = ui.begin_disabled(!has_boundary);
         crate::theme::property_label(ui, "Offset");
-        ui.set_next_item_width(avail);
+        ui.set_next_item_width(ui.content_region_avail()[0].max(90.0));
         ui.input_text("##cp-extents-offset", &mut self.offset_text)
             .build();
 
         ui.spacing();
-        crate::theme::property_label(ui, "Inclusion");
-        let btn_w = ((avail - 8.0) / 3.0).max(52.0);
+        ui.text("Inclusion");
+        let full_w = ui.content_region_avail()[0].max(180.0);
+        let btn_w = ((full_w - 8.0) / 3.0).max(56.0);
         for (idx, choice) in [
             GuiCircularPatternInclusion::Centroid,
             GuiCircularPatternInclusion::Entire,
@@ -322,12 +324,13 @@ impl CircularPatternDialog {
             } else {
                 "Select Point##cp-occ-base-pill"
             };
+            let base_w = ui.content_region_avail()[0].max(100.0);
             if selector_pill(
                 ui,
                 base_label,
                 has_base,
                 self.pick_target == GuiCircularPatternPickTarget::OccurrenceBase,
-                [avail, 22.0],
+                [base_w, 22.0],
             ) {
                 self.set_pick_target(GuiCircularPatternPickTarget::OccurrenceBase, actions);
             }

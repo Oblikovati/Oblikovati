@@ -4,6 +4,8 @@
 mod solid_boundary_patch;
 #[path = "../chamfer/steps.rs"]
 mod solid_chamfer;
+#[path = "../circular-pattern/steps.rs"]
+mod solid_circular_pattern;
 #[path = "../coil/steps.rs"]
 mod solid_coil;
 #[path = "../combine/steps.rs"]
