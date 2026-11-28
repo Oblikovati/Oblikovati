@@ -56,6 +56,8 @@ mod solid_freeform_plane;
 mod solid_freeform_quadball;
 #[path = "../freeform-sphere/steps.rs"]
 mod solid_freeform_sphere;
+#[path = "../freeform-subdivide/steps.rs"]
+mod solid_freeform_subdivide;
 #[path = "../freeform-toggle-smooth/steps.rs"]
 mod solid_freeform_toggle_smooth;
 #[path = "../freeform-toggle-translucent/steps.rs"]

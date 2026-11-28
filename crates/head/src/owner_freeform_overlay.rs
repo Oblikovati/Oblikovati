@@ -5,6 +5,7 @@ use super::{
     mesh::build_freeform_box_display_triangles, plane_mesh::build_freeform_plane_preview_triangles,
     quadball_mesh::build_freeform_quadball_preview_triangles,
     sphere_mesh::build_freeform_sphere_preview_triangles,
+    subdivide_mesh::build_cage_display_triangles,
     torus_mesh::build_freeform_torus_preview_triangles,
 };
 use crate::owner::*;
@@ -54,7 +55,13 @@ impl<
         };
         let smooth = !self.create_features.freeform.faceted_display;
         let translucent = self.create_features.freeform.translucent;
-        if def.is_finished() && smooth && !translucent {
+        let custom_cage = self
+            .create_features
+            .freeform
+            .subdivide
+            .cages
+            .get(&(document, form_id));
+        if def.is_finished() && smooth && !translucent && custom_cage.is_none() {
             return Ok((Vec::new(), false));
         }
         let mut tris = Vec::new();
@@ -62,12 +69,23 @@ impl<
             match primitive {
                 FreeformPrimitive::Box(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_box_display_triangles(
-                        &plane,
-                        spec,
-                        smooth,
-                        translucent,
-                    ));
+                    if let Some(cage) = custom_cage {
+                        tris.extend(build_cage_display_triangles(
+                            &plane,
+                            spec,
+                            cage,
+                            smooth,
+                            translucent,
+                            &[],
+                        ));
+                    } else {
+                        tris.extend(build_freeform_box_display_triangles(
+                            &plane,
+                            spec,
+                            smooth,
+                            translucent,
+                        ));
+                    }
                 }
                 FreeformPrimitive::Sphere(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
@@ -91,7 +109,10 @@ impl<
                 }
             }
         }
-        Ok((tris, def.is_finished() && translucent))
+        Ok((
+            tris,
+            def.is_finished() && (translucent || custom_cage.is_some()),
+        ))
     }
 
     pub(super) fn resolve_freeform_plane_ref(

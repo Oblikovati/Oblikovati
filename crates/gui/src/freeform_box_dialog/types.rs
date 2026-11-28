@@ -76,6 +76,7 @@ pub enum GuiFreeformAction {
     ToggleSmooth,
     ToggleTranslucent,
     AddDistance,
+    Subdivide(crate::GuiFreeformSubdivideAction),
     Finish,
 }
 
@@ -142,6 +143,7 @@ impl GuiFreeformAction {
                     && state.authoring == GuiAuthoringContext::Freeform
                     && state.freeform_smooth_display()
             }
+            Self::Subdivide(action) => action.enabled(state),
         }
     }
 }

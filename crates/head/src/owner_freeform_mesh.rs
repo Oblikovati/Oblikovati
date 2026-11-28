@@ -127,7 +127,7 @@ pub(super) fn local_to_world(
     ]
 }
 
-fn build_box_control_cage(spec: &FreeformBoxSpec) -> (Vec<[f64; 3]>, Vec<[usize; 4]>) {
+pub(super) fn build_box_control_cage(spec: &FreeformBoxSpec) -> (Vec<[f64; 3]>, Vec<[usize; 4]>) {
     let nx = spec.length_faces.clamp(1, 16) as usize;
     let ny = spec.width_faces.clamp(1, 16) as usize;
     let nz = spec.height_faces.clamp(1, 16) as usize;
@@ -325,7 +325,7 @@ pub(super) fn push_subdivision_grid_lines<F: Fn([f64; 3]) -> [f64; 3]>(
     }
 }
 
-fn push_symmetry_planes<F: Fn([f64; 3]) -> [f64; 3]>(
+pub(super) fn push_symmetry_planes<F: Fn([f64; 3]) -> [f64; 3]>(
     out: &mut Vec<ViewportTriangle>,
     spec: &FreeformBoxSpec,
     to_world: F,

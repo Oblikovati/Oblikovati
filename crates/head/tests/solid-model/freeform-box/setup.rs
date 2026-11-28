@@ -101,7 +101,7 @@ pub(super) fn replace_field_below_label(world: &mut ApplicationWorld, label: &st
     replace_field_in_window(world, active_box_or_plane_window(), label, value);
 }
 
-pub(super) fn replace_field_in_window(
+pub(in super::super) fn replace_field_in_window(
     world: &mut ApplicationWorld,
     window: &str,
     label: &str,
@@ -131,7 +131,11 @@ pub(in super::super) fn click_box_control(world: &mut ApplicationWorld, label: &
     click_control_in_window(world, active_box_or_plane_window(), label);
 }
 
-pub(super) fn click_control_in_window(world: &mut ApplicationWorld, window: &str, label: &str) {
+pub(in super::super) fn click_control_in_window(
+    world: &mut ApplicationWorld,
+    window: &str,
+    label: &str,
+) {
     let squeezed = super::super::super::world::squeezed(label);
     let center = world.run_in_window(window, &squeezed).center();
     world.click(super::super::super::diagnostics::pointer_pixels(center));

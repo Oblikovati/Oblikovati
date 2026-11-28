@@ -480,6 +480,11 @@ mod popup_press;
 mod window_frame;
 pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, drawing_preview_frame};
 
+mod freeform_subdivide_dialog;
+pub use freeform_subdivide_dialog::{
+    GuiFreeformSubdivideAction, GuiFreeformSubdivideMode, GuiFreeformSubdividePick,
+    GuiFreeformSubdividePreview, GuiFreeformSubdividePreviewState, GuiFreeformSubdivideRequest,
+};
 mod model_state_table;
 mod model_state_table_acceptance;
 mod model_state_table_cells;

@@ -232,41 +232,11 @@ pub(crate) fn draw_panel_content(
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
             muted::part_freeform_controls(ui, origin, state, owners.icons, actions);
         }
+        RibbonPanel::FreeformEdit => {
+            freeform_panels::freeform_edit(ui, origin, state, owners.icons, actions);
+        }
         RibbonPanel::FreeformTools => {
-            let (pos0, size0) = owners.icons.appearance.cell(0);
-            owners.icons.cursor(ui, origin, pos0);
-            owners.icons.command_button(
-                ui,
-                "Toggle Smooth",
-                GuiShellAction::Freeform(crate::GuiFreeformAction::ToggleSmooth),
-                state,
-                size0,
-                actions,
-            );
-            let (pos1, size1) = owners.icons.appearance.cell(1);
-            owners.icons.cursor(ui, origin, pos1);
-            owners.icons.command_button(
-                ui,
-                "Add Distance",
-                GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance),
-                state,
-                size1,
-                actions,
-            );
-            let (pos2, size2) = owners.icons.appearance.cell(2);
-            owners.icons.cursor(ui, origin, pos2);
-            let lit = ui.style_color(imgui::StyleColor::ButtonActive);
-            let _highlight = state
-                .freeform_translucent
-                .then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
-            owners.icons.command_button(
-                ui,
-                "Toggle Translucent",
-                GuiShellAction::Freeform(crate::GuiFreeformAction::ToggleTranslucent),
-                state,
-                size2,
-                actions,
-            );
+            freeform_panels::freeform_tools(ui, origin, state, owners.icons, actions);
         }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);
@@ -463,6 +433,8 @@ fn single_command(
         );
     }
 }
+#[path = "ribbon_panel_contents_freeform.rs"]
+mod freeform_panels;
 #[path = "ribbon_panel_contents_repair.rs"]
 mod repair_panels;
 
