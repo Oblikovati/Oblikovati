@@ -260,8 +260,8 @@ impl IMateDialog {
             return;
         }
         self.consume_picks(state);
-        let height = 560.0_f32.min((area.bottom - area.top) - 24.0).max(320.0);
-        widget_abi::fit_viewport_properties(ui, "Create iMate", area, [300.0, height]);
+        let height = 660.0_f32.min((area.bottom - area.top) - 16.0).max(320.0);
+        widget_abi::fit_viewport_properties(ui, "Create iMate", area, [360.0, height]);
         let _border = crate::theme::property_window_border(ui);
         let mut open = true;
         Self::dockable_window(ui, "Create iMate", &mut open).build(|| {

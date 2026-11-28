@@ -57,7 +57,8 @@ impl IMateDialog {
     }
 
     pub(super) fn draw_type_and_selection(&mut self, ui: &Ui) {
-        crate::theme::property_label(ui, "Type");
+        ui.text("Type");
+        ui.same_line_with_spacing(0.0, 8.0);
         match self.category {
             GuiIMateCategory::Assembly => {
                 for (idx, kind) in GuiIMateAssemblyType::ALL.into_iter().enumerate() {
@@ -83,7 +84,8 @@ impl IMateDialog {
                 }
             }
         }
-        crate::theme::property_label(ui, "Selections");
+        ui.text("Selections");
+        ui.same_line_with_spacing(0.0, 8.0);
         let has_entity = self.entity.is_some();
         let pill = if has_entity {
             "1 Entity"
@@ -130,26 +132,30 @@ impl IMateDialog {
         match self.category {
             GuiIMateCategory::Assembly => match self.assembly_type {
                 GuiIMateAssemblyType::Angle => {
-                    crate::theme::property_label(ui, "Angle");
+                    ui.text("Angle");
+                    ui.same_line_with_spacing(0.0, 8.0);
                     ui.set_next_item_width(-1.0);
                     let _ = ui.input_text("##imate-angle", &mut self.angle).build();
                 }
                 GuiIMateAssemblyType::Mate
                 | GuiIMateAssemblyType::Tangent
                 | GuiIMateAssemblyType::Insert => {
-                    crate::theme::property_label(ui, "Offset");
+                    ui.text("Offset");
+                    ui.same_line_with_spacing(0.0, 8.0);
                     ui.set_next_item_width(-1.0);
                     let _ = ui.input_text("##imate-offset", &mut self.offset).build();
                 }
             },
             GuiIMateCategory::Motion => {
-                crate::theme::property_label(ui, "Ratio");
+                ui.text("Ratio");
+                ui.same_line_with_spacing(0.0, 8.0);
                 ui.set_next_item_width(-1.0);
                 let _ = ui.input_text("##imate-ratio", &mut self.ratio).build();
             }
         }
 
-        crate::theme::property_label(ui, "Solution");
+        ui.text("Solution");
+        ui.same_line_with_spacing(0.0, 8.0);
         let solutions = match self.category {
             GuiIMateCategory::Assembly => GuiIMateSolution::for_assembly(self.assembly_type),
             GuiIMateCategory::Motion => GuiIMateSolution::for_motion(),
@@ -180,7 +186,8 @@ impl IMateDialog {
             return;
         }
         ui.separator();
-        crate::theme::property_label(ui, "Name");
+        ui.text("Name");
+        ui.same_line_with_spacing(0.0, 8.0);
         ui.set_next_item_width(-1.0);
         let _ = ui.input_text("##imate-name", &mut self.name).build();
 
@@ -191,6 +198,7 @@ impl IMateDialog {
         if self.max_limit_enabled && !prev_max {
             self.max_limit = format_limit_from_offset(&self.offset);
         }
+        ui.same_line_with_spacing(0.0, 8.0);
         {
             let _disabled = ui.begin_disabled(!self.max_limit_enabled);
             ui.set_next_item_width(-1.0);
@@ -203,6 +211,7 @@ impl IMateDialog {
         if self.min_limit_enabled && !prev_min {
             self.min_limit = format_limit_from_offset(&self.offset);
         }
+        ui.same_line_with_spacing(0.0, 8.0);
         {
             let _disabled = ui.begin_disabled(!self.min_limit_enabled);
             ui.set_next_item_width(-1.0);

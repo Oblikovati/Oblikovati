@@ -38,6 +38,8 @@ mod solid_fit_mesh_face;
 mod solid_freeform_box;
 #[path = "../hole/steps.rs"]
 mod solid_hole;
+#[path = "../imate/steps.rs"]
+mod solid_imate;
 #[path = "../import/steps.rs"]
 mod solid_import;
 #[path = "../mark/steps.rs"]

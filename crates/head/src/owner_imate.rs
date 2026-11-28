@@ -285,24 +285,11 @@ impl<
             .session(document)
             .map_err(|cause| cause.to_string())?;
         match commit {
-            IMateCommit::Create {
-                prepared,
-                suppressed,
-            } => {
+            IMateCommit::Create { prepared, .. } => {
                 let cloned = (**prepared).clone();
-                let sup = *suppressed;
                 let projection = session
                     .preview_projected(
-                        |candidate, ids| -> Result<FeatureId, oblikovati_api::Error> {
-                            let id = cloned.create(candidate, ids)?;
-                            if sup {
-                                candidate
-                                    .work_geometry
-                                    .set_suppressed(id, true)
-                                    .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
-                            }
-                            Ok(id)
-                        },
+                        |candidate, ids| cloned.create(candidate, ids),
                         |candidate, id| {
                             Ok(self.part_scenes.project_feature_edit(
                                 &self.files,
@@ -319,12 +306,11 @@ impl<
                 id,
                 definition,
                 name,
-                suppressed,
+                ..
             } => {
                 let id = *id;
                 let edited = (**definition).clone();
                 let rename = name.clone();
-                let sup = *suppressed;
                 let projection = session
                     .preview_projected(
                         |candidate, _| -> Result<(), oblikovati_api::Error> {
@@ -337,7 +323,7 @@ impl<
                             }
                             candidate
                                 .work_geometry
-                                .set_suppressed(id, sup)
+                                .set_suppressed(id, false)
                                 .map_err(|cause| oblikovati_api::Error(cause.to_string()))?;
                             Ok(())
                         },
