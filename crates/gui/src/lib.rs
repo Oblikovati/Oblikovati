@@ -84,6 +84,7 @@ mod freeform_cylinder_dialog;
 mod freeform_quadball_dialog;
 mod freeform_sphere_dialog;
 mod freeform_torus_dialog;
+mod freeform_plane_dialog;
 mod work_plane_dialog;
 pub use freeform_box_dialog::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
@@ -104,6 +105,10 @@ pub use freeform_sphere_dialog::{
 pub use freeform_torus_dialog::{
     GuiFreeformTorusAction, GuiFreeformTorusPick, GuiFreeformTorusPreview,
     GuiFreeformTorusPreviewState, GuiFreeformTorusRequest,
+};
+pub use freeform_plane_dialog::{
+    GuiFreeformPlaneAction, GuiFreeformPlanePick, GuiFreeformPlanePickTarget,
+    GuiFreeformPlanePreview, GuiFreeformPlanePreviewState, GuiFreeformPlaneRequest,
 };
 pub use work_plane_dialog::types::{
     GuiWorkPlaneAction, GuiWorkPlaneMode, GuiWorkPlanePick, GuiWorkPlaneRequest,

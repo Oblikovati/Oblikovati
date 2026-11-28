@@ -9,6 +9,10 @@ pub(super) mod cylinder_mesh;
 pub(super) mod mesh;
 #[path = "owner_freeform_overlay.rs"]
 mod overlay;
+#[path = "owner_freeform_plane.rs"]
+pub(super) mod plane;
+#[path = "owner_freeform_plane_mesh.rs"]
+pub(super) mod plane_mesh;
 #[path = "owner_freeform_quadball.rs"]
 pub(super) mod quadball;
 #[path = "owner_freeform_quadball_mesh.rs"]
@@ -71,6 +75,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) quadball_pick_seq: u64,
     pub(in crate::owner) quadball_pick: Option<GuiFreeformQuadballPick>,
     pub(in crate::owner) quadball_preview: Option<quadball::FreeformQuadballPreview>,
+    pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -86,6 +91,9 @@ impl FreeformOwnerState {
         self.quadball_active = false;
         self.quadball_picked_plane = None;
         self.quadball_preview = None;
+        self.plane.active = false;
+        self.plane.picked_plane = None;
+        self.plane.preview = None;
     }
 }
 
