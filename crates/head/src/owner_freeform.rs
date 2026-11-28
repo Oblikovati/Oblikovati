@@ -15,6 +15,10 @@ pub(super) mod sphere_mesh;
 mod torus;
 #[path = "owner_freeform_torus_mesh.rs"]
 pub(super) mod torus_mesh;
+#[path = "owner_freeform_quadball.rs"]
+pub(super) mod quadball;
+#[path = "owner_freeform_quadball_mesh.rs"]
+pub(super) mod quadball_mesh;
 use cylinder::FreeformCylinderPreview;
 use cylinder_mesh::build_freeform_cylinder_preview_triangles;
 use mesh::{build_freeform_box_preview_triangles, intersect_ray_with_plane};
@@ -22,7 +26,8 @@ use oblikovati_automation::{append_freeform_primitive, prepare_freeform_box, rep
 use oblikovati_gui::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
     GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,
-    GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget, GuiOriginPlaneKind,
+    GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget, GuiFreeformQuadballPick,
+    GuiFreeformQuadballPickTarget, GuiOriginPlaneKind,
 };
 use oblikovati_model::{
     feature::{
@@ -35,6 +40,7 @@ use oblikovati_model::{
     sketch::SketchPlane,
 };
 use oblikovati_viewport::ViewportScene;
+use quadball_mesh::build_freeform_quadball_preview_triangles;
 use sphere_mesh::build_freeform_sphere_preview_triangles;
 use std::collections::BTreeSet;
 use torus_mesh::build_freeform_torus_preview_triangles;
@@ -61,6 +67,12 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) cylinder_pick: Option<GuiFreeformCylinderPick>,
     pub(in crate::owner) cylinder_preview: Option<FreeformCylinderPreview>,
     pub(in crate::owner) torus: torus::FreeformTorusOwnerState,
+    pub(in crate::owner) quadball_active: bool,
+    pub(in crate::owner) quadball_pick_target: GuiFreeformQuadballPickTarget,
+    pub(in crate::owner) quadball_picked_plane: Option<WorkPlaneReference>,
+    pub(in crate::owner) quadball_pick_seq: u64,
+    pub(in crate::owner) quadball_pick: Option<GuiFreeformQuadballPick>,
+    pub(in crate::owner) quadball_preview: Option<quadball::FreeformQuadballPreview>,
 }
 
 impl FreeformOwnerState {
@@ -73,6 +85,9 @@ impl FreeformOwnerState {
         self.cylinder_picked_plane = None;
         self.cylinder_preview = None;
         self.torus.clear_draft();
+        self.quadball_active = false;
+        self.quadball_picked_plane = None;
+        self.quadball_preview = None;
     }
 }
 
@@ -440,6 +455,10 @@ impl<
                 FreeformPrimitive::Torus(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
                     tris.extend(build_freeform_torus_preview_triangles(&plane, spec));
+                }
+                FreeformPrimitive::Quadball(spec) => {
+                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                    tris.extend(build_freeform_quadball_preview_triangles(&plane, spec));
                 }
             }
         }

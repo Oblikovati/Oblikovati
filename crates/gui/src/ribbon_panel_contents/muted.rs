@@ -3,6 +3,32 @@
 use super::NOT_PORTED;
 use imgui::Ui;
 
+pub(super) fn freeform_create_commands(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &crate::GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<crate::GuiShellAction>,
+) {
+    for (index, (label, action)) in [
+        (
+            "Box",
+            crate::GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open),
+        ),
+        (
+            "Quadball",
+            crate::GuiShellAction::FreeformQuadball(crate::GuiFreeformQuadballAction::Open),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (position, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, position);
+        icons.command_button(ui, label, action, state, size, actions);
+    }
+}
+
 pub(super) fn manage_insert_commands(
     ui: &Ui,
     origin: [f32; 2],
@@ -249,6 +275,10 @@ pub(super) fn part_freeform_controls(
         (
             "Torus",
             crate::GuiShellAction::FreeformTorus(crate::GuiFreeformTorusAction::Open),
+        ),
+        (
+            "Quadball",
+            crate::GuiShellAction::FreeformQuadball(crate::GuiFreeformQuadballAction::Open),
         ),
     ]
     .into_iter()

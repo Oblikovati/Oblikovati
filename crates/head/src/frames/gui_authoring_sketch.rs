@@ -153,6 +153,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.freeform_cylinder_from_gui(action.clone())
         }
         GuiShellAction::FreeformTorus(action) => owner.freeform_torus_from_gui(action.clone()),
+        GuiShellAction::FreeformQuadball(action) => {
+            owner.freeform_quadball_from_gui(action.clone())
+        }
         GuiShellAction::Freeform(action) => owner.freeform_from_gui(action.clone()),
         GuiShellAction::RepairBodies(action) => owner.repair_bodies_from_gui(action.clone()),
         GuiShellAction::Ipart(action) => owner.ipart_from_gui(action.clone()),

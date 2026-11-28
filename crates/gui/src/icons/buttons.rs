@@ -272,6 +272,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::FreeformTorus(crate::GuiFreeformTorusAction::Open) => {
             IconGlyph::FreeformTorus
         }
+        GuiShellAction::FreeformQuadball(crate::GuiFreeformQuadballAction::Open) => {
+            IconGlyph::FreeformQuadball
+        }
         GuiShellAction::Freeform(crate::GuiFreeformAction::Finish) => IconGlyph::FinishSketch,
         GuiShellAction::IMate(crate::GuiIMateAction::Open) => IconGlyph::IMate,
         GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open) => IconGlyph::RepairBodies,

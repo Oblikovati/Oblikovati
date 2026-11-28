@@ -357,7 +357,7 @@ pub(super) fn push_ribbon_segment(
     );
 }
 
-fn ordered(a: usize, b: usize) -> (usize, usize) {
+pub(super) fn ordered(a: usize, b: usize) -> (usize, usize) {
     if a < b { (a, b) } else { (b, a) }
 }
 
@@ -369,7 +369,7 @@ fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
-fn scale3(a: [f64; 3], s: f64) -> [f64; 3] {
+pub(super) fn scale3(a: [f64; 3], s: f64) -> [f64; 3] {
     [a[0] * s, a[1] * s, a[2] * s]
 }
 
@@ -381,7 +381,7 @@ fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-fn normalize3(a: [f64; 3]) -> [f64; 3] {
+pub(super) fn normalize3(a: [f64; 3]) -> [f64; 3] {
     let len = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
     if len <= 1e-12 {
         [1.0, 0.0, 0.0]

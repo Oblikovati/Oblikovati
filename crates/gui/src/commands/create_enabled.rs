@@ -46,6 +46,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::FreeformSphere(action) => action.enabled(state),
         GuiShellAction::FreeformCylinder(action) => action.enabled(state),
         GuiShellAction::FreeformTorus(action) => action.enabled(state),
+        GuiShellAction::FreeformQuadball(action) => action.enabled(state),
         GuiShellAction::Freeform(action) => action.enabled(state),
         GuiShellAction::Simplify(action) => action.enabled(state),
         GuiShellAction::RectangularPattern(action) => action.enabled(state),
