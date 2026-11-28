@@ -20,6 +20,14 @@ use super::{
 use crate::sketch::SketchPlane;
 use std::fmt;
 
+#[path = "../freeform_torus.rs"]
+mod torus;
+pub use torus::{
+    DEFAULT_TORUS_RADIUS_CM, DEFAULT_TORUS_RADIUS_FACES, DEFAULT_TORUS_RING_CM,
+    DEFAULT_TORUS_RING_FACES, FreeformTorusSpec, MAX_TORUS_FACES, MIN_TORUS_FACES,
+    ResolvedFreeformTorus,
+};
+
 /// Default Freeform Box length in internal model units (75 mm = 7.5 cm).
 pub const DEFAULT_BOX_LENGTH_CM: f64 = 7.5;
 /// Default Freeform Box width in internal model units (50 mm = 5.0 cm).
@@ -142,6 +150,7 @@ pub enum FreeformPrimitive {
     Box(FreeformBoxSpec),
     Sphere(FreeformSphereSpec),
     Cylinder(FreeformCylinderSpec),
+    Torus(FreeformTorusSpec),
 }
 
 impl FreeformPrimitive {
@@ -151,6 +160,7 @@ impl FreeformPrimitive {
             Self::Box(spec) => spec.validate(),
             Self::Sphere(spec) => spec.validate(),
             Self::Cylinder(spec) => spec.validate(),
+            Self::Torus(spec) => spec.validate(),
         }
     }
 
@@ -160,11 +170,12 @@ impl FreeformPrimitive {
             Self::Box(spec) => &spec.plane,
             Self::Sphere(spec) => &spec.plane,
             Self::Cylinder(spec) => &spec.plane,
+            Self::Torus(spec) => &spec.plane,
         }
     }
 }
 
-/// Persisted Part Freeform feature recipe (Box: v87/v77; Sphere: v90/v80; Cylinder: v92/v82).
+/// Persisted Part Freeform feature recipe (Box: v87/v77; Sphere: v90/v80; Cylinder: v92/v82; Torus: v93/v83).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FreeformRecipe {
@@ -174,18 +185,20 @@ pub struct FreeformRecipe {
 }
 
 impl FreeformRecipe {
-    /// True when the recipe contains at least one Sphere primitive (Program v90 / Source v80).
     pub fn has_sphere(&self) -> bool {
         self.primitives
             .iter()
-            .any(|primitive| matches!(primitive, FreeformPrimitive::Sphere(_)))
+            .any(|p| matches!(p, FreeformPrimitive::Sphere(_)))
     }
-
-    /// True when the recipe contains at least one Cylinder primitive (Program v92 / Source v82).
     pub fn has_cylinder(&self) -> bool {
         self.primitives
             .iter()
-            .any(|primitive| matches!(primitive, FreeformPrimitive::Cylinder(_)))
+            .any(|p| matches!(p, FreeformPrimitive::Cylinder(_)))
+    }
+    pub fn has_torus(&self) -> bool {
+        self.primitives
+            .iter()
+            .any(|p| matches!(p, FreeformPrimitive::Torus(_)))
     }
 }
 
@@ -218,6 +231,7 @@ pub enum ResolvedFreeformPrimitive {
     Box(ResolvedFreeformBox),
     Sphere(ResolvedFreeformSphere),
     Cylinder(ResolvedFreeformCylinder),
+    Torus(ResolvedFreeformTorus),
 }
 
 /// Resolved Freeform feature ready for Martensite B-rep evaluation.
@@ -254,7 +268,6 @@ impl FreeformDefinition {
         })
     }
 
-    /// Construct a single-sphere Freeform definition; example: `FreeformDefinition::from_sphere(spec, false)?`.
     pub fn from_sphere(spec: FreeformSphereSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -262,13 +275,18 @@ impl FreeformDefinition {
             primitives: vec![FreeformPrimitive::Sphere(spec)],
         })
     }
-
-    /// Construct a single-cylinder Freeform definition; example: `FreeformDefinition::from_cylinder(spec, false)?`.
     pub fn from_cylinder(spec: FreeformCylinderSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
             finished,
             primitives: vec![FreeformPrimitive::Cylinder(spec)],
+        })
+    }
+    pub fn from_torus(spec: FreeformTorusSpec, finished: bool) -> Result<Self, String> {
+        Self::from_recipe(FreeformRecipe {
+            version: 1,
+            finished,
+            primitives: vec![FreeformPrimitive::Torus(spec)],
         })
     }
 
@@ -354,6 +372,20 @@ impl FreeformDefinition {
                         radius_cm: spec.radius_cm,
                         longitude: spec.longitude,
                         latitude: spec.latitude,
+                        symmetry_x: spec.symmetry_x,
+                        symmetry_y: spec.symmetry_y,
+                        symmetry_z: spec.symmetry_z,
+                    }));
+                }
+                FreeformPrimitive::Torus(spec) => {
+                    let plane = resolve_plane(&spec.plane)?;
+                    primitives.push(ResolvedFreeformPrimitive::Torus(ResolvedFreeformTorus {
+                        plane,
+                        center_cm: spec.center_cm,
+                        radius_cm: spec.radius_cm,
+                        ring_cm: spec.ring_cm,
+                        radius_faces: spec.radius_faces,
+                        ring_faces: spec.ring_faces,
                         symmetry_x: spec.symmetry_x,
                         symmetry_y: spec.symmetry_y,
                         symmetry_z: spec.symmetry_z,
@@ -449,5 +481,27 @@ mod tests {
             PartFeatureDefinition::from_recipe(recipe).unwrap(),
             PartFeatureDefinition::Freeform(Box::new(cyl))
         );
+    }
+
+    #[test]
+    fn freeform_torus_validates_and_roundtrips_v83_v93() {
+        let spec = FreeformTorusSpec::default();
+        let def = FreeformDefinition::from_torus(spec.clone(), true).unwrap();
+        assert!(def.is_finished());
+        assert_eq!(def.primitives().len(), 1);
+
+        let wrapped = PartFeatureDefinition::Freeform(Box::new(def));
+        let recipe = wrapped.recipe();
+        assert_eq!(recipe.version, 83);
+        let restored = PartFeatureDefinition::from_recipe(recipe).unwrap();
+        assert_eq!(restored, wrapped);
+
+        let mut self_intersecting = spec.clone();
+        self_intersecting.ring_cm = self_intersecting.radius_cm;
+        assert!(FreeformDefinition::from_torus(self_intersecting, false).is_err());
+
+        let mut bad_faces = spec;
+        bad_faces.ring_faces = 2;
+        assert!(FreeformDefinition::from_torus(bad_faces, false).is_err());
     }
 }

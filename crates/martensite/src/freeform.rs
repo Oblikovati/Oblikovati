@@ -16,7 +16,9 @@ use martensite_tkernel::message::ProgressRange;
 use martensite_tkfillet::{brep_fillet_api::BRepFilletAPIMakeFillet, chfi3d::FilletShape};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Axis3, Direction3, Point3, Transform3};
-use martensite_tkprim::brep_prim_api::{BRepPrimAPIMakeBox, BRepPrimAPIMakeSphere};
+use martensite_tkprim::brep_prim_api::{
+    BRepPrimAPIMakeBox, BRepPrimAPIMakeSphere, BRepPrimAPIMakeTorus,
+};
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
     brep_check::BRepCheckAnalyzer,
@@ -26,7 +28,7 @@ use oblikovati_model::{
         FeatureId,
         freeform::{
             FreeformBoxDirection, ResolvedFreeform, ResolvedFreeformBox, ResolvedFreeformPrimitive,
-            ResolvedFreeformSphere,
+            ResolvedFreeformSphere, ResolvedFreeformTorus,
         },
         part::PartFeatureFailure,
     },
@@ -64,6 +66,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     cylinder::build_freeform_cylinder(spec)
                         .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?
                 }
+                ResolvedFreeformPrimitive::Torus(spec) => build_freeform_torus(spec)
+                    .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
             };
             shapes.push(built);
         }
@@ -117,6 +121,18 @@ fn build_freeform_sphere(spec: &ResolvedFreeformSphere) -> Result<Shape, String>
         .clone();
     let oriented = orient_to_plane(&raw_sphere, &spec.plane, spec.center_cm)?;
     validate_freeform_solid(&oriented, "freeform sphere")?;
+    Ok(oriented)
+}
+
+fn build_freeform_torus(spec: &ResolvedFreeformTorus) -> Result<Shape, String> {
+    let mut torus_maker = BRepPrimAPIMakeTorus::new(spec.radius_cm, spec.ring_cm)
+        .map_err(|cause| format!("freeform torus primitive: {cause}"))?;
+    let raw_torus = torus_maker
+        .shape()
+        .map_err(|cause| format!("freeform torus shape: {cause}"))?
+        .clone();
+    let oriented = orient_to_plane(&raw_torus, &spec.plane, spec.center_cm)?;
+    validate_freeform_solid(&oriented, "freeform torus")?;
     Ok(oriented)
 }
 
