@@ -69,10 +69,11 @@ pub enum GuiFreeformBoxAction {
     Clear,
 }
 
-/// Typed GUI actions for the Freeform editing environment (`Form1` edit / Finish Freeform).
+/// Typed GUI actions for the Freeform editing environment (`Form1` edit / display toggles / Finish Freeform).
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiFreeformAction {
     OpenEdit(FeatureId),
+    ToggleTranslucent,
     Finish,
 }
 
@@ -131,7 +132,29 @@ impl GuiFreeformAction {
                         .as_ref()
                         .is_some_and(|browser| browser.freeform_features.contains(id))
             }
-            Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
+            Self::ToggleTranslucent | Self::Finish => {
+                doc_ready && state.authoring == GuiAuthoringContext::Freeform
+            }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toggle_translucent_enabled_only_in_freeform_context() {
+        let mut state = GuiCommandState {
+            document: Some(1),
+            certified_part_feature_available: true,
+            authoring: GuiAuthoringContext::Part,
+            ..GuiCommandState::default()
+        };
+        assert!(!GuiFreeformAction::ToggleTranslucent.enabled(&state));
+        state.authoring = GuiAuthoringContext::Freeform;
+        assert!(GuiFreeformAction::ToggleTranslucent.enabled(&state));
+        state.transaction_open = true;
+        assert!(!GuiFreeformAction::ToggleTranslucent.enabled(&state));
     }
 }
