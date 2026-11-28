@@ -105,6 +105,8 @@ pub struct GuiModelBrowser {
         std::collections::BTreeMap<FeatureId, crate::GuiSketchDrivenPatternEditSeed>,
     /// Auto-detected completed point sketch for Sketch Driven Pattern.
     pub sketch_driven_pattern_auto_points: Option<crate::GuiSketchDrivenPatternAutoPoints>,
+    /// Authored entries for editable Move Bodies features.
+    pub move_body_edits: std::collections::BTreeMap<FeatureId, crate::GuiMoveBodyEditSeed>,
     /// Named imported mesh entries listed under the 3rd Party browser folder.
     pub third_party_entries: Vec<String>,
     /// Editable extrusion distance sources, indexed by their current feature identities.

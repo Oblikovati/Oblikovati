@@ -104,6 +104,9 @@ pub(super) fn feature_edit_action(
             feature.id,
         ));
     }
+    if browser.move_body_edits.contains_key(&feature.id) {
+        return GuiShellAction::OpenMoveBodyEdit(feature.id);
+    }
     if browser.shell_v2_edits.contains_key(&feature.id) {
         return GuiShellAction::OpenShellEdit(feature.id);
     }

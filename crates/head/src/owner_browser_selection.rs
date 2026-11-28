@@ -65,6 +65,9 @@ impl<
         {
             return Ok(changed);
         }
+        if let Some(changed) = self.handle_move_body_browser_feature(document, feature)? {
+            return Ok(changed);
+        }
         self.files
             .commands(document)
             .map_err(|cause| cause.to_string())?

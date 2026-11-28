@@ -337,6 +337,11 @@ impl GuiShellAction {
             } => offset_enabled::create(state, *document, base, offset),
             Self::LookAtSelection => state.look_at_available,
             Self::OpenMoveBody => hole_enabled::open(state),
+            Self::OpenMoveBodyEdit(feature) => state
+                .browser
+                .as_ref()
+                .is_some_and(|browser| browser.move_body_edits.contains_key(feature)),
+            Self::SetMoveBodyPickTarget(_) => hole_enabled::open(state),
             Self::OpenShellFeature => shell_enabled::open(state),
             Self::OpenShellEdit(feature) => shell_enabled::open_edit(state, *feature),
             Self::Revolve(_)

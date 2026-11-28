@@ -324,6 +324,8 @@ impl<
             chamfer_v2_pick: self.gui_chamfer_v2_pick(document, session.generation()),
             shell_v2_preview: self.gui_shell_v2_preview(document, session.generation()),
             shell_v2_pick: self.gui_shell_v2_pick(document, session.generation()),
+            move_body_preview: self.gui_move_body_preview(document, session.generation()),
+            move_body_pick: self.gui_move_body_pick(document, session.generation()),
             selected_model_face: self
                 .chosen_model_face(document)
                 .map(|face| face.key.clone()),

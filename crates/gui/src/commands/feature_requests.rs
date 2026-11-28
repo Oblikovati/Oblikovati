@@ -51,7 +51,10 @@ pub struct GuiShellFeatureRequest {
 pub struct GuiMoveBodyRequest {
     pub document: u64,
     pub generation: u64,
+    pub feature: Option<oblikovati_model::feature::FeatureId>,
     pub body_key: Vec<u8>,
+    pub active_entry: usize,
+    pub entries_meta: Vec<crate::GuiMoveBodyEntryOverlay>,
     pub input: oblikovati_api::wire::featureargs::MoveBody,
 }
 /// One immutable edge selection and radius for a fillet draft.

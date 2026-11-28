@@ -31,9 +31,15 @@ macro_rules! desktop_extrusion_work {
             request: Option<&oblikovati_gui::GuiMoveBodyRequest>,
         ) -> Result<bool, String> {
             let Some(request) = request else {
-                return Ok(self.clear_extrusion_preview());
+                return self.clear_move_body_preview();
             };
             self.preview_move_body(request)
+        }
+        fn set_move_body_pick_target_from_gui(
+            &mut self,
+            target: oblikovati_gui::GuiMoveBodyPickTarget,
+        ) -> Result<bool, String> {
+            self.set_move_body_pick_target(target)
         }
         fn commit_move_body_from_gui(
             &mut self,

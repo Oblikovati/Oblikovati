@@ -67,6 +67,13 @@ impl<
         {
             update.planes.push(preview);
         }
+        if let Some(overlay) = self.create_features.move_body.axis_overlay.as_ref()
+            && overlay.document == document
+        {
+            update.axes.extend(
+                super::owner_blend::owner_move_body::seed::axis_overlay_segments(overlay, bounds),
+            );
+        }
         Ok(update)
     }
 

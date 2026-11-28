@@ -358,6 +358,8 @@ pub enum GuiShellAction {
     Unwrap(crate::GuiUnwrapAction),
     OpenFillet,
     OpenMoveBody,
+    OpenMoveBodyEdit(oblikovati_model::feature::FeatureId),
+    SetMoveBodyPickTarget(crate::GuiMoveBodyPickTarget),
     PreviewMoveBody(Option<GuiMoveBodyRequest>),
     CreateMoveBody(GuiMoveBodyRequest),
     /// Open, pick, preview, or commit Part Modify features (Hole, Slot, Combine, Draft, Thread, Delete Face, Thicken/Offset, Direct Edit, Split, Mark).

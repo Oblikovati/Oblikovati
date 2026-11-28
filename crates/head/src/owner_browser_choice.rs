@@ -35,6 +35,9 @@ impl<
         {
             return Ok(changed);
         }
+        if let Body { key, .. } = choice {
+            let _ = self.handle_move_body_browser_body(document, key)?;
+        }
         if matches!(choice, Body { toggle: true, .. })
             && self.chosen_model_face(document).is_some()
             && self.current_face_appearance_picks(document).is_empty()

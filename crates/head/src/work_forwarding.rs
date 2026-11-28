@@ -141,6 +141,12 @@ macro_rules! forward_owner_view_work {
         ) -> Result<bool, String> {
             self.$owner.preview_move_body_from_gui(request)
         }
+        fn set_move_body_pick_target_from_gui(
+            &mut self,
+            target: oblikovati_gui::GuiMoveBodyPickTarget,
+        ) -> Result<bool, String> {
+            self.$owner.set_move_body_pick_target_from_gui(target)
+        }
         fn commit_move_body_from_gui(
             &mut self,
             request: &oblikovati_gui::GuiMoveBodyRequest,
