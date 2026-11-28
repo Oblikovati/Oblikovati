@@ -129,6 +129,7 @@ fn track_replacement(
             return;
         }
         PartFeatureDefinition::Shell(shell) => shell.body_source(),
+        PartFeatureDefinition::BendPart(bend) => bend.body_source(),
         PartFeatureDefinition::MoveBody(motion) => motion.body_source(),
         PartFeatureDefinition::Mirror(mirror) => match mirror.mode() {
             crate::feature::mirror::MirrorMode::Features => mirror.recipe().sources[0],

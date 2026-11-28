@@ -6,6 +6,7 @@ mod edits;
 mod scalar_ownership;
 mod scalar_parameters;
 pub use scalar_ownership::{FeatureScalarBinding, FeatureScalarOwnershipError};
+pub mod bend_part;
 pub mod boundary_patch;
 pub mod chamfer;
 pub mod chamfer_options;

@@ -428,6 +428,7 @@ fn feature_kind(definition: &PartFeatureDefinition) -> &'static str {
         BoundaryPatch(_) => "boundary-patch",
         RuledSurface(_) => "ruled-surface",
         FitMeshFace(_) => "fit-mesh-face",
+        BendPart(_) => "bend-part",
         Shell(_) => "shell",
         Mirror(_) => "mirror",
         CircularPattern(_) => "circular-pattern",

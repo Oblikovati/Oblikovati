@@ -52,6 +52,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::RuledSurface(_) => 66,
             Self::FitMeshFace(_) => 68,
             Self::CopyObject(_) => 74,
+            Self::BendPart(_) => 75,
             Self::SketchSweep(recipe) => match recipe.version {
                 7 => 29,
                 6 => 28,
@@ -140,6 +141,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::RuledSurface(_) => 76,
             Self::FitMeshFace(_) => 78,
             Self::CopyObject(_) => 84,
+            Self::BendPart(_) => 85,
             Self::SketchSweep(recipe) => match recipe.version {
                 7 => 34,
                 6 => 33,

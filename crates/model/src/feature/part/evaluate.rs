@@ -453,6 +453,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::FitMeshFace(definition) => {
                 self.evaluate_fit_mesh_face(backend, id, definition)
             }
+            PartFeatureDefinition::BendPart(definition) => {
+                self.evaluate_bend_part(snapshot, backend, id, definition)
+            }
             PartFeatureDefinition::Mirror(def) => self.evaluate_mirror(snapshot, backend, id, def),
             PartFeatureDefinition::CircularPattern(def) => {
                 self.evaluate_circular_pattern(snapshot, backend, id, def)

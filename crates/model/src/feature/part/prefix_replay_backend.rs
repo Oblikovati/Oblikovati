@@ -246,6 +246,7 @@ where
         evaluate_extend_surface: crate::feature::extend_surface::ResolvedExtendSurface,
         evaluate_ruled_surface: crate::feature::ruled_surface::ResolvedRuledSurface,
         evaluate_fit_mesh_face: crate::feature::fit_mesh_face::ResolvedFitMeshFace,
+        evaluate_bend_part: crate::feature::bend_part::ResolvedBendPart,
         evaluate_mirror_feature: crate::feature::mirror::ResolvedMirrorFeature<'_>,
         evaluate_circular_pattern_feature:
             crate::feature::circular_pattern::ResolvedCircularPatternFeature<'_>,
