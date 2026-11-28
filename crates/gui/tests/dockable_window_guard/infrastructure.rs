@@ -192,4 +192,27 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("decal_dialog/modals.rs", "modal:IMAGE_TIP_TITLE"),
     ("import_dialog/picker.rs", "modal:PICKER_TITLE"),
     ("import_dialog/stl_options.rs", "modal:STL_OPTIONS_TITLE"),
+    // Transient failure, warning, notice, and tip dialogs whose owning tools remain dockable.
+    ("chamfer_panel/controls.rs", "Create Chamfer"),
+    ("combine_dialog/controls.rs", "modal:EDIT_ERROR_TITLE"),
+    ("delete_face_dialog/controls.rs", "FAILURE_WINDOW_TITLE"),
+    ("draft_dialog/controls.rs", "title"),
+    ("fillet_panel/controls.rs", "Create Fillet"),
+    ("fit_mesh_face_dialog/mod.rs", "Fit Mesh Face"),
+    ("mark_dialog/modals.rs", "modal:EDIT_FAILED_TITLE"),
+    ("mark_dialog/modals.rs", "modal:NOTICE_TITLE"),
+    ("mirror_dialog/controls.rs", "modal:EDIT_FAILURE_TITLE"),
+    (
+        "replace_face_dialog/controls.rs",
+        "modal:FAILURE_WINDOW_TITLE",
+    ),
+    (
+        "thicken_offset_dialog/controls.rs",
+        "modal:EDIT_ERROR_TITLE",
+    ),
+    ("thread_dialog/modals.rs", "modal:EDIT_FAILED_TITLE"),
+    ("thread_dialog/modals.rs", "modal:NO_FACES_TITLE"),
+    // Viewport-anchored direct-edit manipulator HUD and transient work-plane angle prompt.
+    ("direct_edit_dialog/manipulator.rs", "MANIPULATOR_WINDOW"),
+    ("work_plane_dialog/mod.rs", "ANGLE_WINDOW"),
 ];
