@@ -11,6 +11,10 @@ pub(super) mod mesh;
 pub(super) mod sphere;
 #[path = "owner_freeform_sphere_mesh.rs"]
 pub(super) mod sphere_mesh;
+#[path = "owner_freeform_torus.rs"]
+mod torus;
+#[path = "owner_freeform_torus_mesh.rs"]
+pub(super) mod torus_mesh;
 use cylinder::FreeformCylinderPreview;
 use cylinder_mesh::build_freeform_cylinder_preview_triangles;
 use mesh::{build_freeform_box_preview_triangles, intersect_ray_with_plane};
@@ -33,6 +37,7 @@ use oblikovati_model::{
 use oblikovati_viewport::ViewportScene;
 use sphere_mesh::build_freeform_sphere_preview_triangles;
 use std::collections::BTreeSet;
+use torus_mesh::build_freeform_torus_preview_triangles;
 
 pub(in crate::owner) struct FreeformBoxPreview {
     pub(super) request: GuiFreeformBoxRequest,
@@ -55,6 +60,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) cylinder_pick_seq: u64,
     pub(in crate::owner) cylinder_pick: Option<GuiFreeformCylinderPick>,
     pub(in crate::owner) cylinder_preview: Option<FreeformCylinderPreview>,
+    pub(in crate::owner) torus: torus::FreeformTorusOwnerState,
 }
 
 pub(in crate::owner) fn freeform_feature_ids(snapshot: &DocumentSnapshot) -> BTreeSet<FeatureId> {
@@ -171,6 +177,7 @@ impl<
                 self.create_features.freeform.active_form = Some((document, feature_id));
                 self.create_features.freeform.box_active = false;
                 self.create_features.freeform.sphere.clear();
+                self.create_features.freeform.torus.clear_draft();
                 self.refresh_active_freeform_overlay()?;
                 Ok(false)
             }
@@ -319,6 +326,7 @@ impl<
         self.create_features.freeform.cylinder_active = false;
         self.create_features.freeform.cylinder_picked_plane = None;
         self.create_features.freeform.cylinder_preview = None;
+        self.create_features.freeform.torus.clear_draft();
         self.create_features.freeform.active_form = Some((document, form_id));
         self.refresh_active_freeform_overlay()?;
         Ok(true)
@@ -335,6 +343,7 @@ impl<
         self.create_features.freeform.cylinder_active = false;
         self.create_features.freeform.cylinder_picked_plane = None;
         self.create_features.freeform.cylinder_preview = None;
+        self.create_features.freeform.torus.clear_draft();
         let needs_finish = {
             let session = self
                 .files
@@ -431,6 +440,10 @@ impl<
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
                     tris.extend(build_freeform_cylinder_preview_triangles(&plane, spec));
                 }
+                FreeformPrimitive::Torus(spec) => {
+                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                    tris.extend(build_freeform_torus_preview_triangles(&plane, spec));
+                }
             }
         }
         Ok(tris)
@@ -486,3 +499,4 @@ fn request_to_box_spec(req: &GuiFreeformBoxRequest) -> FreeformBoxSpec {
         symmetry_height: req.symmetry_height,
     }
 }
+

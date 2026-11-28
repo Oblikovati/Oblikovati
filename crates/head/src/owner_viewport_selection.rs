@@ -145,6 +145,7 @@ impl<
             return Ok(changed);
         }
         if let Some(changed) = self.pick_freeform_cylinder_geometry(document, line)? {
+        if let Some(changed) = self.pick_freeform_torus_geometry(document, line)? {
             return Ok(changed);
         }
         if let Some(changed) = self.pick_fillet_v2_geometry(document, line, depth_window)? {

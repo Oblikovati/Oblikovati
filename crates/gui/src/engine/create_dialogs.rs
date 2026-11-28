@@ -43,6 +43,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) ipart: crate::ipart_dialog::IpartDialog,
     pub(super) freeform_sphere: crate::freeform_sphere_dialog::FreeformSphereDialog,
     pub(super) freeform_cylinder: crate::freeform_cylinder_dialog::FreeformCylinderDialog,
+    pub(super) freeform_torus: crate::freeform_torus_dialog::FreeformTorusDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -86,6 +87,7 @@ impl CreateFeatureDialogs {
         self.ipart.register_dockable(registry)?;
         self.freeform_sphere.register_dockable(registry)?;
         self.freeform_cylinder.register_dockable(registry)?;
+        self.freeform_torus.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -321,6 +323,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::FreeformCylinder(crate::GuiFreeformCylinderAction::Open) => {
                 self.freeform_cylinder.open(state, actions)
             }
+            GuiShellAction::FreeformTorus(crate::GuiFreeformTorusAction::Open) => {
+                self.freeform_torus.open(state, actions)
+            }
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }
@@ -381,6 +386,7 @@ impl CreateFeatureDialogs {
         self.ipart.close();
         self.freeform_sphere.close(actions);
         self.freeform_cylinder.close(actions);
+        self.freeform_torus.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -446,6 +452,8 @@ impl CreateFeatureDialogs {
         self.freeform_sphere
             .panel(ui, commands, (area, icons), selected);
         self.freeform_cylinder
+            .panel(ui, commands, (area, icons), selected);
+        self.freeform_torus
             .panel(ui, commands, (area, icons), selected);
     }
 }

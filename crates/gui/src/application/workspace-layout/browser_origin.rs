@@ -111,6 +111,11 @@ pub(crate) fn origin_row(
         {
             actions.push(GuiShellAction::FreeformCylinder(
                 crate::GuiFreeformCylinderAction::PickOriginPlane(plane),
+        if state.freeform_torus_active
+            && let Some(plane) = picked_plane
+        {
+            actions.push(GuiShellAction::FreeformTorus(
+                crate::GuiFreeformTorusAction::PickOriginPlane(plane),
             ));
         }
     }

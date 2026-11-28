@@ -160,6 +160,7 @@ glyph_catalog! {
     FitMeshFace => "fit-mesh-face",
     FreeformBox => "freeform-box",
     FreeformCylinder => "freeform-cylinder",
+    FreeformTorus => "freeform-torus",
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",
