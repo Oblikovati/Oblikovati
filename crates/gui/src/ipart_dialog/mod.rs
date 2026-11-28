@@ -112,33 +112,33 @@ impl IpartDialog {
             area.top + 24.,
         ];
         Self::fit_dockable(ui, IPART_WINDOW_TITLE, origin, size);
-        if let Some(_window) = Self::dockable_window(ui, IPART_WINDOW_TITLE, &mut open).begin() {
-            if let Some(draft) = self.draft.as_mut() {
-                tabs::draw_tabs(ui, browser, draft, &mut self.selection);
-                ui.separator();
-                table::draw_member_table(ui, draft);
-                ui.separator();
-                if ui.button("Options") {
-                    self.options.request_open(&draft.naming);
-                }
-                ui.same_line();
-                if ui.button("OK") {
-                    accept = true;
-                }
-                ui.same_line();
-                if ui.button("Cancel") {
-                    cancel = true;
-                }
-                if let Some(updated_naming) = self.options.draw(ui) {
-                    draft.naming = updated_naming;
-                }
+        if let Some(_window) = Self::dockable_window(ui, IPART_WINDOW_TITLE, &mut open).begin()
+            && let Some(draft) = self.draft.as_mut()
+        {
+            tabs::draw_tabs(ui, browser, draft, &mut self.selection);
+            ui.separator();
+            table::draw_member_table(ui, draft);
+            ui.separator();
+            if ui.button("Options") {
+                self.options.request_open(&draft.naming);
+            }
+            ui.same_line();
+            if ui.button("OK") {
+                accept = true;
+            }
+            ui.same_line();
+            if ui.button("Cancel") {
+                cancel = true;
+            }
+            if let Some(updated_naming) = self.options.draw(ui) {
+                draft.naming = updated_naming;
             }
         }
         if accept {
             if let Some(factory) = self.draft.take() {
                 actions.push(GuiShellAction::Ipart(GuiIpartAction::Commit {
                     document,
-                    factory,
+                    factory: Box::new(factory),
                 }));
             }
             self.close();

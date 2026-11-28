@@ -49,24 +49,33 @@ pub(super) fn draw_tabs(
     draft: &mut IpartFactory,
     sel: &mut TabSelection,
 ) {
-    let Some(_bar) = ui.tab_bar("##ipart-tabs") else {
-        return;
-    };
-    if let Some(_tab) = ui.tab_item("Parameters") {
-        sel.active_tab = IpartTab::Parameters;
-        draw_parameters_tab(ui, browser, draft, sel);
+    let tabs = [
+        (IpartTab::Parameters, "Parameters"),
+        (IpartTab::Properties, "Properties"),
+        (IpartTab::Suppression, "Suppression"),
+        (IpartTab::Other, "Other"),
+    ];
+    for (idx, (tab, label)) in tabs.into_iter().enumerate() {
+        if idx > 0 {
+            ui.same_line();
+        }
+        let active = sel.active_tab == tab;
+        let _tint = active.then(|| {
+            ui.push_style_color(
+                imgui::StyleColor::Button,
+                ui.style_color(imgui::StyleColor::TabActive),
+            )
+        });
+        if ui.button(label) {
+            sel.active_tab = tab;
+        }
     }
-    if let Some(_tab) = ui.tab_item("Properties") {
-        sel.active_tab = IpartTab::Properties;
-        draw_properties_tab(ui, draft, sel);
-    }
-    if let Some(_tab) = ui.tab_item("Suppression") {
-        sel.active_tab = IpartTab::Suppression;
-        draw_suppression_tab(ui, browser, draft, sel);
-    }
-    if let Some(_tab) = ui.tab_item("Other") {
-        sel.active_tab = IpartTab::Other;
-        draw_other_tab(ui, draft, sel);
+    ui.separator();
+    match sel.active_tab {
+        IpartTab::Parameters => draw_parameters_tab(ui, browser, draft, sel),
+        IpartTab::Properties => draw_properties_tab(ui, draft, sel),
+        IpartTab::Suppression => draw_suppression_tab(ui, browser, draft, sel),
+        IpartTab::Other => draw_other_tab(ui, draft, sel),
     }
 }
 
@@ -283,10 +292,10 @@ fn draw_other_tab(ui: &Ui, draft: &mut IpartFactory, sel: &mut TabSelection) {
                     .input_text(format!("##other-name-{col_id}"), buf)
                     .enter_returns_true(true)
                     .build();
-                if committed || ui.is_item_deactivated_after_edit() {
-                    if !draft.rename_other_column(col_id, buf) {
-                        *buf = header.clone();
-                    }
+                if (committed || ui.is_item_deactivated_after_edit())
+                    && !draft.rename_other_column(col_id, buf)
+                {
+                    *buf = header.clone();
                 }
             }
             if ui.button("Click here to add value") {

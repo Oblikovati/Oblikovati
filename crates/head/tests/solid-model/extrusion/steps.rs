@@ -216,7 +216,32 @@ fn cancel_extrusion(world: &mut ApplicationWorld) {
             return;
         }
     }
-    for title in ["Copy Object", "Composite1", "Bend Part", "Repair Bodies"] {
+    if let Some((pos, size)) = super::diagnostics::window_geometry("iPart Options") {
+        let button = super::diagnostics::rendered_frame()
+            .runs
+            .into_iter()
+            .rev()
+            .find(|run| {
+                run.text == "Cancel" && {
+                    let c = run.center();
+                    (0..2).all(|axis| c[axis] >= pos[axis] && c[axis] <= pos[axis] + size[axis])
+                }
+            })
+            .expect("expected Cancel in iPart Options")
+            .center();
+        let pt = super::diagnostics::pointer_pixels(button);
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+            oblikovati_viewport::ViewportInput::Motion {
+                position: pt,
+                modifiers: Default::default(),
+            },
+        )]);
+        world.click(pt);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    for title in ["Copy Object", "Composite1", "Bend Part", "Repair Bodies", "iPart Author"] {
         if super::diagnostics::window_geometry(title).is_some() {
             let button = world.run_in_window(title, "Cancel").center();
             world.click(super::diagnostics::pointer_pixels(button));

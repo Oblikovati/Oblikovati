@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner handlers for Create iPart, Edit Table, and member activation (#3918).
 use super::*;
-use oblikovati_api::types::VariantValue;
+use oblikovati_api::types::{MODEL_PARAM, VariantValue};
 use oblikovati_gui::{GuiIpartAction, GuiIpartParameterCandidate, GuiModelBrowser};
 use oblikovati_model::{
     feature::FeatureReadKey,
@@ -25,12 +25,16 @@ fn collect_ipart_parameters(snapshot: &DocumentSnapshot) -> Vec<GuiIpartParamete
         let Some(state) = snapshot.parameters.get(id) else {
             continue;
         };
-        let feature_name = snapshot
-            .work_geometry
-            .features()
-            .iter()
-            .find(|feat| feat.reads().keys().contains(&FeatureReadKey::Parameter(id)))
-            .map(|feat| feat.name().to_owned());
+        let feature_name = (state.kind == MODEL_PARAM)
+            .then(|| {
+                snapshot
+                    .work_geometry
+                    .features()
+                    .iter()
+                    .find(|feat| feat.reads().keys().contains(&FeatureReadKey::Parameter(id)))
+                    .map(|feat| feat.name().to_owned())
+            })
+            .flatten();
         let display_value = format_parameter_display(state.last_good_value.as_ref(), &state.source);
         out.push(GuiIpartParameterCandidate {
             parameter_id: id,
@@ -154,7 +158,7 @@ impl<
                     .map_err(|cause| cause.to_string())?
                     .run(label, |snapshot, _| {
                         apply_active_member_to_snapshot(snapshot, &factory)?;
-                        snapshot.ipart_factory = Some(factory.clone());
+                        snapshot.ipart_factory = Some((*factory).clone());
                         Ok::<(), String>(())
                     })
                     .map_err(|cause| cause.to_string())?;

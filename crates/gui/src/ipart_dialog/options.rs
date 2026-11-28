@@ -20,6 +20,9 @@ impl IpartOptionsDraft {
     }
 
     pub(super) fn draw(&mut self, ui: &Ui) -> Option<IpartNamingOptions> {
+        if !self.active {
+            return None;
+        }
         if self.open_requested {
             ui.open_popup(OPTIONS_TITLE);
             self.open_requested = false;

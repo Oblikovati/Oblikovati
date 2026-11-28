@@ -23,14 +23,13 @@ pub(crate) fn draw(
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         ui.open_popup("##ipart-table-menu");
     }
-    if let Some(_menu) = ui.begin_popup("##ipart-table-menu") {
-        if ui
+    if let Some(_menu) = ui.begin_popup("##ipart-table-menu")
+        && ui
             .menu_item_config("Edit Table")
             .enabled(!state.transaction_open)
             .build()
-        {
-            actions.push(GuiShellAction::Ipart(crate::GuiIpartAction::Open));
-        }
+    {
+        actions.push(GuiShellAction::Ipart(crate::GuiIpartAction::Open));
     }
     let Some(_table_node) = token else {
         return;
@@ -65,17 +64,16 @@ pub(crate) fn draw(
                 choice: crate::GuiBrowserChoice::ActivateIpartMember(member.id),
             });
         }
-        if let Some(_ctx) = ui.begin_popup_context_item() {
-            if ui
+        if let Some(_ctx) = ui.begin_popup_context_item()
+            && ui
                 .menu_item_config("Activate")
                 .enabled(!active && !state.transaction_open)
                 .build()
-            {
-                actions.push(GuiShellAction::BrowserChoice {
-                    document,
-                    choice: crate::GuiBrowserChoice::ActivateIpartMember(member.id),
-                });
-            }
+        {
+            actions.push(GuiShellAction::BrowserChoice {
+                document,
+                choice: crate::GuiBrowserChoice::ActivateIpartMember(member.id),
+            });
         }
     }
 }

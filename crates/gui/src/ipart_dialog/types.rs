@@ -31,7 +31,7 @@ pub enum GuiIpartAction {
     /// Commit the authored iPart factory table to the document.
     Commit {
         document: u64,
-        factory: IpartFactory,
+        factory: Box<IpartFactory>,
     },
 }
 
