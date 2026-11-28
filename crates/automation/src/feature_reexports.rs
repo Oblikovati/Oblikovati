@@ -75,6 +75,10 @@ pub use super::fit_mesh_face::{
 pub use super::freeform::{
     PreparedFreeform, append_freeform_primitive, prepare_freeform_box, replace_freeform,
 };
+pub use super::imate::{
+    IMateFeatureInputs, PreparedIMate, build_imate_definition, next_imate_name,
+    prepare_imate_definition, replace_imate,
+};
 pub use super::mirror::{
     MirrorInputs, PreparedMirror, build_mirror_definition, prepare_mirror_definition,
     replace_mirror,

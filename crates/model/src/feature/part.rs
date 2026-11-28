@@ -23,6 +23,7 @@ mod extend_surface_evaluation;
 mod finish_evaluation;
 mod fit_mesh_face_evaluation;
 mod freeform_evaluation;
+mod imate_evaluation;
 
 mod direct_edit_evaluation;
 mod hole_evaluation;
@@ -89,6 +90,7 @@ pub enum PartFeatureDefinition {
     SurfaceTrim(Box<super::surface_trim::SurfaceTrimDefinition>),
     Mark(Box<super::mark::MarkDefinition>),
     Finish(Box<super::finish::FinishDefinition>),
+    IMate(Box<super::imate::IMateDefinition>),
     ExtendSurface(Box<super::extend_surface::ExtendSurfaceDefinition>),
     BoundaryPatch(Box<super::boundary_patch::BoundaryPatchDefinition>),
     RuledSurface(Box<super::ruled_surface::RuledSurfaceDefinition>),
@@ -164,6 +166,7 @@ impl PartFeatureDefinition {
             Self::SurfaceTrim(_) => "surface-trim",
             Self::Mark(_) => "mark",
             Self::Finish(_) => "finish",
+            Self::IMate(_) => "imate",
             Self::ExtendSurface(_) => "extend-surface",
             Self::BoundaryPatch(_) => "boundary-patch",
             Self::RuledSurface(_) => "ruled-surface",
@@ -216,6 +219,7 @@ impl PartFeatureDefinition {
                 | Self::SurfaceTrim(_)
                 | Self::Mark(_)
                 | Self::Finish(_)
+                | Self::IMate(_)
                 | Self::ExtendSurface(_)
                 | Self::BoundaryPatch(_)
                 | Self::RuledSurface(_)

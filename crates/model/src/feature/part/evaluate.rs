@@ -66,6 +66,7 @@ pub enum PartFeatureFailure<Failure> {
     SurfaceTrimInput(String),
     MarkInput(String),
     FinishInput(String),
+    IMateInput(String),
     RuledSurfaceInput(String),
     ShellInput(String),
     MoveBodyInput(String),
@@ -440,6 +441,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             }
             PartFeatureDefinition::Finish(definition) => {
                 self.evaluate_finish(backend, id, definition)
+            }
+            PartFeatureDefinition::IMate(definition) => {
+                self.evaluate_imate(backend, id, definition)
             }
             PartFeatureDefinition::ExtendSurface(definition) => {
                 self.evaluate_extend_surface(backend, id, definition)

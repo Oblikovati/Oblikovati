@@ -39,6 +39,7 @@ pub enum WorkPlaneDefinitionRecipe {
     SurfaceTrim(crate::feature::surface_trim::SurfaceTrimRecipe),
     Mark(crate::feature::mark::MarkRecipe),
     Finish(crate::feature::finish::FinishRecipe),
+    IMate(crate::feature::imate::IMateRecipe),
     RuledSurface(crate::feature::ruled_surface::RuledSurfaceRecipe),
     Ucs(crate::feature::ucs::UcsRecipe),
     ExtendSurface(crate::feature::extend_surface::ExtendSurfaceRecipe),
@@ -116,6 +117,7 @@ impl WorkPlaneDefinition {
             Self::SurfaceTrim(definition) => Source::SurfaceTrim(definition.recipe()),
             Self::Mark(definition) => Source::Mark(definition.recipe()),
             Self::Finish(definition) => Source::Finish(definition.recipe()),
+            Self::IMate(definition) => Source::IMate(definition.recipe()),
             Self::RuledSurface(definition) => Source::RuledSurface(definition.recipe()),
             Self::Ucs(definition) => Source::Ucs(definition.recipe()),
             Self::ExtendSurface(definition) => Source::ExtendSurface(definition.recipe()),
@@ -254,6 +256,7 @@ fn restore_definition(
         Finish(recipe) => crate::feature::finish::FinishDefinition::from_recipe(recipe)
             .map(|definition| WorkPlaneDefinition::Finish(Box::new(definition)))
             .map_err(WorkPlaneError::BodyReference),
+        IMate(recipe) => crate::feature::imate::restore_definition(recipe),
         RuledSurface(recipe) => {
             crate::feature::ruled_surface::RuledSurfaceDefinition::from_recipe(recipe)
                 .map(|definition| WorkPlaneDefinition::RuledSurface(Box::new(definition)))

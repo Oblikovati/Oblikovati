@@ -53,6 +53,7 @@ mod finish;
 mod fit_mesh_face;
 mod freeform;
 mod hole;
+mod imate;
 mod import;
 mod loft;
 mod mark;
