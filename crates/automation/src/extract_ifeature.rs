@@ -184,7 +184,9 @@ pub fn inspect_extractable_feature(
 /// Example: `write_ifeature_file(Path::new("/tmp/iFeature1.oif"), &package)?`.
 pub fn write_ifeature_file(path: &Path, package: &IFeaturePackage) -> Result<(), String> {
     if package.selected_features.is_empty() {
-        return Err("extract iFeature: expected at least one selected feature before saving".into());
+        return Err(
+            "extract iFeature: expected at least one selected feature before saving".into(),
+        );
     }
     let json = serde_json::to_string_pretty(package)
         .map_err(|cause| format!("extract iFeature serialize: {cause}"))?;

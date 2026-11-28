@@ -242,6 +242,7 @@ fn cancel_extrusion(world: &mut ApplicationWorld) {
         return;
     }
     for title in [
+        "Save As",
         "Copy Object",
         "Composite1",
         "Bend Part",

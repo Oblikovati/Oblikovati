@@ -32,6 +32,8 @@ mod solid_emboss;
 mod solid_export_objects;
 #[path = "../extend-surface/steps.rs"]
 mod solid_extend_surface;
+#[path = "../extract_ifeature/steps.rs"]
+mod solid_extract_ifeature;
 #[path = "../fillet/steps.rs"]
 mod solid_fillet;
 #[path = "../finish/steps.rs"]

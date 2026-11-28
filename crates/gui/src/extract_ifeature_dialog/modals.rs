@@ -74,9 +74,7 @@ impl ExtractSaveAsModal {
             ui.open_popup(SAVE_AS_TITLE);
         }
         center_dialog(ui, [780., 440.]);
-        let Some(_modal) = ui.begin_modal_popup(SAVE_AS_TITLE) else {
-            return None;
-        };
+        let _modal = ui.begin_modal_popup(SAVE_AS_TITLE)?;
         let filter = self.types.filter(self.file_type);
         if let Some(chosen) = self.browser.controls(ui, "Save in", filter) {
             self.name = chosen;

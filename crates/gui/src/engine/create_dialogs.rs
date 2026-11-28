@@ -143,9 +143,7 @@ impl CreateFeatureDialogs {
     }
 
     pub(super) fn is_opening(&self) -> bool {
-        self.derive.is_opening()
-            || self.import.is_opening()
-            || self.extract_ifeature.is_opening()
+        self.derive.is_opening() || self.import.is_opening() || self.extract_ifeature.is_opening()
     }
 
     pub(super) fn open_surface_or_pattern(

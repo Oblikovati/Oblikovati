@@ -246,16 +246,22 @@ impl ExtractIFeatureDialog {
                 |_| {},
             );
             ui.separator();
-            self.draw_mode_selector(ui);
-            ui.separator();
-            self.draw_selected_features_tree(ui);
-            self.draw_transfer_buttons(ui);
-            self.draw_size_parameters(ui);
-            self.draw_position_geometry(ui);
-            if self.mode == GuiExtractIFeatureMode::SheetMetalPunch {
-                ui.separator();
-                self.draw_punch_options(ui);
-            }
+            let body_height = (ui.content_region_avail()[1] - 42.0).max(160.0);
+            ui.child_window("##extract-ifeature-body")
+                .size([0., body_height])
+                .border(false)
+                .build(|| {
+                    self.draw_mode_selector(ui);
+                    ui.separator();
+                    self.draw_selected_features_tree(ui);
+                    self.draw_transfer_buttons(ui);
+                    self.draw_size_parameters(ui);
+                    self.draw_position_geometry(ui);
+                    if self.mode == GuiExtractIFeatureMode::SheetMetalPunch {
+                        ui.separator();
+                        self.draw_punch_options(ui);
+                    }
+                });
             ui.separator();
             if self.draw_footer(ui) {
                 should_close = true;
@@ -316,7 +322,7 @@ impl ExtractIFeatureDialog {
     fn draw_selected_features_tree(&mut self, ui: &Ui) {
         ui.text("Selected Features");
         ui.child_window("##extract-features-tree")
-            .size([0., 112.])
+            .size([0., 80.])
             .border(true)
             .build(|| {
                 if self.features.is_empty() {
@@ -390,7 +396,7 @@ impl ExtractIFeatureDialog {
     fn draw_size_parameters(&mut self, ui: &Ui) {
         ui.text("Size Parameters");
         ui.child_window("##extract-size-params")
-            .size([0., 96.])
+            .size([0., 70.])
             .border(true)
             .build(|| {
                 ui.text_disabled("Name       Value      Limit      Prompt");
@@ -415,7 +421,7 @@ impl ExtractIFeatureDialog {
     fn draw_position_geometry(&self, ui: &Ui) {
         ui.text("Position Geometry");
         ui.child_window("##extract-position-geom")
-            .size([0., 76.])
+            .size([0., 54.])
             .border(true)
             .build(|| {
                 ui.text_disabled("Name               Prompt");
