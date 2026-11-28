@@ -57,6 +57,7 @@ impl<
         browser.copy_object_edits = owner_blend::owner_copy_object::edit_seeds(snapshot);
         browser.move_body_edits =
             owner_blend::owner_move_body::edit_seeds(snapshot, current_eval, history, name);
+        browser.freeform_features = owner_blend::owner_freeform::freeform_feature_ids(snapshot);
         browser.part_rectangular_pattern_edits =
             owner_blend::owner_rectangular_pattern::edit_seeds(snapshot);
         browser.split_edits =

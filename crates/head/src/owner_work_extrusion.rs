@@ -257,6 +257,18 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.bend_part_command(action)
         }
+        fn freeform_box_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformBoxAction,
+        ) -> Result<bool, String> {
+            self.freeform_box_command(action)
+        }
+        fn freeform_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformAction,
+        ) -> Result<bool, String> {
+            self.freeform_command(action)
+        }
         fn fillet_v2_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFilletV2Action,

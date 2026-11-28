@@ -92,6 +92,13 @@ pub(crate) fn origin_row(
             }
         }
         forward_origin_pick_to_circular_pattern(picked_axis, row, actions);
+        if state.freeform_box_active
+            && let Some(plane) = picked_plane
+        {
+            actions.push(GuiShellAction::FreeformBox(
+                crate::GuiFreeformBoxAction::PickOriginPlane(plane),
+            ));
+        }
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         choose_origin_row(state, view, row, actions);
@@ -267,7 +274,10 @@ pub(crate) fn follow_view_click(
         || !on_document
         || view.view_clicks_taken
         || (assembly && context_click && !left_click)
-        || (state.authoring != crate::GuiAuthoringContext::Part && !assembly)
+        || (!matches!(
+            state.authoring,
+            crate::GuiAuthoringContext::Part | crate::GuiAuthoringContext::Freeform
+        ) && !assembly)
     {
         crate::work_axis_action::cancel_on_escape(ui, state, actions);
         return;

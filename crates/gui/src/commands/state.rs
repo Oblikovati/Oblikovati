@@ -10,6 +10,7 @@ pub enum GuiAuthoringContext {
     OtherDocument,
     Part,
     Sketch,
+    Freeform,
 }
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -302,6 +303,14 @@ pub struct GuiCommandState {
     pub sketch_delete_available: bool,
     pub sketch_format_available: bool,
     pub sketch_formats: oblikovati_api::types::SketchFormatModes,
+    /// Active Freeform feature being edited in the Freeform environment, if any.
+    pub active_freeform_feature: Option<oblikovati_model::feature::FeatureId>,
+    /// True while the Freeform Box dialog is open for placement/center picking.
+    pub freeform_box_active: bool,
+    /// Generation-scoped preview snapshot for the active Freeform Box draft.
+    pub freeform_box_preview: Option<crate::GuiFreeformBoxPreviewState>,
+    /// Latest plane or center pick routed to the active Freeform Box dialog.
+    pub freeform_box_pick: Option<crate::GuiFreeformBoxPick>,
 }
 impl GuiCommandState {
     /// Find an unambiguous sketch for starting a placement from the Part workspace.

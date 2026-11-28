@@ -174,6 +174,7 @@ enum Draft {
     SketchDrivenPattern,
     CopyObject,
     BendPart,
+    FreeformBox,
     MoveBody,
 }
 
@@ -293,6 +294,7 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::BendPart(
             crate::GuiBendPartAction::Open | crate::GuiBendPartAction::OpenEdit(_),
         ) => Draft::BendPart,
+        GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => Draft::FreeformBox,
         _ => return None,
     })
 }

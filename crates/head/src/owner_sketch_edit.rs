@@ -31,6 +31,9 @@ impl<
         if self.active_sketch_edit().is_some() {
             return Ok(GuiAuthoringContext::Sketch);
         }
+        if self.active_freeform_for(document).is_some() {
+            return Ok(GuiAuthoringContext::Freeform);
+        }
         let kind = self
             .files
             .document_type(document)

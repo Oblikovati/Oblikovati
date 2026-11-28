@@ -378,6 +378,8 @@ impl GuiShellAction {
             | Self::CircularPattern(_)
             | Self::Mirror(_)
             | Self::FitMeshFace(_)
+            | Self::FreeformBox(_)
+            | Self::Freeform(_)
             | Self::RectangularPattern(_)
             | Self::SketchDrivenPattern(_)
             | Self::CopyObject(_)

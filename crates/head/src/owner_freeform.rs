@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! DesktopOwner state, picking, live Catmull-Clark preview, and Freeform environment lifecycle (#3918).
+use super::*;
+#[path = "owner_freeform_mesh.rs"]
+pub(super) mod mesh;
+use mesh::build_freeform_box_preview_triangles;
+use oblikovati_automation::{append_freeform_primitive, prepare_freeform_box, replace_freeform};
+use oblikovati_gui::{
+    GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
+    GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest, GuiOriginPlaneKind,
+};
+use oblikovati_model::{
+    feature::{
+        FeatureId,
+        freeform::{FreeformBoxSpec, FreeformPrimitive},
+        part::PartFeatureDefinition,
+        work_plane::{WorkPlaneOrigin, WorkPlaneReference, WorkPlaneResolver},
+    },
+    history::DocumentSnapshot,
+    sketch::SketchPlane,
+};
+use oblikovati_viewport::ViewportScene;
+use std::collections::BTreeSet;
+
+pub(in crate::owner) struct FreeformBoxPreview {
+    pub(super) request: GuiFreeformBoxRequest,
+    result: Result<(), String>,
+}
+
+#[derive(Default)]
+pub(in crate::owner) struct FreeformOwnerState {
+    pub(in crate::owner) active_form: Option<(u64, FeatureId)>,
+    pub(in crate::owner) box_active: bool,
+    pub(in crate::owner) pick_target: GuiFreeformBoxPickTarget,
+    pub(in crate::owner) picked_plane: Option<WorkPlaneReference>,
+    pub(in crate::owner) pick_seq: u64,
+    pub(in crate::owner) pick: Option<GuiFreeformBoxPick>,
+    pub(in crate::owner) preview: Option<FreeformBoxPreview>,
+}
+
+pub(in crate::owner) fn freeform_feature_ids(snapshot: &DocumentSnapshot) -> BTreeSet<FeatureId> {
+    snapshot
+        .work_geometry
+        .features()
+        .iter()
+        .filter_map(|feature| {
+            matches!(feature.definition(), PartFeatureDefinition::Freeform(_))
+                .then_some(feature.id())
+        })
+        .collect()
+}
+
+impl<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+    G: GuidSource,
+    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
+    S: DispatchWakeup,
+> DesktopOwner<O, W, F, G, R, S>
+{
+    pub(in crate::owner) fn active_freeform_for(&self, document: u64) -> Option<FeatureId> {
+        self.create_features
+            .freeform
+            .active_form
+            .filter(|(doc, _)| *doc == document)
+            .map(|(_, id)| id)
+    }
+
+    pub(in crate::owner) fn gui_freeform_box_preview(
+        &self,
+        document: u64,
+        generation: u64,
+    ) -> Option<GuiFreeformBoxPreviewState> {
+        let preview = self.create_features.freeform.preview.as_ref()?;
+        (preview.request.document == document && preview.request.generation == generation).then(
+            || GuiFreeformBoxPreviewState {
+                request: preview.request.clone(),
+                result: match &preview.result {
+                    Ok(()) => GuiFreeformBoxPreview::Ready,
+                    Err(cause) => GuiFreeformBoxPreview::Failed(cause.clone()),
+                },
+            },
+        )
+    }
+
+    pub(in crate::owner) fn gui_freeform_box_pick(
+        &self,
+        document: u64,
+        generation: u64,
+    ) -> Option<GuiFreeformBoxPick> {
+        self.create_features
+            .freeform
+            .pick
+            .as_ref()
+            .filter(|pick| pick.document == document && pick.generation == generation)
+            .cloned()
+    }
+
+    pub(in crate::owner) fn freeform_box_command(
+        &mut self,
+        action: GuiFreeformBoxAction,
+    ) -> Result<bool, String> {
+        match action {
+            GuiFreeformBoxAction::Open => {
+                self.create_features.freeform.box_active = true;
+                self.create_features.freeform.picked_plane = None;
+                self.create_features.freeform.pick_target = GuiFreeformBoxPickTarget::Plane;
+                self.create_features.freeform.preview = None;
+                Ok(false)
+            }
+            GuiFreeformBoxAction::SetPickTarget(target) => {
+                self.create_features.freeform.pick_target = target;
+                Ok(false)
+            }
+            GuiFreeformBoxAction::PickOriginPlane(kind) => self.pick_freeform_origin_plane(kind),
+            GuiFreeformBoxAction::Preview(request) => self.preview_freeform_box(&request),
+            GuiFreeformBoxAction::Commit(request) => self.commit_freeform_box(&request),
+            GuiFreeformBoxAction::Clear => {
+                self.create_features.freeform.box_active = false;
+                self.create_features.freeform.picked_plane = None;
+                self.create_features.freeform.preview = None;
+                self.refresh_active_freeform_overlay()?;
+                Ok(false)
+            }
+        }
+    }
+
+    pub(in crate::owner) fn freeform_command(
+        &mut self,
+        action: GuiFreeformAction,
+    ) -> Result<bool, String> {
+        match action {
+            GuiFreeformAction::OpenEdit(feature_id) => {
+                let document = self.active_document_id()?;
+                let session = self
+                    .files
+                    .workspace()
+                    .session(document)
+                    .map_err(|cause| cause.to_string())?;
+                let is_freeform = session
+                    .snapshot()
+                    .work_geometry
+                    .get(feature_id)
+                    .ok()
+                    .is_some_and(|f| matches!(f.definition(), PartFeatureDefinition::Freeform(_)));
+                if !is_freeform {
+                    return Err(format!(
+                        "feature {feature_id:?}: expected a Freeform feature"
+                    ));
+                }
+                self.create_features.freeform.active_form = Some((document, feature_id));
+                self.create_features.freeform.box_active = false;
+                self.refresh_active_freeform_overlay()?;
+                Ok(false)
+            }
+            GuiFreeformAction::Finish => self.finish_active_freeform(),
+        }
+    }
+
+    pub(in crate::owner) fn pick_freeform_box_geometry(
+        &mut self,
+        document: u64,
+        line: [[f64; 3]; 2],
+    ) -> Result<Option<bool>, String> {
+        if !self.create_features.freeform.box_active {
+            return Ok(None);
+        }
+        let Some(plane_ref) = self.create_features.freeform.picked_plane.clone() else {
+            return Ok(Some(false));
+        };
+        let plane = self.resolve_freeform_plane_ref(document, &plane_ref)?;
+        let Some(center_cm) = intersect_ray_with_plane(line, &plane) else {
+            return Ok(Some(false));
+        };
+        let generation = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?
+            .generation();
+        self.create_features.freeform.pick_seq += 1;
+        self.create_features.freeform.pick = Some(GuiFreeformBoxPick {
+            document,
+            generation,
+            sequence: self.create_features.freeform.pick_seq,
+            plane: None,
+            center_cm: Some(center_cm),
+        });
+        Ok(Some(true))
+    }
+
+    fn pick_freeform_origin_plane(&mut self, kind: GuiOriginPlaneKind) -> Result<bool, String> {
+        if !self.create_features.freeform.box_active {
+            return Ok(false);
+        }
+        let document = self.active_document_id()?;
+        let generation = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?
+            .generation();
+        let origin = match kind {
+            GuiOriginPlaneKind::Xy => WorkPlaneOrigin::XY,
+            GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ,
+            GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ,
+        };
+        let plane_ref = WorkPlaneReference::Origin(origin);
+        self.create_features.freeform.picked_plane = Some(plane_ref.clone());
+        self.create_features.freeform.pick_target = GuiFreeformBoxPickTarget::Center;
+        self.create_features.freeform.pick_seq += 1;
+        self.create_features.freeform.pick = Some(GuiFreeformBoxPick {
+            document,
+            generation,
+            sequence: self.create_features.freeform.pick_seq,
+            plane: Some((plane_ref, kind.label().to_string())),
+            center_cm: None,
+        });
+        Ok(true)
+    }
+
+    fn preview_freeform_box(&mut self, request: &GuiFreeformBoxRequest) -> Result<bool, String> {
+        let spec = request_to_box_spec(request);
+        let result = spec.validate().and_then(|()| {
+            let plane = self.resolve_freeform_plane_ref(request.document, &spec.plane)?;
+            let mut triangles = self.active_form_overlay_triangles(request.document)?;
+            triangles.extend(build_freeform_box_preview_triangles(&plane, &spec));
+            let scene = ViewportScene {
+                background: self.part_background(),
+                triangles,
+            };
+            let kind = super::super::owner_extrusion_preview::PreviewKind::Additive;
+            self.extrusion_preview = Some((request.document, request.generation, scene, kind));
+            self.part_scenes.invalidate_presentation();
+            Ok(())
+        });
+        if result.is_err() {
+            self.clear_extrusion_preview();
+        }
+        self.create_features.freeform.preview = Some(FreeformBoxPreview {
+            request: request.clone(),
+            result,
+        });
+        Ok(false)
+    }
+
+    fn commit_freeform_box(&mut self, request: &GuiFreeformBoxRequest) -> Result<bool, String> {
+        let spec = request_to_box_spec(request);
+        spec.validate()?;
+        let document = request.document;
+        let active_form = self.active_freeform_for(document);
+        let form_id = match active_form {
+            None => {
+                let prepared = {
+                    let session = self
+                        .files
+                        .workspace()
+                        .session(document)
+                        .map_err(|cause| cause.to_string())?;
+                    prepare_freeform_box(session.snapshot(), spec, false)
+                        .map_err(|cause| cause.to_string())?
+                };
+                let label = format!("Create {}", prepared.name());
+                let (id, _) = oblikovati_automation::edit_part_with_checkpoints(
+                    &mut self.files,
+                    &mut self.part_scenes,
+                    document,
+                    &label,
+                    |snapshot, ids| prepared.clone().create(snapshot, ids),
+                )
+                .map_err(|cause| cause.to_string())?;
+                self.create_features.freeform.active_form = Some((document, id));
+                id
+            }
+            Some(existing_id) => {
+                oblikovati_automation::edit_part_with_checkpoints(
+                    &mut self.files,
+                    &mut self.part_scenes,
+                    document,
+                    "Add Freeform Box",
+                    |snapshot, _| {
+                        append_freeform_primitive(
+                            snapshot,
+                            existing_id,
+                            FreeformPrimitive::Box(spec.clone()),
+                        )
+                        .map(|_| ())
+                    },
+                )
+                .map_err(|cause| cause.to_string())?;
+                existing_id
+            }
+        };
+        self.create_features.freeform.box_active = false;
+        self.create_features.freeform.picked_plane = None;
+        self.create_features.freeform.preview = None;
+        self.create_features.freeform.active_form = Some((document, form_id));
+        self.refresh_active_freeform_overlay()?;
+        Ok(true)
+    }
+
+    fn finish_active_freeform(&mut self) -> Result<bool, String> {
+        let Some((document, form_id)) = self.create_features.freeform.active_form.take() else {
+            return Ok(false);
+        };
+        self.create_features.freeform.box_active = false;
+        self.create_features.freeform.picked_plane = None;
+        self.create_features.freeform.preview = None;
+        let needs_finish = {
+            let session = self
+                .files
+                .workspace()
+                .session(document)
+                .map_err(|cause| cause.to_string())?;
+            session
+                .snapshot()
+                .work_geometry
+                .get(form_id)
+                .ok()
+                .and_then(|f| match f.definition() {
+                    PartFeatureDefinition::Freeform(def) if !def.is_finished() => {
+                        Some(def.with_finished(true))
+                    }
+                    _ => None,
+                })
+        };
+        if let Some(finished_def) = needs_finish {
+            oblikovati_automation::edit_part_with_checkpoints(
+                &mut self.files,
+                &mut self.part_scenes,
+                document,
+                "Finish Freeform",
+                |snapshot, _| replace_freeform(snapshot, form_id, finished_def.clone()),
+            )
+            .map_err(|cause| cause.to_string())?;
+        }
+        self.clear_extrusion_preview();
+        self.part_scenes.invalidate_presentation();
+        Ok(true)
+    }
+
+    fn refresh_active_freeform_overlay(&mut self) -> Result<(), String> {
+        let Some((document, _)) = self.create_features.freeform.active_form else {
+            self.clear_extrusion_preview();
+            return Ok(());
+        };
+        let generation = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?
+            .generation();
+        let triangles = self.active_form_overlay_triangles(document)?;
+        if triangles.is_empty() {
+            self.clear_extrusion_preview();
+        } else {
+            let scene = ViewportScene {
+                background: self.part_background(),
+                triangles,
+            };
+            let kind = super::super::owner_extrusion_preview::PreviewKind::Additive;
+            self.extrusion_preview = Some((document, generation, scene, kind));
+            self.part_scenes.invalidate_presentation();
+        }
+        Ok(())
+    }
+
+    fn active_form_overlay_triangles(
+        &self,
+        document: u64,
+    ) -> Result<Vec<oblikovati_viewport::ViewportTriangle>, String> {
+        let Some(form_id) = self.active_freeform_for(document) else {
+            return Ok(Vec::new());
+        };
+        let session = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
+            return Ok(Vec::new());
+        };
+        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
+            return Ok(Vec::new());
+        };
+        // Finished forms already render as B-rep solids in the part scene.
+        if def.is_finished() {
+            return Ok(Vec::new());
+        }
+        let mut tris = Vec::new();
+        for primitive in def.primitives() {
+            match primitive {
+                FreeformPrimitive::Box(spec) => {
+                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+                    tris.extend(build_freeform_box_preview_triangles(&plane, spec));
+                }
+            }
+        }
+        Ok(tris)
+    }
+
+    fn resolve_freeform_plane_ref(
+        &self,
+        document: u64,
+        reference: &WorkPlaneReference,
+    ) -> Result<SketchPlane, String> {
+        match reference {
+            WorkPlaneReference::Origin(origin) => Ok(origin.plane()),
+            WorkPlaneReference::Feature(id) => {
+                let session = self
+                    .files
+                    .workspace()
+                    .session(document)
+                    .map_err(|cause| cause.to_string())?;
+                let eval = self.part_scenes.current(session)?;
+                eval.plane(*id).map_err(|cause| cause.to_string())
+            }
+            WorkPlaneReference::Face(_) | WorkPlaneReference::GoPrismFace(_) => {
+                Ok(SketchPlane::xy())
+            }
+        }
+    }
+
+    fn active_document_id(&self) -> Result<u64, String> {
+        self.files
+            .workspace()
+            .active_document()
+            .ok_or_else(|| "freeform: expected an active document".into())
+    }
+
+    fn part_background(&self) -> [f64; 3] {
+        [0.14, 0.16, 0.19]
+    }
+}
+
+fn request_to_box_spec(req: &GuiFreeformBoxRequest) -> FreeformBoxSpec {
+    FreeformBoxSpec {
+        plane: req.plane.clone(),
+        center_cm: req.center_cm,
+        length_cm: req.length_cm,
+        width_cm: req.width_cm,
+        height_cm: req.height_cm,
+        length_faces: req.length_faces,
+        width_faces: req.width_faces,
+        height_faces: req.height_faces,
+        direction: req.direction,
+        symmetry_length: req.symmetry_length,
+        symmetry_width: req.symmetry_width,
+        symmetry_height: req.symmetry_height,
+    }
+}
+
+fn intersect_ray_with_plane(line: [[f64; 3]; 2], plane: &SketchPlane) -> Option<[f64; 2]> {
+    let p0 = line[0];
+    let dir = [
+        line[1][0] - line[0][0],
+        line[1][1] - line[0][1],
+        line[1][2] - line[0][2],
+    ];
+    let n = plane.normal();
+    let denom = dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2];
+    if denom.abs() <= 1.0e-9 {
+        return None;
+    }
+    let recipe = plane.recipe();
+    let o = recipe.origin;
+    let t = ((o[0] - p0[0]) * n[0] + (o[1] - p0[1]) * n[1] + (o[2] - p0[2]) * n[2]) / denom;
+    let hit = [p0[0] + dir[0] * t, p0[1] + dir[1] * t, p0[2] + dir[2] * t];
+    let rel = [hit[0] - o[0], hit[1] - o[1], hit[2] - o[2]];
+    let x = recipe.x_axis;
+    let y = recipe.y_axis;
+    let u = rel[0] * x[0] + rel[1] * x[1] + rel[2] * x[2];
+    let v = rel[0] * y[0] + rel[1] * y[1] + rel[2] * y[2];
+    (u.is_finite() && v.is_finite()).then_some([u, v])
+}

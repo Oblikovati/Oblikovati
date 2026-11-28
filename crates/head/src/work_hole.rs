@@ -212,6 +212,24 @@ macro_rules! hole_work_methods {
                 "bend part {action:?}: expected a certified part owner"
             ))
         }
+        /// Dispatch a Freeform Box dialog action; example: `work.freeform_box_from_gui(action)?`.
+        fn freeform_box_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformBoxAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "freeform box {action:?}: expected a certified part owner"
+            ))
+        }
+        /// Dispatch a Freeform environment action; example: `work.freeform_from_gui(action)?`.
+        fn freeform_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "freeform {action:?}: expected a certified part owner"
+            ))
+        }
         /// Dispatch a Fillet v2 Properties panel action; example: `work.fillet_v2_from_gui(action)?`.
         fn fillet_v2_from_gui(
             &mut self,
@@ -385,6 +403,18 @@ macro_rules! forward_hole_work_methods {
             action: oblikovati_gui::GuiBendPartAction,
         ) -> Result<bool, String> {
             self.$owner.bend_part_from_gui(action)
+        }
+        fn freeform_box_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformBoxAction,
+        ) -> Result<bool, String> {
+            self.$owner.freeform_box_from_gui(action)
+        }
+        fn freeform_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformAction,
+        ) -> Result<bool, String> {
+            self.$owner.freeform_from_gui(action)
         }
         fn fillet_v2_from_gui(
             &mut self,

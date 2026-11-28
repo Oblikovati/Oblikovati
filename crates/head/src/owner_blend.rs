@@ -35,6 +35,8 @@ pub(super) mod owner_fillet_v2;
 pub(super) mod owner_finish;
 #[path = "owner_fit_mesh_face.rs"]
 pub(super) mod owner_fit_mesh_face;
+#[path = "owner_freeform.rs"]
+pub(super) mod owner_freeform;
 #[path = "owner_hole.rs"]
 pub(super) mod owner_hole;
 #[path = "owner_import.rs"]
@@ -123,6 +125,7 @@ pub(super) struct CreateFeatureState {
     pub(super) circular_pattern: owner_circular_pattern::CircularPatternOwnerState,
     pub(super) sketch_driven_pattern: owner_sketch_driven_pattern::SketchDrivenPatternOwnerState,
     pub(super) bend_part: owner_bend_part::BendPartOwnerState,
+    pub(super) freeform: owner_freeform::FreeformOwnerState,
     pub(super) fillet_v2: owner_fillet_v2::FilletV2OwnerState,
     pub(super) chamfer_v2: owner_chamfer_v2::ChamferV2OwnerState,
     pub(super) shell_v2: owner_shell_v2::ShellV2OwnerState,
