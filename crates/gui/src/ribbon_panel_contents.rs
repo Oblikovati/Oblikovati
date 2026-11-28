@@ -283,6 +283,10 @@ pub(crate) fn draw_panel_content(
                     "Fit Mesh Face",
                     GuiShellAction::FitMeshFace(crate::GuiFitMeshFaceAction::Open),
                 ),
+                (
+                    "Repair Bodies",
+                    GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open),
+                ),
             ]
             .into_iter()
             .enumerate()
@@ -293,6 +297,43 @@ pub(crate) fn draw_panel_content(
                     .icons
                     .command_button(ui, label, action, state, size, actions);
             }
+        }
+        RibbonPanel::RepairTools => {
+            repair_ribbon_commands(
+                ui,
+                origin,
+                state,
+                owners.icons,
+                actions,
+                &[
+                    ("Find Errors", crate::GuiRepairToolKind::FindErrors),
+                    ("Heal Errors", crate::GuiRepairToolKind::HealErrors),
+                    ("Unstitch", crate::GuiRepairToolKind::Unstitch),
+                    ("Stitch", crate::GuiRepairToolKind::Stitch),
+                    (
+                        "Transfer Surface",
+                        crate::GuiRepairToolKind::TransferSurface,
+                    ),
+                    ("Reverse Normal", crate::GuiRepairToolKind::ReverseNormal),
+                ],
+            );
+        }
+        RibbonPanel::RepairModify => {
+            repair_ribbon_commands(
+                ui,
+                origin,
+                state,
+                owners.icons,
+                actions,
+                &[
+                    ("Edit Regions", crate::GuiRepairToolKind::EditRegions),
+                    ("Extract Loop", crate::GuiRepairToolKind::ExtractLoop),
+                    ("Intersect Face", crate::GuiRepairToolKind::IntersectFace),
+                    ("Boundary Trim", crate::GuiRepairToolKind::BoundaryTrim),
+                    ("Extend Faces", crate::GuiRepairToolKind::ExtendFaces),
+                    ("Boundary Patch", crate::GuiRepairToolKind::BoundaryPatch),
+                ],
+            );
         }
         RibbonPanel::PartSimplification => {
             muted::muted_command(
@@ -479,6 +520,23 @@ fn single_command(
             icons.appearance.single_cell(),
             actions,
         );
+    }
+}
+fn repair_ribbon_commands(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+    items: &[(&'static str, crate::GuiRepairToolKind)],
+) {
+    for (index, &(label, tool)) in items.iter().enumerate() {
+        let (position, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, position);
+        let action = GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::OpenTool(tool));
+        crate::chrome::command_control(ui, label, action, state, actions, || {
+            icons.button(ui, label, crate::icons::IconGlyph::RepairBodies, size)
+        });
     }
 }
 fn appearance_controls(

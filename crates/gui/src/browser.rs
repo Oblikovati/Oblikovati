@@ -484,14 +484,14 @@ impl BrowserTree<'_> {
                 }
                 sketch_row(self.ui, self.state, row, view, actions);
             }
-            browser_direct_edit::direct_edit_operation_rows(
+            browser_art::browser_repair::feature_child_rows(
                 self.ui,
                 self.state,
                 self.browser,
                 feature,
+                view,
                 actions,
             );
-            browser_ucs::ucs_child_rows(self.ui, self.browser, feature, view);
         }
     }
 }

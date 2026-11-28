@@ -59,6 +59,7 @@ mod loft;
 mod mark;
 mod mirror;
 mod replace_face;
+mod repair_bodies;
 mod revolve;
 mod rib;
 mod ruled_surface;
@@ -91,6 +92,10 @@ pub use mark::{
 pub use replace_face::{
     PreparedReplaceFace, ReplaceFaceFeatureInputs, build_replace_face_definition,
     prepare_replace_face_definition, replace_replace_face,
+};
+pub use repair_bodies::{
+    PreparedRepairBodies, RepairBodiesInputs, build_repair_bodies_definition,
+    prepare_repair_bodies_definition, replace_repair_bodies,
 };
 pub use revolve::{
     PreparedRevolve, REVOLVE_ANGLE_ROLE, REVOLVE_SECOND_ANGLE_ROLE, RevolveInputs,

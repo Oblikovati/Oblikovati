@@ -116,6 +116,11 @@ pub(super) fn feature_edit_action(
     if browser.bend_part_edits.contains_key(&feature.id) {
         return GuiShellAction::BendPart(crate::GuiBendPartAction::OpenEdit(feature.id));
     }
+    if browser.repair_bodies_entries.contains_key(&feature.id) {
+        return GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::EnterEnvironment(
+            feature.id,
+        ));
+    }
     if browser.shell_v2_edits.contains_key(&feature.id) {
         return GuiShellAction::OpenShellEdit(feature.id);
     }
