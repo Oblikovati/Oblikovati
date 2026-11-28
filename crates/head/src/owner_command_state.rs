@@ -306,6 +306,11 @@ impl<
             has_mesh_bodies: self.part_has_mesh_bodies(document),
             fit_mesh_face_preview: self.gui_fit_mesh_face_preview(document, session.generation()),
             fit_mesh_face_pick: self.gui_fit_mesh_face_pick(document, session.generation()),
+            rectangular_pattern_preview: self
+                .gui_rectangular_pattern_preview(document, session.generation()),
+            rectangular_pattern_pick: self
+                .gui_rectangular_pattern_pick(document, session.generation()),
+            rectangular_pattern_active: self.create_features.rectangular_pattern.active,
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

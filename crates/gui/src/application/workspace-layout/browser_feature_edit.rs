@@ -83,6 +83,14 @@ pub(super) fn feature_edit_action(
     if browser.fit_mesh_face_edits.contains_key(&feature.id) {
         return GuiShellAction::FitMeshFace(crate::GuiFitMeshFaceAction::OpenEdit(feature.id));
     }
+    if browser
+        .part_rectangular_pattern_edits
+        .contains_key(&feature.id)
+    {
+        return GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::OpenEdit(
+            feature.id,
+        ));
+    }
     if browser.shell_v2_edits.contains_key(&feature.id) {
         return GuiShellAction::OpenShellEdit(feature.id);
     }

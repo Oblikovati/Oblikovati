@@ -381,6 +381,7 @@ pub enum GuiShellAction {
     ExtendSurface(crate::GuiExtendSurfaceAction),
     BoundaryPatch(crate::GuiBoundaryPatchAction),
     Mirror(crate::GuiMirrorAction),
+    RectangularPattern(crate::GuiRectangularPatternAction),
     FilletV2(crate::GuiFilletV2Action),
     ChamferV2(crate::GuiChamferV2Action),
     ShellV2(crate::GuiShellV2Action),

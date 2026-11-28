@@ -39,6 +39,8 @@ pub(super) mod owner_mark;
 pub(super) mod owner_mirror;
 #[path = "owner_move_body.rs"]
 mod owner_move_body;
+#[path = "owner_rectangular_pattern.rs"]
+pub(super) mod owner_rectangular_pattern;
 #[path = "owner_replace_face.rs"]
 pub(super) mod owner_replace_face;
 #[path = "owner_revolve.rs"]
@@ -107,6 +109,7 @@ pub(super) struct CreateFeatureState {
     pub(super) boundary_patch: owner_boundary_patch::BoundaryPatchOwnerState,
     pub(super) mirror: owner_mirror::MirrorOwnerState,
     pub(super) fit_mesh_face: owner_fit_mesh_face::FitMeshFaceOwnerState,
+    pub(super) rectangular_pattern: owner_rectangular_pattern::RectangularPatternOwnerState,
     pub(super) fillet_v2: owner_fillet_v2::FilletV2OwnerState,
     pub(super) chamfer_v2: owner_chamfer_v2::ChamferV2OwnerState,
     pub(super) shell_v2: owner_shell_v2::ShellV2OwnerState,

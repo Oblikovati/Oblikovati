@@ -80,6 +80,17 @@ pub(crate) fn origin_row(
             }
         }
         forward_origin_pick_to_work_point(state, picked_plane, picked_axis, row, actions);
+        if state.rectangular_pattern_active {
+            if let Some(axis) = picked_axis {
+                actions.push(GuiShellAction::RectangularPattern(
+                    crate::GuiRectangularPatternAction::PickOriginAxis(axis),
+                ));
+            } else if *crate::browser::ORIGIN_ROWS.get(row).unwrap_or(&"") == "Center Point" {
+                actions.push(GuiShellAction::RectangularPattern(
+                    crate::GuiRectangularPatternAction::PickOriginCenter,
+                ));
+            }
+        }
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         choose_origin_row(state, view, row, actions);

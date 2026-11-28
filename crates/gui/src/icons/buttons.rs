@@ -243,6 +243,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::BoundaryPatch(crate::GuiBoundaryPatchAction::Open) => {
             IconGlyph::BoundaryPatch
         }
+        GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::Open) => {
+            IconGlyph::RectangularPattern
+        }
         GuiShellAction::Derive(crate::GuiDeriveAction::Open) => IconGlyph::Derive,
         GuiShellAction::ExtendSurface(crate::GuiExtendSurfaceAction::Open) => {
             IconGlyph::ExtendSurface

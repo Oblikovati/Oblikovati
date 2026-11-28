@@ -128,6 +128,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::BoundaryPatch(action) => owner.boundary_patch_from_gui(action.clone()),
         GuiShellAction::Mirror(action) => owner.mirror_from_gui(action.clone()),
         GuiShellAction::FitMeshFace(action) => owner.fit_mesh_face_from_gui(action.clone()),
+        GuiShellAction::RectangularPattern(action) => {
+            owner.rectangular_pattern_from_gui(action.clone())
+        }
         GuiShellAction::FilletV2(action) => owner.fillet_v2_from_gui(action.clone()),
         GuiShellAction::ChamferV2(action) => owner.chamfer_v2_from_gui(action.clone()),
         GuiShellAction::ShellV2(action) => owner.shell_v2_from_gui(action.clone()),

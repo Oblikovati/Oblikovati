@@ -75,6 +75,8 @@ impl<
                 .internal_name,
         );
         browser.fit_mesh_face_edits = super::owner_blend::owner_fit_mesh_face::edit_seeds(snapshot);
+        browser.part_rectangular_pattern_edits =
+            super::owner_blend::owner_rectangular_pattern::edit_seeds(snapshot);
         browser.split_edits = super::owner_blend::owner_split::edit_seeds(
             snapshot,
             self.part_scenes.current(session).ok(),
