@@ -9,6 +9,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) loft: crate::loft_dialog::LoftDialog,
     pub(super) coil: crate::coil_dialog::CoilDialog,
     pub(super) emboss: crate::emboss_dialog::EmbossDialog,
+    pub(super) content_center_feature: crate::content_center_dialog::ContentCenterFeatureDialog,
     pub(super) derive: crate::derive_dialog::DeriveDialog,
     pub(super) rib: crate::rib_dialog::RibDialog,
     pub(super) decal: crate::decal_dialog::DecalDialog,
@@ -51,6 +52,7 @@ impl CreateFeatureDialogs {
         self.revolve.register_dockable(registry)?;
         self.coil.register_dockable(registry)?;
         self.emboss.register_dockable(registry)?;
+        self.content_center_feature.register_dockable(registry)?;
         self.derive.register_dockable(registry)?;
         self.rib.register_dockable(registry)?;
         self.decal.register_dockable(registry)?;
@@ -91,6 +93,7 @@ impl CreateFeatureDialogs {
         self.revolve.synchronize(state, actions);
         self.coil.synchronize(state, actions);
         self.emboss.synchronize(state, actions);
+        self.content_center_feature.synchronize(state, actions);
         self.derive.synchronize(state, actions);
         self.rib.synchronize(state, actions);
         self.decal.synchronize(state, actions);
@@ -254,6 +257,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::Emboss(crate::GuiEmbossAction::OpenEdit(f)) => {
                 self.emboss.open(state, Some(f))
             }
+            GuiShellAction::ContentCenterFeature(crate::GuiContentCenterAction::Open) => {
+                self.content_center_feature.open(state, actions)
+            }
             GuiShellAction::Derive(crate::GuiDeriveAction::Open) => {
                 self.derive.open(state, None, actions)
             }
@@ -330,6 +336,7 @@ impl CreateFeatureDialogs {
         self.revolve.close(actions);
         self.coil.close(actions);
         self.emboss.close(actions);
+        self.content_center_feature.close(actions);
         self.derive.close(actions);
         self.rib.close(actions);
         self.decal.close(actions);
@@ -380,6 +387,8 @@ impl CreateFeatureDialogs {
         self.coil
             .panel(ui, commands, (area, icons, picked_axis), selected);
         self.emboss.panel(ui, commands, (area, icons), selected);
+        self.content_center_feature
+            .panel(ui, commands, area, selected);
         self.derive.panel(ui, commands, (area, icons), selected);
         self.rib.panel(ui, commands, (area, icons), selected);
         self.decal.panel(ui, commands, (area, icons), selected);

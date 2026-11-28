@@ -137,6 +137,7 @@ pub struct GuiCommandState {
     pub revolve_preview: Option<crate::GuiRevolvePreviewState>,
     pub coil_preview: Option<crate::GuiCoilPreviewState>,
     pub emboss_preview: Option<crate::GuiEmbossPreviewState>,
+    pub content_center_catalog: crate::GuiContentCenterCatalog,
     pub derive_preview: Option<crate::GuiDerivePreviewState>,
     pub derive_source: Option<crate::GuiDeriveSourceSummary>,
     pub rib_preview: Option<crate::GuiRibPreviewState>,

@@ -346,6 +346,7 @@ pub enum GuiShellAction {
     Loft(crate::GuiLoftAction),
     Coil(crate::GuiCoilAction),
     Emboss(crate::GuiEmbossAction),
+    ContentCenterFeature(crate::GuiContentCenterAction),
     Derive(crate::GuiDeriveAction),
     Rib(crate::GuiRibAction),
     Decal(crate::GuiDecalAction),
