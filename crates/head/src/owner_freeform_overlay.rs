@@ -45,10 +45,10 @@ impl<
         let PartFeatureDefinition::Freeform(def) = feature.definition() else {
             return Ok(Vec::new());
         };
+        let mut tris = self.active_form_distance_annotation_triangles(document, form_id);
         if def.is_finished() {
-            return Ok(Vec::new());
+            return Ok(tris);
         }
-        let mut tris = Vec::new();
         for primitive in def.primitives() {
             match primitive {
                 FreeformPrimitive::Box(spec) => {

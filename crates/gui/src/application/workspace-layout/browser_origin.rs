@@ -134,6 +134,15 @@ pub(crate) fn origin_row(
                 crate::GuiFreeformPlaneAction::PickOriginPlane(plane),
             ));
         }
+        if state.freeform_add_distance_active
+            && let Some(plane) = picked_plane
+        {
+            actions.push(GuiShellAction::Freeform(
+                crate::GuiFreeformAction::AddDistance(
+                    crate::GuiFreeformAddDistanceAction::PickOriginPlane(plane),
+                ),
+            ));
+        }
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         choose_origin_row(state, view, row, actions);

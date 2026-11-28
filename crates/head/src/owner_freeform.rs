@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner state, picking, live Catmull-Clark preview, and Freeform environment lifecycle (#3918).
 use super::*;
+#[path = "owner_freeform_add_distance.rs"]
+pub(super) mod add_distance;
 #[path = "owner_freeform_cylinder.rs"]
 pub(super) mod cylinder;
 #[path = "owner_freeform_cylinder_mesh.rs"]
@@ -76,6 +78,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) quadball_pick: Option<GuiFreeformQuadballPick>,
     pub(in crate::owner) quadball_preview: Option<quadball::FreeformQuadballPreview>,
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
+    pub(in crate::owner) add_distance: add_distance::FreeformAddDistanceOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -94,6 +97,7 @@ impl FreeformOwnerState {
         self.plane.active = false;
         self.plane.picked_plane = None;
         self.plane.preview = None;
+        self.add_distance.clear_draft();
     }
 }
 
@@ -214,6 +218,7 @@ impl<
                 Ok(false)
             }
             GuiFreeformAction::Finish => self.finish_active_freeform(),
+            GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
         }
     }
 

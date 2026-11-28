@@ -46,6 +46,8 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_torus: crate::freeform_torus_dialog::FreeformTorusDialog,
     pub(super) freeform_quadball: crate::freeform_quadball_dialog::FreeformQuadballDialog,
     pub(super) freeform_plane: crate::freeform_plane_dialog::FreeformPlaneDialog,
+    pub(super) freeform_add_distance:
+        crate::freeform_add_distance_dialog::FreeformAddDistanceDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -92,6 +94,7 @@ impl CreateFeatureDialogs {
         self.freeform_torus.register_dockable(registry)?;
         self.freeform_quadball.register_dockable(registry)?;
         self.freeform_plane.register_dockable(registry)?;
+        self.freeform_add_distance.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -336,6 +339,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::FreeformPlane(crate::GuiFreeformPlaneAction::Open) => {
                 self.freeform_plane.open(state, actions)
             }
+            GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance(
+                crate::GuiFreeformAddDistanceAction::Open,
+            )) => self.freeform_add_distance.open(state, actions),
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }
@@ -399,6 +405,7 @@ impl CreateFeatureDialogs {
         self.freeform_torus.close(actions);
         self.freeform_quadball.close(actions);
         self.freeform_plane.close(actions);
+        self.freeform_add_distance.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -470,6 +477,8 @@ impl CreateFeatureDialogs {
         self.freeform_quadball
             .panel(ui, commands, (area, icons), selected);
         self.freeform_plane
+            .panel(ui, commands, (area, icons), selected);
+        self.freeform_add_distance
             .panel(ui, commands, (area, icons), selected);
     }
 }

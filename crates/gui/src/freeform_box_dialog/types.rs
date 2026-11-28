@@ -69,11 +69,12 @@ pub enum GuiFreeformBoxAction {
     Clear,
 }
 
-/// Typed GUI actions for the Freeform editing environment (`Form1` edit / Finish Freeform).
+/// Typed GUI actions for the Freeform editing environment (`Form1` edit / Finish Freeform / Add Distance).
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiFreeformAction {
     OpenEdit(FeatureId),
     Finish,
+    AddDistance(crate::GuiFreeformAddDistanceAction),
 }
 
 impl GuiFreeformBoxAction {
@@ -132,6 +133,7 @@ impl GuiFreeformAction {
                         .is_some_and(|browser| browser.freeform_features.contains(id))
             }
             Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
+            Self::AddDistance(action) => action.enabled(state),
         }
     }
 }

@@ -163,6 +163,7 @@ glyph_catalog! {
     FreeformTorus => "freeform-torus",
     FreeformQuadball => "freeform-quadball",
     FreeformPlane => "freeform-plane",
+    FreeformAddDistance => "freeform-add-distance",
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",

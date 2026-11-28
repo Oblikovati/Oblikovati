@@ -79,6 +79,7 @@ mod ribbon_part_assets;
 mod ribbon_split;
 mod selection_filter;
 pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind};
+mod freeform_add_distance_dialog;
 mod freeform_box_dialog;
 mod freeform_cylinder_dialog;
 mod freeform_plane_dialog;
@@ -86,6 +87,11 @@ mod freeform_quadball_dialog;
 mod freeform_sphere_dialog;
 mod freeform_torus_dialog;
 mod work_plane_dialog;
+pub use freeform_add_distance_dialog::{
+    GuiFreeformAddDistanceAction, GuiFreeformAddDistancePick, GuiFreeformAddDistancePickTarget,
+    GuiFreeformAddDistancePreview, GuiFreeformAddDistancePreviewState,
+    GuiFreeformAddDistanceRequest, GuiFreeformDistanceAnnotation, GuiFreeformEntityFilter,
+};
 pub use freeform_box_dialog::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
     GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,

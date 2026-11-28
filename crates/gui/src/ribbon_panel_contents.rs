@@ -232,6 +232,18 @@ pub(crate) fn draw_panel_content(
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
             muted::part_freeform_controls(ui, origin, state, owners.icons, actions);
         }
+        RibbonPanel::FreeformTools => {
+            owners.icons.command_button(
+                ui,
+                "Add Distance",
+                GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance(
+                    crate::GuiFreeformAddDistanceAction::Open,
+                )),
+                state,
+                owners.icons.appearance.single_cell(),
+                actions,
+            );
+        }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);
         }
