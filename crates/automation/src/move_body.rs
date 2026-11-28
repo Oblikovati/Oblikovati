@@ -92,12 +92,40 @@ pub fn prepare_move_body(
     body: Vec<u8>,
     input: &MoveBody,
 ) -> Result<PreparedMoveBody, Error> {
-    let definition =
-        MoveBodyDefinition::new(body, input::operations(snapshot, input)?).map_err(Error)?;
+    prepare_move_body_with_metadata(snapshot, body, input, Vec::new())
+}
+/// Build a validated Move Bodies definition with optional v2 UI metadata; example: `build_move_body_definition(snapshot, body, &input, meta)?`.
+pub fn build_move_body_definition(
+    snapshot: &DocumentSnapshot,
+    body: Vec<u8>,
+    input: &MoveBody,
+    metadata: Vec<oblikovati_model::feature::move_body::MoveBodyOperationMeta>,
+) -> Result<MoveBodyDefinition, Error> {
+    MoveBodyDefinition::new_with_metadata(body, input::operations(snapshot, input)?, metadata)
+        .map_err(Error)
+}
+/// Prepare body motion with optional v2 UI metadata without changing the document.
+pub fn prepare_move_body_with_metadata(
+    snapshot: &DocumentSnapshot,
+    body: Vec<u8>,
+    input: &MoveBody,
+    metadata: Vec<oblikovati_model::feature::move_body::MoveBodyOperationMeta>,
+) -> Result<PreparedMoveBody, Error> {
+    let definition = build_move_body_definition(snapshot, body, input, metadata)?;
     Ok(PreparedMoveBody {
         name: crate::fillet::next_name(snapshot, "Move")?,
         definition,
     })
+}
+/// Replace an existing Move Bodies feature's definition inside a transaction/preview candidate.
+pub fn replace_move_body(
+    snapshot: &mut DocumentSnapshot,
+    id: FeatureId,
+    definition: MoveBodyDefinition,
+) -> Result<(), Error> {
+    snapshot
+        .replace_move_body(id, definition)
+        .map_err(api_error)
 }
 fn api_error(error: impl std::fmt::Display) -> Error {
     Error(error.to_string())

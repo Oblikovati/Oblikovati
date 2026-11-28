@@ -14,7 +14,10 @@ pub mod legacy_profile;
 mod move_body;
 mod part_feature_transaction;
 mod part_owner;
-pub use move_body::{PreparedMoveBody, prepare_move_body};
+pub use move_body::{
+    PreparedMoveBody, build_move_body_definition, prepare_move_body,
+    prepare_move_body_with_metadata, replace_move_body,
+};
 mod reference_bytes;
 pub use datums::{
     DATUM_COMMAND_METHODS, DATUM_QUERY_METHODS, requires_part_replay, work_plane_reference,

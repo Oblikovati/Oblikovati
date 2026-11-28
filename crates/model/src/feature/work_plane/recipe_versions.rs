@@ -14,6 +14,7 @@ impl WorkPlaneDefinitionRecipe {
         match self {
             Self::Chamfer(_) => 16,
             Self::Hole(_) => 17,
+            Self::MoveBody(recipe) if recipe.version == 2 => 73,
             Self::MoveBody(_) => 18,
             Self::Shell(_) => 19,
             Self::SketchLoft(recipe) if recipe.placed.is_some() => 33,
@@ -98,6 +99,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::Chamfer(_) => 21,
             Self::Hole(recipe) if recipe.version == 2 => 52,
             Self::Hole(_) => 22,
+            Self::MoveBody(recipe) if recipe.version == 2 => 83,
             Self::MoveBody(_) => 23,
             Self::Shell(recipe) if recipe.version == 2 => 56,
             Self::Shell(_) => 24,
