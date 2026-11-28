@@ -391,7 +391,7 @@ impl BlendNamedTopology {
             resolution,
         )
     }
-    fn from_tagged_shell(
+    pub(crate) fn from_tagged_shell(
         history: &DocumentEditHistory,
         document: DocumentGuid,
         feature: FeatureId,

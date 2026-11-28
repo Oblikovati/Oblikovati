@@ -2,6 +2,8 @@
 //! Certified Part Freeform B-rep solid and surface evaluation (#3918).
 #[path = "freeform_cylinder.rs"]
 mod cylinder;
+#[path = "freeform_plane.rs"]
+mod plane;
 
 use crate::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure,
@@ -69,6 +71,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 ResolvedFreeformPrimitive::Torus(spec) => build_freeform_torus(spec)
                     .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
                 ResolvedFreeformPrimitive::Quadball(spec) => build_freeform_quadball(spec)
+                    .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
+                ResolvedFreeformPrimitive::Plane(spec) => plane::build_freeform_plane_shell(spec)
                     .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
             };
             shapes.push(built);
