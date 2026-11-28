@@ -172,7 +172,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     revolve_preview: Option<owner_blend::owner_revolve::RevolvePreview>,
     coil_preview: Option<owner_blend::owner_coil::CoilPreview>,
     emboss_preview: Option<owner_blend::owner_emboss::EmbossPreview>,
-    create_features: owner_blend::CreateFeatureState,
+    create_features: Box<owner_blend::CreateFeatureState>,
     extrusion_preview: Option<owner_extrusion_preview::ScenePreview>,
     extrusion_draft_preview: Option<oblikovati_gui::GuiExtrudePreview>,
     extrusion_profile_pick: Option<(oblikovati_gui::GuiExtrudeProfilePick, i32)>,

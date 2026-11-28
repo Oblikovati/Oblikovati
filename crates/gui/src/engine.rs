@@ -87,7 +87,7 @@ pub struct GuiFrameEngine {
     icons: crate::icons::GuiIconCache,
     raster_scale: f32,
     preferences: crate::ui_scale::GuiScalePreferences,
-    create_dialogs: create_dialogs::CreateFeatureDialogs,
+    create_dialogs: Box<create_dialogs::CreateFeatureDialogs>,
     extrude_dialog: crate::extrude_dialog::ExtrudeDialog,
     blend_dialog: crate::blend_dialog::BlendDialog,
     hole_dialog: crate::hole_dialog::HoleDialog,
