@@ -19,6 +19,12 @@ use crate::{
     history::DocumentSnapshot,
 };
 
+type ResolvedPrismPatternTarget<'a> = (
+    super::body_lineage::BodySlot,
+    Vec<&'a [u8]>,
+    ResolvedSketchDrivenPatternKind<'a>,
+);
+
 impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     pub(super) fn evaluate_sketch_driven_pattern<
         B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
@@ -161,14 +167,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         snapshot: &'a DocumentSnapshot,
         backend: &mut B,
         source_ids: &[FeatureId],
-    ) -> Result<
-        (
-            super::body_lineage::BodySlot,
-            Vec<&'a [u8]>,
-            ResolvedSketchDrivenPatternKind<'a>,
-        ),
-        PartFeatureFailure<Failure>,
-    > {
+    ) -> Result<ResolvedPrismPatternTarget<'a>, PartFeatureFailure<Failure>> {
         let mut slot = None;
         let mut sources = Vec::new();
         let mut target_keys = Vec::new();

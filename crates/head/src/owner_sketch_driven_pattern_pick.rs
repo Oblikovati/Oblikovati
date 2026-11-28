@@ -310,33 +310,25 @@ impl<
 }
 
 fn ray_point_distance(ray: [[f64; 3]; 2], point: [f64; 3]) -> Option<(f64, f64)> {
-    let dir = [
-        ray[1][0] - ray[0][0],
-        ray[1][1] - ray[0][1],
-        ray[1][2] - ray[0][2],
-    ];
-    let len_sq = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
+    let [origin, direction] = ray;
+    let len_sq =
+        direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2];
     if !len_sq.is_finite() || len_sq <= 1.0e-12 {
         return None;
     }
     let len = len_sq.sqrt();
-    let unit = [dir[0] / len, dir[1] / len, dir[2] / len];
+    let unit = [direction[0] / len, direction[1] / len, direction[2] / len];
     let to_pt = [
-        point[0] - ray[0][0],
-        point[1] - ray[0][1],
-        point[2] - ray[0][2],
+        point[0] - origin[0],
+        point[1] - origin[1],
+        point[2] - origin[2],
     ];
     let reach = to_pt[0] * unit[0] + to_pt[1] * unit[1] + to_pt[2] * unit[2];
-    if reach < 0.0 {
+    if !reach.is_finite() || reach < 0.0 {
         return None;
     }
-    let closest = [
-        ray[0][0] + unit[0] * reach,
-        ray[0][1] + unit[1] * reach,
-        ray[0][2] + unit[2] * reach,
-    ];
-    let dx = point[0] - closest[0];
-    let dy = point[1] - closest[1];
-    let dz = point[2] - closest[2];
+    let dx = to_pt[0] - reach * unit[0];
+    let dy = to_pt[1] - reach * unit[1];
+    let dz = to_pt[2] - reach * unit[2];
     Some(((dx * dx + dy * dy + dz * dz).sqrt(), reach))
 }
