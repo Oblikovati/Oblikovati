@@ -254,45 +254,13 @@ pub(crate) fn draw_panel_content(
             );
         }
         RibbonPanel::PartSurface => {
-            for (index, (label, action)) in [
-                (
-                    "Boundary Patch",
-                    GuiShellAction::BoundaryPatch(crate::GuiBoundaryPatchAction::Open),
-                ),
-                (
-                    "Extend",
-                    GuiShellAction::ExtendSurface(crate::GuiExtendSurfaceAction::Open),
-                ),
-                (
-                    "Replace Face",
-                    GuiShellAction::ReplaceFace(crate::GuiReplaceFaceAction::Open),
-                ),
-                (
-                    "Ruled Surface",
-                    GuiShellAction::RuledSurface(crate::GuiRuledSurfaceAction::Open),
-                ),
-                (
-                    "Stitch",
-                    GuiShellAction::Stitch(crate::GuiStitchAction::Open),
-                ),
-                (
-                    "Trim",
-                    GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::Open),
-                ),
-                (
-                    "Fit Mesh Face",
-                    GuiShellAction::FitMeshFace(crate::GuiFitMeshFaceAction::Open),
-                ),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let (position, size) = owners.icons.appearance.cell(index);
-                owners.icons.cursor(ui, origin, position);
-                owners
-                    .icons
-                    .command_button(ui, label, action, state, size, actions);
-            }
+            repair_panels::part_surface(ui, origin, state, owners, actions);
+        }
+        RibbonPanel::RepairTools => {
+            repair_panels::repair_tools(ui, origin, state, owners.icons, actions);
+        }
+        RibbonPanel::RepairModify => {
+            repair_panels::repair_modify(ui, origin, state, owners.icons, actions);
         }
         RibbonPanel::PartSimplification => {
             muted::muted_command(
@@ -481,6 +449,9 @@ fn single_command(
         );
     }
 }
+#[path = "ribbon_panel_contents_repair.rs"]
+mod repair_panels;
+
 fn appearance_controls(
     ui: &Ui,
     state: &GuiCommandState,

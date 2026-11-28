@@ -65,6 +65,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("document_tabs/strip_render.rs", "##open-document-tabs"),
     // The extrusion handle follows its projected distance tip in the viewport.
     ("extrude_handle.rs", "WINDOW"),
+    ("repair_bodies_dialog/tools.rs", "title"),
     ("ribbon_panel_additional.rs", "<dynamic>"),
     ("ribbon_panel_additional/bend_notice.rs", "modal:TITLE"),
     (

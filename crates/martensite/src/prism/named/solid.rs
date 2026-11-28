@@ -453,6 +453,7 @@ mod loft_revolve;
 mod mark_evaluation;
 mod mirror_evaluation;
 mod move_body_evaluation;
+mod repair_bodies_evaluation;
 mod replace_face_evaluation;
 mod ruled_surface_evaluation;
 mod shell_evaluation;

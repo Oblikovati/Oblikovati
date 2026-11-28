@@ -55,6 +55,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::BendPart(_) => 75,
             Self::Freeform(_) => 77,
             Self::IMate(_) => 78,
+            Self::RepairBodies(_) => 67,
             Self::SketchSweep(recipe) => match recipe.version {
                 7 => 29,
                 6 => 28,
@@ -146,6 +147,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::BendPart(_) => 85,
             Self::Freeform(_) => 87,
             Self::IMate(_) => 88,
+            Self::RepairBodies(_) => 77,
             Self::SketchSweep(recipe) => match recipe.version {
                 7 => 34,
                 6 => 33,

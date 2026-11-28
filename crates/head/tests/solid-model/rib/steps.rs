@@ -152,6 +152,13 @@ fn user_cancels_rib_failure(world: &mut ApplicationWorld) {
         super::solid_sketch_driven_pattern::cancel_sdp_from_shared(world);
         return;
     }
+    if super::super::diagnostics::window_geometry("Boundary Patch").is_some() {
+        let center = world.run_in_window("Boundary Patch", "Cancel").center();
+        world.click(super::super::diagnostics::pointer_pixels(center));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     click_modal_control(world, CREATE_FAILED_WINDOW, "Cancel");
 }
 

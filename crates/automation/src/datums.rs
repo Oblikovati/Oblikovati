@@ -201,6 +201,7 @@ impl DatumCollection {
             | WorkGeometryDefinition::FitMeshFace(_)
             | WorkGeometryDefinition::BendPart(_)
             | WorkGeometryDefinition::Freeform(_)
+            | WorkGeometryDefinition::RepairBodies(_)
             | WorkGeometryDefinition::Shell(_)
             | WorkGeometryDefinition::MoveBody(_)
             | WorkGeometryDefinition::Mirror(_)

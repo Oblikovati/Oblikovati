@@ -58,6 +58,7 @@ mod import;
 mod loft;
 mod mark;
 mod mirror;
+mod repair_bodies;
 mod replace_face;
 mod revolve;
 mod rib;
@@ -87,6 +88,10 @@ pub use loft::{
 };
 pub use mark::{
     MarkFeatureInputs, PreparedMark, build_mark_definition, prepare_mark_definition, replace_mark,
+};
+pub use repair_bodies::{
+    PreparedRepairBodies, RepairBodiesInputs, build_repair_bodies_definition,
+    prepare_repair_bodies_definition, replace_repair_bodies,
 };
 pub use replace_face::{
     PreparedReplaceFace, ReplaceFaceFeatureInputs, build_replace_face_definition,

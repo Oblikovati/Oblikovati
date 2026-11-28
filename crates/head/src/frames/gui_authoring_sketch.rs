@@ -143,6 +143,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::BendPart(action) => owner.bend_part_from_gui(action.clone()),
         GuiShellAction::FreeformBox(action) => owner.freeform_box_from_gui(action.clone()),
         GuiShellAction::Freeform(action) => owner.freeform_from_gui(action.clone()),
+        GuiShellAction::RepairBodies(action) => owner.repair_bodies_from_gui(action.clone()),
         GuiShellAction::FilletV2(action) => owner.fillet_v2_from_gui(action.clone()),
         GuiShellAction::ChamferV2(action) => owner.chamfer_v2_from_gui(action.clone()),
         GuiShellAction::ShellV2(action) => owner.shell_v2_from_gui(action.clone()),

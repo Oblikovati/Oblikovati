@@ -470,6 +470,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::SketchDrivenPattern(def) => {
                 self.evaluate_sketch_driven_pattern(snapshot, backend, id, def)
             }
+            PartFeatureDefinition::RepairBodies(definition) => {
+                self.evaluate_repair_bodies(backend, id, definition)
+            }
             definition @ PartFeatureDefinition::RectangularPattern(_) => {
                 self.evaluate_extrusion_pattern(snapshot, backend, id, definition)
             }

@@ -387,14 +387,6 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_chamfer_v2(feature, body, edges, input)
     }
-    fn evaluate_move_body(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        motions: &[oblikovati_model::feature::move_body::ResolvedBodyMotion],
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_move_body(feature, body, motions)
-    }
     fn evaluate_hole(
         &mut self,
         feature: FeatureId,
@@ -441,6 +433,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         self.evaluate_named_replace_face(feature, body, new_bodies, input)
     }
     delegate_named_body_eval! {
+        evaluate_move_body(&[oblikovati_model::feature::move_body::ResolvedBodyMotion]) => evaluate_named_move_body;
         evaluate_draft(oblikovati_model::feature::draft::ResolvedDraft) => evaluate_named_draft;
         evaluate_thread(oblikovati_model::feature::thread::ResolvedThread) => evaluate_named_thread;
         evaluate_delete_face(oblikovati_model::feature::delete_face::ResolvedDeleteFace) => evaluate_named_delete_face;
@@ -456,6 +449,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         evaluate_fit_mesh_face(oblikovati_model::feature::fit_mesh_face::ResolvedFitMeshFace) => evaluate_named_fit_mesh_face;
         evaluate_sketch_driven_pattern(oblikovati_model::feature::sketch_driven_pattern::ResolvedSketchDrivenPattern<'_>) => evaluate_named_sketch_driven_pattern;
         evaluate_bend_part(oblikovati_model::feature::bend_part::ResolvedBendPart) => evaluate_named_bend_part;
+        evaluate_repair_bodies(oblikovati_model::feature::repair_bodies::ResolvedRepairBodies) => evaluate_named_repair_bodies;
     }
     delegate_named_body_eval! {
         @create

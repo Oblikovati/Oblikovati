@@ -3,7 +3,27 @@
 use super::{result_names::require_unique, section_body::incident_names, *};
 use oblikovati_model::identity::SemanticReferenceName;
 
+macro_rules! tagged_shell_ctors {
+    ($($name:ident => $tag:literal),+ $(,)?) => {
+        $(
+            pub(crate) fn $name(
+                history: &DocumentEditHistory,
+                document: DocumentGuid,
+                feature: FeatureId,
+                shape: Shape,
+                resolution: Option<PrismResolution>,
+            ) -> Result<Self, String> {
+                Self::from_tagged_shell(history, document, feature, $tag, shape, resolution)
+            }
+        )+
+    };
+}
+
 impl BlendNamedTopology {
+    pub(in crate::prism::named::blend) fn raw_shape(&self) -> &Shape {
+        &self.shape
+    }
+
     pub(crate) fn from_derived(
         history: &DocumentEditHistory,
         document: DocumentGuid,
@@ -188,6 +208,32 @@ impl BlendNamedTopology {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn from_preserving_body(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        tag: &str,
+        primary_body: Vec<u8>,
+        deleted: Vec<Vec<u8>>,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let active_body =
+            SemanticReferenceName::new(document, feature.0, 4, tag, "body", &[1])?.encode()?;
+        Self::from_tagged_shell_with_bodies(
+            history,
+            document,
+            feature,
+            tag,
+            primary_body,
+            active_body,
+            deleted,
+            shape,
+            resolution,
+        )
+    }
+
     pub(crate) fn from_trimmed_shell_preserving_body(
         history: &DocumentEditHistory,
         document: DocumentGuid,
@@ -197,68 +243,34 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let active_body =
-            SemanticReferenceName::new(document, feature.0, 4, "surface-trim", "body", &[1])?
-                .encode()?;
-        Self::from_tagged_shell_with_bodies(
+        Self::from_preserving_body(
             history,
             document,
             feature,
             "surface-trim",
             primary_body,
-            active_body,
             deleted,
             shape,
             resolution,
         )
     }
 
-    pub(crate) fn from_boundary_patch_shell(
+    pub(crate) fn from_repair_shape_preserving_body(
         history: &DocumentEditHistory,
         document: DocumentGuid,
         feature: FeatureId,
+        primary_body: Vec<u8>,
+        deleted: Vec<Vec<u8>>,
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        Self::from_tagged_shell(
+        Self::from_preserving_body(
             history,
             document,
             feature,
-            "boundary-patch",
-            shape,
-            resolution,
-        )
-    }
-
-    pub(crate) fn from_ruled_surface_shell(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        Self::from_tagged_shell(
-            history,
-            document,
-            feature,
-            "ruled-surface",
-            shape,
-            resolution,
-        )
-    }
-
-    pub(crate) fn from_fit_mesh_face_shell(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        Self::from_tagged_shell(
-            history,
-            document,
-            feature,
-            "fit-mesh-face",
+            "repair-bodies",
+            primary_body,
+            deleted,
             shape,
             resolution,
         )
@@ -285,30 +297,24 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let active_body =
-            SemanticReferenceName::new(document, feature.0, 4, tag, "body", &[1])?.encode()?;
-        Self::from_tagged_shell_with_bodies(
+        Self::from_preserving_body(
             history,
             document,
             feature,
             tag,
             primary_body,
-            active_body,
             Vec::new(),
             shape,
             resolution,
         )
     }
 
-    pub(crate) fn from_stitch_shell(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        Self::from_tagged_shell(history, document, feature, "stitch", shape, resolution)
-    }
+    tagged_shell_ctors!(
+        from_boundary_patch_shell => "boundary-patch",
+        from_ruled_surface_shell => "ruled-surface",
+        from_fit_mesh_face_shell => "fit-mesh-face",
+        from_stitch_shell => "stitch",
+    );
 
     pub(crate) fn from_mirror_solid(
         history: &DocumentEditHistory,

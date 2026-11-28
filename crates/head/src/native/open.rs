@@ -213,6 +213,7 @@ impl NativeHeadWindow {
             injected_events: Default::default(),
             ribbon_settings_directory: None,
             gui_epoch: crate::clock::Instant::now(),
+            input_batch_now: None,
             clipboard,
             #[cfg(test)]
             _context_lease: context_lease,

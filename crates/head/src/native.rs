@@ -67,6 +67,7 @@ pub struct NativeHeadWindow {
     injected_events: std::collections::VecDeque<ViewportEvent>,
     ribbon_settings_directory: Option<std::path::PathBuf>,
     gui_epoch: crate::clock::Instant,
+    input_batch_now: Option<std::time::Duration>,
     clipboard: std::rc::Rc<clipboard::NativeClipboardChannel>,
     // Last so the GUI context drops before another test acquires the lease.
     #[cfg(test)]

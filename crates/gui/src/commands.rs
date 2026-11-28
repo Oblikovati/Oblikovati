@@ -391,6 +391,8 @@ pub enum GuiShellAction {
     Mirror(crate::GuiMirrorAction),
     RectangularPattern(crate::GuiRectangularPatternAction),
     SketchDrivenPattern(crate::GuiSketchDrivenPatternAction),
+    RepairBodies(crate::GuiRepairBodiesAction),
+    /// Selection mode, preview, or commit for Part Modify Fillet v2.
     FilletV2(crate::GuiFilletV2Action),
     ChamferV2(crate::GuiChamferV2Action),
     ShellV2(crate::GuiShellV2Action),

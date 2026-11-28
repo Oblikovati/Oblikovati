@@ -115,6 +115,9 @@ pub struct GuiModelBrowser {
     pub copy_object_edits: std::collections::BTreeMap<FeatureId, crate::GuiCopyObjectEditSeed>,
     /// Authored options for editable Bend Part features.
     pub bend_part_edits: std::collections::BTreeMap<FeatureId, crate::GuiBendPartEditSeed>,
+    /// Authored Repair Bodies entries and their diagnostic badges.
+    pub repair_bodies_entries:
+        std::collections::BTreeMap<FeatureId, crate::GuiRepairBodiesEntrySeed>,
     /// Named imported mesh entries listed under the 3rd Party browser folder.
     pub third_party_entries: Vec<String>,
     /// Editable extrusion distance sources, indexed by their current feature identities.

@@ -71,6 +71,9 @@ pub(crate) enum RibbonPanel {
     PartAnnotationManage,
     PartToleranceAnalysis,
     PresentationModel,
+    RepairTools,
+    RepairModify,
+    RepairExit,
 }
 impl RibbonPanel {
     pub(crate) fn label(self) -> &'static str {
@@ -137,6 +140,9 @@ impl RibbonPanel {
             Self::AnnotateText => "Text",
             Self::AnnotateSymbols => "Symbols",
             Self::PresentationModel => "Workshop",
+            Self::RepairTools => "Repair",
+            Self::RepairModify => "Modify",
+            Self::RepairExit => "Exit",
         }
     }
     pub(crate) fn command(self) -> Option<(&'static str, GuiShellAction)> {
@@ -147,6 +153,10 @@ impl RibbonPanel {
             Self::FreeformExit => (
                 "Finish Freeform",
                 GuiShellAction::Freeform(crate::GuiFreeformAction::Finish),
+            ),
+            Self::RepairExit => (
+                "Finish Repair",
+                GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::FinishRepair),
             ),
             Self::Modify => ("Delete", GuiShellAction::DeleteSketchSelection),
             Self::Navigate => ("Home", GuiShellAction::Home),
@@ -210,7 +220,9 @@ impl RibbonPanel {
             | Self::PartGeneralAnnotation
             | Self::PartAnnotationManage
             | Self::PartToleranceAnalysis
-            | Self::PresentationModel => {
+            | Self::PresentationModel
+            | Self::RepairTools
+            | Self::RepairModify => {
                 return None;
             }
         })
@@ -328,6 +340,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             }
             panels
         }
+        RibbonTab::Repair => vec![RepairTools, RepairModify, RepairExit],
         RibbonTab::Manage if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) => {
             vec![
                 ManageUpdate,

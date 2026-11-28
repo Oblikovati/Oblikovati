@@ -290,6 +290,17 @@ pub trait PartFeatureEvaluator {
             "boundary patch: expected an available surface patch evaluator".into(),
         ))
     }
+    /// Replay ordered Repair Bodies operations on a base body; example: `backend.evaluate_repair_bodies(id, body, input)`.
+    fn evaluate_repair_bodies(
+        &mut self,
+        _feature: FeatureId,
+        _body: &Self::Body,
+        _input: crate::feature::repair_bodies::ResolvedRepairBodies,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported(
+            "repair bodies: expected an available repair bodies evaluator".into(),
+        ))
+    }
     /// Resolve the sweep from a sketch plane to the current target body's bounds.
     /// Example: `backend.prism_through_all_span(body, plane, direction)?`.
     fn prism_through_all_span(
@@ -415,25 +426,12 @@ pub trait PartFeatureEvaluator {
             "copy object: expected an available copy-object evaluator".into(),
         ))
     }
-    /// Construct a finished Freeform B-rep solid body from resolved Freeform primitives.
-    fn evaluate_freeform(
-        &mut self,
-        _feature: FeatureId,
-        _input: crate::feature::freeform::ResolvedFreeform,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "freeform: expected an available freeform evaluator".into(),
-        ))
-    }
-    /// Construct a named imported body from an external STL or STEP file.
-    fn evaluate_imported_model(
-        &mut self,
-        _feature: FeatureId,
-        _input: crate::feature::imported_model::ResolvedImportedModel,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "import: expected an available imported-model evaluator".into(),
-        ))
+    unsupported_body_eval! {
+        @create
+        /// Construct a finished Freeform B-rep solid body from resolved Freeform primitives.
+        evaluate_freeform(crate::feature::freeform::ResolvedFreeform) => "freeform: expected an available freeform evaluator";
+        /// Construct a named imported body from an external STL or STEP file.
+        evaluate_imported_model(crate::feature::imported_model::ResolvedImportedModel) => "import: expected an available imported-model evaluator";
     }
     unsupported_body_eval! {
         /// Construct a fitted surface body from selected facets of an imported mesh body.

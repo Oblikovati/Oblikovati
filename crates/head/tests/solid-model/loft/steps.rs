@@ -50,6 +50,8 @@ mod solid_mirror;
 mod solid_move_bodies;
 #[path = "../rectangular_pattern/steps.rs"]
 mod solid_rectangular_pattern;
+#[path = "../repair-bodies/steps.rs"]
+mod solid_repair_bodies;
 #[path = "../replace_face/steps.rs"]
 mod solid_replace_face;
 #[path = "../rib/steps.rs"]

@@ -47,6 +47,7 @@ pub enum WorkPlaneDefinitionRecipe {
     FitMeshFace(crate::feature::fit_mesh_face::FitMeshFaceRecipe),
     BendPart(crate::feature::bend_part::BendPartRecipe),
     Freeform(crate::feature::freeform::FreeformRecipe),
+    RepairBodies(crate::feature::repair_bodies::RepairBodiesRecipe),
     MoveBody(crate::feature::move_body::MoveBodyRecipe),
     Shell(crate::feature::shell::ShellRecipe),
     Mirror(crate::feature::mirror::MirrorRecipe),
@@ -125,6 +126,7 @@ impl WorkPlaneDefinition {
             Self::FitMeshFace(definition) => Source::FitMeshFace(definition.recipe()),
             Self::BendPart(definition) => Source::BendPart(definition.recipe()),
             Self::Freeform(definition) => Source::Freeform(definition.recipe()),
+            Self::RepairBodies(definition) => Source::RepairBodies(definition.recipe()),
             Self::MoveBody(definition) => Source::MoveBody(definition.recipe()),
             Self::Shell(definition) => Source::Shell(definition.recipe()),
             Self::Mirror(mirror) => Source::Mirror(mirror.recipe().clone()),
@@ -275,6 +277,7 @@ fn restore_definition(
                 .map(|definition| WorkPlaneDefinition::BoundaryPatch(Box::new(definition)))
                 .map_err(WorkPlaneError::BodyReference)
         }
+        RepairBodies(recipe) => crate::feature::repair_bodies::restore_definition(recipe),
         Chamfer(recipe) => crate::feature::chamfer::ChamferDefinition::from_recipe(&recipe)
             .map(|definition| WorkPlaneDefinition::Chamfer(Box::new(definition)))
             .map_err(WorkPlaneError::BodyReference),

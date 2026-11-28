@@ -216,6 +216,7 @@ mod finish_dialog;
 mod hole_dialog;
 mod mark_dialog;
 mod mirror_dialog;
+mod repair_bodies_dialog;
 mod replace_face_dialog;
 mod sketch_driven_pattern_dialog;
 mod slot_dialog;
@@ -275,6 +276,11 @@ pub use mirror_dialog::{
     GuiMirrorAction, GuiMirrorComputeMethod, GuiMirrorEditSeed, GuiMirrorMode,
     GuiMirrorOriginPlane, GuiMirrorPick, GuiMirrorPickKind, GuiMirrorPickTarget, GuiMirrorPlaneRef,
     GuiMirrorPreview, GuiMirrorPreviewState, GuiMirrorRequest, GuiMirrorSolidOperation,
+};
+pub use repair_bodies_dialog::{
+    GuiRepairBodiesAction, GuiRepairBodiesEntrySeed, GuiRepairBodiesPick,
+    GuiRepairEnvironmentState, GuiRepairIntersectMethod, GuiRepairIntersectTarget,
+    GuiRepairNormalArrow, GuiRepairReverseMode, GuiRepairStitchMode, GuiRepairToolKind,
 };
 pub use replace_face_dialog::{
     GuiReplaceFaceAction, GuiReplaceFaceEditSeed, GuiReplaceFacePick, GuiReplaceFacePickMode,

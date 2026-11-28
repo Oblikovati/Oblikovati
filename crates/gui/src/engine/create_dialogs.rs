@@ -35,6 +35,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) copy_object: crate::copy_object_dialog::CopyObjectDialog,
     pub(super) bend_part: crate::bend_part_dialog::BendPartDialog,
     pub(super) freeform_box: crate::freeform_box_dialog::FreeformBoxDialog,
+    pub(super) repair_bodies: crate::repair_bodies_dialog::RepairBodiesDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -70,6 +71,7 @@ impl CreateFeatureDialogs {
         self.copy_object.register_dockable(registry)?;
         self.bend_part.register_dockable(registry)?;
         self.freeform_box.register_dockable(registry)?;
+        self.repair_bodies.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -103,6 +105,7 @@ impl CreateFeatureDialogs {
         self.sketch_driven_pattern.synchronize(state, actions);
         self.copy_object.synchronize(state, actions);
         self.bend_part.synchronize(state, actions);
+        self.repair_bodies.synchronize(state, actions);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.grounded_point.synchronize(state);
@@ -113,6 +116,12 @@ impl CreateFeatureDialogs {
             .status_prompt()
             .or_else(|| self.unwrap.status_prompt())
             .or_else(|| state.ucs.status_prompt())
+            .or_else(|| {
+                state
+                    .repair_environment
+                    .as_ref()
+                    .and_then(|env| env.status_prompt.as_deref())
+            })
     }
 
     pub(super) fn take_sketch_plane_request(&mut self) -> bool {
@@ -283,6 +292,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::IMate(crate::GuiIMateAction::OpenEdit(feature)) => {
                 self.imate.open(state, Some(feature), actions)
             }
+            GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open) => {
+                self.repair_bodies.open(state, actions)
+            }
             _ => {}
         }
     }
@@ -316,6 +328,7 @@ impl CreateFeatureDialogs {
         self.copy_object.close(actions);
         self.bend_part.close(actions);
         self.freeform_box.close(actions);
+        self.repair_bodies.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -369,5 +382,6 @@ impl CreateFeatureDialogs {
         self.bend_part.panel(ui, commands, (area, icons), selected);
         self.freeform_box
             .panel(ui, commands, (area, icons), selected);
+        self.repair_bodies.panel(ui, commands, area, selected);
     }
 }

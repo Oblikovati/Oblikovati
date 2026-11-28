@@ -68,6 +68,24 @@ impl<
         if let Some(changed) = self.handle_move_body_browser_feature(document, feature)? {
             return Ok(changed);
         }
+        if self.create_features.repair_bodies.dialog_active {
+            return self.try_select_repair_body_feature(document, feature);
+        }
+        let unchanged = self
+            .files
+            .workspace()
+            .session(document)
+            .ok()
+            .is_some_and(|session| {
+                session.selected_browser_feature() == Some(feature)
+                    && self.model_face.is_none()
+                    && self.model_edges.is_empty()
+                    && self.face_appearance_picks.is_empty()
+                    && self.selected_occurrence.is_none()
+            });
+        if unchanged {
+            return Ok(false);
+        }
         self.files
             .commands(document)
             .map_err(|cause| cause.to_string())?

@@ -176,6 +176,7 @@ enum Draft {
     CopyObject,
     BendPart,
     FreeformBox,
+    RepairBodies,
     MoveBody,
 }
 
@@ -299,6 +300,7 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
             crate::GuiBendPartAction::Open | crate::GuiBendPartAction::OpenEdit(_),
         ) => Draft::BendPart,
         GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => Draft::FreeformBox,
+        GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open) => Draft::RepairBodies,
         _ => return None,
     })
 }
