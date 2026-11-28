@@ -69,6 +69,14 @@ fn fraction_preview(world: &mut ApplicationWorld) {
 
 #[when("the user accepts the dialog")]
 fn accept_stacked_fraction(world: &mut ApplicationWorld) {
+    if super::super::diagnostics::window_geometry("Sculpt").is_some() {
+        let ok = world.run_in_window("Sculpt", "OK").center();
+        world.click(super::super::diagnostics::pointer_pixels(ok));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     click_editor_button(world, "OK");
 }
 

@@ -72,6 +72,8 @@ mod solid_replace_face;
 mod solid_rib;
 #[path = "../ruled-surface/steps.rs"]
 mod solid_ruled_surface;
+#[path = "../sculpt/steps.rs"]
+mod solid_sculpt;
 #[path = "../shell/steps.rs"]
 mod solid_shell;
 #[path = "../simplify/steps.rs"]
