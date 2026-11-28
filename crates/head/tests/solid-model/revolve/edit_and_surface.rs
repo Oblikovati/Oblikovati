@@ -439,6 +439,15 @@ fn field_reports_out_of_range(world: &mut ApplicationWorld) {
 #[then("the error indicator clears and OK is enabled")]
 #[then("the indicator clears and OK is enabled")]
 fn indicator_clears_ok_enabled(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Rectangular Pattern##part").is_some() {
+        let text = super::super::world::squeezed(&world.window_text("Rectangular Pattern##part"));
+        assert!(
+            !text.contains('!'),
+            "expected validation indicator cleared, saw {text}"
+        );
+        assert!(world.run_is_enabled("OK"));
+        return;
+    }
     let preview = world.state().revolve_preview.unwrap();
     assert_eq!(preview.result, GuiRevolvePreview::Ready);
     assert!(world.run_is_enabled("OK"));
