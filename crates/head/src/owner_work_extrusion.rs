@@ -287,6 +287,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.repair_bodies_command(action)
         }
+        fn ipart_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiIpartAction,
+        ) -> Result<bool, String> {
+            self.ipart_command(action)
+        }
         fn fillet_v2_from_gui(
             &mut self,
             action: oblikovati_gui::GuiFilletV2Action,

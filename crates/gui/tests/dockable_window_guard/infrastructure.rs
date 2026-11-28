@@ -227,5 +227,6 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("thread_dialog/modals.rs", "modal:NO_FACES_TITLE"),
     // Viewport-anchored direct-edit manipulator HUD and transient work-plane angle prompt.
     ("direct_edit_dialog/manipulator.rs", "MANIPULATOR_WINDOW"),
+    ("ipart_dialog/options.rs", "modal:OPTIONS_TITLE"),
     ("work_plane_dialog/mod.rs", "ANGLE_WINDOW"),
 ];

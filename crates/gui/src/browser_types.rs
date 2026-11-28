@@ -20,6 +20,10 @@ pub struct GuiModelBrowser {
     pub has_origin: bool,
     /// Part members owned by the document, including its active member.
     pub model_states: Option<oblikovati_model::model_state::ModelStateMembers>,
+    /// Authored iPart factory table, if present on this part document.
+    pub ipart_factory: Option<oblikovati_model::ipart_factory::IpartFactory>,
+    /// Document parameters offered in the iPart Author Parameters tab.
+    pub ipart_parameters: Vec<crate::GuiIpartParameterCandidate>,
     /// Persisted part views, including the active row and stored display settings.
     pub part_design_views: Option<oblikovati_model::part_design_view::PartDesignViews>,
     pub sketches: Vec<GuiBrowserSketch>,
