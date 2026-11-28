@@ -316,6 +316,8 @@ pub struct GuiCommandState {
     pub sketch_formats: oblikovati_api::types::SketchFormatModes,
     /// Active Freeform feature being edited in the Freeform environment, if any.
     pub active_freeform_feature: Option<oblikovati_model::feature::FeatureId>,
+    /// Whether Select Through is active (highlighted) in the Freeform environment.
+    pub freeform_select_through: bool,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.

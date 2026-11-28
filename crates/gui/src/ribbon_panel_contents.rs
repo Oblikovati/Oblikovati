@@ -9,6 +9,7 @@ mod appearance_tools;
 pub(super) use appearance_tools::highlight_new;
 mod appearance_view;
 mod factory_scope;
+mod freeform;
 mod muted;
 pub(crate) use muted::{
     FLOATING_NOTES_HEIGHT, FLOATING_NOTES_WIDTH, compact_modify_commands, compact_modify_width,
@@ -231,6 +232,12 @@ pub(crate) fn draw_panel_content(
         }
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
             muted::part_freeform_controls(ui, origin, state, owners.icons, actions);
+        }
+        RibbonPanel::FreeformEdit => {
+            freeform::freeform_edit_controls(ui, origin, state, owners.icons, actions);
+        }
+        RibbonPanel::FreeformTools => {
+            freeform::freeform_tools_controls(ui, origin, state, owners.icons, actions);
         }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);
