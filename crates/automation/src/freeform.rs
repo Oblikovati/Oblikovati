@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Typed Part Freeform creation and editing through the certified part replay owner (#3918).
+use oblikovati_api::Error;
+use oblikovati_model::{
+    feature::{
+        FeatureId,
+        freeform::{FreeformBoxSpec, FreeformDefinition, FreeformPrimitive},
+    },
+    history::{DocumentSnapshot, RecipeReservations},
+};
+
+/// A validated Freeform feature recipe shared by creation and commit.
+#[derive(Clone)]
+pub struct PreparedFreeform {
+    name: String,
+    definition: FreeformDefinition,
+}
+
+impl PreparedFreeform {
+    /// Inspect the generated feature name (`Form1`, `Form2`, ...).
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Inspect the validated Freeform definition; example: `prepared.definition()`.
+    pub fn definition(&self) -> &FreeformDefinition {
+        &self.definition
+    }
+
+    /// Add the prepared Freeform feature to a private candidate or transaction.
+    pub fn create(
+        self,
+        snapshot: &mut DocumentSnapshot,
+        ids: &mut RecipeReservations<'_>,
+    ) -> Result<FeatureId, Error> {
+        snapshot
+            .create_freeform(&self.name, self.definition, ids)
+            .map_err(|cause| Error(cause.to_string()))
+    }
+}
+
+/// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Box primitive.
+/// Example: `prepare_freeform_box(snapshot, spec, false)?`.
+pub fn prepare_freeform_box(
+    snapshot: &DocumentSnapshot,
+    spec: FreeformBoxSpec,
+    finished: bool,
+) -> Result<PreparedFreeform, Error> {
+    let definition = FreeformDefinition::from_box(spec, finished).map_err(Error)?;
+    Ok(PreparedFreeform {
+        name: crate::fillet::next_name(snapshot, "Form")?,
+        definition,
+    })
+}
+
+/// Replace an existing Freeform feature's definition inside a transaction/preview candidate.
+/// Example: `replace_freeform(candidate, id, definition)?`.
+pub fn replace_freeform(
+    snapshot: &mut DocumentSnapshot,
+    id: FeatureId,
+    definition: FreeformDefinition,
+) -> Result<(), Error> {
+    snapshot
+        .edit_freeform(id, definition)
+        .map_err(|cause| Error(cause.to_string()))
+}
+
+/// Append a validated Freeform primitive to an existing Form feature in place.
+/// Example: `append_freeform_primitive(snapshot, id, FreeformPrimitive::Box(spec))?`.
+pub fn append_freeform_primitive(
+    snapshot: &mut DocumentSnapshot,
+    id: FeatureId,
+    primitive: FreeformPrimitive,
+) -> Result<FreeformDefinition, Error> {
+    let feature = snapshot
+        .work_geometry
+        .get(id)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let oblikovati_model::feature::part::PartFeatureDefinition::Freeform(current) =
+        feature.definition()
+    else {
+        return Err(Error(format!(
+            "feature {id:?}: expected a Freeform feature"
+        )));
+    };
+    let updated = current.with_appended_primitive(primitive).map_err(Error)?;
+    replace_freeform(snapshot, id, updated.clone())?;
+    Ok(updated)
+}

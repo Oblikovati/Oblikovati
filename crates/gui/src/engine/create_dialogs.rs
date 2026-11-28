@@ -33,6 +33,7 @@ pub(super) struct CreateFeatureDialogs {
         crate::sketch_driven_pattern_dialog::SketchDrivenPatternDialog,
     pub(super) copy_object: crate::copy_object_dialog::CopyObjectDialog,
     pub(super) bend_part: crate::bend_part_dialog::BendPartDialog,
+    pub(super) freeform_box: crate::freeform_box_dialog::FreeformBoxDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -66,6 +67,7 @@ impl CreateFeatureDialogs {
         self.sketch_driven_pattern.register_dockable(registry)?;
         self.copy_object.register_dockable(registry)?;
         self.bend_part.register_dockable(registry)?;
+        self.freeform_box.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -269,6 +271,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::OpenEdit(f)) => {
                 self.surface_trim.open(state, Some(f), actions)
             }
+            GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => {
+                self.freeform_box.open(state, actions)
+            }
             _ => {}
         }
     }
@@ -300,6 +305,7 @@ impl CreateFeatureDialogs {
         self.sketch_driven_pattern.close(actions);
         self.copy_object.close(actions);
         self.bend_part.close(actions);
+        self.freeform_box.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -350,5 +356,7 @@ impl CreateFeatureDialogs {
         self.copy_object
             .panel(ui, commands, (area, icons), selected);
         self.bend_part.panel(ui, commands, (area, icons), selected);
+        self.freeform_box
+            .panel(ui, commands, (area, icons), selected);
     }
 }

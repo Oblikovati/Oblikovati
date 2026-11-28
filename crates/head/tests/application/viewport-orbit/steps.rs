@@ -262,7 +262,7 @@ fn click_ok(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
-    for window in ["Boundary Patch", "Trim Surface", "Move Bodies"] {
+    for window in ["Boundary Patch", "Trim Surface", "Move Bodies", "Box"] {
         if diagnostics::window_geometry(window).is_some() {
             let button = world.run_in_window(window, "OK").center();
             world.click(diagnostics::pointer_pixels(button));

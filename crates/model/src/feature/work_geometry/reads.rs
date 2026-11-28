@@ -29,6 +29,7 @@ impl WorkGeometryDefinition {
             Self::RuledSurface(definition) => return definition.reads(),
             Self::FitMeshFace(definition) => return definition.reads(),
             Self::BendPart(definition) => return definition.reads(),
+            Self::Freeform(definition) => return definition.reads(),
             Self::Shell(definition) => return definition.reads(),
             Self::Mirror(definition) => return definition.reads(),
             Self::CircularPattern(definition) => return definition.reads(),

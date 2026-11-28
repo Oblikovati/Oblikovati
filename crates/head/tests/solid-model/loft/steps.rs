@@ -34,6 +34,8 @@ mod solid_fillet;
 mod solid_finish;
 #[path = "../fit_mesh_face/steps.rs"]
 mod solid_fit_mesh_face;
+#[path = "../freeform-box/steps.rs"]
+mod solid_freeform_box;
 #[path = "../hole/steps.rs"]
 mod solid_hole;
 #[path = "../import/steps.rs"]

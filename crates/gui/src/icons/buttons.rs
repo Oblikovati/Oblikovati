@@ -259,6 +259,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::Open) => {
             IconGlyph::SketchDrivenPattern
         }
+        GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => IconGlyph::FreeformBox,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::Finish) => IconGlyph::FinishSketch,
         _ => return None,
     })
 }

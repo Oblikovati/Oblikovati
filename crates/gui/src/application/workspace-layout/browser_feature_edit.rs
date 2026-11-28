@@ -88,6 +88,9 @@ pub(super) fn feature_edit_action(
     if browser.fit_mesh_face_edits.contains_key(&feature.id) {
         return GuiShellAction::FitMeshFace(crate::GuiFitMeshFaceAction::OpenEdit(feature.id));
     }
+    if browser.freeform_features.contains(&feature.id) {
+        return GuiShellAction::Freeform(crate::GuiFreeformAction::OpenEdit(feature.id));
+    }
     if browser
         .part_rectangular_pattern_edits
         .contains_key(&feature.id)

@@ -59,6 +59,8 @@ pub(crate) enum RibbonPanel {
     PartNotes,
     PartShapeGenerator,
     PartFreeform,
+    FreeformCreate,
+    FreeformExit,
     PartSurface,
     PartPlastic,
     PartHarness,
@@ -114,6 +116,8 @@ impl RibbonPanel {
             Self::PartNotes => "Notes",
             Self::PartShapeGenerator => "Shape Generator",
             Self::PartFreeform => "Create Freeform",
+            Self::FreeformCreate => "Create",
+            Self::FreeformExit => "Return",
             Self::PartSurface => "Surface",
             Self::PartPlastic => "Plastic Part",
             Self::PartHarness => "Harness",
@@ -140,6 +144,10 @@ impl RibbonPanel {
             Self::Launch => ("New Part", GuiShellAction::NewPart),
             Self::Sketch => ("Start 2D Sketch", GuiShellAction::ChooseSketchPlane),
             Self::Exit => ("Finish Sketch", GuiShellAction::FinishSketch),
+            Self::FreeformExit => (
+                "Finish Freeform",
+                GuiShellAction::Freeform(crate::GuiFreeformAction::Finish),
+            ),
             Self::Modify => ("Delete", GuiShellAction::DeleteSketchSelection),
             Self::Navigate => ("Home", GuiShellAction::Home),
             Self::ManageUpdate => ("Update", GuiShellAction::UpdatePart),
@@ -192,6 +200,7 @@ impl RibbonPanel {
             | Self::PartNotes
             | Self::PartShapeGenerator
             | Self::PartFreeform
+            | Self::FreeformCreate
             | Self::PartSurface
             | Self::PartPlastic
             | Self::PartHarness
@@ -252,7 +261,6 @@ pub(crate) fn panels_for_placement(
 fn side_model_groups(panel: RibbonPanel) -> impl Iterator<Item = RibbonPanel> {
     use RibbonPanel::*;
     let extra: &[RibbonPanel] = match panel {
-        PartPattern => &[PartFreeform],
         PartSurface => &[Parameters],
         PartSimplification => &[PartPlastic, ToolMeasure, Insert, PartHarness, PartFactory],
         PartSimulation => &[PartConvert],
@@ -268,7 +276,6 @@ fn floating_groups(panel: RibbonPanel) -> impl Iterator<Item = RibbonPanel> {
     use RibbonPanel::*;
     let entries = match panel {
         PartModify => [Some(panel), Some(PartShapeGenerator), None, None, None],
-        PartPattern => [Some(panel), Some(PartFreeform), None, None, None],
         PartNotes => [
             Some(PartGeometricAnnotation),
             Some(PartGeneralAnnotation),
@@ -294,6 +301,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             PartExplore,
             PartWorkFeatures,
             PartPattern,
+            PartFreeform,
             PartSurface,
             PartSimplification,
             Parameters,
@@ -310,6 +318,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
         }
         RibbonTab::Annotate => vec![AnnotateDimension, AnnotateText, AnnotateSymbols],
         RibbonTab::Presentation => vec![PresentationModel],
+        RibbonTab::Freeform => vec![FreeformCreate, FreeformExit],
         RibbonTab::Sketch => {
             let mut panels = vec![
                 Create, Constrain, Layout, Modify, Insert, Format, Parameters, Exit,

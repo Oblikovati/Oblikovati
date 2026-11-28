@@ -53,6 +53,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::FitMeshFace(_) => 68,
             Self::CopyObject(_) => 74,
             Self::BendPart(_) => 75,
+            Self::Freeform(_) => 77,
             Self::SketchSweep(recipe) => match recipe.version {
                 7 => 29,
                 6 => 28,
@@ -142,6 +143,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::FitMeshFace(_) => 78,
             Self::CopyObject(_) => 84,
             Self::BendPart(_) => 85,
+            Self::Freeform(_) => 87,
             Self::SketchSweep(recipe) => match recipe.version {
                 7 => 34,
                 6 => 33,

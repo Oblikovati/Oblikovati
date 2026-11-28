@@ -15,6 +15,17 @@ use oblikovati_model::{
 };
 
 macro_rules! delegate_named_body_eval {
+    (@create $($method:ident($input:ty) => $target:ident;)+) => {
+        $(
+            fn $method(
+                &mut self,
+                feature: FeatureId,
+                input: $input,
+            ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+                self.$target(feature, input)
+            }
+        )+
+    };
     ($($method:ident($input:ty) => $target:ident;)+) => {
         $(
             fn $method(
@@ -420,14 +431,6 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_copy_object(feature, sources, target, input)
     }
-    fn evaluate_draft(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::draft::ResolvedDraft,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_draft(feature, body, input)
-    }
     fn evaluate_replace_face(
         &mut self,
         feature: FeatureId,
@@ -438,6 +441,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         self.evaluate_named_replace_face(feature, body, new_bodies, input)
     }
     delegate_named_body_eval! {
+        evaluate_draft(oblikovati_model::feature::draft::ResolvedDraft) => evaluate_named_draft;
         evaluate_thread(oblikovati_model::feature::thread::ResolvedThread) => evaluate_named_thread;
         evaluate_delete_face(oblikovati_model::feature::delete_face::ResolvedDeleteFace) => evaluate_named_delete_face;
         evaluate_mirror_feature(oblikovati_model::feature::mirror::ResolvedMirrorFeature<'_>) => evaluate_named_mirror_feature;
@@ -451,6 +455,11 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         evaluate_fit_mesh_face(oblikovati_model::feature::fit_mesh_face::ResolvedFitMeshFace) => evaluate_named_fit_mesh_face;
         evaluate_sketch_driven_pattern(oblikovati_model::feature::sketch_driven_pattern::ResolvedSketchDrivenPattern<'_>) => evaluate_named_sketch_driven_pattern;
         evaluate_bend_part(oblikovati_model::feature::bend_part::ResolvedBendPart) => evaluate_named_bend_part;
+    }
+    delegate_named_body_eval! {
+        @create
+        evaluate_boundary_patch(oblikovati_model::feature::boundary_patch::ResolvedBoundaryPatch<'_>) => evaluate_named_boundary_patch;
+        evaluate_freeform(oblikovati_model::feature::freeform::ResolvedFreeform) => evaluate_named_freeform;
     }
     fn evaluate_stitch(
         &mut self,
@@ -476,13 +485,6 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         input: oblikovati_model::feature::surface_trim::ResolvedSurfaceTrim,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_surface_trim(feature, body, tool_body, input)
-    }
-    fn evaluate_boundary_patch(
-        &mut self,
-        feature: FeatureId,
-        input: oblikovati_model::feature::boundary_patch::ResolvedBoundaryPatch<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_boundary_patch(feature, input)
     }
     fn evaluate_shell(
         &mut self,

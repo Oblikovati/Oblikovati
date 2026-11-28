@@ -216,7 +216,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::Create | RibbonPanel::Sketch | RibbonPanel::DrawingSketch => {
             IconGlyph::CreateSketch
         }
-        RibbonPanel::Exit => IconGlyph::FinishSketch,
+        RibbonPanel::Exit | RibbonPanel::FreeformExit => IconGlyph::FinishSketch,
         RibbonPanel::Constrain => IconGlyph::Coincident,
         RibbonPanel::Layout => IconGlyph::CreateBlock,
         RibbonPanel::Modify | RibbonPanel::PresentationModel => IconGlyph::Move,
@@ -262,7 +262,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::PartModify => IconGlyph::Fillet,
         RibbonPanel::PartWorkFeatures => IconGlyph::WorkPlane,
         RibbonPanel::PartSimplification | RibbonPanel::PartShapeGenerator => IconGlyph::Simplify,
-        RibbonPanel::PartFreeform => IconGlyph::Envelope,
+        RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => IconGlyph::FreeformBox,
         RibbonPanel::PartPlastic => IconGlyph::Shell,
         RibbonPanel::PartHarness => IconGlyph::WorkAxis,
         RibbonPanel::PartFactory => IconGlyph::NewAssembly,

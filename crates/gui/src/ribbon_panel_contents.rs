@@ -241,6 +241,18 @@ pub(crate) fn draw_panel_content(
                 actions,
             );
         }
+        RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
+            let (position, size) = owners.icons.appearance.cell(0);
+            owners.icons.cursor(ui, origin, position);
+            owners.icons.command_button(
+                ui,
+                "Box",
+                GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open),
+                state,
+                size,
+                actions,
+            );
+        }
         RibbonPanel::PartSurface => {
             for (index, (label, action)) in [
                 (

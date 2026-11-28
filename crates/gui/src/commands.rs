@@ -331,6 +331,8 @@ pub enum GuiShellAction {
     FitMeshFace(crate::GuiFitMeshFaceAction),
     CopyObject(crate::GuiCopyObjectAction),
     BendPart(crate::GuiBendPartAction),
+    FreeformBox(crate::GuiFreeformBoxAction),
+    Freeform(crate::GuiFreeformAction),
     ValidateOffsetPlane {
         document: u64,
         offset: String,

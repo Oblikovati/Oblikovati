@@ -72,6 +72,9 @@ pub use super::fit_mesh_face::{
     FitMeshFaceInputs, PreparedFitMeshFace, build_fit_mesh_face_definition,
     prepare_fit_mesh_face_definition, replace_fit_mesh_face,
 };
+pub use super::freeform::{
+    PreparedFreeform, append_freeform_primitive, prepare_freeform_box, replace_freeform,
+};
 pub use super::mirror::{
     MirrorInputs, PreparedMirror, build_mirror_definition, prepare_mirror_definition,
     replace_mirror,

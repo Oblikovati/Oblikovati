@@ -134,13 +134,14 @@ fn document_tabs_keep_sketch_context_off_other_document_types() {
             &[RibbonTab::Tools, RibbonTab::View][..],
         ),
     ] {
-        assert_eq!(document_tabs(&key, true, false), tabs);
+        assert_eq!(document_tabs(&key, true, false, false), tabs);
     }
-    let zero_tabs = document_tabs(&ZERO_DOC_RIBBON, true, false);
+    let zero_tabs = document_tabs(&ZERO_DOC_RIBBON, true, false, false);
     assert_eq!(zero_tabs, [RibbonTab::GetStarted, RibbonTab::Tools]);
-    assert!(document_tabs(&PART_RIBBON, false, false).contains(&RibbonTab::Sketch));
-    assert!(document_tabs(&ASSEMBLY_RIBBON, true, false).contains(&RibbonTab::Sketch));
-    assert!(!document_tabs(&ASSEMBLY_RIBBON, false, false).contains(&RibbonTab::Sketch));
+    assert!(document_tabs(&PART_RIBBON, false, false, false).contains(&RibbonTab::Sketch));
+    assert!(document_tabs(&ASSEMBLY_RIBBON, true, false, false).contains(&RibbonTab::Sketch));
+    assert!(!document_tabs(&ASSEMBLY_RIBBON, false, false, false).contains(&RibbonTab::Sketch));
+    assert!(document_tabs(&PART_RIBBON, false, true, false).contains(&RibbonTab::Freeform));
 }
 #[test]
 fn tab_names_match_the_go_command_registry() {
@@ -164,8 +165,8 @@ fn each_document_kind_opens_on_its_own_tab() {
         (DRAWING_RIBBON, false, RibbonTab::PlaceViews),
         (PRESENTATION_RIBBON, false, RibbonTab::Presentation),
     ] {
-        let tabs = document_tabs(&key, false, sheet_metal);
-        assert_eq!(contextual_tab(&tabs, false), expected);
+        let tabs = document_tabs(&key, false, false, sheet_metal);
+        assert_eq!(contextual_tab(&tabs, false, false), expected);
     }
 }
 

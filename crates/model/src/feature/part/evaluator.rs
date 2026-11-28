@@ -412,15 +412,14 @@ pub trait PartFeatureEvaluator {
             "copy object: expected an available copy-object evaluator".into(),
         ))
     }
-    /// Construct a fitted surface body from selected facets of an imported mesh body.
-    fn evaluate_fit_mesh_face(
+    /// Construct a finished Freeform B-rep solid body from resolved Freeform primitives.
+    fn evaluate_freeform(
         &mut self,
         _feature: FeatureId,
-        _body: &Self::Body,
-        _input: crate::feature::fit_mesh_face::ResolvedFitMeshFace,
+        _input: crate::feature::freeform::ResolvedFreeform,
     ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
         Err(PartFeatureFailure::Unsupported(
-            "fit mesh face: expected an available fit-mesh-face evaluator".into(),
+            "freeform: expected an available freeform evaluator".into(),
         ))
     }
     /// Construct a named imported body from an external STL or STEP file.
@@ -434,6 +433,8 @@ pub trait PartFeatureEvaluator {
         ))
     }
     unsupported_body_eval! {
+        /// Construct a fitted surface body from selected facets of an imported mesh body.
+        evaluate_fit_mesh_face(crate::feature::fit_mesh_face::ResolvedFitMeshFace) => "fit mesh face: expected an available fit-mesh-face evaluator";
         /// Unfold one or more selected solid faces into a planar surface body.
         evaluate_unwrap(crate::feature::unwrap::ResolvedUnwrap<'_>) => "unwrap: expected an available unwrap evaluator";
         /// Apply a solved Emboss (raise, engrave, or level-to-plane) to a target body.

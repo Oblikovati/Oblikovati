@@ -63,6 +63,7 @@ pub(crate) enum RibbonTab {
     Annotate,
     Presentation,
     Sketch,
+    Freeform,
     Tools,
     Manage,
     View,
@@ -78,6 +79,7 @@ impl RibbonTab {
             Self::Annotate => "Annotate",
             Self::Presentation => "Presentation",
             Self::Sketch => "Sketch",
+            Self::Freeform => "Freeform",
             Self::Tools => "Tools",
             Self::Manage => "Manage",
             Self::View => "View",
@@ -86,7 +88,7 @@ impl RibbonTab {
 }
 #[derive(Default)]
 pub(crate) struct DocumentRibbon {
-    previous: Option<(RibbonKey, bool, bool)>,
+    previous: Option<(RibbonKey, bool, bool, bool)>,
     previous_document: Option<u64>,
     pre_sketch_tab: Option<(u64, RibbonTab)>,
     before_home: Option<(u64, RibbonTab, RibbonPlacement)>,
@@ -182,9 +184,10 @@ impl DocumentRibbon {
     pub(crate) fn prepare(&mut self, state: &GuiCommandState) -> RibbonFrame {
         let key = document_ribbon_key(state);
         let sketch = state.authoring == GuiAuthoringContext::Sketch;
+        let freeform = state.authoring == GuiAuthoringContext::Freeform;
         let sheet_metal = active_sheet_metal(state);
-        let tabs = document_tabs(&key, sketch, sheet_metal);
-        let identity = (key, sketch, sheet_metal);
+        let tabs = document_tabs(&key, sketch, freeform, sheet_metal);
+        let identity = (key, sketch, freeform, sheet_metal);
         let changed = self.previous.as_ref() != Some(&identity);
         self.settling_frames = self.settling_frames.saturating_sub(1);
         if changed {
@@ -207,10 +210,10 @@ impl DocumentRibbon {
     fn update_contextual_tab(
         &mut self,
         document: Option<u64>,
-        identity: &(RibbonKey, bool, bool),
+        identity: &(RibbonKey, bool, bool, bool),
         tabs: &[RibbonTab],
     ) {
-        let was_sketch = self.previous.as_ref().is_some_and(|(_, sketch, _)| *sketch);
+        let was_sketch = self.previous.as_ref().is_some_and(|(_, s, _, _)| *s);
         if identity.1 && !was_sketch && document == self.previous_document {
             self.pre_sketch_tab = document.map(|id| (id, self.active));
         }
@@ -219,15 +222,15 @@ impl DocumentRibbon {
         }
         self.active = self
             .restored_part_tab(document, identity, tabs)
-            .unwrap_or_else(|| contextual_tab(tabs, identity.1));
+            .unwrap_or_else(|| contextual_tab(tabs, identity.1, identity.2));
     }
     fn restored_part_tab(
         &self,
         document: Option<u64>,
-        identity: &(RibbonKey, bool, bool),
+        identity: &(RibbonKey, bool, bool, bool),
         tabs: &[RibbonTab],
     ) -> Option<RibbonTab> {
-        if identity.1 || !self.previous.as_ref().is_some_and(|(_, sketch, _)| *sketch) {
+        if identity.1 || !self.previous.as_ref().is_some_and(|(_, s, _, _)| *s) {
             return None;
         }
         let (saved_document, tab) = self.pre_sketch_tab?;
@@ -235,13 +238,17 @@ impl DocumentRibbon {
     }
     fn keep_tab_after_sketch(
         &self,
-        identity: &(RibbonKey, bool, bool),
+        identity: &(RibbonKey, bool, bool, bool),
         tabs: &[RibbonTab],
     ) -> bool {
         self.previous
             .as_ref()
-            .is_some_and(|(old_key, old_sketch, old_sheet)| {
-                old_key == &identity.0 && *old_sketch && !identity.1 && *old_sheet == identity.2
+            .is_some_and(|(old_key, old_sketch, old_ff, old_sheet)| {
+                old_key == &identity.0
+                    && *old_sketch
+                    && !identity.1
+                    && *old_ff == identity.2
+                    && *old_sheet == identity.3
             })
             && self.active != RibbonTab::Sketch
             && tabs.contains(&self.active)
@@ -281,7 +288,12 @@ fn active_sheet_metal(state: &GuiCommandState) -> bool {
         .iter()
         .any(|row| Some(row.id) == state.document && row.sub_type == SUB_TYPE_SHEET_METAL_PART.0)
 }
-fn document_tabs(key: &RibbonKey, sketch: bool, sheet_metal: bool) -> Vec<RibbonTab> {
+fn document_tabs(
+    key: &RibbonKey,
+    sketch: bool,
+    freeform: bool,
+    sheet_metal: bool,
+) -> Vec<RibbonTab> {
     if *key == ZERO_DOC_RIBBON {
         return vec![RibbonTab::GetStarted, RibbonTab::Tools];
     }
@@ -292,6 +304,9 @@ fn document_tabs(key: &RibbonKey, sketch: bool, sheet_metal: bool) -> Vec<Ribbon
         } else {
             RibbonTab::Model
         });
+        if freeform {
+            tabs.push(RibbonTab::Freeform);
+        }
     }
     if *key == ASSEMBLY_RIBBON {
         tabs.push(RibbonTab::Assemble);
@@ -318,8 +333,11 @@ fn document_tabs(key: &RibbonKey, sketch: bool, sheet_metal: bool) -> Vec<Ribbon
     }
     tabs
 }
-fn contextual_tab(tabs: &[RibbonTab], sketch: bool) -> RibbonTab {
-    // Enter sketch on its contextual tab; otherwise use the document's first tab.
+fn contextual_tab(tabs: &[RibbonTab], sketch: bool, freeform: bool) -> RibbonTab {
+    // Enter sketch or freeform on its contextual tab; otherwise use the document's first tab.
+    if freeform && tabs.contains(&RibbonTab::Freeform) {
+        return RibbonTab::Freeform;
+    }
     if sketch && tabs.contains(&RibbonTab::Sketch) {
         return RibbonTab::Sketch;
     }
