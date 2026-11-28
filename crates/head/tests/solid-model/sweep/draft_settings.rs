@@ -158,6 +158,15 @@ fn shows_recent_twist(world: &mut ApplicationWorld) {
 #[when("the edit is cancelled")]
 fn cancel_twist_draft(world: &mut ApplicationWorld) {
     let generation = world.state().document_generation;
+    if super::super::diagnostics::window_geometry("Bend Part").is_some() {
+        let cancel = world.run_in_window("Bend Part", "Cancel").center();
+        world.click(super::super::diagnostics::pointer_pixels(cancel));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        assert_eq!(world.state().document_generation, generation);
+        assert!(world.state().bend_part_preview.is_none());
+        return;
+    }
     click_panel(world, "Cancel");
     assert_eq!(world.state().document_generation, generation);
     assert!(world.state().sweep_preview.is_none());
