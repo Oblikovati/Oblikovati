@@ -203,6 +203,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("mark_dialog/modals.rs", "modal:NOTICE_TITLE"),
     ("mirror_dialog/controls.rs", "modal:EDIT_FAILURE_TITLE"),
     (
+        "rectangular_pattern_dialog/modals.rs",
+        "modal:EDIT_FAILED_TITLE",
+    ),
+    (
         "replace_face_dialog/controls.rs",
         "modal:FAILURE_WINDOW_TITLE",
     ),
