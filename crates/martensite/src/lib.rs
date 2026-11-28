@@ -129,6 +129,7 @@ pub use boundary_patch::{chain_sketch_boundary_loop, is_interior_diagonal_curve}
 mod decal;
 mod derive;
 mod emboss;
+mod fit_mesh_face;
 pub mod import;
 mod revolve;
 mod rib;

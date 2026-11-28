@@ -56,6 +56,10 @@ pub use super::finish::{
     FinishFeatureInputs, PreparedFinish, build_finish_definition, prepare_finish_definition,
     replace_finish,
 };
+pub use super::fit_mesh_face::{
+    FitMeshFaceInputs, PreparedFitMeshFace, build_fit_mesh_face_definition,
+    prepare_fit_mesh_face_definition, replace_fit_mesh_face,
+};
 pub use super::mirror::{
     MirrorInputs, PreparedMirror, build_mirror_definition, prepare_mirror_definition,
     replace_mirror,

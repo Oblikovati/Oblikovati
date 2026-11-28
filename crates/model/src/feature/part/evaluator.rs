@@ -418,6 +418,17 @@ pub trait PartFeatureEvaluator {
             "derive: expected an available derived-part evaluator".into(),
         ))
     }
+    /// Construct a fitted surface body from selected facets of an imported mesh body.
+    fn evaluate_fit_mesh_face(
+        &mut self,
+        _feature: FeatureId,
+        _body: &Self::Body,
+        _input: crate::feature::fit_mesh_face::ResolvedFitMeshFace,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported(
+            "fit mesh face: expected an available fit-mesh-face evaluator".into(),
+        ))
+    }
     /// Construct a named imported body from an external STL or STEP file.
     fn evaluate_imported_model(
         &mut self,

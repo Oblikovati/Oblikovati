@@ -26,6 +26,7 @@ impl WorkGeometryDefinition {
             Self::ExtendSurface(definition) => return definition.reads(),
             Self::BoundaryPatch(definition) => return definition.reads(),
             Self::RuledSurface(definition) => return definition.reads(),
+            Self::FitMeshFace(definition) => return definition.reads(),
             Self::Shell(definition) => return definition.reads(),
             Self::Mirror(definition) => return definition.reads(),
             Self::CircularPattern(definition) => return definition.reads(),

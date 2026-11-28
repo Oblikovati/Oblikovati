@@ -482,6 +482,14 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_boundary_patch(feature, input)
     }
+    fn evaluate_fit_mesh_face(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        input: oblikovati_model::feature::fit_mesh_face::ResolvedFitMeshFace,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_fit_mesh_face(feature, body, input)
+    }
     fn evaluate_shell(
         &mut self,
         feature: FeatureId,

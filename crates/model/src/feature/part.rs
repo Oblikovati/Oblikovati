@@ -18,6 +18,7 @@ mod combine_evaluation;
 mod delete_face_evaluation;
 mod extend_surface_evaluation;
 mod finish_evaluation;
+mod fit_mesh_face_evaluation;
 
 mod direct_edit_evaluation;
 mod hole_evaluation;
@@ -85,6 +86,7 @@ pub enum PartFeatureDefinition {
     ExtendSurface(Box<super::extend_surface::ExtendSurfaceDefinition>),
     BoundaryPatch(Box<super::boundary_patch::BoundaryPatchDefinition>),
     RuledSurface(Box<super::ruled_surface::RuledSurfaceDefinition>),
+    FitMeshFace(Box<super::fit_mesh_face::FitMeshFaceDefinition>),
     MoveBody(Box<super::move_body::MoveBodyDefinition>),
     Shell(Box<super::shell::ShellDefinition>),
     Mirror(Box<super::mirror::MirrorDefinition>),
@@ -155,6 +157,7 @@ impl PartFeatureDefinition {
             Self::ExtendSurface(_) => "extend-surface",
             Self::BoundaryPatch(_) => "boundary-patch",
             Self::RuledSurface(_) => "ruled-surface",
+            Self::FitMeshFace(_) => "fit-mesh-face",
             Self::MoveBody(_) => "move-body",
             Self::Shell(_) => "shell",
             Self::Mirror(_) => "mirror",
@@ -202,6 +205,7 @@ impl PartFeatureDefinition {
                 | Self::ExtendSurface(_)
                 | Self::BoundaryPatch(_)
                 | Self::RuledSurface(_)
+                | Self::FitMeshFace(_)
                 | Self::Shell(_)
                 | Self::MoveBody(_)
                 | Self::Mirror(_)

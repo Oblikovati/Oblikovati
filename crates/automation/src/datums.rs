@@ -196,6 +196,7 @@ impl DatumCollection {
             | WorkGeometryDefinition::Ucs(_)
             | WorkGeometryDefinition::ExtendSurface(_)
             | WorkGeometryDefinition::BoundaryPatch(_)
+            | WorkGeometryDefinition::FitMeshFace(_)
             | WorkGeometryDefinition::Shell(_)
             | WorkGeometryDefinition::MoveBody(_)
             | WorkGeometryDefinition::Mirror(_)
