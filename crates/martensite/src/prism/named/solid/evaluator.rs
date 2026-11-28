@@ -417,22 +417,6 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_draft(feature, body, input)
     }
-    fn evaluate_thread(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::thread::ResolvedThread,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_thread(feature, body, input)
-    }
-    fn evaluate_delete_face(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::delete_face::ResolvedDeleteFace,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_delete_face(feature, body, input)
-    }
     fn evaluate_replace_face(
         &mut self,
         feature: FeatureId,
@@ -443,12 +427,15 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         self.evaluate_named_replace_face(feature, body, new_bodies, input)
     }
     delegate_named_body_eval! {
+        evaluate_thread(oblikovati_model::feature::thread::ResolvedThread) => evaluate_named_thread;
+        evaluate_delete_face(oblikovati_model::feature::delete_face::ResolvedDeleteFace) => evaluate_named_delete_face;
         evaluate_thicken_offset(oblikovati_model::feature::thicken_offset::ResolvedThickenOffset) => evaluate_named_thicken_offset;
         evaluate_direct_edit(oblikovati_model::feature::direct_edit::ResolvedDirectEdit) => evaluate_named_direct_edit;
         evaluate_mark(oblikovati_model::feature::mark::ResolvedMark) => evaluate_named_mark;
         evaluate_finish(oblikovati_model::feature::finish::ResolvedFinish) => evaluate_named_finish;
         evaluate_extend_surface(oblikovati_model::feature::extend_surface::ResolvedExtendSurface) => evaluate_named_extend_surface;
         evaluate_ruled_surface(oblikovati_model::feature::ruled_surface::ResolvedRuledSurface) => evaluate_named_ruled_surface;
+        evaluate_fit_mesh_face(oblikovati_model::feature::fit_mesh_face::ResolvedFitMeshFace) => evaluate_named_fit_mesh_face;
     }
     fn evaluate_stitch(
         &mut self,

@@ -49,6 +49,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::Stitch(_) => 64,
             Self::SurfaceTrim(_) => 65,
             Self::RuledSurface(_) => 66,
+            Self::FitMeshFace(_) => 68,
             Self::SketchSweep(recipe) => match recipe.version {
                 7 => 29,
                 6 => 28,
@@ -131,6 +132,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::Stitch(_) => 74,
             Self::SurfaceTrim(_) => 75,
             Self::RuledSurface(_) => 76,
+            Self::FitMeshFace(_) => 78,
             Self::SketchSweep(recipe) => match recipe.version {
                 7 => 34,
                 6 => 33,

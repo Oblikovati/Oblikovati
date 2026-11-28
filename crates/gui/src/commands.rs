@@ -328,12 +328,11 @@ pub enum GuiShellAction {
     OpenOffsetPlane,
     WorkAxis(crate::GuiWorkAxisAction),
     WorkPlane(crate::GuiWorkPlaneAction),
-    /// Validate an offset expression against the active document.
+    FitMeshFace(crate::GuiFitMeshFaceAction),
     ValidateOffsetPlane {
         document: u64,
         offset: String,
     },
-    /// Create an offset plane through the document owner.
     CreateOffsetPlane {
         document: u64,
         base: GuiOffsetPlaneBase,

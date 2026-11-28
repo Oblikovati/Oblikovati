@@ -74,6 +74,7 @@ impl<
                 .map_err(|cause| cause.to_string())?
                 .internal_name,
         );
+        browser.fit_mesh_face_edits = super::owner_blend::owner_fit_mesh_face::edit_seeds(snapshot);
         browser.split_edits = super::owner_blend::owner_split::edit_seeds(
             snapshot,
             self.part_scenes.current(session).ok(),

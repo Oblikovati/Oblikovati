@@ -30,8 +30,15 @@ fn click_button(world: &mut ApplicationWorld, tool: &str, label: &str) {
 }
 
 fn active_tool() -> &'static str {
-    ["Extrude", "Loft", "Sweep", "Revolution", "Replace Face"]
-        .into_iter()
-        .find(|tool| super::super::diagnostics::window_geometry(tool).is_some())
-        .expect("expected a Part Create properties window")
+    [
+        "Extrude",
+        "Loft",
+        "Sweep",
+        "Revolution",
+        "Replace Face",
+        "Fit Mesh Face",
+    ]
+    .into_iter()
+    .find(|tool| super::super::diagnostics::window_geometry(tool).is_some())
+    .expect("expected a Part Create properties window")
 }

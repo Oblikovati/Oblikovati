@@ -233,12 +233,14 @@ fn screen_up(camera: &oblikovati_viewport::ViewportCamera) -> [f64; 3] {
 }
 #[when("I click Cancel")]
 fn click_cancel(world: &mut ApplicationWorld) {
-    if diagnostics::window_geometry("Chamfer").is_some() {
-        let button = world.run_in_window("Chamfer", "Cancel").center();
-        world.click(diagnostics::pointer_pixels(button));
-        world.pump(Vec::new());
-        world.pump(Vec::new());
-        return;
+    for title in ["Chamfer", "Fit Mesh Face", "Redefine"] {
+        if diagnostics::window_geometry(title).is_some() {
+            let button = world.run_in_window(title, "Cancel").center();
+            world.click(diagnostics::pointer_pixels(button));
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
     }
     choose(world, "Cancel");
 }
@@ -271,6 +273,13 @@ fn click_ok(world: &mut ApplicationWorld) {
     }
     if diagnostics::window_geometry("Mirror").is_some() {
         let button = world.run_in_window("Mirror", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Fit Mesh Face").is_some() {
+        let button = world.run_in_window("Fit Mesh Face", "OK").center();
         world.click(diagnostics::pointer_pixels(button));
         world.pump(Vec::new());
         world.pump(Vec::new());

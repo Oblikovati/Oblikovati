@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Model Browser child work-feature rows and context menu for User Coordinate System nodes (#3918).
+#[path = "browser_fit_mesh_face.rs"]
+mod fit_mesh_face;
 use crate::application::model_browser::browser_root::find_in_window;
 use crate::application::workspace_layout::browser_view::{BrowserBranch, BrowserView};
 use crate::browser::ORIGIN_ROWS;
@@ -43,6 +45,9 @@ pub(crate) fn custom_feature_menu(
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
     if crate::browser::browser_import::reference_menu(ui, state, browser, feature, actions) {
+        return true;
+    }
+    if fit_mesh_face::fit_mesh_face_menu(ui, state, browser, feature, view, actions) {
         return true;
     }
     let Some(&visible) = browser.ucs_features.get(&feature.id) else {

@@ -114,7 +114,7 @@ fn track_replacement(
         PartFeatureDefinition::Mark(mark) => mark.body_source(),
         PartFeatureDefinition::Finish(finish) => finish.body_source(),
         PartFeatureDefinition::ExtendSurface(extend) => extend.body_source(),
-        PartFeatureDefinition::RuledSurface(_) => {
+        PartFeatureDefinition::RuledSurface(_) | PartFeatureDefinition::FitMeshFace(_) => {
             owners.insert(id, id);
             return;
         }

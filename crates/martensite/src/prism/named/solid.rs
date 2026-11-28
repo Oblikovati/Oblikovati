@@ -88,7 +88,7 @@ impl NamedSolid {
         )
     }
 
-    pub(super) fn native_face<'a>(
+    pub(crate) fn native_face<'a>(
         &'a self,
         history: &'a DocumentEditHistory,
         document: DocumentGuid,

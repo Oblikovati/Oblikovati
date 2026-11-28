@@ -447,6 +447,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::RuledSurface(definition) => {
                 self.evaluate_ruled_surface(backend, id, definition)
             }
+            PartFeatureDefinition::FitMeshFace(definition) => {
+                self.evaluate_fit_mesh_face(backend, id, definition)
+            }
             PartFeatureDefinition::Mirror(def) => self.evaluate_mirror(snapshot, backend, id, def),
             definition @ (PartFeatureDefinition::CircularPattern(_)
             | PartFeatureDefinition::RectangularPattern(_)) => {
@@ -458,29 +461,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::WorkPlaneExtended(definition) => {
                 self.evaluate_work_plane_extended(snapshot, backend, id, definition)
             }
-            _ => {
-                let bodies = &self.bodies;
-                let lineage = &self.body_lineage;
-                let resolve_face =
-                    |reference: &crate::feature::work_plane::WorkPlaneFaceReference| {
-                        resolve_body_face(bodies, lineage, backend, reference)
-                    };
-                let resolve_topology =
-                    |reference: &crate::document_sketch::SketchFrameTopologyOrigin| {
-                        super::body_resolution::resolve_body_frame_origin(
-                            bodies, lineage, backend, reference,
-                        )
-                    };
-                self.datums
-                    .evaluate_entry_with_topology(
-                        &snapshot.work_geometry,
-                        id,
-                        &snapshot.parameters,
-                        &resolve_face,
-                        &resolve_topology,
-                    )
-                    .map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))
-            }
+            _ => self.evaluate_datum_entry(snapshot, backend, id),
         }
     }
 }

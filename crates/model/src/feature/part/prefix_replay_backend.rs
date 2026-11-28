@@ -231,6 +231,7 @@ where
         evaluate_finish: crate::feature::finish::ResolvedFinish,
         evaluate_extend_surface: crate::feature::extend_surface::ResolvedExtendSurface,
         evaluate_ruled_surface: crate::feature::ruled_surface::ResolvedRuledSurface,
+        evaluate_fit_mesh_face: crate::feature::fit_mesh_face::ResolvedFitMeshFace,
     );
 
     fn evaluate_surface_trim(

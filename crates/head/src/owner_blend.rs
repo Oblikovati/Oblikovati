@@ -27,6 +27,8 @@ pub(super) mod owner_extend_surface;
 pub(super) mod owner_fillet_v2;
 #[path = "owner_finish.rs"]
 pub(super) mod owner_finish;
+#[path = "owner_fit_mesh_face.rs"]
+pub(super) mod owner_fit_mesh_face;
 #[path = "owner_hole.rs"]
 pub(super) mod owner_hole;
 #[path = "owner_import.rs"]
@@ -104,6 +106,7 @@ pub(super) struct CreateFeatureState {
     pub(super) extend_surface: owner_extend_surface::ExtendSurfaceOwnerState,
     pub(super) boundary_patch: owner_boundary_patch::BoundaryPatchOwnerState,
     pub(super) mirror: owner_mirror::MirrorOwnerState,
+    pub(super) fit_mesh_face: owner_fit_mesh_face::FitMeshFaceOwnerState,
     pub(super) fillet_v2: owner_fillet_v2::FilletV2OwnerState,
     pub(super) chamfer_v2: owner_chamfer_v2::ChamferV2OwnerState,
     pub(super) shell_v2: owner_shell_v2::ShellV2OwnerState,

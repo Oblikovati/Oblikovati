@@ -248,6 +248,10 @@ pub(crate) fn draw_panel_content(
                     "Trim",
                     GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::Open),
                 ),
+                (
+                    "Fit Mesh Face",
+                    GuiShellAction::FitMeshFace(crate::GuiFitMeshFaceAction::Open),
+                ),
             ]
             .into_iter()
             .enumerate()

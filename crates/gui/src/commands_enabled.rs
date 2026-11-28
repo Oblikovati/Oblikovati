@@ -371,6 +371,7 @@ impl GuiShellAction {
             | Self::ExtendSurface(_)
             | Self::BoundaryPatch(_)
             | Self::Mirror(_)
+            | Self::FitMeshFace(_)
             | Self::FilletV2(_)
             | Self::ChamferV2(_)
             | Self::ShellV2(_) => false,

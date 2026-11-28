@@ -247,6 +247,23 @@ impl BlendNamedTopology {
         )
     }
 
+    pub(crate) fn from_fit_mesh_face_shell(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        Self::from_tagged_shell(
+            history,
+            document,
+            feature,
+            "fit-mesh-face",
+            shape,
+            resolution,
+        )
+    }
+
     pub(crate) fn from_stitch_shell(
         history: &DocumentEditHistory,
         document: DocumentGuid,

@@ -2,6 +2,8 @@
 //! Create an authored Hole in the common part history (#4093).
 #[path = "boundary_patch_create.rs"]
 mod boundary_patch_create;
+#[path = "fit_mesh_face_create.rs"]
+mod fit_mesh_face_create;
 use super::*;
 use crate::feature::{FeatureId, hole::HoleDefinition, part::PartFeatureDefinition};
 

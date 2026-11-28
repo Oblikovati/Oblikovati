@@ -168,6 +168,7 @@ enum Draft {
     RuledSurface,
     Stitch,
     Mirror,
+    FitMeshFace,
     MoveBody,
 }
 
@@ -263,6 +264,12 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Mirror(
             crate::GuiMirrorAction::Open | crate::GuiMirrorAction::OpenEdit(_),
         ) => Draft::Mirror,
+        GuiShellAction::FitMeshFace(
+            crate::GuiFitMeshFaceAction::Open
+            | crate::GuiFitMeshFaceAction::OpenEdit(_)
+            | crate::GuiFitMeshFaceAction::OpenRepeat
+            | crate::GuiFitMeshFaceAction::OpenRedefine(_),
+        ) => Draft::FitMeshFace,
         GuiShellAction::OpenMoveBody => Draft::MoveBody,
         _ => return None,
     })
@@ -464,30 +471,11 @@ pub(super) fn open_drafts(
             create.finish.open(state, Some(feature), actions)
         }
         GuiShellAction::ExtendSurface(action) => create.open_extend_surface(state, action, actions),
-        GuiShellAction::BoundaryPatch(crate::GuiBoundaryPatchAction::Open) => {
-            create.boundary_patch.open(state, None, actions)
-        }
-        GuiShellAction::BoundaryPatch(crate::GuiBoundaryPatchAction::OpenEdit(feature)) => {
-            create.boundary_patch.open(state, Some(feature), actions)
-        }
-        GuiShellAction::RuledSurface(crate::GuiRuledSurfaceAction::Open) => {
-            create.ruled_surface.open(state, None, actions)
-        }
-        GuiShellAction::RuledSurface(crate::GuiRuledSurfaceAction::OpenEdit(feature)) => {
-            create.ruled_surface.open(state, Some(feature), actions)
-        }
-        GuiShellAction::ReplaceFace(crate::GuiReplaceFaceAction::Open) => {
-            create.replace_face.open(state, None, actions)
-        }
-        GuiShellAction::ReplaceFace(crate::GuiReplaceFaceAction::OpenEdit(feature)) => {
-            create.replace_face.open(state, Some(feature), actions)
-        }
-        GuiShellAction::Mirror(crate::GuiMirrorAction::Open) => {
-            create.mirror.open(state, None, actions)
-        }
-        GuiShellAction::Mirror(crate::GuiMirrorAction::OpenEdit(feature)) => {
-            create.mirror.open(state, Some(feature), actions)
-        }
+        action @ (GuiShellAction::BoundaryPatch(_)
+        | GuiShellAction::RuledSurface(_)
+        | GuiShellAction::ReplaceFace(_)
+        | GuiShellAction::Mirror(_)
+        | GuiShellAction::FitMeshFace(_)) => create.open_surface_or_pattern(state, action, actions),
         GuiShellAction::OpenMoveBody => motion.open(state),
         _ => {}
     }
