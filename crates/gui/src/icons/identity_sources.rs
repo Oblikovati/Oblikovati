@@ -128,6 +128,9 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::ExportObjects => {
             include_str!("../../assets/identity/cmd-model-export-objects-32.svg")
         }
+        IconGlyph::ExtractIFeature => {
+            include_str!("../../assets/identity/cmd-model-extract-ifeature-32.svg")
+        }
         IconGlyph::CircularPattern => {
             include_str!("../../assets/identity/cmd-model-circular-pattern-32.svg")
         }

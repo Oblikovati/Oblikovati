@@ -270,6 +270,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::ExportObjects(crate::GuiExportObjectsAction::Open) => {
             IconGlyph::ExportObjects
         }
+        GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open) => {
+            IconGlyph::ExtractIFeature
+        }
         _ => return None,
     })
 }
