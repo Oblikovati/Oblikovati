@@ -184,6 +184,8 @@ pub struct GuiCommandState {
     pub extend_surface_pick: Option<crate::GuiExtendSurfacePick>,
     pub boundary_patch_preview: Option<crate::GuiBoundaryPatchPreviewState>,
     pub boundary_patch_pick: Option<crate::GuiBoundaryPatchPick>,
+    pub circular_pattern_preview: Option<crate::GuiCircularPatternPreviewState>,
+    pub circular_pattern_pick: Option<crate::GuiCircularPatternPick>,
     pub mirror_preview: Option<crate::GuiMirrorPreviewState>,
     pub mirror_pick: Option<crate::GuiMirrorPick>,
     pub has_mesh_bodies: bool,

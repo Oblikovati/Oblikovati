@@ -186,6 +186,7 @@ pub use fillet_panel::{
     GuiFilletV2Action, GuiFilletV2EditSeed, GuiFilletV2Pick, GuiFilletV2Preview,
     GuiFilletV2PreviewState, GuiFilletV2Request, GuiFilletVariablePoint,
 };
+mod circular_pattern_dialog;
 mod combine_dialog;
 mod delete_face_dialog;
 mod dimensions;
@@ -208,6 +209,14 @@ mod surface_trim_dialog;
 mod thicken_offset_dialog;
 mod thread_dialog;
 pub use application::model_browser::feature_properties::{GuiFeatureCondition, GuiFeatureEdit};
+pub use circular_pattern_dialog::{
+    GuiCircularPatternAction, GuiCircularPatternAxisRef, GuiCircularPatternComputeMethod,
+    GuiCircularPatternEditSeed, GuiCircularPatternInclusion, GuiCircularPatternIrregularMember,
+    GuiCircularPatternOrientation, GuiCircularPatternOriginAxis, GuiCircularPatternPick,
+    GuiCircularPatternPickKind, GuiCircularPatternPickTarget, GuiCircularPatternPointRef,
+    GuiCircularPatternPreview, GuiCircularPatternPreviewState, GuiCircularPatternRequest,
+    GuiCircularPatternSpacing,
+};
 pub use combine_dialog::{
     GuiCombineAction, GuiCombineEditSeed, GuiCombinePick, GuiCombinePickMode, GuiCombinePreview,
     GuiCombinePreviewState, GuiCombineRequest,

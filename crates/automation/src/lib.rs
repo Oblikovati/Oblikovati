@@ -26,6 +26,7 @@ mod attributes;
 mod boundary_patch;
 mod chamfer;
 mod chamfer_v2;
+mod circular_pattern;
 mod coil;
 mod combine;
 mod command_owner;

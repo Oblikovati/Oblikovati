@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Populate Model Browser feature edit seeds for active Part documents.
+use super::super::*;
+use oblikovati_gui::GuiModelBrowser;
+use oblikovati_model::history::DocumentSnapshot;
+use oblikovati_session::DocumentSession;
+
+impl<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+    G: GuidSource,
+    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
+    S: DispatchWakeup,
+> DesktopOwner<O, W, F, G, R, S>
+{
+    pub(super) fn populate_browser_edit_seeds(
+        &self,
+        document: u64,
+        session: &DocumentSession<O>,
+        snapshot: &DocumentSnapshot,
+        browser: &mut GuiModelBrowser,
+    ) -> Result<(), String> {
+        let generation = session.generation();
+        browser.fillet_v2_edits = owner_blend::owner_fillet_v2::edit_seeds(snapshot, generation);
+        browser.chamfer_v2_edits = owner_blend::owner_chamfer_v2::edit_seeds(snapshot, generation);
+        browser.shell_v2_edits = owner_blend::owner_shell_v2::edit_seeds(snapshot, generation);
+        let current_eval = self.part_scenes.current(session).ok();
+        let history = session.history();
+        if let Ok(identity) = self.files.workspace().identity(document) {
+            let name = identity.internal_name;
+            browser.thread_edits =
+                owner_blend::owner_thread::edit_seeds(snapshot, current_eval, history, name);
+            browser.finish_edits =
+                owner_blend::owner_finish::edit_seeds(snapshot, current_eval, history, name);
+        }
+        let name = self
+            .files
+            .workspace()
+            .identity(document)
+            .map_err(|cause| cause.to_string())?
+            .internal_name;
+        browser.boundary_patch_edits = owner_blend::owner_boundary_patch::edit_seeds(snapshot);
+        browser.circular_pattern_edits = owner_blend::owner_circular_pattern::edit_seeds(snapshot);
+        browser.mirror_edits =
+            owner_blend::owner_mirror::edit_seeds(snapshot, current_eval, history, name);
+        browser.fit_mesh_face_edits = owner_blend::owner_fit_mesh_face::edit_seeds(snapshot);
+        browser.part_rectangular_pattern_edits =
+            owner_blend::owner_rectangular_pattern::edit_seeds(snapshot);
+        browser.split_edits =
+            owner_blend::owner_split::edit_seeds(snapshot, current_eval, history, name);
+        Ok(())
+    }
+}

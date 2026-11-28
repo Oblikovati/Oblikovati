@@ -35,6 +35,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::WorkPlane(action) => action.enabled(state),
         GuiShellAction::ExtendSurface(action) => action.enabled(state),
         GuiShellAction::BoundaryPatch(action) => action.enabled(state),
+        GuiShellAction::CircularPattern(action) => action.enabled(state),
         GuiShellAction::Mirror(action) => action.enabled(state),
         GuiShellAction::FitMeshFace(action) => action.enabled(state),
         GuiShellAction::RectangularPattern(action) => action.enabled(state),

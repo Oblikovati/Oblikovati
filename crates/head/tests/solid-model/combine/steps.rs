@@ -164,7 +164,13 @@ fn reports_edit_combine_feature_error(world: &mut ApplicationWorld) {
 
 #[when("I cancel the error")]
 fn cancel_combine_error_modal(world: &mut ApplicationWorld) {
-    let center = world.run_in_window(EDIT_ERROR_WINDOW, "Cancel").center();
+    let window =
+        if super::super::diagnostics::window_geometry("Edit circular pattern failed").is_some() {
+            "Edit circular pattern failed"
+        } else {
+            EDIT_ERROR_WINDOW
+        };
+    let center = world.run_in_window(window, "Cancel").center();
     world.click(super::super::diagnostics::pointer_pixels(center));
     world.pump(Vec::new());
     world.pump(Vec::new());

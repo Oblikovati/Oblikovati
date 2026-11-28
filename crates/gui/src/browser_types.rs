@@ -90,6 +90,9 @@ pub struct GuiModelBrowser {
     /// Authored options for editable Boundary Patch features.
     pub boundary_patch_edits:
         std::collections::BTreeMap<FeatureId, crate::GuiBoundaryPatchEditSeed>,
+    /// Authored options for editable Circular Pattern features.
+    pub circular_pattern_edits:
+        std::collections::BTreeMap<FeatureId, crate::GuiCircularPatternEditSeed>,
     /// Authored options for editable Mirror features.
     pub mirror_edits: std::collections::BTreeMap<FeatureId, crate::GuiMirrorEditSeed>,
     /// Authored options for editable Fit Mesh Face features.

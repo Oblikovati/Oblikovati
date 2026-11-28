@@ -451,8 +451,10 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 self.evaluate_fit_mesh_face(backend, id, definition)
             }
             PartFeatureDefinition::Mirror(def) => self.evaluate_mirror(snapshot, backend, id, def),
-            definition @ (PartFeatureDefinition::CircularPattern(_)
-            | PartFeatureDefinition::RectangularPattern(_)) => {
+            PartFeatureDefinition::CircularPattern(def) => {
+                self.evaluate_circular_pattern(snapshot, backend, id, def)
+            }
+            definition @ PartFeatureDefinition::RectangularPattern(_) => {
                 self.evaluate_extrusion_pattern(snapshot, backend, id, definition)
             }
             PartFeatureDefinition::Shell(definition) => {

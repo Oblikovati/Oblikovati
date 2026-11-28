@@ -14,6 +14,7 @@ mod body_lineage;
 mod body_resolution;
 mod boundary_patch_evaluation;
 mod checkpoints;
+mod circular_pattern_evaluation;
 mod combine_evaluation;
 mod delete_face_evaluation;
 mod extend_surface_evaluation;

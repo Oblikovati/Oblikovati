@@ -177,24 +177,24 @@ fn prepare_circular(
             )));
         }
     };
-    CircularPatternDefinition::new(CircularPatternRecipe {
-        sources: source_ids(snapshot, input.source_features)?,
-        count: count(input.count, 4)?,
-        angle: crate::move_body::angle(snapshot, &input.angle, "circular pattern angle")?,
-        origin: input
+    CircularPatternDefinition::new(CircularPatternRecipe::v1(
+        source_ids(snapshot, input.source_features)?,
+        count(input.count, 4)?,
+        crate::move_body::angle(snapshot, &input.angle, "circular pattern angle")?,
+        input
             .axis_point
             .map(|value| vector(value, "axisPoint"))
             .transpose()?
             .unwrap_or([0.; 3]),
-        direction: input
+        input
             .axis_dir
             .map(|value| vector(value, "axisDir"))
             .transpose()?
             .unwrap_or([0., 0., 1.]),
-        mid_plane: input.mid_plane,
+        input.mid_plane,
         spacing,
-        suppressed: suppression(options)?,
-    })
+        suppression(options)?,
+    ))
     .map_err(Error)
 }
 

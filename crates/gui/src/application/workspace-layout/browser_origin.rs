@@ -91,6 +91,7 @@ pub(crate) fn origin_row(
                 ));
             }
         }
+        forward_origin_pick_to_circular_pattern(picked_axis, row, actions);
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         choose_origin_row(state, view, row, actions);
@@ -378,6 +379,32 @@ fn draw_origin_row(
         list.add_line(logical(ends[0]), logical(ends[1]), line)
             .thickness(AXIS_THICKNESS)
             .build();
+    }
+}
+
+fn forward_origin_pick_to_circular_pattern(
+    picked_axis: Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+    row: usize,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    use crate::GuiCircularPatternOriginAxis;
+    use oblikovati_model::feature::work_axis::WorkAxisReference::{OriginX, OriginY, OriginZ};
+    if let Some(axis) = picked_axis {
+        let origin_axis = match axis {
+            OriginX => Some(GuiCircularPatternOriginAxis::X),
+            OriginY => Some(GuiCircularPatternOriginAxis::Y),
+            OriginZ => Some(GuiCircularPatternOriginAxis::Z),
+            _ => None,
+        };
+        if let Some(origin_axis) = origin_axis {
+            actions.push(GuiShellAction::CircularPattern(
+                crate::GuiCircularPatternAction::PickOriginAxis(origin_axis),
+            ));
+        }
+    } else if *ORIGIN_ROWS.get(row).unwrap_or(&"") == "Center Point" {
+        actions.push(GuiShellAction::CircularPattern(
+            crate::GuiCircularPatternAction::PickOriginCenter,
+        ));
     }
 }
 

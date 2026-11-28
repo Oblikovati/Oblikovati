@@ -194,6 +194,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("import_dialog/stl_options.rs", "modal:STL_OPTIONS_TITLE"),
     // Transient failure, warning, notice, and tip dialogs whose owning tools remain dockable.
     ("chamfer_panel/controls.rs", "Create Chamfer"),
+    (
+        "circular_pattern_dialog/footer.rs",
+        "modal:EDIT_FAILURE_TITLE",
+    ),
     ("combine_dialog/controls.rs", "modal:EDIT_ERROR_TITLE"),
     ("delete_face_dialog/controls.rs", "FAILURE_WINDOW_TITLE"),
     ("draft_dialog/controls.rs", "title"),

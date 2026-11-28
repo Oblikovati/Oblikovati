@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#[path = "owner_browser_seeds.rs"]
+mod seeds;
 use super::*;
 use oblikovati_api::{
     client::Client,
@@ -41,52 +43,7 @@ impl<
         }
         populate_browser(&mut browser, snapshot, &Client::new(query))?;
         populate_blend_edit_seeds(&mut browser, snapshot, session.generation());
-        browser.fillet_v2_edits =
-            super::owner_blend::owner_fillet_v2::edit_seeds(snapshot, session.generation());
-        browser.chamfer_v2_edits =
-            super::owner_blend::owner_chamfer_v2::edit_seeds(snapshot, session.generation());
-        browser.shell_v2_edits =
-            super::owner_blend::owner_shell_v2::edit_seeds(snapshot, session.generation());
-        if let Ok(identity) = self.files.workspace().identity(document) {
-            let current_eval = self.part_scenes.current(session).ok();
-            browser.thread_edits = super::owner_blend::owner_thread::edit_seeds(
-                snapshot,
-                current_eval,
-                session.history(),
-                identity.internal_name,
-            );
-            browser.finish_edits = super::owner_blend::owner_finish::edit_seeds(
-                snapshot,
-                current_eval,
-                session.history(),
-                identity.internal_name,
-            );
-        }
-        browser.boundary_patch_edits =
-            super::owner_blend::owner_boundary_patch::edit_seeds(snapshot);
-        browser.mirror_edits = super::owner_blend::owner_mirror::edit_seeds(
-            snapshot,
-            self.part_scenes.current(session).ok(),
-            session.history(),
-            self.files
-                .workspace()
-                .identity(document)
-                .map_err(|cause| cause.to_string())?
-                .internal_name,
-        );
-        browser.fit_mesh_face_edits = super::owner_blend::owner_fit_mesh_face::edit_seeds(snapshot);
-        browser.part_rectangular_pattern_edits =
-            super::owner_blend::owner_rectangular_pattern::edit_seeds(snapshot);
-        browser.split_edits = super::owner_blend::owner_split::edit_seeds(
-            snapshot,
-            self.part_scenes.current(session).ok(),
-            session.history(),
-            self.files
-                .workspace()
-                .identity(document)
-                .map_err(|cause| cause.to_string())?
-                .internal_name,
-        );
+        self.populate_browser_edit_seeds(document, session, snapshot, &mut browser)?;
         browser.occurrences = occurrences::browser_occurrences(&self.files, document)?;
         browser.selected_occurrence =
             self.selected_occurrence.as_ref().and_then(|(owner, path)| {

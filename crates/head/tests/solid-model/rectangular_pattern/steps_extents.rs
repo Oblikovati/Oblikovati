@@ -188,6 +188,20 @@ fn select_origin_center_point(world: &mut ApplicationWorld) {
 
 #[then("Occurrence Base shows 1 Point and OK is enabled")]
 fn occurrence_base_1_point_ok_enabled(world: &mut ApplicationWorld) {
+    if super::super::super::diagnostics::window_geometry("Circular Pattern").is_some() {
+        let text = super::super::super::world::squeezed(&world.window_text("Circular Pattern"));
+        assert!(text.contains("1Point"), "expected 1 Point, saw {text}");
+        let preview = world
+            .state()
+            .circular_pattern_preview
+            .expect("expected circular pattern preview");
+        assert_eq!(
+            preview.result,
+            oblikovati_gui::GuiCircularPatternPreview::Ready
+        );
+        assert!(world.run_is_enabled("OK"), "expected OK enabled");
+        return;
+    }
     let text = super::super::super::world::squeezed(&world.window_text(PATTERN_WINDOW));
     assert!(
         text.contains("1Point"),
@@ -275,13 +289,17 @@ fn enter_zero_dir_a_distance(world: &mut ApplicationWorld) {
 
 #[then("the model view returns")]
 fn model_view_returns(world: &mut ApplicationWorld) {
-    assert!(
-        super::super::super::diagnostics::window_geometry(FAILED_MODAL).is_none(),
-        "expected {FAILED_MODAL} closed, geom={:?}, text={:?}",
-        super::super::super::diagnostics::window_geometry(FAILED_MODAL),
-        world.window_text(FAILED_MODAL)
-    );
-    assert!(super::super::super::diagnostics::window_geometry(PATTERN_WINDOW).is_none());
+    for win in [
+        FAILED_MODAL,
+        PATTERN_WINDOW,
+        "Edit circular pattern failed",
+        "Circular Pattern",
+    ] {
+        assert!(
+            super::super::super::diagnostics::window_geometry(win).is_none(),
+            "expected {win} closed"
+        );
+    }
     assert_eq!(
         world.state().authoring,
         oblikovati_gui::GuiAuthoringContext::Part

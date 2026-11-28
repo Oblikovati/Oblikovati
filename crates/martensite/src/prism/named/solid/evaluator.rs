@@ -338,14 +338,6 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_mirror_solid(feature, solid, surfaces, input)
     }
-    fn evaluate_mirror_feature(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::mirror::ResolvedMirrorFeature<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_mirror_feature(feature, body, input)
-    }
     fn evaluate_feature_pattern(
         &mut self,
         feature: FeatureId,
@@ -439,6 +431,8 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     delegate_named_body_eval! {
         evaluate_thread(oblikovati_model::feature::thread::ResolvedThread) => evaluate_named_thread;
         evaluate_delete_face(oblikovati_model::feature::delete_face::ResolvedDeleteFace) => evaluate_named_delete_face;
+        evaluate_mirror_feature(oblikovati_model::feature::mirror::ResolvedMirrorFeature<'_>) => evaluate_named_mirror_feature;
+        evaluate_circular_pattern_feature(oblikovati_model::feature::circular_pattern::ResolvedCircularPatternFeature<'_>) => evaluate_named_circular_pattern_feature;
         evaluate_thicken_offset(oblikovati_model::feature::thicken_offset::ResolvedThickenOffset) => evaluate_named_thicken_offset;
         evaluate_direct_edit(oblikovati_model::feature::direct_edit::ResolvedDirectEdit) => evaluate_named_direct_edit;
         evaluate_mark(oblikovati_model::feature::mark::ResolvedMark) => evaluate_named_mark;
