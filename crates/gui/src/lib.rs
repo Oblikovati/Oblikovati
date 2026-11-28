@@ -295,6 +295,11 @@ pub use thread_dialog::{
 };
 mod loft_dialog;
 mod move_body_dialog;
+pub use move_body_dialog::types::{
+    GuiMoveBodyAxisRef, GuiMoveBodyEditSeed, GuiMoveBodyEntry, GuiMoveBodyEntryKind,
+    GuiMoveBodyEntryOverlay, GuiMoveBodyPick, GuiMoveBodyPickKind, GuiMoveBodyPickTarget,
+    GuiMoveBodyPreview, GuiMoveBodyPreviewState,
+};
 mod move_body_ribbon;
 mod shell_feature_dialog;
 mod shell_panel;

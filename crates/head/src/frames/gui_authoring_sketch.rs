@@ -94,7 +94,10 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::Import(action) => owner.import_from_gui(action.clone()),
         GuiShellAction::Unwrap(action) => owner.unwrap_from_gui(action.clone()),
         GuiShellAction::Sweep(action) => owner.sweep_from_gui(action.clone()),
-        GuiShellAction::OpenMoveBody => Ok(false),
+        GuiShellAction::OpenMoveBody | GuiShellAction::OpenMoveBodyEdit(_) => Ok(false),
+        GuiShellAction::SetMoveBodyPickTarget(target) => {
+            owner.set_move_body_pick_target_from_gui(*target)
+        }
         GuiShellAction::PreviewMoveBody(request) => {
             owner.preview_move_body_from_gui(request.as_ref())
         }

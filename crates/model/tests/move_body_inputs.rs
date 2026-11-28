@@ -181,6 +181,43 @@ fn recipe_round_trips_ordered_scalar_sources_and_rejects_new_versions() {
     let restored = MoveBodyDefinition::from_recipe(recipe).unwrap();
     assert!(definition.same_recipe(&restored));
     let mut unsupported = definition.recipe();
-    unsupported.version = 2;
+    unsupported.version = 3;
     assert!(MoveBodyDefinition::from_recipe(unsupported).is_err());
+}
+
+#[test]
+fn v2_metadata_round_trips_and_validates_length() {
+    use oblikovati_model::feature::move_body::MoveBodyOperationMeta;
+    let ops = vec![
+        MoveBodyOperation::AlongRay {
+            direction: [-1., 0., 0.],
+            distance: DatumLength::Constant(1.),
+        },
+        MoveBodyOperation::Rotation {
+            origin: point([0.; 3]),
+            direction: [0., 1., 0.],
+            angle: DatumAngle::constant(std::f64::consts::FRAC_PI_2).unwrap(),
+        },
+    ];
+    let meta = vec![
+        MoveBodyOperationMeta {
+            axis_label: Some("X Axis".into()),
+            reversed: true,
+        },
+        MoveBodyOperationMeta {
+            axis_label: Some("Y Axis".into()),
+            reversed: false,
+        },
+    ];
+    let definition =
+        MoveBodyDefinition::new_with_metadata(key(4), ops.clone(), meta.clone()).unwrap();
+    let recipe = definition.recipe();
+    assert_eq!(recipe.version, 2);
+    let restored = MoveBodyDefinition::from_recipe(recipe).unwrap();
+    assert!(definition.same_recipe(&restored));
+    assert_eq!(restored.metadata(), meta.as_slice());
+    assert!(
+        MoveBodyDefinition::new_with_metadata(key(4), ops, vec![MoveBodyOperationMeta::default()])
+            .is_err()
+    );
 }

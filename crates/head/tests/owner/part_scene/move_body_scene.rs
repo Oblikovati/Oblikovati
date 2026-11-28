@@ -139,10 +139,13 @@ fn preview_cancel_commit_and_stale_requests_preserve_document_identity() {
     let request = oblikovati_gui::GuiMoveBodyRequest {
         document,
         generation: session.generation(),
+        feature: None,
         body_key: body
             .body_reference_key(session.history(), guid)
             .unwrap()
             .to_vec(),
+        active_entry: 0,
+        entries_meta: Vec::new(),
         input: MoveBody {
             translation: Some(vec![1., 0., 0.]),
             ..Default::default()

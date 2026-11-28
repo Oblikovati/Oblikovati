@@ -100,7 +100,7 @@ pub(super) fn draw_feature_dialogs(
         .surface_trim
         .panel(ui, commands, area, hole_plane.as_deref(), selected);
     shell.panel(ui, commands, area, selected);
-    motion.panel(ui, commands, area, selected);
+    motion.panel(ui, commands, area, picked_axis, selected);
     offset.panel(ui, commands, area, selected);
     let browser_picks = super::work_plane::parse_browser_picks(hole_plane.as_deref(), picked_axis);
     create
@@ -284,7 +284,7 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
             crate::GuiSketchDrivenPatternAction::Open
             | crate::GuiSketchDrivenPatternAction::OpenEdit(_),
         ) => Draft::SketchDrivenPattern,
-        GuiShellAction::OpenMoveBody => Draft::MoveBody,
+        GuiShellAction::OpenMoveBody | GuiShellAction::OpenMoveBodyEdit(_) => Draft::MoveBody,
         _ => return None,
     })
 }
@@ -487,7 +487,8 @@ pub(super) fn open_drafts(
         | GuiShellAction::SketchDrivenPattern(_)) => {
             create.open_surface_or_pattern(state, action, actions)
         }
-        GuiShellAction::OpenMoveBody => motion.open(state),
+        GuiShellAction::OpenMoveBody => motion.open(state, None, actions),
+        GuiShellAction::OpenMoveBodyEdit(feature) => motion.open(state, Some(feature), actions),
         _ => {}
     }
 }

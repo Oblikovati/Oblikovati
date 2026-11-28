@@ -148,6 +148,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::Sweep(_)
         | GuiShellAction::Loft(_)
         | GuiShellAction::OpenMoveBody
+        | GuiShellAction::OpenMoveBodyEdit(_)
+        | GuiShellAction::SetMoveBodyPickTarget(_)
         | GuiShellAction::PreviewMoveBody(_)
         | GuiShellAction::CreateMoveBody(_)
         | GuiShellAction::OpenShellFeature

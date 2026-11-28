@@ -31,4 +31,24 @@ impl DocumentSnapshot {
             ids,
         )
     }
+    /// Replace an existing Move Bodies feature definition in-place.
+    pub fn replace_move_body(
+        &mut self,
+        feature: FeatureId,
+        definition: MoveBodyDefinition,
+    ) -> Result<(), HistoryError> {
+        let reads = definition.reads();
+        self.work_geometry
+            .replace(
+                feature,
+                PartFeatureDefinition::MoveBody(Box::new(definition)),
+                reads,
+            )
+            .map_err(|cause| {
+                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
+                    cause,
+                ))
+            })
+            .map(|_| ())
+    }
 }
