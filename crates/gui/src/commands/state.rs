@@ -359,6 +359,8 @@ pub struct GuiCommandState {
     pub freeform_plane_preview: Option<crate::GuiFreeformPlanePreviewState>,
     /// Latest plane or center pick routed to the active Freeform Plane dialog.
     pub freeform_plane_pick: Option<crate::GuiFreeformPlanePick>,
+    /// Live state for the active Freeform Flatten dialog (#3918).
+    pub freeform_flatten: Option<crate::GuiFreeformFlattenState>,
 }
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).

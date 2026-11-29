@@ -33,6 +33,7 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         "Torus",
         "Quadball",
         "Plane",
+        "Flatten",
     ] {
         if let Some((position, size)) = diagnostics::window_geometry(title) {
             let center = world

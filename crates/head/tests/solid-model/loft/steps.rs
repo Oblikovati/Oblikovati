@@ -50,6 +50,8 @@ mod solid_freeform_box;
 mod solid_freeform_cylinder;
 #[path = "../freeform-face/steps.rs"]
 mod solid_freeform_face;
+#[path = "../freeform-flatten/steps.rs"]
+mod solid_freeform_flatten;
 #[path = "../freeform-plane/steps.rs"]
 mod solid_freeform_plane;
 #[path = "../freeform-quadball/steps.rs"]

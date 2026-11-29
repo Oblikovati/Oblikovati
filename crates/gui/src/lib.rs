@@ -82,6 +82,7 @@ pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelec
 mod freeform_box_dialog;
 mod freeform_cylinder_dialog;
 mod freeform_face_dialog;
+mod freeform_flatten_dialog;
 mod freeform_plane_dialog;
 mod freeform_quadball_dialog;
 mod freeform_sphere_dialog;
@@ -96,6 +97,10 @@ pub use freeform_cylinder_dialog::{
     GuiFreeformCylinderPreview, GuiFreeformCylinderPreviewState, GuiFreeformCylinderRequest,
 };
 pub use freeform_face_dialog::{GuiFreeformFaceAction, GuiFreeformFaceMode, GuiFreeformFaceSides};
+pub use freeform_flatten_dialog::{
+    GuiFreeformFlattenAction, GuiFreeformFlattenMode, GuiFreeformFlattenPickTarget,
+    GuiFreeformFlattenState, MIN_FLATTEN_VERTICES,
+};
 pub use freeform_plane_dialog::{
     GuiFreeformPlaneAction, GuiFreeformPlanePick, GuiFreeformPlanePickTarget,
     GuiFreeformPlanePreview, GuiFreeformPlanePreviewState, GuiFreeformPlaneRequest,

@@ -159,6 +159,9 @@ impl<
         if let Some(changed) = self.pick_freeform_plane_geometry(document, line)? {
             return Ok(changed);
         }
+        if let Some(changed) = self.pick_freeform_flatten_geometry(document, line)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_fillet_v2_geometry(document, line, depth_window)? {
             return Ok(changed);
         }

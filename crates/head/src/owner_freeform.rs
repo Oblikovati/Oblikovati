@@ -5,6 +5,10 @@ use super::*;
 pub(super) mod cylinder;
 #[path = "owner_freeform_cylinder_mesh.rs"]
 pub(super) mod cylinder_mesh;
+#[path = "owner_freeform_flatten.rs"]
+pub(super) mod flatten;
+#[path = "owner_freeform_flatten_math.rs"]
+pub(super) mod flatten_math;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
 #[path = "owner_freeform_overlay.rs"]
@@ -78,6 +82,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) quadball_pick: Option<GuiFreeformQuadballPick>,
     pub(in crate::owner) quadball_preview: Option<quadball::FreeformQuadballPreview>,
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
+    pub(in crate::owner) flatten: flatten::FreeformFlattenOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -96,6 +101,7 @@ impl FreeformOwnerState {
         self.plane.active = false;
         self.plane.picked_plane = None;
         self.plane.preview = None;
+        self.flatten.clear_draft();
     }
 }
 

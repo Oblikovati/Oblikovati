@@ -267,6 +267,16 @@ pub(crate) fn draw_panel_content(
                 size2,
                 actions,
             );
+            let (pos3, size3) = owners.icons.appearance.cell(3);
+            owners.icons.cursor(ui, origin, pos3);
+            owners.icons.command_button(
+                ui,
+                "Flatten",
+                GuiShellAction::FreeformFlatten(crate::GuiFreeformFlattenAction::Open),
+                state,
+                size3,
+                actions,
+            );
         }
         RibbonPanel::PartSurface => {
             repair_panels::part_surface(ui, origin, state, owners, actions);

@@ -159,6 +159,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         }
         GuiShellAction::FreeformPlane(action) => owner.freeform_plane_from_gui(action.clone()),
         GuiShellAction::FreeformFace(_) => Ok(false),
+        GuiShellAction::FreeformFlatten(action) => owner.freeform_flatten_from_gui(action.clone()),
         GuiShellAction::Freeform(action) => owner.freeform_from_gui(action.clone()),
         GuiShellAction::RepairBodies(action) => owner.repair_bodies_from_gui(action.clone()),
         GuiShellAction::Ipart(action) => owner.ipart_from_gui(action.clone()),

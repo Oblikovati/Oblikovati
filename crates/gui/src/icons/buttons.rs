@@ -279,6 +279,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::FreeformPlane
         }
         GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open) => IconGlyph::FreeformFace,
+        GuiShellAction::FreeformFlatten(crate::GuiFreeformFlattenAction::Open) => {
+            IconGlyph::FreeformFlatten
+        }
         GuiShellAction::Freeform(crate::GuiFreeformAction::ToggleSmooth) => {
             IconGlyph::FreeformToggleSmooth
         }

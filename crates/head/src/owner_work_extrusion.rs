@@ -1,5 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion methods on the desktop work boundary.
+macro_rules! delegate_gui_commands {
+    ($(($method:ident, $action:ident, $cmd:ident)),* $(,)?) => {
+        $(
+            fn $method(&mut self, action: oblikovati_gui::$action) -> Result<bool, String> {
+                self.$cmd(action)
+            }
+        )*
+    };
+}
+pub(crate) use delegate_gui_commands;
+
 macro_rules! desktop_extrusion_work {
     () => {
         fn preview_fillet_edit(
@@ -296,47 +307,15 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.bend_part_command(action)
         }
-        fn freeform_box_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformBoxAction,
-        ) -> Result<bool, String> {
-            self.freeform_box_command(action)
-        }
-        fn freeform_sphere_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformSphereAction,
-        ) -> Result<bool, String> {
-            self.freeform_sphere_command(action)
-        }
-        fn freeform_cylinder_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformCylinderAction,
-        ) -> Result<bool, String> {
-            self.freeform_cylinder_command(action)
-        }
-        fn freeform_torus_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformTorusAction,
-        ) -> Result<bool, String> {
-            self.freeform_torus_command(action)
-        }
-        fn freeform_quadball_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformQuadballAction,
-        ) -> Result<bool, String> {
-            self.freeform_quadball_command(action)
-        }
-        fn freeform_plane_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformPlaneAction,
-        ) -> Result<bool, String> {
-            self.freeform_plane_command(action)
-        }
-        fn freeform_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformAction,
-        ) -> Result<bool, String> {
-            self.freeform_command(action)
+        extrusion_work::delegate_gui_commands! {
+            (freeform_box_from_gui, GuiFreeformBoxAction, freeform_box_command),
+            (freeform_sphere_from_gui, GuiFreeformSphereAction, freeform_sphere_command),
+            (freeform_cylinder_from_gui, GuiFreeformCylinderAction, freeform_cylinder_command),
+            (freeform_torus_from_gui, GuiFreeformTorusAction, freeform_torus_command),
+            (freeform_quadball_from_gui, GuiFreeformQuadballAction, freeform_quadball_command),
+            (freeform_plane_from_gui, GuiFreeformPlaneAction, freeform_plane_command),
+            (freeform_flatten_from_gui, GuiFreeformFlattenAction, freeform_flatten_command),
+            (freeform_from_gui, GuiFreeformAction, freeform_command),
         }
         fn repair_bodies_from_gui(
             &mut self,
