@@ -139,8 +139,28 @@ fn ground_mark(
             vec![circle.id],
         ));
     }
+    if let Some(line) = geometry.lines().iter().find(|line| {
+        line.endpoints
+            .iter()
+            .all(|end| points.iter().any(|p| p.id == *end))
+    }) {
+        let at = line_middle(geometry, line.id)?;
+        return Some((at, "Fix", vec![line.id]));
+    }
     let at = point_at(geometry, first.id)?;
     Some((at, "Fix", points.iter().map(|p| p.id).collect()))
+}
+
+pub(super) fn is_fix_constraint(geometry: &Sketch2D, id: SketchConstraintId) -> bool {
+    geometry.constraints().iter().any(|c| {
+        c.id == id
+            && matches!(
+                c.relation,
+                PlanarConstraint::Fix { .. }
+                    | PlanarConstraint::Ground { .. }
+                    | PlanarConstraint::FixCircle { .. }
+            )
+    })
 }
 fn line_tangent_point(
     geometry: &Sketch2D,

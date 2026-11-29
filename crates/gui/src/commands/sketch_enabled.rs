@@ -186,9 +186,18 @@ pub(super) fn sketch_move(state: &GuiCommandState, action: crate::GuiSketchMoveA
         | crate::GuiSketchMoveAction::SetCopy(_) => state
             .sketch_move
             .is_some_and(|status| status.stage == crate::GuiSketchMoveStage::Geometry),
-        crate::GuiSketchMoveAction::CancelRejection => state
-            .sketch_move
-            .is_some_and(|status| status.stage == crate::GuiSketchMoveStage::ZeroDisplacement),
+        crate::GuiSketchMoveAction::CancelRejection => state.sketch_move.is_some_and(|status| {
+            matches!(
+                status.stage,
+                crate::GuiSketchMoveStage::ZeroDisplacement
+                    | crate::GuiSketchMoveStage::ConstrainedRejection
+            )
+        }),
+        crate::GuiSketchMoveAction::RespondConstraintRemoval(_) => {
+            state.sketch_move.is_some_and(|status| {
+                status.stage == crate::GuiSketchMoveStage::ConfirmConstraintRemoval
+            })
+        }
         crate::GuiSketchMoveAction::ChooseBase => {
             state.sketch_move.is_some_and(|status| {
                 status.stage == crate::GuiSketchMoveStage::Geometry && status.selection_count > 0

@@ -55,7 +55,7 @@ pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'stati
         GuiSketchConstraint::Concentric => "Select two circles or arcs. Escape cancels.",
         GuiSketchConstraint::Tangent if has_pick => "Select second curve. Escape cancels.",
         GuiSketchConstraint::Tangent => "Select first curve. Escape cancels.",
-        GuiSketchConstraint::Fix => "Select a point, line, or circle to fix. Escape cancels.",
+        GuiSketchConstraint::Fix => "Select a curve or point to fix. Escape cancels.",
         GuiSketchConstraint::Coincident if has_pick => {
             "Select second curve or point. Escape cancels."
         }

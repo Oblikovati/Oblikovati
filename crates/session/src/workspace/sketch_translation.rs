@@ -3,7 +3,7 @@ use super::SessionCommands;
 use crate::{CommandError, SketchTransformProjectionInput, TransactionObserver};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
-    sketch::{SketchEntityId, SketchError, SketchSelectionTransform},
+    sketch::{SketchConstraintId, SketchEntityId, SketchError, SketchSelectionTransform},
 };
 impl<O: TransactionObserver> SessionCommands<'_, O> {
     /// Move geometry on this document without changing focus.
@@ -43,5 +43,21 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
     ) -> Result<R, CommandError<E>> {
         self.session
             .transform_sketch_entities_projected(sketch, entities, transform, project)
+    }
+    /// Remove blocking constraints and apply a rigid edit in one history step.
+    /// Example: `commands.transform_sketch_entities_without_constraints(sketch, &entities, &locks, transform)?;`.
+    pub fn transform_sketch_entities_without_constraints(
+        &mut self,
+        sketch: DocumentSketchId,
+        entities: &[SketchEntityId],
+        remove_constraints: &[SketchConstraintId],
+        transform: SketchSelectionTransform,
+    ) -> Result<Vec<SketchEntityId>, CommandError<SketchError>> {
+        self.session.transform_sketch_entities_without_constraints(
+            sketch,
+            entities,
+            remove_constraints,
+            transform,
+        )
     }
 }
