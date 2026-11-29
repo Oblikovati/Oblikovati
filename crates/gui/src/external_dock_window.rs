@@ -33,6 +33,7 @@ pub(crate) struct ExternalDockWindows {
     pub measure: ExternalDockWindow,
     pub region: ExternalDockWindow,
     pub sketch_move: ExternalDockWindow,
+    pub sketch_chamfer: ExternalDockWindow,
 }
 impl Default for ExternalDockWindows {
     fn default() -> Self {
@@ -41,6 +42,7 @@ impl Default for ExternalDockWindows {
             measure: ExternalDockWindow::new("Measure"),
             region: ExternalDockWindow::new("Region Properties"),
             sketch_move: ExternalDockWindow::new("Move"),
+            sketch_chamfer: ExternalDockWindow::new("2D Chamfer"),
         }
     }
 }
@@ -50,6 +52,8 @@ impl ExternalDockWindows {
         self.measure.synchronize(state.measure.is_some());
         self.region.synchronize(state.region_properties.is_some());
         self.sketch_move.synchronize(state.sketch_move.is_some());
+        self.sketch_chamfer
+            .synchronize(state.sketch_chamfer.is_some());
     }
     pub(crate) fn observe_actions(&self, actions: &[crate::GuiShellAction]) {
         for action in actions {
@@ -64,6 +68,9 @@ impl ExternalDockWindows {
                 crate::GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Done) => {
                     self.sketch_move.synchronize(false)
                 }
+                crate::GuiShellAction::SketchChamfer(
+                    crate::GuiSketchChamferAction::Ok | crate::GuiSketchChamferAction::Cancel,
+                ) => self.sketch_chamfer.synchronize(false),
                 _ => {}
             }
         }
@@ -75,7 +82,8 @@ impl ExternalDockWindows {
         self.face.register_dockable(registry)?;
         self.measure.register_dockable(registry)?;
         self.region.register_dockable(registry)?;
-        self.sketch_move.register_dockable(registry)
+        self.sketch_move.register_dockable(registry)?;
+        self.sketch_chamfer.register_dockable(registry)
     }
 }
 

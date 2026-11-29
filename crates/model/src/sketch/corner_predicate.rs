@@ -19,6 +19,8 @@ pub trait SketchCornerPredicate {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SketchCornerSize {
     Chamfer([f64; 2]),
+    /// Chamfer setbacks allowed to exceed the source segment lengths (extending them).
+    ExtendedChamfer([f64; 2]),
     Fillet(f64),
 }
 /// Constructed trim points and an optional arc center and direction.

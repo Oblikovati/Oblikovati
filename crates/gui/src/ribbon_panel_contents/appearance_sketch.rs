@@ -79,7 +79,10 @@ fn sketch_tool(
 ) {
     let (position, size) = icons.appearance.flyout_cell(index);
     icons.cursor(ui, origin, position);
-    if tool == crate::GuiSketchTool::Line {
+    if matches!(
+        tool,
+        crate::GuiSketchTool::Line | crate::GuiSketchTool::Fillet
+    ) {
         crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, tool, icons);
         return;
     }

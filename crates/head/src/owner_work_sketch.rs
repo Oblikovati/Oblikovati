@@ -316,6 +316,12 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_move_command(action)
     }
+    fn sketch_chamfer_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchChamferAction,
+    ) -> Result<bool, String> {
+        self.sketch_chamfer_command(action)
+    }
     fn sketch_trim_from_gui(
         &mut self,
         action: oblikovati_gui::GuiSketchTrimAction,
@@ -378,11 +384,16 @@ impl<
         };
         if matches!(
             tool,
-            oblikovati_gui::GuiSketchTool::Fillet | oblikovati_gui::GuiSketchTool::Text
+            oblikovati_gui::GuiSketchTool::Fillet
+                | oblikovati_gui::GuiSketchTool::Chamfer
+                | oblikovati_gui::GuiSketchTool::Text
         ) {
             match tool {
                 oblikovati_gui::GuiSketchTool::Fillet => {
                     self.start_sketch_fillet(document, sketch)?
+                }
+                oblikovati_gui::GuiSketchTool::Chamfer => {
+                    self.start_sketch_chamfer(document, sketch)?
                 }
                 _ => self.start_sketch_text(document, sketch)?,
             }

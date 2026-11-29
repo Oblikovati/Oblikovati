@@ -14,6 +14,7 @@ pub(crate) fn sketch_tool_flyout_button(
         GuiSketchTool::Circle => Some(GuiSketchTool::ThreePointCircle),
         GuiSketchTool::CenterPointArc => Some(GuiSketchTool::ThreePointArc),
         GuiSketchTool::ThreePointRectangle => Some(GuiSketchTool::ThreePointCenterRectangle),
+        GuiSketchTool::Fillet => Some(GuiSketchTool::Chamfer),
         _ => None,
     };
     let size = match icons.appearance {

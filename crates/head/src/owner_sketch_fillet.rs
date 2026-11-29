@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Two-line sketch fillets use the same corner command as the public host.
+#[path = "owner_sketch_chamfer.rs"]
+pub(crate) mod sketch_chamfer;
 use super::sketch_picking::{SketchPickFilter, ordinary_click};
 use super::*;
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};

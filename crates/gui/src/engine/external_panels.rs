@@ -7,9 +7,11 @@ pub(super) fn draw(
     ui: &imgui::Ui,
     state: &GuiCommandState,
     precise: &mut crate::sketch::precise_input::PreciseInputBar,
+    parameters: &mut crate::parameters::GuiParameterEditor,
     actions: &mut Vec<GuiShellAction>,
 ) {
     crate::sketch::move_tool::panel(ui, state, precise, actions, &docks.sketch_move);
+    crate::sketch::chamfer::panel(ui, state, parameters, actions, &docks.sketch_chamfer);
     crate::sketch::inspect::measure_panel(ui, state, actions, &docks.measure);
     crate::face_properties::draw(ui, state, actions, &docks.face);
     crate::sketch::region_properties::panel(ui, state, actions, &docks.region);

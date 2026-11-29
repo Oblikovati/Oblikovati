@@ -393,6 +393,7 @@ impl GuiFrameEngine {
             ui,
             &request.commands,
             &mut self.precise_input,
+            &mut self.parameter_editor,
             &mut selected,
         );
         crate::sketch_delete::append_keyboard_delete(ui, &request.commands, &mut selected);

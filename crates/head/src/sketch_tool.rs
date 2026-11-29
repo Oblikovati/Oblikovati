@@ -5,6 +5,7 @@ use oblikovati_model::document_sketch::DocumentSketchId;
 
 pub(crate) enum SketchToolState {
     Fillet(Box<crate::owner::sketch_fillet::SketchFilletState>),
+    Chamfer(Box<crate::owner::sketch_fillet::sketch_chamfer::SketchChamferState>),
     Text(Box<crate::owner::sketch_text::SketchTextTool>),
     Block(Box<crate::owner::block_placement::SketchBlockPlacement>),
     Move(Box<crate::owner::sketch_move::SketchMoveState>),
@@ -25,6 +26,7 @@ impl SketchToolState {
             Self::Placement(tool) => (tool.document, tool.sketch, tool.generation),
             Self::Text(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Fillet(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::Chamfer(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Geometric(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Dimension(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Measure(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
@@ -41,6 +43,7 @@ impl SketchToolState {
             Self::Trim(_) => "Trim",
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",
+            Self::Chamfer(_) => "Chamfer",
             Self::Text(_) => "Text",
             Self::Geometric(tool) => tool.choice.label(),
             Self::Dimension(_) => "Dimension",

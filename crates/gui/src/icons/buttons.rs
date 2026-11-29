@@ -436,6 +436,7 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::Ellipse => IconGlyph::Ellipse,
         GuiSketchTool::SplineInterpolation => IconGlyph::SplineInterpolation,
         GuiSketchTool::Fillet => IconGlyph::SketchFillet,
+        GuiSketchTool::Chamfer => IconGlyph::SketchChamfer,
         GuiSketchTool::Text => IconGlyph::SketchText,
     }
 }

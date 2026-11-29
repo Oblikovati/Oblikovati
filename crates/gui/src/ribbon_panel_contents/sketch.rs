@@ -82,13 +82,12 @@ pub(super) fn sketch_create_controls(
         crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, tool, icons);
     }
     icons.cursor(ui, origin, [356., 0.]);
-    icons.command_button(
+    crate::sketch_flyouts::sketch_tool_flyout_button(
         ui,
-        "Fillet",
-        GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Fillet),
         state,
-        [108., 20.],
         actions,
+        crate::GuiSketchTool::Fillet,
+        icons,
     );
     icons.cursor(ui, origin, [356., 22.]);
     icons.command_button(

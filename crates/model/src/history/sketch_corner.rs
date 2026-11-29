@@ -111,7 +111,16 @@ fn append_corner(
     let primitive = corner_primitive(input, seed, trimmed);
     let report = append_primitive(geometry, sketch, &primitive, ids)
         .map_err(|e| SketchError::Definition(e.to_string()))?;
-    retain_corner_incidence(geometry, sketch, input.lines, corners, report.entity, ids)?;
+    let bounded_lines = !matches!(input.size, SketchCornerSize::ExtendedChamfer(_));
+    retain_corner_incidence(
+        geometry,
+        sketch,
+        input.lines,
+        corners,
+        report.entity,
+        bounded_lines,
+        ids,
+    )?;
     if seed.arc.is_some() {
         add_fillet_tangencies(geometry, sketch, input.lines, report.entity, ids)?;
     }
@@ -188,6 +197,7 @@ fn retain_corner_incidence(
     lines: [SketchEntityId; 2],
     corners: [SketchEntityId; 2],
     owner: SketchEntityId,
+    bounded_lines: bool,
     ids: &mut RecipeReservations<'_>,
 ) -> Result<(), SketchError> {
     for i in 0..2 {
@@ -201,7 +211,9 @@ fn retain_corner_incidence(
                 line: lines[i],
             },
         )?;
-        geometry.own_relation(owner, id)?;
+        if bounded_lines {
+            geometry.own_relation(owner, id)?;
+        }
     }
     if !geometry.coincidence_path(corners[0], corners[1], &std::collections::BTreeSet::new()) {
         let id = ids

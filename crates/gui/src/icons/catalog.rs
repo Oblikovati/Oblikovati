@@ -145,6 +145,7 @@ glyph_catalog! {
     ThreePointCenterRectangle => "rectangle",
     CenterPointArc => "arc",
     SketchFillet => "fillet",
+    SketchChamfer => "chamfer",
     SketchText => "drawing-note",
     WindowClose => "view-close",
     RecentPin => "custom",

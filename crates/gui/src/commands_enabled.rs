@@ -64,6 +64,7 @@ impl GuiShellAction {
             Self::SketchText(action) => action.enabled(state),
             Self::SketchTrim(action) => action.enabled(state),
             Self::SketchMove(action) => sketch_enabled::sketch_move(state, *action),
+            Self::SketchChamfer(_) => state.sketch_chamfer.is_some(),
             Self::PlaceSketchBlock(name) => {
                 state.authoring == GuiAuthoringContext::Sketch
                     && !state.transaction_open
