@@ -36,6 +36,7 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         "Edit Form",
         "Crease",
         "Uncrease",
+        "Bridge",
     ] {
         if let Some((position, size)) = diagnostics::window_geometry(title) {
             let center = world

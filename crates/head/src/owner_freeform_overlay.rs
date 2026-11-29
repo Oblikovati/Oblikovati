@@ -56,7 +56,8 @@ impl<
         let translucent = self.create_features.freeform.translucent;
         let mut tris = self.active_form_distance_annotation_triangles(document, form_id);
         let has_creases = self.has_freeform_crease_overlay(document, form_id);
-        if def.is_finished() && smooth && !translucent && !has_creases {
+        let has_bridges = self.has_freeform_bridge_overlay(document, form_id);
+        if def.is_finished() && smooth && !translucent && !has_creases && !has_bridges {
             return Ok((tris, false));
         }
         if !def.is_finished() || !smooth || translucent {
@@ -95,6 +96,7 @@ impl<
             }
         }
         self.append_freeform_crease_overlay(document, form_id, &mut tris)?;
+        self.append_freeform_bridge_overlay(document, form_id, &mut tris)?;
         Ok((tris, def.is_finished() && translucent))
     }
 
@@ -129,6 +131,36 @@ impl<
 
     pub(super) fn part_background(&self) -> [f64; 3] {
         [0.14, 0.16, 0.19]
+    }
+
+    pub(super) fn refresh_active_freeform_overlay(&mut self) -> Result<(), String> {
+        let Some((document, _)) = self.create_features.freeform.active_form else {
+            self.clear_extrusion_preview();
+            return Ok(());
+        };
+        let generation = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?
+            .generation();
+        let (triangles, replace_solid) = self.active_form_overlay_with_replace(document)?;
+        if triangles.is_empty() {
+            self.clear_extrusion_preview();
+        } else {
+            let scene = oblikovati_viewport::ViewportScene {
+                background: self.part_background(),
+                triangles,
+            };
+            let kind = if replace_solid {
+                super::super::owner_extrusion_preview::PreviewKind::Replacement
+            } else {
+                super::super::owner_extrusion_preview::PreviewKind::Additive
+            };
+            self.extrusion_preview = Some((document, generation, scene, kind));
+            self.part_scenes.invalidate_presentation();
+        }
+        Ok(())
     }
 }
 

@@ -3,6 +3,10 @@
 use super::*;
 #[path = "owner_freeform_add_distance.rs"]
 pub(super) mod add_distance;
+#[path = "owner_freeform_bridge.rs"]
+pub(super) mod bridge;
+#[path = "owner_freeform_bridge_mesh.rs"]
+pub(super) mod bridge_mesh;
 #[path = "owner_freeform_crease.rs"]
 pub(super) mod crease;
 #[path = "owner_freeform_crease_mesh.rs"]
@@ -95,6 +99,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
     pub(in crate::owner) add_distance: add_distance::FreeformAddDistanceOwnerState,
     pub(in crate::owner) crease: crease::FreeformCreaseOwnerState,
+    pub(in crate::owner) bridge: bridge::FreeformBridgeOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -115,6 +120,7 @@ impl FreeformOwnerState {
         self.plane.preview = None;
         self.add_distance.clear_draft();
         self.crease.clear_draft();
+        self.bridge.clear_draft();
     }
 }
 
@@ -257,10 +263,12 @@ impl<
             GuiFreeformAction::OpenEditForm
             | GuiFreeformAction::CloseEditForm
             | GuiFreeformAction::OpenCrease
-            | GuiFreeformAction::OpenUncrease => Ok(false),
+            | GuiFreeformAction::OpenUncrease
+            | GuiFreeformAction::OpenBridge => Ok(false),
             GuiFreeformAction::BeginCrease(mode) => self.begin_freeform_crease(mode),
             GuiFreeformAction::CommitCrease => self.commit_freeform_crease(),
             GuiFreeformAction::CancelCrease => self.cancel_freeform_crease(),
+            GuiFreeformAction::Bridge(action) => self.freeform_bridge_command(action),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
         }
@@ -462,35 +470,5 @@ impl<
         self.clear_extrusion_preview();
         self.part_scenes.invalidate_presentation();
         Ok(true)
-    }
-
-    pub(super) fn refresh_active_freeform_overlay(&mut self) -> Result<(), String> {
-        let Some((document, _)) = self.create_features.freeform.active_form else {
-            self.clear_extrusion_preview();
-            return Ok(());
-        };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
-        let (triangles, replace_solid) = self.active_form_overlay_with_replace(document)?;
-        if triangles.is_empty() {
-            self.clear_extrusion_preview();
-        } else {
-            let scene = ViewportScene {
-                background: self.part_background(),
-                triangles,
-            };
-            let kind = if replace_solid {
-                super::super::owner_extrusion_preview::PreviewKind::Replacement
-            } else {
-                super::super::owner_extrusion_preview::PreviewKind::Additive
-            };
-            self.extrusion_preview = Some((document, generation, scene, kind));
-            self.part_scenes.invalidate_presentation();
-        }
-        Ok(())
     }
 }
