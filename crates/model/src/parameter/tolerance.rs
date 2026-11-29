@@ -195,9 +195,10 @@ pub fn tolerance_offset(tolerance: &Tolerance, selection: ModelValueType) -> f64
 }
 
 fn validate_band<Id>(id: Id, tolerance: &Tolerance) -> Result<(), ParameterError<Id>> {
+    let inverted_allowed = tolerance.type_ == oblikovati_api::types::TOLERANCE_LIMIT_LINEAR;
     if !tolerance.upper.is_finite()
         || !tolerance.lower.is_finite()
-        || tolerance.upper < tolerance.lower
+        || (!inverted_allowed && tolerance.upper < tolerance.lower)
     {
         return Err(numeric_error(
             id,

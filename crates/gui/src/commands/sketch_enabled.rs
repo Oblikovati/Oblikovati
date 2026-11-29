@@ -114,7 +114,8 @@ pub(super) fn dimension_action(
         crate::GuiDimensionAction::SetType(_) => {
             !state.transaction_open && state.dimension_type.is_some()
         }
-        crate::GuiDimensionAction::ToggleSelectedDriven => {
+        crate::GuiDimensionAction::ToggleSelectedDriven
+        | crate::GuiDimensionAction::OpenProperties => {
             state.sketch_at_ready
                 && !state.transaction_open
                 && state.sketch_context.as_ref().is_some_and(|context| {
@@ -124,6 +125,11 @@ pub(super) fn dimension_action(
         crate::GuiDimensionAction::DismissStyleError => state.driven_style_error.is_some(),
         crate::GuiDimensionAction::SetSelectionPriority(_) => {
             state.sketch_at_ready && !state.transaction_open
+        }
+        crate::GuiDimensionAction::CloseProperties => state.dimension_properties.is_some(),
+        crate::GuiDimensionAction::ApplyProperties(_)
+        | crate::GuiDimensionAction::ApplyDocumentSettings(_) => {
+            !state.transaction_open && state.dimension_properties.is_some()
         }
         crate::GuiDimensionAction::Apply { id, .. } => {
             !state.transaction_open

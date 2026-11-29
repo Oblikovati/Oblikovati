@@ -20,6 +20,7 @@ fn request(count: usize, overlap: bool) -> GuiFrameRequest {
             witnesses: None,
             unit: None,
             text: format!("{} mm", index + 1),
+            basic_box: false,
             role: GuiDimensionLabelRole::Driving,
             edit: Some(GuiDimensionEdit {
                 sketch: 1,

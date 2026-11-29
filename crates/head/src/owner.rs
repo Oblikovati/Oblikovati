@@ -200,6 +200,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     )>,
     pattern_result: Option<(u64, bool)>,
     dimension_serial: u64,
+    dimension_properties_target: Option<(u64, u64, u64, u64)>,
     sketch_formats: oblikovati_api::types::SketchFormatModes,
     sketch_memory: owner_precise_input::SketchCommandMemory,
     sketch_pick_cue: Option<sketch_pick_cue::SketchPickCue>,
@@ -345,6 +346,7 @@ impl<
             pattern_preview: None,
             pattern_result: None,
             dimension_serial: 0,
+            dimension_properties_target: None,
             parked_sketch_edits: Default::default(),
             sketch_edit: None,
         }
@@ -451,10 +453,8 @@ impl<
         let workspace = self.files.workspace();
         let mut blocked = Vec::new();
         for id in workspace.documents() {
-            let session = workspace.session(*id).map_err(|error| error.to_string())?;
-            let dirty = workspace
-                .needs_save(*id)
-                .map_err(|error| error.to_string())?;
+            let session = workspace.session(*id).map_err(|e| e.to_string())?;
+            let dirty = workspace.needs_save(*id).map_err(|e| e.to_string())?;
             if self.files.path(*id).is_err() || dirty || session.in_transaction() {
                 blocked.push(*id);
             }

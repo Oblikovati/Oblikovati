@@ -67,6 +67,8 @@ mod construction;
 mod dimension_diameter;
 #[path = "dimension-driven/steps.rs"]
 mod dimension_driven;
+#[path = "dimension-edit/steps.rs"]
+mod dimension_edit;
 #[path = "dimension-expression/steps.rs"]
 mod dimension_expression;
 #[cfg(target_os = "linux")]
@@ -234,6 +236,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "construction",
     "dimension-diameter",
     "dimension-driven",
+    "dimension-edit",
     "dimension-expression",
     "dimension-linear",
     "dimension-radius",

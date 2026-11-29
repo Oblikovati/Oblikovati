@@ -86,4 +86,38 @@ impl DocumentProperties {
         *self = candidate;
         Ok(())
     }
+
+    /// Synchronize exported standard-tolerance custom text properties (`PartLinTol*`, `PartAngTol*`).
+    /// Example: `properties.sync_standard_tolerance_properties(parameters.settings())?;`.
+    pub fn sync_standard_tolerance_properties(
+        &mut self,
+        settings: &crate::parameter::CollectionSettings,
+    ) -> Result<(), PropertyError> {
+        let mut candidate = self.clone();
+        if let Some(set) = candidate
+            .sets
+            .iter_mut()
+            .find(|set| set.name == USER_DEFINED)
+        {
+            set.properties.retain(|property| {
+                !property.name.starts_with("PartLinTol") && !property.name.starts_with("PartAngTol")
+            });
+        }
+        if settings.export_standard_tolerances {
+            for row in
+                crate::parameter::parse_standard_tolerance_rows(&settings.linear_standard_tolerance)
+            {
+                let name = format!("PartLinTol{}", row.precision);
+                candidate.put(USER_DEFINED, &name, VariantValue::String(row.tolerance))?;
+            }
+            for row in crate::parameter::parse_standard_tolerance_rows(
+                &settings.angular_standard_tolerance,
+            ) {
+                let name = format!("PartAngTol{}", row.precision);
+                candidate.put(USER_DEFINED, &name, VariantValue::String(row.tolerance))?;
+            }
+        }
+        *self = candidate;
+        Ok(())
+    }
 }

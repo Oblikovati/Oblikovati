@@ -8,6 +8,8 @@ use crate::{
 use oblikovati_gui::GuiDimensionAction;
 use oblikovati_session::selection::SelectionClickMode;
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey};
+#[path = "owner_dimension_properties.rs"]
+mod dimension_properties;
 #[path = "owner_sketch_dimension_placement.rs"]
 mod placement_choice;
 
@@ -40,6 +42,12 @@ impl<
             GuiDimensionAction::DismissStyleError => Ok(self.dismiss_driven_style_error()),
             GuiDimensionAction::SetSelectionPriority(priority) => {
                 Ok(self.set_sketch_selection_priority(*priority))
+            }
+            GuiDimensionAction::OpenProperties => self.open_dimension_properties(),
+            GuiDimensionAction::CloseProperties => self.close_dimension_properties(),
+            GuiDimensionAction::ApplyProperties(edit) => self.apply_dimension_properties(edit),
+            GuiDimensionAction::ApplyDocumentSettings(settings) => {
+                self.apply_document_dimension_settings(settings)
             }
             GuiDimensionAction::Apply {
                 id,
@@ -484,15 +492,5 @@ impl<
         }
         self.dimension_prompt(self.dimension_ready(tool)?);
         Ok(true)
-    }
-    fn dimension_prompt(&mut self, ready: bool) {
-        let message = if ready {
-            "Dimension: click to place the label, or select a second line for an angle."
-        } else {
-            "Dimension: select points, a line, a circle, an arc, an ellipse, or two lines. Escape cancels."
-        };
-        self.command_notice = Some(DesktopCommandNotice::PlacementPrompt {
-            message: message.into(),
-        });
     }
 }

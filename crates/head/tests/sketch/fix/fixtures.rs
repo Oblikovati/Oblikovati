@@ -308,8 +308,10 @@ fn padlock_glyph_appears(world: &mut ApplicationWorld) {
 
 #[when("Control+Z is pressed")]
 fn control_z_pressed(world: &mut ApplicationWorld) {
-    world.escape();
-    world.pump(Vec::new());
+    if !world.state().sketch_at_ready {
+        world.escape();
+        world.pump(Vec::new());
+    }
     world.undo();
     world.pump(Vec::new());
 }

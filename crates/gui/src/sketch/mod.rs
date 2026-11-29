@@ -8,6 +8,8 @@ pub(crate) mod create_block;
 pub(crate) mod curvature;
 #[path = "dimension-edit/mod.rs"]
 pub(crate) mod dimension_edit;
+#[path = "dimension-properties/mod.rs"]
+pub(crate) mod dimension_properties;
 pub(crate) mod inference_scope;
 #[path = "inspect.rs"]
 pub(crate) mod inspect;

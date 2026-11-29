@@ -193,6 +193,7 @@ pub trait HeadWindow {
     fn request_revolve(&mut self) {}
     /// Return a rejected draft and its reason; example: `window.reject_dimension_edit(&value, "invalid")`.
     fn reject_dimension_edit(&mut self, _value: &oblikovati_gui::GuiDimensionValue, _cause: &str) {}
+    fn reject_dimension_properties(&mut self, _cause: &str) {}
     /// Restore a rejected offset-plane draft; example: `window.reject_offset_plane(document, base, offset, cause)`.
     fn reject_offset_plane(
         &mut self,

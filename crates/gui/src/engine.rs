@@ -108,6 +108,7 @@ pub struct GuiFrameEngine {
     window_frame_interaction: crate::window_frame::FrameInteraction,
     accessible_focus: Option<crate::GuiAccessibleFocus>,
     dimension_value_editor: crate::sketch::dimension_edit::GuiDimensionValueEditor,
+    dimension_properties: crate::sketch::dimension_properties::GuiDimensionPropertiesDialog,
     precise_input: crate::sketch::precise_input::PreciseInputBar,
     create_block: crate::sketch::create_block::CreateBlockDialog,
     sketch_text: crate::sketch::text::SketchTextDialog,
@@ -209,6 +210,7 @@ impl GuiFrameEngine {
             window_frame_interaction: Default::default(),
             accessible_focus: None,
             dimension_value_editor: Default::default(),
+            dimension_properties: Default::default(),
             precise_input: Default::default(),
             create_block: Default::default(),
             sketch_text: Default::default(),
@@ -370,6 +372,10 @@ impl GuiFrameEngine {
     /// Restore a rejected dimension draft; example: `engine.reject_dimension_edit(&value, "invalid")`.
     pub fn reject_dimension_edit(&mut self, value: &crate::GuiDimensionValue, cause: &str) {
         self.dimension_value_editor.reject(value, cause);
+    }
+    /// Report a failed Dimension Properties command; example: `engine.reject_dimension_properties("Variable name d63 is already used.")`.
+    pub fn reject_dimension_properties(&mut self, cause: &str) {
+        self.dimension_properties.report_failure(cause.to_owned());
     }
     /// Restore an extrusion draft when the owner rejects it; example: `engine.reject_extrusion(&request, "profile missing")`.
     pub fn reject_extrusion(&mut self, request: &crate::GuiExtrudePreview, cause: &str) {

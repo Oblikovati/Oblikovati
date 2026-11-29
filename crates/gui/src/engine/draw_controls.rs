@@ -387,6 +387,7 @@ impl GuiFrameEngine {
         );
         self.dimension_value_editor
             .panel(ui, request, &dimension_positions, &mut selected);
+        self.dimension_properties.panel(ui, request, &mut selected);
         external_panels::draw(
             &self.external_docks,
             ui,
@@ -456,14 +457,8 @@ impl GuiFrameEngine {
         let snapshot = self.capture_controls(request.extent)?;
         let mut activity = frame_activity()?;
         let mut capture = input_capture(self.context.io());
-        super::frame_inputs::update_keyboard_capture(
-            &mut capture,
-            self.context.io(),
-            request,
-            &self.ribbon,
-            &self.workspace,
-            [keys.tool_keyboard, popup_open, activity.pending_navigation],
-        );
+        let kb = [keys.tool_keyboard, popup_open, activity.pending_navigation];
+        self.update_keyboard_capture(&mut capture, request, kb);
         feature_actions::finish_frame_capture(
             &mut capture,
             &self.ribbon,

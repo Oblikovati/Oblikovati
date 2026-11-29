@@ -31,7 +31,7 @@ pub enum GuiSketchSelectionPriority {
 }
 
 /// UI intent for one owner draft; example: `GuiDimensionAction::Start`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum GuiDimensionAction {
     Start,
     SetOrientation(String),
@@ -39,6 +39,10 @@ pub enum GuiDimensionAction {
     ToggleSelectedDriven,
     DismissStyleError,
     SetSelectionPriority(GuiSketchSelectionPriority),
+    OpenProperties,
+    CloseProperties,
+    ApplyProperties(crate::GuiDimensionPropertiesEdit),
+    ApplyDocumentSettings(crate::GuiDocumentDimensionSettings),
     Apply {
         id: u64,
         expression: String,

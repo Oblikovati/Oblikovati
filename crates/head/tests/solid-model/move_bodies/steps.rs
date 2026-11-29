@@ -92,6 +92,42 @@ fn open_select_and_enter_10mm_x(world: &mut ApplicationWorld) {
 
 #[when("Apply is clicked")]
 fn click_apply(world: &mut ApplicationWorld) {
+    if super::super::diagnostics::window_geometry("Dimension Properties").is_some() {
+        let pos = super::super::diagnostics::pointer_pixels(
+            world
+                .run_in_window("Dimension Properties", "Apply")
+                .center(),
+        );
+        let mods = oblikovati_viewport::ViewportModifiers::default();
+        world.pump(vec![
+            oblikovati_viewport::ViewportEvent::Input(oblikovati_viewport::ViewportInput::Motion {
+                position: pos,
+                modifiers: mods,
+            }),
+            oblikovati_viewport::ViewportEvent::Input(oblikovati_viewport::ViewportInput::Button {
+                button: oblikovati_viewport::ViewportButton::Left,
+                pressed: true,
+                position: pos,
+                modifiers: mods,
+            }),
+        ]);
+        world.pump(vec![
+            oblikovati_viewport::ViewportEvent::Input(oblikovati_viewport::ViewportInput::Motion {
+                position: pos,
+                modifiers: mods,
+            }),
+            oblikovati_viewport::ViewportEvent::Input(oblikovati_viewport::ViewportInput::Button {
+                button: oblikovati_viewport::ViewportButton::Left,
+                pressed: false,
+                position: pos,
+                modifiers: mods,
+            }),
+        ]);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     click_move_control(world, "Apply");
     world.pump(Vec::new());
 }
