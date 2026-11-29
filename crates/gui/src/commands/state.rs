@@ -13,11 +13,23 @@ pub enum GuiAuthoringContext {
     Freeform,
     ShapeGenerator,
 }
+/// Who owns the application window frame: its minimize, maximize, and close controls and
+/// the title-bar drag and double-click gestures.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiWindowChrome {
+    /// A desktop window; the application draws and handles its own frame controls.
+    #[default]
+    Application,
+    /// A browser tab; the browser owns the window, so the application draws no frame controls.
+    Browser,
+}
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiCommandState {
     /// The application window is maximized by the desktop.
     pub window_maximized: bool,
+    /// The owner of the window frame controls; a browser host has none to draw.
+    pub window_chrome: GuiWindowChrome,
     pub selection_mode: GuiSelectionMode,
     pub histories: Vec<oblikovati_api::wire::TransactionHistory>,
     pub selection_filter: Option<crate::GuiSelectionFilter>,

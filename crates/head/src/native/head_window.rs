@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Head window operations and lifecycle.
 use super::*;
+use oblikovati_gui::GuiConstraintCandidate;
+use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchConstraintId};
 
 impl NativeHeadWindow {
     fn with_gui(&mut self, f: impl FnOnce(&mut gui_loop::NativeGui)) {
@@ -17,20 +19,10 @@ impl HeadWindow for NativeHeadWindow {
     fn synchronize_projection_extent(&mut self) -> Result<bool, String> {
         self.view.synchronize_projection_extent()
     }
-    fn hovered_constraint_glyph(
-        &self,
-    ) -> Option<(
-        oblikovati_model::document_sketch::DocumentSketchId,
-        oblikovati_model::sketch::SketchConstraintId,
-    )> {
+    fn hovered_constraint_glyph(&self) -> Option<(DocumentSketchId, SketchConstraintId)> {
         self.glyph_target
     }
-    fn hovered_constraint_glyphs(
-        &self,
-    ) -> Option<(
-        oblikovati_model::document_sketch::DocumentSketchId,
-        Vec<oblikovati_gui::GuiConstraintCandidate>,
-    )> {
+    fn hovered_constraint_glyphs(&self) -> Option<(DocumentSketchId, Vec<GuiConstraintCandidate>)> {
         self.glyph_candidates.clone()
     }
     fn capture_window(&self) -> Result<oblikovati_viewport::ViewportCapture, String> {
@@ -201,6 +193,11 @@ impl HeadWindow for NativeHeadWindow {
         let selection_changed = self.synchronize_sketch_highlights(commands)?;
         let mut window_commands = commands.clone();
         window_commands.window_maximized = self.view.window_maximized()?;
+        // The browser owns the tab's window frame; the web head has no controls to draw.
+        #[cfg(target_arch = "wasm32")]
+        {
+            window_commands.window_chrome = oblikovati_gui::GuiWindowChrome::Browser;
+        }
         let was_home = self.home_in_front();
         let mut update = self.advance_native_gui(event, &mut window_commands)?;
         if self.home_in_front() != was_home {
@@ -452,9 +449,10 @@ impl HeadWindow for NativeHeadWindow {
         self.publish_isometric_preview(document)
     }
     fn request_application_close_confirmation(&mut self) -> Result<(), String> {
-        let gui = self.gui.as_mut().ok_or_else(|| {
-            "application close confirmation: expected an initialized GUI".to_string()
-        })?;
+        let gui = self
+            .gui
+            .as_mut()
+            .ok_or("application close confirmation: expected an initialized GUI")?;
         gui.request_application_close();
         Ok(())
     }
@@ -467,18 +465,18 @@ impl HeadWindow for NativeHeadWindow {
     }
     fn wait(&mut self, timeout: Option<std::time::Duration>) -> Result<bool, String> {
         #[cfg(target_arch = "wasm32")]
-        {
+        return {
             let _ = timeout;
             self.wake.consume()
-        }
+        };
         #[cfg(not(target_arch = "wasm32"))]
         {
             let windows = self.drawing_windows.targets();
             #[cfg(target_os = "linux")]
             let ready = match self.clipboard.endpoint() {
-                Some(clipboard) => self.view.wait_events_for_windows_with_clipboard(
-                    &windows, &self.wake, clipboard, timeout,
-                ),
+                Some(cb) => self
+                    .view
+                    .wait_events_for_windows_with_clipboard(&windows, &self.wake, cb, timeout),
                 None => self
                     .view
                     .wait_events_for_windows(&windows, &self.wake, timeout),

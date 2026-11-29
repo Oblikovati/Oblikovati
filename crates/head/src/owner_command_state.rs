@@ -73,6 +73,7 @@ impl<
         );
         Ok(oblikovati_gui::GuiCommandState {
             window_maximized: false,
+            window_chrome: oblikovati_gui::GuiWindowChrome::Application,
             selection_mode: self.selection_mode,
             histories: self.gui_histories()?,
             selection_filter: Some(selection_filter::gui_selection_filter(
@@ -491,8 +492,7 @@ impl<
             helical_curve_pick: sp.last_pick.clone().filter(|p| p.document == document),
             context_helix: sp
                 .context_helix
-                .filter(|(doc, _, _)| *doc == document)
-                .map(|(_, sketch, helix)| (sketch, helix)),
+                .and_then(|(d, s, h)| (d == document).then_some((s, h))),
             spatial_line: self.gui_spatial_line_state(document),
         })
     }

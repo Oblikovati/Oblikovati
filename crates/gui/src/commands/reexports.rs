@@ -41,4 +41,4 @@ pub use super::presentation::{
     GuiDocumentStorage, GuiPreviewImage, GuiProject, GuiProjectAction, GuiProjectGroup,
     GuiProjectSettings,
 };
-pub use super::state::{GuiAuthoringContext, GuiCommandState};
+pub use super::state::{GuiAuthoringContext, GuiCommandState, GuiWindowChrome};
