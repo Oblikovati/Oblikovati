@@ -49,6 +49,25 @@ pub(crate) struct MeasureContext<'a> {
     pub plane: SketchPlane,
     pub units: &'a UnitsOfMeasure,
 }
+/// Seed Measure from up to two selected sketch entities.
+pub(crate) fn picks_from_selection(
+    sketch: &Sketch2D,
+    selected: &[oblikovati_session::selection::SketchPick],
+) -> Vec<MeasurePick> {
+    let mut picks = Vec::new();
+    for pick in selected.iter().take(2) {
+        if let oblikovati_session::selection::SketchPickTarget::Entity(id) = pick.target() {
+            let item = match sketch.point(id) {
+                Ok(point) => MeasurePick::Point(point.position),
+                Err(_) => MeasurePick::Curve(id),
+            };
+            if !picks.contains(&item) {
+                picks.push(item);
+            }
+        }
+    }
+    picks
+}
 /// Rows for the current selections; example: a curve's length, then the pair's distances.
 pub(crate) fn measure_rows(
     context: &MeasureContext<'_>,

@@ -391,7 +391,16 @@ fn horizontal_constraint_sole_selection(world: &mut ApplicationWorld) {
     let constraint_id = geometry
         .constraints()
         .iter()
-        .find(|c| matches!(c.relation, PlanarConstraint::Horizontal { .. }))
+        .find(|c| {
+            matches!(
+                c.relation,
+                PlanarConstraint::Horizontal { .. }
+                    | PlanarConstraint::EllipseAxisAlignment {
+                        vertical: false,
+                        ..
+                    }
+            )
+        })
         .expect("expected Horizontal constraint")
         .id;
     assert_eq!(

@@ -87,6 +87,12 @@ fn fixed_points(sketch: &Sketch2D, anchors: &[SketchPoint2D]) -> BTreeSet<Sketch
         .iter()
         .flat_map(|constraint| match constraint.relation {
             PlanarConstraint::Fix { point, .. } => vec![point],
+            PlanarConstraint::FixCircle { circle, .. } => sketch
+                .circle(circle)
+                .ok()
+                .map(|shape| shape.center)
+                .into_iter()
+                .collect(),
             PlanarConstraint::Ground { ref points } => {
                 points.iter().map(|point| point.id).collect()
             }

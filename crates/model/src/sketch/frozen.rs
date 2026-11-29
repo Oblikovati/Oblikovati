@@ -20,6 +20,10 @@ fn record_relation(
         PlanarConstraint::Fix { point, position } => {
             record_point(sketch, targets, *point, *position)?
         }
+        PlanarConstraint::FixCircle { circle, center, .. } => {
+            let shape = sketch.circle(*circle)?;
+            record_point(sketch, targets, shape.center, *center)?;
+        }
         PlanarConstraint::Ground { points } => {
             for point in points {
                 record_point(sketch, targets, point.id, point.position)?;

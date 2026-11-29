@@ -58,6 +58,7 @@ fn standard_shape(relation: &PlanarConstraint) -> Option<ConstraintShape> {
         LineHorizontal { line } => single(HORIZONTAL, *line),
         LineVertical { line } => single(VERTICAL, *line),
         Fix { point, .. } => single(FIX, *point),
+        FixCircle { circle, .. } => single(FIX, *circle),
         ArcMidpoint { point, arc } => pair(MIDPOINT, [*point, *arc]),
         Midpoint { point, line } => pair(MIDPOINT, [*point, *line]),
         PointOnLine { point, line } => pair(POINT_ON_LINE, [*point, *line]),

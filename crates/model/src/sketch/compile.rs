@@ -239,6 +239,9 @@ fn equation(
             quarter_turn: major_axis == vertical,
         },
         PlanarConstraint::Fix { position, .. } => PlanarEquation::Fix(position),
+        PlanarConstraint::FixCircle { center, radius, .. } => {
+            PlanarEquation::FixCircle { center, radius }
+        }
         PlanarConstraint::Ground { ref points } => {
             PlanarEquation::Ground(points.iter().map(|point| point.position).collect())
         }

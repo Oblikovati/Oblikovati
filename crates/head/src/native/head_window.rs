@@ -408,16 +408,23 @@ impl HeadWindow for NativeHeadWindow {
     }
 
     fn show_command_notice(&mut self, notice: crate::DesktopCommandNotice) -> Result<(), String> {
-        if let (crate::DesktopCommandNotice::SavePathRequired { document }, Some(gui)) =
-            (&notice, &mut self.gui)
-        {
-            gui.request_save_path(*document)?;
+        use crate::DesktopCommandNotice::{SavePathRequired, SaveRequiresExitEnvironment};
+        if let Some(gui) = &mut self.gui {
+            match &notice {
+                SavePathRequired { document } => gui.request_save_path(*document)?,
+                SaveRequiresExitEnvironment { document } => {
+                    gui.request_save_exit_environment(*document);
+                }
+                _ => {
+                    self.command_notice =
+                        (notice != crate::DesktopCommandNotice::Ready).then_some(notice);
+                    return self.refresh_title();
+                }
+            }
             self.command_notice = None;
             return self.refresh_title();
         }
-        if self.gui.is_none() {
-            self.view.set_status_text(&notice.message())?;
-        }
+        self.view.set_status_text(&notice.message())?;
         self.command_notice = (notice != crate::DesktopCommandNotice::Ready).then_some(notice);
         self.refresh_title()
     }

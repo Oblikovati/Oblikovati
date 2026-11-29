@@ -60,6 +60,9 @@ impl GuiDocumentFiles {
     pub(crate) fn request_application_close(&mut self) {
         self.close_prompt.request_application_exit();
     }
+    pub(crate) fn request_save_exit_environment(&mut self, document: u64) {
+        self.close_prompt.request_save_exit_environment(document);
+    }
     pub(crate) fn request_save_path(
         &mut self,
         document: u64,

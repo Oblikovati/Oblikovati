@@ -64,12 +64,18 @@ pub(in crate::owner) fn apply_selection_context(
 ) {
     use oblikovati_gui::GuiSketchSelectionContext;
     use oblikovati_session::selection::SketchPickTarget;
-    let empty_hit = target.point.is_none()
-        && target.curve.is_none()
-        && target.block.is_none()
-        && target.text.is_none()
-        && target.glyph.is_none()
-        && target.dimension_candidates.is_empty();
+    if target.glyph.is_some() || target.block.is_some() || target.text.is_some() {
+        return;
+    }
+    if target.point.is_some() {
+        target.selection_kind = Some(GuiSketchSelectionContext::Point);
+        return;
+    }
+    if target.curve.is_some() {
+        target.selection_kind = Some(GuiSketchSelectionContext::Curve);
+        return;
+    }
+    let empty_hit = target.dimension_candidates.is_empty();
     if !empty_hit {
         return;
     }

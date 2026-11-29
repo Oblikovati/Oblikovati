@@ -54,6 +54,11 @@ pub enum PlanarConstraint {
         point: SketchEntityId,
         position: [f64; 2],
     },
+    FixCircle {
+        circle: SketchEntityId,
+        center: [f64; 2],
+        radius: f64,
+    },
     Ground {
         points: Vec<super::SketchPoint2D>,
     },
@@ -218,6 +223,14 @@ impl Sketch2D {
         if let PlanarConstraint::Fix { position, .. } = relation {
             require_position(*position)?;
         }
+        if let PlanarConstraint::FixCircle { center, radius, .. } = relation {
+            require_position(*center)?;
+            if !radius.is_finite() || *radius <= 0.0 {
+                return Err(SketchError::Definition(format!(
+                    "fixed circle radius {radius:?}: expected a finite positive value"
+                )));
+            }
+        }
         Ok(())
     }
     pub(super) fn constraint_points(
@@ -232,6 +245,7 @@ impl Sketch2D {
             | PlanarConstraint::PointAngle { points, .. } => points.to_vec(),
             PlanarConstraint::CornerSetback { points, .. } => points.to_vec(),
             PlanarConstraint::Fix { point, .. } => vec![*point],
+            PlanarConstraint::FixCircle { circle, .. } => vec![self.circle(*circle)?.center],
             PlanarConstraint::Ground { points } => points.iter().map(|point| point.id).collect(),
             PlanarConstraint::LineHorizontal { line } | PlanarConstraint::LineVertical { line } => {
                 self.line(*line)?.endpoints.to_vec()

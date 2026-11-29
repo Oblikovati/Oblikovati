@@ -40,6 +40,8 @@ mod constraint_settings_inference;
 mod constraint_settings_inference_native;
 #[path = "constraint-settings/relax.rs"]
 mod constraint_settings_relax;
+#[path = "construction/steps.rs"]
+mod construction;
 #[path = "dimension-expression/steps.rs"]
 mod dimension_expression;
 #[cfg(target_os = "linux")]
@@ -127,6 +129,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "arc-three-point",
     "circle-center-point",
     "circle-tangent",
+    "construction",
     "dimension-expression",
     "horizontal",
     "line",

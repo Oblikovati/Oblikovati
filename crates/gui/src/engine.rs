@@ -397,6 +397,10 @@ impl GuiFrameEngine {
         self.document_files
             .request_save_path(document, &name, self.known_document_type)
     }
+    /// Prompt to exit the active sketch environment before saving.
+    pub fn request_save_exit_environment(&mut self, document: u64) {
+        self.document_files.request_save_exit_environment(document);
+    }
 }
 pub(crate) fn configure_owner_context(context: &mut Context) -> Result<GuiAtlas, String> {
     context.set_ini_filename(None);

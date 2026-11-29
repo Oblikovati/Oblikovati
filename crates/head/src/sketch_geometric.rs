@@ -33,7 +33,9 @@ pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> b
         }
         _ => matches!(
             (choice, operands::category(kind)),
-            (_, Some(Point | Line)) | (GuiSketchConstraint::Coincident, Some(Circular))
+            (_, Some(Point | Line))
+                | (GuiSketchConstraint::Coincident, Some(Circular))
+                | (GuiSketchConstraint::Fix, Some(Circular))
         ),
     }
 }
@@ -53,7 +55,7 @@ pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'stati
         GuiSketchConstraint::Tangent => {
             "Select a line and circle/arc, or two circles/arcs. Escape cancels."
         }
-        GuiSketchConstraint::Fix => "Select a point or line to fix. Escape cancels.",
+        GuiSketchConstraint::Fix => "Select a point, line, or circle to fix. Escape cancels.",
         GuiSketchConstraint::Coincident if has_pick => {
             "Select second curve or point. Escape cancels."
         }
@@ -76,7 +78,7 @@ impl SketchGeometricState {
         let circular = operands::ids(&operands, Circular);
         let elliptical = operands::ids(&operands, Elliptical);
         if self.choice == GuiSketchConstraint::Fix {
-            return fixed_point_requests(sketch, &points, &lines, index);
+            return fixed_point_requests(sketch, &points, &lines, &circular, index);
         }
         if matches!(
             self.choice,
@@ -216,6 +218,7 @@ fn fixed_point_requests(
     sketch: &Sketch2D,
     points: &[SketchEntityId],
     lines: &[SketchEntityId],
+    circular: &[SketchEntityId],
     index: i64,
 ) -> Result<Vec<AddConstraintArgs>, String> {
     let mut fixed = points.to_vec();
@@ -228,7 +231,7 @@ fn fixed_point_requests(
         );
     }
     let mut seen = BTreeSet::new();
-    Ok(fixed
+    let mut requests: Vec<_> = fixed
         .into_iter()
         .filter(|point| seen.insert(*point))
         .map(|point| AddConstraintArgs {
@@ -237,7 +240,18 @@ fn fixed_point_requests(
             entities: Some(vec![point.0]),
             ..Default::default()
         })
-        .collect())
+        .collect();
+    for curve in circular {
+        if sketch.circle(*curve).is_ok() && seen.insert(*curve) {
+            requests.push(AddConstraintArgs {
+                sketch_index: index,
+                kind: GEO_CONSTRAINT_FIX.0.to_string(),
+                entities: Some(vec![curve.0]),
+                ..Default::default()
+            });
+        }
+    }
+    Ok(requests)
 }
 
 fn pair_recipe(

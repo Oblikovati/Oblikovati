@@ -5,14 +5,14 @@ use oblikovati_model::sketch::{
 };
 
 #[derive(Debug, PartialEq)]
-pub(super) struct RelationMark {
+pub(in crate::owner) struct RelationMark {
     pub id: SketchConstraintId,
     pub at: [f64; 2],
     pub text: String,
     pub related: Vec<SketchEntityId>,
 }
 
-pub(super) fn relation_marks(geometry: &Sketch2D) -> Vec<RelationMark> {
+pub(in crate::owner) fn relation_marks(geometry: &Sketch2D) -> Vec<RelationMark> {
     geometry
         .constraints()
         .iter()
@@ -35,6 +35,38 @@ fn relation_mark(
         PlanarConstraint::Coincident { points } => {
             (point_at(geometry, points[0])?, "C", points.to_vec())
         }
+        PlanarConstraint::Fix { point, .. } => (point_at(geometry, *point)?, "Fix", vec![*point]),
+        PlanarConstraint::FixCircle { circle, .. } => {
+            let shape = geometry.circle(*circle).ok()?;
+            let center = point_at(geometry, shape.center)?;
+            let offset = shape.radius * std::f64::consts::FRAC_1_SQRT_2;
+            (
+                [center[0] + offset, center[1] + offset],
+                "Fix",
+                vec![*circle],
+            )
+        }
+        PlanarConstraint::EllipseAxisAlignment {
+            ellipse,
+            major_axis,
+            vertical,
+        } => {
+            let shape = geometry.ellipse(*ellipse).ok()?;
+            let center = point_at(geometry, shape.center())?;
+            let [u, v] = shape.major_axis();
+            let [major_r, minor_r] = shape.radii();
+            let (dir, radius) = if *major_axis {
+                ([u, v], major_r)
+            } else {
+                ([-v, u], minor_r)
+            };
+            let at = [
+                center[0] + dir[0] * radius * 0.55,
+                center[1] + dir[1] * radius * 0.55,
+            ];
+            let text = if *vertical { "V" } else { "H" };
+            (at, text, vec![*ellipse])
+        }
         PlanarConstraint::LineHorizontal { line } => {
             (line_middle(geometry, *line)?, "H", vec![*line])
         }
@@ -46,15 +78,6 @@ fn relation_mark(
         }
         PlanarConstraint::Vertical { points } => {
             (point_pair_middle(geometry, *points)?, "V", points.to_vec())
-        }
-        PlanarConstraint::EllipseAxisAlignment {
-            ellipse, vertical, ..
-        } => {
-            let center = geometry
-                .ellipse(*ellipse)
-                .ok()
-                .and_then(|item| point_at(geometry, item.center()))?;
-            (center, if *vertical { "V" } else { "H" }, vec![*ellipse])
         }
         PlanarConstraint::Lines {
             lines,

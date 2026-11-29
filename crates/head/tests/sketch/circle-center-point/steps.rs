@@ -19,12 +19,12 @@ fn select_circle(world: &mut ApplicationWorld) {
     world.click_text("Circle");
     world.pump(Vec::new());
 }
-/// On the circle's circumference, along sketch +x from its center.
+/// On the circle's circumference, along sketch -x from its center (away from the right-hand Measure panel).
 fn circle_pixel(world: &mut ApplicationWorld) -> [i32; 2] {
     let geometry = world.edited_geometry();
     let circle = geometry.circles().last().copied().expect("circle");
     let center = geometry.point(circle.center).unwrap().position;
-    world.sketch_pixel_of([center[0] + circle.radius, center[1]])
+    world.sketch_pixel_of([center[0] - circle.radius, center[1]])
 }
 fn measure_circle(world: &mut ApplicationWorld) {
     world

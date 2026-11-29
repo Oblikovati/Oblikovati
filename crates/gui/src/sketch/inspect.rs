@@ -108,6 +108,10 @@ pub struct GuiSketchContext {
     /// Whether curvature is shown for the curve under the pointer, when supported.
     pub curvature: Option<bool>,
     pub center_point: bool,
+    /// Whether the curve under the context pointer or selection is construction geometry.
+    pub construction: bool,
+    /// Whether Centerline applies to the curve under the context pointer or selection.
+    pub centerline_applicable: bool,
     /// Dimensions within reach; listed before curves in Select Other.
     pub dimension_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
     /// Every entity within reach; two or more is what Select Other is for.
@@ -201,11 +205,16 @@ fn relation_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAct
     };
     for relation in &context.relations {
         let action = GuiShellAction::DeleteSketchRelation(relation.id);
-        if ui
-            .menu_item_config(format!(
+        let label = if relation.label == "Fix" {
+            format!("Remove Fix Constraints##relation-{}", relation.id)
+        } else {
+            format!(
                 "Delete {} Constraint##relation-{}",
                 relation.label, relation.id
-            ))
+            )
+        };
+        if ui
+            .menu_item_config(label)
             .enabled(action.enabled(state))
             .build()
         {
