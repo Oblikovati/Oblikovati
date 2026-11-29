@@ -75,16 +75,29 @@ impl DocumentSnapshot {
         input
             .append(&mut geometry, id)
             .map_err(SketchGeometricCreationError::Sketch)?;
-        if target.is_none()
-            && let SketchGeometricConstraintCreation::CircularTangent { curves } = input
-        {
-            let anchors = self
-                .resolve_sketch_projected_points(sketch)
-                .map_err(SketchGeometricCreationError::Sketch)?;
-            if let Some(preserved) = geometry
-                .solve_preserving_circle_radii(&self.parameters, &anchors, *curves, options)
-                .map_err(SketchGeometricCreationError::Sketch)?
-            {
+        if target.is_none() {
+            let preserved = match input {
+                SketchGeometricConstraintCreation::CircularTangent { curves } => {
+                    let anchors = self
+                        .resolve_sketch_projected_points(sketch)
+                        .map_err(SketchGeometricCreationError::Sketch)?;
+                    geometry
+                        .solve_preserving_circle_radii(&self.parameters, &anchors, *curves, options)
+                        .map_err(SketchGeometricCreationError::Sketch)?
+                }
+                SketchGeometricConstraintCreation::Relation(
+                    crate::sketch::PlanarConstraint::EqualRadius { curves },
+                ) => {
+                    let anchors = self
+                        .resolve_sketch_projected_points(sketch)
+                        .map_err(SketchGeometricCreationError::Sketch)?;
+                    geometry
+                        .solve_preserving_equal_radius(&self.parameters, &anchors, *curves, options)
+                        .map_err(SketchGeometricCreationError::Sketch)?
+                }
+                _ => None,
+            };
+            if let Some(preserved) = preserved {
                 geometry = preserved;
             }
         }

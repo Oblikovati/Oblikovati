@@ -371,18 +371,37 @@ fn detect_geometric_conflict(
             }
         }
     }
-    if kind == GEO_CONSTRAINT_TANGENT
-        && let [a, b] = *refs
-    {
+    if let [a, b] = *refs {
         let pair = [SketchEntityId(a), SketchEntityId(b)];
-        if has_tangent_relation(geometry, pair) {
-            return Some(GeometricConflict::AlreadyExists);
-        }
-        if curve_is_fixed(geometry, pair[0]) && curve_is_fixed(geometry, pair[1]) {
-            return Some(GeometricConflict::FixedOrReference);
+        let dup = if kind == GEO_CONSTRAINT_TANGENT {
+            Some(has_tangent_relation(geometry, pair))
+        } else if kind == GEO_CONSTRAINT_EQUAL_LENGTH || kind == GEO_CONSTRAINT_EQUAL_RADIUS {
+            Some(has_equal_relation(geometry, pair))
+        } else {
+            None
+        };
+        if let Some(exists) = dup {
+            if exists {
+                return Some(GeometricConflict::AlreadyExists);
+            }
+            if curve_is_fixed(geometry, pair[0]) && curve_is_fixed(geometry, pair[1]) {
+                return Some(GeometricConflict::FixedOrReference);
+            }
         }
     }
     None
+}
+
+fn has_equal_relation(geometry: &Sketch2D, pair: [SketchEntityId; 2]) -> bool {
+    let rev = [pair[1], pair[0]];
+    geometry.constraints().iter().any(|c| match c.relation {
+        PlanarConstraint::Lines {
+            lines,
+            relation: oblikovati_model::sketch::LineRelation::EqualLength,
+        } => lines == pair || lines == rev,
+        PlanarConstraint::EqualRadius { curves } => curves == pair || curves == rev,
+        _ => false,
+    })
 }
 
 fn has_tangent_relation(geometry: &Sketch2D, pair: [SketchEntityId; 2]) -> bool {

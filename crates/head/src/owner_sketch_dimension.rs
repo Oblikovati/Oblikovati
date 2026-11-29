@@ -364,6 +364,11 @@ impl<
                 }
                 tool.refusal = None;
             }
+            Err(cause) if cause.contains("redundant equations") => {
+                tool.refusal = Some("This dimension would over-constrain the sketch.".into());
+                tool.choice_required = true;
+                return Ok(());
+            }
             Err(cause) => tool.refusal = Some(cause),
         }
         self.command_notice = Some(DesktopCommandNotice::PlacementPrompt {

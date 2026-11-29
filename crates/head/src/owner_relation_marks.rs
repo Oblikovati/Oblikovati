@@ -31,19 +31,82 @@ pub(in crate::owner) fn origin_projection_marks(
 }
 
 pub(in crate::owner) fn relation_marks(geometry: &Sketch2D) -> Vec<RelationMark> {
-    geometry
-        .constraints()
-        .iter()
-        .filter_map(|constraint| {
-            let (at, text, related) = relation_mark(geometry, &constraint.relation)?;
-            Some(RelationMark {
-                id: constraint.id,
-                at,
-                text: text.into(),
-                related,
-            })
-        })
-        .collect()
+    let mut marks = Vec::new();
+    for constraint in geometry.constraints() {
+        push_relation_marks(geometry, constraint.id, &constraint.relation, &mut marks);
+    }
+    marks
+}
+fn push_relation_marks(
+    geometry: &Sketch2D,
+    id: SketchConstraintId,
+    relation: &PlanarConstraint,
+    marks: &mut Vec<RelationMark>,
+) {
+    match relation {
+        PlanarConstraint::Lines {
+            lines,
+            relation: LineRelation::EqualLength,
+        } => {
+            for &line in lines {
+                if let Some(at) = line_middle(geometry, line) {
+                    marks.push(RelationMark {
+                        id,
+                        at,
+                        text: "=".into(),
+                        related: lines.to_vec(),
+                    });
+                }
+            }
+            return;
+        }
+        PlanarConstraint::EqualRadius { curves } => {
+            for &curve in curves {
+                if let Some(at) = equal_circular_mark_point(geometry, curve) {
+                    marks.push(RelationMark {
+                        id,
+                        at,
+                        text: "=".into(),
+                        related: curves.to_vec(),
+                    });
+                }
+            }
+            return;
+        }
+        _ => {}
+    }
+    if let Some((at, text, related)) = relation_mark(geometry, relation) {
+        marks.push(RelationMark {
+            id,
+            at,
+            text: text.into(),
+            related,
+        });
+    }
+}
+fn equal_circular_mark_point(geometry: &Sketch2D, curve: SketchEntityId) -> Option<[f64; 2]> {
+    if let Ok(circle) = geometry.circle(curve) {
+        let center = point_at(geometry, circle.center)?;
+        let offset = circle.radius * std::f64::consts::FRAC_1_SQRT_2;
+        return Some([center[0] - offset, center[1] + offset]);
+    }
+    let arc = geometry.arc(curve).ok()?;
+    let center = point_at(geometry, arc.center)?;
+    let start = point_at(geometry, arc.start)?;
+    let end = point_at(geometry, arc.end)?;
+    let from = (start[1] - center[1]).atan2(start[0] - center[0]);
+    let to = (end[1] - center[1]).atan2(end[0] - center[0]);
+    let turn = if arc.counter_clockwise {
+        (to - from).rem_euclid(std::f64::consts::TAU)
+    } else {
+        -(from - to).rem_euclid(std::f64::consts::TAU)
+    };
+    let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
+    let mid = from + turn * 0.5;
+    Some([
+        center[0] + radius * mid.cos(),
+        center[1] + radius * mid.sin(),
+    ])
 }
 fn relation_mark(
     geometry: &Sketch2D,
@@ -369,5 +432,36 @@ mod tests {
         ] {
             assert_ne!(line_relation_text(relation), "//");
         }
+    }
+    #[test]
+    fn equal_relations_emit_paired_marks_sharing_the_same_constraint_id() {
+        let mut sketch = Sketch2D::default();
+        for (id, pt) in [(1, [0., 0.]), (2, [2., 0.]), (3, [0., 0.]), (4, [0., 2.])] {
+            sketch.add_point(SketchEntityId(id), pt).unwrap();
+        }
+        let lines = [SketchEntityId(5), SketchEntityId(6)];
+        sketch
+            .add_line(lines[0], [SketchEntityId(1), SketchEntityId(2)])
+            .unwrap();
+        sketch
+            .add_line(lines[1], [SketchEntityId(3), SketchEntityId(4)])
+            .unwrap();
+        let eq_len = SketchConstraintId(10);
+        sketch
+            .add_constraint(
+                eq_len,
+                PlanarConstraint::Lines {
+                    lines,
+                    relation: LineRelation::EqualLength,
+                },
+            )
+            .unwrap();
+        let marks: Vec<_> = relation_marks(&sketch)
+            .into_iter()
+            .filter(|m| m.id == eq_len)
+            .collect();
+        assert_eq!(marks.len(), 2);
+        assert!(marks.iter().all(|m| m.text == "=" && m.related == lines));
+        assert_ne!(marks[0].at, marks[1].at);
     }
 }
