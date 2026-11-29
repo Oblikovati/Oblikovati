@@ -185,7 +185,7 @@ impl<
             match input {
                 ViewportInput::Motion { position, .. } => {
                     let st = &mut self.create_features.spatial_sketch.line;
-                    if st.active {
+                    if st.tool_active() {
                         st.hud_pixel = *position;
                         if let Ok(ray) = window.view_line(*position) {
                             st.hover_point = Some(intersect_ray_with_plane(
@@ -227,6 +227,16 @@ impl<
             st.candidates.clear();
             return true;
         }
+        if st.arc.mode.is_some() {
+            if st.arc.points.is_empty() && st.pick_cue.is_some() {
+                st.pick_cue = None;
+                return true;
+            }
+            st.arc.mode = None;
+            st.arc.points.clear();
+            st.pick_cue = None;
+            return true;
+        }
         if st.active {
             st.active = false;
             st.clear_pending_input();
@@ -249,6 +259,20 @@ impl<
     ) -> Result<bool, String> {
         if key == ViewportPhysicalKey::Escape {
             return Ok(self.handle_spatial_escape());
+        }
+        if matches!(key, ViewportPhysicalKey::F8 | ViewportPhysicalKey::F9)
+            && !modifiers.control
+            && !modifiers.shift
+            && !modifiers.alt
+        {
+            let st = &mut self.create_features.spatial_sketch.line;
+            st.show_constraints = key == ViewportPhysicalKey::F8;
+            st.selected_line = None;
+            st.reposition_preview = false;
+            st.selected_constraint = None;
+            st.arc.clear_selection();
+            st.candidates.clear();
+            return Ok(true);
         }
         if key == ViewportPhysicalKey::R && modifiers.control && !modifiers.shift {
             if self.create_features.spatial_sketch.line.active {
@@ -353,7 +377,7 @@ impl<
         let planes =
             eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
         let snapshot = session.snapshot();
-        let line_active = self.create_features.spatial_sketch.line.active;
+        let tool_active = self.create_features.spatial_sketch.line.tool_active();
         let show_constraints = self.create_features.spatial_sketch.line.show_constraints;
         let entries = collect_candidates_near(
             snapshot,
@@ -361,7 +385,7 @@ impl<
             active_id,
             target,
             tolerance,
-            line_active,
+            tool_active,
             show_constraints,
         );
         self.create_features.spatial_sketch.line.candidates = entries;

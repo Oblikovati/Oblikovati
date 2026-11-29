@@ -220,3 +220,75 @@ fn coincident_constraints_and_length_annotations_validate_and_round_trip() {
     );
     assert!(bad.is_err());
 }
+
+#[test]
+fn three_point_and_center_point_spatial_arcs_validate_and_round_trip() {
+    use oblikovati_model::spatial_sketch::SpatialSketchArc;
+    // Semicircle in XY plane: start (1,0,0), end (3,0,0), through (2,1,0) -> center (2,0,0), r=1
+    let (arc3, center_pos) = SpatialSketchArc::from_three_points(
+        SketchEntityId(10),
+        SketchEntityId(1),
+        SketchEntityId(2),
+        SketchEntityId(3),
+        [1.0, 0.0, 0.0],
+        [3.0, 0.0, 0.0],
+        [2.0, 1.0, 0.0],
+    )
+    .unwrap();
+    assert!((center_pos[0] - 2.0).abs() < 1e-9);
+    assert!(center_pos[1].abs() < 1e-9);
+    assert!(center_pos[2].abs() < 1e-9);
+    assert!((arc3.radius - 1.0).abs() < 1e-9);
+    assert!((arc3.sweep_radians - std::f64::consts::PI).abs() < 1e-9);
+    let mid = arc3.point_at_fraction(center_pos, [1.0, 0.0, 0.0], 0.5);
+    assert!((mid[0] - 2.0).abs() < 1e-6);
+    assert!((mid[1] - 1.0).abs() < 1e-6);
+
+    // Center-point quarter arc: center (2,0,0), start (3,0,0), end hint (2,1,0) -> sweep PI/2
+    let (arc_c, end_pos) = SpatialSketchArc::from_center_start_end(
+        SketchEntityId(11),
+        SketchEntityId(4),
+        SketchEntityId(5),
+        SketchEntityId(6),
+        [2.0, 0.0, 0.0],
+        [3.0, 0.0, 0.0],
+        [2.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+    )
+    .unwrap();
+    assert!((arc_c.radius - 1.0).abs() < 1e-9);
+    assert!((arc_c.sweep_radians - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+    assert!((end_pos[0] - 2.0).abs() < 1e-6 && (end_pos[1] - 1.0).abs() < 1e-6);
+
+    // Collinear three-point arc is rejected.
+    assert!(
+        SpatialSketchArc::from_three_points(
+            SketchEntityId(12),
+            SketchEntityId(1),
+            SketchEntityId(2),
+            SketchEntityId(3),
+            [0.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+        )
+        .is_err()
+    );
+
+    let pts = vec![
+        point(1, center_pos),
+        point(2, [1.0, 0.0, 0.0]),
+        point(3, [3.0, 0.0, 0.0]),
+        point(4, [2.0, 0.0, 0.0]),
+        point(5, [3.0, 0.0, 0.0]),
+        point(6, end_pos),
+    ];
+    let sketch = SpatialSketch::new(DocumentSketchId(1), Some("3D Sketch1".into()), vec![], vec![])
+        .unwrap()
+        .with_arcs_and_points(pts, vec![arc3, arc_c], vec![SketchEntityId(1), SketchEntityId(4)])
+        .unwrap();
+    assert_eq!(sketch.arcs().len(), 2);
+    assert!(sketch.is_center_point(SketchEntityId(1)));
+    assert!(!sketch.is_center_point(SketchEntityId(2)));
+    let restored = SpatialSketch::from_recipe(&sketch.recipe()).unwrap();
+    assert!(sketch.same_recipe(&restored));
+}

@@ -16,6 +16,8 @@ use oblikovati_model::{
 use oblikovati_viewport::ViewportDatumAxis;
 use std::collections::BTreeMap;
 
+#[path = "owner_spatial_sketch_arc.rs"]
+pub(in crate::owner) mod arc;
 #[path = "owner_spatial_sketch_input.rs"]
 pub(in crate::owner) mod input;
 #[path = "owner_spatial_sketch_line.rs"]
@@ -24,6 +26,8 @@ pub(in crate::owner) mod line;
 pub(in crate::owner) mod overlay;
 #[path = "owner_spatial_sketch_pick.rs"]
 pub(in crate::owner) mod pick;
+#[path = "owner_spatial_sketch_select.rs"]
+pub(in crate::owner) mod select;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "owner_spatial_sketch_test.rs"]
 mod test_helpers;

@@ -216,6 +216,9 @@ impl<
         if self.context_click_spatial_helix(document, line, depth_window)? {
             return Ok(true);
         }
+        if self.context_click_spatial_sketch(document, line, depth_window)? {
+            return Ok(true);
+        }
         self.click_part_with_window(document, line, depth_window, false, true)
     }
     fn click_part_with_window(

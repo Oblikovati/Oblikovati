@@ -87,6 +87,14 @@ pub enum GuiSpatialSketchAction {
     StartLine,
     CancelLine,
     RepeatLine,
+    StartArcThreePoint,
+    StartArcCenterPoint,
+    RepeatArcThreePoint,
+    RepeatArcCenterPoint,
+    ToggleSelectedArcConstruction,
+    ToggleSelectedArcCurvature,
+    ToggleSelectedPointCenterPoint,
+    OpenSelectOther,
     ToggleOrthoMode,
     CyclePlaneGuide,
     ToggleDynamicInput(bool),
@@ -121,6 +129,14 @@ impl GuiSpatialSketchAction {
             | Self::StartLine
             | Self::CancelLine
             | Self::RepeatLine
+            | Self::StartArcThreePoint
+            | Self::StartArcCenterPoint
+            | Self::RepeatArcThreePoint
+            | Self::RepeatArcCenterPoint
+            | Self::ToggleSelectedArcConstruction
+            | Self::ToggleSelectedArcCurvature
+            | Self::ToggleSelectedPointCenterPoint
+            | Self::OpenSelectOther
             | Self::ToggleOrthoMode
             | Self::CyclePlaneGuide
             | Self::ToggleDynamicInput(_)

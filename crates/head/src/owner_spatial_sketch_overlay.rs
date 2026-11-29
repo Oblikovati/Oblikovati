@@ -104,7 +104,7 @@ pub(in crate::owner) fn append_spatial_line_overlays(
     if active_spatial.is_some() {
         append_visible_planar_sketches(axes, snapshot, plane_resolver);
     }
-    if active_spatial.is_none() || !state.active {
+    if active_spatial.is_none() || !state.tool_active() {
         return;
     }
     append_triad_and_planes(axes, planes, state);
@@ -112,6 +112,13 @@ pub(in crate::owner) fn append_spatial_line_overlays(
         && let Some(end) = state.preview_endpoint()
     {
         push_segment(axes, start, end, LINE_PREVIEW_WHITE, 2.0, false);
+    }
+    if let Some((arc, center, start)) = state.arc.preview_arc(state.hover_point, state.plane_index)
+    {
+        let pts = arc.sample_points(center, start, 24);
+        for seg in pts.windows(2) {
+            push_segment(axes, seg[0], seg[1], LINE_PREVIEW_WHITE, 2.0, false);
+        }
     }
 }
 
@@ -146,6 +153,58 @@ fn append_saved_spatial_lines(
             if selected && state.reposition_preview {
                 push_cross_marker(axes, a, 0.22, MARKER_GREEN);
                 push_cross_marker(axes, b, 0.22, MARKER_GREEN);
+            }
+        }
+        for arc in sketch.arcs() {
+            let Some((center, start, end)) = sketch.arc_points(arc) else {
+                continue;
+            };
+            let key = (sketch.id(), arc.id);
+            let selected = state.arc.selected_arc == Some(key);
+            let hovered = !selected && state.arc.hovered_arc == Some(key);
+            let color = if selected {
+                LINE_SELECTED_BLUE
+            } else if hovered {
+                MARKER_GREEN
+            } else {
+                LINE_PURPLE
+            };
+            let width = if selected {
+                2.6
+            } else if hovered {
+                2.4
+            } else {
+                2.0
+            };
+            let pts = arc.sample_points(center, start, 24);
+            for (idx, seg) in pts.windows(2).enumerate() {
+                if arc.construction && idx % 2 == 1 {
+                    continue;
+                }
+                push_segment(axes, seg[0], seg[1], color.clone(), width, selected);
+            }
+            if state.arc.curvature_arcs.contains(&(sketch.id().0, arc.id.0)) {
+                for pt in pts.iter().step_by(4) {
+                    let radial = [pt[0] - center[0], pt[1] - center[1], pt[2] - center[2]];
+                    let len = (radial[0] * radial[0] + radial[1] * radial[1] + radial[2] * radial[2]).sqrt();
+                    if len > 1e-6 {
+                        let tip = add(*pt, scale(radial, 0.3 / len));
+                        push_segment(axes, *pt, tip, CONSTRAINT_GOLD, 1.4, false);
+                    }
+                }
+            }
+            for (pt_id, pos) in [(arc.center, center), (arc.start, start), (arc.end, end)] {
+                let pkey = (sketch.id(), pt_id);
+                let pt_sel = state.arc.selected_point == Some(pkey);
+                let pt_hov = !pt_sel && state.arc.hovered_point == Some(pkey);
+                let pt_color = if pt_sel {
+                    LINE_SELECTED_BLUE
+                } else if pt_hov {
+                    MARKER_GREEN
+                } else {
+                    LINE_PURPLE
+                };
+                push_cross_marker_selected(axes, pos, 0.14, pt_color, pt_sel);
             }
         }
         if state.show_constraints && active_spatial == Some(sketch.id()) {
@@ -323,6 +382,16 @@ fn push_dashed_segment(
 }
 
 fn push_cross_marker(axes: &mut Vec<ViewportDatumAxis>, center: [f64; 3], half: f64, color: Rgba) {
+    push_cross_marker_selected(axes, center, half, color, false);
+}
+
+fn push_cross_marker_selected(
+    axes: &mut Vec<ViewportDatumAxis>,
+    center: [f64; 3],
+    half: f64,
+    color: Rgba,
+    selected: bool,
+) {
     for dir in [[half, 0.0, 0.0], [0.0, half, 0.0], [0.0, 0.0, half]] {
         push_segment(
             axes,
@@ -330,7 +399,7 @@ fn push_cross_marker(axes: &mut Vec<ViewportDatumAxis>, center: [f64; 3], half: 
             add(center, dir),
             color.clone(),
             2.2,
-            false,
+            selected,
         );
     }
 }

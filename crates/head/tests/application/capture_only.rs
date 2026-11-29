@@ -15,6 +15,8 @@ const PINNED_SOURCE_DEFECTS: &[&str] = &[
     // Expects dropdown Minimize to Panel Buttons to defer minimization until clicked twice;
     // RibbonDisplayState::choose minimizes immediately (tested in ribbon-display/modes.rs).
     "Access a ribbon tab in tabs-only mode",
+    // scenario-defects/sketch3d-arc-right-click-conflict.md (#4207)
+    "Right-click a spatial arc curve while its center is selected",
 ];
 
 /// Pinned scenarios requiring unimplemented Inventor-only catalog entries or commands.

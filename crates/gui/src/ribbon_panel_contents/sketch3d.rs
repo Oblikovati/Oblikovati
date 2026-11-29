@@ -22,12 +22,44 @@ pub(super) fn draw_controls(
     );
     let (pos1, size1) = icons.appearance.cell(1);
     icons.cursor(ui, origin, pos1);
+    let primary_arc = crate::ribbon_split::primary_size(size1);
+    icons.command_button(
+        ui,
+        "Arc",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartArcThreePoint),
+        state,
+        primary_arc,
+        actions,
+    );
+    let arc_popup = "##sketch3d-arc-flyout";
+    let arc_enabled =
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartArcThreePoint)
+            .dispatchable(state);
+    let disabled = ui.begin_disabled(!arc_enabled);
+    if crate::ribbon_split::trigger(ui, icons, arc_popup, size1[1]) && arc_enabled {
+        ui.open_popup(arc_popup);
+    }
+    drop(disabled);
+    if let Some(_popup) = ui.begin_popup(arc_popup) {
+        if ui.menu_item("Arc Three Point") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::StartArcThreePoint,
+            ));
+        }
+        if ui.menu_item("Arc Center Point") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::StartArcCenterPoint,
+            ));
+        }
+    }
+    let (pos2, size2) = icons.appearance.cell(2);
+    icons.cursor(ui, origin, pos2);
     icons.command_button(
         ui,
         "Helical Curve",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenHelicalCurve),
         state,
-        size1,
+        size2,
         actions,
     );
 }

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Document-owned spatial sketch points, lines, and helical curves.
+//! Document-owned spatial sketch points, lines, arcs, and helical curves.
+#[path = "spatial_sketch_arc.rs"]
+mod arc;
+pub use arc::SpatialSketchArc;
 #[path = "spatial_sketch_constraints.rs"]
 mod constraints;
 pub use constraints::{SpatialSketchCoincident, SpatialSketchLengthAnnotation};
@@ -35,13 +38,15 @@ pub struct SpatialSketchLine {
     pub endpoints: [SketchEntityId; 2],
 }
 
-/// Validated spatial point, line, and helical curve geometry for one document sketch.
+/// Validated spatial point, line, arc, and helical curve geometry for one document sketch.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpatialSketch {
     id: DocumentSketchId,
     name: Option<String>,
     points: Vec<SpatialSketchPoint>,
     lines: Vec<SpatialSketchLine>,
+    arcs: Vec<SpatialSketchArc>,
+    center_points: Vec<SketchEntityId>,
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
     length_annotations: Vec<SpatialSketchLengthAnnotation>,
@@ -56,6 +61,10 @@ pub struct SpatialSketchRecipe {
     pub name: Option<String>,
     pub points: Vec<SpatialSketchPoint>,
     pub lines: Vec<SpatialSketchLine>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub arcs: Vec<SpatialSketchArc>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub center_points: Vec<SketchEntityId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub helices: Vec<SpatialSketchHelix>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -113,17 +122,55 @@ impl SpatialSketch {
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
         visible: bool,
     ) -> Result<Self, String> {
+        Self::with_complete_geometry(
+            id,
+            name,
+            points,
+            lines,
+            Vec::new(),
+            Vec::new(),
+            helices,
+            constraints,
+            length_annotations,
+            visible,
+        )
+    }
+
+    /// Validate a sketch including arcs, center-point flags, helices, constraints, and visibility.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_complete_geometry(
+        id: DocumentSketchId,
+        name: Option<String>,
+        points: Vec<SpatialSketchPoint>,
+        lines: Vec<SpatialSketchLine>,
+        arcs: Vec<SpatialSketchArc>,
+        center_points: Vec<SketchEntityId>,
+        helices: Vec<SpatialSketchHelix>,
+        constraints: Vec<SpatialSketchCoincident>,
+        length_annotations: Vec<SpatialSketchLengthAnnotation>,
+        visible: bool,
+    ) -> Result<Self, String> {
         if id.0 == 0 {
             return Err(format!(
                 "spatial sketch {id:?}: expected a nonzero identity"
             ));
         }
-        validate_geometry(&points, &lines, &helices, &constraints, &length_annotations)?;
+        validate_geometry(
+            &points,
+            &lines,
+            &arcs,
+            &center_points,
+            &helices,
+            &constraints,
+            &length_annotations,
+        )?;
         Ok(Self {
             id,
             name,
             points,
             lines,
+            arcs,
+            center_points,
             helices,
             constraints,
             length_annotations,
@@ -131,8 +178,7 @@ impl SpatialSketch {
         })
     }
 
-    /// Replace points, lines, constraints, and length annotations while preserving helices.
-    /// Example: `sketch.with_lines_and_constraints(points, lines, constraints, annotations)?`.
+    /// Replace points, lines, constraints, and length annotations while preserving arcs and helices.
     pub fn with_lines_and_constraints(
         self,
         points: Vec<SpatialSketchPoint>,
@@ -140,11 +186,13 @@ impl SpatialSketch {
         constraints: Vec<SpatialSketchCoincident>,
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
     ) -> Result<Self, String> {
-        Self::with_full_geometry(
+        Self::with_complete_geometry(
             self.id,
             self.name,
             points,
             lines,
+            self.arcs,
+            self.center_points,
             self.helices,
             constraints,
             length_annotations,
@@ -152,14 +200,37 @@ impl SpatialSketch {
         )
     }
 
+    /// Replace points, arcs, and center-point flags while preserving lines, helices, and constraints.
+    pub fn with_arcs_and_points(
+        self,
+        points: Vec<SpatialSketchPoint>,
+        arcs: Vec<SpatialSketchArc>,
+        center_points: Vec<SketchEntityId>,
+    ) -> Result<Self, String> {
+        Self::with_complete_geometry(
+            self.id,
+            self.name,
+            points,
+            self.lines,
+            arcs,
+            center_points,
+            self.helices,
+            self.constraints,
+            self.length_annotations,
+            self.visible,
+        )
+    }
+
     /// Replace the sketch's helical curves after validating identities and parameters.
     /// Example: `sketch.with_helices(vec![helix])?`.
     pub fn with_helices(self, helices: Vec<SpatialSketchHelix>) -> Result<Self, String> {
-        Self::with_full_geometry(
+        Self::with_complete_geometry(
             self.id,
             self.name,
             self.points,
             self.lines,
+            self.arcs,
+            self.center_points,
             helices,
             self.constraints,
             self.length_annotations,
@@ -179,6 +250,13 @@ impl SpatialSketch {
             && self.name == other.name
             && self.visible == other.visible
             && self.lines == other.lines
+            && self.center_points == other.center_points
+            && self.arcs.len() == other.arcs.len()
+            && self
+                .arcs
+                .iter()
+                .zip(&other.arcs)
+                .all(|(a, b)| a.same_recipe(b))
             && self.constraints == other.constraints
             && self.length_annotations.len() == other.length_annotations.len()
             && self
@@ -210,6 +288,8 @@ impl SpatialSketch {
             name: self.name.clone(),
             points: self.points.clone(),
             lines: self.lines.clone(),
+            arcs: self.arcs.clone(),
+            center_points: self.center_points.clone(),
             helices: self.helices.clone(),
             constraints: self.constraints.clone(),
             length_annotations: self.length_annotations.clone(),
@@ -219,11 +299,13 @@ impl SpatialSketch {
 
     /// Validate saved geometry; example: `SpatialSketch::from_recipe(&recipe)?`.
     pub fn from_recipe(recipe: &SpatialSketchRecipe) -> Result<Self, String> {
-        Self::with_full_geometry(
+        Self::with_complete_geometry(
             recipe.id,
             recipe.name.clone(),
             recipe.points.clone(),
             recipe.lines.clone(),
+            recipe.arcs.clone(),
+            recipe.center_points.clone(),
             recipe.helices.clone(),
             recipe.constraints.clone(),
             recipe.length_annotations.clone(),
@@ -249,6 +331,34 @@ impl SpatialSketch {
     /// Return lines in source order; example: `sketch.lines()`.
     pub fn lines(&self) -> &[SpatialSketchLine] {
         &self.lines
+    }
+
+    /// Return 3D arcs in creation order; example: `sketch.arcs()`.
+    pub fn arcs(&self) -> &[SpatialSketchArc] {
+        &self.arcs
+    }
+
+    /// Return point IDs marked as center points; example: `sketch.center_points()`.
+    pub fn center_points(&self) -> &[SketchEntityId] {
+        &self.center_points
+    }
+
+    /// Report whether a point is marked as a center point; example: `sketch.is_center_point(id)`.
+    pub fn is_center_point(&self, id: SketchEntityId) -> bool {
+        self.center_points.contains(&id)
+    }
+
+    /// Look up one 3D arc by entity identity; example: `sketch.arc(id)`.
+    pub fn arc(&self, id: SketchEntityId) -> Option<&SpatialSketchArc> {
+        self.arcs.iter().find(|arc| arc.id == id)
+    }
+
+    /// Return `(center, start, end)` 3D coordinates for an arc in this sketch.
+    pub fn arc_points(&self, arc: &SpatialSketchArc) -> Option<([f64; 3], [f64; 3], [f64; 3])> {
+        let c = self.point(arc.center)?.position;
+        let s = self.point(arc.start)?.position;
+        let e = self.point(arc.end)?.position;
+        Some((c, s, e))
     }
 
     /// Return helical curves in source order; example: `sketch.helices()`.
@@ -297,6 +407,8 @@ impl SpatialSketch {
 fn validate_geometry(
     points: &[SpatialSketchPoint],
     lines: &[SpatialSketchLine],
+    arcs: &[SpatialSketchArc],
+    center_points: &[SketchEntityId],
     helices: &[SpatialSketchHelix],
     constraints: &[SpatialSketchCoincident],
     annotations: &[SpatialSketchLengthAnnotation],
@@ -312,11 +424,22 @@ fn validate_geometry(
         }
     }
     let point_ids = identities.clone();
+    for &cp in center_points {
+        if !point_ids.contains(&cp) {
+            return Err(format!(
+                "spatial center point {cp:?}: expected a point in the same sketch"
+            ));
+        }
+    }
     let mut line_ids = BTreeSet::new();
     for line in lines {
         validate_identity(&mut identities, line.id)?;
         validate_line_endpoints(line, &point_ids)?;
         line_ids.insert(line.id);
+    }
+    for arc in arcs {
+        validate_identity(&mut identities, arc.id)?;
+        arc.validate(&point_ids)?;
     }
     for helix in helices {
         validate_identity(&mut identities, helix.id)?;

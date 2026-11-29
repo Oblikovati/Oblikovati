@@ -109,39 +109,58 @@ pub(in crate::owner) fn collect_candidates_near(
     active_id: DocumentSketchId,
     target: [f64; 3],
     tol: f64,
-    line_active: bool,
+    tool_active: bool,
     show_constraints: bool,
 ) -> Vec<SpatialCandidateEntry> {
     let mut entries = Vec::new();
-    if !line_active && show_constraints {
+    if !tool_active {
         if let Some(active) = snapshot.sketches.spatial(active_id) {
-            for constraint in active.constraints() {
-                if constraint.hidden {
-                    continue;
-                }
-                if let Some(pt) = active.point(constraint.point)
-                    && distance3(pt.position, target) <= tol
-                {
-                    entries.push(SpatialCandidateEntry {
-                        label: "Constraint (3D Coincident)".into(),
-                        kind: GuiSpatialCandidateKind::Constraint,
-                        position: pt.position,
-                        sketch_id: active_id,
-                        point_id: Some(pt.id),
-                        line_id: Some(constraint.curve),
-                        constraint_id: Some(constraint.id),
-                    });
+            let name = active.name().unwrap_or("3D Sketch");
+            if show_constraints {
+                for constraint in active.constraints() {
+                    if constraint.hidden {
+                        continue;
+                    }
+                    if let Some(pt) = active.point(constraint.point)
+                        && distance3(pt.position, target) <= tol
+                    {
+                        entries.push(SpatialCandidateEntry {
+                            label: "Constraint (3D Coincident)".into(),
+                            kind: GuiSpatialCandidateKind::Constraint,
+                            position: pt.position,
+                            sketch_id: active_id,
+                            point_id: Some(pt.id),
+                            line_id: Some(constraint.curve),
+                            arc_id: None,
+                            constraint_id: Some(constraint.id),
+                        });
+                    }
                 }
             }
             for pt in active.points() {
                 if distance3(pt.position, target) <= tol {
                     entries.push(SpatialCandidateEntry {
-                        label: format!("Point ({})", active.name().unwrap_or("3D Sketch")),
+                        label: format!("Point ({name})"),
                         kind: GuiSpatialCandidateKind::Point,
                         position: pt.position,
                         sketch_id: active_id,
                         point_id: Some(pt.id),
                         line_id: None,
+                        arc_id: None,
+                        constraint_id: None,
+                    });
+                }
+            }
+            for arc in active.arcs() {
+                if super::select::point_distance_to_arc(target, active, arc) <= tol {
+                    entries.push(SpatialCandidateEntry {
+                        label: format!("Curve ({name})"),
+                        kind: GuiSpatialCandidateKind::Curve,
+                        position: target,
+                        sketch_id: active_id,
+                        point_id: None,
+                        line_id: None,
+                        arc_id: Some(arc.id),
                         constraint_id: None,
                     });
                 }
@@ -151,12 +170,13 @@ pub(in crate::owner) fn collect_candidates_near(
                     && point_distance_to_segment(target, a, b) <= tol
                 {
                     entries.push(SpatialCandidateEntry {
-                        label: format!("Curve ({})", active.name().unwrap_or("3D Sketch")),
+                        label: format!("Curve ({name})"),
                         kind: GuiSpatialCandidateKind::Curve,
                         position: target,
                         sketch_id: active_id,
                         point_id: None,
                         line_id: Some(line.id),
+                        arc_id: None,
                         constraint_id: None,
                     });
                 }
@@ -175,6 +195,7 @@ pub(in crate::owner) fn collect_candidates_near(
                     sketch_id: active_id,
                     point_id: Some(pt.id),
                     line_id: None,
+                    arc_id: None,
                     constraint_id: None,
                 });
             }
@@ -198,6 +219,7 @@ pub(in crate::owner) fn collect_candidates_near(
                     sketch_id: sketch.id(),
                     point_id: Some(pt.id),
                     line_id: None,
+                    arc_id: None,
                     constraint_id: None,
                 });
             }
@@ -261,7 +283,7 @@ pub(in crate::owner) fn numeric_key_char(key: ViewportPhysicalKey) -> Option<cha
     })
 }
 
-fn ray_distance_to_point([origin, dir]: [[f64; 3]; 2], pt: [f64; 3]) -> f64 {
+pub(in crate::owner) fn ray_distance_to_point([origin, dir]: [[f64; 3]; 2], pt: [f64; 3]) -> f64 {
     let diff = [pt[0] - origin[0], pt[1] - origin[1], pt[2] - origin[2]];
     let len_sq = dot3(dir, dir);
     if len_sq < 1e-12 {
@@ -299,7 +321,7 @@ fn closest_point_on_segment_to_ray(
     (ray_distance_to_point([origin, dir], pt) <= tol).then_some(pt)
 }
 
-fn point_distance_to_segment(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
+pub(in crate::owner) fn point_distance_to_segment(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
     let seg = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     let len_sq = dot3(seg, seg);
     if len_sq < 1e-12 {

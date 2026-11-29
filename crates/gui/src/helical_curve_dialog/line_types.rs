@@ -18,16 +18,39 @@ pub struct GuiSpatialCandidate {
     pub kind: GuiSpatialCandidateKind,
 }
 
-/// Live UI state published by DesktopOwner for the active 3D Sketch Line tool.
+/// Active 3D Sketch Arc construction method.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiSpatialArcMode {
+    ThreePoint,
+    CenterPoint,
+}
+
+/// Last completed or started 3D sketch draw command for context-menu Repeat.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiSpatialLastCommand {
+    #[default]
+    None,
+    Line,
+    ArcThreePoint,
+    ArcCenterPoint,
+}
+
+/// Live UI state published by DesktopOwner for active 3D Sketch Line/Arc tools.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSpatialLineState {
     pub active: bool,
+    pub arc_mode: Option<GuiSpatialArcMode>,
+    pub arc_stage: u8,
     pub first_point: Option<[f64; 3]>,
     pub triad_origin: [f64; 3],
     pub plane_index: u8,
     pub ortho_guides: bool,
     pub dynamic_input_enabled: bool,
     pub dynamic_input_visible: bool,
+    pub dynamic_dimension_visible: bool,
+    pub dynamic_angle_visible: bool,
+    pub dynamic_dimension_text: String,
+    pub dynamic_angle_text: String,
     pub length_text: String,
     pub length_locked: bool,
     pub length_tooltip: Option<String>,
@@ -38,11 +61,20 @@ pub struct GuiSpatialLineState {
     pub show_constraints: bool,
     pub coincident_error: bool,
     pub selected_line: Option<(DocumentSketchId, SketchEntityId)>,
+    pub selected_arc: Option<(DocumentSketchId, SketchEntityId)>,
+    pub selected_point: Option<(DocumentSketchId, SketchEntityId)>,
+    pub selected_point_is_center: bool,
+    pub selected_arc_construction: bool,
+    pub selected_arc_curvature: bool,
+    pub hovered_arc: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_point: Option<(DocumentSketchId, SketchEntityId)>,
+    pub context_overlap_available: bool,
     pub reposition_preview: bool,
     pub selected_constraint: Option<(DocumentSketchId, SketchEntityId)>,
     pub pick_cue: Option<String>,
     pub candidates: Vec<GuiSpatialCandidate>,
     pub last_command_was_line: bool,
+    pub last_command: GuiSpatialLastCommand,
     pub status_prompt: Option<String>,
     pub hud_pixel: [i32; 2],
     pub length_annotations: Vec<([i32; 2], String)>,

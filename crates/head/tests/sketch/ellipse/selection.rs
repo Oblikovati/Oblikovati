@@ -333,6 +333,13 @@ fn no_command_glyphs_shown(world: &mut ApplicationWorld) {
 
 #[given("no sketch command is active and geometric constraint glyphs are hidden")]
 fn no_command_glyphs_hidden(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_some() {
+        world.key(ViewportPhysicalKey::F9, false);
+        world.pump(Vec::new());
+        let st = world.state().spatial_line.expect("spatial sketch state");
+        assert!(!st.show_constraints && !st.active && st.arc_mode.is_none());
+        return;
+    }
     assert!(world.state().sketch_at_ready);
     world.sketch_click(EMPTY_CANVAS);
     world.key(ViewportPhysicalKey::F9, false);

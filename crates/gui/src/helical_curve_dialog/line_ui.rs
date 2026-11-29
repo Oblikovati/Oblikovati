@@ -22,7 +22,7 @@ pub(crate) fn draw_overlays(
         return;
     };
     draw_coincident_error(ui, line, actions);
-    if line.dynamic_input_visible {
+    if line.dynamic_input_visible || line.dynamic_dimension_visible || line.dynamic_angle_visible {
         draw_dynamic_hud(ui, line, area);
     }
     if !line.candidates.is_empty() {
@@ -64,6 +64,24 @@ fn draw_dynamic_hud(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
     ];
     crate::widget_abi::window_position(ui, pos, imgui::Condition::Always);
     ui.window(HUD_WINDOW).flags(overlay_flags(true)).build(|| {
+        if line.dynamic_dimension_visible {
+            let display = if line.dynamic_dimension_text.is_empty() {
+                "0.000 mm".to_owned()
+            } else {
+                line.dynamic_dimension_text.clone()
+            };
+            ui.text(&display);
+            return;
+        }
+        if line.dynamic_angle_visible {
+            let display = if line.dynamic_angle_text.is_empty() {
+                "0.0 deg".to_owned()
+            } else {
+                line.dynamic_angle_text.clone()
+            };
+            ui.text(&display);
+            return;
+        }
         let lock_suffix = if line.length_locked { " [Locked]" } else { "" };
         let length_display = if line.length_text.is_empty() {
             "0.000 mm".to_owned()
@@ -169,16 +187,88 @@ pub(crate) fn spatial_context_menu(
         }
         return true;
     }
+    if line.selected_arc.is_some() {
+        draw_repeat_action(ui, line, actions);
+        if ui
+            .menu_item_config("Construction")
+            .selected(line.selected_arc_construction)
+            .build()
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ToggleSelectedArcConstruction,
+            ));
+        }
+        if ui
+            .menu_item_config("Display Curvature")
+            .selected(line.selected_arc_curvature)
+            .build()
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ToggleSelectedArcCurvature,
+            ));
+        }
+        if line.context_overlap_available && ui.menu_item("Select Other") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::OpenSelectOther,
+            ));
+        }
+        draw_selected_line_menu(ui, actions);
+        return true;
+    }
+    if line.selected_point.is_some() {
+        draw_repeat_action(ui, line, actions);
+        if ui
+            .menu_item_config("Center Point")
+            .selected(line.selected_point_is_center)
+            .build()
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ToggleSelectedPointCenterPoint,
+            ));
+        }
+        let _ = ui.menu_item("3D Transform");
+        if line.context_overlap_available && ui.menu_item("Select Other") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::OpenSelectOther,
+            ));
+        }
+        draw_selected_line_menu(ui, actions);
+        return true;
+    }
     if line.selected_line.is_none() {
         return false;
     }
-    if line.last_command_was_line && ui.menu_item("Repeat Line") {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::RepeatLine,
-        ));
-    }
+    draw_repeat_action(ui, line, actions);
     draw_selected_line_menu(ui, actions);
     true
+}
+
+fn draw_repeat_action(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<GuiShellAction>) {
+    use super::line_types::GuiSpatialLastCommand;
+    match line.last_command {
+        GuiSpatialLastCommand::Line => {
+            if ui.menu_item("Repeat Line") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    GuiSpatialSketchAction::RepeatLine,
+                ));
+            }
+        }
+        GuiSpatialLastCommand::ArcThreePoint => {
+            if ui.menu_item("Repeat Three Point Arc") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    GuiSpatialSketchAction::RepeatArcThreePoint,
+                ));
+            }
+        }
+        GuiSpatialLastCommand::ArcCenterPoint => {
+            if ui.menu_item("Repeat Center Arc") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    GuiSpatialSketchAction::RepeatArcCenterPoint,
+                ));
+            }
+        }
+        GuiSpatialLastCommand::None => {}
+    }
 }
 
 fn draw_selected_line_menu(ui: &Ui, actions: &mut Vec<GuiShellAction>) {

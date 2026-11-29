@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Line authoring state, GUI snapshot, and actions.
+use super::arc::SpatialArcToolState;
 use super::overlay::plane_basis;
 use super::pick::{parse_leading_number, resolve_line_pick};
 use super::*;
 use oblikovati_gui::{
-    GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialLineState, GuiSpatialSketchAction,
+    GuiSpatialArcMode, GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialLastCommand,
+    GuiSpatialLineState, GuiSpatialSketchAction,
 };
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 
@@ -21,11 +23,13 @@ pub(in crate::owner) struct SpatialCandidateEntry {
     pub sketch_id: DocumentSketchId,
     pub point_id: Option<SketchEntityId>,
     pub line_id: Option<SketchEntityId>,
+    pub arc_id: Option<SketchEntityId>,
     pub constraint_id: Option<SketchEntityId>,
 }
 
 pub(in crate::owner) struct SpatialLineToolState {
     pub active: bool,
+    pub arc: SpatialArcToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
     pub plane_index: u8,
@@ -54,6 +58,7 @@ impl Default for SpatialLineToolState {
     fn default() -> Self {
         Self {
             active: false,
+            arc: SpatialArcToolState::default(),
             first_point: None,
             triad_origin: [0.0, 0.0, 0.0],
             plane_index: 0,
@@ -83,6 +88,7 @@ impl Default for SpatialLineToolState {
 impl SpatialLineToolState {
     pub(in crate::owner) fn reset_for_sketch(&mut self) {
         self.active = false;
+        self.arc.reset_for_sketch();
         self.clear_pending_input();
         self.selected_line = None;
         self.reposition_preview = false;
@@ -91,6 +97,10 @@ impl SpatialLineToolState {
         self.candidates.clear();
         self.coincident_error = false;
         self.hover_point = None;
+    }
+
+    pub(in crate::owner) fn tool_active(&self) -> bool {
+        self.active || self.arc.mode.is_some()
     }
 
     pub(in crate::owner) fn clear_pending_input(&mut self) {
@@ -143,19 +153,27 @@ impl<
         let st = &self.create_features.spatial_sketch.line;
         let dynamic_input_visible =
             st.active && st.first_point.is_some() && st.dynamic_input_enabled;
-        let status_prompt = if st.active {
+        let (dyn_dim_vis, dyn_ang_vis, dyn_dim_txt, dyn_ang_txt) = st.arc.dynamic_hud_fields(
+            st.dynamic_input_enabled,
+            st.hover_point,
+            st.plane_index,
+        );
+        let status_prompt = if let Some(prompt) = st.arc.status_prompt() {
+            Some(prompt.to_owned())
+        } else if st.active {
             Some(LINE_STATUS_HINT.to_owned())
         } else if st.reposition_preview {
             Some(REPOSITION_STATUS_HINT.to_owned())
         } else {
             None
         };
-        let annotations = self
+        let spatial_snap = self
             .files
             .workspace()
             .session(document)
             .ok()
-            .and_then(|session| session.snapshot().sketches.spatial(sketch_id))
+            .and_then(|session| session.snapshot().sketches.spatial(sketch_id));
+        let annotations = spatial_snap
             .map(|sketch| {
                 sketch
                     .length_annotations()
@@ -164,14 +182,34 @@ impl<
                     .collect()
             })
             .unwrap_or_default();
+        let selected_point_is_center = st
+            .arc
+            .selected_point
+            .and_then(|(_, pid)| spatial_snap.map(|s| s.is_center_point(pid)))
+            .unwrap_or(false);
+        let selected_arc_construction = st
+            .arc
+            .selected_arc
+            .and_then(|(_, aid)| spatial_snap.and_then(|s| s.arc(aid)).map(|a| a.construction))
+            .unwrap_or(false);
+        let selected_arc_curvature = st
+            .arc
+            .selected_arc
+            .is_some_and(|(sid, aid)| st.arc.curvature_arcs.contains(&(sid.0, aid.0)));
         Some(GuiSpatialLineState {
             active: st.active,
+            arc_mode: st.arc.mode,
+            arc_stage: st.arc.points.len() as u8,
             first_point: st.first_point.map(|(p, _, _)| p),
             triad_origin: st.triad_origin,
             plane_index: st.plane_index,
             ortho_guides: st.ortho_guides,
             dynamic_input_enabled: st.dynamic_input_enabled,
             dynamic_input_visible,
+            dynamic_dimension_visible: dyn_dim_vis,
+            dynamic_angle_visible: dyn_ang_vis,
+            dynamic_dimension_text: dyn_dim_txt,
+            dynamic_angle_text: dyn_ang_txt,
             length_text: st.length_text.clone(),
             length_locked: st.length_locked,
             length_tooltip: st.length_tooltip.clone(),
@@ -182,6 +220,14 @@ impl<
             show_constraints: st.show_constraints,
             coincident_error: st.coincident_error,
             selected_line: st.selected_line,
+            selected_arc: st.arc.selected_arc,
+            selected_point: st.arc.selected_point,
+            selected_point_is_center,
+            selected_arc_construction,
+            selected_arc_curvature,
+            hovered_arc: st.arc.hovered_arc,
+            hovered_point: st.arc.hovered_point,
+            context_overlap_available: st.arc.context_overlap_pos.is_some(),
             reposition_preview: st.reposition_preview,
             selected_constraint: st.selected_constraint,
             pick_cue: st.pick_cue.clone(),
@@ -194,6 +240,7 @@ impl<
                 })
                 .collect(),
             last_command_was_line: st.last_command_was_line,
+            last_command: st.arc.last_command,
             status_prompt,
             hud_pixel: st.hud_pixel,
             length_annotations: annotations,
@@ -212,6 +259,9 @@ impl<
         match action {
             GuiSpatialSketchAction::StartLine | GuiSpatialSketchAction::RepeatLine => {
                 st.active = true;
+                st.arc.mode = None;
+                st.arc.points.clear();
+                st.arc.clear_selection();
                 st.clear_pending_input();
                 st.selected_line = None;
                 st.reposition_preview = false;
@@ -219,10 +269,38 @@ impl<
                 st.coincident_error = false;
                 st.candidates.clear();
                 st.last_command_was_line = true;
+                st.arc.last_command = GuiSpatialLastCommand::Line;
                 Ok(true)
+            }
+            GuiSpatialSketchAction::StartArcThreePoint
+            | GuiSpatialSketchAction::RepeatArcThreePoint => {
+                Ok(self.start_spatial_arc(GuiSpatialArcMode::ThreePoint))
+            }
+            GuiSpatialSketchAction::StartArcCenterPoint
+            | GuiSpatialSketchAction::RepeatArcCenterPoint => {
+                Ok(self.start_spatial_arc(GuiSpatialArcMode::CenterPoint))
+            }
+            GuiSpatialSketchAction::ToggleSelectedArcConstruction => {
+                self.toggle_selected_arc_construction(document)
+            }
+            GuiSpatialSketchAction::ToggleSelectedArcCurvature => {
+                Ok(self.toggle_selected_arc_curvature())
+            }
+            GuiSpatialSketchAction::ToggleSelectedPointCenterPoint => {
+                self.toggle_selected_point_center_point(document)
+            }
+            GuiSpatialSketchAction::OpenSelectOther => {
+                let target = st.arc.context_overlap_pos.or(st.arc.last_pick_pos);
+                if let Some(pos) = target {
+                    self.open_spatial_candidate_list_near(document, pos, 0.35)
+                } else {
+                    Ok(false)
+                }
             }
             GuiSpatialSketchAction::CancelLine => {
                 st.active = false;
+                st.arc.mode = None;
+                st.arc.points.clear();
                 st.clear_pending_input();
                 st.coincident_error = false;
                 st.candidates.clear();
@@ -264,6 +342,7 @@ impl<
                 st.selected_line = None;
                 st.reposition_preview = false;
                 st.selected_constraint = None;
+                st.arc.clear_selection();
                 st.candidates.clear();
                 Ok(true)
             }
@@ -297,57 +376,36 @@ impl<
             return Ok(false);
         };
         self.create_features.spatial_sketch.line.candidates.clear();
-        if !self.create_features.spatial_sketch.line.active {
+        if !self.create_features.spatial_sketch.line.tool_active() {
+            let st = &mut self.create_features.spatial_sketch.line;
+            st.selected_line = None;
+            st.reposition_preview = false;
+            st.selected_constraint = None;
+            st.arc.clear_selection();
             if let Some(cid) = entry.constraint_id {
-                self.create_features.spatial_sketch.line.selected_constraint =
-                    Some((entry.sketch_id, cid));
-                self.create_features.spatial_sketch.line.selected_line = None;
-                self.create_features.spatial_sketch.line.reposition_preview = false;
+                st.selected_constraint = Some((entry.sketch_id, cid));
+            } else if let Some(pid) = entry.point_id {
+                st.arc.selected_point = Some((entry.sketch_id, pid));
+            } else if let Some(aid) = entry.arc_id {
+                st.arc.selected_arc = Some((entry.sketch_id, aid));
             } else if let Some(lid) = entry.line_id {
-                self.create_features.spatial_sketch.line.selected_line =
-                    Some((entry.sketch_id, lid));
-                self.create_features.spatial_sketch.line.selected_constraint = None;
+                st.selected_line = Some((entry.sketch_id, lid));
             }
             return Ok(true);
         }
         let existing_pt = (entry.sketch_id == sketch_id)
             .then_some(entry.point_id)
             .flatten();
+        if self.create_features.spatial_sketch.line.arc.mode.is_some() {
+            return self.place_spatial_arc_point(
+                document,
+                sketch_id,
+                entry.position,
+                existing_pt,
+                None,
+            );
+        }
         self.place_spatial_line_point(document, sketch_id, entry.position, existing_pt, None, None)
-    }
-
-    fn hide_selected_spatial_constraint(&mut self, document: u64) -> Result<bool, String> {
-        let Some((sketch_id, constraint_id)) =
-            self.create_features.spatial_sketch.line.selected_constraint
-        else {
-            return Ok(false);
-        };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Hide Constraint", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let points = current.points().to_vec();
-                let lines = current.lines().to_vec();
-                let mut constraints = current.constraints().to_vec();
-                let annotations = current.length_annotations().to_vec();
-                if let Some(slot) = constraints.iter_mut().find(|c| c.id == constraint_id) {
-                    slot.hidden = true;
-                }
-                let updated =
-                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.create_features.spatial_sketch.line.selected_constraint = None;
-        Ok(true)
     }
 
     pub(in crate::owner) fn pick_spatial_line_viewport(
@@ -360,7 +418,7 @@ impl<
             return Ok(None);
         };
         let tol = tolerance.unwrap_or(0.35).max(0.25);
-        if !self.create_features.spatial_sketch.line.active {
+        if !self.create_features.spatial_sketch.line.tool_active() {
             return self.pick_spatial_ready_mode(document, sketch_id, ray, tol);
         }
         let snap = self.create_features.spatial_sketch.line.snap_object;
@@ -388,6 +446,17 @@ impl<
                 triad_origin,
             )
         };
+        if self.create_features.spatial_sketch.line.arc.mode.is_some() {
+            return self
+                .place_spatial_arc_point(
+                    document,
+                    sketch_id,
+                    resolved.position,
+                    resolved.existing_point,
+                    resolved.pick_cue,
+                )
+                .map(Some);
+        }
         self.place_spatial_line_point(
             document,
             sketch_id,
@@ -397,40 +466,5 @@ impl<
             resolved.pick_cue,
         )
         .map(Some)
-    }
-
-    fn pick_spatial_ready_mode(
-        &mut self,
-        document: u64,
-        sketch_id: DocumentSketchId,
-        ray: [[f64; 3]; 2],
-        tol: f64,
-    ) -> Result<Option<bool>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
-            return Ok(Some(false));
-        };
-        let hit_line = spatial.lines().iter().find(|line| {
-            spatial
-                .line_endpoints(line)
-                .is_some_and(|(a, b)| super::owner_sweep::ray_hits_segment(ray, [a, b], tol))
-        });
-        let st = &mut self.create_features.spatial_sketch.line;
-        if let Some(line) = hit_line {
-            st.selected_line = Some((sketch_id, line.id));
-            st.reposition_preview = true;
-            st.selected_constraint = None;
-            st.candidates.clear();
-            return Ok(Some(true));
-        }
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.candidates.clear();
-        Ok(Some(true))
     }
 }
