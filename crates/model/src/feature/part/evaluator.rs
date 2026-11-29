@@ -280,26 +280,26 @@ pub trait PartFeatureEvaluator {
             "surface trim: expected an available B-rep surface trim evaluator".into(),
         ))
     }
-    /// Construct a named surface body from boundary sketch curves and optional guide rails.
-    fn evaluate_boundary_patch(
+    /// Sculpt a target solid (or create a new solid) bounded by selected surface bodies.
+    fn evaluate_sculpt(
         &mut self,
         _feature: FeatureId,
-        _input: crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        _target: Option<&Self::Body>,
+        _surfaces: &[&Self::Body],
+        _input: crate::feature::sculpt::ResolvedSculpt,
+    ) -> Result<Option<Self::Body>, PartFeatureFailure<Self::Failure>> {
         Err(PartFeatureFailure::Unsupported(
-            "boundary patch: expected an available surface patch evaluator".into(),
+            "sculpt: expected an available B-rep sculpt evaluator".into(),
         ))
     }
-    /// Replay ordered Repair Bodies operations on a base body; example: `backend.evaluate_repair_bodies(id, body, input)`.
-    fn evaluate_repair_bodies(
-        &mut self,
-        _feature: FeatureId,
-        _body: &Self::Body,
-        _input: crate::feature::repair_bodies::ResolvedRepairBodies,
-    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-        Err(PartFeatureFailure::Unsupported(
-            "repair bodies: expected an available repair bodies evaluator".into(),
-        ))
+    unsupported_body_eval! {
+        @create
+        /// Construct a named surface body from boundary sketch curves and optional guide rails.
+        evaluate_boundary_patch(crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>) => "boundary patch: expected an available surface patch evaluator";
+    }
+    unsupported_body_eval! {
+        /// Replay ordered Repair Bodies operations on a base body; example: `backend.evaluate_repair_bodies(id, body, input)`.
+        evaluate_repair_bodies(crate::feature::repair_bodies::ResolvedRepairBodies) => "repair bodies: expected an available repair bodies evaluator";
     }
     /// Resolve the sweep from a sketch plane to the current target body's bounds.
     /// Example: `backend.prism_through_all_span(body, plane, direction)?`.

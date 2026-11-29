@@ -254,6 +254,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::ExtendSurface
         }
         GuiShellAction::RuledSurface(crate::GuiRuledSurfaceAction::Open) => IconGlyph::RuledSurface,
+        GuiShellAction::Sculpt(crate::GuiSculptAction::Open) => IconGlyph::Sculpt,
         GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::Open) => {
             IconGlyph::CircularPattern
         }

@@ -148,10 +148,10 @@ pub use edge_pick::NamedEdgeHit;
 mod subentities;
 pub use blend::{
     BlendCandidate, BlendHistoryRecord, BlendNamedTopology, MarkEligibility, RepairBodyDiagnostic,
-    RepairFaceNormalArrow, RigidMotion, RuledSurfaceArrow, SharedFilletVertex,
+    RepairFaceNormalArrow, RigidMotion, RuledSurfaceArrow, SculptPreviewReport, SharedFilletVertex,
     SolidFilletEdgeGroups, StitchAnalysisReport, StitchFreeEdgeReport, SurfaceTrimRegionPreview,
     ThreadableFaceInfo, analyze_stitch_surfaces, check_mark_eligibility, finish_appearance_rgb_u8,
-    finish_appearance_rgba,
+    finish_appearance_rgba, preview_sculpt_curves,
 };
 pub use evaluate::retain_certified_named_sketch_prism;
 use evaluate::{CertifiedNamedPrismEvaluator, NamedPrismEvaluator};

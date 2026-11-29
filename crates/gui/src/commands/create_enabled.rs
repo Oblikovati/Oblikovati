@@ -27,6 +27,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::DirectEdit(action) => action.enabled(state),
         GuiShellAction::Split(action) => action.enabled(state),
         GuiShellAction::SurfaceTrim(action) => action.enabled(state),
+        GuiShellAction::Sculpt(action) => action.enabled(state),
         GuiShellAction::Mark(action) => action.enabled(state),
         GuiShellAction::Finish(action) => action.enabled(state),
         GuiShellAction::IMate(action) => action.enabled(state),

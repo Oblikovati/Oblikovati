@@ -161,6 +161,7 @@ enum Draft {
     ThickenOffset,
     DirectEdit,
     Split,
+    Sculpt,
     SurfaceTrim,
     Mark,
     Finish,
@@ -269,6 +270,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::SurfaceTrim(
             crate::GuiSurfaceTrimAction::Open | crate::GuiSurfaceTrimAction::OpenEdit(_),
         ) => Draft::SurfaceTrim,
+        GuiShellAction::Sculpt(
+            crate::GuiSculptAction::Open | crate::GuiSculptAction::OpenEdit(_),
+        ) => Draft::Sculpt,
         GuiShellAction::Mark(crate::GuiMarkAction::Open | crate::GuiMarkAction::OpenEdit(_)) => {
             Draft::Mark
         }

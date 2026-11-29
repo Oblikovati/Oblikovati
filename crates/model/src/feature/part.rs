@@ -58,6 +58,7 @@ mod checkpoint_suffix;
 mod replay_boundary;
 mod replay_observer;
 mod ruled_surface_evaluation;
+mod sculpt_evaluation;
 mod shell_evaluation;
 mod simplify_evaluation;
 mod sketch_body_evaluation;
@@ -88,6 +89,7 @@ pub enum PartFeatureDefinition {
     ReplaceFace(Box<super::replace_face::ReplaceFaceDefinition>),
     ThickenOffset(Box<super::thicken_offset::ThickenOffsetDefinition>),
     Stitch(Box<super::stitch::StitchDefinition>),
+    Sculpt(Box<super::sculpt::SculptDefinition>),
     Split(Box<super::split::SplitDefinition>),
     SurfaceTrim(Box<super::surface_trim::SurfaceTrimDefinition>),
     Mark(Box<super::mark::MarkDefinition>),
@@ -166,6 +168,7 @@ impl PartFeatureDefinition {
             Self::ReplaceFace(_) => "replace-face",
             Self::ThickenOffset(_) => "thicken-offset",
             Self::Stitch(_) => "stitch",
+            Self::Sculpt(_) => "sculpt",
             Self::Split(_) => "split",
             Self::SurfaceTrim(_) => "surface-trim",
             Self::Mark(_) => "mark",
@@ -221,6 +224,7 @@ impl PartFeatureDefinition {
                 | Self::ReplaceFace(_)
                 | Self::ThickenOffset(_)
                 | Self::Stitch(_)
+                | Self::Sculpt(_)
                 | Self::Split(_)
                 | Self::SurfaceTrim(_)
                 | Self::Mark(_)

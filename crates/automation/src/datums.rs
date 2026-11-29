@@ -189,6 +189,7 @@ impl DatumCollection {
             | WorkGeometryDefinition::ReplaceFace(_)
             | WorkGeometryDefinition::ThickenOffset(_)
             | WorkGeometryDefinition::Stitch(_)
+            | WorkGeometryDefinition::Sculpt(_)
             | WorkGeometryDefinition::Split(_)
             | WorkGeometryDefinition::SurfaceTrim(_)
             | WorkGeometryDefinition::Mark(_)

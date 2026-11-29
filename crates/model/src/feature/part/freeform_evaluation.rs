@@ -35,6 +35,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             })
             .map_err(PartFeatureFailure::BodyReference)?;
         let result = backend.evaluate_freeform(feature, resolved)?;
+        self.body_lineage
+            .register(feature)
+            .map_err(PartFeatureFailure::BodyReference)?;
         self.bodies.insert(feature.into(), result);
         Ok(())
     }

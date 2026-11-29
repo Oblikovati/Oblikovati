@@ -34,6 +34,8 @@ mod mark_replay;
 mod replace_face_replay;
 #[path = "ruled_surface_replay.rs"]
 mod ruled_surface_replay;
+#[path = "sculpt_replay.rs"]
+mod sculpt_replay;
 #[path = "shell_v2.rs"]
 mod shell_v2;
 #[path = "simplify_replay.rs"]

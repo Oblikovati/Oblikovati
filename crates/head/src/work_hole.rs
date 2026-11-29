@@ -17,6 +17,7 @@ macro_rules! for_each_part_gui_work_method {
             (direct_edit_from_gui, GuiDirectEditAction, "direct edit"),
             (split_from_gui, GuiSplitAction, "split"),
             (surface_trim_from_gui, GuiSurfaceTrimAction, "surface trim"),
+            (sculpt_from_gui, GuiSculptAction, "sculpt"),
             (mark_from_gui, GuiMarkAction, "mark"),
             (finish_from_gui, GuiFinishAction, "finish"),
             (imate_from_gui, GuiIMateAction, "iMate"),

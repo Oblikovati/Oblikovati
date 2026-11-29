@@ -63,6 +63,7 @@ pub enum PartFeatureFailure<Failure> {
     DirectEditInput(String),
     SplitInput(String),
     StitchInput(String),
+    SculptInput(String),
     SurfaceTrimInput(String),
     MarkInput(String),
     FinishInput(String),
@@ -430,6 +431,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::Stitch(definition) => {
                 self.evaluate_stitch(backend, id, definition)
             }
+            PartFeatureDefinition::Sculpt(def) => self.evaluate_sculpt(backend, id, def),
             PartFeatureDefinition::DirectEdit(def) => self.evaluate_direct_edit(backend, id, def),
             PartFeatureDefinition::Split(definition) => {
                 self.evaluate_split(snapshot, backend, id, definition)

@@ -456,6 +456,7 @@ mod move_body_evaluation;
 mod repair_bodies_evaluation;
 mod replace_face_evaluation;
 mod ruled_surface_evaluation;
+mod sculpt_evaluation;
 mod shell_evaluation;
 mod simplify_evaluation;
 mod sketch_driven_pattern_evaluation;

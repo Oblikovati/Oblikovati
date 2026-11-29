@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Append and edit Surface Trim features on a `DocumentSnapshot` (#3918).
+#[path = "sculpt_create.rs"]
+mod sculpt_create;
 use super::{DocumentSnapshot, HistoryError, RecipeReservations};
 use crate::feature::{FeatureId, part::PartFeatureDefinition, surface_trim::SurfaceTrimDefinition};
 

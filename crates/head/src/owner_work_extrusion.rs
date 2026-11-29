@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion methods on the desktop work boundary.
+macro_rules! delegate_gui_commands {
+    ($(($method:ident, $action:ident, $target:ident)),* $(,)?) => {
+        $(
+            fn $method(&mut self, action: oblikovati_gui::$action) -> Result<bool, String> {
+                self.$target(action)
+            }
+        )*
+    };
+}
+
 macro_rules! desktop_extrusion_work {
     () => {
         fn preview_fillet_edit(
@@ -188,6 +198,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.surface_trim_command(action)
         }
+        fn sculpt_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSculptAction,
+        ) -> Result<bool, String> {
+            self.sculpt_command(action)
+        }
         fn mark_from_gui(&mut self, action: oblikovati_gui::GuiMarkAction) -> Result<bool, String> {
             self.mark_command(action)
         }
@@ -302,72 +318,43 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.freeform_box_command(action)
         }
-        fn freeform_sphere_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformSphereAction,
-        ) -> Result<bool, String> {
-            self.freeform_sphere_command(action)
-        }
-        fn freeform_cylinder_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformCylinderAction,
-        ) -> Result<bool, String> {
-            self.freeform_cylinder_command(action)
-        }
-        fn freeform_torus_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformTorusAction,
-        ) -> Result<bool, String> {
-            self.freeform_torus_command(action)
-        }
-        fn freeform_quadball_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformQuadballAction,
-        ) -> Result<bool, String> {
-            self.freeform_quadball_command(action)
-        }
-        fn freeform_plane_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformPlaneAction,
-        ) -> Result<bool, String> {
-            self.freeform_plane_command(action)
-        }
-        fn freeform_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFreeformAction,
-        ) -> Result<bool, String> {
-            self.freeform_command(action)
-        }
-        fn repair_bodies_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiRepairBodiesAction,
-        ) -> Result<bool, String> {
-            self.repair_bodies_command(action)
-        }
-        fn ipart_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiIpartAction,
-        ) -> Result<bool, String> {
-            self.ipart_command(action)
-        }
-        fn fillet_v2_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiFilletV2Action,
-        ) -> Result<bool, String> {
-            self.fillet_v2_command(action)
-        }
-        fn chamfer_v2_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiChamferV2Action,
-        ) -> Result<bool, String> {
-            self.chamfer_v2_command(action)
-        }
-        fn shell_v2_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiShellV2Action,
-        ) -> Result<bool, String> {
-            self.shell_v2_command(action)
-        }
+        delegate_gui_commands!(
+            (
+                freeform_sphere_from_gui,
+                GuiFreeformSphereAction,
+                freeform_sphere_command
+            ),
+            (
+                freeform_cylinder_from_gui,
+                GuiFreeformCylinderAction,
+                freeform_cylinder_command
+            ),
+            (
+                freeform_torus_from_gui,
+                GuiFreeformTorusAction,
+                freeform_torus_command
+            ),
+            (
+                freeform_quadball_from_gui,
+                GuiFreeformQuadballAction,
+                freeform_quadball_command
+            ),
+            (
+                freeform_plane_from_gui,
+                GuiFreeformPlaneAction,
+                freeform_plane_command
+            ),
+            (freeform_from_gui, GuiFreeformAction, freeform_command),
+            (
+                repair_bodies_from_gui,
+                GuiRepairBodiesAction,
+                repair_bodies_command
+            ),
+            (ipart_from_gui, GuiIpartAction, ipart_command),
+            (fillet_v2_from_gui, GuiFilletV2Action, fillet_v2_command),
+            (chamfer_v2_from_gui, GuiChamferV2Action, chamfer_v2_command),
+            (shell_v2_from_gui, GuiShellV2Action, shell_v2_command),
+        );
         fn preview_fillet_from_gui(
             &mut self,
             request: Option<&oblikovati_gui::GuiFilletRequest>,

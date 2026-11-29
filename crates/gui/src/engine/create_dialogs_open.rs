@@ -165,6 +165,12 @@ impl CreateFeatureDialogs {
             GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::OpenEdit(f)) => {
                 self.surface_trim.open(state, Some(f), actions)
             }
+            GuiShellAction::Sculpt(crate::GuiSculptAction::Open) => {
+                self.sculpt.open(state, None, actions)
+            }
+            GuiShellAction::Sculpt(crate::GuiSculptAction::OpenEdit(f)) => {
+                self.sculpt.open(state, Some(f), actions)
+            }
             GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => {
                 self.freeform_sphere.close(actions);
                 self.freeform_box.open(state, actions)
