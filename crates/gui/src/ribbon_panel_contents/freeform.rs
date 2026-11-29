@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Freeform ribbon panel controls: Edit (`Edit Form`) and Tools (`Select Through`) (#3918).
-use crate::{GuiCommandState, GuiFreeformAction, GuiShellAction, icons::GuiRibbonIcons};
+//! Freeform ribbon panel controls: Edit (`Edit Form`, `Symmetry` menu) and Tools (`Select Through`) (#3918).
+use crate::{
+    GuiCommandState, GuiFreeformAction, GuiShellAction,
+    icons::{GuiRibbonIcons, IconGlyph, IconSize},
+    widget_abi::{self, IconButtonPresentation},
+};
 use imgui::{StyleColor, Ui};
+
+const SYMMETRY_POPUP_ID: &str = "##freeform-symmetry-menu";
 
 pub(super) fn freeform_edit_controls(
     ui: &Ui,
@@ -20,6 +26,87 @@ pub(super) fn freeform_edit_controls(
         size,
         actions,
     );
+    let (position, size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, position);
+    draw_symmetry_menu_button(ui, state, icons, size, actions);
+}
+
+fn draw_symmetry_menu_button(
+    ui: &Ui,
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    size: [f32; 2],
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let open_action = GuiShellAction::Freeform(GuiFreeformAction::OpenSymmetry);
+    let enabled = open_action.dispatchable(state);
+    let _disabled = ui.begin_disabled(!enabled);
+    if icons.button(ui, "Symmetry", IconGlyph::FreeformSymmetry, size) {
+        ui.open_popup(SYMMETRY_POPUP_ID);
+    }
+    drop(_disabled);
+    draw_symmetry_popup(ui, state, icons, actions);
+}
+
+fn draw_symmetry_popup(
+    ui: &Ui,
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(_popup) = ui.begin_popup(SYMMETRY_POPUP_ID) else {
+        return;
+    };
+    let _button_color =
+        ui.push_style_color(StyleColor::Button, ui.style_color(StyleColor::PopupBg));
+    let sym_action = GuiShellAction::Freeform(GuiFreeformAction::OpenSymmetry);
+    if symmetry_menu_item(
+        ui,
+        icons,
+        "Symmetry##ff-sym-menu-symmetry",
+        IconGlyph::FreeformSymmetry,
+        sym_action.dispatchable(state),
+    ) {
+        actions.push(sym_action);
+        ui.close_current_popup();
+    }
+    if symmetry_menu_item(
+        ui,
+        icons,
+        "Mirror##ff-sym-menu-mirror",
+        IconGlyph::Mirror,
+        state.authoring == crate::GuiAuthoringContext::Freeform,
+    ) {
+        ui.close_current_popup();
+    }
+    let _clear = symmetry_menu_item(
+        ui,
+        icons,
+        "Clear Symmetry##ff-sym-menu-clear",
+        IconGlyph::FreeformSymmetry,
+        false,
+    );
+}
+
+fn symmetry_menu_item(
+    ui: &Ui,
+    icons: &GuiRibbonIcons,
+    label: &str,
+    glyph: IconGlyph,
+    enabled: bool,
+) -> bool {
+    let _disabled = ui.begin_disabled(!enabled);
+    widget_abi::icon_button(
+        ui,
+        label,
+        IconButtonPresentation {
+            texture: icons.key(glyph, IconSize::Small),
+            size: icons.cell([168., 22.]),
+            icon: icons.logical[IconSize::Small.index()],
+            large: false,
+            show_caption: true,
+        },
+    )
 }
 
 pub(super) fn freeform_tools_controls(

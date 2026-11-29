@@ -21,6 +21,8 @@ pub(super) mod quadball_mesh;
 pub(super) mod sphere;
 #[path = "owner_freeform_sphere_mesh.rs"]
 pub(super) mod sphere_mesh;
+#[path = "owner_freeform_symmetry.rs"]
+pub(super) mod symmetry;
 #[path = "owner_freeform_torus.rs"]
 mod torus;
 #[path = "owner_freeform_torus_mesh.rs"]
@@ -87,6 +89,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) quadball_pick: Option<GuiFreeformQuadballPick>,
     pub(in crate::owner) quadball_preview: Option<quadball::FreeformQuadballPreview>,
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
+    pub(in crate::owner) symmetry: symmetry::FreeformSymmetryOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -105,6 +108,7 @@ impl FreeformOwnerState {
         self.plane.active = false;
         self.plane.picked_plane = None;
         self.plane.preview = None;
+        self.symmetry.clear();
     }
 }
 
@@ -245,6 +249,18 @@ impl<
                 Ok(false)
             }
             GuiFreeformAction::OpenEditForm | GuiFreeformAction::CloseEditForm => Ok(false),
+            GuiFreeformAction::OpenSymmetry => {
+                self.create_features.freeform.symmetry.open();
+                Ok(false)
+            }
+            GuiFreeformAction::SetSymmetryTarget(target) => {
+                self.create_features.freeform.symmetry.target = target;
+                Ok(false)
+            }
+            GuiFreeformAction::CloseSymmetry => {
+                self.create_features.freeform.symmetry.clear();
+                Ok(false)
+            }
             GuiFreeformAction::AddDistance => Ok(false),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
         }

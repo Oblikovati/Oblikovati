@@ -168,6 +168,7 @@ glyph_catalog! {
     FreeformToggleTranslucent => "freeform-toggle-translucent",
     FreeformSelectThrough => "freeform-select-through",
     FreeformEditForm => "freeform-edit-form",
+    FreeformSymmetry => "freeform-symmetry",
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",

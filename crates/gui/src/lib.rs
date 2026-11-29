@@ -82,6 +82,10 @@ pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelec
 mod freeform_box_dialog;
 mod freeform_cylinder_dialog;
 mod freeform_edit_form_dialog;
+mod freeform_symmetry_dialog;
+pub use freeform_symmetry_dialog::{
+    GuiFreeformBoxSide, GuiFreeformSymmetryFace, GuiFreeformSymmetryPick, GuiFreeformSymmetryTarget,
+};
 mod freeform_face_dialog;
 mod freeform_plane_dialog;
 mod freeform_quadball_dialog;

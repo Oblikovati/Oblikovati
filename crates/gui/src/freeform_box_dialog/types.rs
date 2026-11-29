@@ -78,6 +78,9 @@ pub enum GuiFreeformAction {
     ToggleSelectThrough,
     OpenEditForm,
     CloseEditForm,
+    OpenSymmetry,
+    SetSymmetryTarget(crate::GuiFreeformSymmetryTarget),
+    CloseSymmetry,
     AddDistance,
     Finish,
 }
@@ -141,8 +144,10 @@ impl GuiFreeformAction {
             | Self::ToggleTranslucent
             | Self::ToggleSelectThrough
             | Self::OpenEditForm
+            | Self::OpenSymmetry
+            | Self::SetSymmetryTarget(_)
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
-            Self::CloseEditForm => true,
+            Self::CloseEditForm | Self::CloseSymmetry => true,
             Self::AddDistance => {
                 doc_ready
                     && state.authoring == GuiAuthoringContext::Freeform
