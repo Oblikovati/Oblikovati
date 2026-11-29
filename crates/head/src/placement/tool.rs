@@ -58,6 +58,7 @@ pub enum SketchPlacementTool {
     TangentArc,
     ThreePointRectangle,
     ThreePointCenterRectangle,
+    SplineInterpolation,
 }
 #[cfg(any(
     target_os = "linux",
@@ -112,6 +113,7 @@ impl SketchPlacementTool {
             Self::CenterRectangle => "Center rectangle",
             Self::ThreePointRectangle => "Three-point rectangle",
             Self::ThreePointCenterRectangle => "Three-point center rectangle",
+            Self::SplineInterpolation => "Spline Interpolation",
         }
     }
     pub(crate) fn point_count(self) -> usize {
@@ -124,6 +126,7 @@ impl SketchPlacementTool {
             | Self::Rectangle
             | Self::CenterRectangle
             | Self::TangentArc
+            | Self::SplineInterpolation
             | Self::Polygon { .. } => 2,
             Self::ThreePointRectangle
             | Self::ThreePointCenterRectangle
@@ -208,6 +211,9 @@ impl SketchPlacementTool {
                 Recipe::three_point_center_rectangle([first, next], cursor)
             }
             Self::ThreePointRectangle => Recipe::three_point_rectangle([first, next], cursor),
+            Self::SplineInterpolation => {
+                return Err("spline interpolation commits fit points directly".into());
+            }
         };
         result.map_err(|cause| cause.to_string())
     }
@@ -319,6 +325,10 @@ impl SketchPlacementTool {
             (Self::TangentCircle, 0) => return "Select first line".into(),
             (Self::TangentCircle, 1) => return "Select second line".into(),
             (Self::TangentCircle, _) => return "Select third line to create a circle".into(),
+            (Self::SplineInterpolation, 0) => {
+                return "Select first point of spline or drag off an existing endpoint for tangent connection".into();
+            }
+            (Self::SplineInterpolation, _) => return "Select next point".into(),
             _ => {}
         }
         let labels = self.point_labels();
@@ -361,6 +371,7 @@ impl SketchPlacementTool {
                 "the second base point",
                 "the height point",
             ],
+            Self::SplineInterpolation => &["the first point", "the next point"],
         }
     }
 }

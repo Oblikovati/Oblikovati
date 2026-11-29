@@ -376,11 +376,32 @@ impl<
                 target.candidates.clear();
             }
         }
+        let handles_hidden = session.selected_editor_picks().iter().any(|pick| {
+            matches!(
+                pick.target(),
+                oblikovati_session::selection::SketchPickTarget::Dimension(_)
+            )
+        });
+        let direct_pick = super::sketch_tools_gui::sketch_spline::resolve_context_direct_pick(
+            &mut target,
+            geometry,
+            edit.plane,
+            position,
+            window,
+            handles_hidden,
+        )?;
         let picks = session.selected_sketch_picks(edit.sketch);
         sketch_context::apply_selection_context(&mut target, geometry, &picks);
         target.token = token;
         self.sketch_memory.context_serial = token;
         self.sketch_memory.context = Some(target);
+        if let Some(pick) = direct_pick {
+            let _ = self.store_sketch_target(
+                edit,
+                Some(pick),
+                oblikovati_session::selection::SelectionClickMode::Replace,
+            );
+        }
         Ok(())
     }
     /// Show or hide the edited sketch's relation marks; the choice is a history step.
@@ -391,6 +412,7 @@ impl<
         let edit = self
             .active_sketch_edit()
             .ok_or_else(|| format!("constraints shown {shown}: expected an edited sketch"))?;
+        let _ = self.clear_geometric_picks(edit);
         let index = self.sketch_glyph_wire_index(edit)?;
         oblikovati_api::client::Client::new(self.document_host())
             .constrain()

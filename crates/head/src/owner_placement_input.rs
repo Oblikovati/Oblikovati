@@ -169,6 +169,13 @@ impl<
             self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));
             return false;
         }
+        if tool.tool == crate::SketchPlacementTool::SplineInterpolation {
+            let completed = self.process_spline_placement_event(&mut tool, event, window);
+            if !completed {
+                self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));
+            }
+            return true;
+        }
         let action = tool.event(event);
         if matches!(action, PlacementAction::Cancel) {
             // Whatever was placed is already its own step; the sketch is at rest again.

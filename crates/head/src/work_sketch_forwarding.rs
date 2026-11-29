@@ -179,6 +179,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_curvature_from_gui(action)
         }
+        fn sketch_spline_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSplineAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_spline_from_gui(action)
+        }
         fn create_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
             self.$owner.create_sketch_block_from_gui(name)
         }

@@ -32,7 +32,7 @@ impl GuiShellAction {
                 .and_then(|storage| storage.path.as_deref())
                 .is_some_and(|path| std::path::Path::new(path).is_absolute()),
             Self::SketchCurvature(action) => action.enabled(state),
-            Self::DismissSketchContext { .. } => true,
+            Self::SketchSpline(action) => action.enabled(state),
             Self::SelectContextConstraintGlyph { token, glyph }
             | Self::HideContextConstraintGlyph { token, glyph } => {
                 sketch_enabled::glyph_context(state, *token, Some(*glyph))
@@ -447,16 +447,11 @@ impl GuiShellAction {
             | Self::SetSelectionEnabled { .. }
             | Self::MoveSelectionKind { .. }
             | Self::ResetSelectionFilter => {
+                use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_PART};
                 state.document.is_some()
                     && !state.transaction_open
                     && state.authoring != crate::GuiAuthoringContext::Sketch
-                    && matches!(
-                        state.document_type,
-                        Some(
-                            oblikovati_api::types::DOCUMENT_PART
-                                | oblikovati_api::types::DOCUMENT_ASSEMBLY
-                        )
-                    )
+                    && matches!(state.document_type, Some(DOCUMENT_PART | DOCUMENT_ASSEMBLY))
             }
             Self::Undo => state.undo_label.is_some() && !state.active_express(),
             Self::Redo => state.redo_label.is_some() && !state.active_express(),
@@ -488,7 +483,8 @@ impl GuiShellAction {
             | Self::FinishSketch => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
             }
-            Self::SetMarkingMenu(_)
+            Self::DismissSketchContext { .. }
+            | Self::SetMarkingMenu(_)
             | Self::SetMarkingMenuPreferences(..)
             | Self::SetKeymap(_)
             | Self::NewPart

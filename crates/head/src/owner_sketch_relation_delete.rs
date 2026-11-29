@@ -73,6 +73,13 @@ impl<
             relations,
             selection_kind: target.selection_kind,
             close_loop: target.close_loop,
+            spline: super::sketch_tools_gui::sketch_spline::spline_context_for(
+                geometry,
+                target.curve,
+                point,
+                target.spline_point,
+                target.spline_handle_selected,
+            ),
         }))
     }
     pub(super) fn select_sketch_context_glyph(
@@ -180,6 +187,9 @@ impl<
             return false;
         }
         self.sketch_memory.context = None;
+        if self.sketch_tool.is_none() && self.active_sketch_edit().is_some() {
+            self.command_notice = Some(DesktopCommandNotice::Ready);
+        }
         true
     }
 

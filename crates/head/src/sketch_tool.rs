@@ -13,6 +13,7 @@ pub(crate) enum SketchToolState {
     Dimension(Box<crate::sketch_dimension::SketchDimensionState>),
     Measure(Box<crate::sketch_inspect::measure::SketchMeasureState>),
     Region(Box<crate::sketch_inspect::region_properties::SketchRegionState>),
+    InsertSplinePoint(Box<crate::owner::sketch_tools_gui::sketch_spline::SketchInsertPointState>),
 }
 impl SketchToolState {
     pub(crate) fn context(&self) -> (u64, DocumentSketchId, u64) {
@@ -26,6 +27,9 @@ impl SketchToolState {
             Self::Dimension(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Measure(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Region(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::InsertSplinePoint(tool) => {
+                (tool.edit.document, tool.edit.sketch, tool.generation)
+            }
         }
     }
     pub(crate) fn label(&self) -> &'static str {
@@ -39,6 +43,7 @@ impl SketchToolState {
             Self::Dimension(_) => "Dimension",
             Self::Measure(_) => "Measure",
             Self::Region(_) => "Region Properties",
+            Self::InsertSplinePoint(_) => "Insert Point",
         }
     }
     pub(crate) fn placement(&self) -> Option<&SketchPlacementState> {

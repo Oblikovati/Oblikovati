@@ -335,10 +335,16 @@ impl<
 pub(super) fn gui_sketch_selection<O: TransactionObserver>(
     session: &oblikovati_session::DocumentSession<O>,
 ) -> oblikovati_viewport::ViewportSketchSelection {
+    let picks = session.selected_editor_picks();
+    let spline_handles_hidden = picks.iter().any(|pick| {
+        matches!(
+            pick.target(),
+            oblikovati_session::selection::SketchPickTarget::Dimension(_)
+        )
+    });
     oblikovati_viewport::ViewportSketchSelection {
         sketches: session.selected_browser_sketches(),
-        entities: session
-            .selected_editor_picks()
+        entities: picks
             .iter()
             .filter_map(|pick| match pick.target() {
                 oblikovati_session::selection::SketchPickTarget::Entity(entity)
@@ -348,6 +354,17 @@ pub(super) fn gui_sketch_selection<O: TransactionObserver>(
                 _ => None,
             })
             .collect(),
+        spline_handles: picks
+            .iter()
+            .filter_map(|pick| match pick.target() {
+                oblikovati_session::selection::SketchPickTarget::SplineHandle {
+                    parent,
+                    fit_index,
+                } => Some((pick.sketch(), parent, fit_index)),
+                _ => None,
+            })
+            .collect(),
+        spline_handles_hidden,
     }
 }
 /// Block definition names in the active document for the sketch block dialogs.

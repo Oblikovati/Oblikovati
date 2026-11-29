@@ -47,6 +47,12 @@ pub struct ViewportSketchDecline {
 pub struct ViewportSketchSelection {
     pub sketches: Vec<DocumentSketchId>,
     pub entities: Vec<(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)>,
+    pub spline_handles: Vec<(
+        DocumentSketchId,
+        oblikovati_model::sketch::SketchEntityId,
+        usize,
+    )>,
+    pub spline_handles_hidden: bool,
 }
 /// Transient candidate entities; example: a hovered parallel-constraint glyph.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -85,6 +91,10 @@ impl ViewportSketchSelection {
             .entities
             .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
         selection.entities.dedup();
+        selection
+            .spline_handles
+            .sort_by_key(|(sketch, parent, fit)| (sketch.0, parent.0, *fit));
+        selection.spline_handles.dedup();
         selection
     }
 }

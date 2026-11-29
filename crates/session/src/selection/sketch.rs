@@ -12,6 +12,10 @@ pub enum SketchPickTarget {
     BlockInstance(SketchEntityId),
     Dimension(SketchConstraintId),
     GeometricConstraint(SketchConstraintId),
+    SplineHandle {
+        parent: SketchEntityId,
+        fit_index: usize,
+    },
 }
 /// A checked session pick, valid only for the document generation that produced it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,9 +67,9 @@ impl SketchPick {
 impl Selectable for SketchPick {
     fn selection_kind(&self) -> SelectionKind {
         match self.target {
-            SketchPickTarget::Entity(_) | SketchPickTarget::BlockInstance(_) => {
-                SelectionKind::SketchEntity
-            }
+            SketchPickTarget::Entity(_)
+            | SketchPickTarget::BlockInstance(_)
+            | SketchPickTarget::SplineHandle { .. } => SelectionKind::SketchEntity,
             SketchPickTarget::Dimension(_) => SelectionKind::SketchDimension,
             SketchPickTarget::GeometricConstraint(_) => SelectionKind::SketchConstraint,
         }
@@ -120,6 +124,7 @@ impl SelectionSet<SketchPick> {
                 SketchPickTarget::BlockInstance(id) => blocks.push(id),
                 SketchPickTarget::Dimension(id) => intent.dimensions.push(id),
                 SketchPickTarget::GeometricConstraint(id) => intent.geometric_constraints.push(id),
+                SketchPickTarget::SplineHandle { .. } => {}
             }
         }
         Ok((intent, blocks))

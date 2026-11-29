@@ -54,13 +54,17 @@ mod sketch_primitive;
 pub use sketch_corner::{SketchCornerCreation, SketchCornerCreationReport};
 mod sketch_relation_create;
 mod sketch_relation_delete;
+mod sketch_spline_edit;
 mod sketch_spline_handle;
 pub use sketch_create::{DocumentSketchCreation, DocumentSketchCreationError};
 pub use sketch_line::*;
 pub use sketch_point::SketchPointPlacement;
 pub use sketch_primitive::{SketchPrimitiveCreationError, SketchPrimitiveCreationReport};
 pub use sketch_relation_create::{SketchGeometricCreationError, SketchGeometricCreationReport};
-pub use sketch_spline_handle::{SketchSplineHandleEdit, SketchSplineHandleReport};
+pub use sketch_spline_edit::SketchSplinePropertyEdit;
+pub use sketch_spline_handle::{
+    SketchSplineHandleEdit, SketchSplineHandleEditError, SketchSplineHandleReport,
+};
 mod sketch_delete;
 pub use datum_delete::{DocumentDatumDeleteError, DocumentDatumDeleteReport};
 mod dimension_names;

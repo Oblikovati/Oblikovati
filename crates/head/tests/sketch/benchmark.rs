@@ -105,6 +105,8 @@ mod sketch_preferences_axes;
 mod sketch_preferences_hud;
 #[path = "sketch-visibility/steps.rs"]
 mod sketch_visibility;
+#[path = "spline-interpolation/steps.rs"]
+mod spline_interpolation;
 
 #[path = "viewport-entity-interaction/steps.rs"]
 mod viewport_entity_interaction;
@@ -124,6 +126,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-three-point",
     "rectangle-three-point-center",
     "rectangle-two-point",
+    "spline-interpolation",
 ];
 #[test]
 fn sketch_step_binding_diagnostic() {

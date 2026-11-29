@@ -9,6 +9,7 @@ fn sketch_selection_fixture(sketches: &[u64], entities: &[(u64, u64)]) -> Viewpo
             .iter()
             .map(|(sketch, entity)| (DocumentSketchId(*sketch), SketchEntityId(*entity)))
             .collect(),
+        ..Default::default()
     }
 }
 

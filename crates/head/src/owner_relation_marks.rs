@@ -35,6 +35,17 @@ fn relation_mark(
         PlanarConstraint::Coincident { points } => {
             (point_at(geometry, points[0])?, "C", points.to_vec())
         }
+        PlanarConstraint::Horizontal { points } => {
+            let (a, b) = (
+                point_at(geometry, points[0])?,
+                point_at(geometry, points[1])?,
+            );
+            (
+                [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5],
+                "H",
+                points.to_vec(),
+            )
+        }
         PlanarConstraint::LineHorizontal { line } => {
             (line_middle(geometry, *line)?, "H", vec![*line])
         }

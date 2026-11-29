@@ -58,6 +58,7 @@ impl Command {
                 GuiSketchTool::TangentCircle => "sketch-tangent-circle",
                 GuiSketchTool::ThreePointArc => "sketch-three-point-arc",
                 GuiSketchTool::TangentArc => "sketch-tangent-arc",
+                GuiSketchTool::SplineInterpolation => "sketch-spline-interpolation",
             },
             Self::Constraint(constraint) => match constraint {
                 GuiSketchConstraint::Horizontal => "constraint-horizontal",

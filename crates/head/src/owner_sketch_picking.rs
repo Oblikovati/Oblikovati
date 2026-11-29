@@ -231,6 +231,21 @@ impl<
         if loose.is_some_and(|hit| sketch.geometry().point(hit.entity).is_ok()) {
             return Ok(loose.map(|hit| SketchPickTarget::Entity(hit.entity)));
         }
+        let handles_hidden = session
+            .selected_editor_picks()
+            .iter()
+            .any(|pick| matches!(pick.target(), SketchPickTarget::Dimension(_)));
+        if !handles_hidden
+            && let Some((parent, fit_index)) =
+                super::sketch_tools_gui::sketch_spline::hit_active_spline_handle(
+                    sketch.geometry(),
+                    edit.plane,
+                    pixel,
+                    window,
+                )?
+        {
+            return Ok(Some(SketchPickTarget::SplineHandle { parent, fit_index }));
+        }
         if let Some((_, dim)) = super::owner_precise_input::sketch_context::dimension_hits(
             sketch.geometry(),
             edit.plane,

@@ -98,4 +98,47 @@ impl Sketch2D {
     pub fn spline_handles(&self) -> &[SketchSplineHandle2D] {
         &self.spline_handles
     }
+    /// Mutate an owned parent spline; example: `sketch.spline_mut(id)?.set_closed(true)`.
+    pub fn spline_mut(&mut self, id: SketchEntityId) -> Result<&mut SketchSpline2D, SketchError> {
+        self.splines
+            .iter_mut()
+            .find(|spline| spline.id() == id)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "sketch spline {id:?}: expected an owned parent spline"
+                ))
+            })
+    }
+    /// Mutate an active handle by parent and fit-point index; example: `sketch.spline_handle_mut(parent, 1)?`.
+    pub fn spline_handle_mut(
+        &mut self,
+        parent: SketchEntityId,
+        fit_index: usize,
+    ) -> Result<&mut SketchSplineHandle2D, SketchError> {
+        self.spline_handles
+            .iter_mut()
+            .find(|handle| handle.parent() == parent && handle.fit_index() == fit_index)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "spline handle parent {parent:?} fit point {fit_index}: expected an active handle"
+                ))
+            })
+    }
+    /// Insert an existing point into a fit spline and shift subsequent handle indices.
+    pub fn insert_spline_fit_point(
+        &mut self,
+        spline_id: SketchEntityId,
+        index: usize,
+        point: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        self.point(point)?;
+        let spline = self.spline_mut(spline_id)?;
+        spline.insert_point(index, point)?;
+        for handle in &mut self.spline_handles {
+            if handle.parent() == spline_id && handle.fit_index() >= index {
+                handle.shift_fit_index();
+            }
+        }
+        Ok(())
+    }
 }

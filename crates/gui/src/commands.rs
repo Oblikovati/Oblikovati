@@ -72,6 +72,7 @@ pub enum GuiShellAction {
     SetPartOptions(oblikovati_model::application_options::PartApplicationOptions),
     SketchMove(crate::GuiSketchMoveAction),
     SketchCurvature(crate::GuiCurvatureAction),
+    SketchSpline(crate::GuiSplineAction),
     SketchText(crate::GuiSketchTextAction),
     PreviewSketchPattern(Option<oblikovati_model::history::SketchRectangularPatternRequest>),
     CreateSketchPattern(oblikovati_model::history::SketchRectangularPatternRequest),

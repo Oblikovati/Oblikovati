@@ -284,6 +284,7 @@ fn individual_curve_and_hidden_endpoint_highlights_keep_other_entities_unselecte
     let selected = ViewportSketchSelection {
         sketches: vec![],
         entities: vec![(geometry.sketch, Id(1))],
+        ..Default::default()
     };
     assert!(view.set_sketch_selection(&selected).unwrap());
     assert_selection_colours(&mut view, [0, 0, 255]);

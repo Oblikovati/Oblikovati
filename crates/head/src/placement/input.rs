@@ -19,6 +19,9 @@ mod line;
 #[path = "midpoint_line.rs"]
 mod midpoint_line;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[path = "spline.rs"]
+mod spline;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[path = "tangent_arc.rs"]
 mod tangent_arc;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
@@ -49,6 +52,8 @@ pub(crate) struct SketchPlacementState {
     tangent_source: Option<TangentArcSource>,
     #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
     tangent_circle_picks: Vec<(oblikovati_model::sketch::SketchEntityId, [f64; 2])>,
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    pub(crate) spline: spline::SplinePlacementData,
     line: line::LineChain,
     cursor_point: Option<[f64; 2]>,
     /// Where the numeric fields follow the pointer, in window pixels.
@@ -106,6 +111,8 @@ impl SketchPlacementState {
             tangent_source: None,
             #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
             tangent_circle_picks: Vec::new(),
+            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            spline: Default::default(),
             line: Default::default(),
             cursor_point: None,
             center_point: false,
