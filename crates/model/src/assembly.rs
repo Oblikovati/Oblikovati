@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AssemblyRelationshipKind {
     Flush,
+    Rigid,
 }
 
 /// One transient/authored assembly relationship attached to an occurrence.
@@ -120,4 +121,29 @@ fn validate_cells(
         "occurrence {name:?} {field} {cells:?}: expected {}finite row-major cells",
         if allow_identity { "zero or 16 " } else { "16 " }
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rigid_relationship_attaches_to_occurrence_recipe() {
+        let mut occurrence = AssemblyOccurrenceRecipe {
+            name: "LayoutComponent:1".into(),
+            ..Default::default()
+        };
+        occurrence.relationships.push(AssemblyRelationshipRecipe {
+            name: "Rigid:1".into(),
+            kind: AssemblyRelationshipKind::Rigid,
+            plane: "LayoutComponent:1 <-> LayoutComponent:2".into(),
+            offset: 0.0,
+        });
+        assert_eq!(occurrence.relationships.len(), 1);
+        assert_eq!(
+            occurrence.relationships[0].kind,
+            AssemblyRelationshipKind::Rigid
+        );
+        assert_eq!(occurrence.relationships[0].name, "Rigid:1");
+    }
 }

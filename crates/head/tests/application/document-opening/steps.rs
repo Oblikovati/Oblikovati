@@ -137,7 +137,7 @@ pub(super) fn choose_open(world: &mut ApplicationWorld) {
         .find(|run| run.text == "Open")
         .cloned()
         .expect("expected the dialog's Open");
-    world.click(open.center().map(|value| value as i32));
+    world.click(super::diagnostics::pointer_pixels(open.center()));
     settle(world);
     world.pump(Vec::new());
 }

@@ -49,6 +49,21 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
             .map_err(|_| busy("add_occurrence_flush_relationship"))?;
         add_flush_relationship(context.files, root, path, plane, offset)
     }
+
+    /// Attach a Rigid relationship between two top-level occurrences in the assembly.
+    /// Example: `host.add_occurrence_rigid_relationship(root, &first_path, &second_path)?;`.
+    pub fn add_occurrence_rigid_relationship(
+        &self,
+        root: u64,
+        first_path: &[(u64, u64, usize)],
+        second_path: &[(u64, u64, usize)],
+    ) -> Result<String, Error> {
+        let mut context = self
+            .context
+            .try_borrow_mut()
+            .map_err(|_| busy("add_occurrence_rigid_relationship"))?;
+        add_rigid_relationship(context.files, root, first_path, second_path)
+    }
 }
 
 fn set_grounded<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
@@ -101,6 +116,64 @@ fn add_flush_relationship<O: TransactionObserver, W: WorkspaceObserver, F: Docum
             offset,
         });
     commit_occurrence(files, owner, ordinal, candidate, "Add Flush Constraint")?;
+    Ok(name)
+}
+
+fn add_rigid_relationship<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    root: u64,
+    first_path: &[(u64, u64, usize)],
+    second_path: &[(u64, u64, usize)],
+) -> Result<String, Error> {
+    let (owner, first_ord, first_row) = validate_occurrence_path(files, root, first_path)?;
+    let (_, second_ord, second_row) = validate_occurrence_path(files, root, second_path)?;
+    if first_ord == second_ord {
+        return Err(Error(format!(
+            "rigid joint occurrences {first_ord} and {second_ord}: expected two distinct occurrences"
+        )));
+    }
+    let existing_names: std::collections::BTreeSet<&str> = files
+        .workspace()
+        .session(owner)
+        .map_err(|cause| Error(cause.to_string()))?
+        .snapshot()
+        .assembly
+        .iter()
+        .flatten()
+        .flat_map(|item| item.relationships.iter())
+        .filter(|rel| rel.kind == oblikovati_model::assembly::AssemblyRelationshipKind::Rigid)
+        .map(|rel| rel.name.as_str())
+        .collect();
+    let name = format!("Rigid:{}", existing_names.len() + 1);
+    let recipe = oblikovati_model::assembly::AssemblyRelationshipRecipe {
+        name: name.clone(),
+        kind: oblikovati_model::assembly::AssemblyRelationshipKind::Rigid,
+        plane: format!("{} <-> {}", first_row.name, second_row.name),
+        offset: 0.0,
+    };
+    let (first_id, second_id) = (first_row.session_id, second_row.session_id);
+    files
+        .commands(owner)
+        .map_err(|cause| Error(cause.to_string()))?
+        .run("Add Rigid Joint", |snapshot, _| {
+            let rows = snapshot
+                .assembly
+                .as_mut()
+                .ok_or_else(|| Error(format!("document {owner}: expected an assembly")))?;
+            for (ordinal, expected_id) in [(first_ord, first_id), (second_ord, second_id)] {
+                let row = rows
+                    .get_mut(ordinal)
+                    .filter(|row| row.session_id == expected_id)
+                    .ok_or_else(|| {
+                        Error(format!(
+                            "assembly {owner} index {ordinal}: expected occurrence {expected_id}"
+                        ))
+                    })?;
+                row.relationships.push(recipe.clone());
+            }
+            Ok::<(), Error>(())
+        })
+        .map_err(|cause| Error(cause.to_string()))?;
     Ok(name)
 }
 
