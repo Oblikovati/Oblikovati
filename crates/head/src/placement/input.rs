@@ -18,6 +18,9 @@ mod formats;
 mod line;
 #[path = "midpoint_line.rs"]
 mod midpoint_line;
+#[path = "tangent_arc.rs"]
+mod tangent_arc;
+pub(crate) use tangent_arc::TangentArcSource;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[path = "pending_dimension.rs"]
 mod pending_dimension;
@@ -37,6 +40,7 @@ pub(crate) struct SketchPlacementState {
     pub resolved_preview: Option<oblikovati_viewport::ViewportSketchPreview>,
     accepted: Vec<[f64; 2]>,
     midpoint_vertex: Option<oblikovati_model::sketch::SketchEntityId>,
+    tangent_source: Option<TangentArcSource>,
     line: line::LineChain,
     cursor_point: Option<[f64; 2]>,
     /// Where the numeric fields follow the pointer, in window pixels.
@@ -90,6 +94,7 @@ impl SketchPlacementState {
             resolved_preview: None,
             accepted: Vec::new(),
             midpoint_vertex: None,
+            tangent_source: None,
             line: Default::default(),
             cursor_point: None,
             center_point: false,
@@ -425,6 +430,7 @@ impl SketchPlacementState {
         self.generation = generation;
         self.accepted.clear();
         self.midpoint_vertex = None;
+        self.tangent_source = None;
         self.cursor_point = None;
         self.cursor_vertex = None;
         self.press = None;
@@ -451,38 +457,6 @@ impl SketchPlacementState {
         }
         self.accepted.push(point);
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn nonfinite_first_points_do_not_advance_the_placement_stage() {
-        let mut state = SketchPlacementState::new(
-            1,
-            DocumentSketchId(1),
-            0,
-            SketchPlane::xy(),
-            crate::SketchPlacementTool::Rectangle,
-        )
-        .unwrap();
-        let construction = oblikovati_martensite::planar_curve::MartensiteSketchConstruction;
-        let before = state.prompt();
-        assert!(
-            state
-                .cursor(Some([f64::NAN, 0.]), true, &construction)
-                .is_err()
-        );
-        assert_eq!(state.prompt(), before);
-        assert!(state.preview.is_none());
-        state.cursor(Some([0., 0.]), true, &construction).unwrap();
-        assert!(
-            state
-                .cursor(Some([1., 2.]), true, &construction)
-                .unwrap()
-                .is_some()
-        );
     }
 }
 

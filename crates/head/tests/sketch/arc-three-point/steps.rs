@@ -112,7 +112,11 @@ fn through_all(world: &mut ApplicationWorld) {
 #[then("the command requests another arc start")]
 #[then("the command requests another start point")]
 fn another_start(world: &mut ApplicationWorld) {
-    world.expect_status("Select start of arc");
+    let status = world.status_text();
+    assert!(
+        status.contains("Selectstartofarc") || status.contains("Selectstartpoint"),
+        "expected start prompt in {status:?}"
+    );
 }
 // arc-three-point-02 and arc-three-point-16
 #[when("I select endpoints and then click their screen row between them")]

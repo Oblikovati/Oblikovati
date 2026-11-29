@@ -206,3 +206,30 @@ fn centered_arc_collinear_cursor_after_start_keeps_preview_empty_without_error()
     assert_eq!(state.prompt(), "Select end point");
     assert!(state.typed_seed_recipe(&construction).unwrap().is_none());
 }
+#[test]
+fn nonfinite_first_points_do_not_advance_the_placement_stage() {
+    let mut state = SketchPlacementState::new(
+        1,
+        DocumentSketchId(1),
+        0,
+        SketchPlane::xy(),
+        crate::SketchPlacementTool::Rectangle,
+    )
+    .unwrap();
+    let construction = oblikovati_martensite::planar_curve::MartensiteSketchConstruction;
+    let before = state.prompt();
+    assert!(
+        state
+            .cursor(Some([f64::NAN, 0.]), true, &construction)
+            .is_err()
+    );
+    assert_eq!(state.prompt(), before);
+    assert!(state.preview.is_none());
+    state.cursor(Some([0., 0.]), true, &construction).unwrap();
+    assert!(
+        state
+            .cursor(Some([1., 2.]), true, &construction)
+            .unwrap()
+            .is_some()
+    );
+}

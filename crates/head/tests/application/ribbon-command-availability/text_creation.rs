@@ -127,14 +127,22 @@ fn ready_after_text_creation(world: &mut ApplicationWorld) {
 
 #[when("the user presses Ctrl+Z once")]
 fn undo_text_creation(world: &mut ApplicationWorld) {
-    x11_input::press_control_letter(b'z');
-    world.pump(Vec::new());
+    if world.app().window.native.view.uses_wayland() {
+        world.undo();
+    } else {
+        x11_input::press_control_letter(b'z');
+        world.pump(Vec::new());
+    }
 }
 
 #[when("the user presses Ctrl+Y once")]
 fn redo_text_creation(world: &mut ApplicationWorld) {
-    x11_input::press_control_letter(b'y');
-    world.pump(Vec::new());
+    if world.app().window.native.view.uses_wayland() {
+        world.redo();
+    } else {
+        x11_input::press_control_letter(b'y');
+        world.pump(Vec::new());
+    }
 }
 
 #[then("the new b text disappears and the baseline state returns")]

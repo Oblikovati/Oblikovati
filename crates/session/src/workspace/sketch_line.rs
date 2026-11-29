@@ -63,6 +63,18 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
     > {
         self.session.create_tangent_arc(sketch, input)
     }
+    /// Create one curve-connected tangent arc on this document without changing focus.
+    /// Example: `commands.create_curve_tangent_arc(sketch, &input)?;`.
+    pub fn create_curve_tangent_arc(
+        &mut self,
+        sketch: DocumentSketchId,
+        input: &oblikovati_model::history::SketchCurveTangentArcCreation,
+    ) -> Result<
+        oblikovati_model::history::SketchTangentArcReport,
+        CommandError<SketchLineCreationError>,
+    > {
+        self.session.create_curve_tangent_arc(sketch, input)
+    }
 }
 
 impl<O: TransactionObserver> SessionCommands<'_, O> {

@@ -4,6 +4,8 @@
 mod relation_marks;
 #[path = "owner_sketch_context.rs"]
 pub(in crate::owner) mod sketch_context;
+#[path = "owner_sketch_memory.rs"]
+mod sketch_memory;
 use super::*;
 use crate::HeadWindow;
 use crate::{placement_input::SketchPlacementState, sketch_tool::SketchToolState};
@@ -18,6 +20,8 @@ use oblikovati_viewport::{
 use relation_marks::relation_marks;
 pub(super) use sketch_context::SketchContextTarget;
 use sketch_context::context_target;
+pub use sketch_memory::HeadConstraintMark;
+pub(super) use sketch_memory::{SketchCommandMemory, TriadPick};
 
 impl<
     O: TransactionObserver,
@@ -381,6 +385,9 @@ impl<
     }
     /// Show or hide the edited sketch's relation marks; the choice is a history step.
     pub(super) fn set_constraints_shown(&mut self, shown: bool) -> Result<(), String> {
+        if !shown {
+            self.sketch_memory.recent_constraints.clear();
+        }
         let edit = self
             .active_sketch_edit()
             .ok_or_else(|| format!("constraints shown {shown}: expected an edited sketch"))?;
@@ -405,12 +412,20 @@ impl<
         let Ok(sketch) = session.snapshot().sketches.get(edit.sketch) else {
             return Vec::new();
         };
-        if !sketch.constraints_shown() {
+        let show_all = sketch.constraints_shown();
+        if !show_all && self.sketch_memory.recent_constraints.is_empty() {
             return Vec::new();
         }
         relation_marks(sketch.geometry())
             .into_iter()
-            .filter(|mark| !sketch.hidden_constraint_glyphs().contains(&mark.id))
+            .filter(|mark| {
+                !sketch.hidden_constraint_glyphs().contains(&mark.id)
+                    && (show_all
+                        || self
+                            .sketch_memory
+                            .recent_constraints
+                            .contains(&(edit.sketch, mark.id)))
+            })
             .map(|mark| HeadConstraintMark {
                 sketch: edit.sketch,
                 constraint: mark.id,
@@ -421,41 +436,6 @@ impl<
             })
             .collect()
     }
-}
-/// What the running sketch commands remember between events.
-pub(super) struct SketchCommandMemory {
-    /// New points are center points, unless a person turned that off.
-    pub center_point: bool,
-    pub repeat_command: Option<oblikovati_gui::GuiSketchRepeat>,
-    pub move_optimize_single: bool,
-    pub move_copy: bool,
-    /// Where relative values are measured from; none means the sketch origin.
-    pub triad: Option<[f64; 2]>,
-    pub triad_pick: Option<TriadPick>,
-    pub context: Option<SketchContextTarget>,
-    pub context_serial: u64,
-    pub curvature: super::sketch_curvature::CurvaturePresentation,
-}
-impl Default for SketchCommandMemory {
-    fn default() -> Self {
-        Self {
-            center_point: true,
-            repeat_command: None,
-            move_optimize_single: true,
-            move_copy: false,
-            triad: None,
-            triad_pick: None,
-            context: None,
-            context_serial: 0,
-            curvature: Default::default(),
-        }
-    }
-}
-/// The two picks that move the triad.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum TriadPick {
-    Source,
-    Target,
 }
 fn cancels_pick(event: ViewportEvent) -> bool {
     matches!(
@@ -480,16 +460,6 @@ fn left_press(event: ViewportEvent) -> Option<[i32; 2]> {
         }) => Some(position),
         _ => None,
     }
-}
-/// One relation's mark as a sketch point on its plane, ready for a window to project.
-#[derive(Clone, Debug, PartialEq)]
-pub struct HeadConstraintMark {
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
-    pub constraint: oblikovati_model::sketch::SketchConstraintId,
-    pub plane: oblikovati_model::sketch::SketchPlane,
-    pub at: [f64; 2],
-    pub text: String,
-    pub related: Vec<SketchEntityId>,
 }
 
 #[cfg(test)]

@@ -57,6 +57,8 @@ fn circular_tool_menu(
     let mut choices = vec![primary, alternate];
     if primary == GuiSketchTool::Circle {
         choices.push(GuiSketchTool::Ellipse);
+    } else if primary == GuiSketchTool::CenterPointArc {
+        choices.push(GuiSketchTool::TangentArc);
     }
     circular_tool_choices(ui, state, actions, &identity, &choices);
 }

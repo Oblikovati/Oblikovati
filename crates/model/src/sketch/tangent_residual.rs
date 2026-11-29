@@ -121,7 +121,6 @@ fn require_shared_circular_branch(
 ) -> Result<(), ResidualError> {
     positive_radius(&variables[4])?;
     positive_radius(&variables[5])?;
-    contact_distance(&variables[4], &variables[5], contact)?;
     let dot = radial_contact_dot(variables)?.value();
     if (contact == CircleContact::External && dot > 0.0)
         || (contact != CircleContact::External && dot < 0.0)

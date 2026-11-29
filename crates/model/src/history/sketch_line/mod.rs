@@ -18,7 +18,10 @@ pub use chain::{SketchLineChainCreation, SketchLineChainCreationReport};
 mod relations;
 mod tangent_arc;
 pub use error::SketchLineCreationError;
-pub use tangent_arc::{SketchTangentArcCreation, SketchTangentArcReport};
+pub use tangent_arc::{
+    SketchCurveTangentArcCreation, SketchTangentArcCreation, SketchTangentArcReport, TangentCircle,
+    curve_endpoint_tangent, tangent_circle_from_direction,
+};
 /// Fresh endpoints in document working units; inference reads existing geometry before allocation.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SketchLineCreation {

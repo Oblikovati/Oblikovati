@@ -94,10 +94,10 @@ impl ApplicationWorld {
                 .frame
                 .runs
                 .iter()
-                .find(|run| {
-                    run.text == "▼"
-                        && run.minimum[0] > caption.maximum[0]
-                        && (run.center()[1] - caption.center()[1]).abs() < 4.
+                .find(|r| {
+                    r.text == "▼"
+                        && r.minimum[0] > caption.maximum[0]
+                        && (r.center()[1] - caption.center()[1]).abs() < 4.
                 })
                 .expect("expected a dropdown beside the caption")
                 .center();

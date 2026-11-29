@@ -8,6 +8,7 @@ pub(super) fn gui_placement_tool(tool: Gui, scale: f64) -> Result<Tool, String> 
     Ok(match tool {
         Gui::ThreePointCircle => Tool::ThreePointCircle { options },
         Gui::ThreePointArc => Tool::ThreePointArc { options },
+        Gui::TangentArc => Tool::TangentArc,
         Gui::Line => Tool::Line,
         Gui::MidpointLine => Tool::MidpointLine,
         Gui::Rectangle => Tool::Rectangle,
