@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Atomic history edits for fit-spline closure, fit method, tension, insertion, and handle modes.
+#[path = "sketch_bridge_curve.rs"]
+mod sketch_bridge_curve;
 use super::{DocumentSnapshot, RecipeReservations, SketchSplineHandleEditError};
 use crate::{
     document_sketch::DocumentSketchId,

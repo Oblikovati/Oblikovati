@@ -30,6 +30,7 @@ glyph_catalog! {
     Point => "point",
     Ellipse => "ellipse",
     SplineInterpolation => "spline",
+    BridgeCurve => "bridge-curve",
     Dimension => "dimension",
     AutoDimension => "auto-dimension",
     Coincident => "coincident",

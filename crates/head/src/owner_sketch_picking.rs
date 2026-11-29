@@ -93,7 +93,8 @@ impl<
             Some(SketchToolState::Move(tool)) if tool.accepts_geometry() => {
                 Some((tool.edit, SketchPickFilter::Any))
             }
-            Some(SketchToolState::Trim(tool)) => Some((tool.edit, SketchPickFilter::Curves)),
+            Some(SketchToolState::Trim(t)) => Some((t.edit, SketchPickFilter::Curves)),
+            Some(SketchToolState::BridgeCurve(t)) => Some((t.edit, SketchPickFilter::Curves)),
             Some(SketchToolState::Placement(tool))
                 if tool.tool == crate::SketchPlacementTool::TangentCircle =>
             {
@@ -118,7 +119,8 @@ impl<
         match self.sketch_tool.as_ref() {
             Some(SketchToolState::Fillet(tool)) => Ok(tool.first != Some(entity)),
             Some(SketchToolState::Chamfer(tool)) => Ok(tool.first != Some(entity)),
-            Some(SketchToolState::Move(_)) | Some(SketchToolState::Trim(_)) => Ok(true),
+            Some(SketchToolState::BridgeCurve(t)) => Ok(t.accepts_candidate(entity)),
+            Some(SketchToolState::Move(_) | SketchToolState::Trim(_)) => Ok(true),
             Some(SketchToolState::Geometric(_)) => Ok(!picks
                 .iter()
                 .any(|pick| pick.target() == SketchPickTarget::Entity(entity))),
@@ -463,7 +465,7 @@ fn ordered_context_curves(
         .map(|(_, witness)| {
             let kind = query
                 .entity_kind(witness.entity)
-                .map_err(|cause| cause.to_string())?;
+                .map_err(|e| e.to_string())?;
             Ok((witness, kind))
         })
         .collect()

@@ -56,7 +56,14 @@ fn added_green_pixels(before: &ViewportCapture, after: &ViewportCapture) -> usiz
 #[when("the user right-click its curve again")]
 pub(super) fn open_curve_menu(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
-    let position = ellipse_axis_end_pixel(world);
+    if world.shows("Display Curvature") {
+        return;
+    }
+    let position = if world.edited_geometry().ellipses().is_empty() {
+        bridge_spline_mid_pixel(world)
+    } else {
+        ellipse_axis_end_pixel(world)
+    };
     world.right_click(position);
     world.pump(Vec::new());
     if !world.shows("Display Curvature") {
@@ -64,6 +71,25 @@ pub(super) fn open_curve_menu(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
     }
     world.run("Display Curvature");
+}
+
+fn bridge_spline_mid_pixel(world: &mut ApplicationWorld) -> [i32; 2] {
+    let geometry = world.edited_geometry();
+    let spline = geometry.splines().last().expect("expected a spline curve");
+    let pts: Vec<[f64; 2]> = spline
+        .points()
+        .iter()
+        .map(|id| geometry.point(*id).expect("spline point").position)
+        .collect();
+    let mid = if pts.len() == 4 {
+        [
+            0.125 * pts[0][0] + 0.375 * pts[1][0] + 0.375 * pts[2][0] + 0.125 * pts[3][0],
+            0.125 * pts[0][1] + 0.375 * pts[1][1] + 0.375 * pts[2][1] + 0.125 * pts[3][1],
+        ]
+    } else {
+        pts[pts.len() / 2]
+    };
+    world.sketch_pixel_of(mid)
 }
 
 #[then("Display Curvature is checked and Setup Curvature Display is offered")]
