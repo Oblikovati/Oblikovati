@@ -350,7 +350,7 @@ impl<
                     request.document,
                     request.generation,
                     scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
+                    super::super::owner_extrusion_preview::PreviewKind::BlendInput,
                 ));
                 self.part_scenes.invalidate_presentation();
                 Ok(ChamferV2Outcome::Ready(commit))

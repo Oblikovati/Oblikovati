@@ -148,6 +148,8 @@ mod solid_thread;
 mod solid_ucs;
 #[path = "../unwrap/steps.rs"]
 mod solid_unwrap;
+#[path = "../viewport-feature-picking/steps.rs"]
+mod solid_viewport_feature_picking;
 #[path = "../work_axis/steps.rs"]
 mod solid_work_axis;
 #[path = "../work-plane/steps.rs"]

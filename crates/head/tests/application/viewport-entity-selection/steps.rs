@@ -58,7 +58,19 @@ pub(super) fn click_visible_face(world: &mut ApplicationWorld) {
 
 fn left_click(world: &mut ApplicationWorld, at: [i32; 2]) {
     #[cfg(target_os = "linux")]
-    super::desktop_input::click(world, at);
+    if world.app().window.native.view.uses_wayland()
+        && std::env::var_os("OBK_BDD_WESTON_NESTED_X11").is_none()
+    {
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+            oblikovati_viewport::ViewportInput::Motion {
+                position: at,
+                modifiers: Default::default(),
+            },
+        )]);
+        world.click(at);
+    } else {
+        super::desktop_input::click(world, at);
+    }
     #[cfg(not(target_os = "linux"))]
     world.click(at);
     world.pump(Vec::new());
