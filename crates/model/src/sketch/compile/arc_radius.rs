@@ -12,6 +12,9 @@ pub(super) fn arc_radius_source(
     constraint: &SketchConstraint,
     parameters: &ParameterCollection<u64>,
 ) -> Result<Option<PreparedConstraint>, SketchError> {
+    if sketch.owned_relations.contains_key(&constraint.id) {
+        return Ok(None);
+    }
     let PlanarConstraint::Radius { curve, parameter } = constraint.relation else {
         return Ok(None);
     };
@@ -40,9 +43,10 @@ pub(super) fn collapsed_arc_source(
     arc: &SketchArc2D,
 ) -> Result<Option<PreparedConstraint>, SketchError> {
     let collapsed = sketch.constraints().iter().any(|constraint| {
-        !sketch
-            .dimension_is_reference(constraint.id)
-            .unwrap_or(false)
+        !sketch.owned_relations.contains_key(&constraint.id)
+            && !sketch
+                .dimension_is_reference(constraint.id)
+                .unwrap_or(false)
             && matches!(
                 constraint.relation,
                 PlanarConstraint::Radius { curve, parameter }
