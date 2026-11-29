@@ -190,6 +190,8 @@ mod appearance_editor_scenarios;
 mod application_closing;
 #[path = "../assembly/assembly-bill-of-materials/steps.rs"]
 mod assembly_bill_of_materials;
+#[path = "../assembly/assembly-browser-tree/steps.rs"]
+mod assembly_browser_tree;
 #[path = "../assembly/assembly-component-copy/steps.rs"]
 mod assembly_component_copy;
 #[path = "../assembly/assembly-component-mirror/steps.rs"]

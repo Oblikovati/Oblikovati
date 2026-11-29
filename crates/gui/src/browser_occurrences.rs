@@ -8,6 +8,7 @@ pub(super) fn draw_occurrences(
     state: &GuiCommandState,
     browser: &GuiModelBrowser,
     rows: &[GuiBrowserOccurrence],
+    expansion: Option<bool>,
     actions: &mut Vec<GuiShellAction>,
 ) {
     for (index, row) in rows.iter().enumerate() {
@@ -18,7 +19,7 @@ pub(super) fn draw_occurrences(
         if row.virtual_ {
             occurrence_leaf(ui, state, browser, row, actions);
         } else {
-            occurrence_branch(ui, state, browser, row, actions);
+            occurrence_branch(ui, state, browser, row, expansion, actions);
         }
     }
 }
@@ -43,16 +44,20 @@ fn occurrence_branch(
     state: &GuiCommandState,
     browser: &GuiModelBrowser,
     row: &GuiBrowserOccurrence,
+    expansion: Option<bool>,
     actions: &mut Vec<GuiShellAction>,
 ) {
     let selected = browser.selected_occurrence.as_ref() == Some(&row.path);
     let default_open = !row.children.is_empty() || !row.relationships.is_empty();
-    let token = ui
+    let node = ui
         .tree_node_config(&row.name)
         .open_on_arrow(true)
         .default_open(default_open)
-        .selected(selected)
-        .push();
+        .selected(selected);
+    let token = match expansion {
+        Some(open) => node.opened(open, imgui::Condition::Always).push(),
+        None => node.push(),
+    };
     if ui.is_item_clicked() && !ui.is_item_toggled_open() {
         select_occurrence(state, row, actions);
     }
@@ -60,11 +65,17 @@ fn occurrence_branch(
     occurrence_badges(ui, row);
     if let Some(_node) = token {
         if row.children.is_empty() {
-            ui.text_disabled("Representations");
-            ui.text_disabled("Model State");
+            let reps = ui.tree_node_config("Representations").default_open(true);
+            let reps_token = match expansion {
+                Some(open) => reps.opened(open, imgui::Condition::Always).push(),
+                None => reps.push(),
+            };
+            if let Some(_reps) = reps_token {
+                ui.text_disabled("Model State: Primary");
+            }
             ui.text_disabled("Origin");
         } else {
-            draw_occurrences(ui, state, browser, &row.children, actions);
+            draw_occurrences(ui, state, browser, &row.children, expansion, actions);
         }
         for relationship in &row.relationships {
             ui.text(relationship);

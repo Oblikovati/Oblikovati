@@ -86,6 +86,7 @@ fn draw_pattern_element(
             state,
             browser,
             std::slice::from_ref(occ),
+            None,
             actions,
         );
     }
