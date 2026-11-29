@@ -19,15 +19,18 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetUiScale(_)
         | GuiShellAction::SetDocumentUnits { .. }
         | GuiShellAction::CreateDrawingBaseView(_)
+        | GuiShellAction::CreateDrawingProjectedViews(_)
         | GuiShellAction::CreateDrawingAuxiliaryView(_)
         | GuiShellAction::CreateDrawingDetailView(_)
         | GuiShellAction::EditDrawingDetailProperties(_)
+        | GuiShellAction::SetDrawingViewAlignment(_)
         | GuiShellAction::PlaceComponent { .. }
         | GuiShellAction::PlaceComponentFile { .. }
         | GuiShellAction::OpenAssemblyBom
         | GuiShellAction::PreviewComponent(_)
         | GuiShellAction::PreviewComponentFile { .. }
         | GuiShellAction::PreviewDrawingBaseView(_)
+        | GuiShellAction::PreviewDrawingProjectedViews(_)
         | GuiShellAction::PreviewDrawingAuxiliaryView(_)
         | GuiShellAction::SetSketchOptions(_)
         | GuiShellAction::SetDocumentSketchSettings { .. }

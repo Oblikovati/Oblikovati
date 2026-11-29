@@ -52,3 +52,103 @@ fn label_bottom(bottom: f64, name: &str, annotations: &[DrawingAnnotationDefinit
         bottom
     }
 }
+
+const TITLE_BLOCK_SIZE: [f32; 2] = [280., 70.];
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw_title_block(
+    list: &imgui::DrawListMut<'_>,
+    name: &str,
+    drawing: &oblikovati_model::drawing::DrawingDocument,
+    projection: Option<&GuiDrawingProjection>,
+    paper: [f32; 4],
+    zoned: bool,
+    [border_minimum, border_maximum]: [[f32; 2]; 2],
+) {
+    let sheet = &drawing.sheets()[drawing.active_sheet()];
+    if sheet.title_block.is_empty() {
+        return;
+    }
+    let (title_minimum, title_maximum) =
+        title_bounds(border_minimum, border_maximum, sheet.title_block_at);
+    if zoned {
+        list.add_rect(title_minimum, title_maximum, paper)
+            .filled(true)
+            .build();
+    }
+    list.add_rect(title_minimum, title_maximum, LINE_COLOR)
+        .build();
+    let divider = (title_minimum[1] + title_maximum[1]) * 0.5;
+    list.add_line(
+        [title_minimum[0], divider],
+        [title_maximum[0], divider],
+        LINE_COLOR,
+    )
+    .build();
+    let inset = title_minimum[0] + 8.;
+    list.add_text(
+        [inset, title_minimum[1] + 10.],
+        LINE_COLOR,
+        format!("Title: {name}"),
+    );
+    let active_scale = projection
+        .and_then(|proj| proj.preview_scale)
+        .or_else(|| {
+            sheet
+                .views
+                .iter()
+                .rfind(|v| v.kind == oblikovati_api::types::DRAWING_VIEW_BASE)
+                .map(|v| v.scale)
+        })
+        .unwrap_or(1.0);
+    let scale_label = oblikovati_model::drawing::format_scale(active_scale);
+    list.add_text(
+        [inset, divider + 10.],
+        LINE_COLOR,
+        format!(
+            "Scale {scale_label}   Sheet {} of {}",
+            drawing.active_sheet() + 1,
+            drawing.sheets().len()
+        ),
+    );
+}
+
+pub(super) fn title_bounds(
+    minimum: [f32; 2],
+    maximum: [f32; 2],
+    location: oblikovati_api::types::TitleBlockLocation,
+) -> ([f32; 2], [f32; 2]) {
+    use oblikovati_api::types::{
+        BOTTOM_LEFT_TITLE_BLOCK, TOP_LEFT_TITLE_BLOCK, TOP_RIGHT_TITLE_BLOCK,
+    };
+    let width = TITLE_BLOCK_SIZE[0].min(maximum[0] - minimum[0]);
+    let height = TITLE_BLOCK_SIZE[1].min(maximum[1] - minimum[1]);
+    let left = matches!(location, BOTTOM_LEFT_TITLE_BLOCK | TOP_LEFT_TITLE_BLOCK);
+    let top = matches!(location, TOP_LEFT_TITLE_BLOCK | TOP_RIGHT_TITLE_BLOCK);
+    let x = if left { minimum[0] } else { maximum[0] - width };
+    let y = if top { minimum[1] } else { maximum[1] - height };
+    ([x, y], [x + width, y + height])
+}
+
+pub(super) fn sheet_inner_bounds(
+    minimum: [f32; 2],
+    maximum: [f32; 2],
+    dimensions: [f64; 2],
+    margins: Option<[f64; 4]>,
+) -> ([f32; 2], [f32; 2]) {
+    let Some([left, right, top, bottom]) = margins else {
+        return (minimum, maximum);
+    };
+    let sx = f64::from(maximum[0] - minimum[0]) / dimensions[0];
+    let sy = f64::from(maximum[1] - minimum[1]) / dimensions[1];
+    (
+        [
+            minimum[0] + (left * sx) as f32,
+            minimum[1] + (top * sy) as f32,
+        ],
+        [
+            maximum[0] - (right * sx) as f32,
+            maximum[1] - (bottom * sy) as f32,
+        ],
+    )
+}

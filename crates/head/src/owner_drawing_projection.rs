@@ -72,6 +72,7 @@ impl<
                 .shaded_triangles
                 .extend(preview.projection.shaded_triangles.clone());
             output.preview_bounds_mm = preview.projection.preview_bounds_mm;
+            output.staged_preview_bounds_mm = preview.projection.staged_preview_bounds_mm.clone();
             output.preview_scale = preview.projection.preview_scale;
             output.auxiliary_guide = preview.projection.auxiliary_guide;
         }
@@ -147,7 +148,16 @@ impl<
                     output.preview_bounds_mm = drawing_view_bounds(points);
                 }
             }
-            output.preview_scale = Some(request.scale);
+            let is_child_edit = request.editing_view.as_deref().is_some_and(|name| {
+                content.sheets()[content.active_sheet()]
+                    .views
+                    .iter()
+                    .find(|v| v.name == name)
+                    .is_some_and(|v| v.parent_view.is_some())
+            });
+            if !is_child_edit {
+                output.preview_scale = Some(request.scale);
+            }
             Ok(output)
         })?;
         for line in &mut projection.lines {

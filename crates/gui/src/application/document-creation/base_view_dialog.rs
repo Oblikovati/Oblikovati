@@ -40,6 +40,10 @@ pub(super) struct BaseViewDialog {
     pub(super) editing_view: Option<String>,
     pub(super) editing_parent: Option<String>,
     pub(super) editing_is_detail: bool,
+    pub(super) editing_is_projected: bool,
+    pub(super) align_to_base: bool,
+    pub(super) orientation_from_base: bool,
+    pub(super) definition_in_base: bool,
     pub(super) parent_scale: f64,
     pub(super) scale_from_base: bool,
     pub(super) style_from_base: bool,
@@ -255,6 +259,10 @@ impl BaseViewDialog {
         self.editing_view = None;
         self.editing_parent = None;
         self.editing_is_detail = false;
+        self.editing_is_projected = false;
+        self.align_to_base = true;
+        self.orientation_from_base = true;
+        self.definition_in_base = false;
         self.parent_scale = 1.0;
         self.scale_from_base = false;
         self.style_from_base = false;

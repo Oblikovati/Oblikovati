@@ -202,6 +202,7 @@ pub(crate) fn append_detail_projection(
                         points: triangle.points,
                         shade: triangle.shade,
                         preview: false,
+                        view_name: Some(definition.name.clone()),
                     }),
             );
     }

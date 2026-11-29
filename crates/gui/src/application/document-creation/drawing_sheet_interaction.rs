@@ -4,11 +4,15 @@ use super::auxiliary_view_dialog::{AuxiliaryStage, AuxiliaryViewDialog};
 use super::base_view_dialog::BaseViewDialog;
 use super::detail_view_dialog::{DetailStage, DetailViewDialog};
 use super::drawing_lines::screen_point;
+use super::drawing_sheet_hit_test::{
+    hit_test_detail_fence, hit_test_view, pick_parent_straight_edge, screen_to_sheet_mm,
+};
+use super::projected_view_tool::{ProjectedStage, ProjectedViewTool};
 use super::{WorkspaceArea, sheet_rectangle};
-use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
+use crate::{GuiCommandState, GuiDrawingProjection, GuiDrawingViewAlignmentMode, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_api::types::{DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL};
-use oblikovati_model::drawing::{DetailFenceShape, DrawingDocument};
+use oblikovati_api::types::DRAWING_VIEW_PROJECTED;
+use oblikovati_model::drawing::DrawingDocument;
 
 const VIEW_MENU_POPUP: &str = "##drawing-view-context-menu";
 const FENCE_MENU_POPUP: &str = "##drawing-detail-fence-menu";
@@ -50,6 +54,9 @@ impl DrawingSheetInteraction {
         let Some([bmin, bmax]) = projection.preview_bounds_mm else {
             return;
         };
+        if !projection.staged_preview_bounds_mm.is_empty() {
+            return;
+        }
         let top_left = screen_point([bmin[0], bmax[1]], minimum, maximum, dimensions);
         let bottom_right = screen_point([bmax[0], bmin[1]], minimum, maximum, dimensions);
         let pad = 6.;
@@ -72,6 +79,7 @@ impl DrawingSheetInteraction {
         state: &GuiCommandState,
         area: WorkspaceArea,
         base_view: &mut BaseViewDialog,
+        projected_view: &mut ProjectedViewTool,
         auxiliary_view: &mut AuxiliaryViewDialog,
         detail_view: &mut DetailViewDialog,
         actions: &mut Vec<GuiShellAction>,
@@ -98,7 +106,39 @@ impl DrawingSheetInteraction {
             && pointer[1] >= minimum[1]
             && pointer[1] <= maximum[1];
 
-        if !over_ui && inside_area && detail_view.is_active() {
+        if !over_ui && inside_area && projected_view.is_active() {
+            match projected_view.stage.clone() {
+                ProjectedStage::SelectParent { .. } => {
+                    if ui.is_mouse_clicked(MouseButton::Left)
+                        && let Some(projection) = state.drawing_projections.get(&id)
+                        && let Some(view_name) = hit_test_view(
+                            pointer, drawing, projection, minimum, maximum, dimensions, false,
+                        )
+                    {
+                        projected_view.start_with_parent(state, &view_name);
+                    }
+                }
+                ProjectedStage::PickLocation { .. } => {
+                    if ui.is_mouse_clicked(MouseButton::Left) {
+                        let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
+                        projected_view.stage_location(sheet_mm, state, actions);
+                    } else if ui.is_mouse_released(MouseButton::Right) {
+                        projected_view.request_placement_menu();
+                    }
+                }
+                ProjectedStage::AlignSelectBase { .. } => {
+                    if ui.is_mouse_clicked(MouseButton::Left)
+                        && let Some(projection) = state.drawing_projections.get(&id)
+                        && let Some(view_name) = hit_test_view(
+                            pointer, drawing, projection, minimum, maximum, dimensions, true,
+                        )
+                    {
+                        projected_view.complete_align_base(&view_name, state, actions);
+                    }
+                }
+                ProjectedStage::Idle => {}
+            }
+        } else if !over_ui && inside_area && detail_view.is_active() {
             if ui.is_mouse_clicked(MouseButton::Left) {
                 match detail_view.stage {
                     DetailStage::SelectParentView => {
@@ -146,6 +186,10 @@ impl DrawingSheetInteraction {
                     && let Some(view_name) = hit.as_deref()
                 {
                     base_view.open_edit(state, view_name);
+                } else if ui.is_mouse_clicked(MouseButton::Left)
+                    && let Some(view_name) = hit
+                {
+                    self.selected_view = Some(view_name);
                 } else if ui.is_mouse_released(MouseButton::Right) {
                     if let Some(detail_name) = fence_hit {
                         self.selected_view = Some(detail_name.clone());
@@ -159,17 +203,28 @@ impl DrawingSheetInteraction {
                 }
             }
         }
-        self.draw_context_popup(ui, state, base_view, auxiliary_view, detail_view);
+        self.draw_context_popup(
+            ui,
+            state,
+            base_view,
+            projected_view,
+            auxiliary_view,
+            detail_view,
+            actions,
+        );
         self.draw_fence_popup(ui, state, base_view, detail_view);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn draw_context_popup(
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
         base_view: &mut BaseViewDialog,
+        projected_view: &mut ProjectedViewTool,
         auxiliary_view: &mut AuxiliaryViewDialog,
         detail_view: &mut DetailViewDialog,
+        actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(_popup) = ui.begin_popup(VIEW_MENU_POPUP) else {
             return;
@@ -180,6 +235,8 @@ impl DrawingSheetInteraction {
             if let Some(name) = target.as_deref() {
                 if command == "Edit View" {
                     base_view.open_edit(state, name);
+                } else if command == "Projected View" {
+                    projected_view.start_with_parent(state, name);
                 } else if command == "Auxiliary View" {
                     auxiliary_view.select_parent(state, name.to_owned());
                 } else if command == "Detail View" {
@@ -189,11 +246,41 @@ impl DrawingSheetInteraction {
             ui.close_current_popup();
         });
         ui.separator();
+        let align_state = target.as_deref().and_then(|name| {
+            let doc = state.drawing_documents.get(&state.document?)?;
+            doc.sheets()[doc.active_sheet()]
+                .views
+                .iter()
+                .find(|v| v.name == name && v.kind == DRAWING_VIEW_PROJECTED)
+                .map(|v| v.alignment_broken)
+        });
         if let Some(_align) = ui.begin_menu("Alignment") {
-            ui.menu_item("Horizontal");
-            ui.menu_item("Vertical");
-            ui.menu_item("In Position");
-            ui.menu_item("Break");
+            let can_align = align_state == Some(true);
+            let can_break = align_state == Some(false);
+            for (label, mode, enabled) in [
+                (
+                    "Horizontal",
+                    GuiDrawingViewAlignmentMode::Horizontal,
+                    can_align,
+                ),
+                ("Vertical", GuiDrawingViewAlignmentMode::Vertical, can_align),
+                (
+                    "In Position",
+                    GuiDrawingViewAlignmentMode::InPosition,
+                    can_align,
+                ),
+                (
+                    "Break Alignment",
+                    GuiDrawingViewAlignmentMode::Break,
+                    can_break,
+                ),
+            ] {
+                if ui.menu_item_config(label).enabled(enabled).build()
+                    && let Some(name) = target.as_deref()
+                {
+                    projected_view.start_alignment(state, name, mode, actions);
+                }
+            }
         }
         ui.menu_item("Rotate");
         ui.menu_item("Show View Label");
@@ -285,100 +372,6 @@ fn draw_marking_ring(ui: &Ui, mut on_click: impl FnMut(&str)) {
     }
 }
 
-fn screen_to_sheet_mm(
-    pointer: [f32; 2],
-    minimum: [f32; 2],
-    maximum: [f32; 2],
-    dimensions: [f64; 2],
-) -> [f64; 2] {
-    let u = f64::from((pointer[0] - minimum[0]) / (maximum[0] - minimum[0]).max(1.));
-    let v = f64::from((maximum[1] - pointer[1]) / (maximum[1] - minimum[1]).max(1.));
-    [u * dimensions[0], v * dimensions[1]]
-}
-
-fn hit_test_detail_fence(
-    pointer: [f32; 2],
-    drawing: &DrawingDocument,
-    minimum: [f32; 2],
-    maximum: [f32; 2],
-    dimensions: [f64; 2],
-) -> Option<String> {
-    let sheet = &drawing.sheets()[drawing.active_sheet()];
-    let sx = (maximum[0] - minimum[0]) / dimensions[0].max(1.) as f32;
-    let sy = (maximum[1] - minimum[1]) / dimensions[1].max(1.) as f32;
-    for view in sheet.views.iter().rev() {
-        if view.kind != DRAWING_VIEW_DETAIL {
-            continue;
-        }
-        let Some(spec) = view.detail.as_ref() else {
-            continue;
-        };
-        let Some(parent) = view
-            .parent_view
-            .as_deref()
-            .and_then(|name| sheet.views.iter().find(|v| v.name == name))
-        else {
-            continue;
-        };
-        let fence_mm = [
-            parent.center_x_mm + spec.fence_center_mm[0],
-            parent.center_y_mm + spec.fence_center_mm[1],
-        ];
-        let c = screen_point(fence_mm, minimum, maximum, dimensions);
-        let rx = (spec.fence_extents_mm[0] as f32 * sx).max(8.) + 10.;
-        let ry = (spec.fence_extents_mm[1] as f32 * sy).max(8.) + 10.;
-        let hit = match spec.fence_shape {
-            DetailFenceShape::Circular => {
-                (pointer[0] - c[0]).hypot(pointer[1] - c[1]) <= rx.max(ry)
-            }
-            DetailFenceShape::Rectangular => {
-                (pointer[0] - c[0]).abs() <= rx && (pointer[1] - c[1]).abs() <= ry
-            }
-        };
-        if hit {
-            return Some(view.name.clone());
-        }
-    }
-    None
-}
-
-fn hit_test_view(
-    pointer: [f32; 2],
-    drawing: &DrawingDocument,
-    projection: &GuiDrawingProjection,
-    minimum: [f32; 2],
-    maximum: [f32; 2],
-    dimensions: [f64; 2],
-    base_only: bool,
-) -> Option<String> {
-    let sheet = &drawing.sheets()[drawing.active_sheet()];
-    let pad = 20.;
-    let mut best: Option<(f32, String)> = None;
-    for view in sheet.views.iter().rev() {
-        if base_only && view.kind != DRAWING_VIEW_BASE {
-            continue;
-        }
-        let Some([bmin, bmax]) = projection.view_bounds_mm.get(&view.name) else {
-            continue;
-        };
-        let top_left = screen_point([bmin[0], bmax[1]], minimum, maximum, dimensions);
-        let bottom_right = screen_point([bmax[0], bmin[1]], minimum, maximum, dimensions);
-        if pointer[0] >= top_left[0] - pad
-            && pointer[0] <= bottom_right[0] + pad
-            && pointer[1] >= top_left[1] - pad
-            && pointer[1] <= bottom_right[1] + pad
-        {
-            let cx = 0.5 * (top_left[0] + bottom_right[0]);
-            let cy = 0.5 * (top_left[1] + bottom_right[1]);
-            let dist = (pointer[0] - cx).hypot(pointer[1] - cy);
-            if best.as_ref().is_none_or(|(d, _)| dist < *d) {
-                best = Some((dist, view.name.clone()));
-            }
-        }
-    }
-    best.map(|(_, name)| name)
-}
-
 fn handle_auxiliary_sheet_input(
     ui: &Ui,
     state: &GuiCommandState,
@@ -425,44 +418,4 @@ fn handle_auxiliary_sheet_input(
         }
         AuxiliaryStage::Inactive => {}
     }
-}
-
-fn pick_parent_straight_edge(
-    pointer: [f32; 2],
-    parent_view: &str,
-    projection: &GuiDrawingProjection,
-    minimum: [f32; 2],
-    maximum: [f32; 2],
-    dimensions: [f64; 2],
-) -> Option<[[f64; 2]; 2]> {
-    let mut best: Option<(f32, [[f64; 2]; 2])> = None;
-    for line in &projection.lines {
-        if line.hidden || line.preview || line.view_name.as_deref() != Some(parent_view) {
-            continue;
-        }
-        for pair in line.points.windows(2) {
-            let len_mm = (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
-            if len_mm < 1e-3 {
-                continue;
-            }
-            let a = screen_point(pair[0], minimum, maximum, dimensions);
-            let b = screen_point(pair[1], minimum, maximum, dimensions);
-            let dist = point_to_segment_distance(pointer, a, b);
-            if best.as_ref().is_none_or(|(d, _)| dist < *d) {
-                best = Some((dist, [pair[0], pair[1]]));
-            }
-        }
-    }
-    best.filter(|(dist, _)| *dist <= 28.).map(|(_, seg)| seg)
-}
-
-fn point_to_segment_distance(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
-    let dx = b[0] - a[0];
-    let dy = b[1] - a[1];
-    let len_sq = dx * dx + dy * dy;
-    if len_sq <= 1e-6 {
-        return (p[0] - a[0]).hypot(p[1] - a[1]);
-    }
-    let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len_sq).clamp(0., 1.);
-    (p[0] - (a[0] + t * dx)).hypot(p[1] - (a[1] + t * dy))
 }

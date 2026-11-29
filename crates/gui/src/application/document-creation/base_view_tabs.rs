@@ -29,6 +29,10 @@ impl BaseViewDialog {
         self.editing_view = Some(view.name.clone());
         self.editing_parent = view.parent_view.clone();
         self.editing_is_detail = view.kind == oblikovati_api::types::DRAWING_VIEW_DETAIL;
+        self.editing_is_projected = view.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED;
+        self.align_to_base = !view.alignment_broken;
+        self.orientation_from_base = true;
+        self.definition_in_base = view.alignment_broken;
         self.source = preferred_source(state);
         let model_ref = view.resolved_model_reference(&sheet.views, drawing.model_reference());
         self.source_path = (!model_ref.is_empty()).then(|| model_ref.to_owned());
@@ -68,8 +72,10 @@ impl BaseViewDialog {
         }
         drop(source_disabled);
         ui.separator();
+        let state_disabled = ui.begin_disabled(locked);
         ui.combo_simple_string("Model State", &mut self.model_state, &REPRESENTATIONS);
         ui.combo_simple_string("Design View", &mut self.design_view, &REPRESENTATIONS);
+        drop(state_disabled);
         ui.separator();
         let orient_labels = ORIENTATIONS.map(|(label, _)| label);
         edited |= ui.combo_simple_string("Orientation", &mut self.orientation, &orient_labels);
@@ -112,14 +118,31 @@ impl BaseViewDialog {
     }
 
     pub(super) fn display_options_tab(&mut self, ui: &Ui) {
+        if self.editing_is_projected {
+            if ui.checkbox("Align to Base", &mut self.align_to_base) {
+                self.definition_in_base = !self.align_to_base;
+            }
+            ui.checkbox("Orientation from Base", &mut self.orientation_from_base);
+            let align_locked = ui.begin_disabled(self.align_to_base);
+            ui.checkbox("Definition in Base View", &mut self.definition_in_base);
+            ui.combo_simple_string(
+                "View Justification",
+                &mut self.view_justification,
+                &JUSTIFICATIONS,
+            );
+            drop(align_locked);
+            ui.separator();
+        }
         ui.checkbox("Thread Feature", &mut self.thread_feature);
         ui.checkbox("Tangent Edges", &mut self.tangent_edges);
         ui.checkbox("Interference Edges", &mut self.interference_edges);
-        ui.combo_simple_string(
-            "View Justification",
-            &mut self.view_justification,
-            &JUSTIFICATIONS,
-        );
+        if !self.editing_is_projected {
+            ui.combo_simple_string(
+                "View Justification",
+                &mut self.view_justification,
+                &JUSTIFICATIONS,
+            );
+        }
     }
 
     pub(super) fn recovery_options_tab(&mut self, ui: &Ui) {

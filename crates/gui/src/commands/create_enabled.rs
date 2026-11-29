@@ -4,6 +4,32 @@ use crate::{GuiCommandState, GuiShellAction};
 
 pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Option<bool> {
     Some(match action {
+        GuiShellAction::PreviewDrawingProjectedViews(request) => match request {
+            None => true,
+            Some(req) => {
+                state.document == Some(req.drawing)
+                    && !state.drawing_updates_deferred
+                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
+                    && !state.transaction_open
+                    && !req.parent_view.trim().is_empty()
+                    && !req.staged.is_empty()
+            }
+        },
+        GuiShellAction::CreateDrawingProjectedViews(req) => {
+            state.document == Some(req.drawing)
+                && !state.drawing_updates_deferred
+                && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
+                && !state.transaction_open
+                && !req.parent_view.trim().is_empty()
+                && !req.staged.is_empty()
+        }
+        GuiShellAction::SetDrawingViewAlignment(req) => {
+            state.document == Some(req.drawing)
+                && !state.drawing_updates_deferred
+                && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
+                && !state.transaction_open
+                && !req.view_name.trim().is_empty()
+        }
         GuiShellAction::CreateDrawingDetailView(request) => {
             state.document == Some(request.drawing)
                 && !state.drawing_updates_deferred

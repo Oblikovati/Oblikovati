@@ -211,6 +211,8 @@ mod drawing_auxiliary_view;
 mod drawing_base_view;
 #[path = "../drawing/detail-view/steps.rs"]
 mod drawing_detail_view;
+#[path = "../drawing/projected-view/steps.rs"]
+mod drawing_projected_view;
 mod extrude_resume_native;
 #[path = "file-menu/steps.rs"]
 mod file_menu;

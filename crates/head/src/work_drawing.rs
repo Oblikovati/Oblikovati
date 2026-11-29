@@ -64,6 +64,33 @@ macro_rules! drawing_work_methods {
                 "drawing detail properties {request:?}: expected a drawing owner"
             ))
         }
+        /// Show or clear staged projected drawing view previews.
+        fn projected_views_preview_from_gui(
+            &mut self,
+            request: Option<&oblikovati_gui::GuiProjectedViewsCreateRequest>,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "projected view preview {request:?}: expected a drawing owner"
+            ))
+        }
+        /// Create one or more staged projected drawing views from a parent view.
+        fn projected_views_from_gui(
+            &mut self,
+            request: &oblikovati_gui::GuiProjectedViewsCreateRequest,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "projected views {request:?}: expected a drawing owner"
+            ))
+        }
+        /// Break or restore alignment for a projected drawing view.
+        fn drawing_view_alignment_from_gui(
+            &mut self,
+            request: &oblikovati_gui::GuiDrawingViewAlignmentRequest,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "drawing view alignment {request:?}: expected a drawing owner"
+            ))
+        }
     };
 }
 macro_rules! forward_drawing_work {
@@ -104,6 +131,24 @@ macro_rules! forward_drawing_work {
         ) -> Result<bool, String> {
             self.$owner.edit_detail_properties_from_gui(request)
         }
+        fn projected_views_preview_from_gui(
+            &mut self,
+            request: Option<&oblikovati_gui::GuiProjectedViewsCreateRequest>,
+        ) -> Result<bool, String> {
+            self.$owner.projected_views_preview_from_gui(request)
+        }
+        fn projected_views_from_gui(
+            &mut self,
+            request: &oblikovati_gui::GuiProjectedViewsCreateRequest,
+        ) -> Result<bool, String> {
+            self.$owner.projected_views_from_gui(request)
+        }
+        fn drawing_view_alignment_from_gui(
+            &mut self,
+            request: &oblikovati_gui::GuiDrawingViewAlignmentRequest,
+        ) -> Result<bool, String> {
+            self.$owner.drawing_view_alignment_from_gui(request)
+        }
     };
 }
 macro_rules! impl_owner_drawing_work {
@@ -143,6 +188,24 @@ macro_rules! impl_owner_drawing_work {
             request: &oblikovati_gui::GuiDetailPropertiesEditRequest,
         ) -> Result<bool, String> {
             self.edit_drawing_detail_properties(request)
+        }
+        fn projected_views_preview_from_gui(
+            &mut self,
+            request: Option<&oblikovati_gui::GuiProjectedViewsCreateRequest>,
+        ) -> Result<bool, String> {
+            self.set_drawing_projected_preview(request)
+        }
+        fn projected_views_from_gui(
+            &mut self,
+            request: &oblikovati_gui::GuiProjectedViewsCreateRequest,
+        ) -> Result<bool, String> {
+            self.create_drawing_projected_views(request)
+        }
+        fn drawing_view_alignment_from_gui(
+            &mut self,
+            request: &oblikovati_gui::GuiDrawingViewAlignmentRequest,
+        ) -> Result<bool, String> {
+            self.set_drawing_view_alignment(request)
         }
     };
 }

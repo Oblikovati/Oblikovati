@@ -16,6 +16,7 @@ pub(super) fn draw(
         RibbonPanel::AssembleManage => assemble_manage(ui, origin, state, owners, actions),
         RibbonPanel::AssemblyPattern => assembly_pattern(ui, origin, state, owners, actions),
         RibbonPanel::DrawingViews => drawing_views(ui, origin, state, owners),
+        RibbonPanel::DrawingModify => drawing_modify(ui, origin, state, owners, actions),
         RibbonPanel::PresentationModel => {
             let size = owners.icons.appearance.single_cell();
             if owners
@@ -135,9 +136,13 @@ fn drawing_views(
     drop(disabled);
     let (position, size) = icons.appearance.cell(1);
     icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(true);
-    icons.button(ui, "Projected View", Glyph::DrawingProjected, size);
-    unavailable_tooltip(ui);
+    let disabled = ui.begin_disabled(state.transaction_open || state.drawing_updates_deferred);
+    if icons.button(ui, "Projected View", Glyph::DrawingProjected, size) {
+        let selected = owners.workspaces.selected_drawing_view().map(str::to_owned);
+        owners
+            .workspaces
+            .request_projected_view(state, selected.as_deref());
+    }
     drop(disabled);
     let (position, size) = icons.appearance.cell(2);
     icons.cursor(ui, origin, position);
@@ -152,6 +157,77 @@ fn drawing_views(
     }
     drop(disabled);
 }
+fn drawing_modify(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let icons = owners.icons;
+    let (position, size) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, position);
+    let disabled = ui.begin_disabled(state.transaction_open || state.drawing_updates_deferred);
+    if icons.button(ui, "Align", Glyph::DrawingProjected, size) {
+        ui.open_popup("##ribbon-drawing-alignment-menu");
+    }
+    drop(disabled);
+    let selected = owners.workspaces.selected_drawing_view().map(str::to_owned);
+    let align_state = selected.as_deref().and_then(|name| {
+        let doc = state.drawing_documents.get(&state.document?)?;
+        doc.sheets()[doc.active_sheet()]
+            .views
+            .iter()
+            .find(|v| v.name == name && v.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED)
+            .map(|v| v.alignment_broken)
+    });
+    if let Some(_popup) = ui.begin_popup("##ribbon-drawing-alignment-menu") {
+        let can_align = align_state == Some(true);
+        let can_break = align_state == Some(false);
+        for (label, mode, enabled) in [
+            (
+                "Horizontal",
+                crate::GuiDrawingViewAlignmentMode::Horizontal,
+                can_align,
+            ),
+            (
+                "Vertical",
+                crate::GuiDrawingViewAlignmentMode::Vertical,
+                can_align,
+            ),
+            (
+                "In Position",
+                crate::GuiDrawingViewAlignmentMode::InPosition,
+                can_align,
+            ),
+            (
+                "Break Alignment",
+                crate::GuiDrawingViewAlignmentMode::Break,
+                can_break,
+            ),
+        ] {
+            if ui.menu_item_config(label).enabled(enabled).build()
+                && let Some(name) = selected.as_deref()
+            {
+                owners
+                    .workspaces
+                    .request_view_alignment(state, name, mode, actions);
+            }
+        }
+    }
+    let (position, size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, position);
+    let disabled = ui.begin_disabled(true);
+    icons.button(ui, "Break", Glyph::DrawingBreak, size);
+    unavailable_tooltip(ui);
+    drop(disabled);
+    let (position, size) = icons.appearance.cell(2);
+    icons.cursor(ui, origin, position);
+    let disabled = ui.begin_disabled(true);
+    icons.button(ui, "Crop", Glyph::DrawingCrop, size);
+    unavailable_tooltip(ui);
+    drop(disabled);
+}
 fn unavailable(
     ui: &Ui,
     panel: RibbonPanel,
@@ -162,10 +238,6 @@ fn unavailable(
         RibbonPanel::SheetMetalTools => &[
             ("Flange", Some(Glyph::SheetFlange)),
             ("Flat Pattern", Some(Glyph::SheetUnfold)),
-        ],
-        RibbonPanel::DrawingModify => &[
-            ("Break", Some(Glyph::DrawingBreak)),
-            ("Crop", Some(Glyph::DrawingCrop)),
         ],
         RibbonPanel::DrawingSketch => &[("Start Sketch", Some(Glyph::CreateSketch))],
         RibbonPanel::DrawingSheets => &[("New Sheet", Some(Glyph::DrawingSheet))],
