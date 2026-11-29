@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive drawing sheet overlays: preview boundary, directional markers, double-click edit, and view menus.
+use super::auxiliary_view_dialog::{AuxiliaryStage, AuxiliaryViewDialog};
 use super::base_view_dialog::BaseViewDialog;
 use super::drawing_lines::screen_point;
 use super::{WorkspaceArea, sheet_rectangle};
-use crate::{GuiCommandState, GuiDrawingProjection};
+use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_api::types::DRAWING_VIEW_BASE;
 use oblikovati_model::drawing::DrawingDocument;
 
 const VIEW_MENU_POPUP: &str = "##drawing-view-context-menu";
@@ -31,6 +31,18 @@ impl DrawingSheetInteraction {
         maximum: [f32; 2],
         dimensions: [f64; 2],
     ) {
+        if let Some(guide) = projection.auxiliary_guide {
+            let e0 = screen_point(guide.edge_start, minimum, maximum, dimensions);
+            let e1 = screen_point(guide.edge_end, minimum, maximum, dimensions);
+            let a = screen_point(guide.anchor, minimum, maximum, dimensions);
+            let c = screen_point(guide.preview_center, minimum, maximum, dimensions);
+            list.with_clip_rect_intersect(minimum, maximum, || {
+                list.add_line(e0, e1, [0.85, 0.25, 0.12, 1.])
+                    .thickness(2.5)
+                    .build();
+                list.add_line(a, c, BOUNDARY_COLOR).thickness(1.5).build();
+            });
+        }
         let Some([bmin, bmax]) = projection.preview_bounds_mm else {
             return;
         };
@@ -43,7 +55,9 @@ impl DrawingSheetInteraction {
             list.add_rect(rect_min, rect_max, BOUNDARY_COLOR)
                 .thickness(2.0)
                 .build();
-            draw_directional_markers(list, rect_min, rect_max);
+            if projection.auxiliary_guide.is_none() {
+                draw_directional_markers(list, rect_min, rect_max);
+            }
         });
     }
 
@@ -53,6 +67,8 @@ impl DrawingSheetInteraction {
         state: &GuiCommandState,
         area: WorkspaceArea,
         base_view: &mut BaseViewDialog,
+        auxiliary_view: &mut AuxiliaryViewDialog,
+        actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(id) = state.document else {
             return;
@@ -73,7 +89,17 @@ impl DrawingSheetInteraction {
             && pointer[1] <= maximum[1];
 
         if !over_ui && inside_sheet {
-            if base_view.is_open_for_create() && ui.is_mouse_clicked(MouseButton::Left) {
+            if auxiliary_view.is_active() {
+                handle_auxiliary_sheet_input(
+                    ui,
+                    state,
+                    drawing,
+                    state.drawing_projections.get(&id),
+                    (pointer, minimum, maximum, dimensions),
+                    auxiliary_view,
+                    actions,
+                );
+            } else if base_view.is_open_for_create() && ui.is_mouse_clicked(MouseButton::Left) {
                 let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
                 base_view.add_projected_at(sheet_mm);
             } else if let Some(projection) = state.drawing_projections.get(&id) {
@@ -91,7 +117,7 @@ impl DrawingSheetInteraction {
                 }
             }
         }
-        self.draw_context_popup(ui, state, base_view);
+        self.draw_context_popup(ui, state, base_view, auxiliary_view);
     }
 
     fn draw_context_popup(
@@ -99,6 +125,7 @@ impl DrawingSheetInteraction {
         ui: &Ui,
         state: &GuiCommandState,
         base_view: &mut BaseViewDialog,
+        auxiliary_view: &mut AuxiliaryViewDialog,
     ) {
         let Some(_popup) = ui.begin_popup(VIEW_MENU_POPUP) else {
             return;
@@ -106,10 +133,12 @@ impl DrawingSheetInteraction {
         let target = self.context_view.clone();
         ui.text_disabled("Marking Menu");
         draw_marking_ring(ui, |command| {
-            if command == "Edit View"
-                && let Some(name) = target.as_deref()
-            {
-                base_view.open_edit(state, name);
+            if let Some(name) = target.as_deref() {
+                if command == "Edit View" {
+                    base_view.open_edit(state, name);
+                } else if command == "Auxiliary View" {
+                    auxiliary_view.select_parent(state, name.to_owned());
+                }
             }
             ui.close_current_popup();
         });
@@ -208,7 +237,8 @@ fn hit_test_view(
 ) -> Option<String> {
     let sheet = &drawing.sheets()[drawing.active_sheet()];
     let pad = 20.;
-    for view in sheet.views.iter().filter(|v| v.kind == DRAWING_VIEW_BASE) {
+    let mut best: Option<(f32, String)> = None;
+    for view in &sheet.views {
         let Some([bmin, bmax]) = projection.view_bounds_mm.get(&view.name) else {
             continue;
         };
@@ -219,8 +249,100 @@ fn hit_test_view(
             && pointer[1] >= top_left[1] - pad
             && pointer[1] <= bottom_right[1] + pad
         {
-            return Some(view.name.clone());
+            let cx = 0.5 * (top_left[0] + bottom_right[0]);
+            let cy = 0.5 * (top_left[1] + bottom_right[1]);
+            let dist = (pointer[0] - cx).hypot(pointer[1] - cy);
+            if best.as_ref().is_none_or(|(d, _)| dist < *d) {
+                best = Some((dist, view.name.clone()));
+            }
         }
     }
-    None
+    best.map(|(_, name)| name)
+}
+
+fn handle_auxiliary_sheet_input(
+    ui: &Ui,
+    state: &GuiCommandState,
+    drawing: &DrawingDocument,
+    projection: Option<&GuiDrawingProjection>,
+    geom: ([f32; 2], [f32; 2], [f32; 2], [f64; 2]),
+    auxiliary_view: &mut AuxiliaryViewDialog,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pointer, minimum, maximum, dimensions) = geom;
+    match auxiliary_view.stage().clone() {
+        AuxiliaryStage::SelectParent => {
+            if ui.is_mouse_clicked(MouseButton::Left)
+                && let Some(projection) = projection
+                && let Some(name) =
+                    hit_test_view(pointer, drawing, projection, minimum, maximum, dimensions)
+            {
+                auxiliary_view.select_parent(state, name);
+            }
+        }
+        AuxiliaryStage::SelectEdge { parent_view } => {
+            if ui.is_mouse_clicked(MouseButton::Left)
+                && let Some(projection) = projection
+                && let Some([start, end]) = pick_parent_straight_edge(
+                    pointer,
+                    &parent_view,
+                    projection,
+                    minimum,
+                    maximum,
+                    dimensions,
+                )
+            {
+                auxiliary_view.select_edge(state, start, end);
+            }
+        }
+        AuxiliaryStage::PlaceLocation { .. } => {
+            let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
+            if ui.is_mouse_clicked(MouseButton::Left) {
+                auxiliary_view.place_at(sheet_mm, state, actions);
+            } else {
+                auxiliary_view.update_hover_location(sheet_mm);
+            }
+        }
+        AuxiliaryStage::Inactive => {}
+    }
+}
+
+fn pick_parent_straight_edge(
+    pointer: [f32; 2],
+    parent_view: &str,
+    projection: &GuiDrawingProjection,
+    minimum: [f32; 2],
+    maximum: [f32; 2],
+    dimensions: [f64; 2],
+) -> Option<[[f64; 2]; 2]> {
+    let mut best: Option<(f32, [[f64; 2]; 2])> = None;
+    for line in &projection.lines {
+        if line.hidden || line.preview || line.view_name.as_deref() != Some(parent_view) {
+            continue;
+        }
+        for pair in line.points.windows(2) {
+            let len_mm = (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+            if len_mm < 1e-3 {
+                continue;
+            }
+            let a = screen_point(pair[0], minimum, maximum, dimensions);
+            let b = screen_point(pair[1], minimum, maximum, dimensions);
+            let dist = point_to_segment_distance(pointer, a, b);
+            if best.as_ref().is_none_or(|(d, _)| dist < *d) {
+                best = Some((dist, [pair[0], pair[1]]));
+            }
+        }
+    }
+    best.filter(|(dist, _)| *dist <= 28.).map(|(_, seg)| seg)
+}
+
+fn point_to_segment_distance(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let len_sq = dx * dx + dy * dy;
+    if len_sq <= 1e-6 {
+        return (p[0] - a[0]).hypot(p[1] - a[1]);
+    }
+    let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len_sq).clamp(0., 1.);
+    (p[0] - (a[0] + t * dx)).hypot(p[1] - (a[1] + t * dy))
 }

@@ -158,14 +158,15 @@ pub use application::ribbon_customization::GuiRibbonSettingsStore;
 mod extrude_handle;
 mod ucs_tool;
 pub use commands::{
-    GuiAuthoringContext, GuiBaseViewRequest, GuiBrowserChoice, GuiCommandState, GuiDocumentStorage,
-    GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection, GuiDrawingShadedTriangle,
-    GuiExtrudeDistanceValidation, GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit,
-    GuiExtrudeProfileHover, GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest,
-    GuiFilletRequest, GuiLayoutComponent, GuiMoveBodyRequest, GuiOffsetPlaneBase,
-    GuiOffsetPlaneValidation, GuiParameterMutation, GuiPartAssetKind, GuiPreviewImage, GuiProject,
-    GuiProjectAction, GuiProjectGroup, GuiProjectSettings, GuiProjectedViewRequest,
-    GuiSelectionMode, GuiShellAction, GuiShellFeatureRequest, GuiSketchLineStyle,
+    GuiAuthoringContext, GuiAuxiliaryGuide, GuiAuxiliaryViewRequest, GuiBaseViewRequest,
+    GuiBrowserChoice, GuiCommandState, GuiDocumentStorage, GuiDrawingLayoutAction, GuiDrawingLine,
+    GuiDrawingProjection, GuiDrawingShadedTriangle, GuiExtrudeDistanceValidation,
+    GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover,
+    GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest,
+    GuiLayoutComponent, GuiMoveBodyRequest, GuiOffsetPlaneBase, GuiOffsetPlaneValidation,
+    GuiParameterMutation, GuiPartAssetKind, GuiPreviewImage, GuiProject, GuiProjectAction,
+    GuiProjectGroup, GuiProjectSettings, GuiProjectedViewRequest, GuiSelectionMode, GuiShellAction,
+    GuiShellFeatureRequest, GuiSketchLineStyle,
 };
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,

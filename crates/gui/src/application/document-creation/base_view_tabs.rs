@@ -13,6 +13,49 @@ const REPRESENTATIONS: [&str; 1] = ["Primary"];
 const JUSTIFICATIONS: [&str; 2] = ["Centered", "Fixed"];
 
 impl BaseViewDialog {
+    pub(super) fn open_edit(&mut self, state: &GuiCommandState, view_name: &str) {
+        let Some(drawing_id) = state.document else {
+            return;
+        };
+        let Some(drawing) = state.drawing_documents.get(&drawing_id) else {
+            return;
+        };
+        let sheet = &drawing.sheets()[drawing.active_sheet()];
+        let Some(view) = sheet.views.iter().find(|v| v.name == view_name) else {
+            return;
+        };
+        self.reset_defaults(state);
+        self.set_document(Some(drawing_id));
+        self.editing_view = Some(view.name.clone());
+        self.editing_parent = view.parent_view.clone();
+        self.source = preferred_source(state);
+        let model_ref = view.resolved_model_reference(&sheet.views, drawing.model_reference());
+        self.source_path = (!model_ref.is_empty()).then(|| model_ref.to_owned());
+        self.view_name = view.name.clone();
+        self.orientation = orientation_index(view.orientation);
+        self.original_orientation = self.orientation;
+        self.style_from_base =
+            view.parent_view.is_some() && view.style == oblikovati_api::types::FROM_BASE_VIEW_STYLE;
+        self.style = style_index(view.resolved_style(&sheet.views));
+        self.parent_scale = view
+            .parent_view
+            .as_deref()
+            .and_then(|p| sheet.views.iter().find(|v| v.name == p))
+            .map_or(view.scale, |p| p.scale);
+        self.scale_from_base = view.scale_from_base();
+        self.scale = if self.scale_from_base {
+            self.parent_scale
+        } else {
+            view.scale
+        };
+        self.scale_text = oblikovati_model::drawing::format_scale(self.scale);
+        self.center = [view.center_x_mm, view.center_y_mm];
+        self.show_label = view.show_label();
+        self.label_format = None;
+        self.projected.clear();
+        self.preview_dirty = true;
+    }
+
     pub(super) fn component_tab(&mut self, ui: &Ui, state: &GuiCommandState) -> bool {
         let mut edited = false;
         let locked = self.editing_view.is_some();
@@ -39,8 +82,22 @@ impl BaseViewDialog {
             self.modals
                 .request_format_text(self.label_format.as_deref());
         }
+        let has_parent = self.editing_parent.is_some();
+        if has_parent && ui.checkbox("Scale from Base", &mut self.scale_from_base) {
+            if self.scale_from_base {
+                self.scale = self.parent_scale;
+                self.scale_text = oblikovati_model::drawing::format_scale(self.parent_scale);
+            }
+            edited = true;
+        }
+        let scale_disabled = ui.begin_disabled(has_parent && self.scale_from_base);
         edited |= self.scale_control(ui);
+        drop(scale_disabled);
+        if has_parent && ui.checkbox("Style from Base", &mut self.style_from_base) {
+            edited = true;
+        }
         ui.text("Style");
+        let style_disabled = ui.begin_disabled(has_parent && self.style_from_base);
         for (idx, (label, _)) in STYLES.iter().enumerate() {
             if idx > 0 {
                 ui.same_line();
@@ -49,6 +106,7 @@ impl BaseViewDialog {
                 edited = true;
             }
         }
+        drop(style_disabled);
         edited
     }
 

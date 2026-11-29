@@ -8,7 +8,7 @@ use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers, Viewp
 use std::{fs, path::PathBuf};
 
 /// Pump a 1-frame pointer motion before clicking so concurrent Wayland windows cannot steal focus.
-pub(super) fn click_wayland(world: &mut ApplicationWorld, position: [i32; 2]) {
+pub(in super::super) fn click_wayland(world: &mut ApplicationWorld, position: [i32; 2]) {
     world.pump(vec![ViewportEvent::Input(ViewportInput::Motion {
         position,
         modifiers: ViewportModifiers::default(),
@@ -16,12 +16,16 @@ pub(super) fn click_wayland(world: &mut ApplicationWorld, position: [i32; 2]) {
     world.click(position);
 }
 
-pub(super) fn click_text_wayland(world: &mut ApplicationWorld, label: &str) {
+pub(in super::super) fn click_text_wayland(world: &mut ApplicationWorld, label: &str) {
     let pos = pointer_pixels(world.run(label).center());
     click_wayland(world, pos);
 }
 
-pub(super) fn click_label_in_window(world: &mut ApplicationWorld, window: &str, label: &str) {
+pub(in super::super) fn click_label_in_window(
+    world: &mut ApplicationWorld,
+    window: &str,
+    label: &str,
+) {
     let (pos, size) =
         window_geometry(window).unwrap_or_else(|| panic!("window {window:?}: expected open"));
     let max = [pos[0] + size[0], pos[1] + size[1]];
@@ -47,7 +51,7 @@ pub(super) fn click_label_in_window(world: &mut ApplicationWorld, window: &str, 
     click_wayland(world, point);
 }
 
-pub(super) fn double_click_wayland(world: &mut ApplicationWorld, position: [i32; 2]) {
+pub(in super::super) fn double_click_wayland(world: &mut ApplicationWorld, position: [i32; 2]) {
     world.pump(vec![ViewportEvent::Input(ViewportInput::Motion {
         position,
         modifiers: ViewportModifiers::default(),
@@ -55,7 +59,7 @@ pub(super) fn double_click_wayland(world: &mut ApplicationWorld, position: [i32;
     world.double_click(position);
 }
 
-pub(super) fn right_click_wayland(world: &mut ApplicationWorld, position: [i32; 2]) {
+pub(in super::super) fn right_click_wayland(world: &mut ApplicationWorld, position: [i32; 2]) {
     world.pump(vec![ViewportEvent::Input(ViewportInput::Motion {
         position,
         modifiers: ViewportModifiers::default(),
@@ -63,7 +67,7 @@ pub(super) fn right_click_wayland(world: &mut ApplicationWorld, position: [i32; 
     world.right_click(position);
 }
 
-pub(super) fn type_text(world: &mut ApplicationWorld, text: &str) {
+pub(in super::super) fn type_text(world: &mut ApplicationWorld, text: &str) {
     let events: Vec<ViewportEvent> = text
         .chars()
         .map(|ch| ViewportEvent::Input(ViewportInput::Text(ch)))
@@ -71,7 +75,7 @@ pub(super) fn type_text(world: &mut ApplicationWorld, text: &str) {
     world.pump(events);
 }
 
-pub(super) fn copy_fixture(world: &mut ApplicationWorld, relative: &str) -> PathBuf {
+pub(in super::super) fn copy_fixture(world: &mut ApplicationWorld, relative: &str) -> PathBuf {
     let scratch = world
         .scratch
         .get_or_insert_with(|| tempfile::tempdir().expect("base-view scratch dir"));
@@ -85,7 +89,7 @@ pub(super) fn copy_fixture(world: &mut ApplicationWorld, relative: &str) -> Path
     destination
 }
 
-pub(super) fn active_drawing(world: &mut ApplicationWorld) -> (u64, DrawingDocument) {
+pub(in super::super) fn active_drawing(world: &mut ApplicationWorld) -> (u64, DrawingDocument) {
     let state = world.app().owner.gui_command_state().expect("gui state");
     let id = state.document.expect("active drawing document");
     let drawing = state
@@ -96,7 +100,7 @@ pub(super) fn active_drawing(world: &mut ApplicationWorld) -> (u64, DrawingDocum
     (id, drawing)
 }
 
-pub(super) fn active_projection(world: &mut ApplicationWorld) -> GuiDrawingProjection {
+pub(in super::super) fn active_projection(world: &mut ApplicationWorld) -> GuiDrawingProjection {
     let state = world.app().owner.gui_command_state().expect("gui state");
     let id = state.document.expect("active drawing document");
     state
@@ -106,7 +110,10 @@ pub(super) fn active_projection(world: &mut ApplicationWorld) -> GuiDrawingProje
         .unwrap_or_default()
 }
 
-pub(super) fn sheet_mm_to_pixels(world: &mut ApplicationWorld, sheet_mm: [f64; 2]) -> [i32; 2] {
+pub(in super::super) fn sheet_mm_to_pixels(
+    world: &mut ApplicationWorld,
+    sheet_mm: [f64; 2],
+) -> [i32; 2] {
     let (_, drawing) = active_drawing(world);
     let dims = drawing.sheets()[drawing.active_sheet()]
         .dimensions_mm()
@@ -129,7 +136,7 @@ pub(super) fn sheet_mm_to_pixels(world: &mut ApplicationWorld, sheet_mm: [f64; 2
     ]
 }
 
-pub(super) fn base_view_center_pixels(world: &mut ApplicationWorld) -> [i32; 2] {
+pub(in super::super) fn base_view_center_pixels(world: &mut ApplicationWorld) -> [i32; 2] {
     let (_, drawing) = active_drawing(world);
     let sheet = &drawing.sheets()[drawing.active_sheet()];
     let base = sheet
@@ -146,7 +153,7 @@ pub(super) fn base_view_center_pixels(world: &mut ApplicationWorld) -> [i32; 2] 
     sheet_mm_to_pixels(world, center_mm)
 }
 
-pub(super) fn start_base_view_and_browse(world: &mut ApplicationWorld) {
+pub(in super::super) fn start_base_view_and_browse(world: &mut ApplicationWorld) {
     click_text_wayland(world, "Base View");
     let path = world
         .saved_path
@@ -165,7 +172,7 @@ pub(super) fn start_base_view_and_browse(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-pub(super) fn select_combo_item(
+pub(in super::super) fn select_combo_item(
     world: &mut ApplicationWorld,
     window: &str,
     current_label: &str,
@@ -176,7 +183,7 @@ pub(super) fn select_combo_item(
     world.pump(Vec::new());
 }
 
-pub(super) fn place_projected_below(world: &mut ApplicationWorld) {
+pub(in super::super) fn place_projected_below(world: &mut ApplicationWorld) {
     let proj = active_projection(world);
     let [bmin, bmax] = proj.preview_bounds_mm.expect("base view preview bounds");
     let target_mm = [(bmin[0] + bmax[0]) * 0.5, (bmin[1] - 45.).max(25.)];
@@ -185,11 +192,11 @@ pub(super) fn place_projected_below(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-pub(super) fn bounds_span_mm(bounds: [[f64; 2]; 2]) -> f64 {
+pub(in super::super) fn bounds_span_mm(bounds: [[f64; 2]; 2]) -> f64 {
     (bounds[1][0] - bounds[0][0]).hypot(bounds[1][1] - bounds[0][1])
 }
 
-pub(super) fn count_views(world: &mut ApplicationWorld) -> (usize, usize) {
+pub(in super::super) fn count_views(world: &mut ApplicationWorld) -> (usize, usize) {
     let (_, drawing) = active_drawing(world);
     let sheet = &drawing.sheets()[drawing.active_sheet()];
     let base = sheet

@@ -199,6 +199,8 @@ mod document_opening;
 mod document_saving;
 #[path = "document-tabs/steps.rs"]
 mod document_tabs;
+#[path = "../drawing/auxiliary-view/steps.rs"]
+mod drawing_auxiliary_view;
 #[path = "../drawing/base-view/steps.rs"]
 mod drawing_base_view;
 mod extrude_resume_native;

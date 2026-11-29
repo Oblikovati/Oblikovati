@@ -102,7 +102,8 @@ impl GuiFrameEngine {
                     .or_else(|| self.create_dialogs.status_prompt(&request.commands))
                     .or_else(|| self.offset_plane.status_prompt())
                     .or_else(|| self.direct_edit_dialog.status_prompt())
-                    .or_else(|| self.blend_dialog.status_prompt()),
+                    .or_else(|| self.blend_dialog.status_prompt())
+                    .or_else(|| self.workspaces.status_prompt()),
             ),
         );
         self.workspace

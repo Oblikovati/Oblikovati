@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Draft base-view settings in the dockable Drawing View form until confirmed or cancelled.
 use super::base_view_modals::{BaseViewModals, DependentWarningDecision, UnsavedWarningDecision};
-use super::base_view_tabs::{next_view_name, orientation_index, preferred_source, style_index};
+use super::base_view_tabs::{next_view_name, preferred_source};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiBaseViewRequest, GuiCommandState, GuiProjectedViewRequest, GuiShellAction};
 use imgui::{Key, Ui};
 use oblikovati_api::types::DRAWING_VIEW_PROJECTED;
-use oblikovati_model::drawing::format_scale;
 
 pub(super) const ORIENTATIONS: [(&str, &str); 7] = [
     ("Front", "front"),
@@ -17,13 +16,14 @@ pub(super) const ORIENTATIONS: [(&str, &str); 7] = [
     ("Back", "back"),
     ("Isometric", "iso"),
 ];
-pub(super) const SCALE_PRESETS: [(&str, f64); 7] = [
+pub(super) const SCALE_PRESETS: [(&str, f64); 8] = [
     ("1:1", 1.0),
     ("1:2", 0.5),
     ("1:4", 0.25),
     ("1:10", 0.1),
     ("1:50", 0.02),
     ("1:100", 0.01),
+    ("1:200", 0.005),
     ("2:1", 2.0),
 ];
 pub(super) const STYLES: [(&str, &str); 3] = [
@@ -38,7 +38,11 @@ pub(super) struct BaseViewDialog {
     drawing: Option<u64>,
     dock_state: crate::dockable_lifecycle::DockableState,
     pub(super) editing_view: Option<String>,
-    original_orientation: usize,
+    pub(super) editing_parent: Option<String>,
+    pub(super) parent_scale: f64,
+    pub(super) scale_from_base: bool,
+    pub(super) style_from_base: bool,
+    pub(super) original_orientation: usize,
     pub(super) source: Option<u64>,
     pub(super) source_path: Option<String>,
     pub(super) unsaved_source_id: Option<u64>,
@@ -47,10 +51,10 @@ pub(super) struct BaseViewDialog {
     pub(super) style: usize,
     pub(super) scale_text: String,
     pub(super) scale: f64,
-    center: [f64; 2],
+    pub(super) center: [f64; 2],
     pub(super) show_label: bool,
     pub(super) label_format: Option<String>,
-    projected: Vec<GuiProjectedViewRequest>,
+    pub(super) projected: Vec<GuiProjectedViewRequest>,
     pub(super) model_state: usize,
     pub(super) design_view: usize,
     pub(super) thread_feature: bool,
@@ -62,7 +66,7 @@ pub(super) struct BaseViewDialog {
     pub(super) work_features: bool,
     pub(super) model_dimensions: bool,
     previewed: bool,
-    preview_dirty: bool,
+    pub(super) preview_dirty: bool,
     pub(super) modals: BaseViewModals,
 }
 impl DockableWindow for BaseViewDialog {}
@@ -73,7 +77,7 @@ impl BaseViewDialog {
     ) -> Result<(), String> {
         registry.register::<Self>("Drawing View", &self.dock_state)
     }
-    fn set_document(&mut self, document: Option<u64>) {
+    pub(super) fn set_document(&mut self, document: Option<u64>) {
         self.drawing = document;
         self.dock_state.set_open(document.is_some());
     }
@@ -107,35 +111,6 @@ impl BaseViewDialog {
                 center,
             });
         }
-        self.preview_dirty = true;
-    }
-    pub(super) fn open_edit(&mut self, state: &GuiCommandState, view_name: &str) {
-        let Some(drawing_id) = state.document else {
-            return;
-        };
-        let Some(drawing) = state.drawing_documents.get(&drawing_id) else {
-            return;
-        };
-        let sheet = &drawing.sheets()[drawing.active_sheet()];
-        let Some(view) = sheet.views.iter().find(|v| v.name == view_name) else {
-            return;
-        };
-        self.reset_defaults(state);
-        self.set_document(Some(drawing_id));
-        self.editing_view = Some(view.name.clone());
-        self.source = preferred_source(state);
-        self.source_path =
-            (!drawing.model_reference().is_empty()).then(|| drawing.model_reference().to_owned());
-        self.view_name = view.name.clone();
-        self.orientation = orientation_index(view.orientation);
-        self.original_orientation = self.orientation;
-        self.style = style_index(view.style);
-        self.scale = view.scale;
-        self.scale_text = format_scale(view.scale);
-        self.center = [view.center_x_mm, view.center_y_mm];
-        self.show_label = view.show_label();
-        self.label_format = None;
-        self.projected.clear();
         self.preview_dirty = true;
     }
     pub(super) fn sync_before_docking(
@@ -172,7 +147,7 @@ impl BaseViewDialog {
         self.sync_before_docking(state, actions);
         self.handle_unsaved_modal(ui, actions);
         let Some(drawing) = self.drawing else { return };
-        crate::widget_abi::fit_dialog(ui, "Drawing View", [20., 180.], [400., 360.]);
+        crate::widget_abi::fit_dialog(ui, "Drawing View", [20., 180.], [400., 430.]);
         let mut open = true;
         let mut edited = false;
         Self::dockable_window(ui, "Drawing View", &mut open).build(|| {
@@ -271,8 +246,12 @@ impl BaseViewDialog {
         }
         self.set_document(state.document);
     }
-    fn reset_defaults(&mut self, state: &GuiCommandState) {
+    pub(super) fn reset_defaults(&mut self, state: &GuiCommandState) {
         self.editing_view = None;
+        self.editing_parent = None;
+        self.parent_scale = 1.0;
+        self.scale_from_base = false;
+        self.style_from_base = false;
         self.source = None;
         self.source_path = None;
         self.unsaved_source_id = None;
@@ -298,11 +277,17 @@ impl BaseViewDialog {
             .document
             .and_then(|id| state.drawing_documents.get(&id))
             .and_then(|drawing| {
-                drawing.sheets()[drawing.active_sheet()]
-                    .dimensions_mm()
-                    .ok()
+                let sheet = &drawing.sheets()[drawing.active_sheet()];
+                let size = sheet.dimensions_mm().ok()?;
+                let base_count = sheet
+                    .views
+                    .iter()
+                    .filter(|v| v.kind == oblikovati_api::types::DRAWING_VIEW_BASE)
+                    .count();
+                let y = (size[1] * 0.62 - (base_count as f64) * 85.).clamp(55., size[1] - 55.);
+                Some([size[0] * 0.5, y])
             })
-            .map_or([210., 160.], |size| [size[0] * 0.5, size[1] * 0.62]);
+            .unwrap_or([210., 160.]);
     }
     fn controls(
         &mut self,
@@ -395,8 +380,13 @@ impl BaseViewDialog {
             editing_view: self.editing_view.clone(),
             name: self.view_name.clone(),
             orientation: ORIENTATIONS[self.orientation].1.into(),
-            style: STYLES[self.style].1.into(),
+            style: if self.editing_parent.is_some() && self.style_from_base {
+                "fromBase".into()
+            } else {
+                STYLES[self.style].1.into()
+            },
             scale: self.scale,
+            scale_from_base: self.editing_parent.as_ref().map(|_| self.scale_from_base),
             center: self.center,
             show_label: self.show_label,
             label_text: self.label_format.clone(),

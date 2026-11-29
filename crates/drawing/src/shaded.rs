@@ -39,7 +39,15 @@ pub fn sample_shaded_triangles(
         return Ok(Vec::new());
     }
     let origin = std::array::from_fn(|axis| 0.5 * (min[axis] + max[axis]));
-    let [x_axis, y_axis, z_axis] = orientation_basis(view.orientation)?;
+    let [x_axis, y_axis, z_axis] = match view.auxiliary_frame {
+        Some(aux) => {
+            let z = normalize(aux.normal);
+            let x = normalize(aux.x_direction);
+            let y = normalize(cross(z, x));
+            [x, y, z]
+        }
+        None => orientation_basis(view.orientation)?,
+    };
     let (sin, cos) = view.rotation_deg.to_radians().sin_cos();
     let mut depth_sorted = Vec::with_capacity(raw_triangles.len());
     for tri in raw_triangles {
