@@ -347,6 +347,15 @@ pub trait HeadSketchWork {
             "sketch move {action:?}: expected an active sketch owner"
         ))
     }
+    /// Start or cancel the sketch Trim tool; example: `work.sketch_trim_from_gui(action)?`.
+    fn sketch_trim_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchTrimAction,
+    ) -> Result<bool, String> {
+        Err(format!(
+            "sketch trim {action:?}: expected an active sketch owner"
+        ))
+    }
     /// Apply a curve display intent. Example: `work.sketch_curvature_from_gui(action)?`.
     fn sketch_curvature_from_gui(
         &mut self,

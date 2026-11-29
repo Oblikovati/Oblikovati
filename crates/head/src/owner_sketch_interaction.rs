@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+#[path = "owner_sketch_trim.rs"]
+pub(crate) mod sketch_trim;
 use crate::{HeadWindow, placement_input::SketchPlacementState, sketch_tool::SketchToolState};
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_viewport::ViewportEvent;
@@ -12,6 +14,26 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
+    pub(super) fn set_sketch_isolation(&mut self, isolated: bool) -> Result<bool, String> {
+        let edit = self
+            .active_sketch_edit()
+            .ok_or("sketch isolation: expected an active sketch")?;
+        if self
+            .files
+            .document_type(edit.document)
+            .map_err(|error| error.to_string())?
+            != oblikovati_api::types::DOCUMENT_PART
+        {
+            return Err(format!(
+                "sketch isolation document {}: expected a part",
+                edit.document
+            ));
+        }
+        self.files
+            .commands(edit.document)
+            .map_err(|error| error.to_string())?
+            .set_sketch_isolated(isolated)
+    }
     pub(super) fn capture_sketch_tool_context(
         &self,
     ) -> Result<(crate::HeadSketchEdit, u64), String> {
@@ -33,6 +55,7 @@ impl<
             Some(SketchToolState::Geometric(tool)) => tool.edit,
             Some(SketchToolState::Dimension(tool)) => tool.edit,
             Some(SketchToolState::Move(tool)) => tool.edit,
+            Some(SketchToolState::Trim(tool)) => tool.edit,
             _ => return Ok(()),
         };
         if !self.files.workspace().documents().contains(&edit.document) {
@@ -92,6 +115,7 @@ impl<
             Some(SketchToolState::Text(tool)) => self.process_sketch_text(tool, event, window),
             Some(SketchToolState::Block(tool)) => self.process_block_placement(tool, event, window),
             Some(SketchToolState::Move(tool)) => self.process_sketch_move(tool, event, window),
+            Some(SketchToolState::Trim(tool)) => self.process_sketch_trim(tool, event, window),
             Some(SketchToolState::Placement(tool)) => {
                 self.process_placement_event(tool, event, window)
             }

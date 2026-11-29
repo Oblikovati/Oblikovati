@@ -128,7 +128,7 @@ impl Sketch2D {
             }
         }
     }
-    fn remove_owned_relations(
+    pub(super) fn remove_owned_relations(
         &mut self,
         retired: &BTreeSet<SketchEntityId>,
     ) -> Result<Vec<SketchConstraint>, SketchError> {
@@ -156,7 +156,9 @@ impl Sketch2D {
         }
         Ok(removed)
     }
-    fn remove_dangling_relations(&mut self) -> Result<Vec<SketchConstraint>, SketchError> {
+    pub(super) fn remove_dangling_relations(
+        &mut self,
+    ) -> Result<Vec<SketchConstraint>, SketchError> {
         // The seed was validated and geometry values did not change. Only missing ownership can invalidate a relation here.
         let ids: Vec<_> = self
             .constraints

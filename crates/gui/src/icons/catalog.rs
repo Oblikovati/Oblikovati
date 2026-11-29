@@ -67,6 +67,7 @@ glyph_catalog! {
     Mark => "mark",
     Shell => "shell",
     Split => "split",
+    Trim => "trim",
     Fillet => "fillet",
     Chamfer => "chamfer",
     Move => "move",

@@ -265,3 +265,5 @@ mod parameter_stamp;
 pub use parameter_bound::{ConditionalParameterBound, conditional_parameter_bound};
 
 mod projected_center;
+mod trim;
+pub use trim::{SketchTrimEdit, SketchTrimReport};

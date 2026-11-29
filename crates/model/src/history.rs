@@ -474,6 +474,7 @@ mod sketch_endpoint;
 mod sketch_polyline;
 mod sketch_split;
 mod sketch_text;
+mod sketch_trim;
 #[cfg(test)]
 mod tests;
 pub use sketch_polyline::{SketchPolylineCreation, SketchPolylineCreationReport};
