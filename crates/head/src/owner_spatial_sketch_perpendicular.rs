@@ -82,6 +82,7 @@ impl<
             GuiSpatialSketchAction::StartPerpendicularFromSearch => {
                 self.start_spatial_perpendicular(false)
             }
+            GuiSpatialSketchAction::StartTangent => self.start_spatial_tangent(),
             GuiSpatialSketchAction::StartShowConstraints => self.start_spatial_show_constraints(),
             _ => return None,
         };

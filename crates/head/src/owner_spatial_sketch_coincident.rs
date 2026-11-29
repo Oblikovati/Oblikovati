@@ -79,6 +79,7 @@ impl<
         st.equal.reset_for_sketch();
         st.parallel.reset_for_sketch();
         st.perpendicular.reset_for_sketch();
+        st.tangent.reset_for_sketch();
         st.fix.reset_tool();
         true
     }

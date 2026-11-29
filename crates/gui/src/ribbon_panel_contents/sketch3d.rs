@@ -201,14 +201,31 @@ pub(super) fn constrain_controls(
     icons.cursor(ui, origin, pos6);
     icons.command_button(
         ui,
-        "Show Constraints",
-        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartShowConstraints),
+        "Tangent",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartTangent),
         state,
         size6,
         actions,
     );
-    let (pos7, _) = icons.appearance.cell(7);
-    let col_x = pos7[0];
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Tangent");
+            ui.separator();
+            ui.text("Constrains a 3D spline tangent to a connected curve.");
+        });
+    }
+    let (pos7, size7) = icons.appearance.cell(7);
+    icons.cursor(ui, origin, pos7);
+    icons.command_button(
+        ui,
+        "Show Constraints",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartShowConstraints),
+        state,
+        size7,
+        actions,
+    );
+    let (pos8, _) = icons.appearance.cell(8);
+    let col_x = pos8[0];
     let line = state.spatial_line.as_ref();
     let snap = line.is_none_or(|l| l.snap_object);
     let infer = line.is_none_or(|l| l.infer_constraints);

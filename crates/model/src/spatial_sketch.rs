@@ -25,6 +25,12 @@ mod perpendicular;
 pub use perpendicular::{
     SpatialSketchPerpendicularConstraint, align_segment_perpendicular_to_line,
 };
+#[path = "spatial_sketch_tangent.rs"]
+mod tangent;
+pub use tangent::{
+    SpatialSketchTangentConstraint, align_line_tangent_to_spline_endpoint,
+    align_spline_cv_tangent_to_line, spline_endpoint_tangent,
+};
 #[path = "spatial_sketch_helix.rs"]
 mod helix;
 pub use helix::{HelixFrame, SpatialSketchHelix};
@@ -84,6 +90,7 @@ pub struct SpatialSketch {
     equal_constraints: Vec<SpatialSketchEqualConstraint>,
     parallel_constraints: Vec<SpatialSketchParallelConstraint>,
     perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
+    tangent_constraints: Vec<SpatialSketchTangentConstraint>,
     length_annotations: Vec<SpatialSketchLengthAnnotation>,
     radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
     visible: bool,
@@ -119,6 +126,8 @@ pub struct SpatialSketchRecipe {
     pub parallel_constraints: Vec<SpatialSketchParallelConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tangent_constraints: Vec<SpatialSketchTangentConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub length_annotations: Vec<SpatialSketchLengthAnnotation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -283,6 +292,7 @@ impl SpatialSketch {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
             length_annotations,
             radius_annotations,
             visible,
@@ -306,6 +316,7 @@ impl SpatialSketch {
         equal_constraints: Vec<SpatialSketchEqualConstraint>,
         parallel_constraints: Vec<SpatialSketchParallelConstraint>,
         perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
+        tangent_constraints: Vec<SpatialSketchTangentConstraint>,
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
         radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
         visible: bool,
@@ -329,6 +340,7 @@ impl SpatialSketch {
             &equal_constraints,
             &parallel_constraints,
             &perpendicular_constraints,
+            &tangent_constraints,
             &length_annotations,
             &radius_annotations,
         )?;
@@ -348,6 +360,7 @@ impl SpatialSketch {
             equal_constraints,
             parallel_constraints,
             perpendicular_constraints,
+            tangent_constraints,
             length_annotations,
             radius_annotations,
             visible,
@@ -378,36 +391,8 @@ impl SpatialSketch {
             self.equal_constraints,
             self.parallel_constraints,
             self.perpendicular_constraints,
+            self.tangent_constraints,
             length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
-    }
-
-    /// Replace points, arcs, and center-point flags while preserving lines, splines, helices, and constraints.
-    pub fn with_arcs_and_points(
-        self,
-        points: Vec<SpatialSketchPoint>,
-        arcs: Vec<SpatialSketchArc>,
-        center_points: Vec<SketchEntityId>,
-    ) -> Result<Self, String> {
-        Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            arcs,
-            self.splines,
-            center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.length_annotations,
             self.radius_annotations,
             self.visible,
         )

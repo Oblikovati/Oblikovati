@@ -6,6 +6,8 @@ mod helpers;
 mod sketch3d_parallel;
 #[path = "../perpendicular/steps.rs"]
 mod sketch3d_perpendicular;
+#[path = "../tangent/steps.rs"]
+mod sketch3d_tangent;
 
 use super::*;
 use cucumber::{given, then, when};
@@ -305,6 +307,7 @@ fn no_command_active(world: &mut ApplicationWorld) {
     assert!(!st.colinear_active);
     assert!(!st.parallel_active);
     assert!(!st.perpendicular_active);
+    assert!(!st.tangent_active);
     assert!(!st.bend_active);
     assert!(st.arc_mode.is_none());
 }
