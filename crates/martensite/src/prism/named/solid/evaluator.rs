@@ -193,7 +193,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
                 "sweep: expected an explicit model resolution policy".into(),
             ));
         };
-        let sources = [input.profile.sketch.id().0, input.path.sketch.id().0];
+        let sources = [input.profile.sketch.id().0, input.path.sketch_id().0];
         let policy = prism.resolution_policy();
         let failure =
             |error: EvaluationFailure| PartFeatureFailure::Kernel(error.for_feature(feature));

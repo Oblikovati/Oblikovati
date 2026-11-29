@@ -491,6 +491,7 @@ mod freeform_merge_edges_dialog;
 mod freeform_subdivide_dialog;
 pub use freeform_crease_dialog::{GuiFreeformCreaseMode, GuiFreeformCreaseState};
 mod freeform_weld_vertices_dialog;
+mod helical_curve_dialog;
 mod model_state_table;
 mod model_state_table_acceptance;
 mod model_state_table_cells;

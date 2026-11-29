@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Public re-exports for Freeform dialog types and actions (#3918).
+//! Public re-exports for Freeform and Spatial Sketch dialog types and actions (#3918).
 pub use crate::freeform_add_distance_dialog::{
     GuiFreeformAddDistanceAction, GuiFreeformAddDistancePick, GuiFreeformAddDistancePickTarget,
     GuiFreeformAddDistancePreview, GuiFreeformAddDistancePreviewState,
@@ -81,3 +81,8 @@ pub use crate::freeform_torus_dialog::{
     GuiFreeformTorusPreviewState, GuiFreeformTorusRequest,
 };
 pub use crate::freeform_weld_vertices_dialog::{GuiFreeformWeldMode, GuiFreeformWeldState};
+pub use crate::helical_curve_dialog::types::{
+    GuiHelicalCurveDefinition, GuiHelicalCurveEditSeed, GuiHelicalCurvePreview,
+    GuiHelicalCurvePreviewState, GuiHelicalCurveRequest, GuiHelicalCurveViewportPick,
+    GuiSpatialSketchAction,
+};

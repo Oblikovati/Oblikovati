@@ -260,6 +260,9 @@ pub(super) fn nearest_face_distance(
     face: &Shape,
     line: &Line3,
 ) -> Result<Option<f64>, martensite_tkernel::standard::Failure> {
+    if !ray_intersects_face_bounds(face, line)? {
+        return Ok(None);
+    }
     let mut intersector = IntCurvesFaceShapeIntersector::new();
     intersector.load(face, PICK_TOLERANCE)?;
     intersector.perform_nearest(line, 0., f64::MAX / 2.)?;
@@ -267,6 +270,46 @@ pub(super) fn nearest_face_distance(
         return Ok(None);
     }
     intersector.w_parameter(1).map(Some)
+}
+
+fn ray_intersects_face_bounds(
+    face: &Shape,
+    line: &Line3,
+) -> Result<bool, martensite_tkernel::standard::Failure> {
+    use martensite_tkmath::bnd::BoundingBox3;
+    use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
+    let mut bounds = BoundingBox3::default();
+    BRepBndLib::add_close(face, &mut bounds)?;
+    if bounds.is_void() {
+        return Ok(false);
+    }
+    let lim = bounds.limits();
+    let pad = (PICK_TOLERANCE * 100.0).max(1e-4);
+    let min = [lim.x_min - pad, lim.y_min - pad, lim.z_min - pad];
+    let max = [lim.x_max + pad, lim.y_max + pad, lim.z_max + pad];
+    let loc = line.location();
+    let dir = line.direction();
+    let origin = [loc.x(), loc.y(), loc.z()];
+    let d = [dir.x(), dir.y(), dir.z()];
+    let mut enter = 0.0_f64;
+    let mut exit = f64::MAX / 2.0;
+    for axis in 0..3 {
+        if d[axis].abs() <= 1e-15 {
+            if origin[axis] < min[axis] || origin[axis] > max[axis] {
+                return Ok(false);
+            }
+            continue;
+        }
+        let inv = 1.0 / d[axis];
+        let t0 = (min[axis] - origin[axis]) * inv;
+        let t1 = (max[axis] - origin[axis]) * inv;
+        enter = enter.max(t0.min(t1));
+        exit = exit.min(t0.max(t1));
+        if enter > exit {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 impl PrismProbeSnapshot {
     /// Integrate this retained diagnostic solid; example: `snapshot.physical_properties()?` uses no display mesh.

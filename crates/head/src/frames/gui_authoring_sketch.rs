@@ -138,6 +138,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::Ucs(action) => owner.ucs_from_gui(action.clone()),
         GuiShellAction::WorkPoint(action) => owner.work_point_from_gui(action.clone()),
         GuiShellAction::WorkPlane(action) => owner.work_plane_from_gui(action.clone()),
+        GuiShellAction::SpatialSketch(action) => owner.spatial_sketch_from_gui(action.clone()),
         GuiShellAction::ExtendSurface(action) => owner.extend_surface_from_gui(action.clone()),
         GuiShellAction::BoundaryPatch(action) => owner.boundary_patch_from_gui(action.clone()),
         GuiShellAction::Mirror(action) => owner.mirror_from_gui(action.clone()),

@@ -8,6 +8,29 @@ use oblikovati_model::feature::work_plane::{
 };
 use std::boxed::Box as StdBox;
 
+fn parse_spatial_curve_ref(
+    raw: &str,
+) -> Option<(
+    oblikovati_model::document_sketch::DocumentSketchId,
+    oblikovati_model::sketch::SketchEntityId,
+    bool,
+)> {
+    let rest = raw.strip_prefix("spatial-curve/v1/")?;
+    let mut parts = rest.split('/');
+    let sketch = parts.next()?.parse::<u64>().ok()?;
+    let curve = parts.next()?.parse::<u64>().ok()?;
+    let at_end = match parts.next()? {
+        "start" => false,
+        "end" => true,
+        _ => return None,
+    };
+    parts.next().is_none().then_some((
+        oblikovati_model::document_sketch::DocumentSketchId(sketch),
+        oblikovati_model::sketch::SketchEntityId(curve),
+        at_end,
+    ))
+}
+
 /// Normalize user-facing angular expressions such as `"45 degrees"` to `"45 deg"`.
 pub fn normalize_angle_expression(raw: &str) -> String {
     let trimmed = raw.trim();
@@ -36,6 +59,7 @@ pub(in crate::datums) fn constructor_kind(definition: &WorkPlaneExtendedDefiniti
         TangentThroughEdge { .. } => WORK_PLANE_LINE_AND_TANGENT.0.into_owned(),
         TangentThroughPoint { .. } => WORK_PLANE_POINT_AND_TANGENT.0.into_owned(),
         TangentParallelToPlane { .. } => WORK_PLANE_PLANE_AND_TANGENT.0.into_owned(),
+        NormalToCurveAtPoint { .. } => WORK_PLANE_NORMAL_TO_CURVE.0.into_owned(),
     }
 }
 
@@ -61,6 +85,9 @@ pub(in crate::datums) fn slots(definition: &WorkPlaneExtendedDefinition) -> Vec<
         }
         TangentParallelToPlane { .. } => {
             reference_only::slots(&[("Surface", "face"), ("Plane", "plane")])
+        }
+        NormalToCurveAtPoint { .. } => {
+            reference_only::slots(&[("Curve", "curve"), ("Point", "point")])
         }
     }
 }
@@ -147,16 +174,41 @@ pub(in crate::datums) fn prepare_topology_plane(
             )))
         }
         k if k == WORK_PLANE_NORMAL_TO_CURVE.0 => {
-            let [axis, point] = refs else {
-                return Err(Error(format!(
-                    "normal-to-axis references {refs:?}: expected axis/edge and point"
-                )));
-            };
-            let axis = edge_reference(snapshot, axis)?;
-            let point = vertex_reference(snapshot, point)?;
-            PreparedGeometry::Definition(WorkGeometryDefinition::WorkPlaneExtended(StdBox::new(
-                WorkPlaneExtendedDefinition::NormalToAxisThroughPoint { axis, point },
-            )))
+            if let [spatial_ref] = refs
+                && let Some((sketch, curve, at_end)) = parse_spatial_curve_ref(spatial_ref)
+            {
+                let Some(spatial) = snapshot.sketches.spatial(sketch) else {
+                    return Err(Error(format!(
+                        "normal-to-curve reference {spatial_ref:?}: expected an existing 3D sketch"
+                    )));
+                };
+                if spatial.helix(curve).is_none() {
+                    return Err(Error(format!(
+                        "normal-to-curve reference {spatial_ref:?}: expected an existing helical curve"
+                    )));
+                }
+                PreparedGeometry::Definition(WorkGeometryDefinition::WorkPlaneExtended(
+                    StdBox::new(WorkPlaneExtendedDefinition::NormalToCurveAtPoint {
+                        sketch,
+                        curve,
+                        at_end,
+                    }),
+                ))
+            } else {
+                let [axis, point] = refs else {
+                    return Err(Error(format!(
+                        "normal-to-axis references {refs:?}: expected axis/edge and point"
+                    )));
+                };
+                let axis = edge_reference(snapshot, axis)?;
+                let point = vertex_reference(snapshot, point)?;
+                PreparedGeometry::Definition(WorkGeometryDefinition::WorkPlaneExtended(
+                    StdBox::new(WorkPlaneExtendedDefinition::NormalToAxisThroughPoint {
+                        axis,
+                        point,
+                    }),
+                ))
+            }
         }
         k if k == WORK_PLANE_LINE_PLANE_ANGLE.0 => {
             let [line, plane] = refs else {

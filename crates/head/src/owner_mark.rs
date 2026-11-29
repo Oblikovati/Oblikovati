@@ -43,6 +43,7 @@ pub(in crate::owner) struct MarkOwnerState {
     pub(in crate::owner) face_pick: Option<GuiMarkFacePick>,
     pub(in crate::owner) sketch_pick: Option<GuiMarkSketchPick>,
     pub(in crate::owner) preview: Option<MarkPreview>,
+    pub(in crate::owner) eligibility_cache: Option<(u64, u64, GuiMarkEligibility)>,
 }
 
 pub(in crate::owner) fn edit_seeds(
@@ -60,18 +61,25 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
-    pub(in crate::owner) fn part_mark_eligibility(&self, document: u64) -> GuiMarkEligibility {
+    pub(in crate::owner) fn part_mark_eligibility(&mut self, document: u64) -> GuiMarkEligibility {
         let workspace = self.files.workspace();
         let Ok(session) = workspace.session(document) else {
             return GuiMarkEligibility::NoVolume;
         };
+        let generation = session.generation();
+        if let Some((cached_doc, cached_gen, cached)) = self.create_features.mark.eligibility_cache
+            && cached_doc == document
+            && cached_gen == generation
+        {
+            return cached;
+        }
         let Ok(identity) = workspace.identity(document) else {
             return GuiMarkEligibility::NoVolume;
         };
         let Ok(evaluation) = self.part_scenes.current(session) else {
             return GuiMarkEligibility::NoVolume;
         };
-        match check_mark_eligibility(
+        let result = match check_mark_eligibility(
             session.history(),
             identity.internal_name,
             evaluation.ordered_bodies(),
@@ -79,7 +87,9 @@ impl<
             MarkEligibility::Eligible => GuiMarkEligibility::Eligible,
             MarkEligibility::MultipleSolidBodies { .. } => GuiMarkEligibility::MultipleSolidBodies,
             MarkEligibility::NoVolume => GuiMarkEligibility::NoVolume,
-        }
+        };
+        self.create_features.mark.eligibility_cache = Some((document, generation, result));
+        result
     }
 
     pub(in crate::owner) fn gui_mark_preview(

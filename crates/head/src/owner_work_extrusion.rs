@@ -219,39 +219,35 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.imate_command(action)
         }
-        fn export_objects_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiExportObjectsAction,
-        ) -> Result<bool, String> {
-            self.export_objects_command(action)
-        }
-        fn extract_ifeature_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiExtractIFeatureAction,
-        ) -> Result<bool, String> {
-            self.extract_ifeature_command(action)
-        }
-        fn insert_ifeature_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiInsertIFeatureAction,
-        ) -> Result<bool, String> {
-            self.insert_ifeature_command(action)
-        }
-        fn ruled_surface_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiRuledSurfaceAction,
-        ) -> Result<bool, String> {
-            self.ruled_surface_command(action)
-        }
-        fn ucs_from_gui(&mut self, action: oblikovati_gui::GuiUcsAction) -> Result<bool, String> {
-            self.ucs_command(action)
-        }
-        fn work_plane_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiWorkPlaneAction,
-        ) -> Result<bool, String> {
-            self.work_plane_command(action)
-        }
+        delegate_gui_commands!(
+            (
+                export_objects_from_gui,
+                GuiExportObjectsAction,
+                export_objects_command
+            ),
+            (
+                extract_ifeature_from_gui,
+                GuiExtractIFeatureAction,
+                extract_ifeature_command
+            ),
+            (
+                insert_ifeature_from_gui,
+                GuiInsertIFeatureAction,
+                insert_ifeature_command
+            ),
+            (
+                ruled_surface_from_gui,
+                GuiRuledSurfaceAction,
+                ruled_surface_command
+            ),
+            (ucs_from_gui, GuiUcsAction, ucs_command),
+            (work_plane_from_gui, GuiWorkPlaneAction, work_plane_command),
+            (
+                spatial_sketch_from_gui,
+                GuiSpatialSketchAction,
+                spatial_sketch_command
+            ),
+        );
         fn extend_surface_from_gui(
             &mut self,
             action: oblikovati_gui::GuiExtendSurfaceAction,

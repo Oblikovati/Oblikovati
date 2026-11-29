@@ -72,6 +72,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_align: crate::freeform_align_dialog::FreeformAlignDialog,
     pub(super) freeform_mirror: crate::freeform_mirror_dialog::FreeformMirrorDialog,
     pub(super) shape_generator: crate::shape_generator::ShapeGeneratorDialogs,
+    pub(super) helical_curve: crate::helical_curve_dialog::HelicalCurveDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -138,6 +139,7 @@ impl CreateFeatureDialogs {
         self.freeform_align.register_dockable(registry)?;
         self.freeform_mirror.register_dockable(registry)?;
         self.shape_generator.register_dockables(registry)?;
+        self.helical_curve.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -186,6 +188,7 @@ impl CreateFeatureDialogs {
         self.shape_generator.synchronize(state, actions);
         self.grounded_point.synchronize(state);
         self.freeform_edit_form.synchronize(state);
+        self.helical_curve.synchronize(state, actions);
     }
 
     pub(super) fn status_prompt<'a>(&self, state: &'a GuiCommandState) -> Option<&'a str> {
@@ -287,6 +290,7 @@ impl CreateFeatureDialogs {
         self.freeform_align.close(actions);
         self.freeform_mirror.close(actions);
         self.shape_generator.close(actions);
+        self.helical_curve.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -368,5 +372,6 @@ impl CreateFeatureDialogs {
         self.freeform_align.panel(ui, commands, ctx, selected);
         self.freeform_mirror.panel(ui, commands, ctx, selected);
         self.shape_generator.panel(ui, commands, ctx.0, selected);
+        self.helical_curve.panel(ui, commands, ctx.0, selected);
     }
 }

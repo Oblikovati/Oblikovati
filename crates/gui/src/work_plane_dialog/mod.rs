@@ -109,6 +109,13 @@ impl WorkPlaneDialog {
             GuiWorkPlaneMode::TangentThroughEdge => "Select a surface or edge",
             GuiWorkPlaneMode::TangentThroughPoint => "Select a surface or point",
             GuiWorkPlaneMode::TangentParallelToPlane => "Select a surface or plane",
+            GuiWorkPlaneMode::NormalToCurveAtPoint => {
+                if !self.has_spatial_curve() {
+                    "Select a curve"
+                } else {
+                    "Select an endpoint on the curve"
+                }
+            }
         })
     }
 
@@ -227,6 +234,11 @@ impl WorkPlaneDialog {
                 (pick.is_surface() && !self.has_surface())
                     || (pick.is_plane() && !pick.is_surface() && self.picks.len() < 2)
             }
+            GuiWorkPlaneMode::NormalToCurveAtPoint => {
+                (matches!(pick, GuiWorkPlanePick::SpatialCurve(..)) && !self.has_spatial_curve())
+                    || (matches!(pick, GuiWorkPlanePick::SpatialCurveEndpoint(..))
+                        && !self.has_spatial_endpoint())
+            }
         };
         if accepted {
             self.picks.push(pick);
@@ -250,11 +262,21 @@ impl WorkPlaneDialog {
             GuiWorkPlaneMode::TangentThroughEdge => self.has_surface() && self.has_axis(),
             GuiWorkPlaneMode::TangentThroughPoint => self.has_surface() && self.has_point(),
             GuiWorkPlaneMode::TangentParallelToPlane => self.picks.len() == 2,
+            GuiWorkPlaneMode::NormalToCurveAtPoint => {
+                self.has_spatial_curve() && self.has_spatial_endpoint()
+            }
         }
     }
 
     fn ordered_picks(&self, mode: GuiWorkPlaneMode) -> Vec<GuiWorkPlanePick> {
         match mode {
+            GuiWorkPlaneMode::NormalToCurveAtPoint => self
+                .picks
+                .iter()
+                .find(|p| matches!(p, GuiWorkPlanePick::SpatialCurveEndpoint(..)))
+                .cloned()
+                .into_iter()
+                .collect(),
             GuiWorkPlaneMode::ParallelThroughPoint => ordered_pair(
                 &self.picks,
                 GuiWorkPlanePick::is_plane,
@@ -369,6 +391,16 @@ impl WorkPlaneDialog {
     }
     fn has_surface(&self) -> bool {
         self.picks.iter().any(GuiWorkPlanePick::is_surface)
+    }
+    fn has_spatial_curve(&self) -> bool {
+        self.picks
+            .iter()
+            .any(|p| matches!(p, GuiWorkPlanePick::SpatialCurve(..)))
+    }
+    fn has_spatial_endpoint(&self) -> bool {
+        self.picks
+            .iter()
+            .any(|p| matches!(p, GuiWorkPlanePick::SpatialCurveEndpoint(..)))
     }
 }
 

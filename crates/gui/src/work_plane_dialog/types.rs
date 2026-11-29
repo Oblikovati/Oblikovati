@@ -18,6 +18,7 @@ pub enum GuiWorkPlaneMode {
     TangentThroughEdge,
     TangentThroughPoint,
     TangentParallelToPlane,
+    NormalToCurveAtPoint,
 }
 
 impl GuiWorkPlaneMode {
@@ -36,6 +37,7 @@ impl GuiWorkPlaneMode {
             Self::TangentThroughEdge => "Tangent to Surface through Edge",
             Self::TangentThroughPoint => "Tangent to Surface through Point",
             Self::TangentParallelToPlane => "Tangent to Surface and Parallel to Plane",
+            Self::NormalToCurveAtPoint => "Normal to Curve at Point",
         }
     }
 }
@@ -52,6 +54,15 @@ pub enum GuiWorkPlanePick {
     TopologyFace(Vec<u8>),
     TopologyEdge(Vec<u8>),
     TopologyVertex(Vec<u8>),
+    SpatialCurve(
+        oblikovati_model::document_sketch::DocumentSketchId,
+        oblikovati_model::sketch::SketchEntityId,
+    ),
+    SpatialCurveEndpoint(
+        oblikovati_model::document_sketch::DocumentSketchId,
+        oblikovati_model::sketch::SketchEntityId,
+        bool,
+    ),
 }
 
 impl GuiWorkPlanePick {

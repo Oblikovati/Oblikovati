@@ -61,12 +61,45 @@ pub struct SketchSweepRecipe {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SketchSweepDefinition(SketchSweepRecipe, Option<FeatureId>);
 
+/// Resolved path source for a Sweep: either a placed 2D sketch or a 3D spatial sketch.
+#[derive(Debug)]
+pub enum ResolvedSweepPath<'a> {
+    Planar(ResolvedDocumentSketch<'a>),
+    Spatial(&'a crate::spatial_sketch::SpatialSketch),
+}
+
+impl<'a> ResolvedSweepPath<'a> {
+    /// Return the owning document sketch identity; example: `path.sketch_id()`.
+    pub fn sketch_id(&self) -> DocumentSketchId {
+        match self {
+            Self::Planar(resolved) => resolved.sketch.id(),
+            Self::Spatial(spatial) => spatial.id(),
+        }
+    }
+
+    /// Borrow the planar sketch when the path lives in a 2D sketch; example: `path.planar()`.
+    pub fn planar(&self) -> Option<&ResolvedDocumentSketch<'a>> {
+        match self {
+            Self::Planar(resolved) => Some(resolved),
+            Self::Spatial(_) => None,
+        }
+    }
+
+    /// Consume the path when it lives in a 2D sketch; example: `path.into_planar()`.
+    pub fn into_planar(self) -> Option<ResolvedDocumentSketch<'a>> {
+        match self {
+            Self::Planar(resolved) => Some(resolved),
+            Self::Spatial(_) => None,
+        }
+    }
+}
+
 /// The current, converged geometry of both source sketches.
 #[derive(Debug)]
 pub struct ResolvedSketchSweep<'a> {
     pub profile: ResolvedDocumentSketch<'a>,
     pub boundary: &'a SketchPrismSelection,
-    pub path: ResolvedDocumentSketch<'a>,
+    pub path: ResolvedSweepPath<'a>,
     pub traversal: &'a [SketchDirectedCurve],
     pub taper: f64,
     pub twist: f64,
@@ -245,13 +278,26 @@ impl SketchSweepDefinition {
     ) -> Result<FeatureReadFootprint, SketchSweepError> {
         let mut keys = self.source_reads().keys().clone();
         let mut unattributed = false;
-        for owner in [self.0.profile_sketch, self.0.path_sketch] {
-            let sketch = snapshot
-                .sketches
-                .get(owner)
-                .map_err(|cause| SketchSweepError::Sketch { owner, cause })?;
-            keys.extend(sketch.read_footprint().keys());
-            unattributed |= sketch.read_footprint().has_unattributed_reads();
+        let profile = snapshot
+            .sketches
+            .get(self.0.profile_sketch)
+            .map_err(|cause| SketchSweepError::Sketch {
+                owner: self.0.profile_sketch,
+                cause,
+            })?;
+        keys.extend(profile.read_footprint().keys());
+        unattributed |= profile.read_footprint().has_unattributed_reads();
+        if let Ok(path) = snapshot.sketches.get(self.0.path_sketch) {
+            keys.extend(path.read_footprint().keys());
+            unattributed |= path.read_footprint().has_unattributed_reads();
+        } else if snapshot.sketches.spatial(self.0.path_sketch).is_none() {
+            return Err(SketchSweepError::Sketch {
+                owner: self.0.path_sketch,
+                cause: SketchError::Definition(format!(
+                    "document sketch ID {:?}: expected an existing sketch",
+                    self.0.path_sketch
+                )),
+            });
         }
         Ok(FeatureReadFootprint::new(keys, unattributed))
     }
@@ -279,7 +325,7 @@ impl SketchSweepDefinition {
 
     fn resolve_sources<'a>(
         &'a self,
-        snapshot: &DocumentSnapshot,
+        snapshot: &'a DocumentSnapshot,
         resolve: impl Fn(
             DocumentSketchId,
         ) -> Result<ResolvedDocumentSketch<'a>, DocumentSketchPlacementError>,
@@ -291,9 +337,15 @@ impl SketchSweepDefinition {
             })
         };
         let profile = source(self.0.profile_sketch)?;
-        let path = source(self.0.path_sketch)?;
         validate_curves(&profile, profile_curves(&self.0.profile))?;
-        validate_curves(&path, self.0.path.iter())?;
+        let path = if let Some(spatial) = snapshot.sketches.spatial(self.0.path_sketch) {
+            validate_spatial_path(spatial, &self.0.path)?;
+            ResolvedSweepPath::Spatial(spatial)
+        } else {
+            let planar = source(self.0.path_sketch)?;
+            validate_curves(&planar, self.0.path.iter())?;
+            ResolvedSweepPath::Planar(planar)
+        };
         let taper = self.0.taper.map_or(Ok(0.), |angle| {
             angle.resolve(&snapshot.parameters).map_err(taper_error)
         })?;
@@ -377,6 +429,24 @@ fn require_path(path: &[SketchDirectedCurve]) -> Result<(), SketchSweepError> {
 
 fn profile_curves(profile: &SketchPrismSelection) -> impl Iterator<Item = &SketchDirectedCurve> {
     profile.outer.iter().chain(profile.holes.iter().flatten())
+}
+
+fn validate_spatial_path(
+    spatial: &crate::spatial_sketch::SpatialSketch,
+    curves: &[SketchDirectedCurve],
+) -> Result<(), SketchSweepError> {
+    for member in curves {
+        let found = spatial.helix(member.curve).is_some()
+            || spatial.lines().iter().any(|line| line.id == member.curve);
+        if !found {
+            return Err(SketchSweepError::Definition(format!(
+                "sweep spatial sketch {:?} entity {:?}: expected a helical curve or spatial line",
+                spatial.id(),
+                member.curve
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn validate_curves<'a>(

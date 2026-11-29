@@ -38,9 +38,11 @@ impl DocumentSnapshot {
             states.register_feature(id.0);
         }
         for sketch in sources {
-            self.sketches
-                .set_visible(sketch, false)
-                .map_err(|_| HistoryError::UnreservedSketchId(sketch.0))?;
+            if self.sketches.set_visible(sketch, false).is_err()
+                && self.sketches.set_spatial_visible(sketch, false).is_err()
+            {
+                return Err(HistoryError::UnreservedSketchId(sketch.0));
+            }
         }
         Ok(id)
     }

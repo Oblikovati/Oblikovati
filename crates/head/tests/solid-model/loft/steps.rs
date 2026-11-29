@@ -144,6 +144,8 @@ mod solid_split;
 mod solid_stitch;
 #[path = "../surface_trim/steps.rs"]
 mod solid_surface_trim;
+#[path = "../sweep-helical-spring/steps.rs"]
+mod solid_sweep_helical_spring;
 #[path = "../thicken-offset/steps.rs"]
 mod solid_thicken_offset;
 #[path = "../thread/steps.rs"]

@@ -297,6 +297,7 @@ pub enum GuiShellAction {
     },
     StartSketchOn(crate::GuiOriginPlaneKind),
     StartSketchOnWorkPlane(oblikovati_model::feature::FeatureId),
+    SpatialSketch(crate::GuiSpatialSketchAction),
     OpenOffsetPlane,
     WorkAxis(crate::GuiWorkAxisAction),
     WorkPlane(crate::GuiWorkPlaneAction),

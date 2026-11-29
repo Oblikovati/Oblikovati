@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Public GUI types and actions for 3D Sketch and Helical Curve authoring (#3918).
+use crate::{GuiAuthoringContext, GuiCommandState};
+use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+
+/// Helical Curve definition mode in the Helical Shape tab.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiHelicalCurveDefinition {
+    #[default]
+    PitchAndRevolution,
+    RevolutionAndHeight,
+    PitchAndHeight,
+    Spiral,
+}
+
+impl GuiHelicalCurveDefinition {
+    /// Human-readable label shown in the Definition dropdown.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::PitchAndRevolution => "Pitch and Revolution",
+            Self::RevolutionAndHeight => "Revolution and Height",
+            Self::PitchAndHeight => "Pitch and Height",
+            Self::Spiral => "Spiral",
+        }
+    }
+}
+
+/// Authored Helical Curve values hydrated when editing an existing 3D helix.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiHelicalCurveEditSeed {
+    pub sketch: DocumentSketchId,
+    pub helix: SketchEntityId,
+    pub axis_start: [f64; 3],
+    pub axis_end: [f64; 3],
+    pub start_point: [f64; 3],
+    pub diameter: String,
+    pub pitch: String,
+    pub revolutions: String,
+    pub taper: String,
+}
+
+/// Exact draft submitted by the Helical Curve dialog for preview or acceptance.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiHelicalCurveRequest {
+    pub document: u64,
+    pub sketch: DocumentSketchId,
+    pub edit_helix: Option<SketchEntityId>,
+    pub axis_start: [f64; 3],
+    pub axis_end: [f64; 3],
+    pub start_point: [f64; 3],
+    pub definition: GuiHelicalCurveDefinition,
+    pub diameter: String,
+    pub pitch: String,
+    pub revolutions: String,
+    pub taper: String,
+}
+
+/// Validation result returned by DesktopOwner for the active Helical Curve draft.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GuiHelicalCurvePreview {
+    PendingPicks,
+    Ready,
+    Failed(String),
+}
+
+/// Current Helical Curve preview request paired with its owner status.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiHelicalCurvePreviewState {
+    pub request: GuiHelicalCurveRequest,
+    pub result: GuiHelicalCurvePreview,
+}
+
+/// One 3D viewport click delivered to the active Helical Curve dialog.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiHelicalCurveViewportPick {
+    pub sequence: u64,
+    pub document: u64,
+    pub point: [f64; 3],
+}
+
+/// Actions emitted by 3D Sketch controls and the Helical Curve dialog.
+#[derive(Clone, Debug, PartialEq)]
+pub enum GuiSpatialSketchAction {
+    Start,
+    Edit(DocumentSketchId),
+    Finish,
+    OpenHelicalCurve,
+    OpenEditHelicalCurve {
+        sketch: DocumentSketchId,
+        helix: SketchEntityId,
+    },
+    PreviewHelicalCurve(Box<GuiHelicalCurveRequest>),
+    ClearHelicalCurve,
+    CommitHelicalCurve(Box<GuiHelicalCurveRequest>),
+}
+
+impl GuiSpatialSketchAction {
+    pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
+        let can_part = state.document.is_some()
+            && state.authoring == GuiAuthoringContext::Part
+            && !state.transaction_open;
+        match self {
+            Self::Start => can_part && state.active_spatial_sketch.is_none(),
+            Self::Edit(_) => can_part && state.active_spatial_sketch.is_none(),
+            Self::Finish => can_part && state.active_spatial_sketch.is_some(),
+            Self::OpenHelicalCurve => can_part && state.active_spatial_sketch.is_some(),
+            Self::OpenEditHelicalCurve { sketch, helix } => {
+                can_part
+                    && state.active_spatial_sketch == Some(*sketch)
+                    && state
+                        .browser
+                        .as_ref()
+                        .is_some_and(|b| b.helical_curve_edits.contains_key(&(sketch.0, helix.0)))
+            }
+            Self::PreviewHelicalCurve(req) => {
+                can_part
+                    && state.document == Some(req.document)
+                    && state.active_spatial_sketch == Some(req.sketch)
+            }
+            Self::ClearHelicalCurve => true,
+            Self::CommitHelicalCurve(req) => {
+                can_part
+                    && state.document == Some(req.document)
+                    && state.active_spatial_sketch == Some(req.sketch)
+                    && state.helical_curve_preview.as_ref().is_some_and(|preview| {
+                        preview.request == **req && preview.result == GuiHelicalCurvePreview::Ready
+                    })
+            }
+        }
+    }
+}

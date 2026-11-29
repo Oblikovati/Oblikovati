@@ -168,13 +168,20 @@ pub(super) fn straight_ends(
             "sweep: expected one straight path".into(),
         ));
     };
-    let path = input.path.sketch.geometry();
+    let Some(planar) = input.path.planar() else {
+        return Err(Phase::Input.refused(
+            Kind::InvalidInput,
+            Entity::Body,
+            "sweep: expected a planar straight path".into(),
+        ));
+    };
+    let path = planar.sketch.geometry();
     let error =
         |cause: oblikovati_model::sketch::SketchError| path_input(member.curve, cause.to_string());
     let line = path.line(member.curve).map_err(error)?;
     let lift = |id| {
         let point = path.point(id).map_err(error)?;
-        input.path.plane.to_model(point.position).map_err(error)
+        planar.plane.to_model(point.position).map_err(error)
     };
     let [start, end] = line.endpoints;
     let mut ends = [lift(start)?, lift(end)?];

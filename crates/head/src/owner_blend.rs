@@ -85,6 +85,8 @@ pub(super) mod owner_simplify;
 pub(super) mod owner_sketch_driven_pattern;
 #[path = "owner_slot.rs"]
 pub(super) mod owner_slot;
+#[path = "owner_spatial_sketch.rs"]
+pub(super) mod owner_spatial_sketch;
 #[path = "owner_split.rs"]
 pub(super) mod owner_split;
 #[path = "owner_stitch.rs"]
@@ -150,6 +152,7 @@ pub(super) struct CreateFeatureState {
     pub(super) sketch_driven_pattern: owner_sketch_driven_pattern::SketchDrivenPatternOwnerState,
     pub(super) bend_part: owner_bend_part::BendPartOwnerState,
     pub(super) freeform: owner_freeform::FreeformOwnerState,
+    pub(super) spatial_sketch: owner_spatial_sketch::SpatialSketchOwnerState,
     pub(super) repair_bodies: owner_repair_bodies::RepairBodiesOwnerState,
     pub(super) shape_generator: owner_shape_generator::ShapeGeneratorOwnerState,
     pub(super) fillet_v2: owner_fillet_v2::FilletV2OwnerState,

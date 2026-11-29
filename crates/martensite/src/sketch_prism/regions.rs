@@ -112,10 +112,7 @@ pub fn certified_sketch_regions_with_policy(
     sketch_id: DocumentSketchId,
     policy: crate::PrismResolutionPolicy,
 ) -> Result<Vec<SketchRegionBoundary>, EvaluationFailure> {
-    Ok(
-        resolved_region_list(resolve_sketch(document, sketch_id, None)?, policy)?
-            .map_or_else(Vec::new, |regions| regions.boundaries()),
-    )
+    canonical_region_boundaries(resolve_sketch(document, sketch_id, None)?, policy)
 }
 
 /// Discover profiles on a sketch supported by current named Part geometry.
@@ -126,10 +123,17 @@ pub fn certified_sketch_regions_with_datums(
     policy: crate::PrismResolutionPolicy,
     datums: &WorkGeometryEvaluation,
 ) -> Result<Vec<SketchRegionBoundary>, EvaluationFailure> {
-    Ok(
-        resolved_region_list(resolve_sketch(document, sketch_id, Some(datums))?, policy)?
-            .map_or_else(Vec::new, |regions| regions.boundaries()),
-    )
+    canonical_region_boundaries(resolve_sketch(document, sketch_id, Some(datums))?, policy)
+}
+
+fn canonical_region_boundaries(
+    mut sketch: ResolvedDocumentSketch<'_>,
+    policy: crate::PrismResolutionPolicy,
+) -> Result<Vec<SketchRegionBoundary>, EvaluationFailure> {
+    // Region topology is invariant under rigid 3D plane placement; canonical XY avoids
+    // tilted-plane self-join certification declines on full circles (#3918).
+    sketch.plane = oblikovati_model::sketch::SketchPlane::xy();
+    Ok(resolved_region_list(sketch, policy)?.map_or_else(Vec::new, |regions| regions.boundaries()))
 }
 
 pub(crate) fn region_boundary(region: &PlanarRegion) -> SketchRegionBoundary {
@@ -258,10 +262,13 @@ fn resolve_sketch<'a>(
 }
 
 fn map_regions<T>(
-    sketch: ResolvedDocumentSketch<'_>,
+    mut sketch: ResolvedDocumentSketch<'_>,
     policy: crate::PrismResolutionPolicy,
     project: impl FnMut(&PlanarRegion) -> T,
 ) -> Result<Vec<T>, EvaluationFailure> {
+    // Region topology and area are invariant under rigid 3D plane placement; canonical XY avoids
+    // tilted-plane self-join certification declines on full circles (#3918).
+    sketch.plane = oblikovati_model::sketch::SketchPlane::xy();
     Ok(
         resolved_region_list(sketch, policy)?.map_or_else(Vec::new, |regions| {
             regions.iter_regions().into_iter().map(project).collect()

@@ -60,6 +60,9 @@ impl<
             GuiWorkPlaneMode::TangentParallelToPlane => {
                 self.append_plane_or_face_picks(document, ray, &mut picks)?;
             }
+            GuiWorkPlaneMode::NormalToCurveAtPoint => {
+                self.append_spatial_curve_picks(document, ray, tolerance, &mut picks)?;
+            }
             GuiWorkPlaneMode::General => {
                 self.append_vertex_picks(document, ray, tolerance, &mut picks)?;
                 self.append_edge_picks(document, ray, tolerance, &mut picks)?;
@@ -180,6 +183,46 @@ impl<
                     out.push(GuiWorkPlanePick::TopologyFace(key));
                 }
                 _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn append_spatial_curve_picks(
+        &self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        tolerance: f64,
+        out: &mut Vec<GuiWorkPlanePick>,
+    ) -> Result<(), String> {
+        let session = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        for spatial in session.snapshot().sketches.spatial_sketches() {
+            if !spatial.visible() {
+                continue;
+            }
+            for helix in spatial.helices() {
+                let mut hit_endpoint = false;
+                for at_end in [false, true] {
+                    if let Ok((pt, _)) = helix.endpoint(at_end)
+                        && super::super::owner_sweep::ray_hits_segment(ray, [pt, pt], tolerance)
+                    {
+                        out.push(GuiWorkPlanePick::SpatialCurveEndpoint(
+                            spatial.id(),
+                            helix.id,
+                            at_end,
+                        ));
+                        hit_endpoint = true;
+                    }
+                }
+                if hit_endpoint
+                    || super::super::owner_spatial_sketch::ray_hits_helix(ray, helix, tolerance)
+                {
+                    out.push(GuiWorkPlanePick::SpatialCurve(spatial.id(), helix.id));
+                }
             }
         }
         Ok(())

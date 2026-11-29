@@ -40,6 +40,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             .validate_plane_metadata()
             .map_err(|cause| PartFeatureFailure::Metadata(Box::new(cause)))?;
         let resolver = PartWorkPlaneResolver {
+            snapshot,
             datums: &self.datums,
             bodies: &self.bodies,
             lineage: &self.body_lineage,
@@ -55,6 +56,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
 }
 
 struct PartWorkPlaneResolver<'a, B: PartFeatureEvaluator> {
+    snapshot: &'a DocumentSnapshot,
     datums: &'a WorkGeometryEvaluation,
     bodies: &'a BTreeMap<super::body_lineage::BodySlot, B::Body>,
     lineage: &'a BodyLineageIndex,
@@ -136,6 +138,33 @@ impl<B: PartFeatureEvaluator> WorkPlaneExtendedResolver for PartWorkPlaneResolve
             self.backend
                 .resolve_tangent_plane_parallel(body, surface.face.key(), plane)
         })
+    }
+
+    fn spatial_curve_normal_plane(
+        &self,
+        sketch: crate::document_sketch::DocumentSketchId,
+        curve: crate::sketch::SketchEntityId,
+        at_end: bool,
+    ) -> Result<SketchPlane, WorkGeometryError> {
+        let spatial = self.snapshot.sketches.spatial(sketch).ok_or_else(|| {
+            WorkGeometryError::Frame(crate::sketch::SketchError::Definition(format!(
+                "spatial sketch {sketch:?}: expected an existing 3D sketch"
+            )))
+        })?;
+        let helix = spatial.helix(curve).ok_or_else(|| {
+            WorkGeometryError::Frame(crate::sketch::SketchError::Definition(format!(
+                "spatial sketch {sketch:?} curve {curve:?}: expected an existing helical curve"
+            )))
+        })?;
+        let (origin, normal) = helix.endpoint(at_end).map_err(|cause| {
+            WorkGeometryError::Frame(crate::sketch::SketchError::Definition(cause))
+        })?;
+        SketchPlane::from_origin_normal(
+            origin,
+            normal,
+            crate::sketch::SketchPlaneOptions::default(),
+        )
+        .map_err(WorkGeometryError::Frame)
     }
 }
 
