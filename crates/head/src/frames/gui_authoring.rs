@@ -106,6 +106,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.delete_context_constraint_glyph(*token, *glyph)
         }
         GuiShellAction::SketchCurvature(action) => owner.sketch_curvature_from_gui(*action),
+        GuiShellAction::SketchSpline(action) => owner.sketch_spline_from_gui(*action),
         GuiShellAction::DismissSketchContext { token } => owner.dismiss_sketch_context(*token),
         GuiShellAction::SelectContextConstraintGlyph { token, glyph } => {
             owner.select_context_constraint_glyph(*token, *glyph)

@@ -130,6 +130,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SketchMove(_)
         | GuiShellAction::SketchTrim(_)
         | GuiShellAction::SketchCurvature(_)
+        | GuiShellAction::SketchSpline(_)
         | GuiShellAction::SketchText(_)
         | GuiShellAction::ConstrainSketch(_)
         | GuiShellAction::PlaceSketchTool(_)

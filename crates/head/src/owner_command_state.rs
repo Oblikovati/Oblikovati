@@ -463,6 +463,8 @@ impl<
             center_point_format: self.sketch_memory.center_point,
             sketch_context: self.gui_sketch_context()?,
             curvature_settings: self.gui_curvature_settings(),
+            spline_tension: self.gui_spline_tension(),
+            spline_placement: self.gui_spline_placement_overlay(),
             repeat_command: self.sketch_memory.repeat_command,
             line_command: self.gui_line_command_menu(),
             work_plane_pick: wp.last_pick.clone().filter(|p| p.document == document),

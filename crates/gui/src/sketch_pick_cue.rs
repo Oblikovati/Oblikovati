@@ -2,6 +2,14 @@
 //! Noninteractive identification for a checked sketch pick (#4042).
 use crate::GuiFrameRequest;
 
+/// One selectable item in an expanded pick chooser at an overlapping sketch location.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiPickCueCandidate {
+    pub label: String,
+    pub entity: Option<oblikovati_model::sketch::SketchEntityId>,
+    pub handle: Option<(oblikovati_model::sketch::SketchEntityId, usize)>,
+}
+
 /// A type cue anchored to the sketch plane at the picked position.
 /// Example: use `pixel` after projecting `position` on `plane` for the current view.
 #[derive(Clone, Debug, PartialEq)]
@@ -10,6 +18,7 @@ pub struct GuiSketchPickCue {
     pub text: String,
     pub plane: oblikovati_model::sketch::SketchPlane,
     pub position: [f64; 2],
+    pub candidates: Vec<GuiPickCueCandidate>,
 }
 
 /// A transient cue anchored to an analytically selected model face.

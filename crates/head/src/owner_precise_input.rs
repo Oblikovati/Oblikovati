@@ -378,6 +378,20 @@ impl<
                 target.candidates.clear();
             }
         }
+        let handles_hidden = session.selected_editor_picks().iter().any(|pick| {
+            matches!(
+                pick.target(),
+                oblikovati_session::selection::SketchPickTarget::Dimension(_)
+            )
+        });
+        let direct_pick = super::sketch_tools_gui::sketch_spline::resolve_context_direct_pick(
+            &mut target,
+            geometry,
+            edit.plane,
+            position,
+            window,
+            handles_hidden,
+        )?;
         let picks = session.selected_sketch_picks(edit.sketch);
         let select_target = if let Some(glyph) = target.glyph {
             Some(oblikovati_session::selection::SketchPickTarget::GeometricConstraint(glyph))
@@ -403,27 +417,20 @@ impl<
         }
         target.token = token;
         self.sketch_memory.context_serial = token;
+        use oblikovati_session::selection::{SelectionClickMode::Replace, SketchPickTarget};
         if let Some(dimension) = auto_dimension {
-            self.store_sketch_target(
-                edit,
-                Some(oblikovati_session::selection::SketchPickTarget::Dimension(
-                    dimension,
-                )),
-                oblikovati_session::selection::SelectionClickMode::Replace,
-            )?;
+            self.store_sketch_target(edit, Some(SketchPickTarget::Dimension(dimension)), Replace)?;
             target.selection_kind = Some(oblikovati_gui::GuiSketchSelectionContext::Dimension);
         } else if let Some(picked) = select_target {
-            self.store_sketch_target(
-                edit,
-                Some(picked),
-                oblikovati_session::selection::SelectionClickMode::Replace,
-            )?;
+            self.store_sketch_target(edit, Some(picked), Replace)?;
             self.publish_selection_count(edit)?;
         }
         self.sketch_memory.context = Some(target);
+        if let Some(pick) = direct_pick {
+            let _ = self.store_sketch_target(edit, Some(pick), Replace);
+        }
         Ok(())
     }
-    /// Show or hide the edited sketch's relation marks; the choice is a history step.
     pub(super) fn set_constraints_shown(&mut self, shown: bool) -> Result<(), String> {
         if !shown {
             self.sketch_memory.recent_constraints.clear();
@@ -431,32 +438,32 @@ impl<
         let edit = self
             .active_sketch_edit()
             .ok_or_else(|| format!("constraints shown {shown}: expected an edited sketch"))?;
-        let index = self.sketch_glyph_wire_index(edit)?;
+        let _ = self.clear_geometric_picks(edit);
+        let args = oblikovati_api::wire::AllConstraintGlyphsVisibilityArgs {
+            sketch_index: self.sketch_glyph_wire_index(edit)?,
+            visible: shown,
+        };
         oblikovati_api::client::Client::new(self.document_host())
             .constrain()
-            .set_all_glyphs_visible(&oblikovati_api::wire::AllConstraintGlyphsVisibilityArgs {
-                sketch_index: index,
-                visible: shown,
-            })
+            .set_all_glyphs_visible(&args)
             .map(|_| ())
             .map_err(|cause| cause.to_string())
     }
-    /// Each shown relation with the sketch point its mark sits at, for the frame to project.
     pub fn sketch_constraint_marks(&self) -> Vec<HeadConstraintMark> {
-        let Some(edit) = self.active_sketch_edit() else {
-            return Vec::new();
-        };
-        let Ok(session) = self.files.workspace().session(edit.document) else {
-            return Vec::new();
-        };
-        let Ok(sketch) = session.snapshot().sketches.get(edit.sketch) else {
+        let Some((edit, sketch)) = self.active_sketch_edit().and_then(|edit| {
+            let session = self.files.workspace().session(edit.document).ok()?;
+            Some((
+                edit,
+                session.snapshot().sketches.get(edit.sketch).ok()?.clone(),
+            ))
+        }) else {
             return Vec::new();
         };
         let show_all = sketch.constraints_shown();
-        if !show_all && self.sketch_memory.recent_constraints.is_empty() {
+        let recent = &self.sketch_memory.recent_constraints;
+        if !show_all && recent.is_empty() {
             return Vec::new();
         }
-        let recent = &self.sketch_memory.recent_constraints;
         relation_marks(sketch.geometry())
             .into_iter()
             .filter(|m| {

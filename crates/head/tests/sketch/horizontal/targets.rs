@@ -291,16 +291,6 @@ fn glyph_returns_then_disappears(world: &mut ApplicationWorld) {
 }
 
 // Preselected interpolation spline handle
-#[given(
-    "a writable copy of `fixtures/cad/spline-interpolation/three-fit-points.opd` is open with Sketch1 being edited"
-)]
-fn open_spline_three_fit_points(world: &mut ApplicationWorld) {
-    open_fixture_with_sketch(
-        world,
-        "fixtures/cad/spline-interpolation/three-fit-points.opd",
-    );
-}
-
 #[given("the user activates an oblique endpoint handle of the interpolation spline")]
 fn activate_oblique_spline_handle(world: &mut ApplicationWorld) {
     let spline = world.edited_geometry().splines()[0].id();

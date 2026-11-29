@@ -29,6 +29,7 @@ glyph_catalog! {
     Arc => "arc",
     Point => "point",
     Ellipse => "ellipse",
+    SplineInterpolation => "spline",
     Dimension => "dimension",
     Coincident => "coincident",
     Intersection => "inference-intersection",

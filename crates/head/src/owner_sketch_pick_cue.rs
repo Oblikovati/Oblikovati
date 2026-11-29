@@ -249,6 +249,7 @@ impl<
                 text: format!("{label} ({})", sketch.name()),
                 plane: edit.plane,
                 position,
+                candidates: Vec::new(),
             },
         });
     }
@@ -286,6 +287,7 @@ fn make_checked_cue(
     source: CueSource,
 ) -> Result<SketchPickCue, String> {
     let label = pick_kind(sketch.geometry(), target)?;
+    let candidates = pick_candidates(sketch.geometry(), target);
     Ok(SketchPickCue {
         source,
         edit,
@@ -296,8 +298,48 @@ fn make_checked_cue(
             text: format!("1. {label} ({})", sketch.name()),
             plane: edit.plane,
             position,
+            candidates,
         },
     })
+}
+
+fn pick_candidates(
+    geometry: &oblikovati_model::sketch::Sketch2D,
+    target: SketchPickTarget,
+) -> Vec<oblikovati_gui::GuiPickCueCandidate> {
+    let SketchPickTarget::Entity(point_id) = target else {
+        return Vec::new();
+    };
+    let Some((parent, fit_index)) =
+        super::sketch_tools_gui::sketch_spline::fit_point_owner(geometry, point_id)
+    else {
+        return Vec::new();
+    };
+    let Ok(spline) = geometry.spline(parent) else {
+        return Vec::new();
+    };
+    let mut list = vec![
+        oblikovati_gui::GuiPickCueCandidate {
+            label: "Point".to_owned(),
+            entity: Some(point_id),
+            handle: None,
+        },
+        oblikovati_gui::GuiPickCueCandidate {
+            label: "Curve".to_owned(),
+            entity: Some(parent),
+            handle: None,
+        },
+    ];
+    let is_endpoint =
+        !spline.closed() && (fit_index == 0 || fit_index + 1 == spline.points().len());
+    if is_endpoint {
+        list.push(oblikovati_gui::GuiPickCueCandidate {
+            label: "Spline".to_owned(),
+            entity: None,
+            handle: Some((parent, fit_index)),
+        });
+    }
+    list
 }
 
 fn pick_kind(
@@ -312,6 +354,7 @@ fn pick_kind(
         SketchPickTarget::BlockInstance(_) => Ok("Block".into()),
         SketchPickTarget::Dimension(_) => Ok("Dimension".into()),
         SketchPickTarget::GeometricConstraint(_) => Ok("Constraint".into()),
+        SketchPickTarget::SplineHandle { .. } => Ok("Spline".into()),
     }
 }
 fn kind_label(kind: &str) -> &str {

@@ -36,6 +36,14 @@ impl<O: TransactionObserver> DocumentSession<O> {
             SketchPickTarget::GeometricConstraint(id) => {
                 geometry.geometric_constraint_index(id)?;
             }
+            SketchPickTarget::SplineHandle { parent, fit_index } => {
+                let spline = geometry.spline(parent)?;
+                if fit_index >= spline.points().len() {
+                    return Err(SketchError::Definition(format!(
+                        "spline handle ({parent:?}, {fit_index}) in sketch {sketch:?}: fit index out of range"
+                    )));
+                }
+            }
         }
         Ok(SketchPick::checked(
             self.document,

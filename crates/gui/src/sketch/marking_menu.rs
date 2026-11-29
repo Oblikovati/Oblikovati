@@ -46,7 +46,9 @@ fn selection_menu(
     kind: super::inspect::GuiSketchSelectionContext,
     centerline: bool,
 ) -> MarkingMenuView {
-    use super::inspect::GuiSketchSelectionContext::{Curve, Dimension, Point};
+    use super::inspect::GuiSketchSelectionContext::{
+        Curve, Dimension, Point, SplineCurve, SplineHandle,
+    };
     use oblikovati_api::{types::ScreenQuadrant, wire::MarkingMenuItem};
     let slots: &[(u8, &str)] = match kind {
         Curve if centerline => &[
@@ -57,6 +59,15 @@ fn selection_menu(
         Curve => &[
             (0, "Sketch.Selection.Construction"),
             (3, "Sketch.Selection.Finish"),
+        ],
+        SplineCurve => &[
+            (0, "Sketch.Selection.Construction"),
+            (2, "Sketch.Selection.DisplayCurvature"),
+            (3, "Sketch.Selection.Finish"),
+        ],
+        SplineHandle => &[
+            (0, "Sketch.Selection.Construction"),
+            (2, "Sketch.Selection.Centerline"),
         ],
         Point => &[
             (0, "Sketch.Selection.CenterPoint"),
@@ -92,6 +103,7 @@ fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
         "Sketch.Selection.Centerline" => {
             MarkingEntry::command(("Centerline", GuiShellAction::ToggleSketchFormat(Centerline)))
         }
+        "Sketch.Selection.DisplayCurvature" => MarkingEntry::disabled("Display Curvature"),
         "Sketch.Selection.CenterPoint" => {
             MarkingEntry::command(("Center Point", GuiShellAction::ToggleCenterPointFormat))
         }
@@ -109,8 +121,9 @@ fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
 fn entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
     action(id).map(crate::marking_menu::MarkingEntry::command)
 }
-pub(crate) const COMMANDS: [(&str, &str); 22] = [
+pub(crate) const COMMANDS: [(&str, &str); 23] = [
     ("Sketch.Line", "Line"),
+    ("Sketch.Spline.Interpolation", "Spline Interpolation"),
     ("Sketch.Circle", "Circle"),
     ("Sketch.Rectangle", "Rectangle"),
     ("Sketch.Arc", "Arc"),
@@ -136,6 +149,10 @@ pub(crate) const COMMANDS: [(&str, &str); 22] = [
 pub(crate) fn action(id: &str) -> Option<(&'static str, GuiShellAction)> {
     Some(match id {
         "Sketch.Line" => ("Line", GuiShellAction::PlaceSketchTool(GuiSketchTool::Line)),
+        "Sketch.Spline.Interpolation" => (
+            "Spline Interpolation",
+            GuiShellAction::PlaceSketchTool(GuiSketchTool::SplineInterpolation),
+        ),
         "Sketch.Circle" => (
             "Circle",
             GuiShellAction::PlaceSketchTool(GuiSketchTool::Circle),

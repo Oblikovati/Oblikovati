@@ -94,7 +94,10 @@ mod solve;
 mod source;
 mod spline;
 pub use entity_delete::{SketchDeletionSelection, SketchEntityDeletion};
-pub use spline::{SketchOffsetSpline2D, SketchSpline2D, SketchSplineHandle2D, SketchSplineKind};
+pub use spline::{
+    SketchOffsetSpline2D, SketchSpline2D, SketchSplineHandle2D, SketchSplineHandleMode,
+    SketchSplineKind,
+};
 mod tangent;
 mod tangent_distance;
 mod tangent_distance_compile;

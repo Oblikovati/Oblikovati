@@ -263,6 +263,21 @@ impl<
         if loose.is_some_and(|hit| sketch.geometry().point(hit.entity).is_ok()) {
             return Ok(loose.map(|hit| SketchPickTarget::Entity(hit.entity)));
         }
+        let handles_hidden = session
+            .selected_editor_picks()
+            .iter()
+            .any(|pick| matches!(pick.target(), SketchPickTarget::Dimension(_)));
+        if !handles_hidden
+            && let Some((parent, fit_index)) =
+                super::sketch_tools_gui::sketch_spline::hit_active_spline_handle(
+                    sketch.geometry(),
+                    edit.plane,
+                    pixel,
+                    window,
+                )?
+        {
+            return Ok(Some(SketchPickTarget::SplineHandle { parent, fit_index }));
+        }
         if let Some((_, dim)) = super::owner_precise_input::sketch_context::dimension_hits(
             sketch.geometry(),
             edit.plane,
@@ -437,7 +452,7 @@ fn ordered_context_curves(
     query: &SketchPickQuery<'_>,
 ) -> Result<Vec<ContextCurve>, String> {
     let mut candidates: Vec<_> = reachable_witnesses(witnesses, projected, pixel).collect();
-    candidates.sort_by(compare_witnesses);
+    candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.entity.cmp(&b.1.entity)));
     candidates
         .into_iter()
         .map(|(_, witness)| {
@@ -454,7 +469,7 @@ fn closest_projected_witness(
     pixel: [i32; 2],
 ) -> Option<SketchEntityPickWitness> {
     reachable_witnesses(witnesses, projected, pixel)
-        .min_by(compare_witnesses)
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.entity.cmp(&b.1.entity)))
         .map(|(_, witness)| witness)
 }
 
@@ -470,16 +485,6 @@ fn reachable_witnesses(
             let distance = screen_distance(at, pixel);
             (distance <= SKETCH_PICK_REACH).then_some((distance, witness))
         })
-}
-
-fn compare_witnesses(
-    first: &(f64, SketchEntityPickWitness),
-    second: &(f64, SketchEntityPickWitness),
-) -> std::cmp::Ordering {
-    first
-        .0
-        .total_cmp(&second.0)
-        .then(first.1.entity.cmp(&second.1.entity))
 }
 
 pub(super) fn screen_distance(first: [i32; 2], second: [i32; 2]) -> f64 {

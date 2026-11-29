@@ -86,6 +86,8 @@ fn measure_width(ui: &Ui, panel: &GuiMeasurePanel) -> f32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiSketchSelectionContext {
     Curve,
+    SplineCurve,
+    SplineHandle,
     Point,
     Dimension,
 }
@@ -122,6 +124,8 @@ pub struct GuiSketchContext {
     pub selection_kind: Option<GuiSketchSelectionContext>,
     /// Whether Close Loop applies to the curve under pointer or selection.
     pub close_loop: bool,
+    /// Interpolation-spline curve or fit-point/handle actions for this context.
+    pub spline: crate::GuiSplineContext,
 }
 /// One identifiable selectable under the sketch context pointer.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -278,6 +282,11 @@ pub(crate) fn canvas_menu(
         retire_closed_context(open_token, actions);
         return;
     };
+    if ui.is_key_pressed(imgui::Key::Escape) {
+        ui.close_current_popup();
+        retire_closed_context(open_token, actions);
+        return;
+    }
     *open_token = state.sketch_context.as_ref().map(|context| context.token);
     if constraint_glyph_rows(ui, state, actions) {
         return;
@@ -315,6 +324,7 @@ pub(crate) fn canvas_menu(
     }
     super::text::edit_menu_row(ui, state, actions);
     super::curvature::context_menu(ui, state, actions);
+    super::spline::context_menu(ui, state, actions);
     close_loop_row(ui, state);
     repeat_row(ui, state, actions);
     center_point_row(ui, state, actions);

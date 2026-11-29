@@ -19,6 +19,8 @@ pub(in crate::owner) struct SketchContextTarget {
     pub(in crate::owner) candidates: Vec<oblikovati_gui::GuiSketchCandidate>,
     pub(in crate::owner) selection_kind: Option<oblikovati_gui::GuiSketchSelectionContext>,
     pub(in crate::owner) close_loop: bool,
+    pub(in crate::owner) spline_point: Option<(SketchEntityId, usize)>,
+    pub(in crate::owner) spline_handle_selected: bool,
 }
 /// A right press acts on a point within this reach, in pixels.
 const CONTEXT_POINT_REACH: f64 = 6.;
@@ -39,9 +41,22 @@ pub(in crate::owner) fn context_target(
         .then(|| curves.first().map(|(hit, _)| hit.entity))
         .flatten();
     let close_loop = curve.is_some_and(|id| is_open_curve(geometry, id));
+    let point = points.first().map(|(_, id)| *id);
+    let spline_point = point.and_then(|id| {
+        super::super::sketch_tools_gui::sketch_spline::fit_point_owner(geometry, id)
+    });
+    let selection_kind = if point.is_some() {
+        Some(oblikovati_gui::GuiSketchSelectionContext::Point)
+    } else if curve.is_some_and(|id| geometry.spline(id).is_ok()) {
+        Some(oblikovati_gui::GuiSketchSelectionContext::SplineCurve)
+    } else if !dimensions.is_empty() {
+        Some(oblikovati_gui::GuiSketchSelectionContext::Dimension)
+    } else {
+        None
+    };
     Ok(SketchContextTarget {
         token: 0,
-        point: points.first().map(|(_, id)| *id),
+        point,
         curve,
         block: None,
         text: None,
@@ -52,8 +67,10 @@ pub(in crate::owner) fn context_target(
         sketch: edit.sketch,
         dimension_candidates: dimensions.into_iter().map(|(_, id)| id).collect(),
         candidates: context_items(&points, &curves),
-        selection_kind: None,
+        selection_kind,
         close_loop,
+        spline_point,
+        spline_handle_selected: false,
     })
 }
 
@@ -64,15 +81,23 @@ pub(in crate::owner) fn apply_selection_context(
 ) {
     use oblikovati_gui::GuiSketchSelectionContext;
     use oblikovati_session::selection::SketchPickTarget;
-    if target.glyph.is_some() || target.block.is_some() || target.text.is_some() {
+    if target.glyph.is_some()
+        || target.block.is_some()
+        || target.text.is_some()
+        || target.spline_point.is_some()
+    {
         return;
     }
     if target.point.is_some() {
         target.selection_kind = Some(GuiSketchSelectionContext::Point);
         return;
     }
-    if target.curve.is_some() {
-        target.selection_kind = Some(GuiSketchSelectionContext::Curve);
+    if let Some(id) = target.curve {
+        target.selection_kind = Some(if geometry.spline(id).is_ok() {
+            GuiSketchSelectionContext::SplineCurve
+        } else {
+            GuiSketchSelectionContext::Curve
+        });
         return;
     }
     let empty_hit = target.dimension_candidates.is_empty();
@@ -83,12 +108,23 @@ pub(in crate::owner) fn apply_selection_context(
     match pick.target() {
         SketchPickTarget::Entity(id) if geometry.point(id).is_ok() => {
             target.point = Some(id);
+            target.spline_point =
+                super::super::sketch_tools_gui::sketch_spline::fit_point_owner(geometry, id);
             target.selection_kind = Some(GuiSketchSelectionContext::Point);
         }
         SketchPickTarget::Entity(id) => {
             target.curve = Some(id);
             target.close_loop = is_open_curve(geometry, id);
-            target.selection_kind = Some(GuiSketchSelectionContext::Curve);
+            target.selection_kind = Some(if geometry.spline(id).is_ok() {
+                GuiSketchSelectionContext::SplineCurve
+            } else {
+                GuiSketchSelectionContext::Curve
+            });
+        }
+        SketchPickTarget::SplineHandle { parent, fit_index } => {
+            target.spline_point = Some((parent, fit_index));
+            target.spline_handle_selected = true;
+            target.selection_kind = Some(GuiSketchSelectionContext::SplineHandle);
         }
         SketchPickTarget::Dimension(_) => {
             target.selection_kind = Some(GuiSketchSelectionContext::Dimension);

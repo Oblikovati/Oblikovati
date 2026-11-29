@@ -323,4 +323,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("helical_curve_dialog/line_ui.rs", "HUD_WINDOW"),
     ("helical_curve_dialog/line_ui.rs", "CANDIDATE_WINDOW"),
     ("helical_curve_dialog/line_ui.rs", "CUE_WINDOW"),
+    // Interpolation spline transient tension dialog, completion mini-toolbar, and creation error modal.
+    ("sketch/spline.rs", "TENSION_WINDOW"),
+    ("sketch/spline.rs", "COMPLETION_WINDOW"),
+    ("sketch/spline.rs", "modal:ERROR_MODAL"),
 ];

@@ -40,6 +40,7 @@ fn block_geometry_renders_at_its_placement_and_uses_instance_selection() {
     view.set_sketch_selection(&ViewportSketchSelection {
         sketches: vec![],
         entities: vec![(DocumentSketchId(1), Id(42))],
+        ..Default::default()
     })
     .unwrap();
     let selected = view.redraw().unwrap();

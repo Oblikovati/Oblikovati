@@ -73,6 +73,7 @@ pub enum GuiShellAction {
     SketchMove(crate::GuiSketchMoveAction),
     SketchTrim(crate::GuiSketchTrimAction),
     SketchCurvature(crate::GuiCurvatureAction),
+    SketchSpline(crate::GuiSplineAction),
     SketchText(crate::GuiSketchTextAction),
     PreviewSketchPattern(Option<oblikovati_model::history::SketchRectangularPatternRequest>),
     CreateSketchPattern(oblikovati_model::history::SketchRectangularPatternRequest),
@@ -466,17 +467,14 @@ pub enum GuiShellAction {
         document: u64,
         position: i64,
     },
-    /// Change one ambient pick category.
     SetSelectionEnabled {
         kind: crate::GuiSelectionKind,
         enabled: bool,
     },
-    /// Change the order of ambient pick categories.
     MoveSelectionKind {
         from: usize,
         to: usize,
     },
-    /// Restore the default ambient selection order and enabled categories.
     ResetSelectionFilter,
     Undo,
     Redo,

@@ -19,6 +19,7 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub context: Option<SketchContextTarget>,
     pub context_serial: u64,
     pub curvature: crate::owner::sketch_curvature::CurvaturePresentation,
+    pub spline_tension: Option<crate::owner::sketch_tools_gui::sketch_spline::SplineTensionDraft>,
     pub recent_constraints: Vec<(DocumentSketchId, SketchConstraintId)>,
     pub constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
 }
@@ -35,6 +36,7 @@ impl Default for SketchCommandMemory {
             context: None,
             context_serial: 0,
             curvature: Default::default(),
+            spline_tension: None,
             recent_constraints: Vec::new(),
             constraint_dialog: None,
         }

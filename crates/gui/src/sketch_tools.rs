@@ -18,6 +18,7 @@ pub enum GuiSketchTool {
     TangentCircle,
     ThreePointArc,
     TangentArc,
+    SplineInterpolation,
 }
 pub(crate) const SECONDARY_SKETCH_TOOLS: [GuiSketchTool; 6] = [
     GuiSketchTool::Circle,
@@ -36,6 +37,7 @@ impl GuiSketchTool {
             Self::ThreePointCenterRectangle => "Three Point Center Rectangle",
             Self::ThreePointArc => "Three Point Arc",
             Self::TangentArc => "Tangent Arc",
+            Self::SplineInterpolation => "Spline Interpolation",
             other => other.label(),
         }
     }
@@ -58,6 +60,7 @@ impl GuiSketchTool {
             Self::TangentCircle => "Tangent Circle",
             Self::ThreePointArc => "3-Point Arc",
             Self::TangentArc => "Tangent Arc",
+            Self::SplineInterpolation => "Spline",
         }
     }
 }

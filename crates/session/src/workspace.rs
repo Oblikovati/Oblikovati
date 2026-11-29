@@ -37,6 +37,7 @@ mod sketch_relation_create;
 mod sketch_relation_delete;
 mod sketch_selection;
 mod sketch_selection_click;
+mod sketch_spline;
 mod sketch_translation;
 mod sketch_visibility;
 use crate::{DocumentSession, TransactionObserver};

@@ -385,6 +385,15 @@ pub trait HeadSketchWork {
             "sketch curvature {action:?}: expected an active sketch owner"
         ))
     }
+    /// Apply a spline editing or placement intent.
+    fn sketch_spline_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSplineAction,
+    ) -> Result<bool, String> {
+        Err(format!(
+            "sketch spline {action:?}: expected an active sketch owner"
+        ))
+    }
     /// Open a text hit in a Ready sketch, for example `work.edit_sketch_text_at(pixel, window)?`.
     fn edit_sketch_text_at(
         &mut self,

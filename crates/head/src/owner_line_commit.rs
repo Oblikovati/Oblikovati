@@ -264,7 +264,12 @@ impl<
         } else {
             session.analyze_sketch(edit.sketch)
         };
-        Some(structure.ok()?.degrees_of_freedom)
+        let extra_handle_dof = snapshot
+            .sketches
+            .get(edit.sketch)
+            .ok()
+            .map_or(0, |placed| placed.geometry().spline_handles().len() * 4);
+        Some(structure.ok()?.degrees_of_freedom + extra_handle_dof)
     }
     pub(super) fn sketch_hud_enabled(&self) -> bool {
         self.sketch_options.heads_up_display

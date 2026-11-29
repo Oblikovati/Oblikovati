@@ -54,13 +54,17 @@ mod sketch_primitive;
 pub use sketch_corner::{SketchCornerCreation, SketchCornerCreationReport};
 mod sketch_relation_create;
 mod sketch_relation_delete;
+mod sketch_spline_edit;
 mod sketch_spline_handle;
 pub use sketch_create::{DocumentSketchCreation, DocumentSketchCreationError};
 pub use sketch_line::*;
 pub use sketch_point::SketchPointPlacement;
 pub use sketch_primitive::{SketchPrimitiveCreationError, SketchPrimitiveCreationReport};
 pub use sketch_relation_create::{SketchGeometricCreationError, SketchGeometricCreationReport};
-pub use sketch_spline_handle::{SketchSplineHandleEdit, SketchSplineHandleReport};
+pub use sketch_spline_edit::SketchSplinePropertyEdit;
+pub use sketch_spline_handle::{
+    SketchSplineHandleEdit, SketchSplineHandleEditError, SketchSplineHandleReport,
+};
 mod sketch_delete;
 pub use datum_delete::{DocumentDatumDeleteError, DocumentDatumDeleteReport};
 mod dimension_names;
@@ -485,12 +489,6 @@ pub use sketch_polygon::{
 mod sketch_slot;
 pub use sketch_slot::{SketchSlotCreation, SketchSlotCreationReport};
 mod sketch_placement_recipe;
-pub use sketch_placement_recipe::{
-    SketchPlacementContext, SketchPlacementCreationError, SketchPlacementCreationReport,
-    SketchPlacementFieldLock,
-};
+pub use sketch_placement_recipe::*;
 mod conditional_projection;
-pub use conditional_projection::{
-    ConditionalFrameSource, ConditionalOriginProjection, ConditionalPointDisplacement,
-    ConditionalProjectedSketchRoot, ConditionalSegmentError, SketchFrameInputBounds,
-};
+pub use conditional_projection::*;

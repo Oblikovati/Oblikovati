@@ -328,6 +328,12 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_curvature_command(action)
     }
+    fn sketch_spline_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSplineAction,
+    ) -> Result<bool, String> {
+        self.sketch_spline_command(action)
+    }
     fn delete_sketch_selection_from_gui(&mut self) -> Result<bool, String> {
         self.delete_gui_sketch_selection()
     }
@@ -417,58 +423,22 @@ impl<
         self.active_sketch_edit()
     }
     fn sketch_preview(&self) -> Option<oblikovati_viewport::ViewportSketchPreview> {
-        if let Some((edit, generation, preview)) = &self.pattern_preview
-            && self.sketch_tool.is_none()
-            && self.sketch_context_valid(edit.document, edit.sketch, *generation)
-        {
-            return Some(preview.clone());
-        }
-
-        if let Some(crate::sketch_tool::SketchToolState::Move(tool)) = &self.sketch_tool {
-            let available =
-                self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-                    && self
-                        .files
-                        .workspace()
-                        .session(tool.edit.document)
-                        .is_ok_and(|session| !session.in_transaction());
-            return available.then(|| tool.preview.clone()).flatten();
-        }
-        if let Some(crate::sketch_tool::SketchToolState::Block(tool)) = &self.sketch_tool {
-            return self
-                .sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-                .then(|| tool.preview.clone())
-                .flatten();
-        }
-        if let Some(crate::sketch_tool::SketchToolState::Text(tool)) = &self.sketch_tool {
-            return self.sketch_text_preview(tool);
-        }
-        let recipe = self.placement_preview()?.clone();
-        let tool = self.placement_state()?;
-        if matches!(
-            tool.tool,
-            crate::SketchPlacementTool::Line | crate::SketchPlacementTool::Point
-        ) || tool.fields_engaged()
-        {
-            return tool.resolved_preview.clone();
-        }
-        let session = self.files.workspace().session(tool.document).ok()?;
-        Some(oblikovati_viewport::ViewportSketchPreview::Recipe {
-            solve_options: session.sketch_solve_options(),
-            plane: tool.plane,
-            recipe,
-        })
+        self.build_sketch_preview()
     }
     fn take_sketch_scene(&mut self) -> Result<Option<crate::HeadSketchSceneUpdate>, String> {
-        let opened_hidden = self.sketch_opened_while_hidden();
-        let active_sketch = self.active_sketch_edit().map(|edit| edit.sketch);
-        let sweep_profile = self.sweep_profile_pick_sketch();
+        let opened = self
+            .sketch_opened_while_hidden()
+            .or(self.sweep_profile_pick_sketch());
+        let active = self
+            .active_sketch_edit()
+            .map(|edit| edit.sketch)
+            .or(self.sweep_profile_pick_sketch());
         let curvature = self.curvature_scene();
         self.sketch_scenes.refresh(
             &mut self.files,
             &mut self.part_scenes,
-            opened_hidden.or(sweep_profile),
-            active_sketch.or(sweep_profile),
+            opened,
+            active,
             curvature,
         )
     }
