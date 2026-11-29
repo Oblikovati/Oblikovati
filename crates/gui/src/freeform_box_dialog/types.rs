@@ -78,6 +78,7 @@ pub enum GuiFreeformAction {
     ToggleSelectThrough,
     OpenEditForm,
     CloseEditForm,
+    EditForm(crate::GuiFreeformEditFormAction),
     OpenCrease,
     OpenUncrease,
     OpenMergeEdges,
@@ -181,6 +182,7 @@ impl GuiFreeformAction {
             Self::Bridge(action) => action.enabled(state),
             Self::MakeUniform(action) => action.enabled(state),
             Self::AlignForm(action) => action.enabled(state),
+            Self::EditForm(action) => action.enabled(state),
             Self::CloseEditForm
             | Self::CancelCrease
             | Self::CloseSymmetry

@@ -343,6 +343,8 @@ pub struct GuiCommandState {
     pub freeform_make_uniform: Option<crate::GuiFreeformMakeUniformState>,
     /// Live Freeform Align Form mode, selectors, preview, and committed alignment count (#3918).
     pub freeform_align: Option<crate::GuiFreeformAlignState>,
+    /// Live Freeform Edit Form selection, mode, space, and manipulator state (#3918).
+    pub freeform_edit_form: Option<crate::GuiFreeformEditFormState>,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.

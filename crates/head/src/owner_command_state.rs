@@ -345,6 +345,7 @@ impl<
             freeform_weld: self.gui_freeform_weld_state(document),
             freeform_make_uniform: self.gui_freeform_make_uniform_state(document),
             freeform_align: self.gui_freeform_align_state(document),
+            freeform_edit_form: self.gui_freeform_edit_form_state(document),
             freeform_box_active: self.create_features.freeform.box_active,
             freeform_box_preview: self.gui_freeform_box_preview(document, doc_gen),
             freeform_box_pick: self.gui_freeform_box_pick(document, doc_gen),

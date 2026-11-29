@@ -23,6 +23,10 @@ pub(super) mod crease_mesh;
 pub(super) mod cylinder;
 #[path = "owner_freeform_cylinder_mesh.rs"]
 pub(super) mod cylinder_mesh;
+#[path = "owner_freeform_edit_form.rs"]
+pub(super) mod edit_form;
+#[path = "owner_freeform_edit_form_mesh.rs"]
+pub(super) mod edit_form_mesh;
 #[path = "owner_freeform_flatten.rs"]
 pub(super) mod flatten;
 #[path = "owner_freeform_flatten_math.rs"]
@@ -136,6 +140,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) weld: weld::FreeformWeldOwnerState,
     pub(in crate::owner) make_uniform: make_uniform::FreeformMakeUniformOwnerState,
     pub(in crate::owner) align: align::FreeformAlignOwnerState,
+    pub(in crate::owner) edit_form: edit_form::FreeformEditFormOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -167,6 +172,7 @@ impl FreeformOwnerState {
         self.weld.clear_draft();
         self.make_uniform.clear_draft();
         self.align.clear_draft();
+        self.edit_form.clear_draft();
     }
 }
 
@@ -306,9 +312,10 @@ impl<
                 }
                 Ok(false)
             }
-            GuiFreeformAction::OpenEditForm
-            | GuiFreeformAction::CloseEditForm
-            | GuiFreeformAction::OpenCrease
+            GuiFreeformAction::OpenEditForm => self.open_freeform_edit_form(),
+            GuiFreeformAction::CloseEditForm => self.close_freeform_edit_form(),
+            GuiFreeformAction::EditForm(action) => self.freeform_edit_form_command(action),
+            GuiFreeformAction::OpenCrease
             | GuiFreeformAction::OpenUncrease
             | GuiFreeformAction::OpenBridge
             | GuiFreeformAction::OpenMergeEdges
@@ -372,6 +379,7 @@ impl<
             Self::pick_freeform_bridge_geometry,
             Self::pick_freeform_make_uniform_geometry,
             Self::pick_freeform_align_geometry,
+            Self::pick_freeform_edit_form_geometry,
             Self::pick_freeform_box_geometry,
             Self::pick_freeform_sphere_geometry,
             Self::pick_freeform_cylinder_geometry,
