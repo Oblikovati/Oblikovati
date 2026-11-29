@@ -248,4 +248,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("shape_generator/modals.rs", "modal:INTRO_TITLE"),
     ("shape_generator/modals.rs", "modal:NOTICE_TITLE"),
     ("shape_generator/modals.rs", "MASS_HUD_WINDOW"),
+    // View > Visibility transient Center of Gravity confirmation and Inspect > Zebra Analysis modal.
+    ("application/view-visibility/mod.rs", "modal:COG_TITLE"),
+    ("application/view-visibility/mod.rs", "modal:ZEBRA_TITLE"),
 ];

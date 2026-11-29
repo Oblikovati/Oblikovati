@@ -27,6 +27,7 @@ pub struct GuiModelBrowser {
     /// Persisted part views, including the active row and stored display settings.
     pub part_design_views: Option<oblikovati_model::part_design_view::PartDesignViews>,
     pub sketches: Vec<GuiBrowserSketch>,
+    pub analyses: Vec<crate::GuiBrowserAnalysis>,
     /// Definitions and their placed instances, in authored order.
     pub block_definitions: Vec<String>,
     pub block_instances: Vec<GuiBrowserBlockInstance>,

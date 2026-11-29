@@ -4,6 +4,9 @@ use super::{ApplicationWorld, diagnostics, world::squeezed};
 use cucumber::{given, then, when};
 use oblikovati_persistence::package::DocumentPackage;
 
+#[path = "view-visibility/steps.rs"]
+mod view_visibility;
+
 const MASTER: &str = "All Workfeatures";
 const ORIGIN_PLANES: &str = "Origin Planes";
 

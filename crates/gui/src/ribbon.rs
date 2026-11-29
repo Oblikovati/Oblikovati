@@ -63,6 +63,7 @@ pub(crate) enum RibbonTab {
     Annotate,
     Presentation,
     Sketch,
+    Inspect,
     Freeform,
     Repair,
     Analysis,
@@ -81,6 +82,7 @@ impl RibbonTab {
             Self::Annotate => "Annotate",
             Self::Presentation => "Presentation",
             Self::Sketch => "Sketch",
+            Self::Inspect => "Inspect",
             Self::Freeform => "Freeform",
             Self::Repair => "Repair",
             Self::Analysis => "Analysis",
@@ -338,6 +340,9 @@ fn document_tabs(
     if *key == PART_RIBBON || *key == ASSEMBLY_RIBBON {
         if *key == PART_RIBBON || sketch {
             tabs.push(RibbonTab::Sketch);
+        }
+        if *key == PART_RIBBON {
+            tabs.push(RibbonTab::Inspect);
         }
         tabs.push(RibbonTab::Tools);
         tabs.push(RibbonTab::Manage);

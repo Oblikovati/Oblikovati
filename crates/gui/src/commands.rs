@@ -59,6 +59,7 @@ pub enum GuiShellAction {
     /// Hide or restore surrounding model bodies while a sketch is edited.
     SetSketchIsolation(bool),
     SetOverlayVisibility(crate::GuiOverlayCategory, bool),
+    ViewVisibility(crate::GuiViewVisibilityAction),
     SetPartOptions(oblikovati_model::application_options::PartApplicationOptions),
     SketchMove(crate::GuiSketchMoveAction),
     SketchCurvature(crate::GuiCurvatureAction),

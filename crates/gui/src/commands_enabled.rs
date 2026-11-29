@@ -175,6 +175,15 @@ impl GuiShellAction {
             }
             Self::SetSketchOptions(_) => state.sketch_options.is_some(),
             Self::SetOverlayVisibility(..) => state.document.is_some(),
+            Self::ViewVisibility(action) => match action {
+                crate::GuiViewVisibilityAction::ToggleAnalysis => {
+                    state.document.is_some() && state.view_visibility.analysis_available
+                }
+                crate::GuiViewVisibilityAction::ToggleSliceGraphics => {
+                    state.authoring == GuiAuthoringContext::Sketch
+                }
+                _ => state.document.is_some(),
+            },
             Self::SetDocumentSketchSettings { document, .. } => {
                 sketch_enabled::settings_available(state, *document)
             }

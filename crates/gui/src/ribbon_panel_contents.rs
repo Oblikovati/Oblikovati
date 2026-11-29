@@ -16,6 +16,7 @@ pub(crate) use muted::{
     floating_notes,
 };
 mod sketch;
+mod view_visibility;
 use muted::{muted_icon_commands, part_modify_controls};
 
 /// Beside the format toggles, which fill the panel's height.
@@ -183,7 +184,12 @@ pub(crate) fn draw_panel_content(
             }
             return appearance_controls(ui, state, owners.editor, owners.icons, actions);
         }
-        RibbonPanel::Visibility => sketch::visibility_controls(ui, origin, state, owners, actions),
+        RibbonPanel::Visibility => {
+            view_visibility::draw_visibility_panel(ui, origin, state, owners, actions)
+        }
+        RibbonPanel::InspectAnalysis => {
+            view_visibility::draw_inspect_analysis_panel(ui, state, owners)
+        }
         RibbonPanel::Windows => appearance_view::windows(ui, origin, state, owners, actions),
         RibbonPanel::PartPrimitives => muted_icon_commands(
             ui,

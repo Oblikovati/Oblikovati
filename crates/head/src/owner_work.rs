@@ -476,7 +476,7 @@ impl<
     }
     crate::work_datum::datum_view_owner_methods!();
     fn take_scene(&mut self) -> Result<Option<crate::HeadSceneUpdate>, String> {
-        self.take_scene_with_extrusion_preview()
+        self.take_scene_with_view_visibility()
     }
     fn close_allowed(&mut self) -> Result<bool, String> {
         self.refused_close = self.close_blockers()?;

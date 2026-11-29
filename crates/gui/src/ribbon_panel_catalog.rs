@@ -37,6 +37,7 @@ pub(crate) enum RibbonPanel {
     Navigate,
     Appearance,
     Visibility,
+    InspectAnalysis,
     Windows,
     Component,
     SheetMetalTools,
@@ -119,6 +120,7 @@ impl RibbonPanel {
             Self::Navigate => "Navigate",
             Self::Appearance => "Appearance",
             Self::Visibility => "Visibility",
+            Self::InspectAnalysis => "Analysis",
             Self::Windows => "Windows",
             Self::Component => "Component",
             Self::SheetMetalTools => "Sheet Metal",
@@ -215,6 +217,7 @@ impl RibbonPanel {
             | Self::ToolTeamWeb
             | Self::Appearance
             | Self::Visibility
+            | Self::InspectAnalysis
             | Self::Windows
             | Self::Component
             | Self::SheetMetalTools
@@ -393,6 +396,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             panels
         }
         RibbonTab::Repair => vec![RepairTools, RepairModify, RepairExit],
+        RibbonTab::Inspect => vec![ToolMeasure, InspectAnalysis],
         RibbonTab::Manage if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) => {
             vec![
                 ManageUpdate,

@@ -103,6 +103,8 @@ pub(super) mod owner_thread;
 pub(super) mod owner_ucs;
 #[path = "owner_unwrap.rs"]
 pub(super) mod owner_unwrap;
+#[path = "owner_view_visibility.rs"]
+pub(super) mod owner_view_visibility;
 #[path = "owner_work_axis.rs"]
 pub(super) mod owner_work_axis;
 #[path = "owner_work_plane.rs"]
@@ -161,6 +163,7 @@ pub(super) struct CreateFeatureState {
     pub(super) work_axis: owner_work_axis::WorkAxisOwnerState,
     pub(super) work_point: owner_work_point::WorkPointOwnerState,
     pub(super) work_plane: owner_work_plane::WorkPlaneOwnerState,
+    pub(super) view_visibility: owner_view_visibility::ViewVisibilityStore,
 }
 
 impl<

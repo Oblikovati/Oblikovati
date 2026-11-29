@@ -452,17 +452,14 @@ pub use face_properties::GuiFaceProperties;
 mod marking_menu;
 mod marking_menu_layout;
 mod offset_plane;
-mod work_point;
-pub use work_point::{
-    GuiGroundedPointState, GuiWorkPointAction, GuiWorkPointMarker, GuiWorkPointMode,
-    GuiWorkPointState,
-};
 mod part_context_menu;
 mod work_axis_action;
+mod work_point;
 pub use dimensions::{GuiDimensionAction, GuiDimensionDraft};
 pub use work_axis_action::{GuiWorkAxisAction, GuiWorkAxisDisplay, GuiWorkAxisMode};
 
 mod dimension_labels;
+pub use application::view_visibility::*;
 pub use application::workspace_layout::object_visibility::GuiOverlayCategory;
 pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
 
@@ -489,7 +486,6 @@ mod freeform_crease_dialog;
 mod freeform_make_uniform_dialog;
 mod freeform_merge_edges_dialog;
 mod freeform_subdivide_dialog;
-pub use freeform_crease_dialog::{GuiFreeformCreaseMode, GuiFreeformCreaseState};
 mod freeform_weld_vertices_dialog;
 mod helical_curve_dialog;
 mod model_state_table;

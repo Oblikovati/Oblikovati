@@ -116,31 +116,6 @@ pub(super) fn sketch_create_controls(
     );
     drop(disabled);
 }
-
-/// The View checklist and the existing command to show or hide every sketch.
-pub(super) fn visibility_controls(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let icons = owners.icons;
-    let (_, mut size) = icons.appearance.cell(0);
-    if icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal {
-        size[0] = 140.;
-    }
-    let disabled = ui.begin_disabled(state.document.is_none());
-    owners.workspace.pending_layout |= owners
-        .workspace
-        .object_visibility
-        .ribbon(ui, icons, size, actions);
-    drop(disabled);
-    let (position, size) = icons.appearance.cell(1);
-    icons.cursor(ui, origin, position);
-    sketch_visibility(ui, state, icons, size, actions);
-}
-
 pub(super) fn draw_start_sketch_split(
     ui: &Ui,
     state: &GuiCommandState,
@@ -177,38 +152,4 @@ pub(super) fn draw_start_sketch_split(
         }
         drop(disabled);
     }
-}
-
-fn sketch_visibility(
-    ui: &Ui,
-    state: &GuiCommandState,
-    icons: &crate::icons::GuiRibbonIcons,
-    size: [f32; 2],
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let sketches = state
-        .browser
-        .as_ref()
-        .map_or(&[][..], |browser| &browser.sketches);
-    let hide = sketches.iter().any(|row| row.visible);
-    let disabled = ui.begin_disabled(sketches.is_empty() || state.transaction_open);
-    let label = if hide {
-        "Hide Sketches"
-    } else {
-        "Show Sketches"
-    };
-    let pressed = icons.button(ui, label, crate::icons::IconGlyph::SketchVisibility, size);
-    drop(disabled);
-    let Some(document) = state.document.filter(|_| pressed) else {
-        return;
-    };
-    actions.extend(
-        sketches
-            .iter()
-            .map(|row| GuiShellAction::SetSketchVisibility {
-                document,
-                sketch: row.id,
-                visible: !hide,
-            }),
-    );
 }

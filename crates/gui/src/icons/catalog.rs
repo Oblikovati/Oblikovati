@@ -191,6 +191,12 @@ glyph_catalog! {
     EditFactoryScope => "edit-factory-scope",
     FreeformSphere => "freeform-sphere",
     ShapeGenerator => "shape-generator",
+    CenterOfGravity => "drawing-cog-marker",
+    SurfaceAnalysis => "surface-analysis",
+    Zebra => "zebra",
+    MateGlyph => "mate",
+    SliceGraphics => "drawing-slice-view",
+    SectionView => "drawing-section-view",
 }
 
 pub(crate) fn document_glyph(kind: crate::GuiTemplateKind) -> IconGlyph {

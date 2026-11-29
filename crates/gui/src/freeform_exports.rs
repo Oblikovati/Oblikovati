@@ -19,6 +19,7 @@ pub use crate::freeform_convert_dialog::{
     GuiFreeformConvertAction, GuiFreeformConvertPick, GuiFreeformConvertPreview,
     GuiFreeformConvertPreviewState, GuiFreeformConvertRequest, GuiFreeformConvertSpacing,
 };
+pub use crate::freeform_crease_dialog::{GuiFreeformCreaseMode, GuiFreeformCreaseState};
 pub use crate::freeform_cylinder_dialog::{
     GuiFreeformCylinderAction, GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget,
     GuiFreeformCylinderPreview, GuiFreeformCylinderPreviewState, GuiFreeformCylinderRequest,
@@ -85,4 +86,8 @@ pub use crate::helical_curve_dialog::types::{
     GuiHelicalCurveDefinition, GuiHelicalCurveEditSeed, GuiHelicalCurvePreview,
     GuiHelicalCurvePreviewState, GuiHelicalCurveRequest, GuiHelicalCurveViewportPick,
     GuiSpatialSketchAction,
+};
+pub use crate::work_point::{
+    GuiGroundedPointState, GuiWorkPointAction, GuiWorkPointMarker, GuiWorkPointMode,
+    GuiWorkPointState,
 };
