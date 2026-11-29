@@ -191,7 +191,14 @@ impl BrowserTree<'_> {
         self.modeling("End of Assembly", view, actions);
     }
     fn occurrences(&self, rows: &[GuiBrowserOccurrence], actions: &mut Vec<GuiShellAction>) {
-        browser_occurrences::draw_occurrences(self.ui, self.state, self.browser, rows, actions);
+        browser_occurrences::draw_occurrences(
+            self.ui,
+            self.state,
+            self.browser,
+            rows,
+            self.expansion,
+            actions,
+        );
     }
     fn drawing(&self, view: &mut BrowserView) {
         let drawing = self

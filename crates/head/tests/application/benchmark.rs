@@ -190,6 +190,8 @@ mod appearance_editor_scenarios;
 mod application_closing;
 #[path = "../assembly/assembly-bill-of-materials/steps.rs"]
 mod assembly_bill_of_materials;
+#[path = "../assembly/assembly-browser-tree/steps.rs"]
+mod assembly_browser_tree;
 #[path = "../assembly/assembly-component-copy/steps.rs"]
 mod assembly_component_copy;
 #[path = "../assembly/assembly-component-mirror/steps.rs"]
@@ -449,51 +451,5 @@ fn scenario_matches(name: &str, wanted: &str) -> bool {
     }
     true
 }
-#[test]
-fn scenario_filter_matches_expanded_outline_names() {
-    assert!(scenario_matches("Value one ends", "Value <x> ends"));
-    assert!(scenario_matches("Value two ends", "Value <x> ends"));
-    assert!(!scenario_matches("Value one stops", "Value <x> ends"));
-    assert!(scenario_matches("regular scenario", "regular"));
-}
-fn scenario_root() -> PathBuf {
-    scenario_source::root(std::env::var_os("OBK_BDD_ROOT"))
-}
-fn verify_scenario_source(root: &std::path::Path) -> Result<(), String> {
-    let strict = std::env::var_os("OBK_BDD_REQUIRE_PINNED").is_some();
-    scenario_source::validate_gate_filters(strict, &scenario_source::configured_filters())?;
-    scenario_source::verify_required(root, std::env::var_os("OBK_BDD_ROOT").is_some(), strict)
-}
-fn feature_root(area: &str) -> PathBuf {
-    let root = scenario_root();
-    verify_scenario_source(&root).unwrap_or_else(|error| panic!("{error}"));
-    assert!(
-        root.is_absolute(),
-        "scenario root {root:?}: expected absolute"
-    );
-    let features = root.join("features").join(area);
-    assert!(
-        features.is_dir(),
-        "scenario root {root:?}: expected features/{area}"
-    );
-    let Some(feature) = std::env::var_os("OBK_BDD_FEATURE") else {
-        return features;
-    };
-    let feature = feature.to_str().expect("BDD feature: expected UTF-8");
-    assert!(
-        !feature.is_empty() && feature.bytes().all(|b| b.is_ascii_lowercase() || b == b'-'),
-        "BDD feature {feature:?}: expected a folder name"
-    );
-    let selected = features.join(feature);
-    assert!(
-        selected.is_dir(),
-        "BDD feature {feature:?}: expected feature folder"
-    );
-    selected
-}
-#[test]
-fn default_scenario_source_is_the_pinned_checkout() {
-    let root = scenario_source::root(None);
-    assert!(root.join(".git").is_dir(), "expected pinned Git checkout");
-    scenario_source::verify_required(&root, false, false).unwrap();
-}
+mod benchmark_paths;
+use benchmark_paths::{feature_root, scenario_root, verify_scenario_source};
