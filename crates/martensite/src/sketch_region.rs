@@ -147,7 +147,7 @@ fn measure_region(area: &Shape) -> Result<SketchRegionMeasure, SketchRegionFailu
 }
 fn profile_edges(sketch: &Sketch2D) -> Result<Vec<Edge>, SketchRegionFailure> {
     sketch
-        .profile_curve_ids()
+        .region_curve_ids()
         .into_iter()
         .map(|entity| profile_edge(sketch, entity))
         .collect()

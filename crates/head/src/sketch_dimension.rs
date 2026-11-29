@@ -111,7 +111,7 @@ impl SketchDimensionState {
             return Ok(None);
         }
         let at = self.cursor.unwrap_or([0., 0.]);
-        let (kind, _, orientation) = dimension_selection_recipe(
+        let (kind, _, orientation, _) = dimension_selection_recipe(
             geometry,
             &selected,
             at,
@@ -152,14 +152,15 @@ impl SketchDimensionState {
         position: [f64; 2],
     ) -> Result<AddDimensionArgs, String> {
         let selected = operands::resolve(geometry, picks)?;
-        let (kind, entities, orientation) = dimension_selection_recipe(
+        let (kind, entities, orientation, linear_diameter) = dimension_selection_recipe(
             geometry,
             &selected,
             position,
             self.orientation_override,
             self.curve_kind_override.clone(),
         )?;
-        let input = dimension_measurement_input(kind.0.as_ref(), &entities, &orientation)?;
+        let input =
+            dimension_measurement_input(kind.0.as_ref(), &entities, &orientation, linear_diameter)?;
         let measured = geometry
             .measure_dimension_input(&input)
             .map_err(|cause| cause.to_string())?;
@@ -171,6 +172,7 @@ impl SketchDimensionState {
             kind: kind.0.to_string(),
             entities: Some(entities),
             orientation,
+            linear_diameter,
             expression,
             text_point: Some(
                 position
@@ -193,27 +195,41 @@ fn dimension_selection_recipe(
     at: [f64; 2],
     orientation_override: Option<DistanceMeasure>,
     curve_kind_override: Option<DimensionConstraintKind>,
-) -> Result<(DimensionConstraintKind, Vec<u64>, String), String> {
+) -> Result<(DimensionConstraintKind, Vec<u64>, String, bool), String> {
     if let [operand] = selected
         && matches!(operand.category, Circular | Elliptical)
     {
         let kind = curve_dimension_kind(geometry, *operand, at, curve_kind_override)?;
-        return Ok((kind, vec![operand.id.0], String::new()));
+        return Ok((kind, vec![operand.id.0], String::new(), false));
     }
     let lines = operands::ids(selected, Line);
     if let [first, second, ..] = lines.as_slice() {
         if lines_parallel(geometry, *first, *second)? {
+            let first_cl = geometry.is_centerline(*first).unwrap_or(false);
+            let second_cl = geometry.is_centerline(*second).unwrap_or(false);
+            let linear_diameter = first_cl != second_cl;
+            let (regular, axis) = if first_cl && !second_cl {
+                (*second, *first)
+            } else {
+                (*first, *second)
+            };
             let anchor = geometry
-                .line(*first)
+                .line(regular)
                 .map_err(|cause| cause.to_string())?
                 .endpoints[0];
             return Ok((
                 DIM_CONSTRAINT_OFFSET,
-                vec![anchor.0, second.0],
+                vec![anchor.0, axis.0],
                 String::new(),
+                linear_diameter,
             ));
         }
-        return Ok((DIM_CONSTRAINT_ANGLE, vec![first.0, second.0], String::new()));
+        return Ok((
+            DIM_CONSTRAINT_ANGLE,
+            vec![first.0, second.0],
+            String::new(),
+            false,
+        ));
     }
     let points = operands::ids(selected, Point);
     if let ([point], [line]) = (points.as_slice(), lines.as_slice()) {
@@ -222,7 +238,13 @@ fn dimension_selection_recipe(
             .map_err(|cause| cause.to_string())?
             .endpoints;
         if !endpoints.contains(point) {
-            return Ok((DIM_CONSTRAINT_OFFSET, vec![point.0, line.0], String::new()));
+            let linear_diameter = geometry.is_centerline(*line).unwrap_or(false);
+            return Ok((
+                DIM_CONSTRAINT_OFFSET,
+                vec![point.0, line.0],
+                String::new(),
+                linear_diameter,
+            ));
         }
     }
     let points = dimension_point_pair(geometry, selected, &lines)?;
@@ -241,6 +263,7 @@ fn dimension_selection_recipe(
         DIM_CONSTRAINT_DISTANCE,
         points.map(|id| id.0).to_vec(),
         orientation.into(),
+        false,
     ))
 }
 fn lines_parallel(
@@ -352,10 +375,13 @@ pub(crate) fn dimension_measurement_input(
     kind: &str,
     entities: &[u64],
     orientation: &str,
+    linear_diameter: bool,
 ) -> Result<SketchDimensionalConstraintCreation, String> {
     let input = match entities {
         [curve] => curve_dimension_input(kind, SketchEntityId(*curve)),
-        [first, second] => pair_dimension_input(kind, [*first, *second], orientation),
+        [first, second] => {
+            pair_dimension_input(kind, [*first, *second], orientation, linear_diameter)
+        }
         _ => None,
     };
     input.ok_or_else(|| format!(
@@ -390,6 +416,7 @@ fn pair_dimension_input(
     kind: &str,
     entities: [u64; 2],
     orientation: &str,
+    linear_diameter: bool,
 ) -> Option<SketchDimensionalConstraintCreation> {
     use SketchDimensionalConstraintCreation::{Measured, Seeded};
     let points = entities.map(SketchEntityId);
@@ -406,7 +433,7 @@ fn pair_dimension_input(
         kind if kind == DIM_CONSTRAINT_OFFSET.0.as_ref() => {
             Seeded(SeededDimensionOperands::Offset {
                 point_line: points,
-                linear_diameter: false,
+                linear_diameter,
             })
         }
         _ => return None,

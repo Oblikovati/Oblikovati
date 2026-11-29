@@ -7,6 +7,8 @@ mod arc_center_point;
 mod arc_tangent;
 #[path = "arc-three-point/steps.rs"]
 mod arc_three_point;
+#[path = "centerline/steps.rs"]
+mod centerline;
 #[cfg(target_os = "linux")]
 #[path = "chamfer/advanced_steps.rs"]
 mod chamfer_advanced_steps;
@@ -237,6 +239,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "arc-center-point",
     "arc-tangent",
     "arc-three-point",
+    "centerline",
     "chamfer",
     "circle-center-point",
     "circle-tangent",
