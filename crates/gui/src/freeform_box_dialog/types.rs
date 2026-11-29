@@ -89,6 +89,7 @@ pub enum GuiFreeformAction {
     OpenSymmetry,
     SetSymmetryTarget(crate::GuiFreeformSymmetryTarget),
     CloseSymmetry,
+    Subdivide(crate::GuiFreeformSubdivideAction),
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
     Convert(crate::GuiFreeformConvertAction),
@@ -183,6 +184,7 @@ impl GuiFreeformAction {
             }
             Self::Convert(action) => action.enabled(state),
             Self::InsertEdge(action) => action.enabled(state),
+            Self::Subdivide(action) => action.enabled(state),
         }
     }
 }

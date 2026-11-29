@@ -203,6 +203,7 @@ enum Draft {
     FreeformInsertEdge,
     FreeformSymmetry,
     FreeformFlatten,
+    FreeformSubdivide,
     MoveBody,
 }
 
@@ -380,6 +381,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::FreeformFlatten(crate::GuiFreeformFlattenAction::Open) => {
             Draft::FreeformFlatten
         }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::Subdivide(
+            crate::GuiFreeformSubdivideAction::Open,
+        )) => Draft::FreeformSubdivide,
         _ => return None,
     })
 }

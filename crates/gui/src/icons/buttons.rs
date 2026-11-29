@@ -308,6 +308,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::Freeform(crate::GuiFreeformAction::OpenSymmetry) => {
             IconGlyph::FreeformSymmetry
         }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::Subdivide(
+            crate::GuiFreeformSubdivideAction::Open,
+        )) => IconGlyph::FreeformSubdivide,
         GuiShellAction::Freeform(crate::GuiFreeformAction::Finish) => IconGlyph::FinishSketch,
         GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance(
             crate::GuiFreeformAddDistanceAction::Open,

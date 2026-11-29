@@ -45,6 +45,10 @@ pub use crate::freeform_sphere_dialog::{
     GuiFreeformSphereAction, GuiFreeformSpherePick, GuiFreeformSpherePickTarget,
     GuiFreeformSpherePreview, GuiFreeformSpherePreviewState, GuiFreeformSphereRequest,
 };
+pub use crate::freeform_subdivide_dialog::{
+    GuiFreeformSubdivideAction, GuiFreeformSubdivideMode, GuiFreeformSubdividePick,
+    GuiFreeformSubdividePreview, GuiFreeformSubdividePreviewState, GuiFreeformSubdivideRequest,
+};
 pub use crate::freeform_symmetry_dialog::{
     GuiFreeformBoxSide, GuiFreeformSymmetryFace, GuiFreeformSymmetryPick, GuiFreeformSymmetryTarget,
 };

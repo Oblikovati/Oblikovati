@@ -124,14 +124,9 @@ fn dialog_closes(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
     world.expect_no_text(SAVE_IN);
     world.expect_no_text("General Properties");
-    assert!(super::diagnostics::window_geometry("Customize").is_none());
-    assert!(super::diagnostics::window_geometry("Edit Annotation Scale").is_none());
-    assert!(super::diagnostics::window_geometry("Stitch").is_none());
-    assert!(super::diagnostics::window_geometry("Trim Surface").is_none());
-    assert!(super::diagnostics::window_geometry("Crease").is_none());
-    assert!(super::diagnostics::window_geometry("Uncrease").is_none());
-    assert!(super::diagnostics::window_geometry("Insert Edge").is_none());
-    assert!(super::diagnostics::window_geometry("Symmetry").is_none());
+    for title in "Customize|Edit Annotation Scale|Stitch|Trim Surface|Crease|Uncrease|Insert Edge|Symmetry|Subdivide".split('|') {
+        assert!(super::diagnostics::window_geometry(title).is_none());
+    }
 }
 #[then("the active document tab displays the saved file name")]
 fn tab_has_file_name(world: &mut ApplicationWorld) {

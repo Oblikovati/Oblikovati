@@ -41,6 +41,10 @@ pub(super) mod quadball_mesh;
 pub(super) mod sphere;
 #[path = "owner_freeform_sphere_mesh.rs"]
 pub(super) mod sphere_mesh;
+#[path = "owner_freeform_subdivide.rs"]
+pub(super) mod subdivide;
+#[path = "owner_freeform_subdivide_mesh.rs"]
+pub(super) mod subdivide_mesh;
 #[path = "owner_freeform_symmetry.rs"]
 pub(super) mod symmetry;
 #[path = "owner_freeform_thicken.rs"]
@@ -113,6 +117,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) insert_edge: insert_edge::FreeformInsertEdgeOwnerState,
     pub(in crate::owner) symmetry: symmetry::FreeformSymmetryOwnerState,
     pub(in crate::owner) flatten: flatten::FreeformFlattenOwnerState,
+    pub(in crate::owner) subdivide: subdivide::FreeformSubdivideOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -139,6 +144,7 @@ impl FreeformOwnerState {
         self.insert_edge.clear_draft();
         self.symmetry.clear();
         self.flatten.clear_draft();
+        self.subdivide.clear_draft();
     }
 }
 
@@ -300,6 +306,7 @@ impl<
                 self.create_features.freeform.symmetry.clear();
                 Ok(false)
             }
+            GuiFreeformAction::Subdivide(sub) => self.freeform_subdivide_command(sub),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
             GuiFreeformAction::Convert(action) => self.freeform_convert_command(action),

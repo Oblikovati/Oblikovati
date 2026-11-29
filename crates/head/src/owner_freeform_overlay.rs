@@ -6,6 +6,7 @@ use super::{
     plane_mesh::build_freeform_plane_preview_triangles,
     quadball_mesh::build_freeform_quadball_preview_triangles,
     sphere_mesh::build_freeform_sphere_preview_triangles,
+    subdivide_mesh::build_cage_display_triangles,
     thicken_mesh::build_freeform_thicken_plane_preview_triangles,
     torus_mesh::build_freeform_torus_preview_triangles,
 };
@@ -98,6 +99,12 @@ impl<
             .flatten
             .committed_overrides
             .get(&(document, form_id));
+        let custom_cage = self
+            .create_features
+            .freeform
+            .subdivide
+            .cages
+            .get(&(document, form_id));
         if def.is_finished()
             && smooth
             && !translucent
@@ -105,22 +112,40 @@ impl<
             && !has_bridges
             && !flatten_active
             && overrides.is_none()
+            && custom_cage.is_none()
         {
             return Ok((tris, false));
         }
-        if !def.is_finished() || !smooth || translucent || flatten_active || overrides.is_some() {
+        if !def.is_finished()
+            || !smooth
+            || translucent
+            || flatten_active
+            || overrides.is_some()
+            || custom_cage.is_some()
+        {
             for (idx, primitive) in def.primitives().iter().enumerate() {
                 let thicken_op = def.thickens().iter().rev().find(|op| op.body_index == idx);
                 match primitive {
                     FreeformPrimitive::Box(spec) => {
                         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                        tris.extend(build_freeform_box_triangles_with_overrides(
-                            &plane,
-                            spec,
-                            overrides,
-                            smooth,
-                            translucent,
-                        ));
+                        if let Some(cage) = custom_cage {
+                            tris.extend(build_cage_display_triangles(
+                                &plane,
+                                spec,
+                                cage,
+                                smooth,
+                                translucent,
+                                &[],
+                            ));
+                        } else {
+                            tris.extend(build_freeform_box_triangles_with_overrides(
+                                &plane,
+                                spec,
+                                overrides,
+                                smooth,
+                                translucent,
+                            ));
+                        }
                     }
                     FreeformPrimitive::Sphere(spec) => {
                         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
@@ -172,7 +197,7 @@ impl<
         tris.extend(self.freeform_flatten_overlay_triangles(document)?);
         Ok((
             tris,
-            def.is_finished() && (translucent || overrides.is_some()),
+            def.is_finished() && (translucent || overrides.is_some() || custom_cage.is_some()),
         ))
     }
 

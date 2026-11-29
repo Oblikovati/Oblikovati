@@ -72,6 +72,8 @@ mod solid_freeform_quadball;
 mod solid_freeform_select_through;
 #[path = "../freeform-sphere/steps.rs"]
 mod solid_freeform_sphere;
+#[path = "../freeform-subdivide/steps.rs"]
+mod solid_freeform_subdivide;
 #[path = "../freeform-symmetry/steps.rs"]
 mod solid_freeform_symmetry;
 #[path = "../freeform-thicken/steps.rs"]

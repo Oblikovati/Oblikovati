@@ -38,6 +38,18 @@ pub(super) fn freeform_edit_controls(
     let (position, size) = icons.appearance.cell(2);
     icons.cursor(ui, origin, position);
     draw_symmetry_menu_button(ui, state, icons, size, actions);
+    let (position, size) = icons.appearance.cell(3);
+    icons.cursor(ui, origin, position);
+    icons.command_button(
+        ui,
+        "Subdivide",
+        GuiShellAction::Freeform(GuiFreeformAction::Subdivide(
+            crate::GuiFreeformSubdivideAction::Open,
+        )),
+        state,
+        size,
+        actions,
+    );
 }
 
 fn draw_symmetry_menu_button(

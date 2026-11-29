@@ -339,6 +339,8 @@ impl<
             freeform_select_through: self.create_features.freeform.select_through.0,
             freeform_crease: self.gui_freeform_crease_state(document),
             freeform_bridge: self.gui_freeform_bridge_state(document),
+            freeform_subdivide_preview: self.gui_freeform_subdivide_preview(document, doc_gen),
+            freeform_subdivide_pick: self.gui_freeform_subdivide_pick(document, doc_gen),
             freeform_box_active: self.create_features.freeform.box_active,
             freeform_box_preview: self.gui_freeform_box_preview(document, doc_gen),
             freeform_box_pick: self.gui_freeform_box_pick(document, doc_gen),

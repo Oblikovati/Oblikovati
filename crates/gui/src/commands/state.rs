@@ -331,6 +331,10 @@ pub struct GuiCommandState {
     pub freeform_crease: Option<crate::GuiFreeformCreaseState>,
     /// Live Freeform Bridge selection, preview, and committed bridge counts (#3918).
     pub freeform_bridge: Option<crate::GuiFreeformBridgeState>,
+    /// Generation-scoped preview snapshot for the active Freeform Subdivide draft (#3918).
+    pub freeform_subdivide_preview: Option<crate::GuiFreeformSubdividePreviewState>,
+    /// Latest freeform face pick routed to the active Freeform Subdivide dialog (#3918).
+    pub freeform_subdivide_pick: Option<crate::GuiFreeformSubdividePick>,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.
