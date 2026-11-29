@@ -8,7 +8,8 @@ use oblikovati_model::{
     history::{
         DocumentSnapshot, EditError, RecipeReservations, SketchCurveTangentArcCreation,
         SketchLineChainCreation, SketchLineChainCreationReport, SketchLineCreationError,
-        SketchTangentArcCreation, SketchTangentArcReport,
+        SketchTangentArcCreation, SketchTangentArcReport, SketchTangentCircleCreation,
+        SketchTangentCircleReport,
     },
     sketch::{Sketch2D, SketchEntityId, SketchInferenceCandidates, SketchInferencePolicy},
 };
@@ -139,6 +140,23 @@ impl<O: TransactionObserver> DocumentSession<O> {
         self.run_projected(
             "Create Tangent Arc",
             |snapshot, ids| snapshot.create_curve_tangent_arc(sketch, input, options, ids),
+            |snapshot, report| {
+                chain_solution(snapshot, report.sketch)?;
+                Ok(report)
+            },
+        )
+    }
+    /// Create one circle tangent to three distinct lines as its own history step.
+    /// Example: `session.create_tangent_circle(sketch, &input)?;`.
+    pub fn create_tangent_circle(
+        &mut self,
+        sketch: DocumentSketchId,
+        input: &SketchTangentCircleCreation,
+    ) -> Result<SketchTangentCircleReport, CommandError<SketchLineCreationError>> {
+        let options = self.sketch_options;
+        self.run_projected(
+            "Create Tangent Circle",
+            |snapshot, ids| snapshot.create_tangent_circle(sketch, input, options, ids),
             |snapshot, report| {
                 chain_solution(snapshot, report.sketch)?;
                 Ok(report)

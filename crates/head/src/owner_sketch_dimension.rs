@@ -132,6 +132,7 @@ impl<
             committed: None,
             refusal: None,
             choice_required: false,
+            escape_once_after_accept: false,
         })));
         self.dimension_prompt(false);
         Ok(true)
@@ -149,6 +150,7 @@ impl<
             .proposal
             .clone()
             .ok_or_else(|| "dimension proposal None: expected a placed request".to_string())?;
+        let edited_placed = committed.is_some();
         if let Some(owned) = committed {
             self.edit_placed_dimension(edit, &owned, expression, driven)?;
         } else {
@@ -163,6 +165,9 @@ impl<
                 .map_err(|cause| cause.to_string())?;
         }
         self.reset_dimension_draft(id)?;
+        if edited_placed && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
+            tool.escape_once_after_accept = true;
+        }
         Ok(true)
     }
     fn edit_placed_dimension(
@@ -262,6 +267,12 @@ impl<
                 ..
             })
         ) {
+            if tool.escape_once_after_accept {
+                tool.escape_once_after_accept = false;
+                self.dimension_prompt(false);
+                self.sketch_tool = Some(SketchToolState::Dimension(tool));
+                return true;
+            }
             self.command_notice = Some(match self.clear_geometric_picks(tool.edit) {
                 Ok(()) => DesktopCommandNotice::Ready,
                 Err(cause) => DesktopCommandNotice::AuthoringFailed { cause },

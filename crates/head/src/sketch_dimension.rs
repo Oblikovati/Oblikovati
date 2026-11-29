@@ -6,8 +6,9 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_DISTANCE, DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,
-        DIM_CONSTRAINT_ELLIPSE_RADIUS, DIM_CONSTRAINT_RADIUS, DimensionConstraintKind,
+        DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_DISTANCE,
+        DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS, DIM_CONSTRAINT_ELLIPSE_RADIUS, DIM_CONSTRAINT_RADIUS,
+        DimensionConstraintKind,
     },
     wire::AddDimensionArgs,
 };
@@ -31,6 +32,7 @@ pub(crate) struct SketchDimensionState {
     pub committed: Option<oblikovati_gui::GuiDimensionEdit>,
     pub refusal: Option<String>,
     pub choice_required: bool,
+    pub escape_once_after_accept: bool,
 }
 impl SketchDimensionState {
     /// Clear a completed draft for the next dimension; example: `state.reset_draft(serial, generation)`.
@@ -43,6 +45,7 @@ impl SketchDimensionState {
         self.committed = None;
         self.refusal = None;
         self.choice_required = false;
+        self.escape_once_after_accept = false;
     }
     pub(crate) fn wants(
         &self,
@@ -149,7 +152,11 @@ fn curve_dimension_kind(
     at: [f64; 2],
 ) -> Result<DimensionConstraintKind, String> {
     match operand.category {
-        Circular => Ok(DIM_CONSTRAINT_RADIUS),
+        Circular => Ok(if geometry.circle(operand.id).is_ok() {
+            DIM_CONSTRAINT_DIAMETER
+        } else {
+            DIM_CONSTRAINT_RADIUS
+        }),
         Elliptical => ellipse_dimension_kind(geometry, operand.id, at),
         _ => Err(format!(
             "dimension curve {operand:?}: expected a circular or elliptical curve"
@@ -236,6 +243,9 @@ fn curve_dimension_input(
     let measured = match kind {
         kind if kind == DIM_CONSTRAINT_RADIUS.0.as_ref() => {
             MeasuredDimensionOperands::Radius { curve }
+        }
+        kind if kind == DIM_CONSTRAINT_DIAMETER.0.as_ref() => {
+            MeasuredDimensionOperands::Diameter { curve }
         }
         kind if kind == DIM_CONSTRAINT_ELLIPSE_RADIUS.0.as_ref() => {
             MeasuredDimensionOperands::EllipseRadius { ellipse: curve }
