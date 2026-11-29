@@ -43,6 +43,7 @@ fn active_tool() -> &'static str {
         "Add Distance",
         "Match Edge",
         "Make Uniform",
+        "Align Form",
     ]
     .into_iter()
     .find(|tool| super::super::diagnostics::window_geometry(tool).is_some())

@@ -5,6 +5,9 @@ pub use crate::freeform_add_distance_dialog::{
     GuiFreeformAddDistancePreview, GuiFreeformAddDistancePreviewState,
     GuiFreeformAddDistanceRequest, GuiFreeformDistanceAnnotation, GuiFreeformEntityFilter,
 };
+pub use crate::freeform_align_dialog::{
+    GuiFreeformAlignAction, GuiFreeformAlignMode, GuiFreeformAlignSelector, GuiFreeformAlignState,
+};
 pub use crate::freeform_box_dialog::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
     GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,

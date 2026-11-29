@@ -3,6 +3,10 @@
 use super::*;
 #[path = "owner_freeform_add_distance.rs"]
 pub(super) mod add_distance;
+#[path = "owner_freeform_align.rs"]
+pub(super) mod align;
+#[path = "owner_freeform_align_mesh.rs"]
+pub(super) mod align_mesh;
 #[path = "owner_freeform_box.rs"]
 mod box_ops;
 #[path = "owner_freeform_bridge.rs"]
@@ -131,6 +135,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) match_edge: match_edge::FreeformMatchEdgeOwnerState,
     pub(in crate::owner) weld: weld::FreeformWeldOwnerState,
     pub(in crate::owner) make_uniform: make_uniform::FreeformMakeUniformOwnerState,
+    pub(in crate::owner) align: align::FreeformAlignOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -161,6 +166,7 @@ impl FreeformOwnerState {
         self.match_edge.clear_draft();
         self.weld.clear_draft();
         self.make_uniform.clear_draft();
+        self.align.clear_draft();
     }
 }
 
@@ -307,7 +313,8 @@ impl<
             | GuiFreeformAction::OpenBridge
             | GuiFreeformAction::OpenMergeEdges
             | GuiFreeformAction::OpenWeldVertices
-            | GuiFreeformAction::OpenMakeUniform => Ok(false),
+            | GuiFreeformAction::OpenMakeUniform
+            | GuiFreeformAction::OpenAlignForm => Ok(false),
             GuiFreeformAction::BeginCrease(mode) => self.begin_freeform_crease(mode),
             GuiFreeformAction::CommitCrease => self.commit_freeform_crease(),
             GuiFreeformAction::CancelCrease => self.cancel_freeform_crease(),
@@ -335,6 +342,7 @@ impl<
             GuiFreeformAction::InsertEdge(action) => self.freeform_insert_edge_command(action),
             GuiFreeformAction::MatchEdge(action) => self.freeform_match_edge_command(action),
             GuiFreeformAction::MakeUniform(action) => self.freeform_make_uniform_command(action),
+            GuiFreeformAction::AlignForm(action) => self.freeform_align_command(action),
         }
     }
 
@@ -345,5 +353,43 @@ impl<
         self.create_features.freeform.translucent = !self.create_features.freeform.translucent;
         self.refresh_active_freeform_overlay()?;
         Ok(true)
+    }
+
+    pub(in crate::owner) fn pick_active_freeform_geometry(
+        &mut self,
+        document: u64,
+        line: [[f64; 3]; 2],
+        depth_window: Option<f64>,
+    ) -> Result<Option<bool>, String> {
+        if let Some(c) = self.pick_freeform_match_edge_geometry(document, line, depth_window)? {
+            return Ok(Some(c));
+        }
+        if let Some(c) = self.pick_freeform_convert_geometry(document, line, depth_window)? {
+            return Ok(Some(c));
+        }
+        for picker in [
+            Self::pick_freeform_crease_geometry,
+            Self::pick_freeform_bridge_geometry,
+            Self::pick_freeform_make_uniform_geometry,
+            Self::pick_freeform_align_geometry,
+            Self::pick_freeform_box_geometry,
+            Self::pick_freeform_sphere_geometry,
+            Self::pick_freeform_cylinder_geometry,
+            Self::pick_freeform_torus_geometry,
+            Self::pick_freeform_quadball_geometry,
+            Self::pick_freeform_plane_geometry,
+            Self::pick_freeform_add_distance_geometry,
+            Self::pick_freeform_thicken_geometry,
+            Self::pick_freeform_insert_edge_geometry,
+            Self::pick_freeform_symmetry_geometry,
+            Self::pick_freeform_flatten_geometry,
+            Self::pick_freeform_subdivide_geometry,
+            Self::pick_freeform_weld_geometry,
+        ] {
+            if let Some(c) = picker(self, document, line)? {
+                return Ok(Some(c));
+            }
+        }
+        Ok(None)
     }
 }

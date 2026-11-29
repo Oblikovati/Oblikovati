@@ -207,7 +207,13 @@ fn cancel_extrusion(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
-    for window in ["Replace Face", "Simplify", "Match Edge", "Make Uniform"] {
+    for window in [
+        "Replace Face",
+        "Simplify",
+        "Match Edge",
+        "Make Uniform",
+        "Align Form",
+    ] {
         if super::diagnostics::window_geometry(window).is_some() {
             let button = world.run_in_window(window, "Cancel").center();
             world.click(super::diagnostics::pointer_pixels(button));

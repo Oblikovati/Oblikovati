@@ -141,63 +141,10 @@ impl<
         if let Some(changed) = self.pick_bend_part_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
-        if let Some(changed) =
-            self.pick_freeform_match_edge_geometry(document, line, depth_window)?
-        {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_crease_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_bridge_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_make_uniform_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_box_geometry(document, line)? {
-            return Ok(changed);
-        }
         if let Some(changed) = self.pick_repair_bodies_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
-        if let Some(changed) = self.pick_freeform_sphere_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_cylinder_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_torus_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_quadball_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_plane_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_add_distance_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_thicken_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_convert_geometry(document, line, depth_window)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_insert_edge_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_symmetry_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_flatten_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_subdivide_geometry(document, line)? {
-            return Ok(changed);
-        }
-        if let Some(changed) = self.pick_freeform_weld_geometry(document, line)? {
+        if let Some(changed) = self.pick_active_freeform_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
         if let Some(changed) = self.pick_fillet_v2_geometry(document, line, depth_window)? {

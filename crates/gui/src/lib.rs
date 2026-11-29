@@ -476,6 +476,7 @@ mod popup_press;
 mod window_frame;
 pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, drawing_preview_frame};
 
+mod freeform_align_dialog;
 mod freeform_bridge_dialog;
 mod freeform_crease_dialog;
 mod freeform_make_uniform_dialog;

@@ -97,6 +97,8 @@ pub enum GuiFreeformAction {
     CancelWeldVertices,
     OpenMakeUniform,
     MakeUniform(crate::GuiFreeformMakeUniformAction),
+    OpenAlignForm,
+    AlignForm(crate::GuiFreeformAlignAction),
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
     Convert(crate::GuiFreeformConvertAction),
@@ -174,9 +176,11 @@ impl GuiFreeformAction {
             | Self::BeginWeldVertices(_, _)
             | Self::SetWeldMode(_, _)
             | Self::OpenMakeUniform
+            | Self::OpenAlignForm
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
             Self::Bridge(action) => action.enabled(state),
             Self::MakeUniform(action) => action.enabled(state),
+            Self::AlignForm(action) => action.enabled(state),
             Self::CloseEditForm
             | Self::CancelCrease
             | Self::CloseSymmetry
