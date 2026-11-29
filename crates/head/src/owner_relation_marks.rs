@@ -50,9 +50,74 @@ fn relation_mark(
             line_relation_text(*relation),
             lines.to_vec(),
         ),
+        PlanarConstraint::LineTangent { line, curve, .. } => (
+            line_tangent_point(geometry, *line, *curve)?,
+            "T",
+            vec![*line, *curve],
+        ),
+        PlanarConstraint::CircularTangent { curves, .. } => (
+            circular_tangent_point(geometry, *curves)?,
+            "T",
+            curves.to_vec(),
+        ),
         _ => return None,
     };
     Some((at, text, related))
+}
+fn line_tangent_point(
+    geometry: &Sketch2D,
+    line: SketchEntityId,
+    curve: SketchEntityId,
+) -> Option<[f64; 2]> {
+    let line_ends = geometry.line(line).ok()?.endpoints;
+    if let Ok(arc) = geometry.arc(curve) {
+        let arc_ends = [arc.start, arc.end];
+        if let Some(point) = shared_or_coincident_point(geometry, &line_ends, &arc_ends) {
+            return point_at(geometry, point);
+        }
+    }
+    line_middle(geometry, line)
+}
+fn circular_tangent_point(geometry: &Sketch2D, curves: [SketchEntityId; 2]) -> Option<[f64; 2]> {
+    if let (Ok(first), Ok(second)) = (geometry.arc(curves[0]), geometry.arc(curves[1]))
+        && let Some(point) = shared_or_coincident_point(
+            geometry,
+            &[first.start, first.end],
+            &[second.start, second.end],
+        )
+    {
+        return point_at(geometry, point);
+    }
+    let first = geometry
+        .arc(curves[0])
+        .ok()
+        .and_then(|arc| point_at(geometry, arc.center))?;
+    let second = geometry
+        .arc(curves[1])
+        .ok()
+        .and_then(|arc| point_at(geometry, arc.center))?;
+    Some([(first[0] + second[0]) * 0.5, (first[1] + second[1]) * 0.5])
+}
+fn shared_or_coincident_point(
+    geometry: &Sketch2D,
+    first: &[SketchEntityId; 2],
+    second: &[SketchEntityId; 2],
+) -> Option<SketchEntityId> {
+    if let Some(&id) = first.iter().find(|id| second.contains(id)) {
+        return Some(id);
+    }
+    for constraint in geometry.constraints() {
+        let PlanarConstraint::Coincident { points: [a, b] } = constraint.relation else {
+            continue;
+        };
+        if first.contains(&a) && second.contains(&b) {
+            return Some(a);
+        }
+        if first.contains(&b) && second.contains(&a) {
+            return Some(b);
+        }
+    }
+    None
 }
 fn line_relation_text(relation: LineRelation) -> &'static str {
     match relation {

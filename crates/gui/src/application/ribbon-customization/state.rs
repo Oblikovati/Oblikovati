@@ -56,6 +56,7 @@ impl Command {
                 GuiSketchTool::ThreePointCenterRectangle => "sketch-three-point-center-rectangle",
                 GuiSketchTool::ThreePointCircle => "sketch-three-point-circle",
                 GuiSketchTool::ThreePointArc => "sketch-three-point-arc",
+                GuiSketchTool::TangentArc => "sketch-tangent-arc",
             },
             Self::Constraint(constraint) => match constraint {
                 GuiSketchConstraint::Horizontal => "constraint-horizontal",

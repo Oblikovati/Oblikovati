@@ -3,6 +3,8 @@
 use super::*;
 #[path = "arc-center-point/steps.rs"]
 mod arc_center_point;
+#[path = "arc-tangent/steps.rs"]
+mod arc_tangent;
 #[path = "arc-three-point/steps.rs"]
 mod arc_three_point;
 #[path = "circle-center-point/steps.rs"]
@@ -107,6 +109,7 @@ mod viewport_entity_interaction;
 
 /// Features the gate requires; each is one finished folder under `features/sketch`.
 const ACCEPTED_FEATURES: &[&str] = &[
+    "arc-tangent",
     "arc-three-point",
     "circle-center-point",
     "dimension-expression",

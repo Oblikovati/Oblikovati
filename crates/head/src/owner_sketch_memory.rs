@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Transient sketch command memory and constraint mark payloads.
+use super::SketchContextTarget;
+use oblikovati_model::{
+    document_sketch::DocumentSketchId,
+    sketch::{SketchConstraintId, SketchEntityId, SketchPlane},
+};
+
+/// What the running sketch commands remember between events.
+pub(in crate::owner) struct SketchCommandMemory {
+    /// New points are center points, unless a person turned that off.
+    pub center_point: bool,
+    pub repeat_command: Option<oblikovati_gui::GuiSketchRepeat>,
+    pub move_optimize_single: bool,
+    pub move_copy: bool,
+    /// Where relative values are measured from; none means the sketch origin.
+    pub triad: Option<[f64; 2]>,
+    pub triad_pick: Option<TriadPick>,
+    pub context: Option<SketchContextTarget>,
+    pub context_serial: u64,
+    pub curvature: crate::owner::sketch_curvature::CurvaturePresentation,
+    pub recent_constraints: Vec<(DocumentSketchId, SketchConstraintId)>,
+}
+
+impl Default for SketchCommandMemory {
+    fn default() -> Self {
+        Self {
+            center_point: true,
+            repeat_command: None,
+            move_optimize_single: true,
+            move_copy: false,
+            triad: None,
+            triad_pick: None,
+            context: None,
+            context_serial: 0,
+            curvature: Default::default(),
+            recent_constraints: Vec::new(),
+        }
+    }
+}
+
+/// The two picks that move the triad.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::owner) enum TriadPick {
+    Source,
+    Target,
+}
+
+/// One relation's mark as a sketch point on its plane, ready for a window to project.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeadConstraintMark {
+    pub sketch: DocumentSketchId,
+    pub constraint: SketchConstraintId,
+    pub plane: SketchPlane,
+    pub at: [f64; 2],
+    pub text: String,
+    pub related: Vec<SketchEntityId>,
+}

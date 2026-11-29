@@ -250,6 +250,7 @@ fn sketch_action(id: &str) -> Option<oblikovati_gui::GuiShellAction> {
         "sketch-three-point-center-rectangle" => GuiSketchTool::ThreePointCenterRectangle,
         "sketch-three-point-circle" => GuiSketchTool::ThreePointCircle,
         "sketch-three-point-arc" => GuiSketchTool::ThreePointArc,
+        "sketch-tangent-arc" => GuiSketchTool::TangentArc,
         _ => return None,
     };
     Some(oblikovati_gui::GuiShellAction::PlaceSketchTool(tool))

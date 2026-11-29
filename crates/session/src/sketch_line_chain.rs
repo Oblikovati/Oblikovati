@@ -6,9 +6,9 @@ use crate::{
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     history::{
-        DocumentSnapshot, EditError, RecipeReservations, SketchLineChainCreation,
-        SketchLineChainCreationReport, SketchLineCreationError, SketchTangentArcCreation,
-        SketchTangentArcReport,
+        DocumentSnapshot, EditError, RecipeReservations, SketchCurveTangentArcCreation,
+        SketchLineChainCreation, SketchLineChainCreationReport, SketchLineCreationError,
+        SketchTangentArcCreation, SketchTangentArcReport,
     },
     sketch::{Sketch2D, SketchEntityId, SketchInferenceCandidates, SketchInferencePolicy},
 };
@@ -122,6 +122,23 @@ impl<O: TransactionObserver> DocumentSession<O> {
         self.run_projected(
             "Create Tangent Arc",
             |snapshot, ids| snapshot.create_tangent_arc(sketch, input, options, ids),
+            |snapshot, report| {
+                chain_solution(snapshot, report.sketch)?;
+                Ok(report)
+            },
+        )
+    }
+    /// Create one arc tangent to a line or arc endpoint as its own history step.
+    /// Example: `session.create_curve_tangent_arc(sketch, &input)?;`.
+    pub fn create_curve_tangent_arc(
+        &mut self,
+        sketch: DocumentSketchId,
+        input: &SketchCurveTangentArcCreation,
+    ) -> Result<SketchTangentArcReport, CommandError<SketchLineCreationError>> {
+        let options = self.sketch_options;
+        self.run_projected(
+            "Create Tangent Arc",
+            |snapshot, ids| snapshot.create_curve_tangent_arc(sketch, input, options, ids),
             |snapshot, report| {
                 chain_solution(snapshot, report.sketch)?;
                 Ok(report)

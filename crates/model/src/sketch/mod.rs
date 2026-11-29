@@ -9,6 +9,7 @@ mod arc_length;
 mod arc_midpoint;
 mod arc_residual;
 mod arc_sweep;
+mod arc_sweep_preserve;
 mod authoring;
 mod center_point;
 mod centerline;

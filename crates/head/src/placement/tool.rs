@@ -54,6 +54,7 @@ pub enum SketchPlacementTool {
     ThreePointArc {
         options: CircumcircleOptions,
     },
+    TangentArc,
     ThreePointRectangle,
     ThreePointCenterRectangle,
 }
@@ -103,6 +104,7 @@ impl SketchPlacementTool {
             Self::Ellipse => "Ellipse",
             Self::CenterPointArc => "Centre-point arc",
             Self::ThreePointArc { .. } => "Three-point arc",
+            Self::TangentArc => "Tangent arc",
             Self::ThreePointCircle { .. } => "Three-point circle",
             Self::Rectangle => "Rectangle",
             Self::CenterRectangle => "Center rectangle",
@@ -119,6 +121,7 @@ impl SketchPlacementTool {
             | Self::MidpointLine
             | Self::Rectangle
             | Self::CenterRectangle
+            | Self::TangentArc
             | Self::Polygon { .. } => 2,
             Self::ThreePointRectangle
             | Self::ThreePointCenterRectangle
@@ -176,6 +179,9 @@ impl SketchPlacementTool {
             Self::ThreePointArc { options } => {
                 circular_recipe([first, cursor, next], Circular::Arc, options, service)
             }
+            Self::TangentArc => {
+                return Err("tangent arc requires a picked curve endpoint".into());
+            }
             Self::ThreePointCircle { options } => {
                 circular_recipe([first, next, cursor], Circular::Circle, options, service)
             }
@@ -229,6 +235,7 @@ impl SketchPlacementTool {
             // The end's distance and direction become its point; only the radius outlives them.
             (Self::ThreePointArc { .. }, 1) => 0..2,
             (Self::ThreePointArc { .. }, 2) => 0..1,
+            (Self::TangentArc, 1) => 0..1,
             _ if stage + 1 == self.point_count() => 0..self.typed_field_count(),
             _ => 0..0,
         }
@@ -301,6 +308,8 @@ impl SketchPlacementTool {
             (Self::ThreePointArc { .. }, 0) => return "Select start of arc".into(),
             (Self::ThreePointArc { .. }, 1) => return "Select end of arc".into(),
             (Self::ThreePointArc { .. }, _) => return "Select point on arc".into(),
+            (Self::TangentArc, 0) => return "Select start point".into(),
+            (Self::TangentArc, _) => return "Select end point".into(),
             _ => {}
         }
         let labels = self.point_labels();
@@ -331,6 +340,7 @@ impl SketchPlacementTool {
             Self::ThreePointArc { .. } | Self::ThreePointArcSlot { .. } => {
                 &["the start point", "the end point", "a point on the arc"]
             }
+            Self::TangentArc => &["the start point", "the end point"],
             Self::Rectangle => &["the first corner", "the opposite corner"],
             Self::CenterRectangle => &["the centre point", "a corner"],
             Self::ThreePointCenterRectangle => {

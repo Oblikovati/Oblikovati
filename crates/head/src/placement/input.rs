@@ -18,6 +18,9 @@ mod formats;
 mod line;
 #[path = "midpoint_line.rs"]
 mod midpoint_line;
+#[path = "tangent_arc.rs"]
+mod tangent_arc;
+pub(crate) use tangent_arc::TangentArcSource;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[path = "pending_dimension.rs"]
 mod pending_dimension;
@@ -37,6 +40,7 @@ pub(crate) struct SketchPlacementState {
     pub resolved_preview: Option<oblikovati_viewport::ViewportSketchPreview>,
     accepted: Vec<[f64; 2]>,
     midpoint_vertex: Option<oblikovati_model::sketch::SketchEntityId>,
+    tangent_source: Option<TangentArcSource>,
     line: line::LineChain,
     cursor_point: Option<[f64; 2]>,
     /// Where the numeric fields follow the pointer, in window pixels.
@@ -90,6 +94,7 @@ impl SketchPlacementState {
             resolved_preview: None,
             accepted: Vec::new(),
             midpoint_vertex: None,
+            tangent_source: None,
             line: Default::default(),
             cursor_point: None,
             center_point: false,
@@ -423,6 +428,7 @@ impl SketchPlacementState {
         self.generation = generation;
         self.accepted.clear();
         self.midpoint_vertex = None;
+        self.tangent_source = None;
         self.cursor_point = None;
         self.cursor_vertex = None;
         self.press = None;
