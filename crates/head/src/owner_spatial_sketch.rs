@@ -36,6 +36,8 @@ pub(in crate::owner) mod line;
 pub(in crate::owner) mod overlay;
 #[path = "owner_spatial_sketch_parallel.rs"]
 pub(in crate::owner) mod parallel;
+#[path = "owner_spatial_sketch_perpendicular.rs"]
+pub(in crate::owner) mod perpendicular;
 #[path = "owner_spatial_sketch_pick.rs"]
 pub(in crate::owner) mod pick;
 #[path = "owner_spatial_sketch_select.rs"]

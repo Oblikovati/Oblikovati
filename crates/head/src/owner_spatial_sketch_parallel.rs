@@ -57,6 +57,7 @@ pub(in crate::owner) fn reset_constraint_tools(st: &mut SpatialLineToolState) {
     st.colinear.reset_for_sketch();
     st.equal.reset_for_sketch();
     st.parallel.reset_for_sketch();
+    st.perpendicular.reset_for_sketch();
     st.fix.reset_tool();
 }
 
@@ -73,6 +74,14 @@ pub(in crate::owner) fn cancel_active_constraint_tool(st: &mut SpatialLineToolSt
     }
     if st.parallel.active {
         st.parallel.reset_for_sketch();
+        return true;
+    }
+    if st.perpendicular.active {
+        if st.perpendicular.pending_escape_step {
+            st.perpendicular.pending_escape_step = false;
+            return true;
+        }
+        st.perpendicular.reset_for_sketch();
         return true;
     }
     if st.equal.active {
@@ -278,6 +287,11 @@ pub(in crate::owner) fn count_entity_constraints(
         .iter()
         .filter(|c| !c.hidden && (c.first_line == entity_id || c.second_line == entity_id))
         .count();
+    let perpendicular = sketch
+        .perpendicular_constraints()
+        .iter()
+        .filter(|c| !c.hidden && (c.first_line == entity_id || c.second_line == entity_id))
+        .count();
     let colinear = sketch
         .colinear_constraints()
         .iter()
@@ -298,7 +312,7 @@ pub(in crate::owner) fn count_entity_constraints(
         .iter()
         .filter(|c| !c.hidden && (c.point == entity_id || c.curve == entity_id))
         .count();
-    fix + parallel + colinear + equal + axis + coincident
+    fix + parallel + perpendicular + colinear + equal + axis + coincident
 }
 
 pub(in crate::owner) fn visible_parallel_glyphs(

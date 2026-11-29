@@ -20,6 +20,11 @@ pub use equal::{SpatialSketchEqualConstraint, resize_arc_to_radius, resize_segme
 #[path = "spatial_sketch_parallel.rs"]
 mod parallel;
 pub use parallel::{SpatialSketchParallelConstraint, align_segment_parallel_to_line};
+#[path = "spatial_sketch_perpendicular.rs"]
+mod perpendicular;
+pub use perpendicular::{
+    SpatialSketchPerpendicularConstraint, align_segment_perpendicular_to_line,
+};
 #[path = "spatial_sketch_helix.rs"]
 mod helix;
 pub use helix::{HelixFrame, SpatialSketchHelix};
@@ -78,6 +83,7 @@ pub struct SpatialSketch {
     colinear_constraints: Vec<SpatialSketchColinearConstraint>,
     equal_constraints: Vec<SpatialSketchEqualConstraint>,
     parallel_constraints: Vec<SpatialSketchParallelConstraint>,
+    perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
     length_annotations: Vec<SpatialSketchLengthAnnotation>,
     radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
     visible: bool,
@@ -111,6 +117,8 @@ pub struct SpatialSketchRecipe {
     pub equal_constraints: Vec<SpatialSketchEqualConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parallel_constraints: Vec<SpatialSketchParallelConstraint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub length_annotations: Vec<SpatialSketchLengthAnnotation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -274,6 +282,7 @@ impl SpatialSketch {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
             length_annotations,
             radius_annotations,
             visible,
@@ -296,6 +305,7 @@ impl SpatialSketch {
         colinear_constraints: Vec<SpatialSketchColinearConstraint>,
         equal_constraints: Vec<SpatialSketchEqualConstraint>,
         parallel_constraints: Vec<SpatialSketchParallelConstraint>,
+        perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
         radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
         visible: bool,
@@ -318,6 +328,7 @@ impl SpatialSketch {
             &colinear_constraints,
             &equal_constraints,
             &parallel_constraints,
+            &perpendicular_constraints,
             &length_annotations,
             &radius_annotations,
         )?;
@@ -336,6 +347,7 @@ impl SpatialSketch {
             colinear_constraints,
             equal_constraints,
             parallel_constraints,
+            perpendicular_constraints,
             length_annotations,
             radius_annotations,
             visible,
@@ -365,6 +377,7 @@ impl SpatialSketch {
             self.colinear_constraints,
             self.equal_constraints,
             self.parallel_constraints,
+            self.perpendicular_constraints,
             length_annotations,
             self.radius_annotations,
             self.visible,
@@ -393,6 +406,7 @@ impl SpatialSketch {
             self.colinear_constraints,
             self.equal_constraints,
             self.parallel_constraints,
+            self.perpendicular_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,

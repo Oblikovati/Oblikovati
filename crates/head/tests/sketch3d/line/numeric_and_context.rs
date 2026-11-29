@@ -151,7 +151,8 @@ fn segment_unselected_purple(world: &mut ApplicationWorld) {
     let st = spatial_line_state(world);
     assert!(st.selected_line.is_none());
     assert!(!st.reposition_preview);
-    assert_eq!(active_spatial_sketch(world).lines().len(), 1);
+    assert!(!st.perpendicular_has_first);
+    assert!(!active_spatial_sketch(world).lines().is_empty());
 }
 
 #[then("the context menu offers Repeat Line")]

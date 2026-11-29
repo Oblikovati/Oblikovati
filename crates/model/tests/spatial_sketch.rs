@@ -472,3 +472,5 @@ mod equal_tests;
 mod fix_tests;
 #[path = "spatial_sketch_parallel/tests.rs"]
 mod parallel_tests;
+#[path = "spatial_sketch_perpendicular/tests.rs"]
+mod perpendicular_tests;
