@@ -319,6 +319,7 @@ impl<
             boundary_patch_pick: self.gui_boundary_patch_pick(document, session.generation()),
             mirror_preview: self.gui_mirror_preview(document, session.generation()),
             mirror_pick: self.gui_mirror_pick(document, session.generation()),
+            assembly_mirror_pick: self.gui_assembly_mirror_pick(document, doc_gen),
             has_mesh_bodies: self.part_has_mesh_bodies(document),
             fit_mesh_face_preview: self.gui_fit_mesh_face_preview(document, session.generation()),
             fit_mesh_face_pick: self.gui_fit_mesh_face_pick(document, session.generation()),

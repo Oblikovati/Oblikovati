@@ -124,7 +124,7 @@ fn dialog_closes(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
     world.expect_no_text(SAVE_IN);
     world.expect_no_text("General Properties");
-    for title in "Customize|Edit Annotation Scale|Stitch|Trim Surface|Crease|Uncrease|Insert Edge|Symmetry|Subdivide|Weld Vertices|Make Uniform".split('|') {
+    for title in "Customize|Edit Annotation Scale|Stitch|Trim Surface|Crease|Uncrease|Insert Edge|Symmetry|Subdivide|Weld Vertices|Make Uniform|Mirror Components".split('|') {
         assert!(super::diagnostics::window_geometry(title).is_none());
     }
 }
@@ -409,6 +409,9 @@ fn prompt_buttons(world: &mut ApplicationWorld) {
 fn prompt_cancel(world: &mut ApplicationWorld) {
     if world.application_close_requested {
         return super::application_closing::cancel_application_close(world);
+    }
+    if super::assembly_component_mirror::click_dialog_if_open(world, "Cancel") {
+        return;
     }
     world.click_text("Cancel");
 }

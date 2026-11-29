@@ -379,6 +379,7 @@ pub enum GuiShellAction {
     BoundaryPatch(crate::GuiBoundaryPatchAction),
     CircularPattern(crate::GuiCircularPatternAction),
     Mirror(crate::GuiMirrorAction),
+    AssemblyMirror(crate::GuiAssemblyMirrorAction),
     RectangularPattern(crate::GuiRectangularPatternAction),
     SketchDrivenPattern(crate::GuiSketchDrivenPatternAction),
     RepairBodies(crate::GuiRepairBodiesAction),

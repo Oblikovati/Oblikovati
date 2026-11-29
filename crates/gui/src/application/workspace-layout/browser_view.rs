@@ -98,6 +98,12 @@ impl Default for AutoExpandRepresentations {
     }
 }
 impl BrowserView {
+    /// Highlight an origin datum row and expand the Origin branch; example: `view.highlight_origin_row(0)`.
+    pub(crate) fn highlight_origin_row(&mut self, row: usize) {
+        self.selected_origin_row = Some(row);
+        self.focused_origin_row = Some(row);
+        self.open_branch(BrowserBranch::Origin);
+    }
     /// Draw the menu and search controls above the tree; example: `view.header(ui)`.
     pub(crate) fn header(&mut self, ui: &Ui, drawing: bool) {
         if std::mem::take(&mut self.menu_requested) {

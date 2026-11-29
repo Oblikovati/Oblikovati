@@ -53,6 +53,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::Mirror(crate::GuiMirrorAction::OpenEdit(feature)) => {
                 self.mirror.open(state, Some(feature), actions)
             }
+            GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open) => {
+                self.assembly_mirror.open(state, actions)
+            }
             GuiShellAction::FitMeshFace(action) => {
                 self.fit_mesh_face
                     .handle_open_action(state, action, actions);

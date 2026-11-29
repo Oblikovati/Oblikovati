@@ -40,6 +40,7 @@ pub(crate) enum RibbonPanel {
     InspectAnalysis,
     Windows,
     Component,
+    AssemblyPattern,
     SheetMetalTools,
     DrawingViews,
     DrawingModify,
@@ -123,6 +124,7 @@ impl RibbonPanel {
             Self::InspectAnalysis => "Analysis",
             Self::Windows => "Windows",
             Self::Component => "Component",
+            Self::AssemblyPattern => "Pattern",
             Self::SheetMetalTools => "Sheet Metal",
             Self::PartPrimitives => "Primitives",
             Self::DrawingViews | Self::PartCreate => "Create",
@@ -220,6 +222,7 @@ impl RibbonPanel {
             | Self::InspectAnalysis
             | Self::Windows
             | Self::Component
+            | Self::AssemblyPattern
             | Self::SheetMetalTools
             | Self::DrawingViews
             | Self::DrawingModify
@@ -360,7 +363,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             PartPrint,
         ],
         RibbonTab::SheetMetal => vec![SheetMetalTools, Sketch],
-        RibbonTab::Assemble => vec![Component],
+        RibbonTab::Assemble => vec![Component, AssemblyPattern],
         RibbonTab::PlaceViews => vec![DrawingViews, DrawingModify, DrawingSketch, DrawingSheets],
         RibbonTab::Annotate
             if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) =>

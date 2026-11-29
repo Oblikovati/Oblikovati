@@ -188,6 +188,8 @@ mod appearance_browser_scenarios;
 mod appearance_editor_scenarios;
 #[path = "application-closing/steps.rs"]
 mod application_closing;
+#[path = "../assembly/assembly-component-mirror/steps.rs"]
+mod assembly_component_mirror;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;
@@ -292,9 +294,9 @@ fn application_scenarios_use_the_native_window() {
 fn selected_area(setting: Option<&str>) -> Result<&str, String> {
     match setting {
         None | Some("application") => Ok("application"),
-        Some("solid-model") => Ok("solid-model"),
+        Some(area @ ("solid-model" | "assembly")) => Ok(area),
         Some(other) => Err(format!(
-            "BDD area {other:?}: expected application or solid-model"
+            "BDD area {other:?}: expected application/solid-model/assembly"
         )),
     }
 }
@@ -302,11 +304,8 @@ fn selected_area(setting: Option<&str>) -> Result<&str, String> {
 fn native_area_selection_keeps_application_default_and_rejects_invalid_values() {
     assert_eq!(selected_area(None).unwrap(), "application");
     assert_eq!(selected_area(Some("solid-model")).unwrap(), "solid-model");
-    assert!(
-        selected_area(Some("sketch"))
-            .unwrap_err()
-            .contains("expected application or solid-model")
-    );
+    assert_eq!(selected_area(Some("assembly")).unwrap(), "assembly");
+    assert!(selected_area(Some("sketch")).is_err());
 }
 /// Run one area's features. `OBK_BDD_SCENARIO` narrows a run to matching scenario names.
 fn run_scenarios(root: PathBuf, keep_feature: fn(&cucumber::gherkin::Feature) -> bool) {

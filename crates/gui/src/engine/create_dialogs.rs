@@ -35,6 +35,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) ruled_surface: crate::ruled_surface_dialog::RuledSurfaceDialog,
     pub(super) replace_face: crate::replace_face_dialog::ReplaceFaceDialog,
     pub(super) mirror: crate::mirror_dialog::MirrorDialog,
+    pub(super) assembly_mirror: crate::assembly_mirror_dialog::AssemblyMirrorDialog,
     pub(super) fit_mesh_face: crate::fit_mesh_face_dialog::FitMeshFaceDialog,
     pub(super) simplify: crate::simplify_dialog::SimplifyDialog,
     pub(super) rectangular_pattern: crate::rectangular_pattern_dialog::PartRectangularPatternDialog,
@@ -106,6 +107,7 @@ impl CreateFeatureDialogs {
         self.ruled_surface.register_dockable(registry)?;
         self.replace_face.register_dockable(registry)?;
         self.mirror.register_dockable(registry)?;
+        self.assembly_mirror.register_dockable(registry)?;
         self.fit_mesh_face.register_dockable(registry)?;
         self.simplify.register_dockable(registry)?;
         self.rectangular_pattern.register_dockable(registry)?;
@@ -208,6 +210,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.freeform_make_uniform.status_prompt())
             .or_else(|| self.freeform_align.status_prompt())
             .or_else(|| self.freeform_mirror.status_prompt())
+            .or_else(|| self.assembly_mirror.status_prompt())
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| {
                 state
@@ -257,6 +260,7 @@ impl CreateFeatureDialogs {
         self.sculpt.close(actions);
         self.surface_trim.close(actions);
         self.mirror.close(actions);
+        self.assembly_mirror.close(actions);
         self.fit_mesh_face.close(actions);
         self.simplify.close(actions);
         self.rectangular_pattern.close(actions);
@@ -335,6 +339,7 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, (area, icons, picked_axis), selected);
         self.replace_face.panel(ui, commands, ctx, selected);
         self.mirror.panel(ui, commands, ctx, selected);
+        self.assembly_mirror.panel(ui, commands, area, selected);
         self.fit_mesh_face.panel(ui, commands, ctx, selected);
         self.simplify.panel(ui, commands, ctx, selected);
         self.rectangular_pattern.panel(ui, commands, ctx, selected);

@@ -265,12 +265,19 @@ fn click_ok(world: &mut ApplicationWorld) {
     for window in "Boundary Patch|Trim Surface|Move Bodies|Box|Simplify|Plane|Crease|Uncrease|\
 Convert to Freeform|Insert Edge|Flatten|Subdivide|Weld Vertices|Frictionless Constraint|\
 Gravity|Moment|Bearing Load|Pressure|Pin Constraint|Fixed Constraint|Force|Symmetry Plane|\
-Preserve Region|Shape Generator Settings|Mesh Settings|Promote Shape|Report|Sweep|Helical Curve"
+Preserve Region|Shape Generator Settings|Mesh Settings|Promote Shape|Report|Sweep|Helical Curve|Mirror Components"
         .split('|')
     {
         if diagnostics::window_geometry(window).is_some() {
             let button = world.run_in_window(window, "OK").center();
-            world.click(diagnostics::pointer_pixels(button));
+            let pos = diagnostics::pointer_pixels(button);
+            world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+                oblikovati_viewport::ViewportInput::Motion {
+                    position: pos,
+                    modifiers: Default::default(),
+                },
+            )]);
+            world.click(pos);
             world.pump(Vec::new());
             world.pump(Vec::new());
             return;

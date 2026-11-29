@@ -421,6 +421,8 @@ pub struct GuiCommandState {
     pub freeform_mirror_preview: Option<crate::GuiFreeformMirrorPreviewState>,
     /// Latest body or plane pick routed to the active Freeform Mirror dialog.
     pub freeform_mirror_pick: Option<crate::GuiFreeformMirrorPick>,
+    /// Latest browser occurrence pick routed to the active Assembly Mirror Components dialog.
+    pub assembly_mirror_pick: Option<crate::GuiAssemblyMirrorPick>,
     pub active_spatial_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
     pub helical_curve_preview: Option<crate::GuiHelicalCurvePreviewState>,
     pub helical_curve_pick: Option<crate::GuiHelicalCurveViewportPick>,
