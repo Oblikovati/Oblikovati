@@ -79,6 +79,7 @@ pub enum GuiShellAction {
     SectionView(crate::GuiSectionViewAction),
     SetPartOptions(oblikovati_model::application_options::PartApplicationOptions),
     SketchMove(crate::GuiSketchMoveAction),
+    SketchCopy(crate::GuiSketchCopyAction),
     SketchChamfer(crate::GuiSketchChamferAction),
     SketchTrim(crate::GuiSketchTrimAction),
     SketchCurvature(crate::GuiCurvatureAction),

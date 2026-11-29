@@ -222,3 +222,18 @@ pub(super) fn sketch_move(state: &GuiCommandState, action: crate::GuiSketchMoveA
         }
     }
 }
+
+pub(super) fn sketch_copy(state: &GuiCommandState, action: crate::GuiSketchCopyAction) -> bool {
+    match action {
+        crate::GuiSketchCopyAction::Start => state.sketch_at_ready && !state.transaction_open,
+        crate::GuiSketchCopyAction::Done
+        | crate::GuiSketchCopyAction::Select
+        | crate::GuiSketchCopyAction::SetOptimizeSingle(_)
+        | crate::GuiSketchCopyAction::SetClipboard(_) => state.sketch_copy.is_some(),
+        crate::GuiSketchCopyAction::ChooseBase => {
+            state.sketch_copy.is_some_and(|status| {
+                status.selection_count > 0 && status.stage != crate::GuiSketchCopyStage::Base
+            }) && !state.transaction_open
+        }
+    }
+}

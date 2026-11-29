@@ -426,12 +426,11 @@ impl<
             driven_style_error: self.sketch_memory.driven_style_error.clone(),
             sketch_selection_priority: self.sketch_memory.selection_priority,
             sketch_selection_priority_menu: self.sketch_memory.selection_priority_menu,
-            takes_command_alias: self
-                .placement_state()
-                .is_some_and(|tool| tool.takes_command_alias()),
+            takes_command_alias: self.takes_command_alias(),
             sketch_alias: (!self.sketch_alias.is_empty()).then(|| self.sketch_alias.clone()),
             dimensions_needed: self.gui_dimensions_needed(document),
             sketch_move: self.gui_sketch_move_stage(),
+            sketch_copy: self.gui_sketch_copy_stage(),
             sketch_chamfer: self.gui_sketch_chamfer_status(),
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),

@@ -15,7 +15,11 @@ impl<
         &mut self,
         event: ViewportEvent,
     ) -> (bool, Option<oblikovati_gui::GuiShellAction>) {
-        if self.active_sketch_edit().is_none() || self.sketch_tool.is_some() {
+        let in_copy = matches!(
+            self.sketch_tool,
+            Some(crate::sketch_tool::SketchToolState::Copy(_))
+        );
+        if self.active_sketch_edit().is_none() || (self.sketch_tool.is_some() && !in_copy) {
             self.sketch_alias.clear();
             return (false, None);
         }
@@ -23,7 +27,8 @@ impl<
             ViewportEvent::Input(ViewportInput::Text(ch))
                 if !ch.is_control() && self.sketch_alias.len() + ch.len_utf8() <= 128 =>
             {
-                self.sketch_alias.push(ch);
+                let pushed = if in_copy { ch.to_ascii_uppercase() } else { ch };
+                self.sketch_alias.push(pushed);
                 (true, None)
             }
             ViewportEvent::Input(ViewportInput::PhysicalKey {

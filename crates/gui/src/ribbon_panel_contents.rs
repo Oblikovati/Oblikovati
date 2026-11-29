@@ -38,33 +38,8 @@ pub(crate) fn draw_panel_content(
     }
     match panel {
         RibbonPanel::Modify => {
-            if owners.icons.appearance != crate::ribbon_command_layout::RibbonAppearance::Normal {
-                appearance_sketch::modify(ui, origin, state, owners.icons, actions);
-                return false;
-            }
-            let (_, size) = owners.icons.appearance.cell(0);
-            let start = GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start);
-            crate::chrome::command_control(ui, "Move", start, state, actions, || {
-                owners
-                    .icons
-                    .button(ui, "Move", crate::icons::IconGlyph::Move, size)
-            });
-            let (position, size) = owners.icons.appearance.cell(1);
-            owners.icons.cursor(ui, origin, position);
-            let delete = GuiShellAction::DeleteSketchSelection;
-            crate::chrome::command_control(ui, "Delete", delete, state, actions, || {
-                owners
-                    .icons
-                    .button(ui, "Delete", crate::icons::IconGlyph::Delete, size)
-            });
-            let (position, size) = owners.icons.appearance.cell(2);
-            owners.icons.cursor(ui, origin, position);
-            let trim = GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start);
-            crate::chrome::command_control(ui, "Trim", trim, state, actions, || {
-                owners
-                    .icons
-                    .button(ui, "Trim", crate::icons::IconGlyph::Trim, size)
-            });
+            appearance_sketch::modify(ui, origin, state, owners.icons, actions);
+            return false;
         }
         RibbonPanel::SketchPattern => {
             let opened = crate::sketch::rectangular_pattern::ribbon_button(

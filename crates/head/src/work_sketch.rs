@@ -367,6 +367,15 @@ pub trait HeadSketchWork {
             "sketch move {action:?}: expected an active sketch owner"
         ))
     }
+    /// Start or finish the sketch Copy tool; example: `work.sketch_copy_from_gui(action)?`.
+    fn sketch_copy_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchCopyAction,
+    ) -> Result<bool, String> {
+        Err(format!(
+            "sketch copy {action:?}: expected an active sketch owner"
+        ))
+    }
     /// Update or finish the 2D Sketch Chamfer tool; example: `work.sketch_chamfer_from_gui(action)?`.
     fn sketch_chamfer_from_gui(
         &mut self,

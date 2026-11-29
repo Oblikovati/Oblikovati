@@ -33,6 +33,7 @@ pub(crate) struct ExternalDockWindows {
     pub measure: ExternalDockWindow,
     pub region: ExternalDockWindow,
     pub sketch_move: ExternalDockWindow,
+    pub sketch_copy: ExternalDockWindow,
     pub sketch_chamfer: ExternalDockWindow,
     pub auto_dimension: ExternalDockWindow,
 }
@@ -43,6 +44,7 @@ impl Default for ExternalDockWindows {
             measure: ExternalDockWindow::new("Measure"),
             region: ExternalDockWindow::new("Region Properties"),
             sketch_move: ExternalDockWindow::new("Move"),
+            sketch_copy: ExternalDockWindow::new("Copy"),
             sketch_chamfer: ExternalDockWindow::new("2D Chamfer"),
             auto_dimension: ExternalDockWindow::new("Auto Dimension"),
         }
@@ -54,6 +56,7 @@ impl ExternalDockWindows {
         self.measure.synchronize(state.measure.is_some());
         self.region.synchronize(state.region_properties.is_some());
         self.sketch_move.synchronize(state.sketch_move.is_some());
+        self.sketch_copy.synchronize(state.sketch_copy.is_some());
         self.sketch_chamfer
             .synchronize(state.sketch_chamfer.is_some());
         self.auto_dimension
@@ -71,6 +74,9 @@ impl ExternalDockWindows {
                 }
                 crate::GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Done) => {
                     self.sketch_move.synchronize(false)
+                }
+                crate::GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Done) => {
+                    self.sketch_copy.synchronize(false)
                 }
                 crate::GuiShellAction::SketchChamfer(
                     crate::GuiSketchChamferAction::Ok | crate::GuiSketchChamferAction::Cancel,
@@ -90,6 +96,7 @@ impl ExternalDockWindows {
         self.measure.register_dockable(registry)?;
         self.region.register_dockable(registry)?;
         self.sketch_move.register_dockable(registry)?;
+        self.sketch_copy.register_dockable(registry)?;
         self.sketch_chamfer.register_dockable(registry)?;
         self.auto_dimension.register_dockable(registry)
     }

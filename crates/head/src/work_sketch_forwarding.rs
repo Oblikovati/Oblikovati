@@ -185,6 +185,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_move_from_gui(action)
         }
+        fn sketch_copy_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchCopyAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_copy_from_gui(action)
+        }
         fn sketch_chamfer_from_gui(
             &mut self,
             action: oblikovati_gui::GuiSketchChamferAction,

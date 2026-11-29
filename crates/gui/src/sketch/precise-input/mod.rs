@@ -105,6 +105,9 @@ pub(crate) struct PreciseInputBar {
     open: crate::dockable_lifecycle::DockableState,
     move_option: bool,
     move_active: bool,
+    copy_option: bool,
+    copy_active: bool,
+    copy_base_generation: u64,
     first: PreciseField,
     second: PreciseField,
     mode: GuiPreciseMode,
@@ -166,10 +169,40 @@ impl PreciseInputBar {
         self.move_option = enabled;
         self.open.set_open(enabled);
     }
+    pub(crate) fn sync_copy_context(&mut self, status: Option<crate::GuiSketchCopyStatus>) {
+        let Some(status) = status else {
+            self.copy_active = false;
+            return;
+        };
+        if !self.copy_active {
+            if self.open.is_requested() {
+                self.copy_option = true;
+            } else {
+                self.open.set_open(self.copy_option);
+            }
+            self.copy_base_generation = status.base_generation;
+            self.copy_active = true;
+        } else if status.base_generation != self.copy_base_generation {
+            self.copy_base_generation = status.base_generation;
+            if status.stage == crate::GuiSketchCopyStage::Target {
+                self.set_reference(true);
+            }
+        }
+    }
+    pub(crate) fn copy_option(&self) -> bool {
+        self.copy_option
+    }
+    pub(crate) fn set_copy_option(&mut self, enabled: bool) {
+        self.copy_option = enabled;
+        self.open.set_open(enabled);
+    }
     fn toggle_visibility(&mut self) {
         self.open.set_open(!self.open.is_requested());
         if self.move_active {
             self.move_option = self.open.is_requested();
+        }
+        if self.copy_active {
+            self.copy_option = self.open.is_requested();
         }
     }
     /// Draw while open and a command takes points; a command that ends drops what was typed.
@@ -228,6 +261,9 @@ impl PreciseInputBar {
         });
         if !open {
             self.open.set_open(false);
+            if self.copy_active {
+                self.copy_option = false;
+            }
         }
     }
     fn show_full_controls(&self, hovered: bool) -> bool {
@@ -239,7 +275,10 @@ impl PreciseInputBar {
         target: &GuiPreciseTarget,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        triad_controls(ui, actions);
+        if triad_controls(ui, actions) {
+            self.first = PreciseField::default();
+            self.second = PreciseField::default();
+        }
         ui.same_line();
         self.options(ui);
         let second_unit = if self.mode == GuiPreciseMode::XAndY {
@@ -363,17 +402,22 @@ impl PreciseInputBar {
         }
         if ui.menu_item("Close") {
             self.open.set_open(false);
+            if self.copy_active {
+                self.copy_option = false;
+            }
         }
     }
 }
-fn triad_controls(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+fn triad_controls(ui: &Ui, actions: &mut Vec<GuiShellAction>) -> bool {
     if ui.button("Reposition Triad") {
         actions.push(GuiShellAction::PreciseTriad(GuiTriadCommand::Reposition));
     }
     ui.same_line();
     if ui.button("Reset to Origin") {
         actions.push(GuiShellAction::PreciseTriad(GuiTriadCommand::ResetToOrigin));
+        return true;
     }
+    false
 }
 fn draw_triad(ui: &Ui, target: &GuiPreciseTarget, relative: bool) {
     let Some([origin, x_tip, y_tip]) = target.displayed_triad(relative) else {

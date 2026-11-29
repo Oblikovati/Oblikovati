@@ -90,9 +90,9 @@ impl<
             Some(SketchToolState::Dimension(tool)) if tool.placed.is_none() => {
                 Some((tool.edit, SketchPickFilter::Dimension))
             }
-            Some(SketchToolState::Move(tool)) if tool.accepts_geometry() => {
-                Some((tool.edit, SketchPickFilter::Any))
-            }
+            Some(tool) if tool.transform_geometry_edit().is_some() => tool
+                .transform_geometry_edit()
+                .map(|edit| (edit, SketchPickFilter::Any)),
             Some(SketchToolState::Trim(t)) => Some((t.edit, SketchPickFilter::Curves)),
             Some(SketchToolState::BridgeCurve(t)) => Some((t.edit, SketchPickFilter::Curves)),
             Some(SketchToolState::Placement(tool))
@@ -120,7 +120,7 @@ impl<
             Some(SketchToolState::Fillet(tool)) => Ok(tool.first != Some(entity)),
             Some(SketchToolState::Chamfer(tool)) => Ok(tool.first != Some(entity)),
             Some(SketchToolState::BridgeCurve(t)) => Ok(t.accepts_candidate(entity)),
-            Some(SketchToolState::Move(_) | SketchToolState::Trim(_)) => Ok(true),
+            Some(tool) if tool.is_move_copy_or_trim() => Ok(true),
             Some(SketchToolState::Geometric(_)) => Ok(!picks
                 .iter()
                 .any(|pick| pick.target() == SketchPickTarget::Entity(entity))),

@@ -41,5 +41,6 @@ pub(crate) fn draw_viewport_overlays(
     crate::dimension_labels::draw_dimension_labels(ui, request, dimension_positions);
     constraint_glyphs::draw_constraint_glyphs(ui, request)
 }
+pub(crate) mod copy_tool;
 pub(crate) mod move_tool;
 pub(crate) mod trim;
