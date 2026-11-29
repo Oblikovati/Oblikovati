@@ -3,6 +3,10 @@
 use super::*;
 #[path = "owner_freeform_add_distance.rs"]
 pub(super) mod add_distance;
+#[path = "owner_freeform_align.rs"]
+pub(super) mod align;
+#[path = "owner_freeform_align_mesh.rs"]
+pub(super) mod align_mesh;
 #[path = "owner_freeform_bridge.rs"]
 pub(super) mod bridge;
 #[path = "owner_freeform_bridge_mesh.rs"]
@@ -105,6 +109,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) crease: crease::FreeformCreaseOwnerState,
     pub(in crate::owner) thicken: thicken::FreeformThickenOwnerState,
     pub(in crate::owner) bridge: bridge::FreeformBridgeOwnerState,
+    pub(in crate::owner) align: align::FreeformAlignOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -127,6 +132,7 @@ impl FreeformOwnerState {
         self.crease.clear_draft();
         self.thicken.clear();
         self.bridge.clear_draft();
+        self.align.clear_draft();
     }
 }
 
@@ -270,11 +276,13 @@ impl<
             | GuiFreeformAction::CloseEditForm
             | GuiFreeformAction::OpenCrease
             | GuiFreeformAction::OpenUncrease
-            | GuiFreeformAction::OpenBridge => Ok(false),
+            | GuiFreeformAction::OpenBridge
+            | GuiFreeformAction::OpenAlignForm => Ok(false),
             GuiFreeformAction::BeginCrease(mode) => self.begin_freeform_crease(mode),
             GuiFreeformAction::CommitCrease => self.commit_freeform_crease(),
             GuiFreeformAction::CancelCrease => self.cancel_freeform_crease(),
             GuiFreeformAction::Bridge(action) => self.freeform_bridge_command(action),
+            GuiFreeformAction::AlignForm(action) => self.freeform_align_command(action),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
         }

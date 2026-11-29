@@ -46,6 +46,8 @@ mod solid_finish;
 mod solid_fit_mesh_face;
 #[path = "../freeform-add-distance/steps.rs"]
 mod solid_freeform_add_distance;
+#[path = "../freeform-align-form/steps.rs"]
+mod solid_freeform_align_form;
 #[path = "../freeform-box/steps.rs"]
 mod solid_freeform_box;
 #[path = "../freeform-bridge/steps.rs"]

@@ -20,6 +20,16 @@ pub(super) fn freeform_edit_controls(
         size,
         actions,
     );
+    let (align_pos, align_size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, align_pos);
+    icons.command_button(
+        ui,
+        "Align Form",
+        GuiShellAction::Freeform(GuiFreeformAction::OpenAlignForm),
+        state,
+        align_size,
+        actions,
+    );
 }
 
 pub(super) fn freeform_tools_controls(

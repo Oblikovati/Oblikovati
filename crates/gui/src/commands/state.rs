@@ -331,6 +331,8 @@ pub struct GuiCommandState {
     pub freeform_crease: Option<crate::GuiFreeformCreaseState>,
     /// Live Freeform Bridge selection, preview, and committed bridge counts (#3918).
     pub freeform_bridge: Option<crate::GuiFreeformBridgeState>,
+    /// Live Freeform Align Form mode, selectors, preview, and committed alignment count (#3918).
+    pub freeform_align: Option<crate::GuiFreeformAlignState>,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.

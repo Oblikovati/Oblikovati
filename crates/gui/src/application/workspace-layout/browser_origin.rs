@@ -143,6 +143,15 @@ pub(crate) fn origin_row(
                 ),
             ));
         }
+        if state.freeform_align.as_ref().is_some_and(|a| a.active)
+            && let Some(plane) = picked_plane
+        {
+            actions.push(GuiShellAction::Freeform(
+                crate::GuiFreeformAction::AlignForm(
+                    crate::GuiFreeformAlignAction::PickOriginPlane(plane),
+                ),
+            ));
+        }
         if state.freeform_thicken_active
             && let Some(axis) = picked_axis
         {
