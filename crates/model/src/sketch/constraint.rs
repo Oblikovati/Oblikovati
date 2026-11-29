@@ -180,6 +180,10 @@ pub enum PlanarConstraint {
         measure: DistanceMeasure,
         parameter: u64,
     },
+    Symmetric {
+        elements: [SketchEntityId; 2],
+        axis: SketchEntityId,
+    },
 }
 /// One ordered constraint with identity for diagnostics and later persistence.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -319,6 +323,58 @@ impl Sketch2D {
                 let second = self.line(lines[1])?.endpoints;
                 [first, second].concat()
             }
+            PlanarConstraint::Symmetric { elements, axis } => {
+                self.symmetric_points(*elements, *axis)?
+            }
         })
+    }
+    fn symmetric_points(
+        &self,
+        elements: [SketchEntityId; 2],
+        axis: SketchEntityId,
+    ) -> Result<Vec<SketchEntityId>, SketchError> {
+        let axis_ends = self.line(axis)?.endpoints;
+        let [a, b] = elements;
+        if self.point(a).is_ok() && self.point(b).is_ok() {
+            return Ok(vec![a, b, axis_ends[0], axis_ends[1]]);
+        }
+        if let (Ok(c1), Ok(c2)) = (self.circular_frame(a), self.circular_frame(b)) {
+            return Ok(vec![c1.center, c2.center, axis_ends[0], axis_ends[1]]);
+        }
+        if let (Ok(l1), Ok(l2)) = (self.line(a), self.line(b)) {
+            return Ok(vec![
+                l1.endpoints[0],
+                l1.endpoints[1],
+                l2.endpoints[0],
+                l2.endpoints[1],
+                axis_ends[0],
+                axis_ends[1],
+            ]);
+        }
+        if self.point(a).is_ok()
+            && let Ok(line) = self.line(b)
+        {
+            return Ok(vec![
+                a,
+                line.endpoints[0],
+                line.endpoints[1],
+                axis_ends[0],
+                axis_ends[1],
+            ]);
+        }
+        if self.point(b).is_ok()
+            && let Ok(line) = self.line(a)
+        {
+            return Ok(vec![
+                b,
+                line.endpoints[0],
+                line.endpoints[1],
+                axis_ends[0],
+                axis_ends[1],
+            ]);
+        }
+        Err(SketchError::Definition(format!(
+            "symmetric elements {elements:?} about axis {axis:?}: expected two points, two lines, two circular curves, or a point and a line"
+        )))
     }
 }

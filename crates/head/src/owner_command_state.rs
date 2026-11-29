@@ -107,6 +107,7 @@ impl<
             constraint_glyphs: Vec::new(),
             constraint_dialog: self.sketch_memory.constraint_dialog,
             active_sketch_constraint: self.gui_active_sketch_constraint(),
+            active_sketch_constraint_picks: self.gui_active_sketch_constraint_picks(),
             sketch_ellipse_axis_preview: None,
             recent_documents: self.gui_recent_rows(),
             theme,

@@ -137,7 +137,7 @@ impl<
         Ok(true)
     }
 
-    fn handle_geometric_conflict(&mut self, conflict: GeometricConflict) -> bool {
+    pub(super) fn handle_geometric_conflict(&mut self, conflict: GeometricConflict) -> bool {
         match conflict {
             GeometricConflict::FixedOrReference => {
                 self.sketch_memory.constraint_dialog = Some(GuiConstraintDialogState {
@@ -199,7 +199,7 @@ impl<
                 message: format!(
                     "{}: {}",
                     choice.label(),
-                    crate::sketch_geometric::prompt_for(choice, false)
+                    crate::sketch_geometric::prompt_for(choice, 0)
                 ),
             });
         }
@@ -381,6 +381,9 @@ fn detect_geometric_conflict(
         if curve_is_fixed(geometry, pair[0]) && curve_is_fixed(geometry, pair[1]) {
             return Some(GeometricConflict::FixedOrReference);
         }
+    }
+    if let Some(conflict) = super::symmetric::detect_symmetric_conflict(geometry, request) {
+        return Some(conflict);
     }
     None
 }

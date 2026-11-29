@@ -31,19 +31,37 @@ pub(in crate::owner) fn origin_projection_marks(
 }
 
 pub(in crate::owner) fn relation_marks(geometry: &Sketch2D) -> Vec<RelationMark> {
-    geometry
-        .constraints()
-        .iter()
-        .filter_map(|constraint| {
-            let (at, text, related) = relation_mark(geometry, &constraint.relation)?;
-            Some(RelationMark {
+    let mut marks = Vec::new();
+    for constraint in geometry.constraints() {
+        if let PlanarConstraint::Symmetric { elements, axis } = constraint.relation {
+            let related = vec![elements[0], elements[1], axis];
+            for at in [
+                entity_anchor(geometry, elements[0]),
+                entity_anchor(geometry, elements[1]),
+                line_fraction(geometry, axis, 0.35),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                marks.push(RelationMark {
+                    id: constraint.id,
+                    at,
+                    text: "Sym".into(),
+                    related: related.clone(),
+                });
+            }
+            continue;
+        }
+        if let Some((at, text, related)) = relation_mark(geometry, &constraint.relation) {
+            marks.push(RelationMark {
                 id: constraint.id,
                 at,
                 text: text.into(),
                 related,
-            })
-        })
-        .collect()
+            });
+        }
+    }
+    marks
 }
 fn relation_mark(
     geometry: &Sketch2D,
@@ -258,9 +276,26 @@ fn point_pair_middle(geometry: &Sketch2D, points: [SketchEntityId; 2]) -> Option
     Some([(first[0] + second[0]) * 0.5, (first[1] + second[1]) * 0.5])
 }
 fn line_middle(geometry: &Sketch2D, line: SketchEntityId) -> Option<[f64; 2]> {
+    line_fraction(geometry, line, 0.5)
+}
+fn line_fraction(geometry: &Sketch2D, line: SketchEntityId, t: f64) -> Option<[f64; 2]> {
     let [start, end] = geometry.line(line).ok()?.endpoints;
     let (start, end) = (point_at(geometry, start)?, point_at(geometry, end)?);
-    Some([(start[0] + end[0]) * 0.5, (start[1] + end[1]) * 0.5])
+    Some([
+        start[0] + (end[0] - start[0]) * t,
+        start[1] + (end[1] - start[1]) * t,
+    ])
+}
+fn entity_anchor(geometry: &Sketch2D, id: SketchEntityId) -> Option<[f64; 2]> {
+    if let Some(pos) = point_at(geometry, id) {
+        return Some(pos);
+    }
+    if let Some(mid) = line_middle(geometry, id) {
+        return Some(mid);
+    }
+    let (center, radius) = circular_center_radius(geometry, id)?;
+    let offset = radius * std::f64::consts::FRAC_1_SQRT_2;
+    Some([center[0] + offset, center[1] + offset])
 }
 
 pub(super) fn cancels_pick(event: oblikovati_viewport::ViewportEvent) -> bool {

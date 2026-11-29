@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[path = "owner_sketch_geometric_checks.rs"]
 mod checks;
+#[path = "owner_sketch_geometric_symmetric.rs"]
+mod symmetric;
 use super::sketch_picking::{SketchPickFilter, ordinary_click};
 use super::*;
 use crate::{
@@ -153,6 +155,11 @@ impl<
         self.finish_geometric_pick(tool).map(Some)
     }
     fn finish_geometric_pick(&mut self, tool: &mut SketchGeometricState) -> Result<bool, String> {
+        if tool.choice == GuiSketchConstraint::Symmetric
+            && self.check_early_symmetric_duplicate(tool)?
+        {
+            return Ok(false);
+        }
         let requests = self.geometric_request(tool)?;
         if requests.is_empty() {
             self.geometric_prompt(tool)?;
@@ -262,9 +269,9 @@ impl<
         Ok(session.selected_sketch_picks(tool.edit.sketch))
     }
     fn geometric_prompt(&mut self, tool: &SketchGeometricState) -> Result<(), String> {
-        let has_pick = !self.current_geometric_picks(tool)?.is_empty();
+        let pick_count = self.current_geometric_picks(tool)?.len();
         self.command_notice = Some(DesktopCommandNotice::PlacementPrompt {
-            message: format!("{}: {}", tool.choice.label(), tool.prompt(has_pick)),
+            message: format!("{}: {}", tool.choice.label(), tool.prompt(pick_count)),
         });
         Ok(())
     }

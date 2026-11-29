@@ -123,6 +123,18 @@ mod sketch_visibility;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
 #[cfg(target_os = "linux")]
+#[path = "symmetric/circles.rs"]
+mod symmetric_circles;
+#[cfg(target_os = "linux")]
+#[path = "symmetric/fixtures.rs"]
+mod symmetric_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "symmetric/lines.rs"]
+mod symmetric_lines;
+#[cfg(target_os = "linux")]
+#[path = "symmetric/points.rs"]
+mod symmetric_points;
+#[cfg(target_os = "linux")]
 #[path = "tangent/circles.rs"]
 mod tangent_circles;
 #[cfg(target_os = "linux")]
@@ -169,6 +181,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-three-point-center",
     "rectangle-two-point",
     "spline-interpolation",
+    "symmetric",
     "tangent",
     "trim",
     "vertical",

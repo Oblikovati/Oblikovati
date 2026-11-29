@@ -270,6 +270,7 @@ fn constraint_action(id: &str) -> Option<oblikovati_gui::GuiSketchConstraint> {
         "constraint-equal" => Equal,
         "constraint-concentric" => Concentric,
         "constraint-tangent" => Tangent,
+        "constraint-symmetric" => Symmetric,
         _ => return None,
     })
 }

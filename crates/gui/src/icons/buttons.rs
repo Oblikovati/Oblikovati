@@ -437,5 +437,6 @@ fn constraint_glyph(constraint: GuiSketchConstraint) -> IconGlyph {
         GuiSketchConstraint::Equal => IconGlyph::Equal,
         GuiSketchConstraint::Concentric => IconGlyph::Concentric,
         GuiSketchConstraint::Tangent => IconGlyph::Tangent,
+        GuiSketchConstraint::Symmetric => IconGlyph::Symmetric,
     }
 }

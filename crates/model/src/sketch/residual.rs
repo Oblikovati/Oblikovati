@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     CircleContact, DistanceMeasure, LineContactSide, LineRelation, arc_residual, circle_residual,
-    line_residual, tangent_residual,
+    line_residual, symmetric_residual, tangent_residual,
 };
 use oblikovati_solve::{
     ad::{DualNumber, DualVector},
@@ -95,6 +95,9 @@ pub(super) enum PlanarEquation {
         measure: DistanceMeasure,
         target: f64,
     },
+    PointSymmetric,
+    LineSymmetric,
+    PointLineSymmetric,
 }
 pub(super) struct PreparedConstraint {
     pub projection: Option<super::circular_projection::CircularProjection>,
@@ -111,7 +114,10 @@ impl PreparedConstraint {
             | PlanarEquation::Coincident
             | PlanarEquation::PatternPointLink(_)
             | PlanarEquation::Fix(_)
-            | PlanarEquation::Midpoint => 2,
+            | PlanarEquation::Midpoint
+            | PlanarEquation::PointSymmetric
+            | PlanarEquation::LineSymmetric
+            | PlanarEquation::PointLineSymmetric => 2,
             PlanarEquation::Lines {
                 relation: LineRelation::Collinear,
                 shared_endpoints,
@@ -154,7 +160,11 @@ impl PreparedConstraint {
             | PlanarEquation::CornerLine { .. }
             | PlanarEquation::CornerSetback { .. }
             | PlanarEquation::Offset { .. } => 6,
-            PlanarEquation::Lines { .. } | PlanarEquation::Angle { .. } => 8,
+            PlanarEquation::Lines { .. }
+            | PlanarEquation::Angle { .. }
+            | PlanarEquation::PointSymmetric => 8,
+            PlanarEquation::PointLineSymmetric => 10,
+            PlanarEquation::LineSymmetric => 12,
             _ => 4,
         }
     }
@@ -203,7 +213,10 @@ impl ResidualSource for PreparedConstraint {
             | PlanarEquation::EqualRadius
             | PlanarEquation::ScalarLength { .. }
             | PlanarEquation::Distance { .. }
-            | PlanarEquation::ArcLength { .. } => Length,
+            | PlanarEquation::ArcLength { .. }
+            | PlanarEquation::PointSymmetric
+            | PlanarEquation::LineSymmetric
+            | PlanarEquation::PointLineSymmetric => Length,
             PlanarEquation::LineAngle { .. }
             | PlanarEquation::Angle { .. }
             | PlanarEquation::ArcSweep { .. }
@@ -355,6 +368,11 @@ impl ResidualSource for PreparedConstraint {
             } => line_residual::line_relation(variables, relation, shared_endpoints),
             PlanarEquation::Distance { measure, target } => {
                 Ok(vec![distance(variables, measure)?.shifted(-target)?])
+            }
+            PlanarEquation::PointSymmetric => symmetric_residual::point_symmetric(variables),
+            PlanarEquation::LineSymmetric => symmetric_residual::line_symmetric(variables),
+            PlanarEquation::PointLineSymmetric => {
+                symmetric_residual::point_line_symmetric(variables)
             }
         }
     }
