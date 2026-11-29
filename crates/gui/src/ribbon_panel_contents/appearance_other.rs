@@ -104,13 +104,23 @@ fn assembly_pattern(
     icons.cursor(ui, origin, position);
     icons.command_button(
         ui,
+        "Pattern",
+        GuiShellAction::AssemblyPattern(crate::GuiAssemblyPatternAction::Open),
+        state,
+        size,
+        actions,
+    );
+    let (position, size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, position);
+    icons.command_button(
+        ui,
         "Mirror",
         GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open),
         state,
         size,
         actions,
     );
-    let (position, size) = icons.appearance.cell(1);
+    let (position, size) = icons.appearance.cell(2);
     icons.cursor(ui, origin, position);
     let action = GuiShellAction::CopyComponents(crate::GuiCopyComponentsAction::Open);
     let disabled = ui.begin_disabled(owners.home_active || !action.enabled(state));

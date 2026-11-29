@@ -194,6 +194,8 @@ mod assembly_bill_of_materials;
 mod assembly_component_copy;
 #[path = "../assembly/assembly-component-mirror/steps.rs"]
 mod assembly_component_mirror;
+#[path = "../assembly/assembly-component-pattern/steps.rs"]
+mod assembly_component_pattern;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;

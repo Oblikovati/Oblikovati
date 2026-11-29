@@ -36,6 +36,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) replace_face: crate::replace_face_dialog::ReplaceFaceDialog,
     pub(super) mirror: crate::mirror_dialog::MirrorDialog,
     pub(super) assembly_mirror: crate::assembly_mirror_dialog::AssemblyMirrorDialog,
+    pub(super) assembly_pattern: crate::assembly_pattern_dialog::AssemblyPatternDialog,
     pub(super) fit_mesh_face: crate::fit_mesh_face_dialog::FitMeshFaceDialog,
     pub(super) simplify: crate::simplify_dialog::SimplifyDialog,
     pub(super) rectangular_pattern: crate::rectangular_pattern_dialog::PartRectangularPatternDialog,
@@ -111,6 +112,7 @@ impl CreateFeatureDialogs {
         self.replace_face.register_dockable(registry)?;
         self.mirror.register_dockable(registry)?;
         self.assembly_mirror.register_dockable(registry)?;
+        self.assembly_pattern.register_dockable(registry)?;
         self.fit_mesh_face.register_dockable(registry)?;
         self.simplify.register_dockable(registry)?;
         self.rectangular_pattern.register_dockable(registry)?;
@@ -217,6 +219,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.freeform_align.status_prompt())
             .or_else(|| self.freeform_mirror.status_prompt())
             .or_else(|| self.assembly_mirror.status_prompt())
+            .or_else(|| self.assembly_pattern.status_prompt())
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| state.section_view.status_prompt())
             .or_else(|| {
@@ -268,6 +271,7 @@ impl CreateFeatureDialogs {
         self.surface_trim.close(actions);
         self.mirror.close(actions);
         self.assembly_mirror.close(actions);
+        self.assembly_pattern.close(actions);
         self.fit_mesh_face.close(actions);
         self.simplify.close(actions);
         self.rectangular_pattern.close(actions);
@@ -349,6 +353,7 @@ impl CreateFeatureDialogs {
         self.replace_face.panel(ui, commands, ctx, selected);
         self.mirror.panel(ui, commands, ctx, selected);
         self.assembly_mirror.panel(ui, commands, area, selected);
+        self.assembly_pattern.panel(ui, commands, area, selected);
         self.fit_mesh_face.panel(ui, commands, ctx, selected);
         self.simplify.panel(ui, commands, ctx, selected);
         self.rectangular_pattern.panel(ui, commands, ctx, selected);
@@ -390,5 +395,20 @@ impl CreateFeatureDialogs {
         self.shape_generator.panel(ui, commands, ctx.0, selected);
         self.helical_curve.panel(ui, commands, ctx.0, selected);
         self.section_view.draw(ui, commands, selected);
+    }
+
+    pub(super) fn draw_viewport_overlays(
+        &mut self,
+        ui: &imgui::Ui,
+        request: &crate::GuiFrameRequest,
+        view: &mut crate::application::workspace_layout::browser_view::BrowserView,
+    ) {
+        if let Some(row) = self.assembly_mirror.take_origin_highlight() {
+            view.highlight_origin_row(row);
+        }
+        view.extra_origin_highlights = self.assembly_pattern.highlighted_origin_rows();
+        if self.assembly_pattern.is_open() {
+            crate::assembly_pattern_dialog::draw_viewport_overlay(ui, request);
+        }
     }
 }

@@ -56,6 +56,21 @@ impl CreateFeatureDialogs {
             GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open) => {
                 self.assembly_mirror.open(state, actions)
             }
+            GuiShellAction::AssemblyPattern(crate::GuiAssemblyPatternAction::Open) => {
+                self.assembly_pattern.open(state, None, actions)
+            }
+            GuiShellAction::AssemblyPattern(crate::GuiAssemblyPatternAction::OpenEdit(id)) => {
+                self.assembly_pattern.open(state, Some(id), actions)
+            }
+            GuiShellAction::AssemblyPattern(crate::GuiAssemblyPatternAction::PickOriginAxis(
+                axis,
+            )) => self
+                .assembly_pattern
+                .handle_origin_pick(crate::GuiAssemblyPatternOriginPick::Axis(axis), actions),
+            GuiShellAction::AssemblyPattern(crate::GuiAssemblyPatternAction::PickOriginCenter) => {
+                self.assembly_pattern
+                    .handle_origin_pick(crate::GuiAssemblyPatternOriginPick::CenterPoint, actions)
+            }
             GuiShellAction::FitMeshFace(action) => {
                 self.fit_mesh_face
                     .handle_open_action(state, action, actions);

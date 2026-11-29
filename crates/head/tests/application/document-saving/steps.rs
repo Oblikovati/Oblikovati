@@ -410,7 +410,9 @@ fn prompt_cancel(world: &mut ApplicationWorld) {
     if world.application_close_requested {
         return super::application_closing::cancel_application_close(world);
     }
-    if super::assembly_component_mirror::click_dialog_if_open(world, "Cancel") {
+    if super::assembly_component_mirror::click_dialog_if_open(world, "Cancel")
+        || super::assembly_component_pattern::click_dialog_if_open(world, "Cancel")
+    {
         return;
     }
     world.click_text("Cancel");

@@ -33,6 +33,7 @@ macro_rules! for_each_part_gui_work_method {
             (boundary_patch_from_gui, GuiBoundaryPatchAction, "boundary patch"),
             (mirror_from_gui, GuiMirrorAction, "mirror"),
             (assembly_mirror_from_gui, GuiAssemblyMirrorAction, "assembly mirror"),
+            (assembly_pattern_from_gui, GuiAssemblyPatternAction, "assembly pattern"),
             (fit_mesh_face_from_gui, GuiFitMeshFaceAction, "fit mesh face"),
             (simplify_from_gui, GuiSimplifyAction, "simplify"),
             (rectangular_pattern_from_gui, GuiRectangularPatternAction, "rectangular pattern"),

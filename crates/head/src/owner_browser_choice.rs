@@ -78,6 +78,7 @@ impl<
                 ));
             }
             let _ = self.handle_assembly_mirror_browser_occurrence(document, path)?;
+            let _ = self.handle_assembly_pattern_browser_occurrence(document, path)?;
             self.files
                 .commands(document)
                 .map_err(|cause| cause.to_string())?

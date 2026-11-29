@@ -429,6 +429,14 @@ pub struct GuiCommandState {
     pub freeform_mirror_pick: Option<crate::GuiFreeformMirrorPick>,
     /// Latest browser occurrence pick routed to the active Assembly Mirror Components dialog.
     pub assembly_mirror_pick: Option<crate::GuiAssemblyMirrorPick>,
+    /// True while the Assembly Pattern Component / Edit Component Pattern dialog is open.
+    pub assembly_pattern_active: bool,
+    /// Latest browser occurrence pick routed to the active Assembly Pattern Component dialog.
+    pub assembly_pattern_pick: Option<crate::GuiAssemblyPatternPick>,
+    /// Latest browser origin axis or Center Point pick routed to Assembly Pattern Component.
+    pub assembly_pattern_origin_pick: Option<(u64, crate::GuiAssemblyPatternOriginPick)>,
+    /// Live preview state for the active Assembly Component Pattern draft.
+    pub assembly_pattern_preview: Option<crate::GuiAssemblyPatternPreview>,
     pub active_spatial_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
     pub helical_curve_preview: Option<crate::GuiHelicalCurvePreviewState>,
     pub helical_curve_pick: Option<crate::GuiHelicalCurveViewportPick>,
