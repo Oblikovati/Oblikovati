@@ -459,14 +459,11 @@ impl<
         };
         let show_all = sketch.constraints_shown();
         let recent = &self.sketch_memory.recent_constraints;
-        if !show_all && recent.is_empty() {
-            return Vec::new();
-        }
         let mut marks: Vec<_> = relation_marks(sketch.geometry())
             .into_iter()
             .filter(|m| {
                 !sketch.hidden_constraint_glyphs().contains(&m.id)
-                    && (show_all || recent.contains(&(edit.sketch, m.id)))
+                    && (show_all || m.text == "Fix" || recent.contains(&(edit.sketch, m.id)))
             })
             .collect();
         if show_all {

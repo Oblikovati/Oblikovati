@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Conflict detection, preselected spline-handle alignment, and ellipse axis preview for geometric constraints.
+#[path = "owner_sketch_geometric_conflicts.rs"]
+mod conflicts;
+
+use self::conflicts::{GeometricConflict, detect_geometric_conflict};
 use super::super::*;
 use crate::{HeadSketchEdit, sketch_geometric::SketchGeometricState};
 use oblikovati_api::{types::*, wire::AddConstraintArgs};
@@ -8,17 +12,11 @@ use oblikovati_model::{
     application_prompts::ApplicationPrompt,
     document_sketch::DocumentSketchId,
     sketch::{
-        PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId,
+        PlanarConstraint, Sketch2D, SketchAxisOperand, SketchConstraintId, SketchEntityId,
         SketchGeometricConstraintCreation, SketchPlane,
     },
 };
 use oblikovati_session::selection::SketchPickTarget;
-
-pub(super) enum GeometricConflict {
-    FixedOrReference,
-    AlreadyExists,
-    OverConstrained,
-}
 
 impl<
     O: TransactionObserver,
@@ -262,22 +260,45 @@ impl<
     pub(in crate::owner) fn sketch_ellipse_axis_preview(
         &self,
     ) -> Option<(SketchPlane, [[f64; 2]; 2])> {
-        let Some(crate::sketch_tool::SketchToolState::Geometric(tool)) = self.sketch_tool.as_ref()
-        else {
-            return None;
-        };
-        if !matches!(
-            tool.choice,
-            GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical
-        ) {
-            return None;
+        if let Some(crate::sketch_tool::SketchToolState::Geometric(tool)) =
+            self.sketch_tool.as_ref()
+        {
+            if !matches!(
+                tool.choice,
+                GuiSketchConstraint::Horizontal
+                    | GuiSketchConstraint::Vertical
+                    | GuiSketchConstraint::Perpendicular
+            ) {
+                return None;
+            }
+            let ellipse_id = tool.hovered_ellipse?;
+            return self.ellipse_axis_segment(tool.edit, ellipse_id, true);
         }
-        let ellipse_id = tool.hovered_ellipse?;
-        let session = self.files.workspace().session(tool.edit.document).ok()?;
+        let context = self.sketch_memory.context.as_ref()?;
+        let glyph = context.glyph?;
+        let edit = self.active_sketch_edit()?;
+        let session = self.files.workspace().session(edit.document).ok()?;
         let geometry = session
             .snapshot()
             .sketches
-            .get(tool.edit.sketch)
+            .get(edit.sketch)
+            .ok()?
+            .geometry();
+        let (ellipse_id, major_axis) = constraint_ellipse_axis(geometry, glyph)?;
+        self.ellipse_axis_segment(edit, ellipse_id, major_axis)
+    }
+
+    fn ellipse_axis_segment(
+        &self,
+        edit: HeadSketchEdit,
+        ellipse_id: SketchEntityId,
+        major_axis: bool,
+    ) -> Option<(SketchPlane, [[f64; 2]; 2])> {
+        let session = self.files.workspace().session(edit.document).ok()?;
+        let geometry = session
+            .snapshot()
+            .sketches
+            .get(edit.sketch)
             .ok()?
             .geometry();
         let ellipse = geometry.ellipse(ellipse_id).ok()?;
@@ -287,12 +308,38 @@ impl<
         if !len.is_finite() || len <= f64::EPSILON {
             return None;
         }
-        let ux = axis[0] / len;
-        let uy = axis[1] / len;
-        let r = ellipse.radii()[0];
+        let (ux, uy, r) = if major_axis {
+            (axis[0] / len, axis[1] / len, ellipse.radii()[0])
+        } else {
+            (-axis[1] / len, axis[0] / len, ellipse.radii()[1])
+        };
         let first = [center[0] - ux * r, center[1] - uy * r];
         let second = [center[0] + ux * r, center[1] + uy * r];
-        Some((tool.edit.plane, [first, second]))
+        Some((edit.plane, [first, second]))
+    }
+}
+
+fn constraint_ellipse_axis(
+    geometry: &Sketch2D,
+    constraint: SketchConstraintId,
+) -> Option<(SketchEntityId, bool)> {
+    let found = geometry.constraints().iter().find(|c| c.id == constraint)?;
+    match &found.relation {
+        PlanarConstraint::EllipseAxisAlignment {
+            ellipse,
+            major_axis,
+            ..
+        } => Some((*ellipse, *major_axis)),
+        PlanarConstraint::AxisRelation { axes, .. } | PlanarConstraint::AxisCollinear { axes } => {
+            axes.iter().find_map(|axis| match *axis {
+                SketchAxisOperand::Ellipse {
+                    ellipse,
+                    major_axis,
+                } => Some((ellipse, major_axis)),
+                SketchAxisOperand::Line { .. } => None,
+            })
+        }
+        _ => None,
     }
 }
 
@@ -320,101 +367,4 @@ fn preferred_point_alignment(
         return None;
     };
     Some((relation, b))
-}
-
-fn detect_geometric_conflict(
-    geometry: &Sketch2D,
-    requests: &[AddConstraintArgs],
-) -> Option<GeometricConflict> {
-    let [request] = requests else {
-        return None;
-    };
-    let refs = request.entities.as_deref()?;
-    let kind = GeometricConstraintKind(request.kind.clone().into());
-    if kind == GEO_CONSTRAINT_HORIZONTAL || kind == GEO_CONSTRAINT_VERTICAL {
-        let vertical = kind == GEO_CONSTRAINT_VERTICAL;
-        if let [entity] = *refs {
-            let id = SketchEntityId(entity);
-            if let Ok(line) = geometry.line(id) {
-                if has_line_alignment(geometry, id, vertical) {
-                    return Some(GeometricConflict::AlreadyExists);
-                }
-                if line
-                    .endpoints
-                    .iter()
-                    .all(|pt| point_is_fixed(geometry, *pt))
-                {
-                    return Some(GeometricConflict::FixedOrReference);
-                }
-                if has_line_alignment(geometry, id, !vertical) {
-                    return Some(GeometricConflict::OverConstrained);
-                }
-            }
-            if geometry.ellipse(id).is_ok() {
-                let major_axis = request
-                    .use_ellipse_major_axis
-                    .as_deref()
-                    .copied()
-                    .unwrap_or(true);
-                if has_ellipse_alignment(geometry, id, major_axis, vertical) {
-                    return Some(GeometricConflict::AlreadyExists);
-                }
-                if has_ellipse_alignment(geometry, id, major_axis, !vertical) {
-                    return Some(GeometricConflict::OverConstrained);
-                }
-            }
-        } else if let [a, b] = *refs {
-            let pair = [SketchEntityId(a), SketchEntityId(b)];
-            if has_point_alignment(geometry, pair, vertical) {
-                return Some(GeometricConflict::AlreadyExists);
-            }
-        }
-    }
-    None
-}
-
-fn point_is_fixed(geometry: &Sketch2D, point: SketchEntityId) -> bool {
-    geometry.constraints().iter().any(|c| match &c.relation {
-        PlanarConstraint::Fix { point: id, .. } => *id == point,
-        PlanarConstraint::Ground { points } => points.iter().any(|p| p.id == point),
-        _ => false,
-    })
-}
-
-fn has_line_alignment(geometry: &Sketch2D, line: SketchEntityId, vertical: bool) -> bool {
-    geometry.constraints().iter().any(|c| match c.relation {
-        PlanarConstraint::LineHorizontal { line: id } => !vertical && id == line,
-        PlanarConstraint::LineVertical { line: id } => vertical && id == line,
-        _ => false,
-    })
-}
-
-fn has_point_alignment(geometry: &Sketch2D, pair: [SketchEntityId; 2], vertical: bool) -> bool {
-    geometry.constraints().iter().any(|c| match c.relation {
-        PlanarConstraint::Horizontal { points } => {
-            !vertical && (points == pair || points == [pair[1], pair[0]])
-        }
-        PlanarConstraint::Vertical { points } => {
-            vertical && (points == pair || points == [pair[1], pair[0]])
-        }
-        _ => false,
-    })
-}
-
-fn has_ellipse_alignment(
-    geometry: &Sketch2D,
-    ellipse: SketchEntityId,
-    major_axis: bool,
-    vertical: bool,
-) -> bool {
-    geometry.constraints().iter().any(|c| {
-        matches!(
-            c.relation,
-            PlanarConstraint::EllipseAxisAlignment {
-                ellipse: id,
-                major_axis: m,
-                vertical: v,
-            } if id == ellipse && m == major_axis && v == vertical
-        )
-    })
 }
