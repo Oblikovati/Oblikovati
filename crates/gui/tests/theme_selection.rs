@@ -8,7 +8,7 @@ mod view_tab;
 use oblikovati_model::theme::ThemeLibrary;
 fn theme_request(library: &ThemeLibrary) -> GuiFrameRequest {
     GuiFrameRequest {
-        extent: [900, 600],
+        extent: [1920, 600],
         events: Vec::new(),
         status: None,
         delta_seconds: 1. / 60.,
