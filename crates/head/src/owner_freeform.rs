@@ -3,6 +3,8 @@
 use super::*;
 #[path = "owner_freeform_add_distance.rs"]
 pub(super) mod add_distance;
+#[path = "owner_freeform_convert.rs"]
+pub(super) mod convert;
 #[path = "owner_freeform_cylinder.rs"]
 pub(super) mod cylinder;
 #[path = "owner_freeform_cylinder_mesh.rs"]
@@ -90,6 +92,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) quadball_preview: Option<quadball::FreeformQuadballPreview>,
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
     pub(in crate::owner) add_distance: add_distance::FreeformAddDistanceOwnerState,
+    pub(in crate::owner) convert: convert::FreeformConvertOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -109,6 +112,7 @@ impl FreeformOwnerState {
         self.plane.picked_plane = None;
         self.plane.preview = None;
         self.add_distance.clear_draft();
+        self.convert.clear_draft();
     }
 }
 
@@ -251,6 +255,7 @@ impl<
             GuiFreeformAction::OpenEditForm | GuiFreeformAction::CloseEditForm => Ok(false),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
+            GuiFreeformAction::Convert(action) => self.freeform_convert_command(action),
         }
     }
 
@@ -457,6 +462,7 @@ impl<
             self.clear_extrusion_preview();
             return Ok(());
         };
+        self.part_scenes.ensure_current(&mut self.files, document)?;
         let generation = self
             .files
             .workspace()

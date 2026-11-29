@@ -80,6 +80,7 @@ pub enum GuiFreeformAction {
     CloseEditForm,
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
+    Convert(crate::GuiFreeformConvertAction),
 }
 
 impl GuiFreeformBoxAction {
@@ -152,6 +153,7 @@ impl GuiFreeformAction {
                     action.enabled(state)
                 }
             }
+            Self::Convert(action) => action.enabled(state),
         }
     }
 }

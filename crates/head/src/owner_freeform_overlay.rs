@@ -87,7 +87,14 @@ impl<
                 }
                 FreeformPrimitive::Plane(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    tris.extend(build_freeform_plane_preview_triangles(&plane, spec));
+                    let mut sheet = build_freeform_plane_preview_triangles(&plane, spec);
+                    if matches!(
+                        spec.plane,
+                        WorkPlaneReference::Face(_) | WorkPlaneReference::GoPrismFace(_)
+                    ) {
+                        super::convert::lift_triangles(&mut sheet, plane.normal(), 0.008);
+                    }
+                    tris.extend(sheet);
                 }
             }
         }
@@ -110,7 +117,21 @@ impl<
                 let eval = self.part_scenes.current(session)?;
                 eval.plane(*id).map_err(|cause| cause.to_string())
             }
-            WorkPlaneReference::Face(_) | WorkPlaneReference::GoPrismFace(_) => {
+            WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
+                let workspace = self.files.workspace();
+                let session = workspace
+                    .session(document)
+                    .map_err(|cause| cause.to_string())?;
+                let guid = workspace
+                    .identity(document)
+                    .map_err(|cause| cause.to_string())?
+                    .internal_name;
+                let evaluation = self.part_scenes.current(session)?;
+                for body in evaluation.ordered_bodies() {
+                    if let Ok(plane) = body.face_plane(session.history(), guid, face.key()) {
+                        return Ok(plane);
+                    }
+                }
                 Ok(SketchPlane::xy())
             }
         }

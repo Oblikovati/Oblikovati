@@ -48,6 +48,8 @@ mod solid_fit_mesh_face;
 mod solid_freeform_add_distance;
 #[path = "../freeform-box/steps.rs"]
 mod solid_freeform_box;
+#[path = "../freeform-convert/steps.rs"]
+mod solid_freeform_convert;
 #[path = "../freeform-cylinder/steps.rs"]
 mod solid_freeform_cylinder;
 #[path = "../freeform-face/steps.rs"]

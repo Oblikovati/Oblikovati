@@ -191,6 +191,7 @@ enum Draft {
     FreeformFace,
     FreeformEditForm,
     FreeformAddDistance,
+    FreeformConvert,
     MoveBody,
 }
 
@@ -345,6 +346,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance(
             crate::GuiFreeformAddDistanceAction::Open,
         )) => Draft::FreeformAddDistance,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::Convert(
+            crate::GuiFreeformConvertAction::Open,
+        )) => Draft::FreeformConvert,
         _ => return None,
     })
 }

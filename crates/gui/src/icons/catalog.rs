@@ -169,6 +169,7 @@ glyph_catalog! {
     FreeformSelectThrough => "freeform-select-through",
     FreeformEditForm => "freeform-edit-form",
     FreeformAddDistance => "freeform-add-distance",
+    FreeformConvert => "freeform-convert",
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",

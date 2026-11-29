@@ -23,6 +23,8 @@ mod document_name;
 #[path = "engine/draw_controls.rs"]
 mod draw_controls;
 mod external_panels;
+#[path = "engine/freeform_dialogs.rs"]
+mod freeform_dialogs;
 mod work_plane;
 use work_plane::selected_work_plane;
 mod frame_inputs;

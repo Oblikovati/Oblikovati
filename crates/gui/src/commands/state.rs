@@ -369,6 +369,12 @@ pub struct GuiCommandState {
     pub freeform_add_distance_pick: Option<crate::GuiFreeformAddDistancePick>,
     /// Visible distance annotations attached to the active Freeform editing session.
     pub freeform_distance_annotations: Vec<crate::GuiFreeformDistanceAnnotation>,
+    /// True while the Convert to Freeform dialog is open for planar face picking.
+    pub freeform_convert_active: bool,
+    /// Generation-scoped preview snapshot for the active Convert to Freeform draft.
+    pub freeform_convert_preview: Option<crate::GuiFreeformConvertPreviewState>,
+    /// Latest planar face pick routed to the active Convert to Freeform dialog.
+    pub freeform_convert_pick: Option<crate::GuiFreeformConvertPick>,
 }
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).
