@@ -231,6 +231,8 @@ mod drawing_break_view;
 mod drawing_crop_view;
 #[path = "../drawing/detail-view/steps.rs"]
 mod drawing_detail_view;
+#[path = "../drawing/overlay-view/steps.rs"]
+mod drawing_overlay_view;
 #[path = "../drawing/projected-view/steps.rs"]
 mod drawing_projected_view;
 #[path = "../drawing/section-view/steps.rs"]

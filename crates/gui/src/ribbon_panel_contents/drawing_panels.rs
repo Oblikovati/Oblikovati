@@ -43,6 +43,11 @@ pub(super) fn drawing_views(
     if icons.button(ui, "Section", Glyph::DrawingSection, size) {
         owners.workspaces.request_section_view(state);
     }
+    let (position, size) = icons.appearance.cell(5);
+    icons.cursor(ui, origin, position);
+    if icons.button(ui, "Overlay", Glyph::DrawingOverlay, size) {
+        owners.workspaces.request_overlay_view(state);
+    }
     drop(disabled);
 }
 

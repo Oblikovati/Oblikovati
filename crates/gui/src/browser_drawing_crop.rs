@@ -31,6 +31,7 @@ pub(crate) fn view_has_crop_or_sketches(
         v.crop.is_some()
             || !v.break_outs.is_empty()
             || !v.slices.is_empty()
+            || !v.overlays.is_empty()
             || !v.sketches.is_empty()
     })
 }
@@ -86,6 +87,15 @@ pub(crate) fn draw_view_crop_and_sketches(
         &def.name,
         &def.slices,
         expansion,
+        id_prefix,
+        view,
+        actions,
+    );
+    super::browser_drawing_overlay::draw_view_overlays(
+        ui,
+        drawing_id,
+        &def.name,
+        &def.overlays,
         id_prefix,
         view,
         actions,

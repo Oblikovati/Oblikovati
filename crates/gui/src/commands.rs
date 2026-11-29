@@ -36,6 +36,7 @@ pub enum GuiShellAction {
     DrawingBreak(GuiDrawingBreakAction),
     DrawingBreakOut(GuiDrawingBreakOutAction),
     DrawingSlice(GuiDrawingSliceAction),
+    DrawingOverlay(GuiDrawingOverlayAction),
     DrawingCrop(GuiDrawingCropAction),
     SetDrawingViewAlignment(GuiDrawingViewAlignmentRequest),
     PlaceComponent {
@@ -156,27 +157,22 @@ pub enum GuiShellAction {
     ActivateDocument(oblikovati_api::wire::ActivateDocumentArgs),
     CloseDocument(oblikovati_api::wire::CloseDocumentArgs),
     OpenDocument(oblikovati_api::wire::OpenDocumentArgs),
-    /// Load the components of an express assembly.
     LoadFullDocument(u64),
-    /// Open a drawing with its saved views and deferred updates.
     OpenDeferredDrawing(String),
     SaveDocumentAs(oblikovati_api::wire::SaveDocumentAsArgs),
     SelectBrowserFeature {
         document: u64,
         feature: oblikovati_model::feature::FeatureId,
     },
-    /// Change a feature's name and when it is suppressed; a saved, undoable change.
     EditFeature {
         document: u64,
         edit: crate::GuiFeatureEdit,
     },
-    /// Change how a sketch's lines are drawn; a saved, undoable change.
     SetSketchLineStyle {
         document: u64,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
         style: GuiSketchLineStyle,
     },
-    /// Choose a whole row of the browser, or change what it shows.
     BrowserChoice {
         document: u64,
         choice: GuiBrowserChoice,
@@ -185,7 +181,6 @@ pub enum GuiShellAction {
         document: u64,
         body: i64,
     },
-    /// Assign a catalog asset to the active part.
     AssignPartAsset {
         document: u64,
         kind: GuiPartAssetKind,
@@ -193,22 +188,18 @@ pub enum GuiShellAction {
     },
     EditDocumentAppearance(crate::GuiAppearanceEdit),
     EditDocumentMaterial(Box<crate::GuiMaterialEdit>),
-    /// Open the clear tool for the active document.
     OpenClearBodyAppearance {
         document: u64,
     },
-    /// Clear the exact currently selected face overrides.
     ClearSelectedFaceAppearance {
         document: u64,
         keys: Vec<String>,
     },
-    /// Clear selected body and face overrides together.
     ClearSelectedMixedAppearance {
         document: u64,
         body_keys: Vec<String>,
         face_keys: Vec<String>,
     },
-    /// Clear the selected solids' own appearance overrides.
     ClearSelectedBodyAppearance {
         document: u64,
         keys: Vec<String>,
@@ -218,27 +209,19 @@ pub enum GuiShellAction {
         key: String,
         appearance: String,
     },
-    /// Turn the view as the orientation control asks.
     OrientView {
         command: crate::GuiOrientCommand,
-        /// The options ask to fit the model to the new view.
         fit: bool,
-        /// The options ask the desktop to display intermediate camera frames.
         animate: bool,
     },
     SetViewProjection(crate::GuiViewProjection),
-    /// Persist the orientation control selection pivot preference.
     SetOrientationSelectionLock(bool),
-    /// The navigation bar's commands on the view and the status area.
     ViewCommand(crate::GuiViewCommand),
-    /// Read a closed file's stored properties, for the Open dialog's panes.
     InspectFile(String),
-    /// What this document's next save stores as its picture; `None` stores none.
     KeepDocumentPicture {
         document: u64,
         picture: Option<GuiPreviewImage>,
     },
-    /// A click on the view, off every panel: it chooses the face there, or nothing.
     ClickModel {
         document: u64,
         pixel: [i32; 2],

@@ -162,7 +162,7 @@ pub use commands::{
     GuiPartAssetKind, GuiPreviewImage, GuiProject, GuiProjectAction, GuiProjectGroup,
     GuiProjectSettings, GuiProjectedViewRequest, GuiProjectedViewsCreateRequest, GuiSelectionMode,
     GuiShellAction, GuiShellFeatureRequest, GuiSketchLineStyle, drawing_break::*,
-    drawing_break_out::*, drawing_crop::*, drawing_slice::*,
+    drawing_break_out::*, drawing_crop::*, drawing_overlay::*, drawing_slice::*,
 };
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,

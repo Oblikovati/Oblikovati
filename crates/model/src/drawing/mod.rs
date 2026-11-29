@@ -39,6 +39,11 @@ pub use format::DrawingTitleProperty;
 mod error;
 mod feature_control_frame;
 mod note;
+mod overlay_view;
+pub use overlay_view::{
+    DEFAULT_OVERLAY_DESIGN_VIEW, DEFAULT_OVERLAY_LABEL_FORMAT, DEFAULT_OVERLAY_MODEL_STATE,
+    DrawingOverlayEdit, DrawingOverlayLayer, DrawingOverlaySpec, next_overlay_name,
+};
 mod parts_list;
 mod projected_direction;
 mod recipe;

@@ -66,6 +66,10 @@ pub(crate) struct BrowserView {
     pub edit_drawing_slice: Option<(String, String)>,
     /// Set when Repeat Slice is chosen from a Slice browser entry context menu.
     pub repeat_drawing_slice: bool,
+    /// The drawing `(parent_view, overlay_name)` chosen for Edit Overlay via double-click or menu.
+    pub edit_drawing_overlay: Option<(String, String)>,
+    /// Set when Repeat Overlay is chosen from an Overlay browser entry context menu.
+    pub repeat_drawing_overlay: bool,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
     /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
@@ -238,6 +242,8 @@ impl BrowserView {
             || self.repeat_drawing_break_out
             || self.edit_drawing_slice.is_some()
             || self.repeat_drawing_slice
+            || self.edit_drawing_overlay.is_some()
+            || self.repeat_drawing_overlay
             || self.body_properties.needs_frame()
             || self.find.needs_frame()
             || self.geometry.needs_frame()

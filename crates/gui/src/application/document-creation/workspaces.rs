@@ -52,6 +52,8 @@ use drawing_break_overlay::SheetOverlays;
 mod drawing_view_labels;
 #[path = "insert_dialog.rs"]
 mod insert_dialog;
+#[path = "overlay_view_dialog.rs"]
+mod overlay_view_dialog;
 #[path = "presentation_panels.rs"]
 mod presentation_panels;
 #[path = "projected_view_tool.rs"]
@@ -241,11 +243,15 @@ impl DocumentWorkspaces {
     pub(crate) fn request_slice_view(&mut self, state: &GuiCommandState) {
         self.detail_view.cancel();
         self.break_view.cancel();
-        self.crop_tools.crop_view.cancel();
-        self.crop_tools.break_out.cancel();
-        self.crop_tools.drawing_sketch.cancel();
+        self.crop_tools.cancel_all();
         let selected = self.selected_drawing_view.as_deref();
         self.crop_tools.slice_view.start(state, selected);
+    }
+    pub(crate) fn request_overlay_view(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.break_view.cancel();
+        self.crop_tools.cancel_all();
+        self.crop_tools.overlay_view.start(state);
     }
     pub(crate) fn request_drawing_sketch(&mut self, state: &GuiCommandState) {
         self.detail_view.cancel();
