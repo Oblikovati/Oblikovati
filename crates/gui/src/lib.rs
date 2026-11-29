@@ -159,13 +159,13 @@ mod extrude_handle;
 mod ucs_tool;
 pub use commands::{
     GuiAuthoringContext, GuiBaseViewRequest, GuiBrowserChoice, GuiCommandState, GuiDocumentStorage,
-    GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection, GuiExtrudeDistanceValidation,
-    GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover,
-    GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest,
-    GuiLayoutComponent, GuiMoveBodyRequest, GuiOffsetPlaneBase, GuiOffsetPlaneValidation,
-    GuiParameterMutation, GuiPartAssetKind, GuiPreviewImage, GuiProject, GuiProjectAction,
-    GuiProjectGroup, GuiProjectSettings, GuiSelectionMode, GuiShellAction, GuiShellFeatureRequest,
-    GuiSketchLineStyle,
+    GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection, GuiDrawingShadedTriangle,
+    GuiExtrudeDistanceValidation, GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit,
+    GuiExtrudeProfileHover, GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest,
+    GuiFilletRequest, GuiLayoutComponent, GuiMoveBodyRequest, GuiOffsetPlaneBase,
+    GuiOffsetPlaneValidation, GuiParameterMutation, GuiPartAssetKind, GuiPreviewImage, GuiProject,
+    GuiProjectAction, GuiProjectGroup, GuiProjectSettings, GuiProjectedViewRequest,
+    GuiSelectionMode, GuiShellAction, GuiShellFeatureRequest, GuiSketchLineStyle,
 };
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,

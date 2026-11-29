@@ -251,4 +251,21 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // View > Visibility transient Center of Gravity confirmation and Inspect > Zebra Analysis modal.
     ("application/view-visibility/mod.rs", "modal:COG_TITLE"),
     ("application/view-visibility/mod.rs", "modal:ZEBRA_TITLE"),
+    // Drawing View transient file chooser, warnings, and Format Text modals.
+    (
+        "application/document-creation/base_view_modals.rs",
+        "modal:FILE_CHOOSER_TITLE",
+    ),
+    (
+        "application/document-creation/base_view_modals.rs",
+        "modal:UNSAVED_WARNING_TITLE",
+    ),
+    (
+        "application/document-creation/base_view_modals.rs",
+        "modal:DEPENDENT_WARNING_TITLE",
+    ),
+    (
+        "application/document-creation/base_view_modals.rs",
+        "modal:FORMAT_TEXT_TITLE",
+    ),
 ];

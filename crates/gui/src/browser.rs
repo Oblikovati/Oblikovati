@@ -273,9 +273,22 @@ impl BrowserTree<'_> {
             let guide_x = (self.ui.cursor_screen_pos()[0] - 8.).floor() + 0.5;
             let guide_top = self.ui.cursor_screen_pos()[1];
             for (row, name) in rows.iter().enumerate() {
-                let selected = view.selected_row == Some((branch, row));
+                let raw_name = name.split(" (").next().unwrap_or(name);
+                let selected = view.selected_row == Some((branch, row))
+                    || (branch > 0 && view.selected_drawing_view.as_deref() == Some(raw_name));
+                let children = drawing_tree::projected_children(drawing, branch, name);
                 let chosen = if name == drawing_tree::SHEET_TITLE_BLOCK {
                     drawing_tree::title_block_row(self.ui, self.expansion, selected, view)
+                } else if !children.is_empty() {
+                    drawing_tree::nested_view_row(
+                        self.ui,
+                        self.expansion,
+                        selected,
+                        (branch, row),
+                        name,
+                        &children,
+                        view,
+                    )
                 } else {
                     let clicked = self
                         .ui
@@ -293,6 +306,7 @@ impl BrowserTree<'_> {
                 };
                 if chosen {
                     view.selected_row = Some((branch, row));
+                    view.selected_drawing_view = Some(raw_name.to_owned());
                 }
             }
             let guide_bottom = self.ui.cursor_screen_pos()[1];

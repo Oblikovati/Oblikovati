@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Projection over the current analytic part, with samples used only for presentation.
 use oblikovati_api::types::{
-    DrawingViewStyle, HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
+    DrawingViewStyle, FROM_BASE_VIEW_STYLE, HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
+    SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
 };
 use oblikovati_automation::DrawingViewProjectionAccess;
 use oblikovati_martensite::{DrawingBaseProjection, EvaluationFailure, NamedSolid};
@@ -83,11 +84,14 @@ pub fn sample_projection(
     document: DocumentGuid,
 ) -> Result<Vec<SavedDrawingLine>, String> {
     let include_hidden = match style {
-        HIDDEN_LINE_REMOVED_VIEW_STYLE => false,
-        HIDDEN_LINE_VIEW_STYLE | WIREFRAME_VIEW_STYLE => true,
+        HIDDEN_LINE_REMOVED_VIEW_STYLE | SHADED_VIEW_STYLE => false,
+        HIDDEN_LINE_VIEW_STYLE
+        | WIREFRAME_VIEW_STYLE
+        | SHADED_HIDDEN_LINE_VIEW_STYLE
+        | FROM_BASE_VIEW_STYLE => true,
         _ => {
             return Err(format!(
-                "drawing view style {style:?}: expected wireframe or hidden-line style"
+                "drawing view style {style:?}: expected a canonical drawing view style"
             ));
         }
     };

@@ -27,7 +27,7 @@ pub enum GuiShellAction {
         document: u64,
         request: oblikovati_api::wire::SetDocumentUnitsArgs,
     },
-    CreateDrawingBaseView(GuiBaseViewRequest),
+    CreateDrawingBaseView(Box<GuiBaseViewRequest>),
     PlaceComponent {
         assembly: u64,
         request: oblikovati_api::wire::PlaceOccurrenceArgs,
@@ -42,7 +42,7 @@ pub enum GuiShellAction {
         assembly: u64,
         path: String,
     },
-    PreviewDrawingBaseView(Option<GuiBaseViewRequest>),
+    PreviewDrawingBaseView(Option<Box<GuiBaseViewRequest>>),
     SetUiScale(oblikovati_model::ui_scale::UiScaleOptions),
     SetPromptFrequency {
         prompt: oblikovati_model::application_prompts::ApplicationPrompt,

@@ -226,6 +226,9 @@ impl GuiFrameEngine {
         let detached = self.document_tabs.is_detached(request.commands.document);
         self.workspaces
             .panel(ui, &request.commands, area, detached, &mut selected);
+        if let Some(view) = self.workspaces.take_selected_drawing_view() {
+            self.workspace.select_drawing_view(view);
+        }
         self.plane_selection
             .take_browser_choice(&mut self.workspace, &mut selected);
         self.plane_selection.panel(

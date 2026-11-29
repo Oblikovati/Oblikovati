@@ -98,6 +98,9 @@ impl WorkspaceLayout {
     pub(crate) fn set_auto_expand_representations(&mut self, enabled: bool) {
         self.view.set_auto_expand_representations(enabled);
     }
+    pub(crate) fn select_drawing_view(&mut self, view: String) {
+        self.view.select_drawing_view(view);
+    }
     pub(crate) fn register_dockables(
         &self,
         registry: &mut crate::dockable_lifecycle::DockRegistry,
@@ -426,17 +429,15 @@ impl WorkspaceLayout {
         size: [f32; 2],
         icons: Option<&crate::icons::GuiRibbonIcons>,
     ) {
-        let clicked = icons.map_or_else(
-            || crate::widget_abi::button(ui, "User Interface", size),
-            |icons| {
-                icons.button(
-                    ui,
-                    "User Interface",
-                    crate::icons::IconGlyph::UserInterface,
-                    size,
-                )
-            },
-        );
+        let clicked = match icons {
+            Some(i) => i.button(
+                ui,
+                "User Interface",
+                crate::icons::IconGlyph::UserInterface,
+                size,
+            ),
+            None => crate::widget_abi::button(ui, "User Interface", size),
+        };
         if clicked {
             ui.open_popup("##user-interface");
         }
@@ -462,19 +463,20 @@ impl WorkspaceLayout {
                 self.panels.toggle_favorites();
             }
             ui.separator();
-            ui.checkbox("Material Browser", &mut self.tool_visibility.material);
-            ui.checkbox("Appearance Browser", &mut self.tool_visibility.appearance);
-            ui.checkbox("Parameters", &mut self.tool_visibility.parameters);
-            ui.checkbox(
-                "Selection Filter",
-                &mut self.tool_visibility.selection_filter,
-            );
-            ui.checkbox("History Browser", &mut self.tool_visibility.history);
+            let tv = &mut self.tool_visibility;
+            for (label, flag) in [
+                ("Material Browser", &mut tv.material),
+                ("Appearance Browser", &mut tv.appearance),
+                ("Parameters", &mut tv.parameters),
+                ("Selection Filter", &mut tv.selection_filter),
+                ("History Browser", &mut tv.history),
+            ] {
+                ui.checkbox(label, flag);
+            }
         }
     }
 }
 fn deferred_rule_panel_checkboxes(ui: &Ui) {
-    // Rule tools have no desktop workflow in this release (#4185).
     let _disabled = ui.begin_disabled(true);
     for label in ["Rule Log", "Rule Automation"] {
         ui.checkbox(label, &mut false);
@@ -483,7 +485,6 @@ fn deferred_rule_panel_checkboxes(ui: &Ui) {
         }
     }
 }
-
 fn panel_launcher_flags() -> WindowFlags {
     WindowFlags::NO_DECORATION
         | WindowFlags::NO_BACKGROUND
@@ -492,7 +493,6 @@ fn panel_launcher_flags() -> WindowFlags {
         | WindowFlags::NO_SAVED_SETTINGS
         | WindowFlags::NO_FOCUS_ON_APPEARING
 }
-
 #[cfg(test)]
 #[path = "../../../tests/application/workspace-layout/layout.rs"]
 mod tests;

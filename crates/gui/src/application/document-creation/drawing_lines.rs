@@ -13,6 +13,18 @@ pub(super) fn draw(
 ) {
     let thickness = projected_line_width(weight_mm, minimum, maximum, dimensions);
     list.with_clip_rect_intersect(minimum, maximum, || {
+        for tri in &projection.shaded_triangles {
+            let p0 = screen_point(tri.points[0], minimum, maximum, dimensions);
+            let p1 = screen_point(tri.points[1], minimum, maximum, dimensions);
+            let p2 = screen_point(tri.points[2], minimum, maximum, dimensions);
+            let s = tri.shade.clamp(0.2, 0.95);
+            let color = if tri.preview {
+                [0.45 * s, 0.62 * s, 0.88 * s, 0.85]
+            } else {
+                [0.64 * s, 0.72 * s, 0.80 * s, 1.0]
+            };
+            list.add_triangle(p0, p1, p2, color).filled(true).build();
+        }
         for line in &projection.lines {
             for segment in line.points.windows(2) {
                 let Some([a, b]) = clip_segment(segment[0], segment[1], dimensions) else {

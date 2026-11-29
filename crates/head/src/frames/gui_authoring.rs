@@ -59,7 +59,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.preview_component_file_from_gui(*assembly, path)
         }
         GuiShellAction::PreviewDrawingBaseView(request) => {
-            owner.base_view_preview_from_gui(request.as_ref())
+            owner.base_view_preview_from_gui(request.as_deref())
         }
         GuiShellAction::SetUiScale(options) => owner.set_ui_scale_from_gui(*options),
         GuiShellAction::SetSketchOptions(options) => {
