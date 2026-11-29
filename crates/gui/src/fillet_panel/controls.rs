@@ -31,15 +31,19 @@ pub(super) fn draw_fillet_body(
     ui.separator();
 
     match v2.mode {
-        FilletMode::Constant => draw_constant_sets(
-            v2,
-            ui,
-            state,
-            radius,
-            is_edit,
-            edited_edges,
-            error.is_some(),
-        ),
+        FilletMode::Constant => {
+            if ui.collapsing_header("Selection Sets", imgui::TreeNodeFlags::DEFAULT_OPEN) {
+                draw_constant_sets(
+                    v2,
+                    ui,
+                    state,
+                    radius,
+                    is_edit,
+                    edited_edges,
+                    error.is_some(),
+                );
+            }
+        }
         FilletMode::Variable => {
             draw_variable_controls(v2, ui, state, radius, is_edit, edited_edges)
         }

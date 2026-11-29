@@ -44,11 +44,38 @@ fn reselect_saved_default(world: &mut ApplicationWorld) {
     assert_distance(world, "8");
 }
 
+fn revolve_is_open() -> bool {
+    super::super::super::super::diagnostics::window_geometry("Revolution").is_some()
+}
+
+fn open_revolve_default_gear(world: &mut ApplicationWorld, selector: &str) {
+    let row = world.run_in_window("Revolution", selector).center();
+    let (origin, size) =
+        super::super::super::super::diagnostics::window_geometry("Revolution").unwrap();
+    let gear = super::super::super::super::diagnostics::pointer_pixels([
+        origin[0] + size[0] - 20.,
+        row[1],
+    ]);
+    world.hover(gear);
+    world.click(gear);
+    world.pump(Vec::new());
+    world.pump(Vec::new());
+}
+
 #[when(
     regex = r"^the user chooses (No Preset|Last Used|Use Current Preset) as the new-command default$"
 )]
 fn choose_extrude_default(world: &mut ApplicationWorld, default: String) {
     let label = default.replace(' ', "");
+    if revolve_is_open() {
+        open_revolve_default_gear(world, PRESET);
+        click_menu_row(world, &label);
+        open_revolve_default_gear(world, PRESET);
+        assert!(world.checked_run(menu_row(world, &label)));
+        world.escape();
+        world.pump(Vec::new());
+        return;
+    }
     open_preset_menu(world, PRESET);
     click_menu_row(world, &label);
     open_preset_menu(world, PRESET);
@@ -59,6 +86,15 @@ fn choose_extrude_default(world: &mut ApplicationWorld, default: String) {
 
 #[when("the user cancels the uncommitted command draft")]
 fn cancel_preset_draft(world: &mut ApplicationWorld) {
+    if revolve_is_open() {
+        let cancel = world.run_in_window("Revolution", "Cancel").center();
+        world.click(super::super::super::super::diagnostics::pointer_pixels(
+            cancel,
+        ));
+        world.pump(Vec::new());
+        assert!(super::super::super::super::diagnostics::window_geometry("Revolution").is_none());
+        return;
+    }
     cancel_extrude(world);
 }
 
@@ -71,18 +107,42 @@ fn open_new_extrude(world: &mut ApplicationWorld) {
 
 #[then("the panel starts with the command's built-in settings")]
 fn starts_with_builtin_distance(world: &mut ApplicationWorld) {
+    if revolve_is_open() {
+        let preview = world
+            .state()
+            .revolve_preview
+            .expect("expected revolve preview");
+        assert_eq!(preview.request.angle, "360 deg");
+        return;
+    }
     assert_default_distance(world, "10.00 mm");
     world.run_in_window("Extrude", EMPTY);
 }
 
 #[then("the panel starts with the last-used command settings")]
 fn starts_with_last_used_distance(world: &mut ApplicationWorld) {
+    if revolve_is_open() {
+        let preview = world
+            .state()
+            .revolve_preview
+            .expect("expected revolve preview");
+        assert_eq!(preview.request.angle, "180 deg");
+        return;
+    }
     assert_default_distance(world, "12");
     world.run_in_window("Extrude", EMPTY);
 }
 
 #[then("the panel starts with the chosen named preset's settings")]
 fn starts_with_named_distance(world: &mut ApplicationWorld) {
+    if revolve_is_open() {
+        let preview = world
+            .state()
+            .revolve_preview
+            .expect("expected revolve preview");
+        assert_eq!(preview.request.angle, "90 deg");
+        return;
+    }
     assert_default_distance(world, "8");
     world.run_in_window("Extrude", PRESET);
 }

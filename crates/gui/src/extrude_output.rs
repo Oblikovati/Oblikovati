@@ -191,6 +191,18 @@ impl ExtrudeDialog {
         }
     }
 
+    pub(super) fn draw_advanced_properties(&mut self, ui: &Ui) {
+        if !ui.collapsing_header("Advanced Properties", imgui::TreeNodeFlags::DEFAULT_OPEN) {
+            return;
+        }
+        if self.edit_feature.is_some() {
+            let _disabled = ui.begin_disabled(true);
+            ui.checkbox("Match Shape", &mut true);
+        } else {
+            ui.checkbox("Match Shape", &mut self.match_shape);
+        }
+    }
+
     fn draw_edit_output(
         &self,
         ui: &Ui,
@@ -207,9 +219,6 @@ impl ExtrudeDialog {
         if ui.collapsing_header("Output", imgui::TreeNodeFlags::DEFAULT_OPEN) {
             crate::theme::property_label(ui, "Body Name");
             ui.text(&body.name);
-            // A saved closed profile fixes the section for this distance edit.
-            let _disabled = ui.begin_disabled(true);
-            ui.checkbox("Match Shape", &mut true);
         }
     }
 

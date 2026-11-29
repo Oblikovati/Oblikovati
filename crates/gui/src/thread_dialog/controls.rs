@@ -14,6 +14,9 @@ use oblikovati_model::feature::thread::ThreadHandedness;
 
 impl ThreadDialog {
     pub(super) fn draw_location_section(&mut self, ui: &Ui, local_error: Option<&str>) -> bool {
+        if !ui.collapsing_header("Input Geometry", imgui::TreeNodeFlags::DEFAULT_OPEN) {
+            return false;
+        }
         let mut enter_commit = false;
         ui.text("Location");
         let has_face = self.face.is_some();
