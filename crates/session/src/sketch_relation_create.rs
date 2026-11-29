@@ -27,7 +27,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
         input: &SketchGeometricConstraintCreation,
         project: impl FnOnce(SketchGeometricCreationProjectionInput) -> Result<R, E>,
     ) -> Result<R, CommandError<E>> {
-        self.create_geometric_projected(sketch, input, None, project)
+        self.create_geometric_projected(sketch, input, &[], project)
     }
     /// Prepare the response for a relation with a temporary point preference before commit.
     /// Example: `session.create_sketch_geometric_constraint_preferred_projected(sketch, &input, point, |reply| reply)?`.
@@ -38,22 +38,34 @@ impl<O: TransactionObserver> DocumentSession<O> {
         point: SketchEntityId,
         project: impl FnOnce(SketchGeometricCreationProjectionInput) -> Result<R, E>,
     ) -> Result<R, CommandError<E>> {
-        self.create_geometric_projected(sketch, input, Some(point), project)
+        self.create_geometric_projected(sketch, input, &[point], project)
+    }
+    /// Prepare the response for a relation with temporary multi-point preferences before commit.
+    /// Example: `session.create_sketch_geometric_constraint_preferred_points_projected(sketch, &input, &points, |reply| reply)?`.
+    pub fn create_sketch_geometric_constraint_preferred_points_projected<R, E>(
+        &mut self,
+        sketch: DocumentSketchId,
+        input: &SketchGeometricConstraintCreation,
+        points: &[SketchEntityId],
+        project: impl FnOnce(SketchGeometricCreationProjectionInput) -> Result<R, E>,
+    ) -> Result<R, CommandError<E>> {
+        self.create_geometric_projected(sketch, input, points, project)
     }
     fn create_geometric_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
         input: &SketchGeometricConstraintCreation,
-        point: Option<SketchEntityId>,
+        points: &[SketchEntityId],
         project: impl FnOnce(SketchGeometricCreationProjectionInput) -> Result<R, E>,
     ) -> Result<R, CommandError<E>> {
         let options = self.sketch_options;
         self.run("Create sketch constraint", |snapshot, ids| {
-            let result = match point {
-                Some(point) => snapshot.create_sketch_geometric_constraint_preferred(
-                    sketch, input, point, options, ids,
-                ),
-                None => snapshot.create_sketch_geometric_constraint(sketch, input, options, ids),
+            let result = if points.is_empty() {
+                snapshot.create_sketch_geometric_constraint(sketch, input, options, ids)
+            } else {
+                snapshot.create_sketch_geometric_constraint_preferred_points(
+                    sketch, input, points, options, ids,
+                )
             };
             project(result)
         })

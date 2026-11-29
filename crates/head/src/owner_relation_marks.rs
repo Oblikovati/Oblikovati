@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Placement of geometric-constraint marks in sketch coordinates.
 use oblikovati_model::sketch::{
-    LineRelation, PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId,
+    LineRelation, PlanarConstraint, Sketch2D, SketchAxisOperand, SketchConstraintId, SketchEntityId,
 };
 
 #[derive(Debug, PartialEq)]
@@ -34,16 +34,88 @@ pub(in crate::owner) fn relation_marks(geometry: &Sketch2D) -> Vec<RelationMark>
     geometry
         .constraints()
         .iter()
-        .filter_map(|constraint| {
-            let (at, text, related) = relation_mark(geometry, &constraint.relation)?;
-            Some(RelationMark {
-                id: constraint.id,
+        .flat_map(|constraint| relation_marks_for(geometry, constraint.id, &constraint.relation))
+        .collect()
+}
+fn relation_marks_for(
+    geometry: &Sketch2D,
+    id: SketchConstraintId,
+    relation: &PlanarConstraint,
+) -> Vec<RelationMark> {
+    match relation {
+        PlanarConstraint::Lines {
+            lines,
+            relation: LineRelation::Parallel,
+        } => {
+            let related = lines.to_vec();
+            [lines[1], lines[0]]
+                .into_iter()
+                .filter_map(|line| {
+                    Some(RelationMark {
+                        id,
+                        at: line_middle(geometry, line)?,
+                        text: "//".into(),
+                        related: related.clone(),
+                    })
+                })
+                .collect()
+        }
+        PlanarConstraint::AxisRelation {
+            axes,
+            perpendicular,
+        } => {
+            let text = if *perpendicular { "⊥" } else { "//" };
+            let related = vec![axes[0].entity(), axes[1].entity()];
+            [axes[1], axes[0]]
+                .into_iter()
+                .filter_map(|axis| {
+                    Some(RelationMark {
+                        id,
+                        at: axis_mark_point(geometry, axis)?,
+                        text: text.into(),
+                        related: related.clone(),
+                    })
+                })
+                .collect()
+        }
+        _ => relation_mark(geometry, relation)
+            .map(|(at, text, related)| RelationMark {
+                id,
                 at,
                 text: text.into(),
                 related,
             })
-        })
-        .collect()
+            .into_iter()
+            .collect(),
+    }
+}
+fn axis_mark_point(geometry: &Sketch2D, axis: SketchAxisOperand) -> Option<[f64; 2]> {
+    match axis {
+        SketchAxisOperand::Line { line } => line_middle(geometry, line),
+        SketchAxisOperand::Ellipse {
+            ellipse,
+            major_axis,
+        } => ellipse_axis_mark(geometry, ellipse, major_axis),
+    }
+}
+fn ellipse_axis_mark(
+    geometry: &Sketch2D,
+    ellipse: SketchEntityId,
+    major_axis: bool,
+) -> Option<[f64; 2]> {
+    let shape = geometry.ellipse(ellipse).ok()?;
+    let center = point_at(geometry, shape.center())?;
+    let [u, v] = shape.major_axis();
+    let [major_r, minor_r] = shape.radii();
+    let (dir, radius) = if major_axis {
+        ([u, v], major_r)
+    } else {
+        ([-v, u], minor_r)
+    };
+    Some([
+        center[0] + dir[0] * radius * 0.55,
+        center[1] + dir[1] * radius * 0.55,
+    ])
 }
 fn relation_mark(
     geometry: &Sketch2D,
@@ -64,24 +136,18 @@ fn relation_mark(
                 vec![*circle],
             )
         }
+        PlanarConstraint::Ground { points } => {
+            let first = points.first()?;
+            let at = point_at(geometry, first.id).unwrap_or(first.position);
+            let related = points.iter().map(|point| point.id).collect();
+            (at, "Fix", related)
+        }
         PlanarConstraint::EllipseAxisAlignment {
             ellipse,
             major_axis,
             vertical,
         } => {
-            let shape = geometry.ellipse(*ellipse).ok()?;
-            let center = point_at(geometry, shape.center())?;
-            let [u, v] = shape.major_axis();
-            let [major_r, minor_r] = shape.radii();
-            let (dir, radius) = if *major_axis {
-                ([u, v], major_r)
-            } else {
-                ([-v, u], minor_r)
-            };
-            let at = [
-                center[0] + dir[0] * radius * 0.55,
-                center[1] + dir[1] * radius * 0.55,
-            ];
+            let at = ellipse_axis_mark(geometry, *ellipse, *major_axis)?;
             let text = if *vertical { "V" } else { "H" };
             (at, text, vec![*ellipse])
         }
@@ -288,12 +354,20 @@ mod tests {
             .unwrap();
         assert_eq!(
             relation_marks(&sketch),
-            [RelationMark {
-                id,
-                at: [2., 0.],
-                text: "//".into(),
-                related: lines.to_vec()
-            }]
+            [
+                RelationMark {
+                    id,
+                    at: [2., 2.],
+                    text: "//".into(),
+                    related: lines.to_vec()
+                },
+                RelationMark {
+                    id,
+                    at: [2., 0.],
+                    text: "//".into(),
+                    related: lines.to_vec()
+                },
+            ]
         );
     }
     #[test]
@@ -305,5 +379,77 @@ mod tests {
         ] {
             assert_ne!(line_relation_text(relation), "//");
         }
+    }
+    #[test]
+    fn axis_relation_parallel_emits_paired_marks_for_line_and_ellipse() {
+        let mut sketch = Sketch2D::default();
+        for (id, point) in [(1, [0., 0.]), (2, [4., 0.]), (3, [2., 3.])] {
+            sketch.add_point(SketchEntityId(id), point).unwrap();
+        }
+        let line = SketchEntityId(4);
+        let ellipse = SketchEntityId(5);
+        sketch
+            .add_line(line, [SketchEntityId(1), SketchEntityId(2)])
+            .unwrap();
+        sketch
+            .add_ellipse(
+                oblikovati_model::sketch::SketchEllipse2D::new(
+                    ellipse,
+                    SketchEntityId(3),
+                    [1., 0.],
+                    [2., 1.],
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        let id = SketchConstraintId(8);
+        sketch
+            .add_constraint(
+                id,
+                PlanarConstraint::AxisRelation {
+                    axes: [
+                        SketchAxisOperand::Line { line },
+                        SketchAxisOperand::Ellipse {
+                            ellipse,
+                            major_axis: true,
+                        },
+                    ],
+                    perpendicular: false,
+                },
+            )
+            .unwrap();
+        let marks = relation_marks(&sketch);
+        assert_eq!(marks.len(), 2);
+        assert!(marks.iter().all(|m| m.id == id && m.text == "//"));
+        assert!(marks.iter().all(|m| m.related == vec![line, ellipse]));
+    }
+    #[test]
+    fn ground_relation_emits_fix_mark_at_first_endpoint() {
+        let mut sketch = Sketch2D::default();
+        let p1 = SketchEntityId(1);
+        let p2 = SketchEntityId(2);
+        sketch.add_point(p1, [-1., 0.]).unwrap();
+        sketch.add_point(p2, [3., 0.]).unwrap();
+        sketch
+            .add_constraint(
+                SketchConstraintId(9),
+                PlanarConstraint::Ground {
+                    points: vec![
+                        oblikovati_model::sketch::SketchPoint2D {
+                            id: p1,
+                            position: [-1., 0.],
+                        },
+                        oblikovati_model::sketch::SketchPoint2D {
+                            id: p2,
+                            position: [3., 0.],
+                        },
+                    ],
+                },
+            )
+            .unwrap();
+        let marks = relation_marks(&sketch);
+        assert_eq!(marks.len(), 1);
+        assert_eq!(marks[0].text, "Fix");
+        assert_eq!(marks[0].at, [-1., 0.]);
     }
 }
