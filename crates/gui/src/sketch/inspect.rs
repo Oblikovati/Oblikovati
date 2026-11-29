@@ -81,6 +81,13 @@ fn measure_width(ui: &Ui, panel: &GuiMeasurePanel) -> f32 {
         .max(MEASURE_SIZE[0])
         .min((ui.io().display_size[0] - 32.).max(1.))
 }
+/// Selection category driving the sketch right-click marking menu on empty space.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiSketchSelectionContext {
+    Curve,
+    Point,
+    Dimension,
+}
 /// The empty canvas's menu while a sketch waits at Ready; a running command has its own.
 /// What was under the pointer when the canvas menu was asked for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -100,10 +107,16 @@ pub struct GuiSketchContext {
     /// Whether curvature is shown for the curve under the pointer, when supported.
     pub curvature: Option<bool>,
     pub center_point: bool,
+    /// Dimensions within reach; listed before curves in Select Other.
+    pub dimension_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
     /// Every entity within reach; two or more is what Select Other is for.
     pub candidates: Vec<GuiSketchCandidate>,
     /// Geometric relations owned by the curve under the context pointer.
     pub relations: Vec<GuiSketchRelation>,
+    /// Active selection kind when right-clicking empty sketch space.
+    pub selection_kind: Option<GuiSketchSelectionContext>,
+    /// Whether Close Loop applies to the curve under pointer or selection.
+    pub close_loop: bool,
 }
 /// One identifiable selectable under the sketch context pointer.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -126,7 +139,13 @@ fn repeat_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction
             "Move",
             GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start),
         ),
-        GuiSketchRepeat::Placement(tool) => (tool.label(), GuiShellAction::PlaceSketchTool(tool)),
+        GuiSketchRepeat::Placement(tool) => (
+            match tool {
+                crate::GuiSketchTool::ThreePointArc => tool.menu_label(),
+                _ => tool.label(),
+            },
+            GuiShellAction::PlaceSketchTool(tool),
+        ),
         GuiSketchRepeat::Constraint(choice) => {
             (choice.label(), GuiShellAction::ConstrainSketch(choice))
         }
@@ -193,11 +212,19 @@ fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
     let Some(context) = state
         .sketch_context
         .as_ref()
-        .filter(|context| context.candidates.len() > 1)
+        .filter(|context| context.dimension_candidates.len() + context.candidates.len() > 1)
     else {
         return;
     };
     ui.menu("Select Other", || {
+        for (index, dimension) in context.dimension_candidates.iter().enumerate() {
+            if ui.menu_item(format!("Dimension##dim-candidate-{index}")) {
+                actions.push(GuiShellAction::SelectSketchContextDimension {
+                    token: context.token,
+                    dimension: *dimension,
+                });
+            }
+        }
         for (index, candidate) in context.candidates.iter().enumerate() {
             if ui.menu_item(format!("{}##candidate-{index}", candidate.label)) {
                 actions.push(GuiShellAction::SelectSketchContextCandidate {
@@ -207,6 +234,15 @@ fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
             }
         }
     });
+}
+fn close_loop_row(ui: &Ui, state: &GuiCommandState) {
+    if state
+        .sketch_context
+        .as_ref()
+        .is_some_and(|context| context.close_loop)
+    {
+        let _ = ui.menu_item_config("Close Loop").enabled(false).build();
+    }
 }
 pub(crate) fn canvas_menu(
     ui: &Ui,
@@ -232,7 +268,26 @@ pub(crate) fn canvas_menu(
     if constraint_glyph_rows(ui, state, actions) {
         return;
     }
-    if let Some(menu) = &state.sketch_marking_menu {
+    if let Some(selection_kind) = state
+        .sketch_context
+        .as_ref()
+        .and_then(|context| context.selection_kind)
+    {
+        super::marking_menu::draw_selection(
+            ui,
+            selection_kind,
+            state,
+            actions,
+            crate::marking_menu::use_classic(state.sketch_classic_menu, marking_enabled),
+            icons,
+        );
+        if !crate::marking_menu::use_classic(state.sketch_classic_menu, marking_enabled)
+            && state.marking_menu_display.overflow
+                != oblikovati_model::marking_menu::MarkingMenuOverflow::Full
+        {
+            return;
+        }
+    } else if let Some(menu) = &state.sketch_marking_menu {
         if crate::marking_menu::use_classic(state.sketch_classic_menu, marking_enabled) {
             super::marking_menu::draw_classic(ui, menu, state, actions);
         } else {
@@ -246,6 +301,7 @@ pub(crate) fn canvas_menu(
     }
     super::text::edit_menu_row(ui, state, actions);
     super::curvature::context_menu(ui, state, actions);
+    close_loop_row(ui, state);
     repeat_row(ui, state, actions);
     center_point_row(ui, state, actions);
     explode_block_row(ui, state, actions);

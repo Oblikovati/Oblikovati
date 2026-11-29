@@ -220,6 +220,17 @@ impl<
         if loose.is_some_and(|hit| sketch.geometry().point(hit.entity).is_ok()) {
             return Ok(loose.map(|hit| SketchPickTarget::Entity(hit.entity)));
         }
+        if let Some((_, dim)) = super::owner_precise_input::sketch_context::dimension_hits(
+            sketch.geometry(),
+            edit.plane,
+            pixel,
+            window,
+        )?
+        .into_iter()
+        .next()
+        {
+            return Ok(Some(SketchPickTarget::Dimension(dim)));
+        }
         let block = super::sketch_block_pick::nearest_block(snapshot, edit, pixel, window)?;
         let loose = loose
             .map(|hit| -> Result<_, String> {

@@ -89,6 +89,17 @@ pub(super) fn context_candidate(
         })
 }
 
+pub(super) fn context_dimension(
+    state: &GuiCommandState,
+    token: u64,
+    dimension: oblikovati_model::sketch::SketchConstraintId,
+) -> bool {
+    state.sketch_at_ready
+        && state.sketch_context.as_ref().is_some_and(|context| {
+            context.token == token && context.dimension_candidates.contains(&dimension)
+        })
+}
+
 pub(super) fn dimension_cancel(state: &GuiCommandState, id: u64) -> bool {
     state
         .dimension_draft

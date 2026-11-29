@@ -354,13 +354,13 @@ impl GuiDimensionValueEditor {
         ) else {
             return;
         };
-        self.over_label = true;
         // At rest a label opens on a double-click; the running command takes a single one.
         let opens = if state.dimension_tool_active {
             ui.is_mouse_clicked(imgui::MouseButton::Left)
         } else {
             ui.is_mouse_double_clicked(imgui::MouseButton::Left)
         };
+        self.over_label = state.dimension_tool_active || opens;
         if !opens {
             return;
         }

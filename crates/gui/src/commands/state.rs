@@ -42,6 +42,8 @@ pub struct GuiCommandState {
     pub dimension_labels: Vec<crate::GuiDimensionLabel>,
     pub dimension_draft: Option<crate::GuiDimensionDraft>,
     pub sketch_selection: oblikovati_viewport::ViewportSketchSelection,
+    /// Selected sketch dimensional constraints `(sketch_id, constraint_id)` for highlight and menus.
+    pub selected_sketch_dimensions: Vec<(u64, u64)>,
     /// Effective sketch authoring settings for the active document.
     pub document_sketch_settings: Option<oblikovati_api::types::SketchSettings>,
     /// Applied scope for the active sketch session, if available.

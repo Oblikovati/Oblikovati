@@ -175,7 +175,8 @@ impl<
         geometry: &Sketch2D,
         curve: Option<SketchEntityId>,
     ) -> Option<bool> {
-        let curve = curve.filter(|curve| geometry.ellipse(*curve).is_ok())?;
+        let curve = curve
+            .filter(|curve| geometry.ellipse(*curve).is_ok() || geometry.arc(*curve).is_ok())?;
         Some(
             self.sketch_memory
                 .curvature
@@ -262,7 +263,7 @@ impl<
             .sketches
             .get(target.sketch)
             .map_err(|error| error.to_string())?;
-        if sketch.geometry().ellipse(entity).is_err() {
+        if sketch.geometry().ellipse(entity).is_err() && sketch.geometry().arc(entity).is_err() {
             return Ok(false);
         }
         let key = CurveKey(target.document, target.sketch.0, entity);

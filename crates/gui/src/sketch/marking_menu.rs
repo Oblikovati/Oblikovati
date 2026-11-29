@@ -23,6 +23,70 @@ pub(super) fn draw_classic(
 ) {
     crate::marking_menu::draw_classic(ui, menu, state, actions, entry);
 }
+pub(super) fn draw_selection(
+    ui: &Ui,
+    kind: super::inspect::GuiSketchSelectionContext,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+    classic: bool,
+    icons: &crate::icons::GuiRibbonIcons,
+) {
+    let menu = selection_menu(kind);
+    if classic {
+        crate::marking_menu::draw_classic(ui, &menu, state, actions, selection_entry);
+    } else {
+        crate::marking_menu::draw(ui, &menu, state, actions, selection_entry, icons);
+    }
+}
+fn selection_menu(kind: super::inspect::GuiSketchSelectionContext) -> MarkingMenuView {
+    use super::inspect::GuiSketchSelectionContext::{Curve, Dimension, Point};
+    use oblikovati_api::{types::ScreenQuadrant, wire::MarkingMenuItem};
+    let slots: &[(u8, &str)] = match kind {
+        Curve => &[
+            (0, "Sketch.Selection.Construction"),
+            (3, "Sketch.Selection.Finish"),
+        ],
+        Point => &[
+            (0, "Sketch.Selection.CenterPoint"),
+            (3, "Sketch.Selection.Finish"),
+        ],
+        Dimension => &[
+            (0, "Sketch.Selection.DrivenDimension"),
+            (2, "Sketch.Selection.DimensionProperties"),
+        ],
+    };
+    MarkingMenuView {
+        quadrants: Some(
+            slots
+                .iter()
+                .map(|(quadrant, id)| MarkingMenuItem {
+                    quadrant: ScreenQuadrant(*quadrant),
+                    command_id: (*id).to_owned(),
+                })
+                .collect(),
+        ),
+        ..Default::default()
+    }
+}
+fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
+    use crate::marking_menu::MarkingEntry;
+    use oblikovati_model::sketch::SketchCurveFormat::Construction;
+    Some(match id {
+        "Sketch.Selection.Construction" => MarkingEntry::command((
+            "Construction",
+            GuiShellAction::ToggleSketchFormat(Construction),
+        )),
+        "Sketch.Selection.CenterPoint" => {
+            MarkingEntry::command(("Center Point", GuiShellAction::ToggleCenterPointFormat))
+        }
+        "Sketch.Selection.Finish" => {
+            MarkingEntry::command(("Finish 2D Sketch", GuiShellAction::FinishSketch))
+        }
+        "Sketch.Selection.DrivenDimension" => MarkingEntry::disabled("Driven Dimension"),
+        "Sketch.Selection.DimensionProperties" => MarkingEntry::disabled("Dimension Properties"),
+        _ => return None,
+    })
+}
 fn entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
     action(id).map(crate::marking_menu::MarkingEntry::command)
 }

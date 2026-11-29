@@ -4,7 +4,7 @@ use crate::{HeadDimensionAnnotation, HeadDimensionAnnotations};
 use oblikovati_gui::GuiDimensionLabelRole;
 use oblikovati_model::{document_sketch::PlacedSketch, history::DocumentSnapshot};
 #[path = "dimension_line.rs"]
-mod dimension_line;
+pub(in crate::owner) mod dimension_line;
 
 impl<
     O: TransactionObserver,
@@ -269,7 +269,7 @@ pub(super) fn dimension_annotation(
         plane,
         position,
         line: measurement.as_ref().map(|shape| shape.line),
-        witnesses: measurement.map(|shape| shape.witnesses),
+        witnesses: measurement.and_then(|shape| shape.witnesses),
         unit: (!unit.is_empty()).then_some(unit),
         text,
         role,

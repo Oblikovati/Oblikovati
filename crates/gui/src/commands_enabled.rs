@@ -46,6 +46,9 @@ impl GuiShellAction {
             Self::SelectSketchContextCandidate { token, entity } => {
                 sketch_enabled::context_candidate(state, *token, *entity)
             }
+            Self::SelectSketchContextDimension { token, dimension } => {
+                sketch_enabled::context_dimension(state, *token, *dimension)
+            }
             Self::PreviewSketchPattern(None) => true,
             Self::OpenSketchPattern { sketch, pattern } => {
                 sketch_enabled::open_pattern(state, *sketch, *pattern)

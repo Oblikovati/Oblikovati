@@ -74,7 +74,9 @@ fn dimension_retained(world: &mut ApplicationWorld) {
 }
 #[when("the user enter 6 and accept with Return")]
 fn six_return(world: &mut ApplicationWorld) {
-    world.open_dimension_label("4.294");
+    if diagnostics::window_geometry("Edit Dimension").is_none() {
+        world.open_dimension_label("4.294");
+    }
     world.type_text("6");
     world.key(ViewportPhysicalKey::Enter, false);
     world.pump(Vec::new());
@@ -166,16 +168,21 @@ fn field_locked(world: &mut ApplicationWorld) {
     assert!(text.contains("6.000mm"), "expected 6.000 mm in {text:?}");
     let (position, size) =
         diagnostics::window_geometry("##sketch-hud").expect("expected the fields");
+    let top_left = diagnostics::pointer_pixels(position);
+    let bottom_right = diagnostics::pointer_pixels([position[0] + size[0], position[1] + size[1]]);
     let capture = capture_framebuffer(&mut world.app().window.native);
-    let row = (position[1] + size[1] / 2.) as usize;
-    // Past the value's text, inside the field: only the padlock draws there.
-    let columns = (position[0] + 70.) as usize..(position[0] + size[0]) as usize;
     let width = capture.extent[0] as usize;
-    let pixel = |column: usize| &capture.rgba[(row * width + column) * 4..][..3];
-    let first = pixel(columns.start);
+    let height = capture.extent[1] as usize;
+    let mid_y = ((top_left[1] + bottom_right[1]) / 2).clamp(2, height as i32 - 3) as usize;
+    let start_x = (bottom_right[0] - 28).max(top_left[0]) as usize;
+    let end_x = (bottom_right[0] - 2).min(width as i32 - 1) as usize;
+    let pixel = |row: usize, column: usize| &capture.rgba[(row * width + column) * 4..][..3];
+    let first = pixel(mid_y, start_x);
+    let has_lock = (mid_y - 2..=mid_y + 2)
+        .any(|row| (start_x..end_x).any(|column| pixel(row, column) != first));
     assert!(
-        columns.clone().any(|column| pixel(column) != first),
-        "expected a padlock in the field's end, columns {columns:?}"
+        has_lock,
+        "expected a padlock in the field's end, columns {start_x}..{end_x}"
     );
 }
 #[when("the user click a suitable canvas location and exit repetition")]

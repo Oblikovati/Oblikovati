@@ -88,9 +88,10 @@ impl ApplicationWorld {
     pub fn choose_from_flyout(&mut self, caption: &str, choice: &str) {
         let caption = self.run(caption).clone();
         let arrow = if caption.text.ends_with('▼') {
-            [caption.maximum[0] as i32 - 2, caption.center()[1] as i32]
+            diagnostics::pointer_pixels([caption.maximum[0] - 2., caption.center()[1]])
         } else {
-            self.frame
+            let center = self
+                .frame
                 .runs
                 .iter()
                 .find(|run| {
@@ -99,13 +100,12 @@ impl ApplicationWorld {
                         && (run.center()[1] - caption.center()[1]).abs() < 4.
                 })
                 .expect("expected a dropdown beside the caption")
-                .center()
-                .map(|value| value as i32)
+                .center();
+            diagnostics::pointer_pixels(center)
         };
-        self.click(arrow);
-        self.pump(Vec::new());
-        self.click_text(choice);
-        self.pump(Vec::new());
+        self.focus_click(arrow);
+        let choice_at = diagnostics::pointer_pixels(self.run(choice).center());
+        self.focus_click(choice_at);
     }
     pub fn window_text(&self, title: &str) -> String {
         let Some((position, size)) = diagnostics::window_geometry(title) else {

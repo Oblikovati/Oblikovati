@@ -184,7 +184,8 @@ fn short_arc(world: &mut ApplicationWorld) {
 #[then("the arc returns")]
 fn arc_there(world: &mut ApplicationWorld) {
     assert_eq!(arc_count(world), 1, "arcs");
-    world.expect_segment_drawn(ON_THE_SHORT_ARC, ON_THE_SHORT_ARC);
+    let sample = arc_fraction_pixel(world, 0.5);
+    world.expect_segment_drawn(sample, sample);
 }
 #[then("the arc disappears")]
 fn arc_gone(world: &mut ApplicationWorld) {

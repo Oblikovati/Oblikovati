@@ -130,7 +130,7 @@ pub use sketch::curvature::{GuiCurvatureAction, GuiCurvatureSettings, GuiCurvatu
 pub use sketch::dimension_edit::{GuiDimensionEdit, GuiDimensionValue};
 pub use sketch::inspect::{
     GuiInspectAction, GuiMeasurePanel, GuiSketchCandidate, GuiSketchContext, GuiSketchRelation,
-    GuiSketchRepeat,
+    GuiSketchRepeat, GuiSketchSelectionContext,
 };
 pub use sketch::line::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField};
 pub use sketch::move_tool::{GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus};

@@ -223,6 +223,16 @@ pub trait HeadSketchWork {
             "sketch context {token}, entity {entity:?}: expected an active sketch owner"
         ))
     }
+    /// Select a current context dimension candidate; example: `work.select_sketch_context_dimension(token, id)?`.
+    fn select_sketch_context_dimension(
+        &mut self,
+        token: u64,
+        dimension: oblikovati_model::sketch::SketchConstraintId,
+    ) -> Result<bool, String> {
+        Err(format!(
+            "sketch context {token}, dimension {dimension:?}: expected an active sketch owner"
+        ))
+    }
     /// The edited sketch's shown relation marks; example: `work.sketch_constraint_marks()`.
     fn sketch_constraint_marks(&self) -> Vec<crate::HeadConstraintMark> {
         Vec::new()
