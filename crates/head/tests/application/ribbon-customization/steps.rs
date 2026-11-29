@@ -419,7 +419,11 @@ pub(super) fn click_in_customize(world: &mut ApplicationWorld, label: &str) {
     world.pump(Vec::new());
 }
 pub(super) fn open_tools_customization(world: &mut ApplicationWorld) {
-    world.click_text("Tools");
+    // Avoid clicking "Tools" a second time when it is already active: two clicks within
+    // ImGui's double-click window collapse the ribbon and hide "Customize".
+    if !world.text().contains("Customize") {
+        world.click_text("Tools");
+    }
     world.click_text("Customize");
     world.pump(Vec::new());
     assert!(diagnostics::window_geometry("Customize").is_some());

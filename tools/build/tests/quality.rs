@@ -39,6 +39,32 @@ fn command_plan_tests_all_targets_and_docs_with_locked_dependencies() {
 }
 
 #[test]
+fn workspace_tests_run_non_display_crates_in_parallel_and_gui_crates_serially() {
+    let tree = FixtureTree::new();
+    tree.put("Cargo.toml", "[package]\nname = \"fixture\"\n");
+    let mut core = package(&tree);
+    core.name = "oblikovati-model".into();
+    let mut gui = package(&tree);
+    gui.name = "oblikovati-gui".into();
+    let workspace = Metadata {
+        workspace_root: tree.root().into(),
+        workspace_members: vec!["oblikovati-model".into(), "oblikovati-gui".into()],
+        packages: vec![core, gui],
+    };
+    let runner = FakeRunner::default();
+    workspace_tests(&runner, &workspace).unwrap();
+    let calls = runner.calls.borrow();
+    assert_eq!(calls.len(), 3);
+    assert!(calls[0].contains(&"--exclude".into()));
+    assert!(calls[0].contains(&"oblikovati-gui".into()));
+    assert!(!calls[0].contains(&"--test-threads=1".into()));
+    assert!(calls[1].contains(&"--package".into()));
+    assert!(calls[1].contains(&"oblikovati-gui".into()));
+    assert!(calls[1].ends_with(&["--".into(), "--test-threads=1".into()]));
+    assert!(calls[2].contains(&"--doc".into()));
+}
+
+#[test]
 fn one_untested_crate_fails_even_when_another_has_full_coverage() {
     let tree = FixtureTree::new();
     let mut workspace = Metadata {

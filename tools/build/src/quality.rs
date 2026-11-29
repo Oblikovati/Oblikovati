@@ -157,6 +157,74 @@ fn doctests(runner: &dyn Runner, workspace: &Path) -> BuildResult<()> {
     )
 }
 
+fn stream_command(
+    runner: &dyn Runner,
+    workspace: &Path,
+    command: &[&str],
+    environment: &[(&str, &str)],
+) -> BuildResult<()> {
+    println!("+ {}", command.join(" "));
+    runner.stream_env(workspace, command[0], &command[1..], environment)
+}
+
+fn serial_packages(workspace: &Metadata) -> BuildResult<Vec<String>> {
+    let mut names = Vec::new();
+    for package in &workspace.packages {
+        if requires_display(package)? || package.name == "oblikovati-gui" {
+            names.push(package.name.clone());
+        }
+    }
+    Ok(names)
+}
+
+fn workspace_tests(runner: &dyn Runner, workspace: &Metadata) -> BuildResult<()> {
+    let root = &workspace.workspace_root;
+    let serial = serial_packages(workspace)?;
+    if serial.is_empty() {
+        stream_command(
+            runner,
+            root,
+            &[
+                "cargo",
+                "test",
+                "--locked",
+                "--workspace",
+                "--all-targets",
+                "--all-features",
+            ],
+            &[],
+        )?;
+        return doctests(runner, root);
+    }
+    if serial.len() < workspace.packages.len() {
+        let mut parallel = vec![
+            "cargo",
+            "test",
+            "--locked",
+            "--workspace",
+            "--all-targets",
+            "--all-features",
+        ];
+        for name in &serial {
+            parallel.extend(["--exclude", name.as_str()]);
+        }
+        stream_command(runner, root, &parallel, &[])?;
+        let mut display = vec![
+            "cargo",
+            "test",
+            "--locked",
+            "--all-targets",
+            "--all-features",
+        ];
+        for name in &serial {
+            display.extend(["--package", name.as_str()]);
+        }
+        execute_tests(runner, root, &display)?;
+        return doctests(runner, root);
+    }
+    workspace_command(runner, root, "test")
+}
+
 pub(crate) fn run(root: &Path, runner: &dyn Runner, task: &str) -> BuildResult<()> {
     if task == "lint" {
         docs::check_rust_sources(root)?;
@@ -168,7 +236,11 @@ pub(crate) fn run(root: &Path, runner: &dyn Runner, task: &str) -> BuildResult<(
         std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some(),
     )?;
     for workspace in &workspaces {
-        workspace_command(runner, &workspace.workspace_root, task)?;
+        if task == "test" {
+            workspace_tests(runner, workspace)?;
+        } else {
+            workspace_command(runner, &workspace.workspace_root, task)?;
+        }
     }
     Ok(())
 }
