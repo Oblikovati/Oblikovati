@@ -177,6 +177,7 @@ enum Draft {
     RuledSurface,
     Stitch,
     Mirror,
+    AssemblyMirror,
     FitMeshFace,
     Simplify,
     RectangularPattern,
@@ -322,6 +323,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Mirror(
             crate::GuiMirrorAction::Open | crate::GuiMirrorAction::OpenEdit(_),
         ) => Draft::Mirror,
+        GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open) => {
+            Draft::AssemblyMirror
+        }
         GuiShellAction::FitMeshFace(
             crate::GuiFitMeshFaceAction::Open
             | crate::GuiFitMeshFaceAction::OpenEdit(_)

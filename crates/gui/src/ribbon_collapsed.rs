@@ -250,6 +250,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::Windows => IconGlyph::SwitchWindow,
         RibbonPanel::Component => IconGlyph::PlaceComponent,
         RibbonPanel::AssembleManage => IconGlyph::BillOfMaterials,
+        RibbonPanel::AssemblyPattern => IconGlyph::Mirror,
         RibbonPanel::SheetMetalTools => IconGlyph::SheetFlange,
         RibbonPanel::DrawingViews => IconGlyph::DrawingBase,
         RibbonPanel::DrawingModify => IconGlyph::DrawingBreak,

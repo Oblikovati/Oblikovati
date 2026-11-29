@@ -48,7 +48,7 @@ pub(crate) struct WorkspaceLayout {
     /// GUI frames follow events, and a dropped panel takes its geometry in the next frame.
     pub pending_layout: bool,
     pub switcher: crate::application::document_tabs::WindowSwitcher,
-    view: browser_view::BrowserView,
+    pub(crate) view: browser_view::BrowserView,
     origin_selection_document: Option<u64>,
     /// A navigation command owns the next click on the view, not the browser's selection.
     pub view_clicks_taken: bool,

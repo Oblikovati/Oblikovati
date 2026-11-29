@@ -14,6 +14,7 @@ pub(super) fn draw(
     match panel {
         RibbonPanel::Component => component(ui, origin, state, owners, actions),
         RibbonPanel::AssembleManage => assemble_manage(ui, origin, state, owners, actions),
+        RibbonPanel::AssemblyPattern => assembly_pattern(ui, origin, state, owners, actions),
         RibbonPanel::DrawingViews => drawing_views(ui, origin, state, owners),
         RibbonPanel::PresentationModel => {
             let size = owners.icons.appearance.single_cell();
@@ -88,6 +89,26 @@ fn assemble_manage(
         state,
         actions,
         || icons.button(ui, "Bill of Materials", Glyph::BillOfMaterials, size),
+    );
+}
+
+fn assembly_pattern(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let icons = owners.icons;
+    let (position, size) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, position);
+    icons.command_button(
+        ui,
+        "Mirror",
+        GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open),
+        state,
+        size,
+        actions,
     );
 }
 fn drawing_views(

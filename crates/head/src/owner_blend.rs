@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview and commit blends from exact desktop edge selections (#4045, #4046).
 use super::*;
+#[path = "owner_assembly_mirror.rs"]
+pub(super) mod owner_assembly_mirror;
 #[path = "owner_bend_part.rs"]
 pub(super) mod owner_bend_part;
 #[path = "owner_boundary_patch.rs"]
@@ -148,6 +150,7 @@ pub(super) struct CreateFeatureState {
     pub(super) extend_surface: owner_extend_surface::ExtendSurfaceOwnerState,
     pub(super) boundary_patch: owner_boundary_patch::BoundaryPatchOwnerState,
     pub(super) mirror: owner_mirror::MirrorOwnerState,
+    pub(super) assembly_mirror: owner_assembly_mirror::AssemblyMirrorOwnerState,
     pub(super) move_body: owner_move_body::MoveBodyOwnerState,
     pub(super) fit_mesh_face: owner_fit_mesh_face::FitMeshFaceOwnerState,
     pub(super) simplify: owner_simplify::SimplifyOwnerState,

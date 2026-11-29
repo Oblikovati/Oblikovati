@@ -225,6 +225,7 @@ pub use fillet_panel::{
     GuiFilletV2Action, GuiFilletV2EditSeed, GuiFilletV2Pick, GuiFilletV2Preview,
     GuiFilletV2PreviewState, GuiFilletV2Request, GuiFilletVariablePoint,
 };
+mod assembly_mirror_dialog;
 mod circular_pattern_dialog;
 mod combine_dialog;
 mod delete_face_dialog;
@@ -290,6 +291,7 @@ mod export_objects_dialog;
 mod extract_ifeature_dialog;
 mod imate_dialog;
 mod insert_ifeature_dialog;
+pub use assembly_mirror_dialog::*;
 pub use export_objects_dialog::{
     GuiExportObjectCategory, GuiExportObjectItem, GuiExportObjectsAction, GuiExportObjectsSort,
     GuiExportObjectsState,

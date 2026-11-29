@@ -176,6 +176,9 @@ fn open_wizard_on_file_page(world: &mut ApplicationWorld) {
     world.expect_text("Project File to be Created");
 }
 fn choose_button(world: &mut ApplicationWorld, label: &str) {
+    if super::assembly_component_mirror::click_dialog_if_open(world, label) {
+        return;
+    }
     world.click_text(label);
     world.pump(Vec::new());
     world.pump(Vec::new());

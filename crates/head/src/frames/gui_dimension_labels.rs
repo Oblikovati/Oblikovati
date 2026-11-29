@@ -278,7 +278,8 @@ pub(super) fn origin_axis_lines(
     commands: &oblikovati_gui::GuiCommandState,
 ) -> Vec<oblikovati_gui::GuiOriginAxis> {
     if commands.document.is_none()
-        || commands.authoring != oblikovati_gui::GuiAuthoringContext::Part
+        || (commands.authoring != oblikovati_gui::GuiAuthoringContext::Part
+            && commands.document_type != Some(oblikovati_api::types::DOCUMENT_ASSEMBLY))
     {
         return Vec::new();
     }
@@ -319,7 +320,8 @@ pub(super) fn origin_plane_outlines(
     use oblikovati_gui::GuiOriginPlaneKind::{Xy, Xz, Yz};
     use oblikovati_model::sketch::SketchPlane;
     if commands.document.is_none()
-        || commands.authoring != oblikovati_gui::GuiAuthoringContext::Part
+        || (commands.authoring != oblikovati_gui::GuiAuthoringContext::Part
+            && commands.document_type != Some(oblikovati_api::types::DOCUMENT_ASSEMBLY))
     {
         return Vec::new();
     }

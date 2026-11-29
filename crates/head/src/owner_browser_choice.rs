@@ -68,6 +68,7 @@ impl<
                     "occurrence path {path:?}: expected a current assembly occurrence"
                 ));
             }
+            let _ = self.handle_assembly_mirror_browser_occurrence(document, path)?;
             self.files
                 .commands(document)
                 .map_err(|cause| cause.to_string())?

@@ -24,6 +24,9 @@ impl GuiFrameEngine {
             .sync_origin_document(request.commands.document);
         crate::application::workspace_layout::browser_feature::draw_feature_edges(ui, request);
         crate::repair_bodies_dialog::overlay::draw_repair_normal_arrow(ui, request);
+        if let Some(row) = self.create_dialogs.assembly_mirror.take_origin_highlight() {
+            self.workspace.view.highlight_origin_row(row);
+        }
         self.workspace.draw_selected_origin(ui, request);
         crate::application::view_visibility::draw_cog_triad(ui, request);
         crate::ucs_tool::draw_ucs_triads(ui, request, &mut selected);

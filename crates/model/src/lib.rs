@@ -6,6 +6,7 @@ pub mod application_options;
 pub mod application_recent;
 pub mod assembly;
 pub mod assembly_bom;
+pub mod assembly_mirror;
 pub mod assets;
 pub mod attachment;
 pub mod attribute;
