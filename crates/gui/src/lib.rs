@@ -98,6 +98,12 @@ mod freeform_thicken_dialog;
 mod freeform_torus_dialog;
 mod work_plane_dialog;
 pub use freeform_exports::*;
+mod shape_generator;
+pub use shape_generator::{
+    GuiConstraintDraft, GuiLoadDraft, GuiPreserveRegionDraft, GuiShapeGeneratorAction,
+    GuiShapeGeneratorEdgePick, GuiShapeGeneratorFacePick, GuiShapeGeneratorGlyphs,
+    GuiShapeGeneratorPickMode, GuiShapeGeneratorState, GuiSymmetryPlaneDraft,
+};
 pub use work_plane_dialog::types::{
     GuiWorkPlaneAction, GuiWorkPlaneMode, GuiWorkPlanePick, GuiWorkPlaneRequest,
     GuiWorkPlaneViewportPick,

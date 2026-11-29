@@ -209,6 +209,7 @@ enum Draft {
     FreeformMakeUniform,
     FreeformAlignForm,
     FreeformMirror,
+    ShapeGenerator,
     MoveBody,
 }
 
@@ -404,6 +405,24 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Freeform(crate::GuiFreeformAction::Mirror(
             crate::GuiFreeformMirrorAction::Open,
         )) => Draft::FreeformMirror,
+        GuiShellAction::ShapeGenerator(
+            crate::GuiShapeGeneratorAction::OpenSettings
+            | crate::GuiShapeGeneratorAction::OpenPreserveRegion
+            | crate::GuiShapeGeneratorAction::OpenSymmetryPlane
+            | crate::GuiShapeGeneratorAction::OpenMeshSettings
+            | crate::GuiShapeGeneratorAction::OpenFixedConstraint
+            | crate::GuiShapeGeneratorAction::OpenFrictionlessConstraint
+            | crate::GuiShapeGeneratorAction::OpenPinConstraint
+            | crate::GuiShapeGeneratorAction::OpenForce
+            | crate::GuiShapeGeneratorAction::OpenPressure
+            | crate::GuiShapeGeneratorAction::OpenGravity
+            | crate::GuiShapeGeneratorAction::OpenMoment
+            | crate::GuiShapeGeneratorAction::OpenBearingLoad
+            | crate::GuiShapeGeneratorAction::OpenEditLoad(_)
+            | crate::GuiShapeGeneratorAction::OpenGenerateShape
+            | crate::GuiShapeGeneratorAction::OpenPromoteShape
+            | crate::GuiShapeGeneratorAction::OpenReport,
+        ) => Draft::ShapeGenerator,
         _ => return None,
     })
 }

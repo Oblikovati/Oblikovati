@@ -361,6 +361,11 @@ macro_rules! desktop_extrusion_work {
                 repair_bodies_command
             ),
             (ipart_from_gui, GuiIpartAction, ipart_command),
+            (
+                shape_generator_from_gui,
+                GuiShapeGeneratorAction,
+                shape_generator_command
+            ),
             (fillet_v2_from_gui, GuiFilletV2Action, fillet_v2_command),
             (chamfer_v2_from_gui, GuiChamferV2Action, chamfer_v2_command),
             (shell_v2_from_gui, GuiShellV2Action, shell_v2_command),

@@ -71,6 +71,8 @@ pub(super) mod owner_rib;
 pub(super) mod owner_ruled_surface;
 #[path = "owner_sculpt.rs"]
 pub(super) mod owner_sculpt;
+#[path = "owner_shape_generator.rs"]
+pub(super) mod owner_shape_generator;
 #[path = "owner_shell_face_body.rs"]
 mod owner_shell_face_body;
 #[path = "owner_shell_feature.rs"]
@@ -149,6 +151,7 @@ pub(super) struct CreateFeatureState {
     pub(super) bend_part: owner_bend_part::BendPartOwnerState,
     pub(super) freeform: owner_freeform::FreeformOwnerState,
     pub(super) repair_bodies: owner_repair_bodies::RepairBodiesOwnerState,
+    pub(super) shape_generator: owner_shape_generator::ShapeGeneratorOwnerState,
     pub(super) fillet_v2: owner_fillet_v2::FilletV2OwnerState,
     pub(super) chamfer_v2: owner_chamfer_v2::ChamferV2OwnerState,
     pub(super) shell_v2: owner_shell_v2::ShellV2OwnerState,

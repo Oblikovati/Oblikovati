@@ -64,6 +64,14 @@ pub(crate) enum RibbonPanel {
     FreeformModify,
     FreeformTools,
     FreeformExit,
+    AnalysisManage,
+    AnalysisGeometry,
+    AnalysisConstraints,
+    AnalysisLoads,
+    AnalysisMesh,
+    AnalysisGenerate,
+    AnalysisResult,
+    AnalysisExit,
     PartSurface,
     PartPlastic,
     PartHarness,
@@ -127,6 +135,14 @@ impl RibbonPanel {
             Self::FreeformModify => "Modify",
             Self::FreeformTools => "Tools",
             Self::FreeformExit => "Return",
+            Self::AnalysisManage => "Manage",
+            Self::AnalysisGeometry => "Geometry",
+            Self::AnalysisConstraints => "Constraints",
+            Self::AnalysisLoads => "Loads",
+            Self::AnalysisMesh => "Mesh",
+            Self::AnalysisGenerate => "Generate",
+            Self::AnalysisResult => "Export",
+            Self::AnalysisExit => "Return",
             Self::PartSurface => "Surface",
             Self::PartPlastic => "Plastic Part",
             Self::PartHarness => "Harness",
@@ -163,6 +179,10 @@ impl RibbonPanel {
             Self::RepairExit => (
                 "Finish Repair",
                 GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::FinishRepair),
+            ),
+            Self::AnalysisExit => (
+                "Finish Analysis",
+                GuiShellAction::ShapeGenerator(crate::GuiShapeGeneratorAction::FinishAnalysis),
             ),
             Self::Modify => ("Delete", GuiShellAction::DeleteSketchSelection),
             Self::Navigate => ("Home", GuiShellAction::Home),
@@ -220,6 +240,13 @@ impl RibbonPanel {
             | Self::FreeformEdit
             | Self::FreeformModify
             | Self::FreeformTools
+            | Self::AnalysisManage
+            | Self::AnalysisGeometry
+            | Self::AnalysisConstraints
+            | Self::AnalysisLoads
+            | Self::AnalysisMesh
+            | Self::AnalysisGenerate
+            | Self::AnalysisResult
             | Self::PartSurface
             | Self::PartPlastic
             | Self::PartHarness
@@ -345,6 +372,16 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             FreeformModify,
             FreeformTools,
             FreeformExit,
+        ],
+        RibbonTab::Analysis => vec![
+            AnalysisManage,
+            AnalysisGeometry,
+            AnalysisConstraints,
+            AnalysisLoads,
+            AnalysisMesh,
+            AnalysisGenerate,
+            AnalysisResult,
+            AnalysisExit,
         ],
         RibbonTab::Sketch => {
             let mut panels = vec![

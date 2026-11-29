@@ -124,6 +124,8 @@ mod solid_rib;
 mod solid_ruled_surface;
 #[path = "../sculpt/steps.rs"]
 mod solid_sculpt;
+#[path = "../shape-generator/steps.rs"]
+mod solid_shape_generator;
 #[path = "../shell/steps.rs"]
 mod solid_shell;
 #[path = "../simplify/steps.rs"]

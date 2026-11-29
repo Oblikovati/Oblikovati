@@ -98,6 +98,10 @@ impl CreateFeatureDialogs {
             GuiShellAction::Ipart(crate::GuiIpartAction::Open) => {
                 self.ipart.open(state);
             }
+            GuiShellAction::ShapeGenerator(ref sg_action) => {
+                self.shape_generator
+                    .handle_open_action(state, sg_action, actions);
+            }
             GuiShellAction::Revolve(crate::GuiRevolveAction::Open) => {
                 self.revolve.open(state, None)
             }

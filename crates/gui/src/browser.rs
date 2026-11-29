@@ -88,6 +88,12 @@ struct BrowserTree<'a> {
 }
 impl BrowserTree<'_> {
     fn draw(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        if self.state.authoring == crate::GuiAuthoringContext::ShapeGenerator
+            && let Some(sg) = self.state.shape_generator.as_ref()
+        {
+            crate::shape_generator::browser::study_browser_tree(self.ui, sg, actions);
+            return;
+        }
         match self.browser.kind {
             GuiBrowserKind::Part => self.modeling("End of Part", view, actions),
             GuiBrowserKind::SheetMetal => self.folded_model(view, actions),
@@ -126,10 +132,12 @@ impl BrowserTree<'_> {
         self.blocks(actions);
         self.sketches(view, actions);
         self.features(view, actions);
+        if let Some(sg) = self.state.shape_generator.as_ref() {
+            crate::shape_generator::browser::promoted_part_row(self.ui, sg);
+        }
         if self.browser.kind == GuiBrowserKind::Assembly {
             self.occurrences(&self.browser.occurrences, actions);
         }
-        // The marker closes a modelled document's history; a document without an origin has none.
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);
         }
@@ -246,29 +254,22 @@ impl BrowserTree<'_> {
             } else {
                 crate::icons::IconGlyph::DrawingSheet
             };
-            let Some(_node) = self.branch(&format!("    {label}###draw-branch-{branch}"), true)
-            else {
-                browser_art::prefix(
-                    self.ui,
-                    view,
-                    branch_glyph,
-                    browser_art::tree_label_anchor(self.ui),
-                );
-                continue;
-            };
+            let token = self.branch(&format!("    {label}###draw-branch-{branch}"), true);
             browser_art::prefix(
                 self.ui,
                 view,
                 branch_glyph,
                 browser_art::tree_label_anchor(self.ui),
             );
+            let Some(_node) = token else {
+                continue;
+            };
             let guide_x = (self.ui.cursor_screen_pos()[0] - 8.).floor() + 0.5;
             let guide_top = self.ui.cursor_screen_pos()[1];
             for (row, name) in rows.iter().enumerate() {
                 let selected = view.selected_row == Some((branch, row));
-                let row_glyph = drawing_tree::drawing_row_glyph(name);
                 let chosen = if name == drawing_tree::SHEET_TITLE_BLOCK {
-                    self.title_block_row(selected, view)
+                    drawing_tree::title_block_row(self.ui, self.expansion, selected, view)
                 } else {
                     let clicked = self
                         .ui
@@ -276,7 +277,12 @@ impl BrowserTree<'_> {
                         .selected(selected)
                         .build();
                     let min = self.ui.item_rect_min();
-                    browser_art::prefix(self.ui, view, row_glyph, [min[0] + 2., min[1]]);
+                    browser_art::prefix(
+                        self.ui,
+                        view,
+                        drawing_tree::drawing_row_glyph(name),
+                        [min[0] + 2., min[1]],
+                    );
                     clicked
                 };
                 if chosen {
@@ -295,33 +301,6 @@ impl BrowserTree<'_> {
                     .build();
             }
         }
-    }
-    /// A selectable row that is also a branch: its arrow opens it, its text selects it.
-    fn title_block_row(&self, selected: bool, view: &BrowserView) -> bool {
-        let node = self
-            .ui
-            .tree_node_config(format!(
-                "    {}###sheet-title-block",
-                drawing_tree::SHEET_TITLE_BLOCK
-            ))
-            .open_on_arrow(true)
-            .default_open(true)
-            .selected(selected);
-        let token = match self.expansion {
-            Some(open) => node.opened(open, imgui::Condition::Always).push(),
-            None => node.push(),
-        };
-        browser_art::prefix(
-            self.ui,
-            view,
-            crate::icons::IconGlyph::Annotation,
-            browser_art::tree_label_anchor(self.ui),
-        );
-        let chosen = self.ui.is_item_clicked() && !self.ui.is_item_toggled_open();
-        if token.is_some() {
-            self.ui.text(drawing_tree::TITLE_BLOCK_FIELD);
-        }
-        chosen
     }
     fn origin(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         if !self.browser.has_origin || view.hide_work_features {

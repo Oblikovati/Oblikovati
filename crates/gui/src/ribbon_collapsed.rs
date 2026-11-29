@@ -216,9 +216,10 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::Create | RibbonPanel::Sketch | RibbonPanel::DrawingSketch => {
             IconGlyph::CreateSketch
         }
-        RibbonPanel::Exit | RibbonPanel::FreeformExit | RibbonPanel::RepairExit => {
-            IconGlyph::FinishSketch
-        }
+        RibbonPanel::Exit
+        | RibbonPanel::FreeformExit
+        | RibbonPanel::RepairExit
+        | RibbonPanel::AnalysisExit => IconGlyph::FinishSketch,
         RibbonPanel::RepairTools | RibbonPanel::RepairModify => IconGlyph::RepairBodies,
         RibbonPanel::Constrain => IconGlyph::Coincident,
         RibbonPanel::Layout => IconGlyph::CreateBlock,
@@ -264,7 +265,15 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::PartPrimitives => IconGlyph::CreateBlock,
         RibbonPanel::PartModify => IconGlyph::Fillet,
         RibbonPanel::PartWorkFeatures => IconGlyph::WorkPlane,
-        RibbonPanel::PartSimplification | RibbonPanel::PartShapeGenerator => IconGlyph::Simplify,
+        RibbonPanel::PartSimplification => IconGlyph::Simplify,
+        RibbonPanel::PartShapeGenerator
+        | RibbonPanel::AnalysisManage
+        | RibbonPanel::AnalysisGeometry
+        | RibbonPanel::AnalysisConstraints
+        | RibbonPanel::AnalysisLoads
+        | RibbonPanel::AnalysisMesh
+        | RibbonPanel::AnalysisGenerate
+        | RibbonPanel::AnalysisResult => IconGlyph::ShapeGenerator,
         RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => IconGlyph::FreeformBox,
         RibbonPanel::FreeformEdit => IconGlyph::FreeformEditForm,
         RibbonPanel::FreeformModify => IconGlyph::FreeformCreaseEdges,

@@ -386,6 +386,7 @@ impl<
             freeform_mirror_active: self.create_features.freeform.mirror.active,
             freeform_mirror_preview: self.gui_freeform_mirror_preview(document, doc_gen),
             freeform_mirror_pick: self.gui_freeform_mirror_pick(document, doc_gen),
+            shape_generator: self.gui_shape_generator_state(document)?,
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

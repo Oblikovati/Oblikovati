@@ -243,4 +243,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "freeform_match_edge_dialog/controls.rs",
         "modal:FAILURE_MODAL_TITLE",
     ),
+    // Shape Generator transient intro/notice modals and viewport mass HUD overlay.
+    ("shape_generator/modals.rs", "modal:INTRO_TITLE"),
+    ("shape_generator/modals.rs", "modal:NOTICE_TITLE"),
+    ("shape_generator/modals.rs", "MASS_HUD_WINDOW"),
 ];

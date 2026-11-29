@@ -237,43 +237,7 @@ pub(crate) fn draw_panel_content(
             freeform::freeform_edit_controls(ui, origin, state, owners.icons, actions);
         }
         RibbonPanel::FreeformModify => {
-            crate::freeform_crease_dialog::ribbon_menu::draw(
-                ui,
-                origin,
-                state,
-                owners.icons,
-                actions,
-            );
-            let (position, size) = owners.icons.appearance.cell(2);
-            owners.icons.cursor(ui, origin, position);
-            owners.icons.command_button(
-                ui,
-                "Thicken",
-                GuiShellAction::FreeformThicken(crate::GuiFreeformThickenAction::Open),
-                state,
-                size,
-                actions,
-            );
-            let (position, size) = owners.icons.appearance.cell(3);
-            owners.icons.cursor(ui, origin, position);
-            owners.icons.command_button(
-                ui,
-                "Merge Edges",
-                GuiShellAction::Freeform(crate::GuiFreeformAction::OpenMergeEdges),
-                state,
-                size,
-                actions,
-            );
-            let (position, size) = owners.icons.appearance.cell(5);
-            owners.icons.cursor(ui, origin, position);
-            owners.icons.command_button(
-                ui,
-                "Weld Vertices",
-                GuiShellAction::Freeform(crate::GuiFreeformAction::OpenWeldVertices),
-                state,
-                size,
-                actions,
-            );
+            freeform::freeform_modify_controls(ui, origin, state, owners.icons, actions);
         }
         RibbonPanel::FreeformTools => {
             freeform::freeform_tools_controls(ui, origin, state, owners.icons, actions);
@@ -297,24 +261,22 @@ pub(crate) fn draw_panel_content(
                 actions,
             );
         }
-        RibbonPanel::PartSimulation => muted::muted_command(
-            ui,
-            "Stress Analysis",
-            NOT_PORTED,
-            owners.icons,
-            Some(crate::icons::IconGlyph::Dimension),
-            false,
-            owners.icons.appearance.single_cell(),
-        ),
-        RibbonPanel::PartPrint => muted::muted_command(
-            ui,
-            "Export STL",
-            NOT_PORTED,
-            owners.icons,
-            Some(crate::icons::IconGlyph::Print),
-            false,
-            owners.icons.appearance.single_cell(),
-        ),
+        RibbonPanel::PartSimulation | RibbonPanel::PartPrint => {
+            let (label, glyph) = if panel == RibbonPanel::PartSimulation {
+                ("Stress Analysis", crate::icons::IconGlyph::Dimension)
+            } else {
+                ("Export STL", crate::icons::IconGlyph::Print)
+            };
+            muted::muted_command(
+                ui,
+                label,
+                NOT_PORTED,
+                owners.icons,
+                Some(glyph),
+                false,
+                owners.icons.appearance.single_cell(),
+            );
+        }
         RibbonPanel::PartWorkFeatures => {
             use crate::icons::IconGlyph;
             let (position, _) = owners.icons.appearance.cell(0);
@@ -367,7 +329,23 @@ pub(crate) fn draw_panel_content(
                 actions.push(ucs_action);
             }
         }
+        RibbonPanel::PartExplore => crate::shape_generator::ribbon::draw_part_explore(
+            ui,
+            origin,
+            state,
+            owners.icons,
+            actions,
+        ),
         RibbonPanel::Sketch => start_sketch_command(ui, state, owners, actions),
+        other
+            if crate::shape_generator::ribbon::draw_panel(
+                ui,
+                origin,
+                other,
+                state,
+                owners.icons,
+                actions,
+            ) => {}
         other => single_command(ui, other, state, owners.icons, actions),
     }
     false

@@ -49,6 +49,7 @@ macro_rules! for_each_part_gui_work_method {
             (freeform_from_gui, GuiFreeformAction, "freeform"),
             (repair_bodies_from_gui, GuiRepairBodiesAction, "repair bodies"),
             (ipart_from_gui, GuiIpartAction, "ipart"),
+            (shape_generator_from_gui, GuiShapeGeneratorAction, "shape generator"),
             (fillet_v2_from_gui, GuiFilletV2Action, "fillet"),
             (chamfer_v2_from_gui, GuiChamferV2Action, "chamfer"),
             (shell_v2_from_gui, GuiShellV2Action, "shell"),

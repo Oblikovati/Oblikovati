@@ -34,6 +34,9 @@ impl<
         if self.active_freeform_for(document).is_some() {
             return Ok(GuiAuthoringContext::Freeform);
         }
+        if self.active_shape_generator_for(document) {
+            return Ok(GuiAuthoringContext::ShapeGenerator);
+        }
         let kind = self
             .files
             .document_type(document)

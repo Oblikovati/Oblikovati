@@ -71,6 +71,7 @@ pub(super) struct CreateFeatureDialogs {
         crate::freeform_make_uniform_dialog::FreeformMakeUniformDialog,
     pub(super) freeform_align: crate::freeform_align_dialog::FreeformAlignDialog,
     pub(super) freeform_mirror: crate::freeform_mirror_dialog::FreeformMirrorDialog,
+    pub(super) shape_generator: crate::shape_generator::ShapeGeneratorDialogs,
 }
 
 impl CreateFeatureDialogs {
@@ -136,6 +137,7 @@ impl CreateFeatureDialogs {
         self.freeform_make_uniform.register_dockable(registry)?;
         self.freeform_align.register_dockable(registry)?;
         self.freeform_mirror.register_dockable(registry)?;
+        self.shape_generator.register_dockables(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -181,6 +183,7 @@ impl CreateFeatureDialogs {
         self.loft.synchronize(state, actions);
         self.freeform_symmetry.synchronize(state, actions);
         self.freeform_mirror.synchronize(state, actions);
+        self.shape_generator.synchronize(state, actions);
         self.grounded_point.synchronize(state);
         self.freeform_edit_form.synchronize(state);
     }
@@ -283,6 +286,7 @@ impl CreateFeatureDialogs {
         self.freeform_make_uniform.close(actions);
         self.freeform_align.close(actions);
         self.freeform_mirror.close(actions);
+        self.shape_generator.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -363,5 +367,6 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, ctx, selected);
         self.freeform_align.panel(ui, commands, ctx, selected);
         self.freeform_mirror.panel(ui, commands, ctx, selected);
+        self.shape_generator.panel(ui, commands, ctx.0, selected);
     }
 }

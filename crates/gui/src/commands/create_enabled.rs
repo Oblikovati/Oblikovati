@@ -55,6 +55,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::FreeformFlatten(action) => action.enabled(state),
         GuiShellAction::Freeform(action) => action.enabled(state),
         GuiShellAction::Simplify(action) => action.enabled(state),
+        GuiShellAction::ShapeGenerator(action) => action.enabled(state),
         GuiShellAction::RectangularPattern(action) => action.enabled(state),
         GuiShellAction::SketchDrivenPattern(action) => action.enabled(state),
         GuiShellAction::CopyObject(action) => action.enabled(state),

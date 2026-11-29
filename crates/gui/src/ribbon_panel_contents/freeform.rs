@@ -144,6 +144,37 @@ fn symmetry_menu_item(
     )
 }
 
+pub(super) fn freeform_modify_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    crate::freeform_crease_dialog::ribbon_menu::draw(ui, origin, state, icons, actions);
+    for (cell, label, action) in [
+        (
+            2,
+            "Thicken",
+            GuiShellAction::FreeformThicken(crate::GuiFreeformThickenAction::Open),
+        ),
+        (
+            3,
+            "Merge Edges",
+            GuiShellAction::Freeform(GuiFreeformAction::OpenMergeEdges),
+        ),
+        (
+            5,
+            "Weld Vertices",
+            GuiShellAction::Freeform(GuiFreeformAction::OpenWeldVertices),
+        ),
+    ] {
+        let (position, size) = icons.appearance.cell(cell);
+        icons.cursor(ui, origin, position);
+        icons.command_button(ui, label, action, state, size, actions);
+    }
+}
+
 pub(super) fn freeform_tools_controls(
     ui: &Ui,
     origin: [f32; 2],

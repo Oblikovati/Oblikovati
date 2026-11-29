@@ -58,15 +58,17 @@ impl DocumentRibbon {
         self.tips = Default::default();
         let sketch = state.authoring == GuiAuthoringContext::Sketch;
         let freeform = state.authoring == GuiAuthoringContext::Freeform;
+        let analysis = state.authoring == GuiAuthoringContext::ShapeGenerator;
         let repair = state.repair_environment.is_some();
         let tabs = document_tabs(
             &document_ribbon_key(state),
             sketch,
             freeform,
+            analysis,
             active_sheet_metal(state),
             repair,
         );
-        self.select_tab(contextual_tab(&tabs, sketch, freeform, repair));
+        self.select_tab(contextual_tab(&tabs, sketch, freeform, analysis, repair));
         Ok(())
     }
 }

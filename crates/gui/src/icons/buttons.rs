@@ -351,6 +351,42 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open) => {
             IconGlyph::InsertIFeature
         }
+        GuiShellAction::ShapeGenerator(crate::GuiShapeGeneratorAction::EnterEnvironment) => {
+            IconGlyph::ShapeGenerator
+        }
+        GuiShellAction::ShapeGenerator(crate::GuiShapeGeneratorAction::FinishAnalysis) => {
+            IconGlyph::FinishSketch
+        }
+        GuiShellAction::ShapeGenerator(
+            crate::GuiShapeGeneratorAction::OpenSettings
+            | crate::GuiShapeGeneratorAction::OpenMeshSettings,
+        ) => IconGlyph::Preferences,
+        GuiShellAction::ShapeGenerator(
+            crate::GuiShapeGeneratorAction::OpenPreserveRegion
+            | crate::GuiShapeGeneratorAction::OpenSymmetryPlane,
+        ) => IconGlyph::WorkPlane,
+        GuiShellAction::ShapeGenerator(
+            crate::GuiShapeGeneratorAction::OpenFixedConstraint
+            | crate::GuiShapeGeneratorAction::OpenFrictionlessConstraint
+            | crate::GuiShapeGeneratorAction::OpenPinConstraint,
+        ) => IconGlyph::Fix,
+        GuiShellAction::ShapeGenerator(
+            crate::GuiShapeGeneratorAction::OpenForce
+            | crate::GuiShapeGeneratorAction::OpenPressure
+            | crate::GuiShapeGeneratorAction::OpenGravity
+            | crate::GuiShapeGeneratorAction::OpenMoment
+            | crate::GuiShapeGeneratorAction::OpenBearingLoad,
+        ) => IconGlyph::Move,
+        GuiShellAction::ShapeGenerator(
+            crate::GuiShapeGeneratorAction::ToggleMeshView
+            | crate::GuiShapeGeneratorAction::OpenGenerateShape,
+        ) => IconGlyph::ShapeGenerator,
+        GuiShellAction::ShapeGenerator(crate::GuiShapeGeneratorAction::OpenPromoteShape) => {
+            IconGlyph::InsertModel
+        }
+        GuiShellAction::ShapeGenerator(crate::GuiShapeGeneratorAction::OpenReport) => {
+            IconGlyph::Annotation
+        }
         _ => return None,
     })
 }

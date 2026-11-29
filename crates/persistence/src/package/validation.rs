@@ -16,6 +16,7 @@ const MAPPING_FIELDS: &[&str] = &[
     "partModelStates",
     "partIpartFactory",
     "partDesignViews",
+    "shapeGenerator",
     "data",
 ];
 const SEQUENCE_FIELDS: &[&str] = &[

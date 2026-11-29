@@ -190,6 +190,7 @@ glyph_catalog! {
     ExtractIFeature => "extract-ifeature",
     EditFactoryScope => "edit-factory-scope",
     FreeformSphere => "freeform-sphere",
+    ShapeGenerator => "shape-generator",
 }
 
 pub(crate) fn document_glyph(kind: crate::GuiTemplateKind) -> IconGlyph {
