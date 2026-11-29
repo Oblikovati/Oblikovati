@@ -193,6 +193,11 @@ impl HeadWindow for NativeHeadWindow {
         let selection_changed = self.synchronize_sketch_highlights(commands)?;
         let mut window_commands = commands.clone();
         window_commands.window_maximized = self.view.window_maximized()?;
+        // The browser owns the tab's window frame; the web head has no controls to draw.
+        #[cfg(target_arch = "wasm32")]
+        {
+            window_commands.window_chrome = oblikovati_gui::GuiWindowChrome::Browser;
+        }
         let was_home = self.home_in_front();
         let mut update = self.advance_native_gui(event, &mut window_commands)?;
         if self.home_in_front() != was_home {

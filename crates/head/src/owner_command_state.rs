@@ -87,6 +87,7 @@ impl<
         let (face_toolbar_anchor, model_pick_cue) = self.gui_model_pick_presentation();
         Ok(oblikovati_gui::GuiCommandState {
             window_maximized: false,
+            window_chrome: oblikovati_gui::GuiWindowChrome::Application,
             selection_mode: self.selection_mode,
             histories: self.gui_histories()?,
             selection_filter: Some(selection_filter::gui_selection_filter(

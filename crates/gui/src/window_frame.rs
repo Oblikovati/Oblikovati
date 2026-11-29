@@ -25,6 +25,9 @@ pub(crate) fn draw(
     interaction: &mut FrameInteraction,
     focus: Option<usize>,
 ) -> (Option<GuiWindowAction>, crate::GuiWindowControls) {
+    if request.commands.window_chrome == crate::GuiWindowChrome::Browser {
+        return (None, browser_window_controls());
+    }
     let width = request.extent[0] as f32 / request.layout_scale()[0];
     let mut action = None;
     let mut controls = ControlResults::default();
@@ -102,6 +105,14 @@ pub(crate) fn draw(
             focused: controls.focused,
         },
     )
+}
+/// A browser tab cannot be minimized, maximized, closed, or moved by the page, so the
+/// application draws no frame controls and exposes none to keyboard focus.
+fn browser_window_controls() -> crate::GuiWindowControls {
+    crate::GuiWindowControls {
+        bounds: [[0.; 4]; 3],
+        focused: None,
+    }
 }
 fn control(
     ui: &Ui,

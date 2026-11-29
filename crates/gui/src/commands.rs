@@ -472,7 +472,7 @@ pub use presentation::{
     GuiProjectSettings,
 };
 mod state;
-pub use state::{GuiAuthoringContext, GuiCommandState};
+pub use state::{GuiAuthoringContext, GuiCommandState, GuiWindowChrome};
 #[path = "commands_enabled.rs"]
 mod enabled;
 #[cfg(test)]

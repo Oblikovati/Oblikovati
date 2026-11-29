@@ -129,7 +129,7 @@ pub use commands::{
     GuiFilletEditRequest, GuiFilletRequest, GuiHoleRequest, GuiLayoutComponent, GuiMoveBodyRequest,
     GuiOffsetPlaneBase, GuiOffsetPlaneValidation, GuiParameterMutation, GuiPartAssetKind,
     GuiPreviewImage, GuiProject, GuiProjectAction, GuiProjectGroup, GuiProjectSettings,
-    GuiSelectionMode, GuiShellAction, GuiShellFeatureRequest, GuiSketchLineStyle,
+    GuiSelectionMode, GuiShellAction, GuiShellFeatureRequest, GuiSketchLineStyle, GuiWindowChrome,
 };
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,

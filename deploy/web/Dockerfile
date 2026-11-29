@@ -4,7 +4,10 @@
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 
 COPY deploy/web/nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY web/index.html web/styles.css web/main.js web/orchestrator.js /usr/share/nginx/html/
+# Copy every browser asset by glob, not by name: a fixed list silently dropped the add-in host
+# files added in #4199 (addin-host.js, addin-worker.js, wasm_exec.js), and nginx's index.html
+# fallback then served HTML for the missing module, so the orchestrator worker failed to boot.
+COPY web/*.html web/*.css web/*.js /usr/share/nginx/html/
 COPY web/pkg /usr/share/nginx/html/pkg
 
 EXPOSE 8080
