@@ -36,6 +36,31 @@ impl<
                     .map_err(|cause| cause.to_string())?;
                 Ok(true)
             }
+            GuiDrawingDimensionAction::CreateBatch {
+                drawing,
+                dimensions,
+            } => {
+                self.require_editable_drawing(*drawing)?;
+                let batch = dimensions.clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Baseline Dimension", |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        for mut dim in batch.clone() {
+                            dim.name = doc.next_dimension_name(active);
+                            doc.add_drawing_dimension(active, dim)
+                                .map_err(|cause| cause.to_string())?;
+                        }
+                        Ok::<(), String>(())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
             GuiDrawingDimensionAction::Update { drawing, dimension } => {
                 self.require_editable_drawing(*drawing)?;
                 let dim = (**dimension).clone();

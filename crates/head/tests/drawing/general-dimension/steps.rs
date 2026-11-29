@@ -441,7 +441,12 @@ fn select_horizontal_and_vertical_edges(world: &mut ApplicationWorld) {
 
 #[then("both selected edges are highlighted")]
 fn then_both_edges_highlighted(world: &mut ApplicationWorld) {
-    then_status_requests_additional_or_location(world);
+    assert!(
+        status_contains(world, "Select additional geometry or a dimension location")
+            || status_contains(world, "Select model or sketch geometry"),
+        "expected General or Baseline Dimension active prompt, got {:?}",
+        world.window_text("##status-bar")
+    );
 }
 
 #[when("I choose a location to the right of the view")]

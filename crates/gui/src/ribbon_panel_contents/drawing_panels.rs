@@ -178,7 +178,38 @@ pub(super) fn annotate_dimension(
     drop(_active_color);
     drop(disabled);
 
-    let (pos_style, _) = icons.appearance.cell(1);
+    let (pos_baseline, size_baseline) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, pos_baseline);
+    let baseline_active = owners
+        .workspaces
+        .crop_tools
+        .general_dimension
+        .baseline
+        .is_active();
+    let disabled = ui.begin_disabled(!can_dim);
+    if icons.button(ui, "Baseline", Glyph::DrawingBaseline, size_baseline) {
+        owners
+            .workspaces
+            .crop_tools
+            .general_dimension
+            .start_baseline(state);
+    }
+    if baseline_active {
+        let min = ui.item_rect_min();
+        let max = ui.item_rect_max();
+        let list = ui.get_window_draw_list();
+        list.add_rect(min, max, [0.16, 0.45, 0.78, 0.28])
+            .filled(true)
+            .rounding(3.0)
+            .build();
+        list.add_rect(min, max, [0.16, 0.45, 0.78, 1.0])
+            .thickness(2.0)
+            .rounding(3.0)
+            .build();
+    }
+    drop(disabled);
+
+    let (pos_style, _) = icons.appearance.cell(2);
     icons.cursor(ui, origin, [pos_style[0], pos_style[1] + 10.0]);
     let selected_dim = owners
         .workspaces
