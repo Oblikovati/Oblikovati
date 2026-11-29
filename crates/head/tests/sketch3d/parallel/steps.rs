@@ -179,15 +179,17 @@ fn red_double_slash_glyph_appears(world: &mut ApplicationWorld) {
 fn relation_glyph_remains_visible(world: &mut ApplicationWorld) {
     let sketch = active_spatial_sketch(world);
     let st = spatial_state(world);
+    let has_glyph =
+        !st.visible_parallel_glyphs.is_empty() || !st.visible_perpendicular_glyphs.is_empty();
     assert!(
-        !st.visible_parallel_glyphs.is_empty(),
-        "expected parallel glyph to remain visible after Escape"
+        has_glyph,
+        "expected relation glyph to remain visible after Escape"
     );
     let ((a, b), _) = two_line_endpoints(&sketch);
     let mid = midpoint(a, b);
     let expected = [mid[0], mid[1] + 0.30, mid[2]];
     let overlay = world.app().owner.datum_overlay_for_test();
-    let slashes = overlay
+    let glyph_segs = overlay
         .axes
         .iter()
         .filter(|ax| {
@@ -196,8 +198,8 @@ fn relation_glyph_remains_visible(world: &mut ApplicationWorld) {
         })
         .count();
     assert_eq!(
-        slashes, 2,
-        "expected double-slash glyph to remain visible after Escape, saw {slashes}"
+        glyph_segs, 2,
+        "expected relation glyph (2 segments) to remain visible after Escape, saw {glyph_segs}"
     );
 }
 

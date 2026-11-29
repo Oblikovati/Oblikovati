@@ -7,6 +7,7 @@ use super::colinear::{SpatialColinearToolState, active_spatial_status_prompt};
 use super::equal::SpatialEqualToolState;
 use super::fix::{SpatialFixToolState, fix_gui_fields};
 use super::parallel::{SpatialParallelToolState, reset_constraint_tools, visible_parallel_glyphs};
+use super::perpendicular::{SpatialPerpendicularToolState, visible_perpendicular_glyphs};
 use super::pick::resolve_line_pick;
 use super::spline::{SpatialSplineToolState, spline_gui_fields};
 use super::*;
@@ -42,6 +43,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub equal: SpatialEqualToolState,
     pub fix: SpatialFixToolState,
     pub parallel: SpatialParallelToolState,
+    pub perpendicular: SpatialPerpendicularToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
@@ -78,6 +80,7 @@ impl Default for SpatialLineToolState {
             equal: SpatialEqualToolState::default(),
             fix: SpatialFixToolState::default(),
             parallel: SpatialParallelToolState::default(),
+            perpendicular: SpatialPerpendicularToolState::default(),
             spline: SpatialSplineToolState::default(),
             first_point: None,
             triad_origin: [0.0, 0.0, 0.0],
@@ -131,6 +134,7 @@ impl SpatialLineToolState {
             || self.colinear.active
             || self.equal.active
             || self.parallel.active
+            || self.perpendicular.active
             || self.fix.any_active()
     }
 
@@ -265,10 +269,13 @@ impl<
             fix_active: st.fix.active,
             parallel_active: st.parallel.active,
             parallel_has_first: st.parallel.first_line.is_some(),
+            perpendicular_active: st.perpendicular.active,
+            perpendicular_has_first: st.perpendicular.first_line.is_some(),
             show_constraints_pick: st.fix.show_constraints_pick,
             selected_entity_fixed,
             visible_fix_glyphs,
             visible_parallel_glyphs: visible_parallel_glyphs(sketch_id, st, spatial_snap),
+            visible_perpendicular_glyphs: visible_perpendicular_glyphs(sketch_id, st, spatial_snap),
             selected_bend_annotation: st.bend.selected_annotation,
             selected_axis_constraint: st.bend.selected_axis_constraint,
             bend_annotations,
@@ -283,6 +290,9 @@ impl<
         let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
             return Ok(false);
         };
+        if let Some(res) = self.dispatch_spatial_constraint_action(action.clone()) {
+            return res;
+        }
         let st = &mut self.create_features.spatial_sketch.line;
         match action {
             GuiSpatialSketchAction::StartLine | GuiSpatialSketchAction::RepeatLine => {
@@ -322,15 +332,6 @@ impl<
             GuiSpatialSketchAction::SetBendRadiusText(text) => {
                 st.bend.radius_text = text;
                 Ok(true)
-            }
-            GuiSpatialSketchAction::StartCoincident => Ok(self.start_spatial_coincident()),
-            GuiSpatialSketchAction::StartColinear => Ok(self.start_spatial_colinear()),
-            GuiSpatialSketchAction::StartEqual => Ok(self.start_spatial_equal(false)),
-            GuiSpatialSketchAction::StartEqualFromSearch => Ok(self.start_spatial_equal(true)),
-            GuiSpatialSketchAction::StartFix => Ok(self.start_spatial_fix()),
-            GuiSpatialSketchAction::StartParallel => Ok(self.start_spatial_parallel()),
-            GuiSpatialSketchAction::StartShowConstraints => {
-                Ok(self.start_spatial_show_constraints())
             }
             GuiSpatialSketchAction::ApplyFixToSelected => {
                 self.apply_spatial_fix_to_selected(document)

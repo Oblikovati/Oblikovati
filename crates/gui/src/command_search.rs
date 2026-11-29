@@ -14,6 +14,32 @@ struct SearchableCommand {
 
 const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
+        label: "Perpendicular",
+        category: "3D Sketch > Constrain > Perpendicular",
+        keywords: "",
+        action: || {
+            GuiShellAction::SpatialSketch(
+                crate::GuiSpatialSketchAction::StartPerpendicularFromSearch,
+            )
+        },
+    },
+    SearchableCommand {
+        label: "Perpendicular",
+        category: "Route > Constrain > Perpendicular",
+        keywords: "",
+        action: || {
+            GuiShellAction::SpatialSketch(
+                crate::GuiSpatialSketchAction::StartPerpendicularFromSearch,
+            )
+        },
+    },
+    SearchableCommand {
+        label: "Perpendicular",
+        category: "Sketch > Constrain > Perpendicular",
+        keywords: "",
+        action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Perpendicular),
+    },
+    SearchableCommand {
         label: "Parallel",
         category: "3D Sketch > Constrain > Parallel",
         keywords: "",

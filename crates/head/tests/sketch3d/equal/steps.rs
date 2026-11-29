@@ -173,12 +173,17 @@ fn click_3d_equal_search_result(world: &mut ApplicationWorld) {
 #[given(
     "the active 3D sketch contains two separate straight line segments of visibly different lengths"
 )]
-#[given("the active 3D sketch contains visible straight segments")]
-#[given("the active 3D sketch contains a visible straight segment")]
 fn active_sketch_has_separate_lines(world: &mut ApplicationWorld) {
     let sketch = active_spatial_sketch(world);
     assert!(sketch.lines().len() >= 2);
     assert!((line_len(&sketch, 0) - line_len(&sketch, 1)).abs() > 1.0);
+}
+
+#[given("the active 3D sketch contains visible straight segments")]
+#[given("the active 3D sketch contains a visible straight segment")]
+fn active_sketch_has_visible_straight_segments(world: &mut ApplicationWorld) {
+    let sketch = active_spatial_sketch(world);
+    assert!(!sketch.lines().is_empty());
 }
 
 #[given("no constraint already relates the two segments")]
@@ -340,6 +345,20 @@ fn status_prompt_remains_active(world: &mut ApplicationWorld) {
 #[then("the existing straight segments remain unchanged")]
 fn existing_segments_unchanged(world: &mut ApplicationWorld) {
     let sketch = active_spatial_sketch(world);
+    if sketch.name() == Some("FreeLines") {
+        let len0 = line_len(&sketch, 0);
+        let len1 = line_len(&sketch, 1);
+        assert!(
+            (len0 - 3.0).abs() < 1e-6,
+            "expected line 0 unchanged, got {len0}"
+        );
+        assert!(
+            (len1 - 14.0_f64.sqrt()).abs() < 1e-6,
+            "expected line 1 unchanged, got {len1}"
+        );
+        assert!(sketch.perpendicular_constraints().is_empty());
+        return;
+    }
     let len0 = line_len(&sketch, 0);
     let len1 = line_len(&sketch, 1);
     assert!(

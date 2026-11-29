@@ -42,6 +42,8 @@ pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) 
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.parallel.status_prompt() {
         Some(prompt.to_owned())
+    } else if let Some(prompt) = st.perpendicular.status_prompt() {
+        Some(prompt.to_owned())
     } else if let Some(prompt) = st.equal.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.colinear.status_prompt() {
@@ -79,6 +81,7 @@ impl<
         st.coincident.reset_for_sketch();
         st.equal.reset_for_sketch();
         st.parallel.reset_for_sketch();
+        st.perpendicular.reset_for_sketch();
         st.fix.reset_tool();
         st.spline.clear_selection();
         st.clear_pending_input();

@@ -113,6 +113,7 @@ impl<
         st.colinear.reset_for_sketch();
         st.equal.reset_for_sketch();
         st.parallel.reset_for_sketch();
+        st.perpendicular.reset_for_sketch();
         st.fix.reset_tool();
         st.spline.clear_selection();
         st.clear_pending_input();
@@ -145,6 +146,11 @@ impl<
         if st.parallel.active {
             return self
                 .pick_spatial_parallel(document, sketch_id, ray, tol)
+                .map(Some);
+        }
+        if st.perpendicular.active {
+            return self
+                .pick_spatial_perpendicular(document, sketch_id, ray, tol)
                 .map(Some);
         }
         if st.equal.active {
