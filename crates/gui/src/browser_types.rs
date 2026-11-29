@@ -33,6 +33,8 @@ pub struct GuiModelBrowser {
     pub block_instances: Vec<GuiBrowserBlockInstance>,
     /// Rectangular patterns owned by each sketch.
     pub rectangular_patterns: Vec<GuiBrowserRectangularPattern>,
+    /// Circular patterns owned by each sketch.
+    pub circular_patterns: Vec<GuiBrowserCircularPattern>,
     pub features: Vec<GuiBrowserFeature>,
     /// Authored datum features currently marked hidden in the model.
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,
@@ -211,6 +213,13 @@ pub struct GuiBrowserRectangularPattern {
     pub ordinal: usize,
     pub pattern: oblikovati_model::sketch::SketchRectangularPattern,
     pub spacing: Result<[String; 2], String>,
+}
+/// Circular sketch pattern identity and browser ordinal.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiBrowserCircularPattern {
+    pub sketch: DocumentSketchId,
+    pub ordinal: usize,
+    pub pattern: oblikovati_model::sketch::SketchCircularPattern,
 }
 /// A placed block's document identity and browser caption.
 #[derive(Clone, Debug, PartialEq, Eq)]

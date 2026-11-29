@@ -178,17 +178,21 @@ impl<
         let edit = self
             .active_sketch_edit()
             .ok_or_else(|| format!("glyph context {token}: expected an active sketch"))?;
+        let has_glyph = match glyph {
+            Some(id) => {
+                target.glyph == Some(id)
+                    || target
+                        .glyph_candidates
+                        .iter()
+                        .any(|candidate| candidate.constraint == id)
+            }
+            None => target.glyph.is_some() || !target.glyph_candidates.is_empty(),
+        };
         if target.token != token
             || target.document != edit.document
             || target.sketch != edit.sketch
             || self.sketch_tool.is_some()
-            || target.glyph_candidates.is_empty()
-            || glyph.is_some_and(|id| {
-                !target
-                    .glyph_candidates
-                    .iter()
-                    .any(|candidate| candidate.constraint == id)
-            })
+            || !has_glyph
             || !self.sketch_context_valid(edit.document, edit.sketch, target.generation)
         {
             return Err(format!(

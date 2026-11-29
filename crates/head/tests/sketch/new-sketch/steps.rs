@@ -121,9 +121,16 @@ fn redo_restores_finished_sketch(world: &mut ApplicationWorld) {
 
 #[given("the model browser exposes YZ Plane")]
 fn two_existing_sketches(world: &mut ApplicationWorld) {
-    world.add_part();
-    world.add_finished_sketch();
-    world.add_finished_sketch();
+    if world
+        .state()
+        .browser
+        .as_ref()
+        .is_none_or(|b| b.sketches.len() != 2)
+    {
+        world.add_part();
+        world.add_finished_sketch();
+        world.add_finished_sketch();
+    }
     viewport_orientation::press_part(world, |layout| layout.home);
     assert_eq!(world.browser_sketch_count(), 2);
     world.expect_text("YZ Plane");

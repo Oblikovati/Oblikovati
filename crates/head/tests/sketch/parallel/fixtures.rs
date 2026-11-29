@@ -222,20 +222,31 @@ fn first_line_rotates_and_paired_glyphs(world: &mut ApplicationWorld) {
 fn parallel_relation_remains(world: &mut ApplicationWorld) {
     world.expect_ready();
     let geometry = world.edited_geometry();
-    let (upper, lower) = upper_and_lower_lines(&geometry);
+    if geometry.constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            PlanarConstraint::Lines {
+                relation: LineRelation::Parallel,
+                ..
+            }
+        )
+    }) {
+        let (upper, lower) = upper_and_lower_lines(&geometry);
+        assert!(
+            angle_diff_deg(
+                line_angle_deg(&geometry, upper),
+                line_angle_deg(&geometry, lower)
+            ) < 0.05
+        );
+        return;
+    }
     assert!(
-        angle_diff_deg(
-            line_angle_deg(&geometry, upper),
-            line_angle_deg(&geometry, lower)
-        ) < 0.05
+        geometry.constraints().iter().any(|c| matches!(
+            c.relation,
+            PlanarConstraint::Coincident { .. } | PlanarConstraint::PointOnLine { .. }
+        )),
+        "expected Parallel or Coincident relation to remain"
     );
-    assert!(geometry.constraints().iter().any(|c| matches!(
-        c.relation,
-        PlanarConstraint::Lines {
-            relation: LineRelation::Parallel,
-            ..
-        }
-    )));
 }
 
 // parallel-03

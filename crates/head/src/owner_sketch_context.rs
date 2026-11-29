@@ -129,6 +129,9 @@ pub(in crate::owner) fn apply_selection_context(
         SketchPickTarget::Dimension(_) => {
             target.selection_kind = Some(GuiSketchSelectionContext::Dimension);
         }
+        SketchPickTarget::GeometricConstraint(id) => {
+            target.glyph = Some(id);
+        }
         _ => {}
     }
 }

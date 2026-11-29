@@ -245,6 +245,9 @@ fn relation_mark(
         PlanarConstraint::Coincident { points } => {
             (point_at(geometry, points[0])?, "C", points.to_vec())
         }
+        PlanarConstraint::PointOnLine { point, line } => {
+            (point_at(geometry, *point)?, "C", vec![*point, *line])
+        }
         PlanarConstraint::Fix { point, .. } => (point_at(geometry, *point)?, "Fix", vec![*point]),
         PlanarConstraint::FixCircle { circle, .. } => {
             let shape = geometry.circle(*circle).ok()?;

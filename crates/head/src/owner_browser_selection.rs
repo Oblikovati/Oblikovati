@@ -242,7 +242,23 @@ impl<
         !session.in_transaction()
             && self.sketch_tool.is_none()
             && self.active_sketch_edit().is_some_and(|edit| {
-                edit.document == document && !session.selected_sketch_picks(edit.sketch).is_empty()
+                if edit.document != document {
+                    return false;
+                }
+                let picks = session.selected_sketch_picks(edit.sketch);
+                if picks.is_empty() {
+                    return false;
+                }
+                let Ok(sketch) = session.snapshot().sketches.get(edit.sketch) else {
+                    return false;
+                };
+                let geometry = sketch.geometry();
+                picks.iter().any(|pick| match pick.target() {
+                    oblikovati_session::selection::SketchPickTarget::Entity(id) => {
+                        !is_curve_owned_point(geometry, id)
+                    }
+                    _ => true,
+                })
             })
     }
     /// Re-resolve one current face before an action consumes its identity.
@@ -463,4 +479,18 @@ fn feature_condition(
     oblikovati_model::feature::FeatureSuppressionCondition::new(parameter, comparison, threshold)
         .map(Some)
         .map_err(|cause| cause.to_string())
+}
+
+fn is_curve_owned_point(
+    geometry: &oblikovati_model::sketch::Sketch2D,
+    id: oblikovati_model::sketch::SketchEntityId,
+) -> bool {
+    geometry.point(id).is_ok()
+        && (geometry.lines().iter().any(|l| l.endpoints.contains(&id))
+            || geometry.circles().iter().any(|c| c.center == id)
+            || geometry
+                .arcs()
+                .iter()
+                .any(|a| a.center == id || a.start == id || a.end == id)
+            || geometry.ellipses().iter().any(|e| e.center() == id))
 }

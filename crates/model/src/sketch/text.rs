@@ -187,6 +187,10 @@ impl Sketch2D {
     pub(super) fn restore_text_recipe(&mut self, recipe: &SketchRecipe) -> Result<(), SketchError> {
         match (recipe.version, recipe.texts.as_deref()) {
             (1..TEXT_RECIPE_VERSION, None) => Ok(()),
+            (v, None) if v > LINKED_TEXT_RECIPE_VERSION => Ok(()),
+            (v, Some(texts)) if v > LINKED_TEXT_RECIPE_VERSION => texts
+                .iter()
+                .try_for_each(|text| self.add_text(text.clone())),
             (TEXT_RECIPE_VERSION | LINKED_TEXT_RECIPE_VERSION, Some(texts))
                 if !texts.is_empty()
                     && texts.iter().any(has_text_fields)

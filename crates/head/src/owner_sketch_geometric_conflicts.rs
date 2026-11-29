@@ -29,6 +29,13 @@ pub(super) fn detect_geometric_conflict(
     }
     let refs = request.entities.as_deref()?;
     let kind = GeometricConstraintKind(request.kind.clone().into());
+    if kind == GEO_CONSTRAINT_COINCIDENT
+        && let [a, b] = *refs
+        && point_is_fixed(geometry, SketchEntityId(a))
+        && point_is_fixed(geometry, SketchEntityId(b))
+    {
+        return Some(GeometricConflict::FixedOrReference);
+    }
     if kind == GEO_CONSTRAINT_HORIZONTAL || kind == GEO_CONSTRAINT_VERTICAL {
         let vertical = kind == GEO_CONSTRAINT_VERTICAL;
         if let [entity] = *refs {

@@ -13,10 +13,16 @@ mod circle_center_point;
 mod circle_tangent;
 #[path = "coincident/context.rs"]
 mod coincident_context;
+#[path = "coincident/fixtures.rs"]
+mod coincident_fixtures;
+#[path = "coincident/junction.rs"]
+mod coincident_junction;
 #[path = "coincident/move_relation.rs"]
 mod coincident_move_relation;
 #[path = "coincident/multi_move.rs"]
 mod coincident_multi_move;
+#[path = "coincident/overlap.rs"]
+mod coincident_overlap;
 #[path = "coincident/points.rs"]
 mod coincident_points;
 #[path = "coincident/segments.rs"]
@@ -130,6 +136,8 @@ mod move_reset;
 mod new_sketch;
 #[path = "new-sketch/face.rs"]
 mod new_sketch_face;
+#[path = "new-sketch/fixtures.rs"]
+mod new_sketch_fixtures;
 #[path = "new-sketch/startup_preference.rs"]
 mod new_sketch_startup_preference;
 #[path = "new-sketch/view_preference.rs"]
@@ -220,6 +228,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "arc-three-point",
     "circle-center-point",
     "circle-tangent",
+    "coincident",
     "collinear",
     "concentric",
     "construction",
@@ -228,10 +237,13 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "dimension-expression",
     "dimension-linear",
     "dimension-radius",
+    "ellipse",
     "equal",
     "fix",
     "horizontal",
     "line",
+    "line-midpoint",
+    "new-sketch",
     "parallel",
     "perpendicular",
     "point",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Arc-circle Equal scenarios (equal-09, equal-10, equal-11, equal-12).
 use super::equal_fixtures::{
-    arc_radius, compact, equal_glyphs, expect_equal_first_prompt, invoke_equal, invoke_fix,
+    arc_radius, compact, equal_glyphs, expect_equal_first_prompt, invoke_equal,
 };
 use super::horizontal_fixtures::{
     last_geometry, open_fixture_with_sketch, pre_escape_status, sketch_pixel, synthetic_click,
@@ -29,16 +29,6 @@ fn arc_and_circle(world: &mut ApplicationWorld) -> (SketchEntityId, SketchEntity
 )]
 fn open_arc_circle(world: &mut ApplicationWorld) {
     open_fixture_with_sketch(world, "fixtures/cad/equal/arc-circle-right-candidate.opd");
-}
-
-#[given("the user applies Fix to the circle")]
-fn apply_fix_to_circle(world: &mut ApplicationWorld) {
-    invoke_fix(world);
-    let (_, circle) = arc_and_circle(world);
-    let px = circle_boundary_pixel(world, circle, 0.0);
-    synthetic_click(world, px);
-    world.escape();
-    world.pump(Vec::new());
 }
 
 #[given("an independent three-point arc and the fixed circle are present")]

@@ -63,7 +63,8 @@ fn edited_sketch_faces_right(world: &mut ApplicationWorld) {
     viewport_orientation::expect_control_shows(world, "RIGHT");
     let camera = world.app().window.native.view.camera_state().unwrap();
     assert!(camera.eye[0] > camera.target[0]);
-    assert_eq!(camera.eye[1..], camera.target[1..]);
+    assert!((camera.eye[1] - camera.target[1]).abs() < 1e-9);
+    assert!((camera.eye[2] - camera.target[2]).abs() < 1e-9);
     let sketch = world.state().browser.unwrap().sketches[1].id;
     assert_eq!(world.state().active_sketch, Some(sketch));
 }

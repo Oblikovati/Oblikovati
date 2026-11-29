@@ -30,9 +30,9 @@ pub use appearance_editor::{
 pub use material_editor::GuiMaterialEdit;
 mod browser;
 pub use browser::{
-    GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserFeature, GuiBrowserKind,
-    GuiBrowserOccurrence, GuiBrowserRectangularPattern, GuiBrowserSketch, GuiExtrudeEditSeed,
-    GuiFilletEditSeed, GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
+    GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern, GuiBrowserFeature,
+    GuiBrowserKind, GuiBrowserOccurrence, GuiBrowserRectangularPattern, GuiBrowserSketch,
+    GuiExtrudeEditSeed, GuiFilletEditSeed, GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;

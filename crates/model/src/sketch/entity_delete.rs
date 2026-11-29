@@ -52,6 +52,20 @@ impl Sketch2D {
                 )));
             }
         }
+        for pattern in &self.circular_patterns {
+            if pattern
+                .definition
+                .seed
+                .iter()
+                .chain(pattern.members.iter().flat_map(|member| &member.entities))
+                .any(|id| retired.contains(id))
+            {
+                return Err(SketchError::Definition(format!(
+                    "delete entities {retired:?}: expected the owning circular pattern {:?} to be removed first",
+                    pattern.id
+                )));
+            }
+        }
         Ok(())
     }
     fn retired_entity_ids(&self, retired: &BTreeSet<SketchEntityId>) -> Vec<SketchEntityId> {
