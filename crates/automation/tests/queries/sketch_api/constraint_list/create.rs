@@ -224,7 +224,7 @@ fn invalid_curve_constructors() -> Vec<(&'static str, Vec<u64>)> {
         ("tangent", vec![7, 8]),
         ("tangent", vec![2, 9]),
         ("equalRadius", vec![7, 8]),
-        ("symmetry", vec![1, 2, 7]),
+        ("symmetry", vec![1, 2, 9]),
         ("smooth", vec![7, 8]),
         ("custom", vec![1]),
         ("offset", vec![7, 8]),
