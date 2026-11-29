@@ -332,7 +332,7 @@ impl<
                 if tool.midpoint_awaits_center() && vertex.is_some() {
                     Ok(vertex.map(|(position, _)| position))
                 } else {
-                    window.sketch_point(pixel, tool.plane)
+                    self.placement_cursor_point(tool, window, pixel)
                 }
             })
             .and_then(|point| tool.cursor(point, place, &self.sketch_construction))
@@ -453,5 +453,17 @@ impl<
             return Ok(());
         }
         self.require_edit_document(document)
+    }
+    /// Snap pointer placement onto the sketch origin when clicking its exact pixel.
+    fn placement_cursor_point(
+        &self,
+        tool: &SketchPlacementState,
+        window: &dyn HeadWindow,
+        pixel: [i32; 2],
+    ) -> Result<Option<[f64; 2]>, String> {
+        if window.sketch_pixel(tool.plane, [0., 0.]).ok() == Some(pixel) {
+            return Ok(Some([0., 0.]));
+        }
+        window.sketch_point(pixel, tool.plane)
     }
 }

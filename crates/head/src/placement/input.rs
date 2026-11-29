@@ -196,7 +196,11 @@ impl SketchPlacementState {
             return Ok(None);
         };
         let end = self.typed_end(start);
-        let mut recipe = self.tool.recipe(&self.accepted, end, construction)?;
+        let mut recipe = match self.tool.recipe(&self.accepted, end, construction) {
+            Ok(recipe) => recipe,
+            Err(_) if self.tool == crate::SketchPlacementTool::CenterPointArc => return Ok(None),
+            Err(cause) => return Err(cause),
+        };
         self.bind_midpoint_vertex(&mut recipe);
         recipe
             .apply_creation_formats(self.formats.construction, self.formats.centerline)

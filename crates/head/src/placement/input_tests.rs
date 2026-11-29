@@ -196,3 +196,13 @@ fn centered_arc_start_angle_zero_is_direction_not_zero_radius() {
     let locks = state.locks_for(&recipe).unwrap();
     assert_eq!(locks[1].as_ref().unwrap().expression, "0");
 }
+#[test]
+fn centered_arc_collinear_cursor_after_start_keeps_preview_empty_without_error() {
+    let mut state = centered_arc_state();
+    let construction = oblikovati_martensite::planar_curve::MartensiteSketchConstruction;
+    type_field(&mut state, "4");
+    tab_field(&mut state);
+    state.cursor(Some([4., 0.]), true, &construction).unwrap();
+    assert_eq!(state.prompt(), "Select end point");
+    assert!(state.typed_seed_recipe(&construction).unwrap().is_none());
+}

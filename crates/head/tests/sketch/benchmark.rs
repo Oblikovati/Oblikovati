@@ -107,6 +107,7 @@ mod viewport_entity_interaction;
 
 /// Features the gate requires; each is one finished folder under `features/sketch`.
 const ACCEPTED_FEATURES: &[&str] = &[
+    "arc-center-point",
     "arc-three-point",
     "circle-center-point",
     "dimension-expression",
