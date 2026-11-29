@@ -41,9 +41,6 @@ impl PartSketchContinuity {
         sketch: DocumentSketchId,
     ) -> Result<oblikovati_model::sketch::SketchPlane, String> {
         let snapshot = history.snapshot();
-        if let Ok(plane) = snapshot.resolve_sketch_plane(sketch) {
-            return Ok(plane);
-        }
         if !snapshot
             .sketch_plane_needs_work_geometry(sketch)
             .map_err(|error| error.to_string())?
@@ -133,12 +130,6 @@ impl SketchContinuityResolver for PartSketchContinuity {
         sketches: &[DocumentSketchId],
     ) -> Vec<Result<(), String>> {
         let snapshot = history.snapshot();
-        if sketches
-            .iter()
-            .all(|sketch| snapshot.resolve_sketch_plane(*sketch).is_ok())
-        {
-            return vec![Ok(()); sketches.len()];
-        }
         if !sketches
             .iter()
             .any(|sketch| matches!(snapshot.sketch_plane_needs_work_geometry(*sketch), Ok(true)))
