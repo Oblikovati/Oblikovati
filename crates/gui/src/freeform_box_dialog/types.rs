@@ -80,6 +80,7 @@ pub enum GuiFreeformAction {
     CloseEditForm,
     OpenCrease,
     OpenUncrease,
+    OpenMergeEdges,
     BeginCrease(crate::GuiFreeformCreaseMode),
     CommitCrease,
     CancelCrease,
@@ -151,6 +152,7 @@ impl GuiFreeformAction {
             | Self::OpenEditForm
             | Self::OpenCrease
             | Self::OpenUncrease
+            | Self::OpenMergeEdges
             | Self::BeginCrease(_)
             | Self::OpenBridge
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,

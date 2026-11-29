@@ -254,6 +254,16 @@ pub(crate) fn draw_panel_content(
                 size,
                 actions,
             );
+            let (position, size) = owners.icons.appearance.cell(3);
+            owners.icons.cursor(ui, origin, position);
+            owners.icons.command_button(
+                ui,
+                "Merge Edges",
+                GuiShellAction::Freeform(crate::GuiFreeformAction::OpenMergeEdges),
+                state,
+                size,
+                actions,
+            );
         }
         RibbonPanel::FreeformTools => {
             freeform::freeform_tools_controls(ui, origin, state, owners.icons, actions);

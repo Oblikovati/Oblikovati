@@ -23,6 +23,7 @@ pub use crate::freeform_cylinder_dialog::{
 pub use crate::freeform_face_dialog::{
     GuiFreeformFaceAction, GuiFreeformFaceMode, GuiFreeformFaceSides,
 };
+pub use crate::freeform_merge_edges_dialog::{GuiFreeformMergeMode, GuiFreeformMergeSet};
 pub use crate::freeform_plane_dialog::{
     GuiFreeformPlaneAction, GuiFreeformPlanePick, GuiFreeformPlanePickTarget,
     GuiFreeformPlanePreview, GuiFreeformPlanePreviewState, GuiFreeformPlaneRequest,

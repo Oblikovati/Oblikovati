@@ -59,6 +59,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_thicken: crate::freeform_thicken_dialog::FreeformThickenDialog,
     pub(super) freeform_bridge: crate::freeform_bridge_dialog::FreeformBridgeDialog,
     pub(super) freeform_convert: crate::freeform_convert_dialog::FreeformConvertDialog,
+    pub(super) freeform_merge_edges: crate::freeform_merge_edges_dialog::FreeformMergeEdgesDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -114,6 +115,7 @@ impl CreateFeatureDialogs {
         self.freeform_thicken.register_dockable(registry)?;
         self.freeform_bridge.register_dockable(registry)?;
         self.freeform_convert.register_dockable(registry)?;
+        self.freeform_merge_edges.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -167,6 +169,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.freeform_face.status_prompt())
             .or_else(|| self.freeform_crease.status_prompt())
             .or_else(|| self.freeform_bridge.status_prompt())
+            .or_else(|| self.freeform_merge_edges.status_prompt())
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| {
                 state
@@ -238,6 +241,7 @@ impl CreateFeatureDialogs {
         self.freeform_thicken.close(actions);
         self.freeform_bridge.close(actions);
         self.freeform_convert.close(actions);
+        self.freeform_merge_edges.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -306,5 +310,6 @@ impl CreateFeatureDialogs {
         self.freeform_thicken.panel(ui, commands, ctx, selected);
         self.freeform_bridge.panel(ui, commands, ctx, selected);
         self.freeform_convert.panel(ui, commands, ctx, selected);
+        self.freeform_merge_edges.panel(ui, commands, ctx, selected);
     }
 }

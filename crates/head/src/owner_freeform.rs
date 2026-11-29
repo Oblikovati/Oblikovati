@@ -274,7 +274,8 @@ impl<
             | GuiFreeformAction::CloseEditForm
             | GuiFreeformAction::OpenCrease
             | GuiFreeformAction::OpenUncrease
-            | GuiFreeformAction::OpenBridge => Ok(false),
+            | GuiFreeformAction::OpenBridge
+            | GuiFreeformAction::OpenMergeEdges => Ok(false),
             GuiFreeformAction::BeginCrease(mode) => self.begin_freeform_crease(mode),
             GuiFreeformAction::CommitCrease => self.commit_freeform_crease(),
             GuiFreeformAction::CancelCrease => self.cancel_freeform_crease(),

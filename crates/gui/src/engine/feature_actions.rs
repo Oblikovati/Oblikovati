@@ -196,6 +196,7 @@ enum Draft {
     FreeformThicken,
     FreeformBridge,
     FreeformConvert,
+    FreeformMergeEdges,
     MoveBody,
 }
 
@@ -363,6 +364,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Freeform(crate::GuiFreeformAction::Convert(
             crate::GuiFreeformConvertAction::Open,
         )) => Draft::FreeformConvert,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenMergeEdges) => {
+            Draft::FreeformMergeEdges
+        }
         _ => return None,
     })
 }
