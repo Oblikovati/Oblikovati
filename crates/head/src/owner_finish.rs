@@ -163,12 +163,15 @@ impl<
         if !self.create_features.finish.active {
             return Ok(None);
         }
-        let generation = self
+        let session = self
             .files
             .workspace()
             .session(document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
+            .map_err(|cause| cause.to_string())?;
+        if session.snapshot().assembly.is_some() {
+            return Ok(None);
+        }
+        let generation = session.generation();
         let allowed = oblikovati_session::selection::SelectionFilter::only([
             oblikovati_session::selection::SelectionKind::Face,
         ]);
