@@ -393,7 +393,15 @@ fn ok_becomes_enabled(world: &mut ApplicationWorld) {
         assert!(world.run_is_enabled("OK"), "expected OK enabled");
         return;
     }
-    assert_mirror_ready(world);
+    if diagnostics::window_geometry("Flatten").is_some() {
+        let flatten = world
+            .state()
+            .freeform_flatten
+            .expect("expected active freeform_flatten state");
+        assert!(flatten.preview_ready, "expected Flatten preview ready");
+    } else {
+        assert_mirror_ready(world);
+    }
     assert!(world.run_is_enabled("OK"), "expected OK enabled");
 }
 

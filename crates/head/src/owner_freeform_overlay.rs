@@ -2,7 +2,8 @@
 //! Active Freeform overlay assembly and plane resolution helpers (#3918).
 use super::{
     cylinder_mesh::build_freeform_cylinder_preview_triangles,
-    mesh::build_freeform_box_display_triangles, plane_mesh::build_freeform_plane_preview_triangles,
+    flatten::build_freeform_box_triangles_with_overrides,
+    plane_mesh::build_freeform_plane_preview_triangles,
     quadball_mesh::build_freeform_quadball_preview_triangles,
     sphere_mesh::build_freeform_sphere_preview_triangles,
     thicken_mesh::build_freeform_thicken_plane_preview_triangles,
@@ -90,18 +91,33 @@ impl<
         tris.extend(self.active_form_inserted_edge_triangles(document, form_id));
         let has_creases = self.has_freeform_crease_overlay(document, form_id);
         let has_bridges = self.has_freeform_bridge_overlay(document, form_id);
-        if def.is_finished() && smooth && !translucent && !has_creases && !has_bridges {
+        let flatten_active = self.create_features.freeform.flatten.active;
+        let overrides = self
+            .create_features
+            .freeform
+            .flatten
+            .committed_overrides
+            .get(&(document, form_id));
+        if def.is_finished()
+            && smooth
+            && !translucent
+            && !has_creases
+            && !has_bridges
+            && !flatten_active
+            && overrides.is_none()
+        {
             return Ok((tris, false));
         }
-        if !def.is_finished() || !smooth || translucent {
+        if !def.is_finished() || !smooth || translucent || flatten_active || overrides.is_some() {
             for (idx, primitive) in def.primitives().iter().enumerate() {
                 let thicken_op = def.thickens().iter().rev().find(|op| op.body_index == idx);
                 match primitive {
                     FreeformPrimitive::Box(spec) => {
                         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                        tris.extend(build_freeform_box_display_triangles(
+                        tris.extend(build_freeform_box_triangles_with_overrides(
                             &plane,
                             spec,
+                            overrides,
                             smooth,
                             translucent,
                         ));
@@ -153,7 +169,11 @@ impl<
         }
         self.append_freeform_crease_overlay(document, form_id, &mut tris)?;
         self.append_freeform_bridge_overlay(document, form_id, &mut tris)?;
-        Ok((tris, def.is_finished() && translucent))
+        tris.extend(self.freeform_flatten_overlay_triangles(document)?);
+        Ok((
+            tris,
+            def.is_finished() && (translucent || overrides.is_some()),
+        ))
     }
 
     pub(super) fn resolve_freeform_plane_ref(

@@ -165,6 +165,7 @@ glyph_catalog! {
     FreeformQuadball => "freeform-quadball",
     FreeformPlane => "freeform-plane",
     FreeformFace => "freeform-face",
+    FreeformFlatten => "freeform-flatten",
     FreeformToggleSmooth => "freeform-toggle-smooth",
     FreeformToggleTranslucent => "freeform-toggle-translucent",
     FreeformSelectThrough => "freeform-select-through",

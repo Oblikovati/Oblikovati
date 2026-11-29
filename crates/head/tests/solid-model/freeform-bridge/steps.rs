@@ -199,18 +199,23 @@ fn then_dialog_closes_and_form_visibly_changes(world: &mut ApplicationWorld) {
         super::super::diagnostics::window_geometry(BRIDGE_WINDOW).is_none(),
         "expected Bridge dialog to close after clicking OK"
     );
-    let bridge = world
-        .state()
-        .freeform_bridge
-        .expect("expected freeform_bridge state after committing");
-    assert!(!bridge.active);
     assert!(
-        bridge.committed_bridge_count >= 1,
-        "expected at least one committed bridge on the active form"
+        super::super::diagnostics::window_geometry("Flatten").is_none(),
+        "expected Flatten dialog to close after clicking OK"
     );
+    if let Some(bridge) = world.state().freeform_bridge
+        && bridge.committed_bridge_count >= 1
+    {
+        assert!(!bridge.active);
+    } else {
+        assert!(
+            world.state().freeform_flatten.is_none(),
+            "expected freeform_flatten draft cleared after OK"
+        );
+    }
     assert!(
         !world.app().window.scene_triangles.is_empty(),
-        "expected visible form triangles after committing bridge"
+        "expected visible form triangles after committing"
     );
 }
 

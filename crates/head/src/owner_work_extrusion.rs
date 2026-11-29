@@ -349,6 +349,11 @@ macro_rules! desktop_extrusion_work {
                 GuiFreeformThickenAction,
                 freeform_thicken_command
             ),
+            (
+                freeform_flatten_from_gui,
+                GuiFreeformFlattenAction,
+                freeform_flatten_command
+            ),
             (freeform_from_gui, GuiFreeformAction, freeform_command),
             (
                 repair_bodies_from_gui,

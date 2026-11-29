@@ -202,6 +202,7 @@ enum Draft {
     FreeformMergeEdges,
     FreeformInsertEdge,
     FreeformSymmetry,
+    FreeformFlatten,
     MoveBody,
 }
 
@@ -376,6 +377,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
             crate::GuiFreeformInsertEdgeAction::Open,
         )) => Draft::FreeformInsertEdge,
         GuiShellAction::Freeform(crate::GuiFreeformAction::OpenSymmetry) => Draft::FreeformSymmetry,
+        GuiShellAction::FreeformFlatten(crate::GuiFreeformFlattenAction::Open) => {
+            Draft::FreeformFlatten
+        }
         _ => return None,
     })
 }

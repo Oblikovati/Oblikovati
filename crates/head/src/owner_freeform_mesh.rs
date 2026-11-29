@@ -325,7 +325,7 @@ pub(super) fn push_subdivision_grid_lines<F: Fn([f64; 3]) -> [f64; 3]>(
     }
 }
 
-fn push_symmetry_planes<F: Fn([f64; 3]) -> [f64; 3]>(
+pub(super) fn push_symmetry_planes<F: Fn([f64; 3]) -> [f64; 3]>(
     out: &mut Vec<ViewportTriangle>,
     spec: &FreeformBoxSpec,
     to_world: F,

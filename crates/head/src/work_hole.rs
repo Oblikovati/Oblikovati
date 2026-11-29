@@ -45,6 +45,7 @@ macro_rules! for_each_part_gui_work_method {
             (freeform_quadball_from_gui, GuiFreeformQuadballAction, "freeform quadball"),
             (freeform_plane_from_gui, GuiFreeformPlaneAction, "freeform plane"),
             (freeform_thicken_from_gui, GuiFreeformThickenAction, "freeform thicken"),
+            (freeform_flatten_from_gui, GuiFreeformFlattenAction, "freeform flatten"),
             (freeform_from_gui, GuiFreeformAction, "freeform"),
             (repair_bodies_from_gui, GuiRepairBodiesAction, "repair bodies"),
             (ipart_from_gui, GuiIpartAction, "ipart"),

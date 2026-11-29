@@ -58,6 +58,8 @@ mod solid_freeform_crease_edges;
 mod solid_freeform_cylinder;
 #[path = "../freeform-face/steps.rs"]
 mod solid_freeform_face;
+#[path = "../freeform-flatten/steps.rs"]
+mod solid_freeform_flatten;
 #[path = "../freeform-insert-edge/steps.rs"]
 mod solid_freeform_insert_edge;
 #[path = "../freeform-merge-edges/steps.rs"]

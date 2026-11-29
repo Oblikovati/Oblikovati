@@ -62,6 +62,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_merge_edges: crate::freeform_merge_edges_dialog::FreeformMergeEdgesDialog,
     pub(super) freeform_insert_edge: crate::freeform_insert_edge_dialog::FreeformInsertEdgeDialog,
     pub(super) freeform_symmetry: crate::freeform_symmetry_dialog::FreeformSymmetryDialog,
+    pub(super) freeform_flatten: crate::freeform_flatten_dialog::FreeformFlattenDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -120,6 +121,7 @@ impl CreateFeatureDialogs {
         self.freeform_merge_edges.register_dockable(registry)?;
         self.freeform_insert_edge.register_dockable(registry)?;
         self.freeform_symmetry.register_dockable(registry)?;
+        self.freeform_flatten.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -176,6 +178,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.freeform_bridge.status_prompt())
             .or_else(|| self.freeform_merge_edges.status_prompt())
             .or_else(|| self.freeform_symmetry.status_prompt())
+            .or_else(|| self.freeform_flatten.status_prompt(state))
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| {
                 state
@@ -250,6 +253,7 @@ impl CreateFeatureDialogs {
         self.freeform_merge_edges.close(actions);
         self.freeform_insert_edge.close(actions);
         self.freeform_symmetry.close(actions);
+        self.freeform_flatten.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -321,5 +325,6 @@ impl CreateFeatureDialogs {
         self.freeform_merge_edges.panel(ui, commands, ctx, selected);
         self.freeform_insert_edge.panel(ui, commands, ctx, selected);
         self.freeform_symmetry.panel(ui, commands, ctx, selected);
+        self.freeform_flatten.panel(ui, commands, ctx, selected);
     }
 }

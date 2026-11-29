@@ -375,6 +375,7 @@ impl<
             freeform_insert_edge_preview: self.gui_freeform_insert_edge_preview(document, doc_gen),
             freeform_insert_edge_pick: self.gui_freeform_insert_edge_pick(document, doc_gen),
             freeform_symmetry_pick: self.gui_freeform_symmetry_pick(document, doc_gen),
+            freeform_flatten: self.gui_freeform_flatten_state(document, doc_gen),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),

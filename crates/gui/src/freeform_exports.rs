@@ -23,6 +23,10 @@ pub use crate::freeform_cylinder_dialog::{
 pub use crate::freeform_face_dialog::{
     GuiFreeformFaceAction, GuiFreeformFaceMode, GuiFreeformFaceSides,
 };
+pub use crate::freeform_flatten_dialog::{
+    GuiFreeformFlattenAction, GuiFreeformFlattenMode, GuiFreeformFlattenPickTarget,
+    GuiFreeformFlattenState, MIN_FLATTEN_VERTICES,
+};
 pub use crate::freeform_insert_edge_dialog::{
     GuiFreeformInsertEdgeAction, GuiFreeformInsertEdgeMode, GuiFreeformInsertEdgePick,
     GuiFreeformInsertEdgePreview, GuiFreeformInsertEdgePreviewState, GuiFreeformInsertEdgeRequest,

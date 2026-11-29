@@ -149,6 +149,11 @@ pub(super) fn freeform_tools_controls(
             GuiShellAction::Freeform(GuiFreeformAction::ToggleSelectThrough),
             state.freeform_select_through,
         ),
+        (
+            "Flatten",
+            GuiShellAction::FreeformFlatten(crate::GuiFreeformFlattenAction::Open),
+            false,
+        ),
     ]
     .into_iter()
     .enumerate()
