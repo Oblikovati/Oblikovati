@@ -33,6 +33,7 @@ pub enum GuiShellAction {
     CreateDrawingDetailView(Box<GuiDetailViewRequest>),
     EditDrawingDetailProperties(GuiDetailPropertiesEditRequest),
     DrawingSection(GuiDrawingSectionAction),
+    DrawingBreak(GuiDrawingBreakAction),
     SetDrawingViewAlignment(GuiDrawingViewAlignmentRequest),
     PlaceComponent {
         assembly: u64,
@@ -464,18 +465,9 @@ pub enum GuiShellAction {
     /// Show the complete transaction timelines.
     OpenHistoryBrowser,
     /// Move a document's transaction cursor.
-    JumpHistoryTo {
-        document: u64,
-        position: i64,
-    },
-    SetSelectionEnabled {
-        kind: crate::GuiSelectionKind,
-        enabled: bool,
-    },
-    MoveSelectionKind {
-        from: usize,
-        to: usize,
-    },
+    JumpHistoryTo { document: u64, position: i64 },
+    SetSelectionEnabled { kind: crate::GuiSelectionKind, enabled: bool },
+    MoveSelectionKind { from: usize, to: usize },
     ResetSelectionFilter,
     Undo,
     Redo,

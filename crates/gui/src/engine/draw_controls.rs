@@ -230,23 +230,18 @@ impl GuiFrameEngine {
         }
         let detached = self.document_tabs.is_detached(request.commands.document);
         if let Some(view) = self.workspace.view.edit_drawing_view.take() {
-            self.workspaces
-                .open_edit_drawing_view(&request.commands, &view);
+            self.workspaces.open_edit_drawing_view(&request.commands, &view);
         }
-        self.workspaces
-            .panel(ui, &request.commands, area, detached, &mut selected);
+        if let Some((view, brk)) = self.workspace.view.edit_drawing_break.take() {
+            self.workspaces.open_edit_drawing_break(&request.commands, &view, &brk);
+        }
+        self.workspaces.set_highlighted_drawing_break(self.workspace.view.highlighted_drawing_break.clone());
+        self.workspaces.panel(ui, &request.commands, area, detached, &mut selected);
         if let Some(view) = self.workspaces.take_selected_drawing_view() {
             self.workspace.select_drawing_view(view);
         }
-        self.plane_selection
-            .take_browser_choice(&mut self.workspace, &mut selected);
-        self.plane_selection.panel(
-            ui,
-            &request.commands,
-            request.layout_scale(),
-            area,
-            &mut selected,
-        );
+        self.plane_selection.take_browser_choice(&mut self.workspace, &mut selected);
+        self.plane_selection.panel(ui, &request.commands, request.layout_scale(), area, &mut selected);
         self.document_tabs.previews.showing = workspace_front(request, area, self.home.active);
         self.document_tabs.previews.showing_document =
             request.commands.document.filter(|_| !self.home.active);

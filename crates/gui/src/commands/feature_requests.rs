@@ -191,12 +191,22 @@ pub struct GuiAuxiliaryGuide {
     pub anchor: [f64; 2],
     pub preview_center: [f64; 2],
 }
+/// Generated break boundary geometry for one break on a drawing view.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiDrawingBreakBoundary {
+    pub view_name: String,
+    pub break_name: String,
+    pub style: oblikovati_model::drawing::DrawingBreakStyle,
+    pub orientation: oblikovati_model::drawing::DrawingBreakOrientation,
+    pub polylines: Vec<Vec<[f64; 2]>>,
+}
 /// Sheet-space display geometry and any model-resolution failure.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiDrawingProjection {
     pub lines: Vec<GuiDrawingLine>,
     pub shaded_triangles: Vec<GuiDrawingShadedTriangle>,
     pub view_bounds_mm: std::collections::BTreeMap<String, [[f64; 2]; 2]>,
+    pub break_boundaries: Vec<GuiDrawingBreakBoundary>,
     pub preview_bounds_mm: Option<[[f64; 2]; 2]>,
     pub staged_preview_bounds_mm: Vec<[[f64; 2]; 2]>,
     pub preview_scale: Option<f64>,

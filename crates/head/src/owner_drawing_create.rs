@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One GUI action groups drawing model-reference, base-view, projected-view, and edit calls.
 use super::*;
+#[path = "owner_drawing_break.rs"]
+pub(super) mod drawing_break;
 #[path = "owner_drawing_detail.rs"]
 pub(super) mod drawing_detail;
 #[path = "owner_drawing_section.rs"]

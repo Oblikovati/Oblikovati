@@ -46,6 +46,10 @@ pub(crate) struct BrowserView {
     pub selected_drawing_view: Option<String>,
     /// The drawing view name double-clicked in the browser to open its editor.
     pub edit_drawing_view: Option<String>,
+    /// The drawing `(view_name, break_name)` chosen for Edit Break in the browser context menu.
+    pub edit_drawing_break: Option<(String, String)>,
+    /// The drawing `(view_name, break_name)` currently highlighted in the drawing sheet.
+    pub highlighted_drawing_break: Option<(String, String)>,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
     /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).

@@ -57,6 +57,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.edit_detail_properties_from_gui(request)
         }
         GuiShellAction::DrawingSection(action) => owner.drawing_section_from_gui(action),
+        GuiShellAction::DrawingBreak(action) => owner.drawing_break_from_gui(action),
         GuiShellAction::SetDrawingViewAlignment(request) => {
             owner.drawing_view_alignment_from_gui(request)
         }

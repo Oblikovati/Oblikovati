@@ -388,6 +388,7 @@ impl<
                 } else {
                     let projection = project_evaluated_part(history, document, definition, part)?;
                     let first = output.lines.len();
+                    let first_shaded = output.shaded_triangles.len();
                     append_curves(
                         &mut output,
                         &projection,
@@ -404,6 +405,12 @@ impl<
                             false,
                         )?;
                     }
+                    super::drawing_create::drawing_break::apply_breaks_to_view_output(
+                        &mut output,
+                        definition,
+                        first,
+                        first_shaded,
+                    );
                     keep_view_bounds(&mut output, first, &definition.name);
                 }
                 Ok(())

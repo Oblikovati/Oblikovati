@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared projection for drawing display and saved view presentation.
+mod break_view;
 mod detail;
 mod policy;
 mod projection;
 mod section;
 mod shaded;
+pub use break_view::{BreakBoundaryLines, apply_view_breaks, build_break_boundary_polyline};
 pub use detail::{
     clip_detail_lines, clip_detail_shaded, detail_extents_mm, detail_projection_view,
 };

@@ -468,7 +468,7 @@ impl DrawingDocument {
         }
         self.sheet_mut(sheet)
     }
-    fn sheet_mut(&mut self, sheet: usize) -> Result<&mut DrawingSheetRecipe, DrawingError> {
+    pub(super) fn sheet_mut(&mut self, sheet: usize) -> Result<&mut DrawingSheetRecipe, DrawingError> {
         let count = self.recipe.sheets.len();
         self.recipe.sheets.get_mut(sheet).ok_or_else(|| {
             DrawingError(format!(
@@ -478,7 +478,7 @@ impl DrawingDocument {
     }
 }
 
-fn view_index(sheet: &DrawingSheetRecipe, name: &str) -> Result<usize, DrawingError> {
+pub(super) fn view_index(sheet: &DrawingSheetRecipe, name: &str) -> Result<usize, DrawingError> {
     sheet
         .views
         .iter()

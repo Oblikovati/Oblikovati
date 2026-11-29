@@ -100,6 +100,15 @@ macro_rules! drawing_work_methods {
                 "drawing section {action:?}: expected a drawing owner"
             ))
         }
+        /// Create, edit, or delete a drawing view break.
+        fn drawing_break_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingBreakAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "drawing break {action:?}: expected a drawing owner"
+            ))
+        }
     };
 }
 macro_rules! forward_drawing_work {
@@ -164,6 +173,12 @@ macro_rules! forward_drawing_work {
         ) -> Result<bool, String> {
             self.$owner.drawing_section_from_gui(action)
         }
+        fn drawing_break_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingBreakAction,
+        ) -> Result<bool, String> {
+            self.$owner.drawing_break_from_gui(action)
+        }
     };
 }
 macro_rules! impl_owner_drawing_work {
@@ -227,6 +242,12 @@ macro_rules! impl_owner_drawing_work {
             action: &oblikovati_gui::GuiDrawingSectionAction,
         ) -> Result<bool, String> {
             self.drawing_section_action(action)
+        }
+        fn drawing_break_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingBreakAction,
+        ) -> Result<bool, String> {
+            self.drawing_break_action(action)
         }
     };
 }
