@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{DrawingDetailSpec, DrawingError, spelling, validation::require_label};
+use super::{DrawingDetailSpec, DrawingError, DrawingSectionSpec, spelling, validation::require_label};
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
     BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DRAFTING_ANSI, DRAWING_VIEW_AUXILIARY,
-    DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_PROJECTED, DraftingStandard,
-    DrawingViewStyle, DrawingViewType, FROM_BASE_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
+    DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_PROJECTED, DRAWING_VIEW_SECTION,
+    DraftingStandard, DrawingViewStyle, DrawingViewType, FROM_BASE_VIEW_STYLE,
+    HIDDEN_LINE_VIEW_STYLE,
 };
 use serde::{Deserialize, Serialize};
 
@@ -185,6 +186,8 @@ pub struct DrawingBaseViewDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<DrawingDetailSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<DrawingSectionSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_model: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub alignment_broken: bool,
@@ -219,6 +222,7 @@ impl DrawingBaseViewDefinition {
             model_reference: None,
             auxiliary_frame: None,
             detail: None,
+            section: None,
             source_model: None,
             alignment_broken: false,
             alignment_callout: None,
@@ -285,16 +289,21 @@ impl DrawingBaseViewDefinition {
         view.validate()?;
         Ok(view)
     }
-    /// User-visible identifier (detail callout letter for detail views, view name otherwise).
+    /// User-visible identifier (detail/section callout letter for child views, view name otherwise).
     pub fn display_identifier(&self) -> &str {
         self.detail
             .as_ref()
-            .map_or(self.name.as_str(), |spec| spec.identifier.as_str())
+            .map(|spec| spec.identifier.as_str())
+            .or_else(|| self.section.as_ref().map(|spec| spec.identifier.as_str()))
+            .unwrap_or(self.name.as_str())
     }
     /// Whether this child view inherits its scale from its parent view.
     pub fn scale_from_base(&self) -> bool {
         if let Some(detail) = self.detail.as_ref() {
             return detail.scale_from_base;
+        }
+        if let Some(section) = self.section.as_ref() {
+            return section.scale_from_base;
         }
         self.parent_view.is_some() && !self.independent_scale
     }
@@ -352,6 +361,9 @@ impl DrawingBaseViewDefinition {
         }
         let title = if self.kind == DRAWING_VIEW_DETAIL {
             format!("DETAIL {}", self.display_identifier())
+        } else if self.kind == DRAWING_VIEW_SECTION {
+            let id = self.display_identifier();
+            format!("SECTION {id}-{id}")
         } else if self.kind == DRAWING_VIEW_PROJECTED && self.alignment_broken {
             let callout = self.alignment_callout.as_deref().unwrap_or("A");
             format!("VIEW {callout}-{callout}")
@@ -405,12 +417,13 @@ impl DrawingBaseViewDefinition {
             DRAWING_VIEW_BASE
                 | DRAWING_VIEW_PROJECTED
                 | DRAWING_VIEW_AUXILIARY
+                | DRAWING_VIEW_SECTION
                 | DRAWING_VIEW_DETAIL
         ) || spelling::base_orientation::name(&self.orientation).is_none()
             || spelling::view_style::name(&self.style).is_none()
         {
             return Err(DrawingError(format!(
-                "view {:?}, kind {:?}, orientation {:?}, style {:?}: expected a base, projected, auxiliary, or detail view with canonical orientation and style",
+                "view {:?}, kind {:?}, orientation {:?}, style {:?}: expected a base, projected, auxiliary, section, or detail view with canonical orientation and style",
                 self.name, self.kind, self.orientation, self.style
             )));
         }
@@ -422,6 +435,15 @@ impl DrawingBaseViewDefinition {
                 )));
             };
             detail.validate()?;
+        }
+        if self.kind == DRAWING_VIEW_SECTION {
+            let Some(section) = self.section.as_ref() else {
+                return Err(DrawingError(format!(
+                    "section view {:?}: expected section cutting-line specification",
+                    self.name
+                )));
+            };
+            section.validate()?;
         }
         Ok(())
     }

@@ -2,7 +2,7 @@
 //! Drawing display state follows the current drawing and referenced part generations.
 use super::*;
 use oblikovati_api::types::{
-    DRAWING_VIEW_DETAIL, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
+    DRAWING_VIEW_DETAIL, DRAWING_VIEW_SECTION, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
 };
 use oblikovati_drawing::project_evaluated_part;
 use oblikovati_gui::{GuiDrawingLine, GuiDrawingProjection};
@@ -377,14 +377,13 @@ impl<
                     && let Some(spec) = definition.detail.as_ref()
                 {
                     super::drawing_create::drawing_detail::append_detail_projection(
-                        &mut output,
-                        definition,
-                        spec,
-                        parent_scale,
-                        style,
-                        part,
-                        history,
-                        document,
+                        &mut output, definition, spec, parent_scale, style, part, history, document,
+                    )?;
+                } else if definition.kind == DRAWING_VIEW_SECTION
+                    && let Some(spec) = definition.section.as_ref()
+                {
+                    super::drawing_create::drawing_section::append_section_projection(
+                        &mut output, definition, spec, parent_scale, style, part, false,
                     )?;
                 } else {
                     let projection = project_evaluated_part(history, document, definition, part)?;

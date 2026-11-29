@@ -91,6 +91,15 @@ macro_rules! drawing_work_methods {
                 "drawing view alignment {request:?}: expected a drawing owner"
             ))
         }
+        /// Create, preview, or edit a drawing section view.
+        fn drawing_section_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingSectionAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "drawing section {action:?}: expected a drawing owner"
+            ))
+        }
     };
 }
 macro_rules! forward_drawing_work {
@@ -149,6 +158,12 @@ macro_rules! forward_drawing_work {
         ) -> Result<bool, String> {
             self.$owner.drawing_view_alignment_from_gui(request)
         }
+        fn drawing_section_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingSectionAction,
+        ) -> Result<bool, String> {
+            self.$owner.drawing_section_from_gui(action)
+        }
     };
 }
 macro_rules! impl_owner_drawing_work {
@@ -206,6 +221,12 @@ macro_rules! impl_owner_drawing_work {
             request: &oblikovati_gui::GuiDrawingViewAlignmentRequest,
         ) -> Result<bool, String> {
             self.set_drawing_view_alignment(request)
+        }
+        fn drawing_section_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingSectionAction,
+        ) -> Result<bool, String> {
+            self.drawing_section_action(action)
         }
     };
 }

@@ -2,7 +2,7 @@
 //! Sheet coordinate conversion and hit testing for drawing views, detail fences, and parent edges.
 use super::drawing_lines::screen_point;
 use crate::GuiDrawingProjection;
-use oblikovati_api::types::{DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL};
+use oblikovati_api::types::{DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_SECTION};
 use oblikovati_model::drawing::{DetailFenceShape, DrawingDocument};
 
 pub(super) fn screen_to_sheet_mm(
@@ -60,6 +60,51 @@ pub(super) fn hit_test_detail_fence(
         }
     }
     None
+}
+
+pub(super) fn hit_test_section_line(
+    pointer: [f32; 2],
+    drawing: &DrawingDocument,
+    minimum: [f32; 2],
+    maximum: [f32; 2],
+    dimensions: [f64; 2],
+) -> Option<String> {
+    let sheet = &drawing.sheets()[drawing.active_sheet()];
+    let mut best: Option<(f32, String)> = None;
+    for view in sheet.views.iter().rev() {
+        if view.kind != DRAWING_VIEW_SECTION {
+            continue;
+        }
+        let Some(spec) = view.section.as_ref() else {
+            continue;
+        };
+        let Some(parent) = view
+            .parent_view
+            .as_deref()
+            .and_then(|name| sheet.views.iter().find(|v| v.name == name))
+        else {
+            continue;
+        };
+        let screen_pts: Vec<[f32; 2]> = spec
+            .line_points_mm
+            .iter()
+            .map(|p| {
+                screen_point(
+                    [parent.center_x_mm + p[0], parent.center_y_mm + p[1]],
+                    minimum,
+                    maximum,
+                    dimensions,
+                )
+            })
+            .collect();
+        for pair in screen_pts.windows(2) {
+            let dist = point_to_segment_distance(pointer, pair[0], pair[1]);
+            if dist <= 18.0 && best.as_ref().is_none_or(|(d, _)| dist < *d) {
+                best = Some((dist, view.name.clone()));
+            }
+        }
+    }
+    best.map(|(_, name)| name)
 }
 
 pub(super) fn hit_test_view(

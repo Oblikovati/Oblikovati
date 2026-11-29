@@ -32,6 +32,7 @@ pub enum GuiShellAction {
     CreateDrawingAuxiliaryView(Box<GuiAuxiliaryViewRequest>),
     CreateDrawingDetailView(Box<GuiDetailViewRequest>),
     EditDrawingDetailProperties(GuiDetailPropertiesEditRequest),
+    DrawingSection(GuiDrawingSectionAction),
     SetDrawingViewAlignment(GuiDrawingViewAlignmentRequest),
     PlaceComponent {
         assembly: u64,
@@ -482,6 +483,7 @@ pub enum GuiShellAction {
 }
 mod asset_kind;
 mod browser_choice;
+mod drawing_section;
 #[path = "commands_enabled.rs"]
 mod enabled;
 mod feature_requests;

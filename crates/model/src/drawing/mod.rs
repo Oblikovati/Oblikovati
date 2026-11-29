@@ -12,6 +12,12 @@ pub use detail::{
     DetailCutoutShape, DetailFenceShape, DrawingDetailPropertiesEdit, DrawingDetailSpec,
     next_detail_identifier,
 };
+mod section;
+pub use section::{
+    DEFAULT_SECTION_DEPTH_MM, DrawingSectionPropertiesEdit, DrawingSectionSpec,
+    SectionArrowheadStyle, SectionCutEdges, SectionDepthMode, SectionMethod,
+    next_section_identifier, section_frame_from_cutting_line,
+};
 mod document;
 mod format;
 pub use format::DrawingTitleProperty;

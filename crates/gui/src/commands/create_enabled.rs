@@ -56,6 +56,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
                 && !state.transaction_open
                 && !request.view_name.trim().is_empty()
         }
+        GuiShellAction::DrawingSection(action) => action.enabled(state),
         GuiShellAction::Revolve(action) => action.enabled(state),
         GuiShellAction::Sweep(action) => action.enabled(state),
         GuiShellAction::Loft(action) => action.enabled(state),

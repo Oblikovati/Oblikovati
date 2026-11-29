@@ -162,6 +162,7 @@ mod ucs_tool;
 pub use commands::{
     GuiAuthoringContext, GuiAuxiliaryGuide, GuiAuxiliaryViewRequest, GuiBaseViewRequest,
     GuiBrowserChoice, GuiCommandState, GuiDetailPropertiesEditRequest, GuiDetailViewRequest,
+    GuiDrawingSectionAction, GuiDrawingSectionPropertiesEditRequest, GuiDrawingSectionViewRequest,
     GuiDocumentStorage, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection,
     GuiDrawingShadedTriangle, GuiDrawingViewAlignmentMode, GuiDrawingViewAlignmentRequest,
     GuiExtrudeDistanceValidation, GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit,

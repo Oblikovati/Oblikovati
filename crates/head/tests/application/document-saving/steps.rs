@@ -412,9 +412,8 @@ fn prompt_cancel(world: &mut ApplicationWorld) {
     }
     if super::assembly_component_mirror::click_dialog_if_open(world, "Cancel")
         || super::assembly_component_pattern::click_dialog_if_open(world, "Cancel")
-    {
-        return;
-    }
+        || super::drawing_section_view::click_dialog_if_open(world, "Cancel")
+    { return; }
     world.click_text("Cancel");
 }
 #[then("the part remains active")]

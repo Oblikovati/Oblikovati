@@ -23,6 +23,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::CreateDrawingAuxiliaryView(_)
         | GuiShellAction::CreateDrawingDetailView(_)
         | GuiShellAction::EditDrawingDetailProperties(_)
+        | GuiShellAction::DrawingSection(_)
         | GuiShellAction::SetDrawingViewAlignment(_)
         | GuiShellAction::PlaceComponent { .. }
         | GuiShellAction::PlaceComponentFile { .. }

@@ -285,6 +285,8 @@ impl DrawingDocument {
         {
             if let Some(detail) = updated.detail.as_mut() {
                 detail.identifier = next_name.trim().into();
+            } else if let Some(section) = updated.section.as_mut() {
+                section.identifier = next_name.trim().into();
             } else if next_name != old_name {
                 if target
                     .views
@@ -310,6 +312,9 @@ impl DrawingDocument {
             updated.independent_scale = !linked;
             if let Some(detail) = updated.detail.as_mut() {
                 detail.scale_from_base = linked;
+            }
+            if let Some(section) = updated.section.as_mut() {
+                section.scale_from_base = linked;
             }
             if linked && let Some(parent) = target.views.iter().find(|v| v.name == parent_name) {
                 updated.scale = parent.scale;
@@ -384,6 +389,25 @@ impl DrawingDocument {
             next.connection_line = conn;
         }
         target.views[index].detail = Some(next.normalized()?);
+        Ok(())
+    }
+    /// Update section-specific properties of an existing section view on one sheet.
+    pub fn edit_section_properties(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        edit: super::DrawingSectionPropertiesEdit,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        let parent_orientation = target.views[index].orientation;
+        let Some(mut next) = target.views[index].section.clone() else {
+            return Err(DrawingError(format!("drawing view {name:?}: expected a section view")));
+        };
+        next.apply_edit(edit)?;
+        target.views[index].auxiliary_frame =
+            Some(super::section_frame_from_cutting_line(parent_orientation, &next)?);
+        target.views[index].section = Some(next);
         Ok(())
     }
     /// Break or restore parent alignment for a projected view on one sheet.
