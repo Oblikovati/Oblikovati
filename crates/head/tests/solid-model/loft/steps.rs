@@ -62,6 +62,8 @@ mod solid_freeform_quadball;
 mod solid_freeform_select_through;
 #[path = "../freeform-sphere/steps.rs"]
 mod solid_freeform_sphere;
+#[path = "../freeform-thicken/steps.rs"]
+mod solid_freeform_thicken;
 #[path = "../freeform-toggle-smooth/steps.rs"]
 mod solid_freeform_toggle_smooth;
 #[path = "../freeform-toggle-translucent/steps.rs"]

@@ -373,6 +373,12 @@ pub struct GuiCommandState {
     pub freeform_add_distance_pick: Option<crate::GuiFreeformAddDistancePick>,
     /// Visible distance annotations attached to the active Freeform editing session.
     pub freeform_distance_annotations: Vec<crate::GuiFreeformDistanceAnnotation>,
+    /// True while the Freeform Thicken dialog is open for body/axis picking.
+    pub freeform_thicken_active: bool,
+    /// Generation-scoped preview snapshot for the active Freeform Thicken draft.
+    pub freeform_thicken_preview: Option<crate::GuiFreeformThickenPreviewState>,
+    /// Latest body or axis pick routed to the active Freeform Thicken dialog.
+    pub freeform_thicken_pick: Option<crate::GuiFreeformThickenPick>,
 }
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).

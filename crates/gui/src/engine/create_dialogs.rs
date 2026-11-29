@@ -56,6 +56,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_add_distance:
         crate::freeform_add_distance_dialog::FreeformAddDistanceDialog,
     pub(super) freeform_crease: crate::freeform_crease_dialog::FreeformCreaseDialog,
+    pub(super) freeform_thicken: crate::freeform_thicken_dialog::FreeformThickenDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -108,6 +109,7 @@ impl CreateFeatureDialogs {
         self.freeform_edit_form.register_dockable(registry)?;
         self.freeform_add_distance.register_dockable(registry)?;
         self.freeform_crease.register_dockable(registry)?;
+        self.freeform_thicken.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -228,6 +230,7 @@ impl CreateFeatureDialogs {
         self.freeform_edit_form.close(actions);
         self.freeform_add_distance.close(actions);
         self.freeform_crease.close(actions);
+        self.freeform_thicken.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -293,5 +296,6 @@ impl CreateFeatureDialogs {
         self.freeform_add_distance
             .panel(ui, commands, ctx, selected);
         self.freeform_crease.panel(ui, commands, ctx, selected);
+        self.freeform_thicken.panel(ui, commands, ctx, selected);
     }
 }

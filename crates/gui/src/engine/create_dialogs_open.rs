@@ -187,6 +187,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::FreeformPlane(crate::GuiFreeformPlaneAction::Open) => {
                 self.freeform_plane.open(state, actions)
             }
+            GuiShellAction::FreeformThicken(crate::GuiFreeformThickenAction::Open) => {
+                self.freeform_thicken.open(state, actions)
+            }
             GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open) => {
                 self.freeform_face.open(state)
             }

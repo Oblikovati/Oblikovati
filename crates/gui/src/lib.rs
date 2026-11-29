@@ -88,6 +88,7 @@ mod freeform_face_dialog;
 mod freeform_plane_dialog;
 mod freeform_quadball_dialog;
 mod freeform_sphere_dialog;
+mod freeform_thicken_dialog;
 mod freeform_torus_dialog;
 mod work_plane_dialog;
 pub use freeform_exports::*;

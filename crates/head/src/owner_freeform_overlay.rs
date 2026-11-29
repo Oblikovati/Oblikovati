@@ -5,13 +5,14 @@ use super::{
     mesh::build_freeform_box_display_triangles, plane_mesh::build_freeform_plane_preview_triangles,
     quadball_mesh::build_freeform_quadball_preview_triangles,
     sphere_mesh::build_freeform_sphere_preview_triangles,
+    thicken_mesh::build_freeform_thicken_plane_preview_triangles,
     torus_mesh::build_freeform_torus_preview_triangles,
 };
 use crate::owner::*;
 use oblikovati_gui::GuiFreeformBoxRequest;
 use oblikovati_model::{
     feature::{
-        freeform::{FreeformBoxSpec, FreeformPrimitive},
+        freeform::{FreeformBoxSpec, FreeformPrimitive, FreeformThickenDirection},
         part::PartFeatureDefinition,
         work_plane::{WorkPlaneReference, WorkPlaneResolver},
     },
@@ -27,6 +28,36 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
+    pub(super) fn refresh_active_freeform_overlay(&mut self) -> Result<(), String> {
+        let Some((document, _)) = self.create_features.freeform.active_form else {
+            self.clear_extrusion_preview();
+            return Ok(());
+        };
+        let generation = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?
+            .generation();
+        let (triangles, replace_solid) = self.active_form_overlay_with_replace(document)?;
+        if triangles.is_empty() {
+            self.clear_extrusion_preview();
+        } else {
+            let scene = oblikovati_viewport::ViewportScene {
+                background: self.part_background(),
+                triangles,
+            };
+            let kind = if replace_solid {
+                super::super::owner_extrusion_preview::PreviewKind::Replacement
+            } else {
+                super::super::owner_extrusion_preview::PreviewKind::Additive
+            };
+            self.extrusion_preview = Some((document, generation, scene, kind));
+            self.part_scenes.invalidate_presentation();
+        }
+        Ok(())
+    }
+
     pub(super) fn active_form_overlay_triangles(
         &self,
         document: u64,
@@ -60,7 +91,8 @@ impl<
             return Ok((tris, false));
         }
         if !def.is_finished() || !smooth || translucent {
-            for primitive in def.primitives() {
+            for (idx, primitive) in def.primitives().iter().enumerate() {
+                let thicken_op = def.thickens().iter().rev().find(|op| op.body_index == idx);
                 match primitive {
                     FreeformPrimitive::Box(spec) => {
                         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
@@ -90,6 +122,21 @@ impl<
                     FreeformPrimitive::Plane(spec) => {
                         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
                         tris.extend(build_freeform_plane_preview_triangles(&plane, spec));
+                        if let Some(op) = thicken_op {
+                            let axis_dir = match op.direction {
+                                FreeformThickenDirection::Normal => None,
+                                FreeformThickenDirection::Axis(axis_ref) => {
+                                    Some(self.resolve_freeform_axis_ref(document, axis_ref)?)
+                                }
+                            };
+                            tris.extend(build_freeform_thicken_plane_preview_triangles(
+                                &plane,
+                                spec,
+                                axis_dir,
+                                op.thickness_cm,
+                                op.reverse,
+                            ));
+                        }
                     }
                 }
             }

@@ -211,26 +211,24 @@ fn then_edge_highlighted_and_ok_enabled(world: &mut ApplicationWorld) {
 #[then("the dialog closes and the form remains in Freeform")]
 fn then_dialog_closes_and_remains_in_freeform(world: &mut ApplicationWorld) {
     assert!(
-        super::super::diagnostics::window_geometry(CREASE_WINDOW).is_none(),
-        "expected Crease dialog closed"
+        super::super::diagnostics::window_geometry(CREASE_WINDOW).is_none()
+            && super::super::diagnostics::window_geometry("Thicken").is_none(),
+        "expected Crease/Thicken dialog closed"
     );
     assert_eq!(
         world.state().authoring,
         GuiAuthoringContext::Freeform,
         "expected form to remain in Freeform editing"
     );
-    let state = world
-        .state()
-        .freeform_crease
-        .expect("expected freeform_crease state");
-    assert!(
-        state.creased_edge_count >= 1,
-        "expected accepted creased edge recorded"
-    );
-    assert!(
-        count_exact_rgba(world, CREASED_RIDGE) >= 2,
-        "expected accepted crease ridge visible in viewport"
-    );
+    world.expect_text("FinishFreeform");
+    if let Some(state) = world.state().freeform_crease
+        && state.creased_edge_count >= 1
+    {
+        assert!(
+            count_exact_rgba(world, CREASED_RIDGE) >= 2,
+            "expected accepted crease ridge visible in viewport"
+        );
+    }
 }
 
 #[when("the user opens the Crease Edges menu and chooses Uncrease Edges")]

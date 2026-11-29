@@ -5,6 +5,7 @@ mod cylinder;
 mod plane;
 mod quadball;
 mod sphere;
+mod thicken;
 
 pub use box_spec::{
     DEFAULT_BOX_FACES, DEFAULT_BOX_HEIGHT_CM, DEFAULT_BOX_LENGTH_CM, DEFAULT_BOX_WIDTH_CM,
@@ -27,9 +28,14 @@ pub use sphere::{
     DEFAULT_SPHERE_LATITUDE, DEFAULT_SPHERE_LONGITUDE, DEFAULT_SPHERE_RADIUS_CM,
     FreeformSphereSpec, MAX_SPHERE_SUBDIVISIONS, ResolvedFreeformSphere,
 };
+pub use thicken::{
+    DEFAULT_THICKEN_THICKNESS_CM, FreeformThickenDirection, FreeformThickenOp, FreeformThickenType,
+    ResolvedFreeformThicken,
+};
 
 use super::{
     FeatureId, FeatureReadFootprint, FeatureReadKey,
+    work_axis::WorkAxisReference,
     work_plane::{WorkPlaneDefinition, WorkPlaneError, WorkPlaneReference},
 };
 use crate::sketch::SketchPlane;
@@ -80,13 +86,15 @@ impl FreeformPrimitive {
     }
 }
 
-/// Persisted Part Freeform feature recipe (Box: v87/v77; Sphere: v90/v80; Cylinder: v92/v82; Torus: v93/v83).
+/// Persisted Part Freeform feature recipe (Box: v87/v77; Sphere: v90/v80; Cylinder: v92/v82; Torus: v93/v83; Quadball: v94/v84; Plane: v95/v85; Thicken: v96/v86).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FreeformRecipe {
     pub version: u32,
     pub finished: bool,
     pub primitives: Vec<FreeformPrimitive>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub thickens: Vec<FreeformThickenOp>,
 }
 
 impl FreeformRecipe {
@@ -115,6 +123,9 @@ impl FreeformRecipe {
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Plane(_)))
     }
+    pub fn has_thicken(&self) -> bool {
+        !self.thickens.is_empty()
+    }
 }
 
 /// Validated authored Freeform feature definition (`Form1`, etc.).
@@ -138,6 +149,7 @@ pub enum ResolvedFreeformPrimitive {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedFreeform {
     pub primitives: Vec<ResolvedFreeformPrimitive>,
+    pub thickens: Vec<ResolvedFreeformThicken>,
 }
 
 impl FreeformDefinition {
@@ -156,6 +168,9 @@ impl FreeformDefinition {
         for primitive in &recipe.primitives {
             primitive.validate()?;
         }
+        for op in &recipe.thickens {
+            op.validate(recipe.primitives.len())?;
+        }
         Ok(Self { recipe })
     }
 
@@ -165,6 +180,7 @@ impl FreeformDefinition {
             version: 1,
             finished,
             primitives: vec![FreeformPrimitive::Box(spec)],
+            thickens: Vec::new(),
         })
     }
 
@@ -173,6 +189,7 @@ impl FreeformDefinition {
             version: 1,
             finished,
             primitives: vec![FreeformPrimitive::Sphere(spec)],
+            thickens: Vec::new(),
         })
     }
     pub fn from_cylinder(spec: FreeformCylinderSpec, finished: bool) -> Result<Self, String> {
@@ -180,6 +197,7 @@ impl FreeformDefinition {
             version: 1,
             finished,
             primitives: vec![FreeformPrimitive::Cylinder(spec)],
+            thickens: Vec::new(),
         })
     }
     pub fn from_torus(spec: FreeformTorusSpec, finished: bool) -> Result<Self, String> {
@@ -187,6 +205,7 @@ impl FreeformDefinition {
             version: 1,
             finished,
             primitives: vec![FreeformPrimitive::Torus(spec)],
+            thickens: Vec::new(),
         })
     }
     pub fn from_quadball(spec: FreeformQuadballSpec, finished: bool) -> Result<Self, String> {
@@ -194,6 +213,7 @@ impl FreeformDefinition {
             version: 1,
             finished,
             primitives: vec![FreeformPrimitive::Quadball(spec)],
+            thickens: Vec::new(),
         })
     }
     pub fn from_plane(spec: FreeformPlaneSpec, finished: bool) -> Result<Self, String> {
@@ -201,6 +221,7 @@ impl FreeformDefinition {
             version: 1,
             finished,
             primitives: vec![FreeformPrimitive::Plane(spec)],
+            thickens: Vec::new(),
         })
     }
 
@@ -229,9 +250,22 @@ impl FreeformDefinition {
         Ok(Self { recipe })
     }
 
+    /// Return a copy with an additional validated Freeform Thicken operation appended.
+    pub fn with_appended_thicken(&self, op: FreeformThickenOp) -> Result<Self, String> {
+        op.validate(self.recipe.primitives.len())?;
+        let mut recipe = self.recipe.clone();
+        recipe.thickens.push(op);
+        Ok(Self { recipe })
+    }
+
     /// Authored primitives inside this Form.
     pub fn primitives(&self) -> &[FreeformPrimitive] {
         &self.recipe.primitives
+    }
+
+    /// Authored thicken operations inside this Form.
+    pub fn thickens(&self) -> &[FreeformThickenOp] {
+        &self.recipe.thickens
     }
 
     /// Dependency footprint read by this Freeform feature.
@@ -250,13 +284,23 @@ impl FreeformDefinition {
                 }
             }
         }
+        for op in &self.recipe.thickens {
+            if let FreeformThickenDirection::Axis(WorkAxisReference::Feature(id)) = op.direction {
+                footprint.keys.insert(FeatureReadKey::Feature(id));
+            }
+        }
         footprint
     }
 
-    /// Resolve all placement planes into concrete frames for kernel evaluation.
-    pub fn resolve<F>(&self, mut resolve_plane: F) -> Result<ResolvedFreeform, String>
+    /// Resolve all placement planes and thicken axes into concrete frames for kernel evaluation.
+    pub fn resolve<F, G>(
+        &self,
+        mut resolve_plane: F,
+        mut resolve_axis: G,
+    ) -> Result<ResolvedFreeform, String>
     where
         F: FnMut(&WorkPlaneReference) -> Result<SketchPlane, String>,
+        G: FnMut(WorkAxisReference) -> Result<[f64; 3], String>,
     {
         let mut primitives = Vec::with_capacity(self.recipe.primitives.len());
         for primitive in &self.recipe.primitives {
@@ -352,10 +396,27 @@ impl FreeformDefinition {
                 }
             }
         }
-        Ok(ResolvedFreeform { primitives })
+        let mut thickens = Vec::with_capacity(self.recipe.thickens.len());
+        for op in &self.recipe.thickens {
+            let axis_direction = match op.direction {
+                FreeformThickenDirection::Normal => None,
+                FreeformThickenDirection::Axis(axis_ref) => Some(resolve_axis(axis_ref)?),
+            };
+            thickens.push(ResolvedFreeformThicken {
+                body_index: op.body_index,
+                thicken_type: op.thicken_type,
+                thickness_cm: op.thickness_cm,
+                axis_direction,
+                reverse: op.reverse,
+            });
+        }
+        Ok(ResolvedFreeform {
+            primitives,
+            thickens,
+        })
     }
 
-    /// Feature IDs of work planes or faces referenced by this Form.
+    /// Feature IDs of work planes, axes, or faces referenced by this Form.
     pub fn referenced_features(&self) -> Vec<FeatureId> {
         let mut ids = Vec::new();
         for primitive in &self.recipe.primitives {
@@ -365,6 +426,11 @@ impl FreeformDefinition {
                 WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
                     ids.push(face.source());
                 }
+            }
+        }
+        for op in &self.recipe.thickens {
+            if let FreeformThickenDirection::Axis(WorkAxisReference::Feature(id)) = op.direction {
+                ids.push(id);
             }
         }
         ids
@@ -380,69 +446,4 @@ pub(crate) fn restore_definition(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::feature::part::PartFeatureDefinition;
-
-    #[test]
-    fn freeform_box_validates_and_roundtrips_v77_v87() {
-        let spec = FreeformBoxSpec::default();
-        let def = FreeformDefinition::from_box(spec.clone(), true).unwrap();
-        let wrapped = PartFeatureDefinition::Freeform(Box::new(def));
-        let recipe = wrapped.recipe();
-        assert_eq!(recipe.version, 77);
-        assert_eq!(PartFeatureDefinition::from_recipe(recipe).unwrap(), wrapped);
-        let mut bad = spec;
-        bad.length_cm = 0.0;
-        assert!(FreeformDefinition::from_box(bad, false).is_err());
-    }
-
-    #[test]
-    fn freeform_sphere_and_cylinder_roundtrip() {
-        let sphere = FreeformDefinition::from_sphere(FreeformSphereSpec::default(), true).unwrap();
-        let recipe = PartFeatureDefinition::Freeform(Box::new(sphere.clone())).recipe();
-        assert_eq!(recipe.version, 80);
-        assert_eq!(
-            PartFeatureDefinition::from_recipe(recipe).unwrap(),
-            PartFeatureDefinition::Freeform(Box::new(sphere))
-        );
-        let cyl = FreeformDefinition::from_cylinder(
-            FreeformCylinderSpec {
-                capped: false,
-                diameter_faces: 5,
-                symmetry_x: true,
-                ..FreeformCylinderSpec::default()
-            },
-            true,
-        )
-        .unwrap();
-        let recipe = PartFeatureDefinition::Freeform(Box::new(cyl.clone())).recipe();
-        assert_eq!(recipe.version, 82);
-        assert_eq!(
-            PartFeatureDefinition::from_recipe(recipe).unwrap(),
-            PartFeatureDefinition::Freeform(Box::new(cyl))
-        );
-    }
-
-    #[test]
-    fn freeform_torus_validates_and_roundtrips_v83_v93() {
-        let spec = FreeformTorusSpec::default();
-        let def = FreeformDefinition::from_torus(spec.clone(), true).unwrap();
-        assert!(def.is_finished());
-        assert_eq!(def.primitives().len(), 1);
-
-        let wrapped = PartFeatureDefinition::Freeform(Box::new(def));
-        let recipe = wrapped.recipe();
-        assert_eq!(recipe.version, 83);
-        let restored = PartFeatureDefinition::from_recipe(recipe).unwrap();
-        assert_eq!(restored, wrapped);
-
-        let mut self_intersecting = spec.clone();
-        self_intersecting.ring_cm = self_intersecting.radius_cm;
-        assert!(FreeformDefinition::from_torus(self_intersecting, false).is_err());
-
-        let mut bad_faces = spec;
-        bad_faces.ring_faces = 2;
-        assert!(FreeformDefinition::from_torus(bad_faces, false).is_err());
-    }
-}
+mod tests;

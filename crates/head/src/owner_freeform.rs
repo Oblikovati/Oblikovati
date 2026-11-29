@@ -27,6 +27,10 @@ pub(super) mod quadball_mesh;
 pub(super) mod sphere;
 #[path = "owner_freeform_sphere_mesh.rs"]
 pub(super) mod sphere_mesh;
+#[path = "owner_freeform_thicken.rs"]
+pub(super) mod thicken;
+#[path = "owner_freeform_thicken_mesh.rs"]
+pub(super) mod thicken_mesh;
 #[path = "owner_freeform_torus.rs"]
 mod torus;
 #[path = "owner_freeform_torus_mesh.rs"]
@@ -95,6 +99,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
     pub(in crate::owner) add_distance: add_distance::FreeformAddDistanceOwnerState,
     pub(in crate::owner) crease: crease::FreeformCreaseOwnerState,
+    pub(in crate::owner) thicken: thicken::FreeformThickenOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -115,6 +120,7 @@ impl FreeformOwnerState {
         self.plane.preview = None;
         self.add_distance.clear_draft();
         self.crease.clear_draft();
+        self.thicken.clear();
     }
 }
 
@@ -462,35 +468,5 @@ impl<
         self.clear_extrusion_preview();
         self.part_scenes.invalidate_presentation();
         Ok(true)
-    }
-
-    pub(super) fn refresh_active_freeform_overlay(&mut self) -> Result<(), String> {
-        let Some((document, _)) = self.create_features.freeform.active_form else {
-            self.clear_extrusion_preview();
-            return Ok(());
-        };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
-        let (triangles, replace_solid) = self.active_form_overlay_with_replace(document)?;
-        if triangles.is_empty() {
-            self.clear_extrusion_preview();
-        } else {
-            let scene = ViewportScene {
-                background: self.part_background(),
-                triangles,
-            };
-            let kind = if replace_solid {
-                super::super::owner_extrusion_preview::PreviewKind::Replacement
-            } else {
-                super::super::owner_extrusion_preview::PreviewKind::Additive
-            };
-            self.extrusion_preview = Some((document, generation, scene, kind));
-            self.part_scenes.invalidate_presentation();
-        }
-        Ok(())
     }
 }

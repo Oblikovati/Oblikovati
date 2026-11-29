@@ -4,6 +4,8 @@
 mod cylinder;
 #[path = "freeform_plane.rs"]
 mod plane;
+#[path = "freeform_thicken.rs"]
+mod thicken;
 
 use crate::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure,
@@ -58,7 +60,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
             ));
         }
         let mut shapes = Vec::with_capacity(input.primitives.len());
-        for primitive in &input.primitives {
+        for (idx, primitive) in input.primitives.iter().enumerate() {
+            let thicken_op = input.thickens.iter().rev().find(|op| op.body_index == idx);
             let built = match primitive {
                 ResolvedFreeformPrimitive::Box(spec) => build_rounded_freeform_box(spec)
                     .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
@@ -72,10 +75,12 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
                 ResolvedFreeformPrimitive::Quadball(spec) => build_freeform_quadball(spec)
                     .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
-                ResolvedFreeformPrimitive::Plane(spec) => {
-                    plane::build_freeform_plane_shell(spec)
-                        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?
-                }
+                ResolvedFreeformPrimitive::Plane(spec) => match thicken_op {
+                    Some(op) => thicken::build_thickened_plane_solid(spec, op)
+                        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
+                    None => plane::build_freeform_plane_shell(spec)
+                        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
+                },
             };
             shapes.push(built);
         }

@@ -28,6 +28,11 @@ pub use crate::freeform_sphere_dialog::{
     GuiFreeformSphereAction, GuiFreeformSpherePick, GuiFreeformSpherePickTarget,
     GuiFreeformSpherePreview, GuiFreeformSpherePreviewState, GuiFreeformSphereRequest,
 };
+pub use crate::freeform_thicken_dialog::{
+    GuiFreeformThickenAction, GuiFreeformThickenDirectionMode, GuiFreeformThickenPick,
+    GuiFreeformThickenPickTarget, GuiFreeformThickenPreview, GuiFreeformThickenPreviewState,
+    GuiFreeformThickenRequest,
+};
 pub use crate::freeform_torus_dialog::{
     GuiFreeformTorusAction, GuiFreeformTorusPick, GuiFreeformTorusPreview,
     GuiFreeformTorusPreviewState, GuiFreeformTorusRequest,

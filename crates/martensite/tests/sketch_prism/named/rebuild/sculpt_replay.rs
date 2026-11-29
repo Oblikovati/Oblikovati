@@ -17,6 +17,7 @@ fn finished_freeform(primitive: FreeformPrimitive) -> FreeformDefinition {
     FreeformDefinition::from_recipe(FreeformRecipe {
         version: 1,
         primitives: vec![primitive],
+        thickens: Vec::new(),
         finished: true,
     })
     .unwrap()
