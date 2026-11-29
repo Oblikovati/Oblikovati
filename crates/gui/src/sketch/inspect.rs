@@ -338,13 +338,19 @@ fn constraint_glyph_rows(
     };
     if context.glyph_candidates.len() > 1 {
         glyph_chooser(ui, context, actions);
-    } else if let Some(glyph) = context.glyph
-        && ui.menu_item("Hide")
-    {
-        actions.push(GuiShellAction::HideContextConstraintGlyph {
-            token: context.token,
-            glyph,
-        });
+    } else if let Some(glyph) = context.glyph {
+        if ui.menu_item("Delete") {
+            actions.push(GuiShellAction::DeleteContextConstraintGlyph {
+                token: context.token,
+                glyph,
+            });
+        }
+        if ui.menu_item("Hide") {
+            actions.push(GuiShellAction::HideContextConstraintGlyph {
+                token: context.token,
+                glyph,
+            });
+        }
     }
     if ui.menu_item("Show All Constraints") {
         actions.push(GuiShellAction::SetContextConstraintGlyphs {

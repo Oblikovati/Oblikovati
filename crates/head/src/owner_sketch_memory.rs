@@ -20,6 +20,7 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub context_serial: u64,
     pub curvature: crate::owner::sketch_curvature::CurvaturePresentation,
     pub recent_constraints: Vec<(DocumentSketchId, SketchConstraintId)>,
+    pub constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
 }
 
 impl Default for SketchCommandMemory {
@@ -35,6 +36,7 @@ impl Default for SketchCommandMemory {
             context_serial: 0,
             curvature: Default::default(),
             recent_constraints: Vec::new(),
+            constraint_dialog: None,
         }
     }
 }

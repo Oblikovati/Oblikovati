@@ -105,6 +105,9 @@ impl<
             part_options: self.part_store.as_ref().map(|store| store.part_options()),
             // Projected by the frame, which owns the camera.
             constraint_glyphs: Vec::new(),
+            constraint_dialog: self.sketch_memory.constraint_dialog,
+            active_sketch_constraint: self.gui_active_sketch_constraint(),
+            sketch_ellipse_axis_preview: None,
             recent_documents: self.gui_recent_rows(),
             theme,
             color_scheme,

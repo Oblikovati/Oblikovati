@@ -23,6 +23,7 @@ pub(super) fn draw(
         actions,
         dialog.panel(ui, &selected, state.sketch_inference_scope_error.as_deref()),
     );
+    dialog.constraint_dialog.draw(ui, state, actions);
 }
 
 fn append_inference_actions(

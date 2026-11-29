@@ -41,6 +41,21 @@ fn relation_mark(
         PlanarConstraint::LineVertical { line } => {
             (line_middle(geometry, *line)?, "V", vec![*line])
         }
+        PlanarConstraint::Horizontal { points } => {
+            (point_pair_middle(geometry, *points)?, "H", points.to_vec())
+        }
+        PlanarConstraint::Vertical { points } => {
+            (point_pair_middle(geometry, *points)?, "V", points.to_vec())
+        }
+        PlanarConstraint::EllipseAxisAlignment {
+            ellipse, vertical, ..
+        } => {
+            let center = geometry
+                .ellipse(*ellipse)
+                .ok()
+                .and_then(|item| point_at(geometry, item.center()))?;
+            (center, if *vertical { "V" } else { "H" }, vec![*ellipse])
+        }
         PlanarConstraint::Lines {
             lines,
             relation: LineRelation::Parallel,
@@ -129,6 +144,13 @@ fn line_relation_text(relation: LineRelation) -> &'static str {
 }
 fn point_at(geometry: &Sketch2D, point: SketchEntityId) -> Option<[f64; 2]> {
     geometry.point(point).ok().map(|point| point.position)
+}
+fn point_pair_middle(geometry: &Sketch2D, points: [SketchEntityId; 2]) -> Option<[f64; 2]> {
+    let (first, second) = (
+        point_at(geometry, points[0])?,
+        point_at(geometry, points[1])?,
+    );
+    Some([(first[0] + second[0]) * 0.5, (first[1] + second[1]) * 0.5])
 }
 fn line_middle(geometry: &Sketch2D, line: SketchEntityId) -> Option<[f64; 2]> {
     let [start, end] = geometry.line(line).ok()?.endpoints;

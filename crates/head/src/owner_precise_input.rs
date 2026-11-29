@@ -359,7 +359,11 @@ impl<
                 .into_iter()
                 .filter(|candidate| {
                     sketch_id == edit.sketch
-                        && sketch.constraints_shown()
+                        && (sketch.constraints_shown()
+                            || self
+                                .sketch_memory
+                                .recent_constraints
+                                .contains(&(edit.sketch, candidate.constraint)))
                         && !sketch
                             .hidden_constraint_glyphs()
                             .contains(&candidate.constraint)

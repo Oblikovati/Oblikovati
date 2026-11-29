@@ -157,6 +157,15 @@ pub(super) fn project_precise_triad(
 ) {
     commands.work_axes = project_work_axes(window, owner);
     project_work_point_overlays(window, commands);
+    commands.sketch_ellipse_axis_preview =
+        owner
+            .sketch_ellipse_axis_preview()
+            .and_then(|(plane, [first, second])| {
+                Some([
+                    window.sketch_pixel(plane, first).ok()?,
+                    window.sketch_pixel(plane, second).ok()?,
+                ])
+            });
     if let Some(session) = commands.section_view.session.as_mut()
         && let Some((anchor, ring)) = owner.active_section_guide_geometry()
     {

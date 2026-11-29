@@ -98,6 +98,11 @@ pub enum GuiShellAction {
         center: bool,
     },
     DeleteSketchRelation(u64),
+    DismissConstraintDialog,
+    DeleteContextConstraintGlyph {
+        token: u64,
+        glyph: oblikovati_model::sketch::SketchConstraintId,
+    },
     SelectSketchContextCandidate {
         token: u64,
         entity: oblikovati_model::sketch::SketchEntityId,

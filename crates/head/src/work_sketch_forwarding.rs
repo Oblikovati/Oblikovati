@@ -99,6 +99,21 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.hide_context_constraint_glyph(token, glyph)
         }
+        fn delete_context_constraint_glyph(
+            &mut self,
+            token: u64,
+            glyph: oblikovati_model::sketch::SketchConstraintId,
+        ) -> Result<bool, String> {
+            self.$owner.delete_context_constraint_glyph(token, glyph)
+        }
+        fn dismiss_constraint_dialog(&mut self) -> Result<bool, String> {
+            self.$owner.dismiss_constraint_dialog()
+        }
+        fn sketch_ellipse_axis_preview(
+            &self,
+        ) -> Option<(oblikovati_model::sketch::SketchPlane, [[f64; 2]; 2])> {
+            self.$owner.sketch_ellipse_axis_preview()
+        }
         fn set_context_constraint_glyphs(
             &mut self,
             token: u64,

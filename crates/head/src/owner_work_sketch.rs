@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -104,46 +105,24 @@ impl<
         plane: oblikovati_gui::GuiOriginPlaneKind,
     ) -> Result<bool, String> {
         use oblikovati_model::feature::work_plane::WorkPlaneOrigin;
-        let document = self
-            .files
-            .workspace()
-            .active_document()
-            .ok_or_else(|| format!("{}: expected an active part document", plane.label()))?;
         let origin = match plane {
             oblikovati_gui::GuiOriginPlaneKind::Xy => WorkPlaneOrigin::XY,
             oblikovati_gui::GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ,
             oblikovati_gui::GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ,
         };
-        self.create_automatic_sketch_for_edit(
-            document,
-            &oblikovati_model::history::DocumentSketchCreation {
-                name: String::new(),
-                placement: oblikovati_model::document_sketch::SketchPlacement::OriginPlane(origin),
-                orientation: None,
-                project_origin: true,
-            },
-        )?;
-        Ok(true)
+        self.start_automatic_sketch_on(
+            oblikovati_model::document_sketch::SketchPlacement::OriginPlane(origin),
+            plane.label(),
+        )
     }
     fn start_sketch_on_work_plane_from_gui(
         &mut self,
         plane: oblikovati_model::feature::FeatureId,
     ) -> Result<bool, String> {
-        let document = self
-            .files
-            .workspace()
-            .active_document()
-            .ok_or_else(|| format!("work plane {plane:?}: expected an active part document"))?;
-        self.create_automatic_sketch_for_edit(
-            document,
-            &oblikovati_model::history::DocumentSketchCreation {
-                name: String::new(),
-                placement: oblikovati_model::document_sketch::SketchPlacement::WorkPlane(plane),
-                orientation: None,
-                project_origin: true,
-            },
-        )?;
-        Ok(true)
+        self.start_automatic_sketch_on(
+            oblikovati_model::document_sketch::SketchPlacement::WorkPlane(plane),
+            &format!("work plane {plane:?}"),
+        )
     }
     fn start_sketch_on_face_from_gui(
         &mut self,
@@ -186,16 +165,29 @@ impl<
     fn select_context_constraint_glyph(
         &mut self,
         token: u64,
-        glyph: oblikovati_model::sketch::SketchConstraintId,
+        glyph: SketchConstraintId,
     ) -> Result<bool, String> {
         self.select_sketch_context_glyph(token, glyph)
     }
     fn hide_context_constraint_glyph(
         &mut self,
         token: u64,
-        glyph: oblikovati_model::sketch::SketchConstraintId,
+        glyph: SketchConstraintId,
     ) -> Result<bool, String> {
         self.hide_sketch_context_glyph(token, glyph)
+    }
+    fn delete_context_constraint_glyph(
+        &mut self,
+        token: u64,
+        glyph: SketchConstraintId,
+    ) -> Result<bool, String> {
+        self.delete_sketch_context_glyph(token, glyph)
+    }
+    fn dismiss_constraint_dialog(&mut self) -> Result<bool, String> {
+        DesktopOwner::dismiss_constraint_dialog(self)
+    }
+    fn sketch_ellipse_axis_preview(&self) -> Option<(SketchPlane, [[f64; 2]; 2])> {
+        DesktopOwner::sketch_ellipse_axis_preview(self)
     }
     fn set_context_constraint_glyphs(&mut self, token: u64, shown: bool) -> Result<bool, String> {
         self.set_sketch_context_glyphs(token, shown)

@@ -168,7 +168,17 @@ impl<
         } else {
             mode
         };
-        let picked = self.resolve_sketch_target(edit, position, window)?;
+        let picked = if self.block_selection != Some(edit)
+            && let Some((sketch, candidates)) = window.hovered_constraint_glyphs()
+            && sketch == edit.sketch
+            && candidates.len() == 1
+        {
+            Some(SketchPickTarget::GeometricConstraint(
+                candidates[0].constraint,
+            ))
+        } else {
+            self.resolve_sketch_target(edit, position, window)?
+        };
         self.store_sketch_target(edit, picked, mode)?;
         self.publish_selection_count(edit)?;
         Ok(true)

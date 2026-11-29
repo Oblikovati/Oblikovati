@@ -141,7 +141,11 @@ impl Keymap {
                     id: id.into(),
                     name: name.into(),
                     kind: "command".into(),
-                    default: String::new(),
+                    default: if id == "constraint-horizontal" {
+                        "-".into()
+                    } else {
+                        String::new()
+                    },
                     extra: Vec::new(),
                 })
                 .chain(
