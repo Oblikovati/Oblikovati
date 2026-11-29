@@ -144,10 +144,13 @@ fn append_saved_spatial_lines(
                 .is_some_and(|c| c.line == line.id);
             let colinear_first = state.colinear.first_line == Some((sketch.id(), line.id));
             let equal_first = state.equal.is_first_line(sketch.id(), line.id);
+            let parallel_hl =
+                super::parallel::is_line_highlighted_by_parallel(sketch, line.id, state);
             let selected = state.selected_line == Some((sketch.id(), line.id))
                 || axis_selected
                 || colinear_first
-                || equal_first;
+                || equal_first
+                || parallel_hl;
             let color =
                 super::fix::spatial_line_color(sketch, line, state, selected, axis_selected);
             let width = if selected { 2.6 } else { 2.0 };
@@ -216,6 +219,7 @@ fn append_saved_spatial_lines(
         }
         super::spline::append_spatial_splines(axes, sketch, state);
         super::coincident::append_free_points_and_fix_glyphs(axes, sketch, state, active_spatial);
+        super::parallel::append_parallel_glyphs(axes, sketch, state, active_spatial);
         for ann in sketch.radius_annotations() {
             let Some((mid, text_pos)) = super::bend::bend_leader_segment(sketch, ann) else {
                 continue;

@@ -162,8 +162,36 @@ pub(super) fn constrain_controls(
             ui.text("Constrains 3D sketch points, lines, or arcs to a fixed position in space.");
         });
     }
-    let (pos4, _) = icons.appearance.cell(4);
-    let col_x = pos4[0];
+    let (pos4, size4) = icons.appearance.cell(4);
+    icons.cursor(ui, origin, pos4);
+    icons.command_button(
+        ui,
+        "Parallel",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartParallel),
+        state,
+        size4,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Parallel");
+            ui.separator();
+            ui.text("Constrains selected linear geometry to lie parallel.");
+            ui.text("Select sketch geometry, axes, planes, spline handles, or model geometry.");
+        });
+    }
+    let (pos5, size5) = icons.appearance.cell(5);
+    icons.cursor(ui, origin, pos5);
+    icons.command_button(
+        ui,
+        "Show Constraints",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartShowConstraints),
+        state,
+        size5,
+        actions,
+    );
+    let (pos6, _) = icons.appearance.cell(6);
+    let col_x = pos6[0];
     let line = state.spatial_line.as_ref();
     let snap = line.is_none_or(|l| l.snap_object);
     let infer = line.is_none_or(|l| l.infer_constraints);

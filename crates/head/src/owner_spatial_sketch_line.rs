@@ -6,6 +6,7 @@ use super::coincident::SpatialCoincidentToolState;
 use super::colinear::{SpatialColinearToolState, active_spatial_status_prompt};
 use super::equal::SpatialEqualToolState;
 use super::fix::{SpatialFixToolState, fix_gui_fields};
+use super::parallel::{SpatialParallelToolState, reset_constraint_tools, visible_parallel_glyphs};
 use super::pick::resolve_line_pick;
 use super::spline::{SpatialSplineToolState, spline_gui_fields};
 use super::*;
@@ -40,6 +41,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub colinear: SpatialColinearToolState,
     pub equal: SpatialEqualToolState,
     pub fix: SpatialFixToolState,
+    pub parallel: SpatialParallelToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
@@ -75,6 +77,7 @@ impl Default for SpatialLineToolState {
             colinear: SpatialColinearToolState::default(),
             equal: SpatialEqualToolState::default(),
             fix: SpatialFixToolState::default(),
+            parallel: SpatialParallelToolState::default(),
             spline: SpatialSplineToolState::default(),
             first_point: None,
             triad_origin: [0.0, 0.0, 0.0],
@@ -107,9 +110,7 @@ impl SpatialLineToolState {
         self.active = false;
         self.arc.reset_for_sketch();
         self.bend.reset_for_sketch();
-        self.coincident.reset_for_sketch();
-        self.colinear.reset_for_sketch();
-        self.equal.reset_for_sketch();
+        reset_constraint_tools(self);
         self.fix.reset_for_sketch();
         self.spline.reset_for_sketch();
         self.clear_pending_input();
@@ -129,6 +130,7 @@ impl SpatialLineToolState {
             || self.coincident.active
             || self.colinear.active
             || self.equal.active
+            || self.parallel.active
             || self.fix.any_active()
     }
 
@@ -261,9 +263,12 @@ impl<
             equal_active: st.equal.active,
             equal_has_first: st.equal.first_entity.is_some(),
             fix_active: st.fix.active,
+            parallel_active: st.parallel.active,
+            parallel_has_first: st.parallel.first_line.is_some(),
             show_constraints_pick: st.fix.show_constraints_pick,
             selected_entity_fixed,
             visible_fix_glyphs,
+            visible_parallel_glyphs: visible_parallel_glyphs(sketch_id, st, spatial_snap),
             selected_bend_annotation: st.bend.selected_annotation,
             selected_axis_constraint: st.bend.selected_axis_constraint,
             bend_annotations,
@@ -287,10 +292,7 @@ impl<
                 st.arc.clear_selection();
                 st.bend.active = false;
                 st.bend.clear_selection();
-                st.coincident.reset_for_sketch();
-                st.colinear.reset_for_sketch();
-                st.equal.reset_for_sketch();
-                st.fix.reset_tool();
+                reset_constraint_tools(st);
                 st.clear_pending_input();
                 st.selected_line = None;
                 st.reposition_preview = false;
@@ -326,6 +328,7 @@ impl<
             GuiSpatialSketchAction::StartEqual => Ok(self.start_spatial_equal(false)),
             GuiSpatialSketchAction::StartEqualFromSearch => Ok(self.start_spatial_equal(true)),
             GuiSpatialSketchAction::StartFix => Ok(self.start_spatial_fix()),
+            GuiSpatialSketchAction::StartParallel => Ok(self.start_spatial_parallel()),
             GuiSpatialSketchAction::StartShowConstraints => {
                 Ok(self.start_spatial_show_constraints())
             }
@@ -368,10 +371,7 @@ impl<
                 st.arc.mode = None;
                 st.arc.points.clear();
                 st.bend.active = false;
-                st.coincident.reset_for_sketch();
-                st.colinear.reset_for_sketch();
-                st.equal.reset_for_sketch();
-                st.fix.reset_tool();
+                reset_constraint_tools(st);
                 st.clear_pending_input();
                 st.coincident_error = false;
                 st.candidates.clear();

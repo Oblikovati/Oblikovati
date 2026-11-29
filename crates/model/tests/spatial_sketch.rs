@@ -470,3 +470,5 @@ mod colinear_tests;
 mod equal_tests;
 #[path = "spatial_sketch_fix/tests.rs"]
 mod fix_tests;
+#[path = "spatial_sketch_parallel/tests.rs"]
+mod parallel_tests;

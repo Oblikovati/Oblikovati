@@ -100,6 +100,7 @@ pub enum GuiSpatialSketchAction {
     StartEqual,
     StartEqualFromSearch,
     StartFix,
+    StartParallel,
     StartShowConstraints,
     ApplyFixToSelected,
     RemoveFixFromSelected,
@@ -159,6 +160,7 @@ impl GuiSpatialSketchAction {
             | Self::StartEqual
             | Self::StartEqualFromSearch
             | Self::StartFix
+            | Self::StartParallel
             | Self::StartShowConstraints
             | Self::ApplyFixToSelected
             | Self::RemoveFixFromSelected

@@ -351,6 +351,64 @@ impl<
         point_id
     }
 
+    pub(crate) fn add_spatial_line_for_test(
+        &mut self,
+        document: u64,
+        start: [f64; 3],
+        end: [f64; 3],
+    ) -> SketchEntityId {
+        let sketch_id = self
+            .active_spatial_sketch_for(document)
+            .expect("expected active 3D sketch");
+        let line_id = self
+            .files
+            .commands(document)
+            .unwrap()
+            .run("3D Line", |snapshot, ids| {
+                let current = snapshot
+                    .sketches
+                    .spatial(sketch_id)
+                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
+                    .clone();
+                let mut points = current.points().to_vec();
+                let mut lines = current.lines().to_vec();
+                let a = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                let b = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                let lid = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
+                    id: a,
+                    position: start,
+                });
+                points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
+                    id: b,
+                    position: end,
+                });
+                lines.push(oblikovati_model::spatial_sketch::SpatialSketchLine {
+                    id: lid,
+                    endpoints: [a, b],
+                    construction: false,
+                });
+                let constraints = current.constraints().to_vec();
+                let annotations = current.length_annotations().to_vec();
+                let updated =
+                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
+                snapshot
+                    .sketches
+                    .replace_spatial(updated)
+                    .map_err(|cause| cause.to_string())?;
+                Ok::<_, String>(lid)
+            })
+            .unwrap();
+        self.part_scenes.invalidate_presentation();
+        line_id
+    }
+
     pub(crate) fn fix_constraint_glyph_points_for_test(
         &self,
         document: u64,
