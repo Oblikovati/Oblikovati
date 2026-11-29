@@ -12,6 +12,7 @@ pub(super) fn draw(
 ) {
     crate::sketch::move_tool::panel(ui, state, precise, actions, &docks.sketch_move);
     crate::sketch::chamfer::panel(ui, state, parameters, actions, &docks.sketch_chamfer);
+    crate::sketch::auto_dimension::panel(ui, state, actions, &docks.auto_dimension);
     crate::sketch::inspect::measure_panel(ui, state, actions, &docks.measure);
     crate::face_properties::draw(ui, state, actions, &docks.face);
     crate::sketch::region_properties::panel(ui, state, actions, &docks.region);

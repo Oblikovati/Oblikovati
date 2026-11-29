@@ -133,6 +133,9 @@ impl<
             Some(SketchToolState::Dimension(tool)) => {
                 self.process_dimension_event(tool, event, window)
             }
+            Some(SketchToolState::AutoDimension(tool)) => {
+                self.process_auto_dimension_event(tool, event, window)
+            }
             Some(SketchToolState::Measure(tool)) => self.process_measure_event(tool, event, window),
             Some(SketchToolState::Region(tool)) => self.process_region_event(tool, event, window),
             Some(SketchToolState::InsertSplinePoint(tool)) => {

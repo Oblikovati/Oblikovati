@@ -34,6 +34,7 @@ impl<
         }
         match action {
             GuiDimensionAction::Start => self.start_dimension_tool(),
+            GuiDimensionAction::AutoDimension(sub) => self.auto_dimension_command(*sub),
             GuiDimensionAction::SetOrientation(orientation) => {
                 self.set_dimension_orientation(orientation)
             }

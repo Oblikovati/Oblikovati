@@ -34,6 +34,7 @@ pub enum GuiSketchSelectionPriority {
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiDimensionAction {
     Start,
+    AutoDimension(crate::GuiAutoDimensionAction),
     SetOrientation(String),
     SetType(String),
     ToggleSelectedDriven,

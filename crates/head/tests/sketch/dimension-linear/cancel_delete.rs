@@ -470,7 +470,15 @@ fn undo_placement(world: &mut ApplicationWorld) {
 
 #[then("the annotation disappears")]
 fn annotation_disappears(world: &mut ApplicationWorld) {
-    assert_eq!(world.edited_geometry().dimensional_constraints().count(), 2);
+    let expected = if world.state().auto_dimension.is_some() {
+        0
+    } else {
+        2
+    };
+    assert_eq!(
+        world.edited_geometry().dimensional_constraints().count(),
+        expected
+    );
 }
 
 #[when("the user redo the placement")]
