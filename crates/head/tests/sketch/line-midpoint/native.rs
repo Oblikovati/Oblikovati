@@ -138,13 +138,30 @@ fn empty_right_sketch(world: &mut ApplicationWorld) {
 }
 
 #[cucumber::given(
-    "`fixtures/cad/empty-planar-sketch-right.opd` is open with Sketch1 active in Right view and Ready with Snap to Grid disabled"
+    regex = r"^`fixtures/cad/(empty-planar-sketch-right|ellipse/empty-yz|line-midpoint/endpoint-target)\.opd` is open with Sketch1 active in Right view and Ready with Snap to Grid disabled$"
 )]
-fn native_right_fixture(world: &mut ApplicationWorld) {
-    let fixture = super::super::scenario_root().join("fixtures/cad/empty-planar-sketch-right.opd");
+fn native_right_fixture(world: &mut ApplicationWorld, fixture_name: String) {
+    let source = super::super::scenario_root().join(format!("fixtures/cad/{fixture_name}.opd"));
+    let name = source.file_name().expect("fixture file name").to_owned();
+    let fixture = world.scratch_folder().join(name);
+    std::fs::copy(&source, &fixture).expect("copy fixture to scratch");
+    world.open_fixture(&fixture);
+    world.pump(Vec::new());
+    let center = world
+        .frame
+        .runs
+        .iter()
+        .find(|run| run.text.starts_with("[DOF") || run.text == "Sketch1")
+        .expect("expected a saved sketch row")
+        .center();
+    world.double_click(super::super::diagnostics::pointer_pixels(center));
+    world.pump(Vec::new());
+    world.pump(Vec::new());
     disable_grid_snapping(world);
-    open_saved_right_sketch(world, &fixture);
-    assert_empty_projected_origin(world);
+    world.pump(Vec::new());
+    if fixture_name != "line-midpoint/endpoint-target" {
+        assert_empty_projected_origin(world);
+    }
     super::super::viewport_orientation::expect_control_shows(world, "Right");
     assert!(world.state().sketch_at_ready);
     assert!(!world.state().sketch_options.unwrap().snap_to_grid);
@@ -247,6 +264,9 @@ fn origin_line_with_dimensions(world: &mut ApplicationWorld) {
 
 #[cucumber::given(
     "an origin-centered midpoint line with a 10 mm driving length and 30-degree driving angle has been created"
+)]
+#[cucumber::given(
+    "the user creates a midpoint line at the origin using a 10 mm driving length and 30-degree driving angle"
 )]
 fn create_origin_midpoint_line(world: &mut ApplicationWorld) {
     midpoint_at_origin(world);

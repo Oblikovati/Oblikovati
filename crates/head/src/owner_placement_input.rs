@@ -336,11 +336,16 @@ impl<
             return false;
         }
         tool.cursor_pixel = Some(pixel);
-        let snap_circle =
-            tool.tool == crate::SketchPlacementTool::Circle && self.sketch_options.snap_to_points;
+        let snap_vertex = tool.midpoint_awaits_center()
+            || (matches!(
+                tool.tool,
+                crate::SketchPlacementTool::Circle
+                    | crate::SketchPlacementTool::MidpointLine
+                    | crate::SketchPlacementTool::Ellipse
+            ) && self.sketch_options.snap_to_points);
         let acquired = if tool.tool == crate::SketchPlacementTool::Point {
             self.point_vertex_under_pointer(tool, window, pixel)
-        } else if place && (tool.midpoint_awaits_center() || snap_circle) {
+        } else if place && snap_vertex {
             self.vertex_under_pointer(tool, window, pixel)
         } else {
             Ok(None)
@@ -348,7 +353,7 @@ impl<
         let outcome = acquired
             .and_then(|vertex| {
                 tool.cursor_vertex = vertex;
-                if (tool.midpoint_awaits_center() || snap_circle) && vertex.is_some() {
+                if snap_vertex && vertex.is_some() {
                     Ok(vertex.map(|(position, _)| position))
                 } else {
                     self.placement_cursor_point(tool, window, pixel)
