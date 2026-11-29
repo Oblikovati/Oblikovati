@@ -20,6 +20,11 @@ pub use crate::freeform_cylinder_dialog::{
     GuiFreeformCylinderAction, GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget,
     GuiFreeformCylinderPreview, GuiFreeformCylinderPreviewState, GuiFreeformCylinderRequest,
 };
+pub use crate::freeform_edit_form_dialog::{
+    GuiFreeformEditFormAction, GuiFreeformEditFormFilter, GuiFreeformEditFormSoftFalloff,
+    GuiFreeformEditFormSoftType, GuiFreeformEditFormSpace, GuiFreeformEditFormState,
+    GuiFreeformEditFormTransformMode,
+};
 pub use crate::freeform_face_dialog::{
     GuiFreeformFaceAction, GuiFreeformFaceMode, GuiFreeformFaceSides,
 };

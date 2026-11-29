@@ -158,6 +158,7 @@ impl CreateFeatureDialogs {
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.grounded_point.synchronize(state);
+        self.freeform_edit_form.synchronize(state);
     }
 
     pub(super) fn status_prompt<'a>(&self, state: &'a GuiCommandState) -> Option<&'a str> {
@@ -165,6 +166,7 @@ impl CreateFeatureDialogs {
             .status_prompt()
             .or_else(|| self.unwrap.status_prompt())
             .or_else(|| self.freeform_face.status_prompt())
+            .or_else(|| self.freeform_edit_form.status_prompt())
             .or_else(|| self.freeform_crease.status_prompt())
             .or_else(|| self.freeform_bridge.status_prompt())
             .or_else(|| state.ucs.status_prompt())

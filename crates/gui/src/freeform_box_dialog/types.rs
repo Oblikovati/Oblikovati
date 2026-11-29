@@ -78,6 +78,7 @@ pub enum GuiFreeformAction {
     ToggleSelectThrough,
     OpenEditForm,
     CloseEditForm,
+    EditForm(crate::GuiFreeformEditFormAction),
     OpenCrease,
     OpenUncrease,
     BeginCrease(crate::GuiFreeformCreaseMode),
@@ -155,6 +156,7 @@ impl GuiFreeformAction {
             | Self::OpenBridge
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
             Self::Bridge(action) => action.enabled(state),
+            Self::EditForm(action) => action.enabled(state),
             Self::CloseEditForm | Self::CancelCrease => true,
             Self::CommitCrease => {
                 doc_ready

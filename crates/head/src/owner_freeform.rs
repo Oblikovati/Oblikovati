@@ -17,6 +17,10 @@ pub(super) mod crease_mesh;
 pub(super) mod cylinder;
 #[path = "owner_freeform_cylinder_mesh.rs"]
 pub(super) mod cylinder_mesh;
+#[path = "owner_freeform_edit_form.rs"]
+pub(super) mod edit_form;
+#[path = "owner_freeform_edit_form_mesh.rs"]
+pub(super) mod edit_form_mesh;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
 #[path = "owner_freeform_overlay.rs"]
@@ -107,6 +111,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) crease: crease::FreeformCreaseOwnerState,
     pub(in crate::owner) thicken: thicken::FreeformThickenOwnerState,
     pub(in crate::owner) bridge: bridge::FreeformBridgeOwnerState,
+    pub(in crate::owner) edit_form: edit_form::FreeformEditFormOwnerState,
     pub(in crate::owner) convert: convert::FreeformConvertOwnerState,
 }
 
@@ -130,6 +135,7 @@ impl FreeformOwnerState {
         self.crease.clear_draft();
         self.thicken.clear();
         self.bridge.clear_draft();
+        self.edit_form.clear_draft();
         self.convert.clear_draft();
     }
 }
@@ -270,9 +276,10 @@ impl<
                 }
                 Ok(false)
             }
-            GuiFreeformAction::OpenEditForm
-            | GuiFreeformAction::CloseEditForm
-            | GuiFreeformAction::OpenCrease
+            GuiFreeformAction::OpenEditForm => self.open_freeform_edit_form(),
+            GuiFreeformAction::CloseEditForm => self.close_freeform_edit_form(),
+            GuiFreeformAction::EditForm(action) => self.freeform_edit_form_command(action),
+            GuiFreeformAction::OpenCrease
             | GuiFreeformAction::OpenUncrease
             | GuiFreeformAction::OpenBridge => Ok(false),
             GuiFreeformAction::BeginCrease(mode) => self.begin_freeform_crease(mode),
