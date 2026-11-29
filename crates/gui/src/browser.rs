@@ -165,9 +165,16 @@ impl BrowserTree<'_> {
         }
     }
     fn assembly(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
-        if let Some(_reps) = self.branch("Representations", false) {
-            self.ui.text_disabled("View: Primary");
-            self.ui.text_disabled("Position: Primary");
+        let reps_node = self.ui.tree_node_config("Representations");
+        let reps_node = if let Some(open) = self.expansion {
+            reps_node.opened(open, imgui::Condition::Always)
+        } else {
+            reps_node.opened(view.auto_expand_representations(), imgui::Condition::Once)
+        };
+        if let Some(_reps) = reps_node.push() {
+            self.ui.text_disabled("Model State: Primary");
+            self.ui.text_disabled("View: Default");
+            self.ui.text_disabled("Position");
         }
         if let Some(_rels) = self.branch(
             "Relationships",

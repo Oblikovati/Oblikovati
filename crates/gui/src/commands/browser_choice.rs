@@ -79,6 +79,11 @@ pub enum GuiBrowserChoice {
         path: crate::GuiOccurrencePath,
         grounded: bool,
     },
+    /// Create a Rigid relationship between two top-level assembly occurrences.
+    AddRigidRelationship {
+        first: crate::GuiOccurrencePath,
+        second: crate::GuiOccurrencePath,
+    },
     Body {
         key: String,
         feature: oblikovati_model::feature::FeatureId,

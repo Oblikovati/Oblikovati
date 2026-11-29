@@ -192,7 +192,7 @@ impl ApplicationWorld {
     /// Replace an input field's text through the keyboard, then press Enter.
     pub fn enter_in_field(&mut self, label: &str, text: &str) {
         let run = self.run(label).clone();
-        let field = [run.maximum[0] as i32 + 60, run.center()[1] as i32];
+        let field = diagnostics::pointer_pixels([run.maximum[0] + 60., run.center()[1]]);
         self.click(field);
         self.type_text(text);
         self.key(ViewportPhysicalKey::Enter, false);
@@ -225,7 +225,7 @@ impl ApplicationWorld {
     pub fn click_tab(&mut self, id: u64) {
         let name = self.document_name(id);
         let center = self.expect_tab(&name).center();
-        self.click(center.map(|value| value as i32));
+        self.click(diagnostics::pointer_pixels(center));
     }
     pub fn open_tab_menu(&mut self, id: u64) {
         let name = self.document_name(id);

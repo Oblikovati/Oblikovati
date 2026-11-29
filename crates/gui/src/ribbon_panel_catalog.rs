@@ -40,8 +40,12 @@ pub(crate) enum RibbonPanel {
     InspectAnalysis,
     Windows,
     Component,
+    AssemblePosition,
+    AssembleRelationships,
     AssembleManage,
     AssemblyPattern,
+    AssembleWorkFeatures,
+    AssembleSimplification,
     SheetMetalTools,
     DrawingViews,
     DrawingModify,
@@ -128,8 +132,12 @@ impl RibbonPanel {
             Self::InspectAnalysis => "Analysis",
             Self::Windows => "Windows",
             Self::Component => "Component",
+            Self::AssemblePosition => "Position",
+            Self::AssembleRelationships => "Relationships",
             Self::AssembleManage => "Manage",
             Self::AssemblyPattern => "Pattern",
+            Self::AssembleWorkFeatures => "Work Features",
+            Self::AssembleSimplification => "Simplification",
             Self::SheetMetalTools => "Sheet Metal",
             Self::PartPrimitives => "Primitives",
             Self::DrawingViews | Self::PartCreate => "Create",
@@ -234,8 +242,12 @@ impl RibbonPanel {
             | Self::InspectAnalysis
             | Self::Windows
             | Self::Component
+            | Self::AssemblePosition
+            | Self::AssembleRelationships
             | Self::AssembleManage
             | Self::AssemblyPattern
+            | Self::AssembleWorkFeatures
+            | Self::AssembleSimplification
             | Self::SheetMetalTools
             | Self::DrawingViews
             | Self::DrawingModify
@@ -378,7 +390,15 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             PartPrint,
         ],
         RibbonTab::SheetMetal => vec![SheetMetalTools, Sketch],
-        RibbonTab::Assemble => vec![Component, AssemblyPattern, AssembleManage],
+        RibbonTab::Assemble => vec![
+            Component,
+            AssemblePosition,
+            AssembleRelationships,
+            AssemblyPattern,
+            AssembleManage,
+            AssembleWorkFeatures,
+            AssembleSimplification,
+        ],
         RibbonTab::PlaceViews => vec![DrawingViews, DrawingModify, DrawingSketch, DrawingSheets],
         RibbonTab::Annotate
             if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) =>
@@ -451,4 +471,29 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
         panels.push(Exit);
     }
     panels
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn assemble_tab_exposes_all_expected_command_groups() {
+        let labels: Vec<&str> = panels_for(RibbonTab::Assemble, &GuiCommandState::default())
+            .into_iter()
+            .map(RibbonPanel::label)
+            .collect();
+        assert_eq!(
+            labels,
+            vec![
+                "Component",
+                "Position",
+                "Relationships",
+                "Pattern",
+                "Manage",
+                "Work Features",
+                "Simplification",
+            ]
+        );
+    }
 }

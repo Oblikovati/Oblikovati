@@ -13,8 +13,14 @@ pub(super) fn draw(
 ) -> bool {
     match panel {
         RibbonPanel::Component => component(ui, origin, state, owners, actions),
+        RibbonPanel::AssemblePosition => assemble_position(ui, origin, owners),
+        RibbonPanel::AssembleRelationships => {
+            assemble_relationships(ui, origin, state, owners, actions)
+        }
         RibbonPanel::AssembleManage => assemble_manage(ui, origin, state, owners, actions),
         RibbonPanel::AssemblyPattern => assembly_pattern(ui, origin, state, owners, actions),
+        RibbonPanel::AssembleWorkFeatures => assemble_work_features(ui, origin, owners),
+        RibbonPanel::AssembleSimplification => assemble_simplification(ui, origin, owners),
         RibbonPanel::DrawingViews => drawing_views(ui, origin, state, owners),
         RibbonPanel::DrawingModify => drawing_modify(ui, origin, state, owners, actions),
         RibbonPanel::PresentationModel => {
@@ -70,6 +76,99 @@ fn component(
     icons.cursor(ui, origin, position);
     let disabled = ui.begin_disabled(true);
     icons.button(ui, "Create", Glyph::NewAssembly, size);
+    unavailable_tooltip(ui);
+    drop(disabled);
+}
+fn assemble_position(
+    ui: &Ui,
+    origin: [f32; 2],
+    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
+) {
+    let icons = owners.icons;
+    for (index, (label, glyph)) in [
+        ("Free Move", Glyph::Move),
+        ("Free Rotate", Glyph::MoveBodies),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (position, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, position);
+        let disabled = ui.begin_disabled(true);
+        icons.button(ui, label, glyph, size);
+        unavailable_tooltip(ui);
+        drop(disabled);
+    }
+}
+fn assemble_relationships(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let icons = owners.icons;
+    let pair = state
+        .document
+        .zip(state.browser.as_ref())
+        .and_then(|(doc, browser)| {
+            let [first, second, ..] = browser.occurrences.as_slice() else {
+                return None;
+            };
+            Some((doc, first.path.clone(), second.path.clone()))
+        });
+    let (position, size) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, position);
+    let enabled = !owners.home_active && !state.transaction_open && pair.is_some();
+    let disabled = ui.begin_disabled(!enabled);
+    if icons.button(ui, "Rigid", Glyph::ConstraintScope, size)
+        && let Some((document, first, second)) = pair
+    {
+        actions.push(GuiShellAction::BrowserChoice {
+            document,
+            choice: crate::GuiBrowserChoice::AddRigidRelationship { first, second },
+        });
+    }
+    drop(disabled);
+    let (position, size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, position);
+    let disabled = ui.begin_disabled(true);
+    icons.button(ui, "Constrain", Glyph::Coincident, size);
+    unavailable_tooltip(ui);
+    drop(disabled);
+}
+fn assemble_work_features(
+    ui: &Ui,
+    origin: [f32; 2],
+    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
+) {
+    let icons = owners.icons;
+    for (index, (label, glyph)) in [
+        ("Plane", Glyph::WorkPlane),
+        ("Axis", Glyph::WorkAxis),
+        ("Point", Glyph::WorkPoint),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (position, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, position);
+        let disabled = ui.begin_disabled(true);
+        icons.button(ui, label, glyph, size);
+        unavailable_tooltip(ui);
+        drop(disabled);
+    }
+}
+fn assemble_simplification(
+    ui: &Ui,
+    origin: [f32; 2],
+    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
+) {
+    let icons = owners.icons;
+    let size = icons.appearance.single_cell();
+    icons.cursor(ui, origin, [0., 0.]);
+    let disabled = ui.begin_disabled(true);
+    icons.button(ui, "Simplify", Glyph::Simplify, size);
     unavailable_tooltip(ui);
     drop(disabled);
 }

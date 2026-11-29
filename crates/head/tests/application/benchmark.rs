@@ -196,6 +196,8 @@ mod assembly_component_copy;
 mod assembly_component_mirror;
 #[path = "../assembly/assembly-component-pattern/steps.rs"]
 mod assembly_component_pattern;
+#[path = "../assembly/assembly-document-basics/steps.rs"]
+mod assembly_document_basics;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;

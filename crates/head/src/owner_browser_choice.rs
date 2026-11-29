@@ -17,12 +17,13 @@ impl<
         choice: &oblikovati_gui::GuiBrowserChoice,
     ) -> Result<bool, String> {
         use oblikovati_gui::GuiBrowserChoice::{
-            ActivateIpartMember, ActivateModelState, ActivatePartView, Body, BodyVisible,
-            CopyModelState, CopyPartView, CreateModelState, DatumVisible, LockPartView, Nothing,
-            Occurrence, PartViewAnnotationScale, PartViewAutosave, PartViewBodyVisibility,
-            PublishPartView, RenameModelState, RenamePartView, RestorePartViewCamera, Root,
-            SavePartViewCamera, SetOccurrenceGrounded, SetOccurrenceSuppressed,
-            ShowFeatureDimensions, SketchDimensionsShown, ToggleModelStateEditScope,
+            ActivateIpartMember, ActivateModelState, ActivatePartView, AddRigidRelationship, Body,
+            BodyVisible, CopyModelState, CopyPartView, CreateModelState, DatumVisible,
+            LockPartView, Nothing, Occurrence, PartViewAnnotationScale, PartViewAutosave,
+            PartViewBodyVisibility, PublishPartView, RenameModelState, RenamePartView,
+            RestorePartViewCamera, Root, SavePartViewCamera, SetOccurrenceGrounded,
+            SetOccurrenceSuppressed, ShowFeatureDimensions, SketchDimensionsShown,
+            ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
         if let Body { key, feature, .. } = choice
@@ -54,6 +55,12 @@ impl<
         if let SetOccurrenceGrounded { path, grounded } = choice {
             self.document_host()
                 .set_occurrence_grounded(document, path, *grounded)
+                .map_err(|cause| cause.to_string())?;
+            return Ok(true);
+        }
+        if let AddRigidRelationship { first, second } = choice {
+            self.document_host()
+                .add_occurrence_rigid_relationship(document, first, second)
                 .map_err(|cause| cause.to_string())?;
             return Ok(true);
         }
@@ -257,6 +264,7 @@ impl<
             | SketchDimensionsShown { .. }
             | DatumVisible { .. }
             | SetOccurrenceGrounded { .. }
+            | AddRigidRelationship { .. }
             | SetOccurrenceSuppressed { .. }
             | Occurrence(_) => {}
             Nothing => {
