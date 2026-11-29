@@ -14,8 +14,10 @@ impl Sketch2D {
             PlanarConstraint::Radius { curve, .. }
             | PlanarConstraint::Diameter { curve, .. }
             | PlanarConstraint::PointOnCircularCurve { curve, .. }
-            | PlanarConstraint::LineTangent { curve, .. }
             | PlanarConstraint::TangentDistance { curve, .. } => vec![*curve],
+            PlanarConstraint::LineTangent { curve, .. } if self.ellipse(*curve).is_err() => {
+                vec![*curve]
+            }
             PlanarConstraint::Concentric { curves }
             | PlanarConstraint::EqualRadius { curves }
             | PlanarConstraint::CircularTangent { curves, .. } => curves.to_vec(),
@@ -52,6 +54,18 @@ pub(super) fn relation_projection(
         let shape = sketch.circle(*circle)?;
         let mut variables = sketch.point_variables(&[shape.center]);
         variables.push(super::variables::SketchVariable::Radius(shape.id));
+        let columns = variables
+            .into_iter()
+            .map(|variable| sketch.variable_column(variable))
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok((None, columns));
+    }
+    if let PlanarConstraint::LineTangent { line, curve, .. } = relation
+        && let Ok(ellipse) = sketch.ellipse(*curve)
+    {
+        let endpoints = sketch.line(*line)?.endpoints;
+        let mut variables = sketch.point_variables(&[endpoints[0], endpoints[1], ellipse.center()]);
+        variables.extend(super::ellipse::variables::ellipse_variables(*curve));
         let columns = variables
             .into_iter()
             .map(|variable| sketch.variable_column(variable))

@@ -12,6 +12,34 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if world.state().constraint_dialog.is_some() {
+        use oblikovati_viewport::{
+            ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers,
+        };
+        let at = diagnostics::pointer_pixels(
+            world.run_in_window("Create Constraint", "Cancel").center(),
+        );
+        let motion = ViewportEvent::Input(ViewportInput::Motion {
+            position: at,
+            modifiers: ViewportModifiers::default(),
+        });
+        let press = ViewportEvent::Input(ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: true,
+            position: at,
+            modifiers: ViewportModifiers::default(),
+        });
+        let release = ViewportEvent::Input(ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: false,
+            position: at,
+            modifiers: ViewportModifiers::default(),
+        });
+        world.pump(vec![motion, press]);
+        world.pump(vec![motion, release]);
+        world.pump(Vec::new());
+        return;
+    }
     for title in [
         "Import Customization Settings",
         "Export Customization Settings",

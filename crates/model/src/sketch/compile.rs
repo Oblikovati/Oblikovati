@@ -172,6 +172,9 @@ fn equation(
             PlanarEquation::Coincident
         }
         PlanarConstraint::PointOnCircularCurve { .. } => PlanarEquation::PointOnCircle,
+        PlanarConstraint::LineTangent { curve, side, .. } if sketch.ellipse(curve).is_ok() => {
+            PlanarEquation::LineEllipseTangent(side)
+        }
         PlanarConstraint::LineTangent { side, .. } => PlanarEquation::LineTangent(side),
         PlanarConstraint::CircularTangent { contact, .. } => PlanarEquation::CircleTangent(contact),
         PlanarConstraint::TangentDistance { .. } => {

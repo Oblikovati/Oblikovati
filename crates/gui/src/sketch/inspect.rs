@@ -28,7 +28,7 @@ pub enum GuiInspectAction {
     FinishRegionProperties,
 }
 const CANVAS_MENU: &str = "##sketch-canvas-menu";
-const MEASURE_SIZE: [f32; 2] = [300., 300.];
+const MEASURE_SIZE: [f32; 2] = [300., 380.];
 
 /// Draw the open measurement; example: rows of a selected curve, with Done below them.
 pub(crate) fn measure_panel(

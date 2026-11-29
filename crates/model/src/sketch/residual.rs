@@ -89,6 +89,7 @@ pub(super) enum PlanarEquation {
         domain: super::scalar_length::LengthVariableDomain,
     },
     LineTangent(LineContactSide),
+    LineEllipseTangent(LineContactSide),
     CircleTangent(CircleContact),
     Distance {
         measure: DistanceMeasure,
@@ -140,6 +141,7 @@ impl PreparedConstraint {
             | PlanarEquation::PinnedLineTangent { .. }
             | PlanarEquation::TangentDistance { .. }
             | PlanarEquation::PinnedTangentDistance { .. } => 7,
+            PlanarEquation::LineEllipseTangent(_) => 9,
             PlanarEquation::PinnedCircularTangent(_)
             | PlanarEquation::ArcMidpoint(_)
             | PlanarEquation::CornerTangent { .. } => 8,
@@ -228,6 +230,7 @@ impl ResidualSource for PreparedConstraint {
             | PlanarEquation::ArcMidpoint(_)
             | PlanarEquation::Offset { .. }
             | PlanarEquation::LineTangent(_)
+            | PlanarEquation::LineEllipseTangent(_)
             | PlanarEquation::CircleTangent(_)
             | PlanarEquation::PinnedLineTangent { .. }
             | PlanarEquation::PinnedCircularTangent(_)
@@ -336,6 +339,9 @@ impl ResidualSource for PreparedConstraint {
             }
             PlanarEquation::PointOnCircle => circle_residual::point_on_circle(variables),
             PlanarEquation::LineTangent(side) => tangent_residual::line_tangent(variables, side),
+            PlanarEquation::LineEllipseTangent(side) => {
+                tangent_residual::line_ellipse_tangent(variables, side)
+            }
             PlanarEquation::CircleTangent(contact) => {
                 tangent_residual::circle_tangent(variables, contact)
             }

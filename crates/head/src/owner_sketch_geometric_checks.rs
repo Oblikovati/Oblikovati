@@ -189,10 +189,11 @@ impl<
         let had = self.sketch_memory.constraint_dialog.take().is_some();
         if had
             && let Some(crate::sketch_tool::SketchToolState::Geometric(tool)) =
-                self.sketch_tool.as_ref()
+                self.sketch_tool.as_mut()
         {
             let edit = tool.edit;
             let choice = tool.choice;
+            tool.midpoint_lines.clear();
             self.clear_geometric_picks(edit)?;
             self.command_notice = Some(DesktopCommandNotice::PlacementPrompt {
                 message: format!(
@@ -370,7 +371,64 @@ fn detect_geometric_conflict(
             }
         }
     }
+    if kind == GEO_CONSTRAINT_TANGENT
+        && let [a, b] = *refs
+    {
+        let pair = [SketchEntityId(a), SketchEntityId(b)];
+        if has_tangent_relation(geometry, pair) {
+            return Some(GeometricConflict::AlreadyExists);
+        }
+        if curve_is_fixed(geometry, pair[0]) && curve_is_fixed(geometry, pair[1]) {
+            return Some(GeometricConflict::FixedOrReference);
+        }
+    }
     None
+}
+
+fn has_tangent_relation(geometry: &Sketch2D, pair: [SketchEntityId; 2]) -> bool {
+    geometry.constraints().iter().any(|c| match c.relation {
+        PlanarConstraint::LineTangent { line, curve, .. } => {
+            [line, curve] == pair || [curve, line] == pair
+        }
+        PlanarConstraint::CircularTangent { curves, .. } => {
+            curves == pair || curves == [pair[1], pair[0]]
+        }
+        _ => false,
+    })
+}
+
+fn curve_is_fixed(geometry: &Sketch2D, id: SketchEntityId) -> bool {
+    if let Ok(line) = geometry.line(id) {
+        return line
+            .endpoints
+            .iter()
+            .all(|pt| point_is_fixed(geometry, *pt));
+    }
+    if let Ok(circle) = geometry.circle(id) {
+        let fixed_circle = geometry
+            .constraints()
+            .iter()
+            .any(|c| matches!(c.relation, PlanarConstraint::FixCircle { circle: c_id, .. } if c_id == id));
+        if fixed_circle {
+            return true;
+        }
+        let driving_size = geometry.constraints().iter().any(|c| {
+            !geometry.dimension_is_reference(c.id).unwrap_or(false)
+                && matches!(
+                    c.relation,
+                    PlanarConstraint::Radius { curve, .. }
+                        | PlanarConstraint::Diameter { curve, .. }
+                    if curve == id
+                )
+        });
+        return point_is_fixed(geometry, circle.center) && driving_size;
+    }
+    if let Ok(arc) = geometry.arc(id) {
+        return point_is_fixed(geometry, arc.center)
+            && point_is_fixed(geometry, arc.start)
+            && point_is_fixed(geometry, arc.end);
+    }
+    false
 }
 
 fn point_is_fixed(geometry: &Sketch2D, point: SketchEntityId) -> bool {

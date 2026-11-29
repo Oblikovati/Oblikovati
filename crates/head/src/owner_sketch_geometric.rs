@@ -162,9 +162,11 @@ impl<
         if applied {
             tool.generation = self.capture_sketch_tool_context()?.1;
         }
-        self.clear_geometric_picks(tool.edit)?;
-        tool.midpoint_lines.clear();
-        self.geometric_prompt(tool)?;
+        if self.sketch_memory.constraint_dialog.is_none() {
+            self.clear_geometric_picks(tool.edit)?;
+            tool.midpoint_lines.clear();
+            self.geometric_prompt(tool)?;
+        }
         Ok(false)
     }
     fn geometric_midpoint_hit(

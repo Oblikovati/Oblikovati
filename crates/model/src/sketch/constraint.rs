@@ -272,8 +272,16 @@ impl Sketch2D {
                 }
                 Vec::new()
             }
-            PlanarConstraint::LineTangent { line, curve, .. }
-            | PlanarConstraint::TangentDistance { line, curve, .. } => {
+            PlanarConstraint::LineTangent { line, curve, .. } => {
+                if let Ok(ellipse) = self.ellipse(*curve) {
+                    let endpoints = self.line(*line)?.endpoints;
+                    vec![endpoints[0], endpoints[1], ellipse.center()]
+                } else {
+                    self.circular_frame(*curve)?;
+                    self.line(*line)?.endpoints.to_vec()
+                }
+            }
+            PlanarConstraint::TangentDistance { line, curve, .. } => {
                 self.circular_frame(*curve)?;
                 self.line(*line)?.endpoints.to_vec()
             }

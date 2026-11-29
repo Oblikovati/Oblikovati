@@ -8,6 +8,9 @@ impl Sketch2D {
         curve: SketchEntityId,
     ) -> Result<Option<bool>, SketchError> {
         let line_points = self.line(line)?.endpoints;
+        if self.ellipse(curve).is_ok() {
+            return Ok(None);
+        }
         let frame = self.circular_frame(curve)?;
         let Some(endpoints) = frame.endpoints else {
             return Ok(None);

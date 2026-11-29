@@ -75,6 +75,19 @@ impl DocumentSnapshot {
         input
             .append(&mut geometry, id)
             .map_err(SketchGeometricCreationError::Sketch)?;
+        if target.is_none()
+            && let SketchGeometricConstraintCreation::CircularTangent { curves } = input
+        {
+            let anchors = self
+                .resolve_sketch_projected_points(sketch)
+                .map_err(SketchGeometricCreationError::Sketch)?;
+            if let Some(preserved) = geometry
+                .solve_preserving_circle_radii(&self.parameters, &anchors, *curves, options)
+                .map_err(SketchGeometricCreationError::Sketch)?
+            {
+                geometry = preserved;
+            }
+        }
         let preference = self
             .apply_geometric_preference(sketch, &mut geometry, target, options)
             .map_err(SketchGeometricCreationError::Sketch)?;

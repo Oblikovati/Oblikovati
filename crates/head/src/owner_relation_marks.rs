@@ -64,6 +64,7 @@ fn relation_mark(
                 vec![*circle],
             )
         }
+        PlanarConstraint::Ground { points } => ground_mark(geometry, points)?,
         PlanarConstraint::EllipseAxisAlignment {
             ellipse,
             major_axis,
@@ -111,14 +112,35 @@ fn relation_mark(
             "T",
             vec![*line, *curve],
         ),
-        PlanarConstraint::CircularTangent { curves, .. } => (
-            circular_tangent_point(geometry, *curves)?,
+        PlanarConstraint::CircularTangent { curves, contact } => (
+            circular_tangent_point(geometry, *curves, *contact)?,
             "T",
             curves.to_vec(),
         ),
         _ => return None,
     };
     Some((at, text, related))
+}
+fn ground_mark(
+    geometry: &Sketch2D,
+    points: &[oblikovati_model::sketch::SketchPoint2D],
+) -> Option<([f64; 2], &'static str, Vec<SketchEntityId>)> {
+    let first = points.first()?;
+    if let Some(circle) = geometry
+        .circles()
+        .iter()
+        .find(|circle| points.iter().any(|p| p.id == circle.center))
+    {
+        let center = point_at(geometry, circle.center)?;
+        let offset = circle.radius * std::f64::consts::FRAC_1_SQRT_2;
+        return Some((
+            [center[0] + offset, center[1] + offset],
+            "Fix",
+            vec![circle.id],
+        ));
+    }
+    let at = point_at(geometry, first.id)?;
+    Some((at, "Fix", points.iter().map(|p| p.id).collect()))
 }
 fn line_tangent_point(
     geometry: &Sketch2D,
@@ -132,9 +154,47 @@ fn line_tangent_point(
             return point_at(geometry, point);
         }
     }
+    if let Ok(ellipse) = geometry.ellipse(curve) {
+        let a = point_at(geometry, line_ends[0])?;
+        let b = point_at(geometry, line_ends[1])?;
+        let c = point_at(geometry, ellipse.center())?;
+        let dx = b[0] - a[0];
+        let dy = b[1] - a[1];
+        let len = dx.hypot(dy);
+        if len > f64::EPSILON {
+            let n = [-dy / len, dx / len];
+            let s = n[0] * (c[0] - a[0]) + n[1] * (c[1] - a[1]);
+            let m = if s >= 0.0 { [-n[0], -n[1]] } else { n };
+            let u = ellipse.major_axis();
+            let v = [-u[1], u[0]];
+            let [ra, rb] = ellipse.radii();
+            let mu = m[0] * u[0] + m[1] * u[1];
+            let mv = m[0] * v[0] + m[1] * v[1];
+            let h = (ra * ra * mu * mu + rb * rb * mv * mv).sqrt();
+            if h > f64::EPSILON {
+                return Some([
+                    c[0] + (ra * ra * mu * u[0] + rb * rb * mv * v[0]) / h,
+                    c[1] + (ra * ra * mu * u[1] + rb * rb * mv * v[1]) / h,
+                ]);
+            }
+        }
+    }
     line_middle(geometry, line)
 }
-fn circular_tangent_point(geometry: &Sketch2D, curves: [SketchEntityId; 2]) -> Option<[f64; 2]> {
+fn circular_center_radius(geometry: &Sketch2D, curve: SketchEntityId) -> Option<([f64; 2], f64)> {
+    if let Ok(circle) = geometry.circle(curve) {
+        return Some((point_at(geometry, circle.center)?, circle.radius));
+    }
+    let arc = geometry.arc(curve).ok()?;
+    let center = point_at(geometry, arc.center)?;
+    let start = point_at(geometry, arc.start)?;
+    Some((center, (start[0] - center[0]).hypot(start[1] - center[1])))
+}
+fn circular_tangent_point(
+    geometry: &Sketch2D,
+    curves: [SketchEntityId; 2],
+    contact: oblikovati_model::sketch::CircleContact,
+) -> Option<[f64; 2]> {
     if let (Ok(first), Ok(second)) = (geometry.arc(curves[0]), geometry.arc(curves[1]))
         && let Some(point) = shared_or_coincident_point(
             geometry,
@@ -144,15 +204,19 @@ fn circular_tangent_point(geometry: &Sketch2D, curves: [SketchEntityId; 2]) -> O
     {
         return point_at(geometry, point);
     }
-    let first = geometry
-        .arc(curves[0])
-        .ok()
-        .and_then(|arc| point_at(geometry, arc.center))?;
-    let second = geometry
-        .arc(curves[1])
-        .ok()
-        .and_then(|arc| point_at(geometry, arc.center))?;
-    Some([(first[0] + second[0]) * 0.5, (first[1] + second[1]) * 0.5])
+    let (c1, r1) = circular_center_radius(geometry, curves[0])?;
+    let (c2, _r2) = circular_center_radius(geometry, curves[1])?;
+    let dx = c2[0] - c1[0];
+    let dy = c2[1] - c1[1];
+    let dist = dx.hypot(dy);
+    if dist > f64::EPSILON {
+        let sign = match contact {
+            oblikovati_model::sketch::CircleContact::SecondContainsFirst => -1.0,
+            _ => 1.0,
+        };
+        return Some([c1[0] + sign * dx / dist * r1, c1[1] + sign * dy / dist * r1]);
+    }
+    Some([(c1[0] + c2[0]) * 0.5, (c1[1] + c2[1]) * 0.5])
 }
 fn shared_or_coincident_point(
     geometry: &Sketch2D,

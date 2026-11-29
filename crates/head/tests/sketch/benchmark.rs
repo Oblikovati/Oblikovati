@@ -120,6 +120,15 @@ mod sketch_preferences_hud;
 mod sketch_visibility;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
+#[cfg(target_os = "linux")]
+#[path = "tangent/circles.rs"]
+mod tangent_circles;
+#[cfg(target_os = "linux")]
+#[path = "tangent/ellipse.rs"]
+mod tangent_ellipse;
+#[cfg(target_os = "linux")]
+#[path = "tangent/fixtures.rs"]
+mod tangent_fixtures;
 #[path = "trim/steps.rs"]
 mod trim;
 #[cfg(target_os = "linux")]
@@ -157,6 +166,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-three-point-center",
     "rectangle-two-point",
     "spline-interpolation",
+    "tangent",
     "trim",
     "vertical",
 ];
