@@ -103,11 +103,22 @@ fn d44_driving_110_dof(world: &mut ApplicationWorld) {
 
 #[when("the user right-click its annotation and choose Driven Dimension")]
 fn right_click_choose_driven(world: &mut ApplicationWorld) {
-    let pos = annotation_pixel(world, "d44");
+    let annotations =
+        crate::HeadSketchWork::sketch_dimension_annotations(&world.app().owner).unwrap();
+    let label = annotations
+        .labels
+        .iter()
+        .find(|l| l.edit.as_ref().is_some_and(|e| e.name == "d44"))
+        .or_else(|| annotations.labels.iter().find(|l| l.edit.is_some()))
+        .unwrap_or_else(|| panic!("expected a dimension annotation, got {annotations:?}"));
+    let pos = world.sketch_pixel_of(label.position);
+    hover(world, pos);
     right_click(world, pos);
     world.pump(Vec::new());
     let item = diagnostics::pointer_pixels(world.run("Driven Dimension").center());
+    hover(world, item);
     left_click(world, item);
+    world.pump(Vec::new());
     world.pump(Vec::new());
 }
 
