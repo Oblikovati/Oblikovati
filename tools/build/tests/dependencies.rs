@@ -33,7 +33,7 @@ fn renderer_pin_rejects_local_and_changed_sources() {
 
 #[test]
 fn previous_martensite_release_is_refused_for_renderer_and_sketch_packages() {
-    let previous = "db01546bb032659682715c6120e628b95fe5773d";
+    let previous = "8422c9aeb9cbf89d3d286b53fa94da7b4172feef";
     for name in ["martensite-vulkan", "martensite-tkg2d"] {
         let package = LockedPackage {
             name: name.into(),
@@ -44,7 +44,7 @@ fn previous_martensite_release_is_refused_for_renderer_and_sketch_packages() {
         };
         let cause = verify_renderer_package(&package).unwrap_err();
         assert!(cause.contains(name));
-        assert!(cause.contains("8422c9aeb9cbf89d3d286b53fa94da7b4172feef"));
+        assert!(cause.contains("113d6b5bb2cc1552fa6690539670dd82e40abe65"));
     }
 }
 
@@ -55,8 +55,8 @@ fn application_lock_consumes_the_pinned_kernel_modeling_release() {
     tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
     let pin = crate::release_config::load(tree.root()).unwrap().kernel;
     let names = locked_crates(&tree.root().join("Cargo.lock"), &pin).unwrap();
-    assert_eq!(pin.version, "0.16.1");
-    assert_eq!(pin.revision, "8422c9aeb9cbf89d3d286b53fa94da7b4172feef");
+    assert_eq!(pin.version, "0.17.0");
+    assert_eq!(pin.revision, "113d6b5bb2cc1552fa6690539670dd82e40abe65");
     for name in [
         "martensite-tkprim",
         "martensite-tkbrep",
