@@ -417,6 +417,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             | crate::GuiSpatialSketchAction::ToggleInferConstraints(_)
             | crate::GuiSpatialSketchAction::ToggleShowConstraints(_),
         ) => IconGlyph::Coincident,
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartColinear) => {
+            IconGlyph::Collinear
+        }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ApplyFixToSelected) => {
             IconGlyph::Fix
         }

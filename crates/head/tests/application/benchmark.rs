@@ -288,6 +288,9 @@ mod sketch3d_bend;
 #[path = "../sketch3d/coincident/steps.rs"]
 mod sketch3d_coincident;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/colinear/steps.rs"]
+mod sketch3d_colinear;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/construction/steps.rs"]
 mod sketch3d_construction;
 #[cfg(target_os = "linux")]

@@ -75,6 +75,7 @@ impl<
         st.pick_cue = None;
         st.coincident.active = true;
         st.coincident.first = None;
+        st.colinear.reset_for_sketch();
         true
     }
 

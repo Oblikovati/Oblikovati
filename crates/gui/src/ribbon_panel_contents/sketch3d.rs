@@ -111,8 +111,25 @@ pub(super) fn constrain_controls(
             );
         });
     }
-    let (pos1, _) = icons.appearance.cell(1);
-    let col_x = pos1[0];
+    let (pos1, size1) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, pos1);
+    icons.command_button(
+        ui,
+        "Colinear",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartColinear),
+        state,
+        size1,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Colinear");
+            ui.separator();
+            ui.text("Causes two 3D sketch lines to lie along the same line.");
+        });
+    }
+    let (pos2, _) = icons.appearance.cell(2);
+    let col_x = pos2[0];
     let line = state.spatial_line.as_ref();
     let snap = line.is_none_or(|l| l.snap_object);
     let infer = line.is_none_or(|l| l.infer_constraints);

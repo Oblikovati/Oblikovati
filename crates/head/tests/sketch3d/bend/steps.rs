@@ -56,8 +56,15 @@ fn active_sketch_empty(world: &mut ApplicationWorld) {
 
 #[given("no command is active")]
 fn no_command_active(world: &mut ApplicationWorld) {
-    let st = spatial_state(world);
-    assert!(!st.active && st.arc_mode.is_none() && !st.bend_active);
+    if let Some(st) = world.state().spatial_line {
+        assert!(
+            !st.active
+                && st.arc_mode.is_none()
+                && !st.bend_active
+                && !st.coincident_active
+                && !st.colinear_active
+        );
+    }
 }
 
 #[when("the user clicks Bend in the 3D Sketch ribbon's Draw panel")]

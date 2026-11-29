@@ -8,33 +8,61 @@ const COMMAND_SEARCH_POPUP: &str = "##command-search";
 struct SearchableCommand {
     label: &'static str,
     category: &'static str,
+    keywords: &'static str,
     action: fn() -> GuiShellAction,
 }
 
 const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
+        label: "Colinear",
+        category: "3D Sketch > Constrain > Colinear",
+        keywords: "collinear",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartColinear),
+    },
+    SearchableCommand {
+        label: "Colinear",
+        category: "Route > Constrain > Colinear",
+        keywords: "collinear",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartColinear),
+    },
+    SearchableCommand {
+        label: "On Line or Edge",
+        category: "3D Model > Work Features > Axis > On Line or Edge",
+        keywords: "colinear collinear",
+        action: || {
+            GuiShellAction::WorkAxis(crate::GuiWorkAxisAction::Start(
+                crate::GuiWorkAxisMode::OnLineOrEdge,
+            ))
+        },
+    },
+    SearchableCommand {
         label: "Coincident",
         category: "3D Sketch > Constrain > Coincident",
+        keywords: "",
         action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartCoincident),
     },
     SearchableCommand {
         label: "Coincident",
         category: "Route > Constrain > Coincident",
+        keywords: "",
         action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartCoincident),
     },
     SearchableCommand {
         label: "Coincident",
         category: "Sketch > Constrain > Coincident",
+        keywords: "",
         action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Coincident),
     },
     SearchableCommand {
         label: "Construction",
         category: "3D Sketch > Format > Construction",
+        keywords: "",
         action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ToggleConstruction),
     },
     SearchableCommand {
         label: "Construction Surfaces",
         category: "View > Visibility > Object Visibility > Construction Surfaces",
+        keywords: "",
         action: || {
             GuiShellAction::SetOverlayVisibility(
                 crate::GuiOverlayCategory::ConstructionSurfaces,
@@ -45,6 +73,7 @@ const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
         label: "Construction",
         category: "Sketch > Format > Construction",
+        keywords: "",
         action: || {
             GuiShellAction::ToggleSketchFormat(
                 oblikovati_model::sketch::SketchCurveFormat::Construction,
@@ -54,16 +83,19 @@ const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
         label: "Extract iFeature",
         category: "Manage > Author",
+        keywords: "",
         action: || GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open),
     },
     SearchableCommand {
         label: "Insert iFeature",
         category: "3D Model > Manage > Insert",
+        keywords: "",
         action: || GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open),
     },
     SearchableCommand {
         label: "Boss_round",
         category: "3D Model > Manage > Insert > Catalog",
+        keywords: "",
         action: || {
             GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::OpenCatalog(
                 "Boss_round".to_owned(),
@@ -73,66 +105,79 @@ const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
         label: "iMate",
         category: "Manage > Author",
+        keywords: "",
         action: || GuiShellAction::IMate(crate::GuiIMateAction::Open),
     },
     SearchableCommand {
         label: "Extrude",
         category: "3D Model > Create",
+        keywords: "",
         action: || GuiShellAction::OpenExtrude,
     },
     SearchableCommand {
         label: "Revolve",
         category: "3D Model > Create",
+        keywords: "",
         action: || GuiShellAction::Revolve(crate::GuiRevolveAction::Open),
     },
     SearchableCommand {
         label: "Sweep",
         category: "3D Model > Create",
+        keywords: "",
         action: || GuiShellAction::Sweep(crate::GuiSweepAction::Open),
     },
     SearchableCommand {
         label: "Loft",
         category: "3D Model > Create",
+        keywords: "",
         action: || GuiShellAction::Loft(crate::GuiLoftAction::Open),
     },
     SearchableCommand {
         label: "Hole",
         category: "3D Model > Modify",
+        keywords: "",
         action: || GuiShellAction::Hole(crate::GuiHoleAction::Open),
     },
     SearchableCommand {
         label: "Fillet",
         category: "3D Model > Modify",
+        keywords: "",
         action: || GuiShellAction::OpenFillet,
     },
     SearchableCommand {
         label: "Chamfer",
         category: "3D Model > Modify",
+        keywords: "",
         action: || GuiShellAction::OpenChamfer,
     },
     SearchableCommand {
         label: "Shell",
         category: "3D Model > Modify",
+        keywords: "",
         action: || GuiShellAction::OpenShellFeature,
     },
     SearchableCommand {
         label: "Bend Part",
         category: "3D Model > Modify",
+        keywords: "",
         action: || GuiShellAction::BendPart(crate::GuiBendPartAction::Open),
     },
     SearchableCommand {
         label: "Copy Object",
         category: "3D Model > Modify",
+        keywords: "",
         action: || GuiShellAction::CopyObject(crate::GuiCopyObjectAction::Open),
     },
     SearchableCommand {
         label: "Derive",
         category: "Manage > Insert",
+        keywords: "",
         action: || GuiShellAction::Derive(crate::GuiDeriveAction::Open),
     },
     SearchableCommand {
         label: "Save",
         category: "File",
+        keywords: "",
         action: || GuiShellAction::Save,
     },
 ];
@@ -199,7 +244,10 @@ impl CommandSearch {
         let mut enabled_matches = Vec::new();
         let mut disabled_matches = Vec::new();
         for entry in COMMANDS {
-            if !needle.is_empty() && !entry.label.to_ascii_lowercase().contains(&needle) {
+            if !needle.is_empty()
+                && !entry.label.to_ascii_lowercase().contains(&needle)
+                && !entry.keywords.to_ascii_lowercase().contains(&needle)
+            {
                 continue;
             }
             let action = (entry.action)();

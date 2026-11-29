@@ -108,6 +108,7 @@ fn command_search_closes(world: &mut ApplicationWorld) {
         !world.frame.runs.iter().any(|run| {
             run.text.contains("3DSketch>Format>Construction")
                 || run.text.contains("3DSketch>Constrain>Coincident")
+                || run.text.contains("3DSketch>Constrain>Colinear")
         }),
         "expected Command Search popup closed"
     );
