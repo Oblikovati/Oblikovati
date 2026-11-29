@@ -177,6 +177,17 @@ pub(crate) fn nested_view_row(
                 actions,
             );
         }
+        super::browser_drawing_crop::draw_view_crop_and_sketches(
+            ui,
+            drawing,
+            drawing_id,
+            expansion,
+            branch,
+            parent_raw,
+            &format!("draw-p-{branch}-{row}"),
+            view,
+            actions,
+        );
         for (child_idx, (internal_name, display_label, kind)) in children.iter().enumerate() {
             let is_sketch = *kind == 3;
             let child_selected =
@@ -186,13 +197,19 @@ pub(crate) fn nested_view_row(
             } else {
                 view_breaks(drawing, branch, internal_name)
             };
+            let child_has_crop_or_sketches = !is_sketch
+                && super::browser_drawing_crop::view_has_crop_or_sketches(
+                    drawing,
+                    branch,
+                    internal_name,
+                );
             let glyph = match *kind {
                 1 => crate::icons::IconGlyph::DrawingDetail,
                 2 => crate::icons::IconGlyph::DrawingSection,
                 3 => crate::icons::IconGlyph::CreateSketch,
                 _ => crate::icons::IconGlyph::DrawingProjected,
             };
-            if child_breaks.is_empty() {
+            if child_breaks.is_empty() && !child_has_crop_or_sketches {
                 if ui
                     .selectable_config(format!(
                         "     {display_label}###draw-child-{branch}-{row}-{child_idx}"
@@ -202,6 +219,7 @@ pub(crate) fn nested_view_row(
                     && !is_sketch
                 {
                     view.selected_row = None;
+                    view.selected_drawing_sketch = None;
                     view.selected_drawing_view = Some(internal_name.clone());
                 }
                 if !is_sketch
@@ -232,6 +250,7 @@ pub(crate) fn nested_view_row(
                 );
                 if ui.is_item_clicked() && !ui.is_item_toggled_open() {
                     view.selected_row = None;
+                    view.selected_drawing_sketch = None;
                     view.selected_drawing_view = Some(internal_name.clone());
                 }
                 if ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
@@ -249,6 +268,17 @@ pub(crate) fn nested_view_row(
                             actions,
                         );
                     }
+                    super::browser_drawing_crop::draw_view_crop_and_sketches(
+                        ui,
+                        drawing,
+                        drawing_id,
+                        expansion,
+                        branch,
+                        internal_name,
+                        &format!("draw-c-{branch}-{row}-{child_idx}"),
+                        view,
+                        actions,
+                    );
                 }
             }
         }

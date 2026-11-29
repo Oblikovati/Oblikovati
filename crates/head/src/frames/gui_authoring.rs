@@ -58,6 +58,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         }
         GuiShellAction::DrawingSection(action) => owner.drawing_section_from_gui(action),
         GuiShellAction::DrawingBreak(action) => owner.drawing_break_from_gui(action),
+        GuiShellAction::DrawingCrop(action) => owner.drawing_crop_from_gui(action),
         GuiShellAction::SetDrawingViewAlignment(request) => {
             owner.drawing_view_alignment_from_gui(request)
         }
