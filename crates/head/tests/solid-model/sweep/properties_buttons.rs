@@ -44,6 +44,7 @@ fn active_tool() -> &'static str {
         "Match Edge",
         "Make Uniform",
         "Align Form",
+        "Freeform Mirror",
     ]
     .into_iter()
     .find(|tool| super::super::diagnostics::window_geometry(tool).is_some())

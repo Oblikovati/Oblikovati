@@ -208,6 +208,7 @@ enum Draft {
     FreeformWeldVertices,
     FreeformMakeUniform,
     FreeformAlignForm,
+    FreeformMirror,
     MoveBody,
 }
 
@@ -400,6 +401,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Freeform(crate::GuiFreeformAction::OpenAlignForm) => {
             Draft::FreeformAlignForm
         }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::Mirror(
+            crate::GuiFreeformMirrorAction::Open,
+        )) => Draft::FreeformMirror,
         _ => return None,
     })
 }

@@ -43,6 +43,8 @@ pub(super) mod match_edge;
 pub(super) mod match_edge_mesh;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
+#[path = "owner_freeform_mirror.rs"]
+pub(super) mod mirror;
 #[path = "owner_freeform_overlay.rs"]
 mod overlay;
 #[path = "owner_freeform_plane.rs"]
@@ -141,6 +143,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) make_uniform: make_uniform::FreeformMakeUniformOwnerState,
     pub(in crate::owner) align: align::FreeformAlignOwnerState,
     pub(in crate::owner) edit_form: edit_form::FreeformEditFormOwnerState,
+    pub(in crate::owner) mirror: mirror::FreeformMirrorOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -173,6 +176,7 @@ impl FreeformOwnerState {
         self.make_uniform.clear_draft();
         self.align.clear_draft();
         self.edit_form.clear_draft();
+        self.mirror.clear_draft();
     }
 }
 
@@ -350,6 +354,7 @@ impl<
             GuiFreeformAction::MatchEdge(action) => self.freeform_match_edge_command(action),
             GuiFreeformAction::MakeUniform(action) => self.freeform_make_uniform_command(action),
             GuiFreeformAction::AlignForm(action) => self.freeform_align_command(action),
+            GuiFreeformAction::Mirror(action) => self.freeform_mirror_command(action),
         }
     }
 

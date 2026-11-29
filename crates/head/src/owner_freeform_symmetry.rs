@@ -144,7 +144,7 @@ fn world_dir_to_box_local(plane: &SketchPlane, dir: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-fn intersect_ray_with_box(
+pub(super) fn intersect_ray_with_box(
     line: [[f64; 3]; 2],
     plane: &SketchPlane,
     spec: &FreeformBoxSpec,

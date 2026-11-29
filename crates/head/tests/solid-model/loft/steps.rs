@@ -72,6 +72,8 @@ mod solid_freeform_make_uniform;
 mod solid_freeform_match_edge;
 #[path = "../freeform-merge-edges/steps.rs"]
 mod solid_freeform_merge_edges;
+#[path = "../freeform-mirror/steps.rs"]
+mod solid_freeform_mirror;
 #[path = "../freeform-plane/steps.rs"]
 mod solid_freeform_plane;
 #[path = "../freeform-quadball/steps.rs"]

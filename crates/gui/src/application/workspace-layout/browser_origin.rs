@@ -127,46 +127,42 @@ pub(crate) fn origin_row(
                 crate::GuiFreeformQuadballAction::PickOriginPlane(plane),
             ));
         }
-        if state.freeform_plane_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformPlane(
-                crate::GuiFreeformPlaneAction::PickOriginPlane(plane),
-            ));
-        }
-        if state.freeform_add_distance_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::Freeform(
-                crate::GuiFreeformAction::AddDistance(
-                    crate::GuiFreeformAddDistanceAction::PickOriginPlane(plane),
-                ),
-            ));
-        }
-        if state.freeform_align.as_ref().is_some_and(|a| a.active)
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::Freeform(
-                crate::GuiFreeformAction::AlignForm(
-                    crate::GuiFreeformAlignAction::PickOriginPlane(plane),
-                ),
-            ));
+        if let Some(plane) = picked_plane {
+            if state.freeform_plane_active {
+                actions.push(GuiShellAction::FreeformPlane(
+                    crate::GuiFreeformPlaneAction::PickOriginPlane(plane),
+                ));
+            }
+            if state.freeform_add_distance_active {
+                actions.push(GuiShellAction::Freeform(
+                    crate::GuiFreeformAction::AddDistance(
+                        crate::GuiFreeformAddDistanceAction::PickOriginPlane(plane),
+                    ),
+                ));
+            }
+            if state.freeform_align.as_ref().is_some_and(|a| a.active) {
+                actions.push(GuiShellAction::Freeform(
+                    crate::GuiFreeformAction::AlignForm(
+                        crate::GuiFreeformAlignAction::PickOriginPlane(plane),
+                    ),
+                ));
+            }
+            if state.freeform_mirror_active {
+                actions.push(GuiShellAction::Freeform(crate::GuiFreeformAction::Mirror(
+                    crate::GuiFreeformMirrorAction::PickOriginPlane(plane),
+                )));
+            }
+            if state.freeform_flatten.as_ref().is_some_and(|f| f.active) {
+                actions.push(GuiShellAction::FreeformFlatten(
+                    crate::GuiFreeformFlattenAction::PickOriginPlane(plane),
+                ));
+            }
         }
         if state.freeform_thicken_active
             && let Some(axis) = picked_axis
         {
             actions.push(GuiShellAction::FreeformThicken(
                 crate::GuiFreeformThickenAction::PickOriginAxis(axis),
-            ));
-        }
-        if state
-            .freeform_flatten
-            .as_ref()
-            .is_some_and(|flatten| flatten.active)
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformFlatten(
-                crate::GuiFreeformFlattenAction::PickOriginPlane(plane),
             ));
         }
     }

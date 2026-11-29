@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Helper methods and validation for `GuiCommandState`.
+use super::{GuiAuthoringContext, GuiCommandState};
+
+impl GuiCommandState {
+    /// Whether the active Freeform editing display is smooth (true) or faceted (false).
+    ///
+    /// Example: `assert!(GuiCommandState::default().freeform_smooth_display());`
+    pub fn freeform_smooth_display(&self) -> bool {
+        !self.freeform_faceted_display
+    }
+
+    /// Find an unambiguous sketch for starting a placement from the Part workspace.
+    /// For example, `state.placement_sketch_entry()` returns None for an empty Part.
+    pub fn placement_sketch_entry(
+        &self,
+    ) -> Option<(u64, oblikovati_model::document_sketch::DocumentSketchId)> {
+        if self.authoring != GuiAuthoringContext::Part
+            || self.document_type != Some(oblikovati_api::types::DOCUMENT_PART)
+            || self.transaction_open
+        {
+            return None;
+        }
+        let [sketch] = self.browser.as_ref()?.sketches.as_slice() else {
+            return None;
+        };
+        sketch.inspection.as_ref().ok()?;
+        Some((self.document?, sketch.id))
+    }
+
+    pub(crate) fn active_express(&self) -> bool {
+        self.documents
+            .iter()
+            .any(|row| Some(row.id) == self.document && row.express)
+    }
+
+    pub(crate) fn validate(&self) -> Result<(), String> {
+        crate::history_browser::validate_histories(&self.histories)?;
+        crate::dimensions::validate_dimension_draft(self)?;
+        crate::dimension_labels::validate_dimension_labels(&self.dimension_labels)?;
+        crate::document_tabs::validate_documents(&self.documents)?;
+        for (id, name) in &self.document_model_states {
+            if name.contains('\0') || !self.documents.iter().any(|document| document.id == *id) {
+                return Err(format!(
+                    "document model state {id}={name:?}: expected an open document and text without NUL"
+                ));
+            }
+        }
+        if self.browser.is_some() && self.document.is_none() {
+            return Err("GUI browser document None: expected an active document identity".into());
+        }
+        if let Some(browser) = &self.browser {
+            browser.validate()?;
+        }
+        let named = [&self.undo_label, &self.redo_label].into_iter().flatten();
+        for label in named.chain(&self.undo_labels) {
+            if label.contains('\0') {
+                return Err(format!(
+                    "GUI history label {label:?}: expected text without NUL"
+                ));
+            }
+        }
+        for parameter in &self.parameters {
+            validate_parameter_row(parameter)?;
+        }
+        Ok(())
+    }
+}
+
+fn validate_parameter_row(parameter: &oblikovati_api::wire::ParameterInfo) -> Result<(), String> {
+    for value in [
+        &parameter.name,
+        &parameter.kind,
+        &parameter.expression,
+        &parameter.value,
+        &parameter.health,
+    ] {
+        if value.contains('\0') {
+            return Err(format!(
+                "GUI parameter value {value:?}: expected text without NUL"
+            ));
+        }
+    }
+    Ok(())
+}

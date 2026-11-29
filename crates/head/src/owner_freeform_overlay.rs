@@ -97,6 +97,7 @@ impl<
         let has_uniform = self.has_freeform_make_uniform_overlay(document, form_id);
         let has_align = self.has_freeform_align_overlay(document, form_id);
         let has_edit_form = self.has_freeform_edit_form_overlay();
+        let has_mirrors = self.has_freeform_mirror_overlay(document, form_id);
         let flatten_active = self.create_features.freeform.flatten.active;
         let overrides = self
             .create_features
@@ -120,6 +121,7 @@ impl<
             && !has_uniform
             && !has_align
             && !has_edit_form
+            && !has_mirrors
             && !flatten_active
             && overrides.is_none()
             && custom_cage.is_none()
@@ -224,6 +226,7 @@ impl<
         self.append_freeform_weld_overlay(document, form_id, &mut tris)?;
         self.append_freeform_make_uniform_overlay(document, form_id, &mut tris)?;
         self.append_freeform_edit_form_overlay(document, form_id, &mut tris)?;
+        self.append_freeform_mirror_overlay(document, form_id, &mut tris)?;
         tris.extend(self.freeform_flatten_overlay_triangles(document)?);
         let align_tx = self.effective_freeform_align_transform(document, form_id);
         align_tx.apply_triangles(&mut tris);

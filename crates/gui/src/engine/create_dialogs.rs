@@ -70,6 +70,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_make_uniform:
         crate::freeform_make_uniform_dialog::FreeformMakeUniformDialog,
     pub(super) freeform_align: crate::freeform_align_dialog::FreeformAlignDialog,
+    pub(super) freeform_mirror: crate::freeform_mirror_dialog::FreeformMirrorDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -134,6 +135,7 @@ impl CreateFeatureDialogs {
         self.freeform_weld_vertices.register_dockable(registry)?;
         self.freeform_make_uniform.register_dockable(registry)?;
         self.freeform_align.register_dockable(registry)?;
+        self.freeform_mirror.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -178,6 +180,7 @@ impl CreateFeatureDialogs {
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
         self.freeform_symmetry.synchronize(state, actions);
+        self.freeform_mirror.synchronize(state, actions);
         self.grounded_point.synchronize(state);
         self.freeform_edit_form.synchronize(state);
     }
@@ -198,6 +201,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.freeform_weld_vertices.status_prompt())
             .or_else(|| self.freeform_make_uniform.status_prompt())
             .or_else(|| self.freeform_align.status_prompt())
+            .or_else(|| self.freeform_mirror.status_prompt())
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| {
                 state
@@ -278,6 +282,7 @@ impl CreateFeatureDialogs {
         self.freeform_weld_vertices.close(actions);
         self.freeform_make_uniform.close(actions);
         self.freeform_align.close(actions);
+        self.freeform_mirror.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -357,5 +362,6 @@ impl CreateFeatureDialogs {
         self.freeform_make_uniform
             .panel(ui, commands, ctx, selected);
         self.freeform_align.panel(ui, commands, ctx, selected);
+        self.freeform_mirror.panel(ui, commands, ctx, selected);
     }
 }

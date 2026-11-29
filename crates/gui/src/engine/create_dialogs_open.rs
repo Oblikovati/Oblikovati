@@ -238,6 +238,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::Freeform(crate::GuiFreeformAction::OpenAlignForm) => {
                 self.freeform_align.open(state, actions)
             }
+            GuiShellAction::Freeform(crate::GuiFreeformAction::Mirror(
+                crate::GuiFreeformMirrorAction::Open,
+            )) => self.freeform_mirror.open(state, actions),
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }

@@ -126,6 +126,14 @@ fn then_bodies_selector_active(world: &mut ApplicationWorld) {
 
 #[when("a freeform body is selected")]
 fn when_freeform_body_selected(world: &mut ApplicationWorld) {
+    if super::super::diagnostics::window_geometry("Freeform Mirror").is_some() {
+        let pixel = crate::HeadWindow::model_pixel(&world.app().window.native, [0.0, 0.0, 2.5])
+            .unwrap_or_else(|e| panic!("model_pixel(freeform mirror body): {e}"));
+        world.click(pixel);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     let pixel = crate::HeadWindow::model_pixel(&world.app().window.native, BOX_BODY_WORLD_CM)
         .unwrap_or_else(|e| panic!("model_pixel(freeform body): {e}"));
     world.click(pixel);

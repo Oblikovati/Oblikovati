@@ -183,6 +183,7 @@ glyph_catalog! {
     FreeformWeldVertices => "freeform-weld-vertices",
     FreeformMakeUniform => "freeform-make-uniform",
     FreeformAlignForm => "freeform-align-form",
+    FreeformMirror => "freeform-mirror",
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",

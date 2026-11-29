@@ -100,6 +100,7 @@ pub enum GuiFreeformAction {
     MakeUniform(crate::GuiFreeformMakeUniformAction),
     OpenAlignForm,
     AlignForm(crate::GuiFreeformAlignAction),
+    Mirror(crate::GuiFreeformMirrorAction),
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
     Convert(crate::GuiFreeformConvertAction),
@@ -216,6 +217,7 @@ impl GuiFreeformAction {
             Self::InsertEdge(action) => action.enabled(state),
             Self::Subdivide(action) => action.enabled(state),
             Self::MatchEdge(action) => action.enabled(state),
+            Self::Mirror(action) => action.enabled(state),
         }
     }
 }
