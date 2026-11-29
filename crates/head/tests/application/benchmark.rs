@@ -213,6 +213,8 @@ mod assembly_finish;
 mod assembly_free_move;
 #[path = "../assembly/assembly-root-context-menu/steps.rs"]
 mod assembly_root_context_menu;
+#[path = "../assembly/assembly-simplify/steps.rs"]
+mod assembly_simplify;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;

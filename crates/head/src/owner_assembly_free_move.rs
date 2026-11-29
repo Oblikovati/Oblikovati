@@ -88,6 +88,9 @@ impl<
         inputs: &[ViewportEvent],
     ) -> bool {
         if !self.create_features.assembly_free_move.active {
+            if inputs.iter().any(is_escape_press) {
+                return self.clear_assembly_simplify_status_on_escape();
+            }
             return false;
         }
         if self.files.workspace().active_document()

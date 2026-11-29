@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Solid body picking, live B-rep envelope/exclusion preview, and commit for Part Simplify (#3918).
+#[path = "owner_assembly_simplify.rs"]
+mod assembly;
+#[path = "owner_assembly_simplify_geometry.rs"]
+mod assembly_geometry;
 #[path = "owner_simplify_seed.rs"]
 mod seed;
 
@@ -22,12 +26,26 @@ use std::collections::BTreeMap;
 enum SimplifyCommit {
     Create(Box<PreparedSimplify>),
     Edit(FeatureId, Box<SimplifyDefinition>),
+    Assembly,
 }
 
 pub(in crate::owner) struct SimplifyPreview {
     request: GuiSimplifyRequest,
     summary: GuiSimplifyBodySummary,
     result: Result<SimplifyCommit, String>,
+}
+
+impl SimplifyPreview {
+    pub(super) fn for_assembly(
+        request: GuiSimplifyRequest,
+        summary: GuiSimplifyBodySummary,
+    ) -> Self {
+        Self {
+            request,
+            summary,
+            result: Ok(SimplifyCommit::Assembly),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -37,6 +55,7 @@ pub(in crate::owner) struct SimplifyOwnerState {
     pub(in crate::owner) pick_seq: u64,
     pub(in crate::owner) pick: Option<GuiSimplifyPick>,
     pub(in crate::owner) preview: Option<SimplifyPreview>,
+    pub(in crate::owner) assembly: assembly::AssemblySimplifyOwnerState,
 }
 
 pub(in crate::owner) fn edit_seeds(
@@ -161,6 +180,11 @@ impl<
                 });
                 Ok(true)
             }
+            GuiSimplifyAction::AssemblyOpen
+            | GuiSimplifyAction::AssemblySetPickMode(_)
+            | GuiSimplifyAction::AssemblyPreview(_)
+            | GuiSimplifyAction::AssemblyCommit(_)
+            | GuiSimplifyAction::AssemblyCancel(_) => self.assembly_simplify_command(action),
             GuiSimplifyAction::Commit(request) => {
                 let request = *request;
                 self.require_simplify_generation(&request)?;
@@ -310,6 +334,9 @@ impl<
                     .map_err(|cause| cause.to_string())?;
                 projection.map_err(|cause| cause.to_string())
             }
+            SimplifyCommit::Assembly => {
+                Err("simplify: assembly preview uses assembly pipeline".into())
+            }
         }
     }
 
@@ -335,6 +362,7 @@ impl<
                 )
                 .map_err(|cause| cause.to_string())?;
             }
+            SimplifyCommit::Assembly => {}
         }
         Ok(())
     }
@@ -357,5 +385,8 @@ fn collect_body_summary(
         let diag = body.bounding_diagonal(history, guid)?;
         bodies.push((key, diag));
     }
-    Ok(GuiSimplifyBodySummary { bodies })
+    Ok(GuiSimplifyBodySummary {
+        bodies,
+        assembly: None,
+    })
 }

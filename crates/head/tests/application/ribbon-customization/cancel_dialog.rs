@@ -58,6 +58,7 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         "Unwrap",
         "Mark",
         "Finish",
+        "Simplify",
         "Trim Surface",
         "Sculpt",
         "Box",

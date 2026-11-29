@@ -21,6 +21,7 @@ pub enum GuiSimplifyPickMode {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSimplifyBodySummary {
     pub bodies: Vec<(Vec<u8>, f64)>,
+    pub assembly: Option<super::assembly::GuiAssemblySimplifySummary>,
 }
 
 impl GuiSimplifyBodySummary {
@@ -133,6 +134,11 @@ pub enum GuiSimplifyAction {
     Preview(Box<GuiSimplifyRequest>),
     Commit(Box<GuiSimplifyRequest>),
     Clear,
+    AssemblyOpen,
+    AssemblySetPickMode(bool),
+    AssemblyPreview(Box<super::assembly::GuiAssemblySimplifyRequest>),
+    AssemblyCommit(Box<super::assembly::GuiAssemblySimplifyRequest>),
+    AssemblyCancel(Option<String>),
 }
 
 impl GuiSimplifyAction {
@@ -156,7 +162,15 @@ impl GuiSimplifyAction {
                         .is_some_and(|browser| browser.simplify_edits.contains_key(id))
             }
             Self::SetPickMode(_) => part_ready,
-            Self::Clear => true,
+            Self::Clear | Self::AssemblyCancel(_) => true,
+            Self::AssemblyOpen | Self::AssemblySetPickMode(_) => assembly_ready,
+            Self::AssemblyPreview(request) | Self::AssemblyCommit(request) => {
+                assembly_ready
+                    && state.document == Some(request.document)
+                    && state.document_generation == Some(request.generation)
+                    && request.max_diagonal_cm.is_finite()
+                    && (!request.exclude_by_size || request.max_diagonal_cm > 0.0)
+            }
             Self::Preview(request) => {
                 part_ready
                     && state.document == Some(request.document)
