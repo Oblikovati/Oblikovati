@@ -168,12 +168,6 @@ fn verify_dependent_warning(world: &mut ApplicationWorld) {
     world.expect_text("VIEW:2");
 }
 
-#[when("I acknowledge the warning")]
-fn acknowledge_dependent_warning(world: &mut ApplicationWorld) {
-    click_label_in_window(world, "Dependent Views", "OK");
-    world.pump(Vec::new());
-}
-
 #[then("the base view and its projected child are updated")]
 fn verify_reoriented_base_and_child(world: &mut ApplicationWorld) {
     let (_, drawing) = active_drawing(world);

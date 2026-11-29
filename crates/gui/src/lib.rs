@@ -425,6 +425,7 @@ pub use import_dialog::{
     GuiImportAction, GuiImportEditSeed, GuiImportPreview, GuiImportPreviewState, GuiImportRequest,
     GuiImportSourceSummary,
 };
+mod assembly_bom_dialog;
 mod ipart_dialog;
 pub use ipart_dialog::{GuiIpartAction, GuiIpartParameterCandidate};
 mod unwrap_dialog;

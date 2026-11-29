@@ -186,6 +186,7 @@ enum Draft {
     BendPart,
     FreeformBox,
     RepairBodies,
+    AssemblyBom,
     Ipart,
     FreeformSphere,
     FreeformCylinder,
@@ -350,6 +351,7 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Simplify(
             crate::GuiSimplifyAction::Open | crate::GuiSimplifyAction::OpenEdit(_),
         ) => Draft::Simplify,
+        GuiShellAction::OpenAssemblyBom => Draft::AssemblyBom,
         GuiShellAction::Ipart(crate::GuiIpartAction::Open) => Draft::Ipart,
         GuiShellAction::FreeformSphere(crate::GuiFreeformSphereAction::Open) => {
             Draft::FreeformSphere

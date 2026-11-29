@@ -107,6 +107,8 @@ pub struct GuiCommandState {
     pub parameters: Vec<oblikovati_api::wire::ParameterInfo>,
     /// Typed document metadata for the iProperties editor.
     pub document_properties: Vec<oblikovati_api::wire::PropertyInfo>,
+    /// Component occurrence tree projected for the Assembly Bill of Materials window.
+    pub assembly_bom_components: Vec<oblikovati_model::assembly_bom::BomSourceComponent>,
     /// The active part model-state property table.
     pub model_state_table: Option<std::sync::Arc<oblikovati_api::wire::ModelStateTableView>>,
     /// Completion of a specific table edit request, including host failures.

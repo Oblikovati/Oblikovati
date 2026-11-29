@@ -64,4 +64,40 @@ impl<
         }
         Ok(drawings)
     }
+
+    pub(super) fn gui_empty_command_snapshot(
+        &self,
+        theme: Option<oblikovati_gui::GuiThemeState>,
+        color_scheme: Option<oblikovati_gui::GuiColorSchemeState>,
+        template_sizes: Vec<(oblikovati_gui::GuiTemplateKind, u64)>,
+        template_size_issue: Option<String>,
+        template_materials: Vec<oblikovati_gui::GuiTemplateMaterialEntry>,
+    ) -> oblikovati_gui::GuiCommandState {
+        oblikovati_gui::GuiCommandState {
+            window_maximized: false,
+            orientation_selection_locked: self.orientation_lock,
+            marking_menus: Some(self.marking_menus.clone()),
+            sketch_classic_menu: self.marking_menu_display.classic,
+            marking_menu_display: self.marking_menu_display,
+            keymap: Some(self.keymap.clone()),
+            keymap_bindings: self.keymap.catalog(),
+            ui_scale: self.gui_ui_scale(),
+            sketch_options: Some(self.sketch_options.clone()),
+            part_options: self.part_store.as_ref().map(|store| store.part_options()),
+            recent_documents: self.gui_recent_rows(),
+            inspected_file: self.inspected_file.clone(),
+            theme,
+            color_scheme,
+            projects: self.gui_projects(),
+            project_file_result: self.project_file_result.clone(),
+            project_templates: self.project_template_catalog.templates.clone(),
+            project_template_revision: self.project_template_revision,
+            project_template_issue: self.project_template_catalog.issue.clone(),
+            layout_warning: self.layout_creation.warning(),
+            template_sizes,
+            template_size_issue,
+            template_materials,
+            ..Default::default()
+        }
+    }
 }

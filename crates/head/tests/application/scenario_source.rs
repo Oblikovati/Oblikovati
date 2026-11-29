@@ -79,9 +79,9 @@ fn verify_command(root: &Path, restore: bool) -> Result<(), String> {
 pub(super) fn selected_area(setting: Option<&str>) -> Result<&str, String> {
     match setting {
         None => Ok("application"),
-        Some(area @ ("application" | "solid-model" | "drawing")) => Ok(area),
+        Some(area @ ("application" | "assembly" | "solid-model" | "drawing")) => Ok(area),
         Some(other) => Err(format!(
-            "BDD area {other:?}: expected application, solid-model, or drawing"
+            "BDD area {other:?}: expected application, assembly, solid-model, or drawing"
         )),
     }
 }
@@ -106,12 +106,13 @@ mod tests {
     #[test]
     fn native_area_selection_keeps_application_default_and_rejects_invalid_values() {
         assert_eq!(selected_area(None).unwrap(), "application");
+        assert_eq!(selected_area(Some("assembly")).unwrap(), "assembly");
         assert_eq!(selected_area(Some("solid-model")).unwrap(), "solid-model");
         assert_eq!(selected_area(Some("drawing")).unwrap(), "drawing");
         assert!(
             selected_area(Some("sketch"))
                 .unwrap_err()
-                .contains("expected application, solid-model, or drawing")
+                .contains("expected application, assembly, solid-model, or drawing")
         );
     }
 

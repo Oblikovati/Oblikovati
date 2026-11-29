@@ -249,6 +249,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::InspectAnalysis => IconGlyph::SurfaceAnalysis,
         RibbonPanel::Windows => IconGlyph::SwitchWindow,
         RibbonPanel::Component => IconGlyph::PlaceComponent,
+        RibbonPanel::AssembleManage => IconGlyph::BillOfMaterials,
         RibbonPanel::SheetMetalTools => IconGlyph::SheetFlange,
         RibbonPanel::DrawingViews => IconGlyph::DrawingBase,
         RibbonPanel::DrawingModify => IconGlyph::DrawingBreak,
