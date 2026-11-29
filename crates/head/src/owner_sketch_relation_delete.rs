@@ -70,7 +70,10 @@ impl<
             center_point: point.is_some_and(|point| geometry.is_center_point(point)),
             construction: target
                 .curve
-                .is_some_and(|curve| geometry.is_construction(curve).unwrap_or(false)),
+                .is_some_and(|curve| geometry.is_explicit_construction(curve).unwrap_or(false)),
+            centerline: target
+                .curve
+                .is_some_and(|curve| geometry.is_centerline(curve).unwrap_or(false)),
             centerline_applicable: target
                 .curve
                 .is_some_and(|curve| geometry.line(curve).is_ok()),

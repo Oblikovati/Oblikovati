@@ -27,17 +27,23 @@ pub(in crate::owner) fn distance_line(
                 witnesses: Some([a, b]),
             })
         }
-        PlanarConstraint::Offset { point, line, .. } => offset_line(geometry, *point, *line, label),
+        PlanarConstraint::Offset {
+            point,
+            line,
+            linear_diameter,
+            ..
+        } => offset_line(geometry, *point, *line, label, *linear_diameter),
         PlanarConstraint::Radius { curve, .. } => radial_line(geometry, *curve, label),
         PlanarConstraint::Diameter { curve, .. } => diameter_line(geometry, *curve, label),
         _ => None,
     }
 }
-fn offset_line(
+pub(in crate::owner) fn offset_line(
     geometry: &Sketch2D,
     point: oblikovati_model::sketch::SketchEntityId,
     line: oblikovati_model::sketch::SketchEntityId,
     label: [f64; 2],
+    linear_diameter: bool,
 ) -> Option<MeasurementLine> {
     let p = geometry.point(point).ok()?.position;
     let [a, b] = geometry.line(line).ok()?.endpoints;
@@ -52,9 +58,14 @@ fn offset_line(
     }
     let t = ((p[0] - pa[0]) * dir[0] + (p[1] - pa[1]) * dir[1]) / len_sq;
     let foot = [pa[0] + t * dir[0], pa[1] + t * dir[1]];
+    let other = if linear_diameter {
+        [2. * foot[0] - p[0], 2. * foot[1] - p[1]]
+    } else {
+        foot
+    };
     Some(MeasurementLine {
-        line: aligned_line(p, foot, label)?,
-        witnesses: Some([p, foot]),
+        line: aligned_line(p, other, label)?,
+        witnesses: Some([p, other]),
     })
 }
 pub(in crate::owner) fn diameter_line(

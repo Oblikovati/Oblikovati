@@ -148,6 +148,11 @@ fn parallel_glyph_visible(world: &mut ApplicationWorld) {
                 .unwrap();
             world.pump(Vec::new());
         }
+        if !world.frame.runs.iter().any(|run| run.text == "Parallel") {
+            let constrain =
+                super::super::super::diagnostics::pointer_pixels(world.run("Constrain").center());
+            synthetic_click(world, constrain);
+        }
         let parallel_btn =
             super::super::super::diagnostics::pointer_pixels(world.run("Parallel").center());
         synthetic_click(world, parallel_btn);
@@ -303,8 +308,19 @@ fn edge_marking_menu_construction_and_centerline(world: &mut ApplicationWorld) {
 #[given("the user creates a Two Point Rectangle and a linear length dimension for its top edge")]
 fn create_rectangle_with_top_dimension(world: &mut ApplicationWorld) {
     create_rectangle(world);
+    let opened_constrain = !world.frame.runs.iter().any(|run| run.text == "Dimension");
+    if opened_constrain {
+        let constrain =
+            super::super::super::diagnostics::pointer_pixels(world.run("Constrain").center());
+        synthetic_click(world, constrain);
+    }
     let dim_btn = super::super::super::diagnostics::pointer_pixels(world.run("Dimension").center());
     synthetic_click(world, dim_btn);
+    if opened_constrain && world.frame.runs.iter().any(|run| run.text == "Dimension") {
+        let constrain =
+            super::super::super::diagnostics::pointer_pixels(world.run("Constrain").center());
+        synthetic_click(world, constrain);
+    }
     assert!(
         world.state().dimension_tool_active,
         "expected Dimension tool active"
@@ -314,8 +330,9 @@ fn create_rectangle_with_top_dimension(world: &mut ApplicationWorld) {
     let line = geometry.line(top).unwrap();
     let a = geometry.point(line.endpoints[0]).unwrap().position;
     let b = geometry.point(line.endpoints[1]).unwrap().position;
+    let pick_pt = [a[0] + (b[0] - a[0]) * 0.3, a[1] + (b[1] - a[1]) * 0.3];
     let mid = [a[0].midpoint(b[0]), a[1].midpoint(b[1])];
-    let edge = world.sketch_pixel_of(mid);
+    let edge = world.sketch_pixel_of(pick_pt);
     synthetic_click(world, edge);
     let label = world.sketch_pixel_of([mid[0], mid[1] + 0.7]);
     synthetic_click(world, label);

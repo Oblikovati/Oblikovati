@@ -150,7 +150,7 @@ impl<
         use oblikovati_api::types::{DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_RADIUS};
         let is_diameter = request.kind == DIM_CONSTRAINT_DIAMETER.0.as_ref();
         let is_radial = request.kind == DIM_CONSTRAINT_RADIUS.0.as_ref() || is_diameter;
-        if !is_radial {
+        if !is_radial && !request.linear_diameter {
             return Ok((None, format!("{} = {}", request.kind, request.expression)));
         }
         let session = self
@@ -164,27 +164,45 @@ impl<
             .get(tool.edit.sketch)
             .map_err(|cause| cause.to_string())?
             .geometry();
-        let line = request
-            .entities
-            .as_deref()
-            .and_then(|ids| <[u64; 1]>::try_from(ids).ok())
-            .and_then(|[curve]| {
-                let id = oblikovati_model::sketch::SketchEntityId(curve);
-                if is_diameter {
-                    super::dimension_annotations::dimension_line::diameter_line(
-                        geometry, id, position,
+        let line = if request.linear_diameter {
+            request
+                .entities
+                .as_deref()
+                .and_then(|ids| <[u64; 2]>::try_from(ids).ok())
+                .and_then(|[point, axis]| {
+                    super::dimension_annotations::dimension_line::offset_line(
+                        geometry,
+                        oblikovati_model::sketch::SketchEntityId(point),
+                        oblikovati_model::sketch::SketchEntityId(axis),
+                        position,
+                        true,
                     )
-                } else {
-                    super::dimension_annotations::dimension_line::radial_line(
-                        geometry, id, position,
-                    )
-                }
-            })
-            .map(|shape| shape.line);
+                })
+                .map(|shape| shape.line)
+        } else {
+            request
+                .entities
+                .as_deref()
+                .and_then(|ids| <[u64; 1]>::try_from(ids).ok())
+                .and_then(|[curve]| {
+                    let id = oblikovati_model::sketch::SketchEntityId(curve);
+                    if is_diameter {
+                        super::dimension_annotations::dimension_line::diameter_line(
+                            geometry, id, position,
+                        )
+                    } else {
+                        super::dimension_annotations::dimension_line::radial_line(
+                            geometry, id, position,
+                        )
+                    }
+                })
+                .map(|shape| shape.line)
+        };
         let input = crate::sketch_dimension::dimension_measurement_input(
             &request.kind,
             request.entities.as_deref().unwrap_or_default(),
             &request.orientation,
+            request.linear_diameter,
         )?;
         let measured = geometry
             .measure_dimension_input(&input)
@@ -200,7 +218,12 @@ impl<
         } else {
             bare
         };
-        Ok((line, format!("{} = {rounded}", request.kind)))
+        let text = if request.linear_diameter {
+            format!("\u{2300}{rounded}")
+        } else {
+            format!("{} = {rounded}", request.kind)
+        };
+        Ok((line, text))
     }
     pub(super) fn dimension_request(
         &self,
@@ -261,6 +284,7 @@ impl<
             &request.kind,
             request.entities.as_deref().unwrap_or_default(),
             &request.orientation,
+            request.linear_diameter,
         )?;
         let snapshot = self
             .files
@@ -308,6 +332,7 @@ impl<
             &request.kind,
             request.entities.as_deref().unwrap_or_default(),
             &request.orientation,
+            request.linear_diameter,
         )?;
         let input = SketchDimensionCreation {
             operands,

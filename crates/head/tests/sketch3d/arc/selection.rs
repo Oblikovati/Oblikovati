@@ -306,6 +306,18 @@ fn editing_3d_sketch_idle(world: &mut ApplicationWorld) {
 
 #[given(expr = "geometric constraint glyphs are {word}")]
 fn set_constraint_glyphs_visibility(world: &mut ApplicationWorld, visibility: String) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        let show = matches!(visibility.as_str(), "shown" | "visible");
+        let key = if show {
+            oblikovati_viewport::ViewportPhysicalKey::F8
+        } else {
+            oblikovati_viewport::ViewportPhysicalKey::F9
+        };
+        world.key(key, false);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     let show = visibility == "shown";
     dispatch_spatial(world, GuiSpatialSketchAction::ToggleShowConstraints(show));
     assert_eq!(spatial_state(world).show_constraints, show);

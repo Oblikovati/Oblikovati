@@ -112,6 +112,8 @@ pub struct GuiSketchContext {
     pub center_point: bool,
     /// Whether the curve under the context pointer or selection is construction geometry.
     pub construction: bool,
+    /// Whether the curve under the context pointer or selection is a centerline.
+    pub centerline: bool,
     /// Whether Centerline applies to the curve under the context pointer or selection.
     pub centerline_applicable: bool,
     /// Whether the selected or targeted dimension is currently driven (reference).
@@ -211,7 +213,7 @@ fn relation_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAct
     };
     for relation in &context.relations {
         let action = GuiShellAction::DeleteSketchRelation(relation.id);
-        let label = if relation.label == "Fix" {
+        let label = if relation.label == "Fix" || relation.label == "Ground" {
             format!("Remove Fix Constraints##relation-{}", relation.id)
         } else {
             format!(

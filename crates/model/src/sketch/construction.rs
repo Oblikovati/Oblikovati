@@ -12,6 +12,16 @@ impl Sketch2D {
         }
         Ok(self.construction_curves.contains(&entity) || self.centerlines.contains(&entity))
     }
+    /// Read whether an owned entity carries the explicit Construction flag (distinct from Centerline).
+    /// Example: `sketch.is_explicit_construction(line)?`.
+    pub fn is_explicit_construction(&self, entity: SketchEntityId) -> Result<bool, SketchError> {
+        if !self.entity_order.contains(&entity) {
+            return Err(SketchError::Definition(format!(
+                "sketch entity {entity:?}: expected an owned entity for construction inspection"
+            )));
+        }
+        Ok(self.construction_curves.contains(&entity))
+    }
     /// Set one checked curve selection atomically; return changed IDs in authored order.
     /// Example: `let changed = sketch.set_curve_construction(&[line, arc], true)?;`.
     pub fn set_curve_construction(
@@ -49,6 +59,16 @@ impl Sketch2D {
                     && !self.construction_curves.contains(id)
                     && !self.centerlines.contains(id)
             })
+            .collect()
+    }
+    /// Select region-analysis boundary curves in authored order, retaining centerlines and excluding construction.
+    /// Example: `let region_boundaries = sketch.region_curve_ids();`.
+    pub fn region_curve_ids(&self) -> Vec<SketchEntityId> {
+        let curves = self.curve_identity_set();
+        self.entity_order
+            .iter()
+            .copied()
+            .filter(|id| curves.contains(id) && !self.construction_curves.contains(id))
             .collect()
     }
     fn curve_identity_set(&self) -> BTreeSet<SketchEntityId> {
