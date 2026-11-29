@@ -32,12 +32,16 @@ mod dimension_ops;
 mod dimension_style;
 #[cfg(test)]
 mod dimension_tests;
+mod ordinate_dimension;
 pub use dimension::{
     DrawingArrowheadStyle, DrawingDimensionDefinition, DrawingDimensionKind,
     DrawingInspectionShape, DrawingTextAlignment, DrawingToleranceMethod,
     FormattedDrawingDimension, iso_hole_fit_deviations_mm,
 };
 pub use dimension_style::{DrawingDimensionStyle, DrawingLinearUnit};
+pub use ordinate_dimension::{
+    DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin,
+};
 mod section;
 pub use section::{
     DEFAULT_SECTION_DEPTH_MM, DrawingSectionPropertiesEdit, DrawingSectionSpec,

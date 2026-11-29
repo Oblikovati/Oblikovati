@@ -325,6 +325,12 @@ fn annotation_details<'a>(
             ("drawingNote", text, curves, 0)
         }
         DrawingAnnotationDefinition::Dimension(dim) => ("generalDimension", &dim.name, 3, 0),
+        DrawingAnnotationDefinition::OrdinateOrigin(origin) => {
+            ("ordinateOrigin", &origin.name, 2, 0)
+        }
+        DrawingAnnotationDefinition::OrdinateDimension(dim) => {
+            ("ordinateDimension", &dim.name, 1, 0)
+        }
     }
 }
 

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! GUI shell actions for creating, editing, deleting, and styling drawing general dimensions.
-use oblikovati_model::drawing::{DrawingDimensionDefinition, DrawingDimensionStyle};
+use oblikovati_model::drawing::{
+    DrawingDimensionDefinition, DrawingDimensionStyle, DrawingOrdinateDimension,
+    DrawingOrdinateOrigin,
+};
 
-/// Drawing general dimension and local dimension-style mutations requested by the GUI.
+/// Drawing general dimension, ordinate dimension, and local dimension-style mutations requested by the GUI.
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiDrawingDimensionAction {
     Create {
@@ -25,6 +28,33 @@ pub enum GuiDrawingDimensionAction {
     Delete {
         drawing: u64,
         name: String,
+    },
+    CreateOrdinateBatch {
+        drawing: u64,
+        origin: Box<DrawingOrdinateOrigin>,
+        dimensions: Vec<DrawingOrdinateDimension>,
+    },
+    CreateOrdinate {
+        drawing: u64,
+        dimension: Box<DrawingOrdinateDimension>,
+    },
+    UpdateOrdinate {
+        drawing: u64,
+        dimension: Box<DrawingOrdinateDimension>,
+    },
+    UpdateOrdinateBatch {
+        drawing: u64,
+        label: String,
+        dimensions: Vec<DrawingOrdinateDimension>,
+    },
+    DeleteOrdinate {
+        drawing: u64,
+        name: String,
+    },
+    SetOrdinateOriginVisibility {
+        drawing: u64,
+        origin_name: String,
+        visible: bool,
     },
     SaveStyle {
         drawing: u64,

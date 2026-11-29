@@ -120,6 +120,138 @@ impl<
                     .map_err(|cause| cause.to_string())?;
                 Ok(true)
             }
+            GuiDrawingDimensionAction::CreateOrdinateBatch {
+                drawing,
+                origin,
+                dimensions,
+            } => {
+                self.require_editable_drawing(*drawing)?;
+                let origin = (**origin).clone();
+                let batch = dimensions.clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Ordinate Dimension", |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        let origin_name = doc
+                            .add_ordinate_origin(active, origin.clone())
+                            .map_err(|cause| cause.to_string())?;
+                        for mut dim in batch.clone() {
+                            dim.name = doc.next_ordinate_dimension_name(active);
+                            dim.origin_name = origin_name.clone();
+                            doc.add_ordinate_dimension(active, dim)
+                                .map_err(|cause| cause.to_string())?;
+                        }
+                        Ok::<(), String>(())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
+            GuiDrawingDimensionAction::CreateOrdinate { drawing, dimension } => {
+                self.require_editable_drawing(*drawing)?;
+                let dim = (**dimension).clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Ordinate Dimension", |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        doc.add_ordinate_dimension(active, dim.clone())
+                            .map(|_| ())
+                            .map_err(|cause| cause.to_string())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
+            GuiDrawingDimensionAction::UpdateOrdinate { drawing, dimension } => {
+                self.require_editable_drawing(*drawing)?;
+                let dim = (**dimension).clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Edit Ordinate Dimension", |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        doc.update_ordinate_dimension(active, dim.clone())
+                            .map_err(|cause| cause.to_string())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
+            GuiDrawingDimensionAction::UpdateOrdinateBatch {
+                drawing,
+                label,
+                dimensions,
+            } => {
+                self.require_editable_drawing(*drawing)?;
+                let batch = dimensions.clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run(label, |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        doc.update_ordinate_dimensions(active, batch.clone())
+                            .map_err(|cause| cause.to_string())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
+            GuiDrawingDimensionAction::DeleteOrdinate { drawing, name } => {
+                self.require_editable_drawing(*drawing)?;
+                let target = name.clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Delete Ordinate Dimension", |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        doc.delete_ordinate_dimension(active, &target)
+                            .map(|_| ())
+                            .map_err(|cause| cause.to_string())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
+            GuiDrawingDimensionAction::SetOrdinateOriginVisibility {
+                drawing,
+                origin_name,
+                visible,
+            } => {
+                self.require_editable_drawing(*drawing)?;
+                let target = origin_name.clone();
+                let vis = *visible;
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Hide Origin Indicator", |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        doc.set_ordinate_origin_visibility(active, &target, vis)
+                            .map_err(|cause| cause.to_string())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
             GuiDrawingDimensionAction::SaveStyle { drawing, style } => {
                 self.require_editable_drawing(*drawing)?;
                 let style = (**style).clone();

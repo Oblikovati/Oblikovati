@@ -220,7 +220,28 @@ pub(super) fn annotate_dimension(
     }
     drop(disabled);
 
-    let (pos_style, _) = icons.appearance.cell(3);
+    let (pos_ord, size_ord) = icons.appearance.cell(3);
+    icons.cursor(ui, origin, pos_ord);
+    let ordinate_active = owners
+        .workspaces
+        .crop_tools
+        .general_dimension
+        .ordinate
+        .is_active();
+    let disabled = ui.begin_disabled(!can_dim);
+    if icons.button(ui, "Ordinate", Glyph::DrawingOrdinate, size_ord) {
+        owners
+            .workspaces
+            .crop_tools
+            .general_dimension
+            .start_ordinate(state);
+    }
+    if ordinate_active {
+        draw_active_ribbon_highlight(ui);
+    }
+    drop(disabled);
+
+    let (pos_style, _) = icons.appearance.cell(4);
     icons.cursor(ui, origin, [pos_style[0], pos_style[1] + 10.0]);
     let selected_dim = owners
         .workspaces
