@@ -13,7 +13,7 @@ pub(super) fn draw_occurrences(
 ) {
     for (index, row) in rows.iter().enumerate() {
         let _id = ui.push_id(format!("occurrence-{index}"));
-        let _muted = row.suppressed.then(|| {
+        let _muted = (row.suppressed || row.hidden).then(|| {
             ui.push_style_color(StyleColor::Text, ui.style_color(StyleColor::TextDisabled))
         });
         if row.virtual_ {
@@ -118,6 +118,20 @@ fn occurrence_menu(
         return;
     };
     let top_level_ready = row.path.len() == 1 && !state.transaction_open;
+    if ui
+        .menu_item_config("Visibility")
+        .selected(!row.hidden)
+        .enabled(top_level_ready)
+        .build()
+    {
+        actions.push(GuiShellAction::BrowserChoice {
+            document: state.document.unwrap_or(0),
+            choice: crate::GuiBrowserChoice::SetOccurrenceVisible {
+                path: row.path.clone(),
+                visible: row.hidden,
+            },
+        });
+    }
     if ui
         .menu_item_config("Grounded")
         .selected(row.grounded)

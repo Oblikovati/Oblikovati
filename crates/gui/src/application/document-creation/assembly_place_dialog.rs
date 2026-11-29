@@ -126,15 +126,15 @@ impl AssemblyPlaceDialog {
             let disabled =
                 ui.begin_disabled(action.as_ref().is_none_or(|item| !item.enabled(state)));
             if crate::widget_abi::button(ui, "Place", [90., 0.]) {
-                self.clear_preview(actions);
                 if let Some(action) = action {
                     actions.push(action);
                 }
-                self.set_document(None);
+                self.name = next_occurrence_name(&self.name);
             }
             drop(disabled);
             ui.same_line();
-            if crate::widget_abi::button(ui, "Cancel", [90., 0.]) || ui.is_key_pressed(Key::Escape)
+            if crate::widget_abi::button(ui, "Cancel", [90., 0.])
+                || (ui.is_window_focused() && ui.is_key_pressed(Key::Escape))
             {
                 self.clear_preview(actions);
                 self.set_document(None);
@@ -229,6 +229,15 @@ impl AssemblyPlaceDialog {
             },
         })
     }
+}
+
+fn next_occurrence_name(current: &str) -> String {
+    if let Some((prefix, suffix)) = current.rsplit_once(':')
+        && let Ok(index) = suffix.parse::<usize>()
+    {
+        return format!("{prefix}:{}", index + 1);
+    }
+    format!("{current}:2")
 }
 
 #[cfg(test)]

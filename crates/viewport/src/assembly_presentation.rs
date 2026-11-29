@@ -63,7 +63,7 @@ fn present_nested<S: AssemblyPresentationSource>(
     for (ordinal, occurrence) in occurrences
         .iter()
         .enumerate()
-        .filter(|(_, item)| !item.suppressed && !item.virtual_)
+        .filter(|(_, item)| !item.suppressed && !item.hidden && !item.virtual_)
     {
         append_occurrence(
             source,

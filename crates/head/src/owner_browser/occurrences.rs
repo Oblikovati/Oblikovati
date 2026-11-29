@@ -99,6 +99,7 @@ fn occurrence_row<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
         name: occurrence.name.clone(),
         component: occurrence.component.clone(),
         suppressed: occurrence.suppressed,
+        hidden: occurrence.hidden,
         grounded: occurrence.grounded,
         virtual_: occurrence.virtual_,
         deferred,
