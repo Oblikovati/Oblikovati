@@ -230,11 +230,13 @@ pub(crate) fn run(root: &Path, runner: &dyn Runner, task: &str) -> BuildResult<(
         docs::check_rust_sources(root)?;
     }
     let workspaces = inventory(root, runner)?;
-    check_display(
-        &workspaces,
-        cfg!(target_os = "linux"),
-        std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some(),
-    )?;
+    if task == "test" {
+        check_display(
+            &workspaces,
+            cfg!(target_os = "linux"),
+            std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some(),
+        )?;
+    }
     for workspace in &workspaces {
         if task == "test" {
             workspace_tests(runner, workspace)?;
