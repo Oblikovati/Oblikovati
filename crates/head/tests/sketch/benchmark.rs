@@ -122,6 +122,15 @@ mod parallel_fixtures;
 #[cfg(target_os = "linux")]
 #[path = "parallel/history.rs"]
 mod parallel_history;
+#[cfg(target_os = "linux")]
+#[path = "perpendicular/ellipse.rs"]
+mod perpendicular_ellipse;
+#[cfg(target_os = "linux")]
+#[path = "perpendicular/fixtures.rs"]
+mod perpendicular_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "perpendicular/lines.rs"]
+mod perpendicular_lines;
 #[path = "point/steps.rs"]
 mod point;
 #[path = "precise-input/steps.rs"]
@@ -185,6 +194,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "horizontal",
     "line",
     "parallel",
+    "perpendicular",
     "point",
     "precise-input",
     "rectangle-center",

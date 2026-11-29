@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure conflict detection and preferred-point helpers for sketch geometric constraints.
 use oblikovati_api::{types::*, wire::AddConstraintArgs};
-use oblikovati_model::sketch::{LineRelation, PlanarConstraint, Sketch2D, SketchEntityId};
+use oblikovati_model::sketch::{
+    LineRelation, PlanarConstraint, Sketch2D, SketchAxisOperand, SketchEntityId,
+};
 
 pub(super) enum GeometricConflict {
     FixedOrReference,
@@ -100,6 +102,8 @@ pub(super) fn detect_geometric_conflict(
         if curve_is_fixed(geometry, pair[0]) && curve_is_fixed(geometry, pair[1]) {
             return Some(GeometricConflict::FixedOrReference);
         }
+    } else if kind == GEO_CONSTRAINT_PERPENDICULAR {
+        return detect_perpendicular_conflict(geometry, request, refs);
     } else if kind == GEO_CONSTRAINT_CONCENTRIC
         && let [a, b] = *refs
     {
@@ -112,6 +116,117 @@ pub(super) fn detect_geometric_conflict(
         }
     }
     None
+}
+
+fn detect_perpendicular_conflict(
+    geometry: &Sketch2D,
+    request: &AddConstraintArgs,
+    refs: &[u64],
+) -> Option<GeometricConflict> {
+    let [a, b] = *refs else {
+        return None;
+    };
+    let pair = [SketchEntityId(a), SketchEntityId(b)];
+    if geometry.line(pair[0]).is_ok() && geometry.line(pair[1]).is_ok() {
+        if has_line_relation(geometry, pair, LineRelation::Perpendicular) {
+            return Some(GeometricConflict::AlreadyExists);
+        }
+        if entity_is_fixed(geometry, pair[0]) && entity_is_fixed(geometry, pair[1]) {
+            return Some(GeometricConflict::FixedOrReference);
+        }
+        if has_line_relation(geometry, pair, LineRelation::Parallel)
+            || has_line_relation(geometry, pair, LineRelation::Collinear)
+        {
+            return Some(GeometricConflict::OverConstrained);
+        }
+        return None;
+    }
+    let first_major = request
+        .use_ellipse_one_major_axis
+        .as_deref()
+        .copied()
+        .unwrap_or(true);
+    let second_major = request
+        .use_ellipse_two_major_axis
+        .as_deref()
+        .copied()
+        .unwrap_or(true);
+    let axes = [
+        axis_operand(geometry, pair[0], first_major)?,
+        axis_operand(geometry, pair[1], second_major)?,
+    ];
+    if has_axis_relation(geometry, axes, true) {
+        return Some(GeometricConflict::AlreadyExists);
+    }
+    if axis_is_fixed(geometry, axes[0]) && axis_is_fixed(geometry, axes[1]) {
+        return Some(GeometricConflict::FixedOrReference);
+    }
+    if has_axis_relation(geometry, axes, false) || has_axis_collinear(geometry, axes) {
+        return Some(GeometricConflict::OverConstrained);
+    }
+    None
+}
+
+fn axis_operand(
+    geometry: &Sketch2D,
+    id: SketchEntityId,
+    major_axis: bool,
+) -> Option<SketchAxisOperand> {
+    if geometry.line(id).is_ok() {
+        return Some(SketchAxisOperand::Line { line: id });
+    }
+    if geometry.ellipse(id).is_ok() {
+        return Some(SketchAxisOperand::Ellipse {
+            ellipse: id,
+            major_axis,
+        });
+    }
+    None
+}
+
+fn axis_is_fixed(geometry: &Sketch2D, operand: SketchAxisOperand) -> bool {
+    match operand {
+        SketchAxisOperand::Line { line } => entity_is_fixed(geometry, line),
+        SketchAxisOperand::Ellipse { .. } => false,
+    }
+}
+
+fn has_line_relation(
+    geometry: &Sketch2D,
+    pair: [SketchEntityId; 2],
+    relation: LineRelation,
+) -> bool {
+    geometry.constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            PlanarConstraint::Lines { lines, relation: r }
+                if r == relation && (lines == pair || lines == [pair[1], pair[0]])
+        )
+    })
+}
+
+fn has_axis_relation(
+    geometry: &Sketch2D,
+    pair: [SketchAxisOperand; 2],
+    perpendicular: bool,
+) -> bool {
+    geometry.constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            PlanarConstraint::AxisRelation { axes, perpendicular: p }
+                if p == perpendicular && (axes == pair || axes == [pair[1], pair[0]])
+        )
+    })
+}
+
+fn has_axis_collinear(geometry: &Sketch2D, pair: [SketchAxisOperand; 2]) -> bool {
+    geometry.constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            PlanarConstraint::AxisCollinear { axes }
+                if axes == pair || axes == [pair[1], pair[0]]
+        )
+    })
 }
 
 fn centered_curve_center(geometry: &Sketch2D, id: SketchEntityId) -> Option<SketchEntityId> {

@@ -58,8 +58,19 @@ fn relation_marks_for(
             .collect(),
         PlanarConstraint::Lines {
             lines,
-            relation: LineRelation::Parallel,
+            relation: LineRelation::Parallel | LineRelation::Perpendicular,
         } => {
+            let text = if matches!(
+                relation,
+                PlanarConstraint::Lines {
+                    relation: LineRelation::Perpendicular,
+                    ..
+                }
+            ) {
+                "Perp"
+            } else {
+                "//"
+            };
             let related = lines.to_vec();
             [lines[1], lines[0]]
                 .into_iter()
@@ -67,7 +78,7 @@ fn relation_marks_for(
                     Some(RelationMark {
                         id,
                         at: line_middle(geometry, line)?,
-                        text: "//".into(),
+                        text: text.into(),
                         related: related.clone(),
                     })
                 })
@@ -77,7 +88,7 @@ fn relation_marks_for(
             axes,
             perpendicular,
         } => {
-            let text = if *perpendicular { "⊥" } else { "//" };
+            let text = if *perpendicular { "Perp" } else { "//" };
             let related = vec![axes[0].entity(), axes[1].entity()];
             [axes[1], axes[0]]
                 .into_iter()

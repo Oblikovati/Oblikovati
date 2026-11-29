@@ -21,12 +21,10 @@ use operands::OperandCategory::{Circular, Elliptical, Line, Point};
 
 pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> bool {
     match choice {
-        GuiSketchConstraint::Parallel => {
+        GuiSketchConstraint::Parallel | GuiSketchConstraint::Perpendicular => {
             matches!(operands::category(kind), Some(Line | Elliptical))
         }
-        GuiSketchConstraint::Perpendicular | GuiSketchConstraint::Collinear => {
-            operands::category(kind) == Some(Line)
-        }
+        GuiSketchConstraint::Collinear => operands::category(kind) == Some(Line),
         GuiSketchConstraint::Concentric => {
             matches!(operands::category(kind), Some(Circular | Elliptical))
         }
@@ -53,13 +51,13 @@ pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'stati
         GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
             "Select a line or two points (hold Shift to switch modes). Escape cancels."
         }
-        GuiSketchConstraint::Parallel if has_pick => {
+        GuiSketchConstraint::Parallel | GuiSketchConstraint::Perpendicular if has_pick => {
             "Select second line or ellipse axis. Escape cancels."
         }
-        GuiSketchConstraint::Parallel => "Select first line or ellipse axis. Escape cancels.",
-        GuiSketchConstraint::Perpendicular | GuiSketchConstraint::Collinear => {
-            "Select two lines. Escape cancels."
+        GuiSketchConstraint::Parallel | GuiSketchConstraint::Perpendicular => {
+            "Select first line or ellipse axis. Escape cancels."
         }
+        GuiSketchConstraint::Collinear => "Select two lines. Escape cancels.",
         GuiSketchConstraint::Equal => "Select two lines, or two circles/arcs. Escape cancels.",
         GuiSketchConstraint::Concentric if has_pick => {
             "Select second arc, circle, or ellipse. Escape cancels."
@@ -111,7 +109,18 @@ impl SketchGeometricState {
             }]);
         }
         if self.choice == GuiSketchConstraint::Parallel {
-            return Ok(parallel_requests(&operands, index));
+            return Ok(axis_relation_requests(
+                GEO_CONSTRAINT_PARALLEL,
+                &operands,
+                index,
+            ));
+        }
+        if self.choice == GuiSketchConstraint::Perpendicular {
+            return Ok(axis_relation_requests(
+                GEO_CONSTRAINT_PERPENDICULAR,
+                &operands,
+                index,
+            ));
         }
         let centered: Vec<SketchEntityId> = operands
             .iter()
@@ -275,7 +284,11 @@ fn fixed_point_requests(
     Ok(requests)
 }
 
-fn parallel_requests(operands: &[operands::SketchOperand], index: i64) -> Vec<AddConstraintArgs> {
+fn axis_relation_requests(
+    kind: GeometricConstraintKind,
+    operands: &[operands::SketchOperand],
+    index: i64,
+) -> Vec<AddConstraintArgs> {
     let axes: Vec<_> = operands
         .iter()
         .filter(|op| matches!(op.category, Line | Elliptical))
@@ -287,7 +300,7 @@ fn parallel_requests(operands: &[operands::SketchOperand], index: i64) -> Vec<Ad
     let has_ellipse = first.category == Elliptical || second.category == Elliptical;
     vec![AddConstraintArgs {
         sketch_index: index,
-        kind: GEO_CONSTRAINT_PARALLEL.0.to_string(),
+        kind: kind.0.to_string(),
         entities: Some(vec![first.id.0, second.id.0]),
         use_ellipse_one_major_axis: has_ellipse.then(|| std::boxed::Box::new(true)),
         use_ellipse_two_major_axis: has_ellipse.then(|| std::boxed::Box::new(true)),

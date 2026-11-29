@@ -291,6 +291,7 @@ impl<
                 GuiSketchConstraint::Horizontal
                     | GuiSketchConstraint::Vertical
                     | GuiSketchConstraint::Parallel
+                    | GuiSketchConstraint::Perpendicular
             )
             && let Some(ellipse_id) = tool.hovered_ellipse
         {

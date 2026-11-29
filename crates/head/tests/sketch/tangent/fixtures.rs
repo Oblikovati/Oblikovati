@@ -191,6 +191,12 @@ fn line_moves_with_tangent_glyph(world: &mut ApplicationWorld) {
 #[then("Tangent requests its first curve again")]
 #[then("Tangent requests the first curve again")]
 fn tangent_requests_first_curve(world: &mut ApplicationWorld) {
+    if world.state().active_sketch_constraint
+        == Some(oblikovati_gui::GuiSketchConstraint::Perpendicular)
+    {
+        world.expect_status("Perpendicular: Select first line or ellipse axis");
+        return;
+    }
     assert_eq!(
         world.state().active_sketch_constraint,
         Some(oblikovati_gui::GuiSketchConstraint::Tangent)

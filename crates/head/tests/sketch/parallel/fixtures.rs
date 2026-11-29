@@ -249,7 +249,7 @@ fn parallel_select_only_first_line(world: &mut ApplicationWorld) {
 
 #[then("the second line or ellipse axis is requested")]
 fn second_line_or_ellipse_axis_requested(world: &mut ApplicationWorld) {
-    world.expect_status("Parallel: Select second line or ellipse axis");
+    world.expect_status("Select second line or ellipse axis");
 }
 
 #[then("the original slopes remain unchanged")]

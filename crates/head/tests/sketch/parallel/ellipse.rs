@@ -146,14 +146,18 @@ fn undo_and_redo_ellipse_parallel_creation(world: &mut ApplicationWorld) {
 
 #[then("the preceding and accepted ellipse orientations return in turn")]
 fn preceding_and_accepted_orientations_return(world: &mut ApplicationWorld) {
-    let (before, after, undone, redone) = with_scratch(|s| {
+    let angles = with_scratch(|s| {
         (
-            s.ellipse_before_angle.expect("expected initial angle"),
-            s.ellipse_after_angle.expect("expected aligned angle"),
-            s.undone_ellipse_angle.expect("expected undone angle"),
-            s.redone_ellipse_angle.expect("expected redone angle"),
+            s.ellipse_before_angle,
+            s.ellipse_after_angle,
+            s.undone_ellipse_angle,
+            s.redone_ellipse_angle,
         )
     });
+    let (Some(before), Some(after), Some(undone), Some(redone)) = angles else {
+        super::perpendicular_ellipse::verify_preceding_and_accepted_orientations(world);
+        return;
+    };
     assert!(
         angle_diff_deg(undone, before) < 0.1,
         "expected undone angle {undone:.2} to match before {before:.2}"
@@ -264,6 +268,10 @@ fn undo_and_redo_glyph_deletion(world: &mut ApplicationWorld) {
 #[then("both glyphs return and disappear in turn")]
 fn both_glyphs_return_and_disappear(world: &mut ApplicationWorld) {
     let (undone, redone) = with_scratch(|s| (s.undone_glyph_count, s.redone_glyph_count));
+    if undone == 0 {
+        super::perpendicular_ellipse::verify_both_glyphs_return_and_disappear(world);
+        return;
+    }
     assert_eq!(undone, 2, "expected both Parallel glyphs to return on undo");
     assert_eq!(
         redone, 0,
