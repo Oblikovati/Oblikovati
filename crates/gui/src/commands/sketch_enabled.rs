@@ -108,6 +108,13 @@ pub(super) fn dimension_action(
         crate::GuiDimensionAction::Start => {
             state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
         }
+        crate::GuiDimensionAction::AutoDimension(sub) => match sub {
+            crate::GuiAutoDimensionAction::Start => {
+                state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
+            }
+            crate::GuiAutoDimensionAction::Done => state.auto_dimension.is_some(),
+            _ => state.auto_dimension.is_some() && !state.transaction_open,
+        },
         crate::GuiDimensionAction::SetOrientation(_) => {
             !state.transaction_open && state.dimension_orientation.is_some()
         }

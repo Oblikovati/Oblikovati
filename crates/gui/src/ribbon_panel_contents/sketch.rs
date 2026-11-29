@@ -47,7 +47,18 @@ pub(super) fn sketch_constraint_controls(
         "Dimension",
         GuiShellAction::Dimension(crate::GuiDimensionAction::Start),
         state,
-        [108., 42.],
+        [108., 20.],
+        actions,
+    );
+    icons.cursor(ui, origin, [116., 22.]);
+    icons.command_button(
+        ui,
+        "Auto Dimension",
+        GuiShellAction::Dimension(crate::GuiDimensionAction::AutoDimension(
+            crate::GuiAutoDimensionAction::Start,
+        )),
+        state,
+        [108., 20.],
         actions,
     );
 }

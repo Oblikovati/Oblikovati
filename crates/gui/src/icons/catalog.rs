@@ -31,6 +31,7 @@ glyph_catalog! {
     Ellipse => "ellipse",
     SplineInterpolation => "spline",
     Dimension => "dimension",
+    AutoDimension => "auto-dimension",
     Coincident => "coincident",
     Intersection => "inference-intersection",
     Midpoint => "inference-midpoint",

@@ -13,6 +13,7 @@ pub(crate) enum SketchToolState {
     Placement(Box<SketchPlacementState>),
     Geometric(Box<SketchGeometricState>),
     Dimension(Box<crate::sketch_dimension::SketchDimensionState>),
+    AutoDimension(Box<crate::owner::sketch_tools_gui::auto_dimension::SketchAutoDimensionState>),
     Measure(Box<crate::sketch_inspect::measure::SketchMeasureState>),
     Region(Box<crate::sketch_inspect::region_properties::SketchRegionState>),
     InsertSplinePoint(Box<crate::owner::sketch_tools_gui::sketch_spline::SketchInsertPointState>),
@@ -29,6 +30,7 @@ impl SketchToolState {
             Self::Chamfer(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Geometric(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Dimension(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::AutoDimension(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Measure(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Region(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::InsertSplinePoint(tool) => {
@@ -47,6 +49,7 @@ impl SketchToolState {
             Self::Text(_) => "Text",
             Self::Geometric(tool) => tool.choice.label(),
             Self::Dimension(_) => "Dimension",
+            Self::AutoDimension(_) => "Auto Dimension",
             Self::Measure(_) => "Measure",
             Self::Region(_) => "Region Properties",
             Self::InsertSplinePoint(_) => "Insert Point",

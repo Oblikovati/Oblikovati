@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#[path = "owner_sketch_auto_dimension.rs"]
+pub(crate) mod auto_dimension;
 #[path = "owner_sketch_spline.rs"]
 pub(crate) mod sketch_spline;
 #[path = "owner_spline_placement.rs"]

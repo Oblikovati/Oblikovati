@@ -34,6 +34,7 @@ pub(crate) struct ExternalDockWindows {
     pub region: ExternalDockWindow,
     pub sketch_move: ExternalDockWindow,
     pub sketch_chamfer: ExternalDockWindow,
+    pub auto_dimension: ExternalDockWindow,
 }
 impl Default for ExternalDockWindows {
     fn default() -> Self {
@@ -43,6 +44,7 @@ impl Default for ExternalDockWindows {
             region: ExternalDockWindow::new("Region Properties"),
             sketch_move: ExternalDockWindow::new("Move"),
             sketch_chamfer: ExternalDockWindow::new("2D Chamfer"),
+            auto_dimension: ExternalDockWindow::new("Auto Dimension"),
         }
     }
 }
@@ -54,6 +56,8 @@ impl ExternalDockWindows {
         self.sketch_move.synchronize(state.sketch_move.is_some());
         self.sketch_chamfer
             .synchronize(state.sketch_chamfer.is_some());
+        self.auto_dimension
+            .synchronize(state.auto_dimension.is_some());
     }
     pub(crate) fn observe_actions(&self, actions: &[crate::GuiShellAction]) {
         for action in actions {
@@ -71,6 +75,9 @@ impl ExternalDockWindows {
                 crate::GuiShellAction::SketchChamfer(
                     crate::GuiSketchChamferAction::Ok | crate::GuiSketchChamferAction::Cancel,
                 ) => self.sketch_chamfer.synchronize(false),
+                crate::GuiShellAction::Dimension(crate::GuiDimensionAction::AutoDimension(
+                    crate::GuiAutoDimensionAction::Done,
+                )) => self.auto_dimension.synchronize(false),
                 _ => {}
             }
         }
@@ -83,7 +90,8 @@ impl ExternalDockWindows {
         self.measure.register_dockable(registry)?;
         self.region.register_dockable(registry)?;
         self.sketch_move.register_dockable(registry)?;
-        self.sketch_chamfer.register_dockable(registry)
+        self.sketch_chamfer.register_dockable(registry)?;
+        self.auto_dimension.register_dockable(registry)
     }
 }
 

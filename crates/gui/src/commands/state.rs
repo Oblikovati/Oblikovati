@@ -294,6 +294,7 @@ pub struct GuiCommandState {
     /// Current canvas move stage when the Move tool is open.
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,
     pub sketch_chamfer: Option<crate::GuiSketchChamferStatus>,
+    pub auto_dimension: Option<crate::GuiAutoDimensionStatus>,
     /// True while the interactive sketch Trim command is active.
     pub sketch_trim_active: bool,
     pub sketch_text: Option<crate::GuiSketchTextDraft>,

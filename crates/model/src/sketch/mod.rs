@@ -11,6 +11,11 @@ mod arc_residual;
 mod arc_sweep;
 mod arc_sweep_preserve;
 mod authoring;
+mod auto_dimension;
+pub use auto_dimension::{
+    AutoDimensionEntry, AutoDimensionOptions, AutoDimensionPlan, plan_auto_dimension,
+    removable_auto_dimensions,
+};
 mod center_point;
 mod centerline;
 mod curve_format;

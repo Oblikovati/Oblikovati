@@ -183,6 +183,9 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::Dimension => {
             include_str!("../../assets/identity/cmd-sketch-dimension-linear-32.svg")
         }
+        IconGlyph::AutoDimension => {
+            include_str!("../../assets/identity/cmd-sketch-auto-dimension-32.svg")
+        }
         IconGlyph::Select => {
             include_str!("../../assets/identity/cmd-app-viewport-entity-selection-32.svg")
         }

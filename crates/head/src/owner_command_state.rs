@@ -428,6 +428,7 @@ impl<
             dimensions_needed: self.gui_dimensions_needed(document),
             sketch_move: self.gui_sketch_move_stage(),
             sketch_chamfer: self.gui_sketch_chamfer_status(),
+            auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),
             sketch_text: self.gui_sketch_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),
