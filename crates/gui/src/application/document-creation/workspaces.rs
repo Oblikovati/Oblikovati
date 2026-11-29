@@ -25,6 +25,8 @@ mod drawing_lines;
 mod drawing_markup;
 #[path = "drawing_projected_overlay.rs"]
 mod drawing_projected_overlay;
+#[path = "drawing_section_overlay.rs"]
+mod drawing_section_overlay;
 #[path = "drawing_sheet_hit_test.rs"]
 mod drawing_sheet_hit_test;
 #[path = "drawing_sheet_interaction.rs"]
@@ -33,6 +35,8 @@ mod drawing_sheet_interaction;
 mod drawing_view_labels;
 #[path = "insert_dialog.rs"]
 mod insert_dialog;
+#[path = "section_view_dialog.rs"]
+mod section_view_dialog;
 #[path = "projected_view_tool.rs"]
 mod projected_view_tool;
 use insert_dialog::InsertDialog;
@@ -75,6 +79,7 @@ pub(crate) struct DocumentWorkspaces {
     projected_view: projected_view_tool::ProjectedViewTool,
     auxiliary_view: auxiliary_view_dialog::AuxiliaryViewDialog,
     detail_view: detail_view_dialog::DetailViewDialog,
+    section_view: section_view_dialog::SectionViewDialog,
     sheet_interaction: drawing_sheet_interaction::DrawingSheetInteraction,
     assembly_place: assembly_place_dialog::AssemblyPlaceDialog,
     selected_drawing_view: Option<String>,
@@ -89,6 +94,7 @@ impl Default for DocumentWorkspaces {
             projected_view: Default::default(),
             auxiliary_view: Default::default(),
             detail_view: Default::default(),
+            section_view: Default::default(),
             sheet_interaction: Default::default(),
             assembly_place: Default::default(),
             selected_drawing_view: None,
@@ -105,6 +111,7 @@ impl DocumentWorkspaces {
         self.base_view.register_dockable(registry)?;
         self.auxiliary_view.register_dockable(registry)?;
         self.detail_view.register_dockable(registry)?;
+        self.section_view.register_dockable(registry)?;
         self.assembly_place.register_dockable(registry)
     }
     pub(crate) fn sync_before_docking(
@@ -116,6 +123,7 @@ impl DocumentWorkspaces {
         self.projected_view.sync_before_docking(state, actions);
         self.auxiliary_view.sync_before_docking(state, actions);
         self.detail_view.sync_before_docking(state);
+        self.section_view.sync_before_docking(state, actions);
         self.assembly_place.sync_before_docking(state, actions);
     }
     pub(crate) fn set_selected_drawing_view(&mut self, view: Option<&str>) {
@@ -160,6 +168,10 @@ impl DocumentWorkspaces {
             ..Default::default()
         });
     }
+    pub(crate) fn request_section_view(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.section_view.start(state);
+    }
     pub(crate) fn open_edit_drawing_view(&mut self, state: &GuiCommandState, view_name: &str) {
         self.detail_view.cancel();
         self.base_view.open_edit(state, view_name);
@@ -169,6 +181,7 @@ impl DocumentWorkspaces {
             .status_prompt()
             .or_else(|| self.auxiliary_view.status_prompt())
             .or_else(|| self.detail_view.status_prompt())
+            .or_else(|| self.section_view.status_prompt())
     }
     pub(crate) fn take_selected_drawing_view(&mut self) -> Option<String> {
         self.sheet_interaction.take_selected_view()
@@ -195,6 +208,7 @@ impl DocumentWorkspaces {
             || self.projected_view.needs_frame()
             || self.auxiliary_view.needs_frame()
             || self.detail_view.needs_frame()
+            || self.section_view.needs_frame()
             || self.assembly_place.needs_frame()
     }
     /// Draw the active document's surroundings; example: `workspaces.panel(ui, &state, area)`.
@@ -214,13 +228,12 @@ impl DocumentWorkspaces {
         }
         match state.document_type {
             Some(DOCUMENT_DRAWING) if !detached => {
-                draw_active_sheet_with_preview(
-                    ui,
-                    state,
-                    area,
-                    self.detail_view.preview_fence(),
-                    self.selected_drawing_view.as_deref(),
-                );
+                let overlays = SheetOverlays {
+                    detail_fence: self.detail_view.preview_fence(),
+                    section_line: self.section_view.preview_line(),
+                    selected_view: self.selected_drawing_view.as_deref(),
+                };
+                draw_active_sheet_with_preview(ui, state, area, overlays);
                 self.sheet_interaction.handle(
                     ui,
                     state,
@@ -229,6 +242,7 @@ impl DocumentWorkspaces {
                     &mut self.projected_view,
                     &mut self.auxiliary_view,
                     &mut self.detail_view,
+                    &mut self.section_view,
                     actions,
                 );
             }
@@ -240,6 +254,7 @@ impl DocumentWorkspaces {
         self.projected_view.panel(ui, state, actions);
         self.auxiliary_view.panel(ui, state, actions);
         self.detail_view.panel(ui, state, actions);
+        self.section_view.panel(ui, state, actions);
         self.assembly_place.panel(ui, state, actions);
     }
 }
@@ -251,37 +266,27 @@ fn active_name(state: &GuiCommandState) -> &str {
         .map_or("", |row| row.name.as_str())
 }
 
+#[derive(Default)]
+struct SheetOverlays<'a> {
+    detail_fence: Option<([f64; 2], [f64; 2], oblikovati_model::drawing::DetailFenceShape, &'a str)>,
+    section_line: Option<drawing_section_overlay::SectionLinePreview<'a>>,
+    selected_view: Option<&'a str>,
+}
+
 pub(crate) fn draw_active_sheet(ui: &Ui, state: &GuiCommandState, area: WorkspaceArea) -> bool {
-    draw_active_sheet_with_preview(ui, state, area, None, None)
+    draw_active_sheet_with_preview(ui, state, area, SheetOverlays::default())
 }
 fn draw_active_sheet_with_preview(
     ui: &Ui,
     state: &GuiCommandState,
     area: WorkspaceArea,
-    preview_fence: Option<(
-        [f64; 2],
-        [f64; 2],
-        oblikovati_model::drawing::DetailFenceShape,
-        &str,
-    )>,
-    selected_view: Option<&str>,
+    overlays: SheetOverlays<'_>,
 ) -> bool {
-    let Some(id) = state.document else {
-        return false;
-    };
-    let Some(drawing) = state.drawing_documents.get(&id) else {
-        return false;
-    };
+    let Some(id) = state.document else { return false };
+    let Some(drawing) = state.drawing_documents.get(&id) else { return false };
     sheet_on_list(
-        ui,
-        &ui.get_background_draw_list(),
-        active_name(state),
-        area,
-        drawing,
-        state.drawing_projections.get(&id),
-        sheet_color(ui),
-        preview_fence,
-        selected_view,
+        ui, &ui.get_background_draw_list(), active_name(state), area,
+        drawing, state.drawing_projections.get(&id), sheet_color(ui), overlays,
     );
     true
 }
@@ -321,15 +326,8 @@ pub(crate) fn draw_sheet_in_window(
     };
     if height > 0. {
         sheet_on_list(
-            ui,
-            &ui.get_window_draw_list(),
-            name,
-            area,
-            drawing,
-            projection,
-            sheet_color(ui),
-            None,
-            None,
+            ui, &ui.get_window_draw_list(), name, area, drawing, projection,
+            sheet_color(ui), SheetOverlays::default(),
         );
     }
     ui.dummy([0., height]);
@@ -350,13 +348,7 @@ fn sheet_on_list(
     drawing: &oblikovati_model::drawing::DrawingDocument,
     projection: Option<&crate::GuiDrawingProjection>,
     paper: [f32; 4],
-    preview_fence: Option<(
-        [f64; 2],
-        [f64; 2],
-        oblikovati_model::drawing::DetailFenceShape,
-        &str,
-    )>,
-    selected_view: Option<&str>,
+    overlays: SheetOverlays<'_>,
 ) {
     let sheet = &drawing.sheets()[drawing.active_sheet()];
     let Ok(dimensions) = sheet.dimensions_mm() else {
@@ -400,7 +392,7 @@ fn sheet_on_list(
         list,
         &sheet.views,
         projection,
-        selected_view,
+        overlays.selected_view,
         area_clip,
         [minimum, maximum],
         dimensions,
@@ -410,7 +402,15 @@ fn sheet_on_list(
             ui,
             list,
             &sheet.views,
-            preview_fence,
+            overlays.detail_fence,
+            [minimum, maximum],
+            dimensions,
+        );
+        drawing_section_overlay::draw(
+            ui,
+            list,
+            &sheet.views,
+            overlays.section_line,
             [minimum, maximum],
             dimensions,
         );

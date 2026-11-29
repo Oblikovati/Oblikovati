@@ -5,9 +5,11 @@ use super::base_view_dialog::BaseViewDialog;
 use super::detail_view_dialog::{DetailStage, DetailViewDialog};
 use super::drawing_lines::screen_point;
 use super::drawing_sheet_hit_test::{
-    hit_test_detail_fence, hit_test_view, pick_parent_straight_edge, screen_to_sheet_mm,
+    hit_test_detail_fence, hit_test_section_line, hit_test_view, pick_parent_straight_edge,
+    screen_to_sheet_mm,
 };
 use super::projected_view_tool::{ProjectedStage, ProjectedViewTool};
+use super::section_view_dialog::{SectionStage, SectionViewDialog};
 use super::{WorkspaceArea, sheet_rectangle};
 use crate::{GuiCommandState, GuiDrawingProjection, GuiDrawingViewAlignmentMode, GuiShellAction};
 use imgui::{MouseButton, Ui};
@@ -16,6 +18,7 @@ use oblikovati_model::drawing::DrawingDocument;
 
 const VIEW_MENU_POPUP: &str = "##drawing-view-context-menu";
 const FENCE_MENU_POPUP: &str = "##drawing-detail-fence-menu";
+const SECTION_LINE_MENU_POPUP: &str = "##drawing-section-line-menu";
 const BOUNDARY_COLOR: [f32; 4] = [0.12, 0.56, 0.24, 1.];
 const MARKER_FILL: [f32; 4] = [0.16, 0.68, 0.30, 0.92];
 const MARKER_OUTLINE: [f32; 4] = [0.06, 0.34, 0.14, 1.];
@@ -24,6 +27,7 @@ const MARKER_OUTLINE: [f32; 4] = [0.06, 0.34, 0.14, 1.];
 pub(super) struct DrawingSheetInteraction {
     context_view: Option<String>,
     context_fence: Option<String>,
+    context_section_line: Option<String>,
     selected_view: Option<String>,
 }
 
@@ -82,6 +86,7 @@ impl DrawingSheetInteraction {
         projected_view: &mut ProjectedViewTool,
         auxiliary_view: &mut AuxiliaryViewDialog,
         detail_view: &mut DetailViewDialog,
+        section_view: &mut SectionViewDialog,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(id) = state.document else {
@@ -159,6 +164,36 @@ impl DrawingSheetInteraction {
                     DetailStage::Idle => {}
                 }
             }
+        } else if !over_ui && inside_area && section_view.is_active() {
+            match section_view.stage {
+                SectionStage::SelectParentView => {
+                    if ui.is_mouse_clicked(MouseButton::Left)
+                        && let Some(projection) = state.drawing_projections.get(&id)
+                        && let Some(view_name) = hit_test_view(
+                            pointer, drawing, projection, minimum, maximum, dimensions, true,
+                        )
+                    {
+                        section_view.select_parent(state, &view_name);
+                    }
+                }
+                SectionStage::DrawCuttingLine { .. } => {
+                    if ui.is_mouse_clicked(MouseButton::Left) {
+                        let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
+                        section_view.handle_sheet_click(sheet_mm, state, actions);
+                    } else if ui.is_mouse_released(MouseButton::Right) {
+                        section_view.request_line_menu();
+                    }
+                }
+                SectionStage::PickLocation { .. } => {
+                    let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
+                    if ui.is_mouse_clicked(MouseButton::Left) {
+                        section_view.handle_sheet_click(sheet_mm, state, actions);
+                    } else {
+                        section_view.update_hover(sheet_mm);
+                    }
+                }
+                SectionStage::Idle => {}
+            }
         } else if !over_ui && inside_sheet && auxiliary_view.is_active() {
             handle_auxiliary_sheet_input(
                 ui,
@@ -177,6 +212,8 @@ impl DrawingSheetInteraction {
                 let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
                 base_view.add_projected_at(sheet_mm);
             } else if let Some(projection) = state.drawing_projections.get(&id) {
+                let section_hit =
+                    hit_test_section_line(pointer, drawing, minimum, maximum, dimensions);
                 let fence_hit =
                     hit_test_detail_fence(pointer, drawing, minimum, maximum, dimensions);
                 let hit = hit_test_view(
@@ -191,7 +228,11 @@ impl DrawingSheetInteraction {
                 {
                     self.selected_view = Some(view_name);
                 } else if ui.is_mouse_released(MouseButton::Right) {
-                    if let Some(detail_name) = fence_hit {
+                    if let Some(section_name) = section_hit {
+                        self.selected_view = Some(section_name.clone());
+                        self.context_section_line = Some(section_name);
+                        ui.open_popup(SECTION_LINE_MENU_POPUP);
+                    } else if let Some(detail_name) = fence_hit {
                         self.selected_view = Some(detail_name.clone());
                         self.context_fence = Some(detail_name);
                         ui.open_popup(FENCE_MENU_POPUP);
@@ -210,9 +251,18 @@ impl DrawingSheetInteraction {
             projected_view,
             auxiliary_view,
             detail_view,
+            section_view,
             actions,
         );
         self.draw_fence_popup(ui, state, base_view, detail_view);
+        section_view.draw_cutting_line_context_popup(
+            ui,
+            SECTION_LINE_MENU_POPUP,
+            self.context_section_line.as_deref(),
+            state,
+            base_view,
+            actions,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -224,6 +274,7 @@ impl DrawingSheetInteraction {
         projected_view: &mut ProjectedViewTool,
         auxiliary_view: &mut AuxiliaryViewDialog,
         detail_view: &mut DetailViewDialog,
+        section_view: &mut SectionViewDialog,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(_popup) = ui.begin_popup(VIEW_MENU_POPUP) else {
@@ -241,6 +292,8 @@ impl DrawingSheetInteraction {
                     auxiliary_view.select_parent(state, name.to_owned());
                 } else if command == "Detail View" {
                     detail_view.select_parent(state, name);
+                } else if command == "Section View" {
+                    section_view.select_parent(state, name);
                 }
             }
             ui.close_current_popup();

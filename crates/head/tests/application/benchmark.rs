@@ -217,6 +217,8 @@ mod drawing_base_view;
 mod drawing_detail_view;
 #[path = "../drawing/projected-view/steps.rs"]
 mod drawing_projected_view;
+#[path = "../drawing/section-view/steps.rs"]
+mod drawing_section_view;
 mod extrude_resume_native;
 #[path = "file-menu/steps.rs"]
 mod file_menu;
@@ -466,15 +468,9 @@ fn verify_scenario_source(root: &std::path::Path) -> Result<(), String> {
 fn feature_root(area: &str) -> PathBuf {
     let root = scenario_root();
     verify_scenario_source(&root).unwrap_or_else(|error| panic!("{error}"));
-    assert!(
-        root.is_absolute(),
-        "scenario root {root:?}: expected absolute"
-    );
+    assert!(root.is_absolute(), "scenario root {root:?}: expected absolute");
     let features = root.join("features").join(area);
-    assert!(
-        features.is_dir(),
-        "scenario root {root:?}: expected features/{area}"
-    );
+    assert!(features.is_dir(), "scenario root {root:?}: expected features/{area}");
     let Some(feature) = std::env::var_os("OBK_BDD_FEATURE") else {
         return features;
     };
@@ -484,10 +480,7 @@ fn feature_root(area: &str) -> PathBuf {
         "BDD feature {feature:?}: expected a folder name"
     );
     let selected = features.join(feature);
-    assert!(
-        selected.is_dir(),
-        "BDD feature {feature:?}: expected feature folder"
-    );
+    assert!(selected.is_dir(), "BDD feature {feature:?}: expected feature folder");
     selected
 }
 #[test]

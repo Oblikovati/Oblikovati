@@ -264,6 +264,11 @@ fn drawing_views(
     if icons.button(ui, "Detail", Glyph::DrawingDetail, size) {
         owners.workspaces.request_detail_view();
     }
+    let (position, size) = icons.appearance.cell(4);
+    icons.cursor(ui, origin, position);
+    if icons.button(ui, "Section", Glyph::DrawingSection, size) {
+        owners.workspaces.request_section_view(state);
+    }
     drop(disabled);
 }
 fn drawing_modify(

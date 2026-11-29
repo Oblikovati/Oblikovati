@@ -47,6 +47,7 @@ recipe_spelling!(view_kind, DrawingViewType, {
     DRAWING_VIEW_BASE => "base",
     DRAWING_VIEW_PROJECTED => "projected",
     DRAWING_VIEW_AUXILIARY => "auxiliary",
+    DRAWING_VIEW_SECTION => "section",
     DRAWING_VIEW_DETAIL => "detail"
 });
 

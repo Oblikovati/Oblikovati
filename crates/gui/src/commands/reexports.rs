@@ -2,6 +2,9 @@
 //! Public command request and state types re-exported from `crate::commands`.
 pub use super::asset_kind::GuiPartAssetKind;
 pub use super::browser_choice::GuiBrowserChoice;
+pub use super::drawing_section::{
+    GuiDrawingSectionAction, GuiDrawingSectionPropertiesEditRequest, GuiDrawingSectionViewRequest,
+};
 pub use super::feature_requests::{
     GuiAuxiliaryGuide, GuiAuxiliaryViewRequest, GuiBaseViewRequest, GuiDetailPropertiesEditRequest,
     GuiDetailViewRequest, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection,

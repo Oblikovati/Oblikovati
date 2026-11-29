@@ -28,7 +28,11 @@ impl BaseViewDialog {
         self.set_document(Some(drawing_id));
         self.editing_view = Some(view.name.clone());
         self.editing_parent = view.parent_view.clone();
-        self.editing_is_detail = view.kind == oblikovati_api::types::DRAWING_VIEW_DETAIL;
+        self.editing_is_detail = matches!(
+            view.kind,
+            oblikovati_api::types::DRAWING_VIEW_DETAIL
+                | oblikovati_api::types::DRAWING_VIEW_SECTION
+        );
         self.editing_is_projected = view.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED;
         self.align_to_base = !view.alignment_broken;
         self.orientation_from_base = true;
