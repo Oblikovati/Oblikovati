@@ -343,6 +343,7 @@ impl<
             freeform_subdivide_pick: self.gui_freeform_subdivide_pick(document, doc_gen),
             freeform_match_edge: self.gui_freeform_match_edge_state(document),
             freeform_weld: self.gui_freeform_weld_state(document),
+            freeform_make_uniform: self.gui_freeform_make_uniform_state(document),
             freeform_box_active: self.create_features.freeform.box_active,
             freeform_box_preview: self.gui_freeform_box_preview(document, doc_gen),
             freeform_box_pick: self.gui_freeform_box_pick(document, doc_gen),

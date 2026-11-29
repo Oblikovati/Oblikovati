@@ -124,7 +124,7 @@ fn dialog_closes(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
     world.expect_no_text(SAVE_IN);
     world.expect_no_text("General Properties");
-    for title in "Customize|Edit Annotation Scale|Stitch|Trim Surface|Crease|Uncrease|Insert Edge|Symmetry|Subdivide|Weld Vertices".split('|') {
+    for title in "Customize|Edit Annotation Scale|Stitch|Trim Surface|Crease|Uncrease|Insert Edge|Symmetry|Subdivide|Weld Vertices|Make Uniform".split('|') {
         assert!(super::diagnostics::window_geometry(title).is_none());
     }
 }

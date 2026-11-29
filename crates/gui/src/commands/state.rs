@@ -339,6 +339,8 @@ pub struct GuiCommandState {
     pub freeform_match_edge: Option<crate::GuiFreeformMatchEdgeState>,
     /// Live Weld Vertices selection and accepted-weld counts (#3918).
     pub freeform_weld: Option<crate::GuiFreeformWeldState>,
+    /// Live Freeform Make Uniform selection and mesh revision state (#3918).
+    pub freeform_make_uniform: Option<crate::GuiFreeformMakeUniformState>,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.

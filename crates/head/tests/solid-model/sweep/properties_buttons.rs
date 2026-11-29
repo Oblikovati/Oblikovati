@@ -42,6 +42,7 @@ fn active_tool() -> &'static str {
         "Punch Placement Sketch",
         "Add Distance",
         "Match Edge",
+        "Make Uniform",
     ]
     .into_iter()
     .find(|tool| super::super::diagnostics::window_geometry(tool).is_some())

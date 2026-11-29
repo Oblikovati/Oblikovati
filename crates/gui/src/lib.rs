@@ -478,6 +478,7 @@ pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, drawing_
 
 mod freeform_bridge_dialog;
 mod freeform_crease_dialog;
+mod freeform_make_uniform_dialog;
 mod freeform_merge_edges_dialog;
 mod freeform_subdivide_dialog;
 pub use freeform_crease_dialog::{GuiFreeformCreaseMode, GuiFreeformCreaseState};

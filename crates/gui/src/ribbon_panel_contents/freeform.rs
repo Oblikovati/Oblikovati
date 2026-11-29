@@ -166,6 +166,11 @@ pub(super) fn freeform_tools_controls(
             GuiShellAction::FreeformFlatten(crate::GuiFreeformFlattenAction::Open),
             false,
         ),
+        (
+            "Make Uniform",
+            GuiShellAction::Freeform(GuiFreeformAction::OpenMakeUniform),
+            false,
+        ),
     ]
     .into_iter()
     .enumerate()

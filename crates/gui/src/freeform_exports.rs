@@ -32,6 +32,9 @@ pub use crate::freeform_insert_edge_dialog::{
     GuiFreeformInsertEdgePreview, GuiFreeformInsertEdgePreviewState, GuiFreeformInsertEdgeRequest,
     GuiFreeformInsertEdgeSelection, GuiFreeformInsertEdgeSide,
 };
+pub use crate::freeform_make_uniform_dialog::{
+    GuiFreeformMakeUniformAction, GuiFreeformMakeUniformState,
+};
 pub use crate::freeform_match_edge_dialog::types::{
     GuiFreeformMatchEdgeAction, GuiFreeformMatchEdgeContinuity, GuiFreeformMatchEdgePickTarget,
     GuiFreeformMatchEdgeState,

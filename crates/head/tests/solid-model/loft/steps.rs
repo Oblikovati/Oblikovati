@@ -62,6 +62,8 @@ mod solid_freeform_face;
 mod solid_freeform_flatten;
 #[path = "../freeform-insert-edge/steps.rs"]
 mod solid_freeform_insert_edge;
+#[path = "../freeform-make-uniform/steps.rs"]
+mod solid_freeform_make_uniform;
 #[path = "../freeform-match-edge/steps.rs"]
 mod solid_freeform_match_edge;
 #[path = "../freeform-merge-edges/steps.rs"]

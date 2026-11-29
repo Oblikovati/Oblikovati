@@ -3,6 +3,7 @@
 use super::{
     cylinder_mesh::build_freeform_cylinder_preview_triangles,
     flatten::build_freeform_box_triangles_with_overrides,
+    make_uniform_mesh::build_freeform_box_knots_display_triangles,
     plane_mesh::build_freeform_plane_preview_triangles,
     quadball_mesh::build_freeform_quadball_preview_triangles,
     sphere_mesh::build_freeform_sphere_preview_triangles,
@@ -93,6 +94,7 @@ impl<
         let has_bridges = self.has_freeform_bridge_overlay(document, form_id);
         let has_match = self.has_freeform_match_edge_overlay();
         let has_welds = self.has_freeform_weld_overlay(document, form_id);
+        let has_uniform = self.has_freeform_make_uniform_overlay(document, form_id);
         let flatten_active = self.create_features.freeform.flatten.active;
         let overrides = self
             .create_features
@@ -113,6 +115,7 @@ impl<
             && !has_bridges
             && !has_match
             && !has_welds
+            && !has_uniform
             && !flatten_active
             && overrides.is_none()
             && custom_cage.is_none()
@@ -147,6 +150,14 @@ impl<
                                 smooth,
                                 translucent,
                                 &[],
+                            ));
+                        } else if let Some(knots) = self.box_knots_for(document, form_id, idx) {
+                            tris.extend(build_freeform_box_knots_display_triangles(
+                                &plane,
+                                spec,
+                                knots,
+                                smooth,
+                                translucent,
                             ));
                         } else {
                             tris.extend(build_freeform_box_triangles_with_overrides(
@@ -207,6 +218,7 @@ impl<
         self.append_freeform_bridge_overlay(document, form_id, &mut tris)?;
         self.append_freeform_match_edge_overlay(&mut tris);
         self.append_freeform_weld_overlay(document, form_id, &mut tris)?;
+        self.append_freeform_make_uniform_overlay(document, form_id, &mut tris)?;
         tris.extend(self.freeform_flatten_overlay_triangles(document)?);
         Ok((
             tris,

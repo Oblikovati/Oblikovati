@@ -25,6 +25,10 @@ pub(super) mod flatten;
 pub(super) mod flatten_math;
 #[path = "owner_freeform_insert_edge.rs"]
 pub(super) mod insert_edge;
+#[path = "owner_freeform_make_uniform.rs"]
+pub(super) mod make_uniform;
+#[path = "owner_freeform_make_uniform_mesh.rs"]
+pub(super) mod make_uniform_mesh;
 #[path = "owner_freeform_match_edge.rs"]
 pub(super) mod match_edge;
 #[path = "owner_freeform_match_edge_mesh.rs"]
@@ -126,6 +130,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) subdivide: subdivide::FreeformSubdivideOwnerState,
     pub(in crate::owner) match_edge: match_edge::FreeformMatchEdgeOwnerState,
     pub(in crate::owner) weld: weld::FreeformWeldOwnerState,
+    pub(in crate::owner) make_uniform: make_uniform::FreeformMakeUniformOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -155,6 +160,7 @@ impl FreeformOwnerState {
         self.subdivide.clear_draft();
         self.match_edge.clear_draft();
         self.weld.clear_draft();
+        self.make_uniform.clear_draft();
     }
 }
 
@@ -300,7 +306,8 @@ impl<
             | GuiFreeformAction::OpenUncrease
             | GuiFreeformAction::OpenBridge
             | GuiFreeformAction::OpenMergeEdges
-            | GuiFreeformAction::OpenWeldVertices => Ok(false),
+            | GuiFreeformAction::OpenWeldVertices
+            | GuiFreeformAction::OpenMakeUniform => Ok(false),
             GuiFreeformAction::BeginCrease(mode) => self.begin_freeform_crease(mode),
             GuiFreeformAction::CommitCrease => self.commit_freeform_crease(),
             GuiFreeformAction::CancelCrease => self.cancel_freeform_crease(),
@@ -327,6 +334,7 @@ impl<
             GuiFreeformAction::Convert(action) => self.freeform_convert_command(action),
             GuiFreeformAction::InsertEdge(action) => self.freeform_insert_edge_command(action),
             GuiFreeformAction::MatchEdge(action) => self.freeform_match_edge_command(action),
+            GuiFreeformAction::MakeUniform(action) => self.freeform_make_uniform_command(action),
         }
     }
 

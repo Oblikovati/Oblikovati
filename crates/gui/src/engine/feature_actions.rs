@@ -206,6 +206,7 @@ enum Draft {
     FreeformSubdivide,
     FreeformMatchEdge,
     FreeformWeldVertices,
+    FreeformMakeUniform,
     MoveBody,
 }
 
@@ -391,6 +392,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         )) => Draft::FreeformMatchEdge,
         GuiShellAction::Freeform(crate::GuiFreeformAction::OpenWeldVertices) => {
             Draft::FreeformWeldVertices
+        }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenMakeUniform) => {
+            Draft::FreeformMakeUniform
         }
         _ => return None,
     })

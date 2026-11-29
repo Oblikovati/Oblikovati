@@ -67,6 +67,8 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_match_edge: crate::freeform_match_edge_dialog::FreeformMatchEdgeDialog,
     pub(super) freeform_weld_vertices:
         crate::freeform_weld_vertices_dialog::FreeformWeldVerticesDialog,
+    pub(super) freeform_make_uniform:
+        crate::freeform_make_uniform_dialog::FreeformMakeUniformDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -129,6 +131,7 @@ impl CreateFeatureDialogs {
         self.freeform_subdivide.register_dockable(registry)?;
         self.freeform_match_edge.register_dockable(registry)?;
         self.freeform_weld_vertices.register_dockable(registry)?;
+        self.freeform_make_uniform.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -189,6 +192,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.freeform_subdivide.status_prompt())
             .or_else(|| self.freeform_match_edge.status_prompt(state))
             .or_else(|| self.freeform_weld_vertices.status_prompt())
+            .or_else(|| self.freeform_make_uniform.status_prompt())
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| {
                 state
@@ -267,6 +271,7 @@ impl CreateFeatureDialogs {
         self.freeform_subdivide.close(actions);
         self.freeform_match_edge.close(actions);
         self.freeform_weld_vertices.close(actions);
+        self.freeform_make_uniform.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -342,6 +347,8 @@ impl CreateFeatureDialogs {
         self.freeform_subdivide.panel(ui, commands, ctx, selected);
         self.freeform_match_edge.panel(ui, commands, ctx, selected);
         self.freeform_weld_vertices
+            .panel(ui, commands, ctx, selected);
+        self.freeform_make_uniform
             .panel(ui, commands, ctx, selected);
     }
 }
