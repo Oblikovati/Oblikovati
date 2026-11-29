@@ -238,6 +238,8 @@ mod ribbon_keyboard_navigation;
 mod ribbon_panel_expansion;
 #[path = "ribbon-panel-visibility/steps.rs"]
 mod ribbon_panel_visibility;
+#[path = "section-view/steps.rs"]
+mod section_view;
 #[path = "../sketch/benchmark.rs"]
 mod sketch;
 #[path = "../solid-model/extrusion/steps.rs"]
@@ -450,10 +452,7 @@ fn scenario_filter_matches_expanded_outline_names() {
     assert!(scenario_matches("regular scenario", "regular"));
 }
 fn scenario_root() -> PathBuf {
-    scenario_root_from_override(std::env::var_os("OBK_BDD_ROOT"))
-}
-fn scenario_root_from_override(explicit: Option<std::ffi::OsString>) -> PathBuf {
-    scenario_source::root(explicit)
+    scenario_source::root(std::env::var_os("OBK_BDD_ROOT"))
 }
 fn verify_scenario_source(root: &std::path::Path) -> Result<(), String> {
     let strict = std::env::var_os("OBK_BDD_REQUIRE_PINNED").is_some();
@@ -465,7 +464,7 @@ fn feature_root(area: &str) -> PathBuf {
     verify_scenario_source(&root).unwrap_or_else(|error| panic!("{error}"));
     assert!(
         root.is_absolute(),
-        "scenario root {root:?}: expected an absolute path"
+        "scenario root {root:?}: expected absolute"
     );
     let features = root.join("features").join(area);
     assert!(
@@ -483,17 +482,16 @@ fn feature_root(area: &str) -> PathBuf {
     let selected = features.join(feature);
     assert!(
         selected.is_dir(),
-        "BDD feature {feature:?}: expected an existing feature folder"
+        "BDD feature {feature:?}: expected feature folder"
     );
     selected
 }
-
 #[test]
 fn default_scenario_source_is_the_pinned_checkout() {
-    let root = scenario_root_from_override(None);
+    let root = scenario_source::root(None);
     assert!(
         root.join(".git").is_dir(),
-        "scenario root {root:?}: expected the pinned Git checkout"
+        "scenario root {root:?}: expected Git checkout"
     );
     scenario_source::verify_required(&root, false, false).unwrap();
 }

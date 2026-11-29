@@ -461,22 +461,21 @@ pub use work_axis_action::{GuiWorkAxisAction, GuiWorkAxisDisplay, GuiWorkAxisMod
 mod dimension_labels;
 pub use application::workspace_layout::object_visibility::GuiOverlayCategory;
 pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
-
-mod sketch_delete;
-
 mod constraint_settings_ui;
 mod part_options_ui;
+mod sketch_delete;
 mod sketch_options_hud;
 mod sketch_options_ui;
 mod ui_scale;
-
-mod icons;
-
+pub use application::section_view::types::{
+    GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction, GuiSectionViewMode,
+    GuiSectionViewSession, GuiSectionViewState,
+};
 mod clear_appearance;
-
 #[cfg(test)]
 #[path = "../tests/context/parallel.rs"]
 mod context_parallel_tests;
+mod icons;
 
 #[allow(unsafe_code)]
 mod detached_drawing;

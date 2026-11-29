@@ -247,4 +247,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("shape_generator/modals.rs", "modal:INTRO_TITLE"),
     ("shape_generator/modals.rs", "modal:NOTICE_TITLE"),
     ("shape_generator/modals.rs", "MASS_HUD_WINDOW"),
+    // Section View transient existing-section prompt and compact viewport toolbar.
+    (
+        "application/section-view/mod.rs",
+        "modal:EXISTING_PROMPT_TITLE",
+    ),
+    ("application/section-view/mod.rs", "TOOLBAR_WINDOW"),
 ];

@@ -72,6 +72,14 @@ fn triangle_aspect(
         aspects.set_back_interior_color(Color::named(NamedColor::RED));
         return Ok(aspects);
     }
+    if color == crate::SECTION_CAP_COLOR {
+        aspects.set_shading_model(Graphic3dTypeOfShadingModel::Unlit);
+        aspects.set_interior_color_rgba(
+            ColorRgba::new(color[0], color[1], color[2], color[3])
+                .map_err(|error| error.to_string())?,
+        );
+        return Ok(aspects);
+    }
     aspects.set_shading_model(Graphic3dTypeOfShadingModel::Phong);
     // #4044: use the full scene color as ambient reflectance, as in the Go shaded view.
     aspects.change_front_material(|material| {

@@ -139,6 +139,14 @@ pub(super) fn visibility_controls(
     let (position, size) = icons.appearance.cell(1);
     icons.cursor(ui, origin, position);
     sketch_visibility(ui, state, icons, size, actions);
+    let (position, mut size) = icons.appearance.cell(2);
+    if icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal {
+        size[0] = 120.;
+    }
+    icons.cursor(ui, origin, position);
+    owners.workspace.pending_layout |= crate::application::section_view::SectionViewUi::ribbon_menu(
+        ui, icons, state, size, actions,
+    );
 }
 
 fn sketch_visibility(

@@ -71,6 +71,8 @@ pub(super) mod owner_rib;
 pub(super) mod owner_ruled_surface;
 #[path = "owner_sculpt.rs"]
 pub(super) mod owner_sculpt;
+#[path = "owner_section_view.rs"]
+pub(super) mod owner_section_view;
 #[path = "owner_shape_generator.rs"]
 pub(super) mod owner_shape_generator;
 #[path = "owner_shell_face_body.rs"]
@@ -158,6 +160,7 @@ pub(super) struct CreateFeatureState {
     pub(super) work_axis: owner_work_axis::WorkAxisOwnerState,
     pub(super) work_point: owner_work_point::WorkPointOwnerState,
     pub(super) work_plane: owner_work_plane::WorkPlaneOwnerState,
+    pub(super) section_view: owner_section_view::SectionViewOwnerState,
 }
 
 impl<

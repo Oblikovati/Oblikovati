@@ -21,6 +21,8 @@ pub(crate) mod quick_access_toolbar;
 pub(crate) mod ribbon_customization;
 #[path = "ribbon-display/mod.rs"]
 pub(crate) mod ribbon_display;
+#[path = "section-view/mod.rs"]
+pub(crate) mod section_view;
 #[path = "viewport-orientation/mod.rs"]
 pub(crate) mod viewport_orientation;
 #[path = "workspace-docking/mod.rs"]

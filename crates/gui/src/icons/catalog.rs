@@ -146,6 +146,7 @@ glyph_catalog! {
     InsertIFeature => "insert",
     Import => "point-cloud-import",
     SketchVisibility => "show-constraints",
+    SectionView => "section-view",
     RibbonDensity => "layout-single",
     BrandWordmark => "view-cube",
     CopyObject => "copy-object",

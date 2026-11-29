@@ -157,6 +157,11 @@ pub(crate) fn origin_row(
                     crate::GuiFreeformFlattenAction::PickOriginPlane(plane),
                 ));
             }
+            if state.section_view.awaiting_plane() {
+                actions.push(GuiShellAction::SectionView(
+                    crate::GuiSectionViewAction::PickOriginPlane(plane),
+                ));
+            }
         }
         if state.freeform_thicken_active
             && let Some(axis) = picked_axis

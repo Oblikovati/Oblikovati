@@ -430,8 +430,9 @@ fn selection_clears_and_toolbar_remains(world: &mut ApplicationWorld) {
 #[then("the toolbar closes")]
 fn toolbar_closes(_world: &mut ApplicationWorld) {
     assert!(
-        diagnostics::window_geometry(DIRECT_EDIT_WINDOW).is_none(),
-        "expected Direct Edit toolbar to close after second red X"
+        diagnostics::window_geometry(DIRECT_EDIT_WINDOW).is_none()
+            && diagnostics::window_geometry("Section View Toolbar##section-view-toolbar").is_none(),
+        "expected active toolbar to close"
     );
 }
 

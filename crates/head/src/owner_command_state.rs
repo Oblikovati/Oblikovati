@@ -395,6 +395,7 @@ impl<
             shell_v2_pick: self.gui_shell_v2_pick(document, session.generation()),
             move_body_preview: self.gui_move_body_preview(document, session.generation()),
             move_body_pick: self.gui_move_body_pick(document, session.generation()),
+            section_view: self.gui_section_view_state(document),
             selected_model_face: self
                 .chosen_model_face(document)
                 .map(|face| face.key.clone()),

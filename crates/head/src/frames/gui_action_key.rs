@@ -28,6 +28,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetDocumentSketchSettings { .. }
         | GuiShellAction::SetSketchIsolation(_)
         | GuiShellAction::SetOverlayVisibility(..)
+        | GuiShellAction::SectionView(..)
         | GuiShellAction::SetPartOptions(_)
         | GuiShellAction::LineCommand(_)
         | GuiShellAction::PrecisePoint(_)

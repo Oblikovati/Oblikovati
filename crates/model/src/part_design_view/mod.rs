@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 mod edits;
+mod section;
 mod validation;
+pub use section::{PartDesignViewSection, SectionPlaneSpec, SectionViewMode};
 pub use validation::validate_camera as validate_part_camera;
 
 /// One view's authored display state. Example: `view.name()` identifies it.
@@ -25,6 +27,8 @@ pub struct PartDesignView {
     standard_orientation: ViewOrientationTypeEnum,
     camera: Option<PartDesignViewCamera>,
     hidden_body_keys: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    section_view: Option<PartDesignViewSection>,
 }
 
 /// The part's ordered views. Example: `views.active()` returns the checked row.
@@ -64,6 +68,7 @@ impl PartDesignView {
             standard_orientation: standard_orientation(id),
             camera: None,
             hidden_body_keys: BTreeSet::new(),
+            section_view: None,
         }
     }
     /// Read this view's camera; example: `view.camera()` before restoring it.
@@ -73,6 +78,21 @@ impl PartDesignView {
     /// Read stored hidden keys; example: `view.hidden_body_keys()` during replay.
     pub fn hidden_body_keys(&self) -> &BTreeSet<String> {
         &self.hidden_body_keys
+    }
+    /// Read this view's accepted section view; example: `view.section_view()`.
+    pub fn section_view(&self) -> Option<&PartDesignViewSection> {
+        self.section_view.as_ref()
+    }
+    /// Replace this view's accepted section view; example: `view.set_section_view(None)?`.
+    pub fn set_section_view(
+        &mut self,
+        section: Option<PartDesignViewSection>,
+    ) -> Result<(), String> {
+        if let Some(section) = &section {
+            section.validate()?;
+        }
+        self.section_view = section;
+        Ok(())
     }
 }
 
@@ -84,6 +104,22 @@ impl PartDesignViews {
     /// Inspect the active view; example: `views.active()`.
     pub fn active(&self) -> Option<&PartDesignView> {
         self.views.iter().find(|view| view.active)
+    }
+    /// Update the active view's section view; example: `views.set_active_section_view(None)?`.
+    pub fn set_active_section_view(
+        &mut self,
+        section: Option<PartDesignViewSection>,
+    ) -> Result<(), String> {
+        if let Some(section) = &section {
+            section.validate()?;
+        }
+        let view = self
+            .views
+            .iter_mut()
+            .find(|view| view.active)
+            .ok_or_else(|| "part views: expected an active design view".to_string())?;
+        view.section_view = section;
+        Ok(())
     }
     /// Find a view by stable ID; example: `views.get(1)?`.
     pub fn get(&self, id: u64) -> Result<&PartDesignView, String> {

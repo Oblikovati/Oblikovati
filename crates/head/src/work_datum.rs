@@ -44,6 +44,17 @@ macro_rules! datum_work_methods {
         ) -> Result<bool, String> {
             Err(format!("work point {action:?}: expected a datum owner"))
         }
+        /// Dispatch a Section View command action; example: `work.section_view_from_gui(action)?`.
+        fn section_view_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSectionViewAction,
+        ) -> Result<bool, String> {
+            Err(format!("section view {action:?}: expected a datum owner"))
+        }
+        /// Read 3D anchor and rotate manipulator points for the active section edit.
+        fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
+            None
+        }
     };
 }
 
@@ -73,6 +84,15 @@ macro_rules! datum_view_owner_methods {
             action: oblikovati_gui::GuiWorkPointAction,
         ) -> Result<bool, String> {
             self.work_point_command(action)
+        }
+        fn section_view_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSectionViewAction,
+        ) -> Result<bool, String> {
+            self.section_view_action_from_gui(action)
+        }
+        fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
+            DesktopOwner::active_section_guide_geometry(self)
         }
     };
 }

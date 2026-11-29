@@ -19,13 +19,17 @@ impl<
 > DesktopOwner<O, W, F, G, R, S>
 {
     pub(super) fn datum_planes_for_view(&mut self) -> Result<crate::HeadDatumPlaneUpdate, String> {
-        if self.work_plane_overlays_hidden {
-            return Ok(crate::HeadDatumPlaneUpdate::default());
-        }
         let Some(document) = self.active_datum_part()? else {
             return Ok(crate::HeadDatumPlaneUpdate::default());
         };
         let bounds = self.datum_body_bounds(document);
+        let section_planes = self.section_plane_overlays(document, bounds);
+        if self.work_plane_overlays_hidden {
+            return Ok(crate::HeadDatumPlaneUpdate {
+                planes: section_planes,
+                ..Default::default()
+            });
+        }
         let theme = datum_theme(&self.themes, &mut self.datum_fallback_theme)?;
         let session = self
             .files
@@ -74,6 +78,7 @@ impl<
                 super::owner_blend::owner_move_body::seed::axis_overlay_segments(overlay, bounds),
             );
         }
+        update.planes.extend(section_planes);
         Ok(update)
     }
 
