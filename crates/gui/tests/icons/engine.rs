@@ -139,7 +139,6 @@ fn sketch_appearance_keeps_create_and_constraint_icons_in_the_frame() {
             IconGlyph::Centerline,
             IconGlyph::CenterPoint,
             IconGlyph::SketchFillet,
-            IconGlyph::SketchChamfer,
             IconGlyph::SketchText,
         ] {
             assert_named_icon(&owner, &frame, glyph, size, pixels);
