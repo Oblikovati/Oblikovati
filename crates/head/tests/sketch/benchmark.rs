@@ -100,6 +100,15 @@ mod new_sketch_startup_preference;
 mod new_sketch_view_preference;
 #[path = "new-sketch/work_plane.rs"]
 mod new_sketch_work_plane;
+#[cfg(target_os = "linux")]
+#[path = "perpendicular/ellipse.rs"]
+mod perpendicular_ellipse;
+#[cfg(target_os = "linux")]
+#[path = "perpendicular/fixtures.rs"]
+mod perpendicular_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "perpendicular/lines.rs"]
+mod perpendicular_lines;
 #[path = "point/steps.rs"]
 mod point;
 #[path = "precise-input/steps.rs"]
@@ -150,6 +159,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "dimension-linear",
     "horizontal",
     "line",
+    "perpendicular",
     "point",
     "precise-input",
     "rectangle-center",

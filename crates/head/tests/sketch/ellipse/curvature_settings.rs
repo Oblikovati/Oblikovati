@@ -149,6 +149,17 @@ fn buttons_enabled(world: &mut ApplicationWorld) {
 #[when("the user click Cancel")]
 #[when("the user click Cancel without making changes")]
 fn cancel(world: &mut ApplicationWorld) {
+    if world.state().constraint_dialog.is_some() {
+        let cancel = world.run_in_window("Create Constraint", "Cancel").center();
+        #[cfg(target_os = "linux")]
+        super::super::horizontal_fixtures::synthetic_click(
+            world,
+            super::super::super::diagnostics::pointer_pixels(cancel),
+        );
+        #[cfg(not(target_os = "linux"))]
+        world.click(super::super::super::diagnostics::pointer_pixels(cancel));
+        return;
+    }
     let curvature_open = world.state().curvature_settings.is_some();
     native_click_text(world, "Cancel");
     if curvature_open {
