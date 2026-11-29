@@ -71,10 +71,11 @@ pub(crate) fn draw_dialog(
         *prompts_open = false;
         return;
     };
+    let prompt = prompt_for_dialog(dialog.kind);
     if !*open {
-        *staged_frequency = state
-            .prompts
-            .frequency(ApplicationPrompt::DuplicateSketchConstraint);
+        *staged_frequency = prompt
+            .map(|item| state.prompts.frequency(item))
+            .unwrap_or(PromptFrequency::AlwaysShow);
         *prompts_open = false;
         ui.open_popup(TITLE);
         *open = true;
@@ -95,34 +96,34 @@ pub(crate) fn draw_dialog(
         }
         GuiConstraintDialogKind::AlreadyExists => {
             ui.text("Sketch constraint already exists");
+        }
+    }
+    if prompt.is_some() {
+        ui.spacing();
+        if ui.button(if *prompts_open {
+            "Prompts <<"
+        } else {
+            "Prompts >>"
+        }) {
+            *prompts_open = !*prompts_open;
+        }
+        if *prompts_open {
             ui.spacing();
-            if ui.button(if *prompts_open {
-                "Prompts <<"
-            } else {
-                "Prompts >>"
-            }) {
-                *prompts_open = !*prompts_open;
-            }
-            if *prompts_open {
-                ui.spacing();
-                for frequency in PromptFrequency::ALL {
-                    let selected = *staged_frequency == frequency;
-                    if ui.radio_button_bool(frequency_label(frequency), selected) {
-                        *staged_frequency = frequency;
-                    }
+            for frequency in PromptFrequency::ALL {
+                let selected = *staged_frequency == frequency;
+                if ui.radio_button_bool(frequency_label(frequency), selected) {
+                    *staged_frequency = frequency;
                 }
             }
         }
     }
     ui.spacing();
-    if dialog.kind == GuiConstraintDialogKind::AlreadyExists {
+    if let Some(prompt) = prompt {
         if ui.button("OK") {
-            let current = state
-                .prompts
-                .frequency(ApplicationPrompt::DuplicateSketchConstraint);
+            let current = state.prompts.frequency(prompt);
             if *staged_frequency != current {
                 actions.push(GuiShellAction::SetPromptFrequency {
-                    prompt: ApplicationPrompt::DuplicateSketchConstraint,
+                    prompt,
                     frequency: *staged_frequency,
                 });
             }
@@ -134,6 +135,16 @@ pub(crate) fn draw_dialog(
     if ui.button("Cancel") {
         ui.close_current_popup();
         actions.push(GuiShellAction::DismissConstraintDialog);
+    }
+}
+
+fn prompt_for_dialog(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt> {
+    match kind {
+        GuiConstraintDialogKind::FixedOrReference => None,
+        GuiConstraintDialogKind::AlreadyExists => {
+            Some(ApplicationPrompt::DuplicateSketchConstraint)
+        }
+        GuiConstraintDialogKind::OverConstrained => Some(ApplicationPrompt::OverConstrainedSketch),
     }
 }
 

@@ -104,7 +104,9 @@ impl<
         if window.navigation_active()
             || !matches!(
                 tool.choice,
-                GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical
+                GuiSketchConstraint::Horizontal
+                    | GuiSketchConstraint::Vertical
+                    | GuiSketchConstraint::Collinear
             )
         {
             return None;

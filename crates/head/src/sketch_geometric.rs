@@ -21,9 +21,12 @@ use operands::OperandCategory::{Circular, Elliptical, Line, Point};
 
 pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> bool {
     match choice {
-        GuiSketchConstraint::Parallel
-        | GuiSketchConstraint::Perpendicular
-        | GuiSketchConstraint::Collinear => operands::category(kind) == Some(Line),
+        GuiSketchConstraint::Parallel | GuiSketchConstraint::Perpendicular => {
+            operands::category(kind) == Some(Line)
+        }
+        GuiSketchConstraint::Collinear => {
+            matches!(operands::category(kind), Some(Line | Elliptical))
+        }
         GuiSketchConstraint::Concentric => operands::category(kind) == Some(Circular),
         GuiSketchConstraint::Equal => matches!(operands::category(kind), Some(Line | Circular)),
         GuiSketchConstraint::Tangent => {
@@ -48,9 +51,13 @@ pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'stati
         GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
             "Select a line or two points (hold Shift to switch modes). Escape cancels."
         }
-        GuiSketchConstraint::Parallel
-        | GuiSketchConstraint::Perpendicular
-        | GuiSketchConstraint::Collinear => "Select two lines. Escape cancels.",
+        GuiSketchConstraint::Parallel | GuiSketchConstraint::Perpendicular => {
+            "Select two lines. Escape cancels."
+        }
+        GuiSketchConstraint::Collinear if has_pick => {
+            "Select second line or ellipse axis. Escape cancels."
+        }
+        GuiSketchConstraint::Collinear => "Select first line or ellipse axis. Escape cancels.",
         GuiSketchConstraint::Equal => "Select two lines, or two circles/arcs. Escape cancels.",
         GuiSketchConstraint::Concentric => "Select two circles or arcs. Escape cancels.",
         GuiSketchConstraint::Tangent if has_pick => "Select second curve. Escape cancels.",
@@ -98,20 +105,23 @@ impl SketchGeometricState {
                 ..Default::default()
             }]);
         }
+        if self.choice == GuiSketchConstraint::Collinear {
+            return Ok(collinear_requests(&operands, index));
+        }
         let recipe = match self.choice {
             GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
                 self.alignment_recipe(&points, &lines)
             }
             GuiSketchConstraint::Coincident => self.coincident_recipe(&points, &lines, &circular),
-            GuiSketchConstraint::Parallel
-            | GuiSketchConstraint::Perpendicular
-            | GuiSketchConstraint::Collinear => self.line_pair_recipe(&lines),
+            GuiSketchConstraint::Parallel | GuiSketchConstraint::Perpendicular => {
+                self.line_pair_recipe(&lines)
+            }
             GuiSketchConstraint::Equal
             | GuiSketchConstraint::Concentric
             | GuiSketchConstraint::Tangent => {
                 curve_relation_recipe(self.choice, &lines, &circular, &elliptical)
             }
-            GuiSketchConstraint::Fix => None,
+            GuiSketchConstraint::Collinear | GuiSketchConstraint::Fix => None,
         };
         Ok(recipe
             .into_iter()
@@ -254,6 +264,28 @@ fn fixed_point_requests(
         }
     }
     Ok(requests)
+}
+
+fn collinear_requests(operands: &[operands::SketchOperand], index: i64) -> Vec<AddConstraintArgs> {
+    let axes: Vec<_> = operands
+        .iter()
+        .filter(|item| matches!(item.category, Line | Elliptical))
+        .take(2)
+        .copied()
+        .collect();
+    let [first, second] = axes.as_slice() else {
+        return Vec::new();
+    };
+    vec![AddConstraintArgs {
+        sketch_index: index,
+        kind: GEO_CONSTRAINT_COLLINEAR.0.to_string(),
+        entities: Some(vec![first.id.0, second.id.0]),
+        use_ellipse_one_major_axis: (first.category == Elliptical)
+            .then(|| std::boxed::Box::new(true)),
+        use_ellipse_two_major_axis: (second.category == Elliptical)
+            .then(|| std::boxed::Box::new(true)),
+        ..Default::default()
+    }]
 }
 
 fn pair_recipe(
