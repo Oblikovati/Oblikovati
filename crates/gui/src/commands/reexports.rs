@@ -11,6 +11,9 @@ pub use self::drawing_break_out::GuiDrawingBreakOutAction;
 #[path = "drawing_slice.rs"]
 pub mod drawing_slice;
 pub use self::drawing_slice::GuiDrawingSliceAction;
+#[path = "drawing_overlay.rs"]
+pub mod drawing_overlay;
+pub use self::drawing_overlay::GuiDrawingOverlayAction;
 #[path = "drawing_crop.rs"]
 pub mod drawing_crop;
 pub use self::drawing_crop::GuiDrawingCropAction;

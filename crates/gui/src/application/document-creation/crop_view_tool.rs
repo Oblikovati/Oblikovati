@@ -244,12 +244,13 @@ fn find_view<'a>(
         .find(|v| v.name == view_name)
 }
 
-/// Bundled drawing Crop, Break Out, Slice, and view-sketch tools owned by `DocumentWorkspaces`.
+/// Bundled drawing Crop, Break Out, Slice, Overlay, and view-sketch tools owned by `DocumentWorkspaces`.
 #[derive(Default)]
 pub(crate) struct DrawingCropTools {
     pub(crate) crop_view: CropViewTool,
     pub(crate) break_out: super::break_out_dialog::BreakOutDialog,
     pub(crate) slice_view: super::slice_view_dialog::SliceViewDialog,
+    pub(crate) overlay_view: super::overlay_view_dialog::OverlayViewDialog,
     pub(crate) drawing_sketch: super::drawing_sketch_tool::DrawingSketchTool,
     pub(crate) highlighted_crop: Option<String>,
     pub(crate) selected_sketch: Option<(String, String)>,
@@ -262,24 +263,28 @@ impl DrawingCropTools {
     ) -> Result<(), String> {
         self.drawing_sketch.register_dockable(registry)?;
         self.break_out.register_dockable(registry)?;
-        self.slice_view.register_dockable(registry)
+        self.slice_view.register_dockable(registry)?;
+        self.overlay_view.register_dockable(registry)
     }
     pub(super) fn sync_before_docking(&mut self, state: &GuiCommandState) {
         self.crop_view.sync_before_docking(state);
         self.break_out.sync_before_docking(state);
         self.slice_view.sync_before_docking(state);
+        self.overlay_view.sync_before_docking(state);
         self.drawing_sketch.sync_before_docking(state);
     }
     pub(super) fn cancel_all(&mut self) {
         self.crop_view.cancel();
         self.break_out.cancel();
         self.slice_view.cancel();
+        self.overlay_view.cancel();
         self.drawing_sketch.cancel();
     }
     pub(super) fn needs_frame(&self) -> bool {
         self.crop_view.needs_frame()
             || self.break_out.needs_frame()
             || self.slice_view.needs_frame()
+            || self.overlay_view.needs_frame()
             || self.drawing_sketch.needs_frame()
     }
     pub(super) fn status_prompt(&self) -> Option<&'static str> {
@@ -287,7 +292,50 @@ impl DrawingCropTools {
             .status_prompt()
             .or_else(|| self.break_out.status_prompt())
             .or_else(|| self.slice_view.status_prompt())
+            .or_else(|| self.overlay_view.status_prompt())
             .or_else(|| self.drawing_sketch.status_prompt())
+    }
+    pub(crate) fn sync_browser_requests(
+        &mut self,
+        view: &mut crate::application::workspace_layout::browser_view::BrowserView,
+        state: &GuiCommandState,
+    ) {
+        self.selected_sketch = view.selected_drawing_sketch.clone();
+        self.highlighted_crop = view.highlighted_drawing_crop.clone();
+        if let Some((view_name, sketch_name)) = view.edit_drawing_sketch.take() {
+            self.cancel_all();
+            self.drawing_sketch
+                .open_edit(state, &view_name, &sketch_name);
+        }
+        if std::mem::take(&mut view.repeat_drawing_crop) {
+            self.cancel_all();
+            self.crop_view.repeat(state);
+        }
+        if let Some((view_name, break_out_name)) = view.edit_drawing_break_out.take() {
+            self.cancel_all();
+            self.break_out.open_edit(state, &view_name, &break_out_name);
+        }
+        if std::mem::take(&mut view.repeat_drawing_break_out) {
+            self.cancel_all();
+            self.break_out.repeat(state);
+        }
+        if let Some((view_name, slice_name)) = view.edit_drawing_slice.take() {
+            self.cancel_all();
+            self.slice_view.open_edit(state, &view_name, &slice_name);
+        }
+        if std::mem::take(&mut view.repeat_drawing_slice) {
+            self.cancel_all();
+            self.slice_view.repeat(state);
+        }
+        if let Some((parent_view, overlay_name)) = view.edit_drawing_overlay.take() {
+            self.cancel_all();
+            self.overlay_view
+                .open_edit(state, &parent_view, &overlay_name);
+        }
+        if std::mem::take(&mut view.repeat_drawing_overlay) {
+            self.cancel_all();
+            self.overlay_view.start(state);
+        }
     }
     pub(super) fn panel(
         &mut self,
@@ -317,5 +365,6 @@ impl DrawingCropTools {
         }
         self.break_out.panel(ui, state, actions);
         self.slice_view.panel(ui, state, actions);
+        self.overlay_view.panel(ui, state, actions);
     }
 }

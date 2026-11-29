@@ -127,6 +127,15 @@ macro_rules! drawing_work_methods {
                 "drawing slice {action:?}: expected a drawing owner"
             ))
         }
+        /// Create, edit, or delete a drawing Overlay view.
+        fn drawing_overlay_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingOverlayAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "drawing overlay {action:?}: expected a drawing owner"
+            ))
+        }
         /// Create, toggle cut lines, delete a drawing view crop, or save a view-owned sketch.
         fn drawing_crop_from_gui(
             &mut self,
@@ -216,6 +225,12 @@ macro_rules! forward_drawing_work {
         ) -> Result<bool, String> {
             self.$owner.drawing_slice_from_gui(action)
         }
+        fn drawing_overlay_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingOverlayAction,
+        ) -> Result<bool, String> {
+            self.$owner.drawing_overlay_from_gui(action)
+        }
         fn drawing_crop_from_gui(
             &mut self,
             action: &oblikovati_gui::GuiDrawingCropAction,
@@ -303,6 +318,12 @@ macro_rules! impl_owner_drawing_work {
             action: &oblikovati_gui::GuiDrawingSliceAction,
         ) -> Result<bool, String> {
             self.drawing_slice_action(action)
+        }
+        fn drawing_overlay_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingOverlayAction,
+        ) -> Result<bool, String> {
+            self.drawing_overlay_action(action)
         }
         fn drawing_crop_from_gui(
             &mut self,

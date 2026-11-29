@@ -60,6 +60,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::DrawingBreak(action) => owner.drawing_break_from_gui(action),
         GuiShellAction::DrawingBreakOut(action) => owner.drawing_break_out_from_gui(action),
         GuiShellAction::DrawingSlice(action) => owner.drawing_slice_from_gui(action),
+        GuiShellAction::DrawingOverlay(action) => owner.drawing_overlay_from_gui(action),
         GuiShellAction::DrawingCrop(action) => owner.drawing_crop_from_gui(action),
         GuiShellAction::SetDrawingViewAlignment(request) => {
             owner.drawing_view_alignment_from_gui(request)

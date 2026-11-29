@@ -9,6 +9,8 @@ pub(super) mod drawing_break_out;
 pub(super) mod drawing_crop;
 #[path = "owner_drawing_detail.rs"]
 pub(super) mod drawing_detail;
+#[path = "owner_drawing_overlay.rs"]
+pub(super) mod drawing_overlay;
 #[path = "owner_drawing_section.rs"]
 pub(super) mod drawing_section;
 #[path = "owner_drawing_slice.rs"]

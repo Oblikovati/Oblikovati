@@ -18,7 +18,7 @@ const SIZES: [&str; 4] = ["2.5 mm", "3.5 mm", "5.0 mm", "7.0 mm"];
 const JUSTIFICATIONS: [&str; 3] = ["Left", "Center", "Right"];
 const PROPERTY_TYPES: [&str; 2] = ["View Properties", "Sheet Properties"];
 const PROPERTY_SOURCES: [&str; 2] = ["Active View", "Parent Sheet"];
-const VIEW_PROPERTIES: [&str; 3] = ["VIEW", "SCALE", "PARENT SHEET"];
+const VIEW_PROPERTIES: [&str; 4] = ["VIEW", "SCALE", "PARENT SHEET", "MODEL STATE"];
 const PRECISIONS: [&str; 3] = ["0", "0.1", "0.12"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,6 +119,12 @@ impl BaseViewModals {
             .filter(|text| !text.is_empty())
             .unwrap_or(default_template)
             .to_owned();
+        self.open_format_text = true;
+    }
+
+    pub(super) fn request_format_text_template(&mut self, template: &str) {
+        self.format_draft = template.to_owned();
+        self.format_prop_name = VIEW_PROPERTIES.len() - 1;
         self.open_format_text = true;
     }
 

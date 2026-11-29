@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     DrawingBreakOutSpec, DrawingBreakSpec, DrawingCropSpec, DrawingDetailSpec, DrawingError,
-    DrawingSectionSpec, DrawingSliceSpec, DrawingViewSketchSpec, break_out, crop_view, slice_view,
-    spelling, validation::require_label,
+    DrawingOverlaySpec, DrawingSectionSpec, DrawingSliceSpec, DrawingViewSketchSpec, break_out,
+    crop_view, overlay_view, slice_view, spelling, validation::require_label,
 };
 use oblikovati_api::types::{
     BaseViewOrientation, DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL,
@@ -115,6 +115,8 @@ pub struct DrawingBaseViewDefinition {
     pub break_outs: Vec<DrawingBreakOutSpec>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slices: Vec<DrawingSliceSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overlays: Vec<DrawingOverlaySpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crop: Option<DrawingCropSpec>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -155,6 +157,7 @@ impl DrawingBaseViewDefinition {
             breaks: Vec::new(),
             break_outs: Vec::new(),
             slices: Vec::new(),
+            overlays: Vec::new(),
             crop: None,
             sketches: Vec::new(),
         };
@@ -400,6 +403,7 @@ impl DrawingBaseViewDefinition {
         }
         break_out::validate_break_outs(&self.break_outs)?;
         slice_view::validate_slices(&self.slices)?;
+        overlay_view::validate_overlays(&self.overlays)?;
         crop_view::validate_crop_and_sketches(self.crop.as_ref(), &self.sketches)
     }
 }

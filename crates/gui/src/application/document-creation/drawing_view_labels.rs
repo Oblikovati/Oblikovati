@@ -19,25 +19,46 @@ pub(super) fn draw(
     list.with_clip_rect_intersect(clip[0], clip[1], || {
         for view in views {
             let label = view.label();
-            if label.is_empty() {
-                continue;
+            let bottom = projection
+                .and_then(|projection| projection.view_bounds_mm.get(&view.name))
+                .map(|bounds| label_bottom(bounds[0][1], &view.name, annotations))
+                .unwrap_or(view.center_y_mm);
+            let [anchor_x, anchor_y] =
+                screen_point([view.center_x_mm, bottom], minimum, maximum, dimensions);
+            let mut next_overlay_y = anchor_y + 4.;
+            if !label.is_empty() {
+                let [width, height] = ui.calc_text_size(&label);
+                let position = view.label_position_mm();
+                let origin = if position == [0., 0.] {
+                    let max_x = (clip[1][0] - width - 4.).max(clip[0][0] + 4.);
+                    [
+                        (anchor_x - width * 0.5).clamp(clip[0][0] + 4., max_x),
+                        anchor_y + 4.,
+                    ]
+                } else {
+                    let [x, y] = screen_point(position, minimum, maximum, dimensions);
+                    [x - width * 0.5, y - height * 0.5]
+                };
+                if origin.iter().all(|coordinate| coordinate.is_finite()) {
+                    list.add_text(origin, LINE_COLOR, &label);
+                    next_overlay_y = origin[1] + height + 2.;
+                }
             }
-            let [width, height] = ui.calc_text_size(&label);
-            let position = view.label_position_mm();
-            let origin = if position == [0., 0.] {
-                let bottom = projection
-                    .and_then(|projection| projection.view_bounds_mm.get(&view.name))
-                    .map(|bounds| label_bottom(bounds[0][1], &view.name, annotations))
-                    .unwrap_or(view.center_y_mm);
-                let [x, y] = screen_point([view.center_x_mm, bottom], minimum, maximum, dimensions);
+            for overlay in &view.overlays {
+                let ov_label = overlay.rendered_label();
+                if ov_label.is_empty() {
+                    continue;
+                }
+                let [width, height] = ui.calc_text_size(&ov_label);
                 let max_x = (clip[1][0] - width - 4.).max(clip[0][0] + 4.);
-                [(x - width * 0.5).clamp(clip[0][0] + 4., max_x), y + 4.]
-            } else {
-                let [x, y] = screen_point(position, minimum, maximum, dimensions);
-                [x - width * 0.5, y - height * 0.5]
-            };
-            if origin.iter().all(|coordinate| coordinate.is_finite()) {
-                list.add_text(origin, LINE_COLOR, &label);
+                let origin = [
+                    (anchor_x - width * 0.5).clamp(clip[0][0] + 4., max_x),
+                    next_overlay_y,
+                ];
+                if origin.iter().all(|coordinate| coordinate.is_finite()) {
+                    list.add_text(origin, LINE_COLOR, &ov_label);
+                    next_overlay_y += height + 2.;
+                }
             }
         }
     });

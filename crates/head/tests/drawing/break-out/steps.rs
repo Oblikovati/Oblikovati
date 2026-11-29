@@ -18,6 +18,7 @@ pub(in super::super) fn click_dialog_if_open(world: &mut ApplicationWorld, label
         return true;
     }
     super::drawing_slice_view::click_dialog_if_open(world, label)
+        || super::drawing_overlay_view::click_dialog_if_open(world, label)
         || super::drawing_break_view::click_dialog_if_open(world, label)
         || super::drawing_section_view::click_dialog_if_open(world, label)
 }
