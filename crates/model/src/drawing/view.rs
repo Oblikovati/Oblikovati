@@ -8,13 +8,14 @@ use oblikovati_api::types::{
 };
 use serde::{Deserialize, Serialize};
 
-/// Orthographic projection direction relative to a parent base view on the sheet.
+/// Orthographic or isometric projection direction relative to a parent base view on the sheet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProjectedDirection {
     Above,
     Below,
     Left,
     Right,
+    Diagonal,
 }
 impl ProjectedDirection {
     /// Parse a canonical direction name; example: `ProjectedDirection::parse("below")`.
@@ -24,13 +25,18 @@ impl ProjectedDirection {
             "below" => Self::Below,
             "left" => Self::Left,
             "right" => Self::Right,
+            "iso" | "diagonal" => Self::Diagonal,
             _ => return None,
         })
     }
     /// Infer the dominant projection direction from a base center to a child center in sheet mm.
     pub fn from_offset(base: [f64; 2], child: [f64; 2]) -> Self {
         let [dx, dy] = [child[0] - base[0], child[1] - base[1]];
-        if dy.abs() >= dx.abs() {
+        let [ax, ay] = [dx.abs(), dy.abs()];
+        if ax.min(ay) > 0.45 * ax.max(ay) && ax.max(ay) > 1. {
+            return Self::Diagonal;
+        }
+        if ay >= ax {
             if dy < 0. { Self::Below } else { Self::Above }
         } else if dx < 0. {
             Self::Left
@@ -46,6 +52,9 @@ pub fn projected_orientation(
     direction: ProjectedDirection,
     standard: DraftingStandard,
 ) -> BaseViewOrientation {
+    if direction == ProjectedDirection::Diagonal {
+        return BASE_VIEW_ISO;
+    }
     let third_angle = standard == DRAFTING_ANSI;
     let effective = if third_angle {
         direction
@@ -55,6 +64,7 @@ pub fn projected_orientation(
             ProjectedDirection::Below => ProjectedDirection::Above,
             ProjectedDirection::Left => ProjectedDirection::Right,
             ProjectedDirection::Right => ProjectedDirection::Left,
+            ProjectedDirection::Diagonal => ProjectedDirection::Diagonal,
         }
     };
     match (base, effective) {
@@ -176,6 +186,10 @@ pub struct DrawingBaseViewDefinition {
     pub detail: Option<DrawingDetailSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_model: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub alignment_broken: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment_callout: Option<String>,
 }
 impl DrawingBaseViewDefinition {
     /// Define a base view without inventing its projection; example: `DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1., [100.,100.])?`.
@@ -206,6 +220,8 @@ impl DrawingBaseViewDefinition {
             auxiliary_frame: None,
             detail: None,
             source_model: None,
+            alignment_broken: false,
+            alignment_callout: None,
         };
         view.validate()?;
         Ok(view)
@@ -336,6 +352,9 @@ impl DrawingBaseViewDefinition {
         }
         let title = if self.kind == DRAWING_VIEW_DETAIL {
             format!("DETAIL {}", self.display_identifier())
+        } else if self.kind == DRAWING_VIEW_PROJECTED && self.alignment_broken {
+            let callout = self.alignment_callout.as_deref().unwrap_or("A");
+            format!("VIEW {callout}-{callout}")
         } else {
             self.name.clone()
         };

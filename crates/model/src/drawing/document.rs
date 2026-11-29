@@ -386,6 +386,18 @@ impl DrawingDocument {
         target.views[index].detail = Some(next.normalized()?);
         Ok(())
     }
+    /// Break or restore parent alignment for a projected view on one sheet.
+    pub fn set_projected_view_alignment(
+        &mut self,
+        sheet: usize,
+        view_name: &str,
+        broken: bool,
+        mode: &str,
+        base_view: Option<&str>,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        projected::set_projected_view_alignment(target, view_name, broken, mode, base_view)
+    }
     /// Append an authored annotation; example: `drawing.add_annotation_definition(0, annotation)?`.
     pub fn add_annotation_definition(
         &mut self,
@@ -454,6 +466,9 @@ fn view_index(sheet: &DrawingSheetRecipe, name: &str) -> Result<usize, DrawingEr
             ))
         })
 }
+
+#[path = "projected.rs"]
+mod projected;
 
 #[cfg(test)]
 #[path = "auxiliary_tests.rs"]

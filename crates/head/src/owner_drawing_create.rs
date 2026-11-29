@@ -17,6 +17,8 @@ use oblikovati_model::drawing::{
 use std::path::Path;
 #[path = "owner_drawing_auxiliary.rs"]
 pub(super) mod auxiliary;
+#[path = "owner_drawing_projected.rs"]
+pub(super) mod projected;
 
 impl<
     O: TransactionObserver,

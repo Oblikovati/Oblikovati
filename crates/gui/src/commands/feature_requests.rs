@@ -1,9 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/// One pending orthographic projected view placed alongside a base view.
+/// One pending orthographic or isometric projected view placed alongside a parent view.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiProjectedViewRequest {
     pub direction: String,
     pub center: [f64; 2],
+}
+/// Batch request to preview or create projected views derived from an existing parent view.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiProjectedViewsCreateRequest {
+    pub drawing: u64,
+    pub parent_view: String,
+    pub staged: Vec<GuiProjectedViewRequest>,
+}
+/// Alignment action for a projected drawing view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiDrawingViewAlignmentMode {
+    Break,
+    Vertical,
+    Horizontal,
+    InPosition,
+}
+/// Request to break or restore alignment of an existing projected drawing view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiDrawingViewAlignmentRequest {
+    pub drawing: u64,
+    pub view_name: String,
+    pub mode: GuiDrawingViewAlignmentMode,
+    pub base_view: Option<String>,
 }
 /// A drawing view chosen or edited in the desktop Drawing View form.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -175,6 +198,7 @@ pub struct GuiDrawingProjection {
     pub shaded_triangles: Vec<GuiDrawingShadedTriangle>,
     pub view_bounds_mm: std::collections::BTreeMap<String, [[f64; 2]; 2]>,
     pub preview_bounds_mm: Option<[[f64; 2]; 2]>,
+    pub staged_preview_bounds_mm: Vec<[[f64; 2]; 2]>,
     pub preview_scale: Option<f64>,
     pub auxiliary_guide: Option<GuiAuxiliaryGuide>,
     pub parts_lists: Vec<oblikovati_model::drawing::DrawingPartsListPresentation>,
@@ -194,6 +218,7 @@ pub struct GuiDrawingShadedTriangle {
     pub points: [[f64; 2]; 3],
     pub shade: f32,
     pub preview: bool,
+    pub view_name: Option<String>,
 }
 
 /// Owner validation for one extrusion expression and active document.

@@ -38,6 +38,8 @@ impl GuiFrameEngine {
         }
         let selector_context_gesture = self.selector_context_gesture;
         self.selector_context_gesture &= ui.is_mouse_down(imgui::MouseButton::Right);
+        self.workspaces
+            .set_selected_drawing_view(self.workspace.view.selected_drawing_view.as_deref());
         let band_height = crate::chrome::ribbon_band(
             ui,
             request,
@@ -60,8 +62,8 @@ impl GuiFrameEngine {
             },
             &mut selected,
         );
-        let visibility = self.workspace.tool_visibility;
         self.ribbon.team_web.draw(ui, &mut selected);
+        let visibility = self.workspace.tool_visibility;
         self.material_browser.set_open(visibility.material);
         self.appearance_browser.set_open(visibility.appearance);
         self.parameter_editor.set_open(visibility.parameters);
@@ -279,14 +281,11 @@ impl GuiFrameEngine {
                 );
                 selected.extend(menu_actions);
             }
-            self.workspace.selection_toolbar(
-                ui,
-                request,
-                &mut selected,
-                self.blend_dialog.active()
-                    || self.direct_edit_dialog.active()
-                    || self.part_context_open,
-            );
+            let suppress_toolbar = self.blend_dialog.active()
+                || self.direct_edit_dialog.active()
+                || self.part_context_open;
+            self.workspace
+                .selection_toolbar(ui, request, &mut selected, suppress_toolbar);
         } else {
             self.part_context_open = false;
         }
@@ -308,8 +307,7 @@ impl GuiFrameEngine {
             &mut self.create_dialogs,
             &mut self.extrude_dialog,
         );
-        let revolve_needs_plane = self.create_dialogs.take_sketch_plane_request();
-        if revolve_needs_plane {
+        if self.create_dialogs.take_sketch_plane_request() {
             self.plane_selection.active = true;
         }
         let (icons, commands) = (&self.icons.presentation, &request.commands);
@@ -476,7 +474,7 @@ impl GuiFrameEngine {
         );
         activity.pending_layout |= dock_lifecycle_changed
             || cancelled_pick
-            || revolve_needs_plane
+            || self.plane_selection.active
             || self.create_dialogs.is_opening()
             || self.workspace_needs_frame(home_was_active);
         Ok(GuiFrameOutput {

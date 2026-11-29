@@ -28,9 +28,11 @@ pub enum GuiShellAction {
         request: oblikovati_api::wire::SetDocumentUnitsArgs,
     },
     CreateDrawingBaseView(Box<GuiBaseViewRequest>),
+    CreateDrawingProjectedViews(Box<GuiProjectedViewsCreateRequest>),
     CreateDrawingAuxiliaryView(Box<GuiAuxiliaryViewRequest>),
     CreateDrawingDetailView(Box<GuiDetailViewRequest>),
     EditDrawingDetailProperties(GuiDetailPropertiesEditRequest),
+    SetDrawingViewAlignment(GuiDrawingViewAlignmentRequest),
     PlaceComponent {
         assembly: u64,
         request: oblikovati_api::wire::PlaceOccurrenceArgs,
@@ -47,6 +49,7 @@ pub enum GuiShellAction {
         path: String,
     },
     PreviewDrawingBaseView(Option<Box<GuiBaseViewRequest>>),
+    PreviewDrawingProjectedViews(Option<Box<GuiProjectedViewsCreateRequest>>),
     PreviewDrawingAuxiliaryView(Option<Box<GuiAuxiliaryViewRequest>>),
     SetUiScale(oblikovati_model::ui_scale::UiScaleOptions),
     SetPromptFrequency {
@@ -89,39 +92,31 @@ pub enum GuiShellAction {
     PreciseTriad(crate::GuiTriadCommand),
     /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
-    /// Change the role of the point the canvas menu was opened on.
     SetCenterPoint {
         point: u64,
         center: bool,
     },
-    /// Delete the stable relation selected in the sketch context menu.
     DeleteSketchRelation(u64),
-    /// Select one checked entity from the current sketch context menu.
     SelectSketchContextCandidate {
         token: u64,
         entity: oblikovati_model::sketch::SketchEntityId,
     },
-    /// Select one checked dimension from the current sketch context menu.
     SelectSketchContextDimension {
         token: u64,
         dimension: oblikovati_model::sketch::SketchConstraintId,
     },
-    /// Select one relation offered by the current glyph context.
     SelectContextConstraintGlyph {
         token: u64,
         glyph: oblikovati_model::sketch::SketchConstraintId,
     },
-    /// Hide the constraint glyph captured by this context menu.
     HideContextConstraintGlyph {
         token: u64,
         glyph: oblikovati_model::sketch::SketchConstraintId,
     },
-    /// Set the global constraint glyph switch from this context menu.
     SetContextConstraintGlyphs {
         token: u64,
         shown: bool,
     },
-    /// Retire a dismissed sketch context menu.
     DismissSketchContext {
         token: u64,
     },

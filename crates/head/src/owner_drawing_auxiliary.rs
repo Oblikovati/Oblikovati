@@ -239,6 +239,7 @@ pub(crate) fn append_shaded(
             points: tri.points,
             shade: tri.shade,
             preview,
+            view_name: (!preview).then(|| view.name.clone()),
         }));
     Ok(())
 }
