@@ -204,6 +204,8 @@ pub struct DrawingDimensionDefinition {
     pub second_arrowhead_style: DrawingArrowheadStyle,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub baseline_set_id: Option<String>,
 }
 
 /// Formatted drawing dimension text and frame metadata for sheet rendering.
@@ -260,6 +262,7 @@ impl DrawingDimensionDefinition {
             first_arrowhead_style: DrawingArrowheadStyle::ByStyle,
             second_arrowhead_style: DrawingArrowheadStyle::ByStyle,
             style_name: None,
+            baseline_set_id: None,
         }
     }
 
@@ -309,14 +312,18 @@ impl DrawingDimensionDefinition {
                 format!("{nominal_val:.prec$}")
             };
         let nominal = format!("{radius_prefix}{}{base_num}{suffix}", style.prefix);
-        self.apply_tolerance(
+        let mut out = self.apply_tolerance(
             nominal,
             nominal_val,
             prec,
             tol_prec,
             style,
             inspection_shape,
-        )
+        );
+        if self.text_template != "<<>>" && !self.text_template.is_empty() {
+            out.primary_text = self.text_template.replace("<<>>", &out.primary_text);
+        }
+        out
     }
 
     fn apply_tolerance(

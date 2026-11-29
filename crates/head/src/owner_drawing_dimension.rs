@@ -79,6 +79,28 @@ impl<
                     .map_err(|cause| cause.to_string())?;
                 Ok(true)
             }
+            GuiDrawingDimensionAction::UpdateBatch {
+                drawing,
+                label,
+                dimensions,
+            } => {
+                self.require_editable_drawing(*drawing)?;
+                let batch = dimensions.clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run(label, |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        doc.update_drawing_dimensions(active, batch.clone())
+                            .map_err(|cause| cause.to_string())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
             GuiDrawingDimensionAction::Delete { drawing, name } => {
                 self.require_editable_drawing(*drawing)?;
                 let target = name.clone();

@@ -15,6 +15,7 @@ use oblikovati_model::drawing::{
 
 const EDGE_HIGHLIGHT: [f32; 4] = [0.10, 0.45, 0.95, 1.0];
 const DIM_INK: [f32; 4] = [0.10, 0.12, 0.16, 1.0];
+const DIM_HOVERED: [f32; 4] = [0.85, 0.16, 0.16, 1.0];
 const DIM_SELECTED: [f32; 4] = [0.10, 0.62, 0.24, 1.0];
 const DIM_PREVIEW: [f32; 4] = [0.12, 0.42, 0.85, 1.0];
 
@@ -116,23 +117,22 @@ pub(crate) fn handle_sheet_input(
         return true;
     }
 
+    let hovered = hit_test_placed_dimension(pointer, drawing, minimum, maximum, dimensions);
+    tool.hovered_dimension = hovered.clone();
     if ui.is_mouse_double_clicked(MouseButton::Left)
-        && let Some(name) =
-            hit_test_placed_dimension(pointer, drawing, minimum, maximum, dimensions)
+        && let Some(name) = hovered.clone()
     {
         tool.open_edit_dimension(state, &name, None);
         return true;
     }
     if ui.is_mouse_clicked(MouseButton::Left)
-        && let Some(name) =
-            hit_test_placed_dimension(pointer, drawing, minimum, maximum, dimensions)
+        && let Some(name) = hovered.clone()
     {
         tool.selected_dimension = Some(name);
         return true;
     }
     if ui.is_mouse_released(MouseButton::Right)
-        && let Some(name) =
-            hit_test_placed_dimension(pointer, drawing, minimum, maximum, dimensions)
+        && let Some(name) = hovered
     {
         tool.request_placed_menu(name);
         return true;
@@ -222,8 +222,21 @@ pub(crate) fn draw_overlay(
             }
         }
 
+        let sheet_dims = drawing.dimensions_on_sheet(active);
+        let selected_set_id = tool.selected_dimension.as_deref().and_then(|sel| {
+            sheet_dims
+                .iter()
+                .find(|d| d.name == sel)
+                .and_then(|d| d.baseline_set_id.as_deref())
+        });
+        let hovered_set_id = tool.hovered_dimension.as_deref().and_then(|hov| {
+            sheet_dims
+                .iter()
+                .find(|d| d.name == hov)
+                .and_then(|d| d.baseline_set_id.as_deref())
+        });
         let mut preview_drawn = false;
-        for placed in drawing.dimensions_on_sheet(active) {
+        for placed in sheet_dims {
             let dim = if let Some(p) = preview
                 && p.name == placed.name
             {
@@ -232,11 +245,30 @@ pub(crate) fn draw_overlay(
             } else {
                 placed
             };
-            let selected = tool.selected_dimension.as_deref() == Some(dim.name.as_str());
-            let color = if selected { DIM_SELECTED } else { DIM_INK };
+            let selected = tool.selected_dimension.as_deref() == Some(dim.name.as_str())
+                || (selected_set_id.is_some() && dim.baseline_set_id.as_deref() == selected_set_id);
+            let hovered = !selected
+                && (tool.hovered_dimension.as_deref() == Some(dim.name.as_str())
+                    || (hovered_set_id.is_some()
+                        && dim.baseline_set_id.as_deref() == hovered_set_id));
+            let color = if selected {
+                DIM_SELECTED
+            } else if hovered {
+                DIM_HOVERED
+            } else {
+                DIM_INK
+            };
             let style = drawing.resolve_dimension_style(dim.style_name.as_deref());
             draw_dimension(
-                ui, list, dim, &style, color, selected, minimum, maximum, dimensions,
+                ui,
+                list,
+                dim,
+                &style,
+                color,
+                selected || hovered,
+                minimum,
+                maximum,
+                dimensions,
             );
         }
         if let Some(p) = preview
@@ -317,8 +349,10 @@ pub(super) fn draw_dimension(
                 color,
             );
             if selected {
-                draw_grip(list, p1, color);
-                draw_grip(list, p2, color);
+                draw_grip(list, a, DIM_SELECTED);
+                draw_grip(list, b, DIM_SELECTED);
+                draw_grip(list, p1, DIM_SELECTED);
+                draw_grip(list, p2, DIM_SELECTED);
             }
         }
         DrawingDimensionKind::LinearVertical => {
@@ -352,8 +386,10 @@ pub(super) fn draw_dimension(
                 color,
             );
             if selected {
-                draw_grip(list, p1, color);
-                draw_grip(list, p2, color);
+                draw_grip(list, a, DIM_SELECTED);
+                draw_grip(list, b, DIM_SELECTED);
+                draw_grip(list, p1, DIM_SELECTED);
+                draw_grip(list, p2, DIM_SELECTED);
             }
         }
         DrawingDimensionKind::LinearAligned | DrawingDimensionKind::LinearRotated => {
@@ -378,6 +414,6 @@ pub(super) fn draw_dimension(
     let formatted = dim.format(style);
     draw_formatted_text(ui, list, t, &formatted, color);
     if selected {
-        draw_grip(list, t, color);
+        draw_grip(list, t, DIM_SELECTED);
     }
 }

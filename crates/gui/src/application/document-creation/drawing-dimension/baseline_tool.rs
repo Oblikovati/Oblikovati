@@ -4,6 +4,7 @@ use super::baseline_geometry::{
     BASELINE_STEP_MM, BaselinePlacementState, build_additional_baseline_dimension,
     compute_baseline_dimensions,
 };
+use super::baseline_set_ops::build_member_for_placed_set;
 use super::pick::PickedDrawingEdge;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
@@ -14,20 +15,34 @@ pub(crate) const BASELINE_CONTEXT_MENU: &str = "##drawing-baseline-dim-context-m
 const PROMPT_SELECT_GEOMETRY: &str = "Select model or sketch geometry";
 const PROMPT_SELECT_LOCATION: &str = "Select a dimension location";
 const PROMPT_ADDITIONAL_GEOMETRY: &str = "Select additional model or sketch geometry";
+const PROMPT_CLICK_LOCATION: &str = "Click on a location";
 
-/// Interactive stage of the Annotate > Baseline Dimension workflow.
+/// Whether Baseline creates independent dimensions or a grouped Baseline Dimension Set.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum BaselineMode {
+    #[default]
+    Individual,
+    Set,
+}
+
+/// Interactive stage of the Annotate > Baseline / Baseline Set workflow.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum BaselineDimensionStage {
     #[default]
     Idle,
     SelectGeometry,
     PickLocation,
     AddGeometry,
+    AddMemberToSet {
+        set_id: String,
+        view_name: String,
+    },
 }
 
-/// Owns the interactive state for the drawing Baseline Dimension command.
+/// Owns the interactive state for the drawing Baseline and Baseline Set commands.
 #[derive(Default)]
 pub(crate) struct BaselineDimensionTool {
+    pub(crate) mode: BaselineMode,
     pub(crate) stage: BaselineDimensionStage,
     pub(crate) document: Option<u64>,
     pub(crate) selected_edges: Vec<PickedDrawingEdge>,
@@ -42,6 +57,18 @@ impl BaselineDimensionTool {
         !matches!(self.stage, BaselineDimensionStage::Idle)
     }
 
+    pub(crate) fn is_individual_active(&self) -> bool {
+        self.is_active()
+            && self.mode == BaselineMode::Individual
+            && !matches!(self.stage, BaselineDimensionStage::AddMemberToSet { .. })
+    }
+
+    pub(crate) fn is_set_active(&self) -> bool {
+        self.is_active()
+            && (self.mode == BaselineMode::Set
+                || matches!(self.stage, BaselineDimensionStage::AddMemberToSet { .. }))
+    }
+
     pub(crate) fn needs_frame(&self) -> bool {
         self.is_active() || self.redraw_frames > 0
     }
@@ -52,15 +79,44 @@ impl BaselineDimensionTool {
             BaselineDimensionStage::SelectGeometry => Some(PROMPT_SELECT_GEOMETRY),
             BaselineDimensionStage::PickLocation => Some(PROMPT_SELECT_LOCATION),
             BaselineDimensionStage::AddGeometry => Some(PROMPT_ADDITIONAL_GEOMETRY),
+            BaselineDimensionStage::AddMemberToSet { .. } => Some(PROMPT_CLICK_LOCATION),
         }
     }
 
     pub(crate) fn start(&mut self, state: &GuiCommandState) {
+        self.start_with_mode(state, BaselineMode::Individual);
+    }
+
+    pub(crate) fn start_set(&mut self, state: &GuiCommandState) {
+        self.start_with_mode(state, BaselineMode::Set);
+    }
+
+    fn start_with_mode(&mut self, state: &GuiCommandState, mode: BaselineMode) {
         let Some(doc_id) = state.document else {
             return;
         };
+        self.mode = mode;
         self.document = Some(doc_id);
         self.stage = BaselineDimensionStage::SelectGeometry;
+        self.selected_edges.clear();
+        self.hover_sheet_mm = None;
+        self.placement = None;
+        self.pending_menu = false;
+        self.redraw_frames = 3;
+    }
+
+    pub(crate) fn start_add_member(
+        &mut self,
+        state: &GuiCommandState,
+        set_id: String,
+        view_name: String,
+    ) {
+        let Some(doc_id) = state.document else {
+            return;
+        };
+        self.mode = BaselineMode::Set;
+        self.document = Some(doc_id);
+        self.stage = BaselineDimensionStage::AddMemberToSet { set_id, view_name };
         self.selected_edges.clear();
         self.hover_sheet_mm = None;
         self.placement = None;
@@ -153,7 +209,45 @@ impl BaselineDimensionTool {
                     self.redraw_frames = 3;
                 }
             }
-            BaselineDimensionStage::Idle | BaselineDimensionStage::PickLocation => {}
+            BaselineDimensionStage::Idle
+            | BaselineDimensionStage::PickLocation
+            | BaselineDimensionStage::AddMemberToSet { .. } => {}
+        }
+    }
+
+    pub(crate) fn handle_add_member_pick(
+        &mut self,
+        state: &GuiCommandState,
+        edge: Option<&PickedDrawingEdge>,
+        click_mm: [f64; 2],
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let BaselineDimensionStage::AddMemberToSet { set_id, view_name } = &self.stage else {
+            return;
+        };
+        let Some(doc_id) = state.document else {
+            return;
+        };
+        let Some(drawing) = state.drawing_documents.get(&doc_id) else {
+            return;
+        };
+        let active = drawing.active_sheet();
+        let members: Vec<DrawingDimensionDefinition> = drawing
+            .dimensions_on_sheet(active)
+            .into_iter()
+            .filter(|d| d.baseline_set_id.as_deref() == Some(set_id.as_str()))
+            .cloned()
+            .collect();
+        let scale = view_scale(drawing, view_name);
+        let name = drawing.next_dimension_name(active);
+        if let Some(dim) = build_member_for_placed_set(&members, edge, click_mm, scale, name) {
+            actions.push(GuiShellAction::DrawingDimension(
+                GuiDrawingDimensionAction::Create {
+                    drawing: doc_id,
+                    dimension: Box::new(dim),
+                },
+            ));
+            self.redraw_frames = 3;
         }
     }
 
@@ -176,11 +270,18 @@ impl BaselineDimensionTool {
             return;
         };
         let scale = view_scale(drawing, &first.view_name);
-        let Some((placement, dims)) =
+        let Some((mut placement, mut dims)) =
             compute_baseline_dimensions(&self.selected_edges, click_mm, scale, BASELINE_STEP_MM)
         else {
             return;
         };
+        if self.mode == BaselineMode::Set {
+            let set_id = drawing.next_baseline_set_id(drawing.active_sheet());
+            for dim in &mut dims {
+                dim.baseline_set_id = Some(set_id.clone());
+            }
+            placement.baseline_set_id = Some(set_id);
+        }
         self.placement = Some(placement);
         self.stage = BaselineDimensionStage::AddGeometry;
         actions.push(GuiShellAction::DrawingDimension(
@@ -243,7 +344,7 @@ impl BaselineDimensionTool {
                     self.cancel();
                 }
             }
-            BaselineDimensionStage::AddGeometry => {
+            BaselineDimensionStage::AddGeometry | BaselineDimensionStage::AddMemberToSet { .. } => {
                 if ui.menu_item("Done") || ui.menu_item("Cancel") {
                     self.cancel();
                 }

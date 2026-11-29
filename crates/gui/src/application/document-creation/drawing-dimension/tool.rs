@@ -2,6 +2,7 @@
 //! Interactive General Dimension tool state machine, Change Arrowhead palette, and Move Dimension notice.
 use super::baseline_tool::BaselineDimensionTool;
 use super::edit_dialog::{EditDimensionDialog, EditDimensionOutcome, EditDimensionTab};
+use super::format_text_dialog::DimensionFormatTextDialog;
 pub(crate) use super::palettes::{ArrowheadEnd, ChangeArrowheadPalette, MoveDimensionNoticeDialog};
 use super::pick::{
     DimensionTypeChoice, PickedDrawingEdge, PickedEdgeGeometry, StraightEdgeOrientation,
@@ -46,11 +47,13 @@ pub(crate) struct GeneralDimensionTool {
     pub(crate) document: Option<u64>,
     pub(crate) selected_edges: Vec<PickedDrawingEdge>,
     pub(crate) selected_dimension: Option<String>,
+    pub(crate) hovered_dimension: Option<String>,
     pub(crate) forced_type: Option<DimensionTypeChoice>,
     pub(crate) arrowheads_inside: bool,
     pub(crate) edit_when_created: bool,
     pub(crate) hover_sheet_mm: Option<[f64; 2]>,
     pub(crate) edit_dialog: EditDimensionDialog,
+    pub(crate) format_text: DimensionFormatTextDialog,
     pub(crate) style_editor: DimensionStyleEditorDialog,
     pub(crate) arrowhead_palette: ChangeArrowheadPalette,
     pub(crate) move_notice: MoveDimensionNoticeDialog,
@@ -67,11 +70,13 @@ impl Default for GeneralDimensionTool {
             document: None,
             selected_edges: Vec::new(),
             selected_dimension: None,
+            hovered_dimension: None,
             forced_type: None,
             arrowheads_inside: true,
             edit_when_created: true,
             hover_sheet_mm: None,
             edit_dialog: EditDimensionDialog::default(),
+            format_text: DimensionFormatTextDialog::default(),
             style_editor: DimensionStyleEditorDialog::default(),
             arrowhead_palette: ChangeArrowheadPalette::default(),
             move_notice: MoveDimensionNoticeDialog::default(),
@@ -86,6 +91,7 @@ impl Default for GeneralDimensionTool {
 impl GeneralDimensionTool {
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
         self.edit_dialog.register_dockable(registry)?;
+        self.format_text.register_dockable(registry)?;
         self.style_editor.register_dockable(registry)?;
         self.arrowhead_palette.register_dockable(registry)?;
         self.move_notice.register_dockable(registry)
@@ -99,6 +105,7 @@ impl GeneralDimensionTool {
         self.is_active()
             || self.baseline.needs_frame()
             || self.edit_dialog.is_open()
+            || self.format_text.is_open()
             || self.style_editor.is_open()
             || self.arrowhead_palette.open
             || self.move_notice.open
@@ -142,6 +149,12 @@ impl GeneralDimensionTool {
         self.baseline.start(state);
     }
 
+    pub(crate) fn start_baseline_set(&mut self, state: &GuiCommandState) {
+        self.cancel();
+        self.selected_dimension = None;
+        self.baseline.start_set(state);
+    }
+
     pub(crate) fn cancel(&mut self) {
         if self.is_active() {
             self.redraw_frames = 2;
@@ -162,6 +175,7 @@ impl GeneralDimensionTool {
         }
         self.baseline.sync_before_docking(state);
         self.edit_dialog.sync_before_docking(state);
+        self.format_text.sync_before_docking(state);
         self.style_editor.sync_before_docking(state);
         self.arrowhead_palette.sync_before_docking(state);
         self.move_notice.sync_before_docking();
@@ -361,6 +375,9 @@ impl GeneralDimensionTool {
                     }
                 }
             }
+            self.redraw_frames = 3;
+        }
+        if self.format_text.draw(ui, actions) {
             self.redraw_frames = 3;
         }
         self.style_editor.draw(ui, state, actions);

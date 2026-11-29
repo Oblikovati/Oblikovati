@@ -66,6 +66,20 @@ pub(super) fn handle_baseline_sheet_input(
                     tool.handle_edge_pick(state, edge, actions);
                 }
             }
+            BaselineDimensionStage::AddMemberToSet { ref view_name, .. } => {
+                let view_name = view_name.clone();
+                let edge = projection.and_then(|proj| {
+                    hit_test_drawing_edge(
+                        pointer,
+                        proj,
+                        minimum,
+                        maximum,
+                        dimensions,
+                        Some(view_name.as_str()),
+                    )
+                });
+                tool.handle_add_member_pick(state, edge.as_ref(), sheet_mm, actions);
+            }
             BaselineDimensionStage::Idle => {}
         }
         return true;

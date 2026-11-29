@@ -185,7 +185,7 @@ pub(super) fn annotate_dimension(
         .crop_tools
         .general_dimension
         .baseline
-        .is_active();
+        .is_individual_active();
     let disabled = ui.begin_disabled(!can_dim);
     if icons.button(ui, "Baseline", Glyph::DrawingBaseline, size_baseline) {
         owners
@@ -195,21 +195,32 @@ pub(super) fn annotate_dimension(
             .start_baseline(state);
     }
     if baseline_active {
-        let min = ui.item_rect_min();
-        let max = ui.item_rect_max();
-        let list = ui.get_window_draw_list();
-        list.add_rect(min, max, [0.16, 0.45, 0.78, 0.28])
-            .filled(true)
-            .rounding(3.0)
-            .build();
-        list.add_rect(min, max, [0.16, 0.45, 0.78, 1.0])
-            .thickness(2.0)
-            .rounding(3.0)
-            .build();
+        draw_active_ribbon_highlight(ui);
     }
     drop(disabled);
 
-    let (pos_style, _) = icons.appearance.cell(2);
+    let (pos_set, size_set) = icons.appearance.cell(2);
+    icons.cursor(ui, origin, pos_set);
+    let baseline_set_active = owners
+        .workspaces
+        .crop_tools
+        .general_dimension
+        .baseline
+        .is_set_active();
+    let disabled = ui.begin_disabled(!can_dim);
+    if icons.button(ui, "Baseline Set", Glyph::DrawingBaseline, size_set) {
+        owners
+            .workspaces
+            .crop_tools
+            .general_dimension
+            .start_baseline_set(state);
+    }
+    if baseline_set_active {
+        draw_active_ribbon_highlight(ui);
+    }
+    drop(disabled);
+
+    let (pos_style, _) = icons.appearance.cell(3);
     icons.cursor(ui, origin, [pos_style[0], pos_style[1] + 10.0]);
     let selected_dim = owners
         .workspaces
@@ -268,4 +279,18 @@ pub(super) fn annotate_dimension(
             }
         }
     }
+}
+
+fn draw_active_ribbon_highlight(ui: &Ui) {
+    let min = ui.item_rect_min();
+    let max = ui.item_rect_max();
+    let list = ui.get_window_draw_list();
+    list.add_rect(min, max, [0.16, 0.45, 0.78, 0.28])
+        .filled(true)
+        .rounding(3.0)
+        .build();
+    list.add_rect(min, max, [0.16, 0.45, 0.78, 1.0])
+        .thickness(2.0)
+        .rounding(3.0)
+        .build();
 }

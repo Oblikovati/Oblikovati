@@ -2,9 +2,11 @@
 //! Drawing General Dimension and Baseline Dimension tools, Edit Dimension dialog, Style Editor, and overlay.
 pub(crate) mod baseline_geometry;
 mod baseline_overlay;
+pub(crate) mod baseline_set_ops;
 pub(crate) mod baseline_tool;
 mod draw_primitives;
 pub(crate) mod edit_dialog;
+pub(crate) mod format_text_dialog;
 mod menus;
 pub(crate) mod overlay;
 mod palettes;

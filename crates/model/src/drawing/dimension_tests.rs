@@ -143,3 +143,36 @@ fn document_dimension_crud_and_independent_style_copy() {
     assert_eq!(dim.format(&resolved_copy).primary_text, "1.00 in");
     assert_eq!(dim.format(&orig).primary_text, "25.40");
 }
+
+#[test]
+fn text_template_suffix_and_baseline_set_batch_update() {
+    let style = DrawingDimensionStyle::for_standard(DRAFTING_ISO);
+    let mut dim = DrawingDimensionDefinition::new(
+        "Dim1",
+        "VIEW1",
+        DrawingDimensionKind::LinearHorizontal,
+        [0.0, 0.0],
+        [28.0, 0.0],
+        [14.0, -10.0],
+        28.0,
+    );
+    dim.precision = Some(0);
+    dim.text_template = "<<>> TYP".into();
+    assert_eq!(dim.format(&style).primary_text, "28 TYP");
+
+    let mut doc = DrawingDocument::new();
+    let set_id = doc.next_baseline_set_id(0);
+    assert_eq!(set_id, "BaselineSet1");
+    dim.baseline_set_id = Some(set_id.clone());
+    doc.add_drawing_dimension(0, dim.clone()).expect("add");
+    assert_eq!(doc.next_baseline_set_id(0), "BaselineSet2");
+
+    dim.precision = Some(2);
+    doc.update_drawing_dimensions(0, vec![dim])
+        .expect("batch update");
+    assert_eq!(doc.dimensions_on_sheet(0)[0].precision, Some(2));
+    assert_eq!(
+        doc.dimensions_on_sheet(0)[0].baseline_set_id.as_deref(),
+        Some("BaselineSet1")
+    );
+}
