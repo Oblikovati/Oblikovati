@@ -65,6 +65,7 @@ fn selection_menu(
         Dimension => &[
             (0, "Sketch.Selection.DrivenDimension"),
             (2, "Sketch.Selection.DimensionProperties"),
+            (3, "Sketch.Selection.Delete"),
         ],
     };
     MarkingMenuView {
@@ -99,6 +100,9 @@ fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
         }
         "Sketch.Selection.DrivenDimension" => MarkingEntry::disabled("Driven Dimension"),
         "Sketch.Selection.DimensionProperties" => MarkingEntry::disabled("Dimension Properties"),
+        "Sketch.Selection.Delete" => {
+            MarkingEntry::command(("Delete", GuiShellAction::DeleteSketchSelection))
+        }
         _ => return None,
     })
 }

@@ -193,6 +193,11 @@ fn uncommitted_rectangle_preview(world: &mut ApplicationWorld) {
 
 #[when("Cancel is clicked")]
 fn cancel_extrusion(world: &mut ApplicationWorld) {
+    if super::diagnostics::window_geometry("Create Linear Dimension").is_some() {
+        world.click_text("Cancel");
+        world.pump(Vec::new());
+        return;
+    }
     if super::diagnostics::window_geometry("Chamfer").is_some() {
         let button = world.run_in_window("Chamfer", "Cancel").center();
         world.click(super::diagnostics::pointer_pixels(button));

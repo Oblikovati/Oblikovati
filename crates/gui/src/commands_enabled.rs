@@ -458,18 +458,10 @@ impl GuiShellAction {
             | Self::StartSketchOnWorkPlane(_)
             | Self::StartSketchAt { .. } => state.authoring == GuiAuthoringContext::Part,
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
-            Self::Dimension(crate::GuiDimensionAction::Apply { id, .. }) => {
-                !state.transaction_open
-                    && state.dimension_draft.as_ref().is_some_and(|d| d.id == *id)
-            }
-            Self::Dimension(crate::GuiDimensionAction::Cancel { id }) => {
-                sketch_enabled::dimension_cancel(state, *id)
-            }
+            Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
             Self::ToggleSketchFormat(_) => sketch_enabled::format_available(state),
             Self::PlaceSketchTool(tool) => sketch_enabled::placement_available(state, *tool),
-            Self::Dimension(crate::GuiDimensionAction::Start)
-            | Self::ConstrainSketch(_)
-            | Self::FinishSketch => {
+            Self::ConstrainSketch(_) | Self::FinishSketch => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
             }
             Self::SetMarkingMenu(_)

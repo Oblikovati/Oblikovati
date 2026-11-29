@@ -106,7 +106,11 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if self.sketch_tool.is_some() || window.navigation_active() {
+        let keep_cue = matches!(
+            self.sketch_tool,
+            Some(SketchToolState::Dimension(ref tool)) if tool.placed.is_none()
+        );
+        if (!keep_cue && self.sketch_tool.is_some()) || window.navigation_active() {
             self.sketch_pick_cue = None;
         }
         // #3816: one press belongs to one tool, including the press that completes it.

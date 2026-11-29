@@ -383,10 +383,12 @@ impl ApplicationWorld {
 
     /// Check a particular run when more than one field has the same value.
     pub fn text_run_is_selected(&mut self, run: &diagnostics::RenderedRun) -> bool {
-        let y = run.center()[1] as usize;
-        let field = self.pixel_at([run.minimum[0] as usize - 3, y]);
+        let min = diagnostics::pointer_pixels(run.minimum);
+        let max = diagnostics::pointer_pixels(run.maximum);
+        let y = diagnostics::pointer_pixels(run.center())[1] as usize;
+        let field = self.pixel_at([(min[0] - 3).max(0) as usize, y]);
         let mut counts = std::collections::BTreeMap::new();
-        for x in run.minimum[0] as usize..run.maximum[0] as usize {
+        for x in (min[0].max(0) as usize)..(max[0].max(0) as usize) {
             *counts.entry(self.pixel_at([x, y])).or_insert(0) += 1;
         }
         let common = counts.into_iter().max_by_key(|(_, count)| *count);

@@ -247,6 +247,8 @@ pub struct GuiCommandState {
     /// The running Line command reads the keyboard before any GUI widget does.
     pub sketch_tool_keyboard: bool,
     pub dimension_tool_active: bool,
+    /// Active linear orientation choice while General Dimension awaits placement.
+    pub dimension_orientation: Option<String>,
     /// A running command has no field for what is typed, so it opens the command box.
     pub takes_command_alias: bool,
     /// Alias text entered while a sketch is ready for a command.

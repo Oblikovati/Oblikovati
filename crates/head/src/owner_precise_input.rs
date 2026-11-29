@@ -14,9 +14,7 @@ use oblikovati_model::{
     quantity::Dimension,
     sketch::{Sketch2D, SketchEntityId, SketchPlane},
 };
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
 pub(in crate::owner) use relation_marks::relation_marks;
 pub(super) use sketch_context::SketchContextTarget;
 use sketch_context::context_target;
@@ -392,10 +390,29 @@ impl<
         } else {
             None
         };
-        sketch_context::apply_selection_context(&mut target, geometry, &picks);
+        let auto_dimension = (picks.is_empty()
+            && target.point.is_none()
+            && target.curve.is_none()
+            && target.block.is_none()
+            && target.text.is_none()
+            && target.glyph.is_none())
+        .then(|| target.dimension_candidates.first().copied())
+        .flatten();
+        if auto_dimension.is_none() {
+            sketch_context::apply_selection_context(&mut target, geometry, &picks);
+        }
         target.token = token;
         self.sketch_memory.context_serial = token;
-        if let Some(picked) = select_target {
+        if let Some(dimension) = auto_dimension {
+            self.store_sketch_target(
+                edit,
+                Some(oblikovati_session::selection::SketchPickTarget::Dimension(
+                    dimension,
+                )),
+                oblikovati_session::selection::SelectionClickMode::Replace,
+            )?;
+            target.selection_kind = Some(oblikovati_gui::GuiSketchSelectionContext::Dimension);
+        } else if let Some(picked) = select_target {
             self.store_sketch_target(
                 edit,
                 Some(picked),
@@ -439,52 +456,25 @@ impl<
         if !show_all && self.sketch_memory.recent_constraints.is_empty() {
             return Vec::new();
         }
+        let recent = &self.sketch_memory.recent_constraints;
         relation_marks(sketch.geometry())
             .into_iter()
-            .filter(|mark| {
-                !sketch.hidden_constraint_glyphs().contains(&mark.id)
-                    && (show_all
-                        || self
-                            .sketch_memory
-                            .recent_constraints
-                            .contains(&(edit.sketch, mark.id)))
+            .filter(|m| {
+                !sketch.hidden_constraint_glyphs().contains(&m.id)
+                    && (show_all || recent.contains(&(edit.sketch, m.id)))
             })
-            .map(|mark| HeadConstraintMark {
+            .map(|m| HeadConstraintMark {
                 sketch: edit.sketch,
-                constraint: mark.id,
+                constraint: m.id,
                 plane: edit.plane,
-                at: mark.at,
-                text: mark.text,
-                related: mark.related,
+                at: m.at,
+                text: m.text,
+                related: m.related,
             })
             .collect()
     }
 }
-fn cancels_pick(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        }) | ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        })
-    )
-}
-fn left_press(event: ViewportEvent) -> Option<[i32; 2]> {
-    match event {
-        ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            ..
-        }) => Some(position),
-        _ => None,
-    }
-}
-
+use relation_marks::{cancels_pick, left_press};
 #[cfg(test)]
 #[path = "../tests/owner/sketch_context_other.rs"]
 mod context_other_tests;

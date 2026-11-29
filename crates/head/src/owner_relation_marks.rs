@@ -181,6 +181,36 @@ fn line_middle(geometry: &Sketch2D, line: SketchEntityId) -> Option<[f64; 2]> {
     Some([(start[0] + end[0]) * 0.5, (start[1] + end[1]) * 0.5])
 }
 
+pub(super) fn cancels_pick(event: oblikovati_viewport::ViewportEvent) -> bool {
+    use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey};
+    matches!(
+        event,
+        ViewportEvent::Input(
+            ViewportInput::PhysicalKey {
+                key: ViewportPhysicalKey::Escape,
+                pressed: true,
+                ..
+            } | ViewportInput::Key {
+                key: ViewportKey::Cancel,
+                pressed: true,
+            }
+        )
+    )
+}
+
+pub(super) fn left_press(event: oblikovati_viewport::ViewportEvent) -> Option<[i32; 2]> {
+    use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
+    match event {
+        ViewportEvent::Input(ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: true,
+            position,
+            ..
+        }) => Some(position),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

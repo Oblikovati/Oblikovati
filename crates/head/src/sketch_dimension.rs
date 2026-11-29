@@ -7,12 +7,12 @@ use crate::{
 use oblikovati_api::{
     types::{
         DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_DISTANCE,
-        DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS, DIM_CONSTRAINT_ELLIPSE_RADIUS, DIM_CONSTRAINT_RADIUS,
-        DimensionConstraintKind,
+        DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS, DIM_CONSTRAINT_ELLIPSE_RADIUS, DIM_CONSTRAINT_OFFSET,
+        DIM_CONSTRAINT_RADIUS, DimensionConstraintKind,
     },
     wire::AddDimensionArgs,
 };
-use oblikovati_model::sketch::{Sketch2D, SketchEntityId};
+use oblikovati_model::sketch::{PlanarConstraint, Sketch2D, SketchEntityId};
 use oblikovati_model::{
     sketch::{
         DistanceMeasure, MeasuredDimensionOperands, SeededDimensionOperands,
@@ -28,10 +28,14 @@ pub(crate) struct SketchDimensionState {
     pub serial: u64,
     pub placed: Option<[f64; 2]>,
     pub cursor: Option<[f64; 2]>,
+    pub orientation_override: Option<DistanceMeasure>,
+    pub hovered_midpoint: Option<[f64; 2]>,
+    pub picked_midpoint: Option<[f64; 2]>,
     pub proposal: Option<AddDimensionArgs>,
     pub committed: Option<oblikovati_gui::GuiDimensionEdit>,
     pub refusal: Option<String>,
     pub choice_required: bool,
+    pub duplicate_warning: bool,
     pub escape_once_after_accept: bool,
 }
 impl SketchDimensionState {
@@ -41,10 +45,14 @@ impl SketchDimensionState {
         self.generation = generation;
         self.placed = None;
         self.cursor = None;
+        self.orientation_override = None;
+        self.hovered_midpoint = None;
+        self.picked_midpoint = None;
         self.proposal = None;
         self.committed = None;
         self.refusal = None;
         self.choice_required = false;
+        self.duplicate_warning = false;
         self.escape_once_after_accept = false;
     }
     pub(crate) fn wants(
@@ -69,13 +77,40 @@ impl SketchDimensionState {
         if !dimension_pick_set_ready(&selected) {
             return Ok(true);
         }
-        // Go #2022: a first line stays open until placement, so a second can select an angle.
-        Ok(selected.len() == 1 && selected[0].category == Line && category == Line)
+        // Go #2022: a first line stays open until placement, so a second line (angle/gap) or a
+        // standalone point (point-to-line offset) can still be picked.
+        if selected.len() == 1 && selected[0].category == Line {
+            if category == Line {
+                return Ok(true);
+            }
+            if category == Point {
+                let endpoints = geometry
+                    .line(selected[0].id)
+                    .map_err(|cause| cause.to_string())?
+                    .endpoints;
+                return Ok(!endpoints.contains(&entity));
+            }
+        }
+        Ok(false)
     }
     pub(crate) fn ready(&self, geometry: &Sketch2D, picks: &[SketchPick]) -> Result<bool, String> {
         Ok(dimension_pick_set_ready(&operands::resolve(
             geometry, picks,
         )?))
+    }
+    pub(crate) fn linear_orientation(
+        &self,
+        geometry: &Sketch2D,
+        picks: &[SketchPick],
+    ) -> Result<Option<String>, String> {
+        let selected = operands::resolve(geometry, picks)?;
+        if !dimension_pick_set_ready(&selected) {
+            return Ok(None);
+        }
+        let at = self.cursor.unwrap_or([0., 0.]);
+        let (kind, _, orientation) =
+            dimension_selection_recipe(geometry, &selected, at, self.orientation_override)?;
+        Ok((kind == DIM_CONSTRAINT_DISTANCE).then_some(orientation))
     }
     pub(crate) fn request_at(
         &self,
@@ -87,7 +122,7 @@ impl SketchDimensionState {
     ) -> Result<AddDimensionArgs, String> {
         let selected = operands::resolve(geometry, picks)?;
         let (kind, entities, orientation) =
-            dimension_selection_recipe(geometry, &selected, position)?;
+            dimension_selection_recipe(geometry, &selected, position, self.orientation_override)?;
         let input = dimension_measurement_input(kind.0.as_ref(), &entities, &orientation)?;
         let measured = geometry
             .measure_dimension_input(&input)
@@ -120,6 +155,7 @@ fn dimension_selection_recipe(
     geometry: &Sketch2D,
     selected: &[operands::SketchOperand],
     at: [f64; 2],
+    orientation_override: Option<DistanceMeasure>,
 ) -> Result<(DimensionConstraintKind, Vec<u64>, String), String> {
     if let [operand] = selected
         && matches!(operand.category, Circular | Elliptical)
@@ -129,7 +165,28 @@ fn dimension_selection_recipe(
     }
     let lines = operands::ids(selected, Line);
     if let [first, second, ..] = lines.as_slice() {
+        if lines_parallel(geometry, *first, *second)? {
+            let anchor = geometry
+                .line(*first)
+                .map_err(|cause| cause.to_string())?
+                .endpoints[0];
+            return Ok((
+                DIM_CONSTRAINT_OFFSET,
+                vec![anchor.0, second.0],
+                String::new(),
+            ));
+        }
         return Ok((DIM_CONSTRAINT_ANGLE, vec![first.0, second.0], String::new()));
+    }
+    let points = operands::ids(selected, Point);
+    if let ([point], [line]) = (points.as_slice(), lines.as_slice()) {
+        let endpoints = geometry
+            .line(*line)
+            .map_err(|cause| cause.to_string())?
+            .endpoints;
+        if !endpoints.contains(point) {
+            return Ok((DIM_CONSTRAINT_OFFSET, vec![point.0, line.0], String::new()));
+        }
     }
     let points = dimension_point_pair(geometry, selected, &lines)?;
     let a = geometry
@@ -140,11 +197,33 @@ fn dimension_selection_recipe(
         .point(points[1])
         .map_err(|cause| cause.to_string())?
         .position;
+    let orientation = orientation_override
+        .map(orientation_name)
+        .unwrap_or_else(|| dimension_placement_orientation(a, b, at));
     Ok((
         DIM_CONSTRAINT_DISTANCE,
         points.map(|id| id.0).to_vec(),
-        dimension_placement_orientation(a, b, at).into(),
+        orientation.into(),
     ))
+}
+fn lines_parallel(
+    geometry: &Sketch2D,
+    first: SketchEntityId,
+    second: SketchEntityId,
+) -> Result<bool, String> {
+    let dir = |id: SketchEntityId| -> Result<[f64; 2], String> {
+        let [a, b] = geometry.line(id).map_err(|c| c.to_string())?.endpoints;
+        let pa = geometry.point(a).map_err(|c| c.to_string())?.position;
+        let pb = geometry.point(b).map_err(|c| c.to_string())?.position;
+        Ok([pb[0] - pa[0], pb[1] - pa[1]])
+    };
+    let (u, v) = (dir(first)?, dir(second)?);
+    let (lu, lv) = (u[0].hypot(u[1]), v[0].hypot(v[1]));
+    if lu <= 1e-9 || lv <= 1e-9 {
+        return Ok(false);
+    }
+    let cross = (u[0] * v[1] - u[1] * v[0]).abs() / (lu * lv);
+    Ok(cross < 1e-4)
 }
 fn curve_dimension_kind(
     geometry: &Sketch2D,
@@ -274,8 +353,82 @@ fn pair_dimension_input(
                 measure: dimension_distance_measure(orientation),
             })
         }
+        kind if kind == DIM_CONSTRAINT_OFFSET.0.as_ref() => {
+            Seeded(SeededDimensionOperands::Offset {
+                point_line: points,
+                linear_diameter: false,
+            })
+        }
         _ => return None,
     })
+}
+pub(crate) fn duplicate_linear_dimension(geometry: &Sketch2D, request: &AddDimensionArgs) -> bool {
+    let Some([first, second]) = request
+        .entities
+        .as_deref()
+        .and_then(|ids| <[u64; 2]>::try_from(ids).ok())
+    else {
+        return false;
+    };
+    let (a, b) = (SketchEntityId(first), SketchEntityId(second));
+    if request.kind == DIM_CONSTRAINT_DISTANCE.0.as_ref() {
+        let wanted = dimension_distance_measure(&request.orientation);
+        return geometry.constraints().iter().any(|row| {
+            matches!(
+                row.relation,
+                PlanarConstraint::Distance { points, measure, .. }
+                    if measure == wanted && (points == [a, b] || points == [b, a])
+            )
+        });
+    }
+    if request.kind == DIM_CONSTRAINT_OFFSET.0.as_ref() {
+        return geometry.constraints().iter().any(|row| {
+            matches!(
+                row.relation,
+                PlanarConstraint::Offset { point, line, .. } if point == a && line == b
+            )
+        });
+    }
+    false
+}
+pub(crate) fn orientation_name(measure: DistanceMeasure) -> &'static str {
+    match measure {
+        DistanceMeasure::Horizontal => "horizontal",
+        DistanceMeasure::Vertical => "vertical",
+        DistanceMeasure::Aligned => "aligned",
+    }
+}
+pub(crate) fn parse_orientation(name: &str) -> Result<DistanceMeasure, String> {
+    match name {
+        "horizontal" => Ok(DistanceMeasure::Horizontal),
+        "vertical" => Ok(DistanceMeasure::Vertical),
+        "aligned" => Ok(DistanceMeasure::Aligned),
+        _ => Err(format!(
+            "dimension orientation {name:?}: expected aligned, horizontal, or vertical"
+        )),
+    }
+}
+pub(crate) fn line_midpoint_hit(
+    geometry: &Sketch2D,
+    plane: oblikovati_model::sketch::SketchPlane,
+    pixel: [i32; 2],
+    window: &dyn crate::HeadWindow,
+) -> Result<Option<[f64; 2]>, String> {
+    let mut best: Option<(f64, [f64; 2])> = None;
+    for line in geometry.lines() {
+        let [a, b] = line.endpoints;
+        let pa = geometry.point(a).map_err(|c| c.to_string())?.position;
+        let pb = geometry.point(b).map_err(|c| c.to_string())?.position;
+        let mid = [pa[0].midpoint(pb[0]), pa[1].midpoint(pb[1])];
+        if let Ok(mid_px) = window.sketch_pixel(plane, mid) {
+            let d = (f64::from(mid_px[0]) - f64::from(pixel[0]))
+                .hypot(f64::from(mid_px[1]) - f64::from(pixel[1]));
+            if d <= 3.5 && best.is_none_or(|(prev, _)| d < prev) {
+                best = Some((d, mid));
+            }
+        }
+    }
+    Ok(best.map(|(_, mid)| mid))
 }
 fn dimension_distance_measure(orientation: &str) -> DistanceMeasure {
     match orientation {

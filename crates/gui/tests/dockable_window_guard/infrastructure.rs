@@ -169,6 +169,14 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // The same dimension choice modal is also opened to close it when its draft ends.
     ("sketch/dimension-edit/mod.rs", "modal:TITLE"),
     ("sketch/dimension-edit/mod.rs", "modal:TITLE"),
+    (
+        "sketch/dimension-edit/linear_menus.rs",
+        "modal:DUPLICATE_TITLE",
+    ),
+    (
+        "sketch/dimension-edit/linear_menus.rs",
+        "modal:DUPLICATE_TITLE",
+    ),
     // Validation prompts are transient modals; their owning tools remain dockable.
     ("sketch/text_number.rs", "modal:spec.title"),
     ("browser_part_view_edit.rs", "modal:View Name Already Used"),
