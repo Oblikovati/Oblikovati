@@ -162,9 +162,8 @@ mod ucs_tool;
 pub use commands::{
     GuiAuthoringContext, GuiAuxiliaryGuide, GuiAuxiliaryViewRequest, GuiBaseViewRequest,
     GuiBrowserChoice, GuiCommandState, GuiDetailPropertiesEditRequest, GuiDetailViewRequest,
-    GuiDocumentStorage, GuiDrawingBreakAction, GuiDrawingBreakBoundary,
-    GuiDrawingBreakCreateRequest, GuiDrawingBreakDeleteRequest, GuiDrawingBreakEditRequest,
-    GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection, GuiDrawingSectionAction,
+    GuiDocumentStorage, GuiDrawingBreakBoundary, GuiDrawingCropBoundary, GuiDrawingLayoutAction,
+    GuiDrawingLine, GuiDrawingProjection, GuiDrawingSectionAction,
     GuiDrawingSectionPropertiesEditRequest, GuiDrawingSectionViewRequest, GuiDrawingShadedTriangle,
     GuiDrawingViewAlignmentMode, GuiDrawingViewAlignmentRequest, GuiExtrudeDistanceValidation,
     GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover,
@@ -172,7 +171,8 @@ pub use commands::{
     GuiLayoutComponent, GuiMoveBodyRequest, GuiOffsetPlaneBase, GuiOffsetPlaneValidation,
     GuiParameterMutation, GuiPartAssetKind, GuiPreviewImage, GuiProject, GuiProjectAction,
     GuiProjectGroup, GuiProjectSettings, GuiProjectedViewRequest, GuiProjectedViewsCreateRequest,
-    GuiSelectionMode, GuiShellAction, GuiShellFeatureRequest, GuiSketchLineStyle,
+    GuiSelectionMode, GuiShellAction, GuiShellFeatureRequest, GuiSketchLineStyle, drawing_break::*,
+    drawing_crop::*,
 };
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,

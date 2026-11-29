@@ -130,12 +130,111 @@ fn draw_dashed_guide(
     }
 }
 
+#[derive(Default)]
+pub(super) struct SheetOverlays<'a> {
+    pub(super) detail_fence: Option<(
+        [f64; 2],
+        [f64; 2],
+        oblikovati_model::drawing::DetailFenceShape,
+        &'a str,
+    )>,
+    pub(super) section_line: Option<super::drawing_section_overlay::SectionLinePreview<'a>>,
+    pub(super) break_guide: Option<BreakGuidePreview<'a>>,
+    pub(super) highlighted_break: Option<(&'a str, &'a str)>,
+    pub(super) crop_rect: Option<super::crop_view_tool::CropRectPreview>,
+    pub(super) highlighted_crop: Option<&'a str>,
+    pub(super) sketch_overlay: Option<super::drawing_sketch_tool::DrawingSketchOverlay<'a>>,
+    pub(super) selected_view: Option<&'a str>,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn sheet_on_list(
+    ui: &imgui::Ui,
+    list: &imgui::DrawListMut<'_>,
+    name: &str,
+    area: super::WorkspaceArea,
+    drawing: &oblikovati_model::drawing::DrawingDocument,
+    projection: Option<&GuiDrawingProjection>,
+    paper: [f32; 4],
+    overlays: SheetOverlays<'_>,
+) {
+    let sheet = &drawing.sheets()[drawing.active_sheet()];
+    let Ok(dimensions) = sheet.dimensions_mm() else {
+        return;
+    };
+    let (minimum, maximum) = super::sheet_rectangle(area, dimensions);
+    let area_clip = [[area.left, area.top], [area.right, area.bottom]];
+    list.add_rect(minimum, maximum, paper).filled(true).build();
+    let (border_minimum, border_maximum) = super::drawing_view_labels::sheet_inner_bounds(
+        minimum,
+        maximum,
+        dimensions,
+        sheet.border_margins_mm(),
+    );
+    let zoned = sheet.border_h_zones > 0;
+    if zoned {
+        super::drawing_border_zones::draw(
+            ui,
+            list,
+            sheet,
+            [minimum, maximum],
+            [border_minimum, border_maximum],
+        );
+    }
+    if let Some(projection) = projection {
+        super::drawing_lines::draw(
+            ui,
+            list,
+            projection,
+            area_clip,
+            minimum,
+            maximum,
+            dimensions,
+            drawing.standard_style().visible_line_mm,
+        );
+        super::drawing_sheet_interaction::DrawingSheetInteraction::draw_preview_decorations(
+            list, projection, minimum, maximum, dimensions,
+        );
+    }
+    super::drawing_projected_overlay::draw(
+        list,
+        &sheet.views,
+        projection,
+        overlays.selected_view,
+        area_clip,
+        [minimum, maximum],
+        dimensions,
+    );
+    draw_sheet_overlays(
+        ui,
+        list,
+        sheet,
+        projection,
+        overlays,
+        [area_clip, [minimum, maximum]],
+        dimensions,
+    );
+    if sheet.border {
+        list.add_rect(border_minimum, border_maximum, super::LINE_COLOR)
+            .build();
+    }
+    super::drawing_view_labels::draw_title_block(
+        list,
+        name,
+        drawing,
+        projection,
+        paper,
+        zoned,
+        [border_minimum, border_maximum],
+    );
+}
+
 pub(super) fn draw_sheet_overlays(
     ui: &imgui::Ui,
     list: &imgui::DrawListMut<'_>,
     sheet: &oblikovati_model::drawing::DrawingSheetRecipe,
     projection: Option<&GuiDrawingProjection>,
-    overlays: super::SheetOverlays<'_>,
+    overlays: SheetOverlays<'_>,
     [area_clip, bounds]: [[[f32; 2]; 2]; 2],
     dimensions: [f64; 2],
 ) {
@@ -162,6 +261,15 @@ pub(super) fn draw_sheet_overlays(
             projection,
             overlays.break_guide,
             overlays.highlighted_break,
+            bounds,
+            dimensions,
+        );
+        super::drawing_crop_overlay::draw(
+            list,
+            projection,
+            overlays.crop_rect,
+            overlays.highlighted_crop,
+            overlays.sketch_overlay,
             bounds,
             dimensions,
         );

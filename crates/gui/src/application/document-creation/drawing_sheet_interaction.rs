@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive drawing sheet overlays: preview boundary, directional markers, double-click edit, and view menus.
-use super::auxiliary_view_dialog::{AuxiliaryStage, AuxiliaryViewDialog};
+use super::auxiliary_view_dialog::AuxiliaryViewDialog;
 use super::base_view_dialog::BaseViewDialog;
 use super::break_view_dialog::{BreakStage, BreakViewDialog};
 use super::detail_view_dialog::{DetailStage, DetailViewDialog};
 use super::drawing_lines::screen_point;
 use super::drawing_sheet_hit_test::{
-    hit_test_detail_fence, hit_test_section_line, hit_test_view, pick_parent_straight_edge,
+    handle_auxiliary_sheet_input, hit_test_detail_fence, hit_test_section_line, hit_test_view,
     screen_to_sheet_mm,
 };
 use super::projected_view_tool::{ProjectedStage, ProjectedViewTool};
@@ -15,7 +15,6 @@ use super::{WorkspaceArea, sheet_rectangle};
 use crate::{GuiCommandState, GuiDrawingProjection, GuiDrawingViewAlignmentMode, GuiShellAction};
 use imgui::{MouseButton, Ui};
 use oblikovati_api::types::DRAWING_VIEW_PROJECTED;
-use oblikovati_model::drawing::DrawingDocument;
 
 const VIEW_MENU_POPUP: &str = "##drawing-view-context-menu";
 const FENCE_MENU_POPUP: &str = "##drawing-detail-fence-menu";
@@ -89,6 +88,7 @@ impl DrawingSheetInteraction {
         detail_view: &mut DetailViewDialog,
         section_view: &mut SectionViewDialog,
         break_view: &mut BreakViewDialog,
+        crop_tools: &mut super::crop_view_tool::DrawingCropTools,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(id) = state.document else {
@@ -215,6 +215,19 @@ impl DrawingSheetInteraction {
                     BreakStage::Idle | BreakStage::Edit { .. } => {}
                 }
             }
+        } else if !over_ui
+            && inside_area
+            && super::drawing_crop_overlay::handle_sheet_input(
+                ui,
+                state,
+                drawing,
+                state.drawing_projections.get(&id),
+                (pointer, minimum, maximum, dimensions),
+                &mut crop_tools.crop_view,
+                &mut crop_tools.drawing_sketch,
+                actions,
+            )
+        {
         } else if !over_ui && inside_sheet && auxiliary_view.is_active() {
             handle_auxiliary_sheet_input(
                 ui,
@@ -443,53 +456,5 @@ fn draw_marking_ring(ui: &Ui, mut on_click: impl FnMut(&str)) {
         if crate::widget_abi::button(ui, label, [110., 0.]) {
             on_click(label);
         }
-    }
-}
-
-fn handle_auxiliary_sheet_input(
-    ui: &Ui,
-    state: &GuiCommandState,
-    drawing: &DrawingDocument,
-    projection: Option<&GuiDrawingProjection>,
-    geom: ([f32; 2], [f32; 2], [f32; 2], [f64; 2]),
-    auxiliary_view: &mut AuxiliaryViewDialog,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let (pointer, minimum, maximum, dimensions) = geom;
-    match auxiliary_view.stage().clone() {
-        AuxiliaryStage::SelectParent => {
-            if ui.is_mouse_clicked(MouseButton::Left)
-                && let Some(projection) = projection
-                && let Some(name) = hit_test_view(
-                    pointer, drawing, projection, minimum, maximum, dimensions, false,
-                )
-            {
-                auxiliary_view.select_parent(state, name);
-            }
-        }
-        AuxiliaryStage::SelectEdge { parent_view } => {
-            if ui.is_mouse_clicked(MouseButton::Left)
-                && let Some(projection) = projection
-                && let Some([start, end]) = pick_parent_straight_edge(
-                    pointer,
-                    &parent_view,
-                    projection,
-                    minimum,
-                    maximum,
-                    dimensions,
-                )
-            {
-                auxiliary_view.select_edge(state, start, end);
-            }
-        }
-        AuxiliaryStage::PlaceLocation { .. } => {
-            let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
-            if ui.is_mouse_clicked(MouseButton::Left) {
-                auxiliary_view.place_at(sheet_mm, state, actions);
-            } else {
-                auxiliary_view.update_hover_location(sheet_mm);
-            }
-        }
-        AuxiliaryStage::Inactive => {}
     }
 }

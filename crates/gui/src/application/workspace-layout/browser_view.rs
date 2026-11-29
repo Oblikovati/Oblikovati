@@ -50,6 +50,14 @@ pub(crate) struct BrowserView {
     pub edit_drawing_break: Option<(String, String)>,
     /// The drawing `(view_name, break_name)` currently highlighted in the drawing sheet.
     pub highlighted_drawing_break: Option<(String, String)>,
+    /// The drawing `(view_name, sketch_name)` selected in the drawing browser.
+    pub selected_drawing_sketch: Option<(String, String)>,
+    /// The drawing `(view_name, sketch_name)` chosen for Edit in the browser context menu.
+    pub edit_drawing_sketch: Option<(String, String)>,
+    /// The drawing `view_name` whose Crop boundary is highlighted in green.
+    pub highlighted_drawing_crop: Option<String>,
+    /// Set when Repeat Crop is chosen from a Crop browser entry context menu.
+    pub repeat_drawing_crop: bool,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
     /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).

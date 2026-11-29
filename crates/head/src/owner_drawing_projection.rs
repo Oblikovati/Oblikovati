@@ -424,6 +424,12 @@ impl<
                         first,
                         first_shaded,
                     );
+                    super::drawing_create::drawing_crop::apply_crop_to_view_output(
+                        &mut output,
+                        definition,
+                        first,
+                        first_shaded,
+                    );
                     keep_view_bounds(&mut output, first, &definition.name);
                 }
                 Ok(())

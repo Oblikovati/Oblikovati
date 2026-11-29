@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[path = "browser_blocks.rs"]
 mod browser_blocks;
+#[path = "browser_drawing_crop.rs"]
+mod browser_drawing_crop;
 #[path = "browser_inline_edit.rs"]
 pub(crate) mod browser_inline_edit;
 #[path = "browser_model_state.rs"]
@@ -229,9 +231,11 @@ impl BrowserTree<'_> {
                     || (branch > 0 && view.selected_drawing_view.as_deref() == Some(raw_name));
                 let children = drawing_tree::projected_children(drawing, branch, name);
                 let breaks = drawing_tree::view_breaks(drawing, branch, name);
+                let has_crop_or_sketches =
+                    browser_drawing_crop::view_has_crop_or_sketches(drawing, branch, name);
                 let chosen = if name == drawing_tree::SHEET_TITLE_BLOCK {
                     drawing_tree::title_block_row(self.ui, self.expansion, selected, view)
-                } else if !children.is_empty() || !breaks.is_empty() {
+                } else if !children.is_empty() || !breaks.is_empty() || has_crop_or_sketches {
                     drawing_tree::nested_view_row(
                         self.ui,
                         drawing,

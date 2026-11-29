@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    DrawingBreakSpec, DrawingDetailSpec, DrawingError, DrawingSectionSpec, spelling,
-    validation::require_label,
+    DrawingBreakSpec, DrawingCropSpec, DrawingDetailSpec, DrawingError, DrawingSectionSpec,
+    DrawingViewSketchSpec, crop_view, spelling, validation::require_label,
 };
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
@@ -198,6 +198,10 @@ pub struct DrawingBaseViewDefinition {
     pub alignment_callout: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub breaks: Vec<DrawingBreakSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop: Option<DrawingCropSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sketches: Vec<DrawingViewSketchSpec>,
 }
 impl DrawingBaseViewDefinition {
     /// Define a base view without inventing its projection; example: `DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1., [100.,100.])?`.
@@ -232,6 +236,8 @@ impl DrawingBaseViewDefinition {
             alignment_broken: false,
             alignment_callout: None,
             breaks: Vec::new(),
+            crop: None,
+            sketches: Vec::new(),
         };
         view.validate()?;
         Ok(view)
@@ -473,7 +479,7 @@ impl DrawingBaseViewDefinition {
         for brk in &self.breaks {
             brk.validate()?;
         }
-        Ok(())
+        crop_view::validate_crop_and_sketches(self.crop.as_ref(), &self.sketches)
     }
 }
 fn unit_scale() -> f64 {

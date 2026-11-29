@@ -23,6 +23,7 @@ pub(super) fn draw(
         RibbonPanel::AssembleSimplification => assemble_simplification(ui, origin, owners),
         RibbonPanel::DrawingViews => drawing_views(ui, origin, state, owners),
         RibbonPanel::DrawingModify => drawing_modify(ui, origin, state, owners, actions),
+        RibbonPanel::DrawingSketch => drawing_sketch(ui, state, owners),
         RibbonPanel::PresentationModel => {
             let size = owners.icons.appearance.single_cell();
             if owners
@@ -339,9 +340,26 @@ fn drawing_modify(
     drop(disabled);
     let (position, size) = icons.appearance.cell(2);
     icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(true);
-    icons.button(ui, "Crop", Glyph::DrawingCrop, size);
-    unavailable_tooltip(ui);
+    let disabled = ui.begin_disabled(!can_break);
+    if icons.button(ui, "Crop", Glyph::DrawingCrop, size) {
+        owners.workspaces.request_crop_view(state, actions);
+    }
+    drop(disabled);
+}
+fn drawing_sketch(
+    ui: &Ui,
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+) {
+    let size = owners.icons.appearance.single_cell();
+    let can_sketch = state.document.is_some() && !state.drawing_updates_deferred;
+    let disabled = ui.begin_disabled(!can_sketch);
+    if owners
+        .icons
+        .button(ui, "Start Sketch", Glyph::CreateSketch, size)
+    {
+        owners.workspaces.request_drawing_sketch(state);
+    }
     drop(disabled);
 }
 fn unavailable(
@@ -355,7 +373,6 @@ fn unavailable(
             ("Flange", Some(Glyph::SheetFlange)),
             ("Flat Pattern", Some(Glyph::SheetUnfold)),
         ],
-        RibbonPanel::DrawingSketch => &[("Start Sketch", Some(Glyph::CreateSketch))],
         RibbonPanel::DrawingSheets => &[("New Sheet", Some(Glyph::DrawingSheet))],
         RibbonPanel::AnnotateDimension => &[
             ("General", Some(Glyph::Dimension)),

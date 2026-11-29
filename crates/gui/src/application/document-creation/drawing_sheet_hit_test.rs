@@ -1,9 +1,59 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sheet coordinate conversion and hit testing for drawing views, detail fences, and parent edges.
+use super::auxiliary_view_dialog::{AuxiliaryStage, AuxiliaryViewDialog};
 use super::drawing_lines::screen_point;
-use crate::GuiDrawingProjection;
+use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
+use imgui::{MouseButton, Ui};
 use oblikovati_api::types::{DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_SECTION};
 use oblikovati_model::drawing::{DetailFenceShape, DrawingDocument};
+
+pub(super) fn handle_auxiliary_sheet_input(
+    ui: &Ui,
+    state: &GuiCommandState,
+    drawing: &DrawingDocument,
+    projection: Option<&GuiDrawingProjection>,
+    geom: ([f32; 2], [f32; 2], [f32; 2], [f64; 2]),
+    auxiliary_view: &mut AuxiliaryViewDialog,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pointer, minimum, maximum, dimensions) = geom;
+    match auxiliary_view.stage().clone() {
+        AuxiliaryStage::SelectParent => {
+            if ui.is_mouse_clicked(MouseButton::Left)
+                && let Some(projection) = projection
+                && let Some(name) = hit_test_view(
+                    pointer, drawing, projection, minimum, maximum, dimensions, false,
+                )
+            {
+                auxiliary_view.select_parent(state, name);
+            }
+        }
+        AuxiliaryStage::SelectEdge { parent_view } => {
+            if ui.is_mouse_clicked(MouseButton::Left)
+                && let Some(projection) = projection
+                && let Some([start, end]) = pick_parent_straight_edge(
+                    pointer,
+                    &parent_view,
+                    projection,
+                    minimum,
+                    maximum,
+                    dimensions,
+                )
+            {
+                auxiliary_view.select_edge(state, start, end);
+            }
+        }
+        AuxiliaryStage::PlaceLocation { .. } => {
+            let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
+            if ui.is_mouse_clicked(MouseButton::Left) {
+                auxiliary_view.place_at(sheet_mm, state, actions);
+            } else {
+                auxiliary_view.update_hover_location(sheet_mm);
+            }
+        }
+        AuxiliaryStage::Inactive => {}
+    }
+}
 
 pub(super) fn screen_to_sheet_mm(
     pointer: [f32; 2],

@@ -21,6 +21,27 @@ impl GuiFrameEngine {
     }
 }
 
+pub(super) fn sync_drawing_browser_requests(
+    view: &mut crate::application::workspace_layout::browser_view::BrowserView,
+    workspaces: &mut crate::application::document_creation::workspaces::DocumentWorkspaces,
+    state: &GuiCommandState,
+) {
+    workspaces.set_selected_drawing_view(view.selected_drawing_view.as_deref());
+    workspaces.crop_tools.selected_sketch = view.selected_drawing_sketch.clone();
+    workspaces.crop_tools.highlighted_crop = view.highlighted_drawing_crop.clone();
+    if let Some((view_name, sketch_name)) = view.edit_drawing_sketch.take() {
+        workspaces.crop_tools.crop_view.cancel();
+        workspaces
+            .crop_tools
+            .drawing_sketch
+            .open_edit(state, &view_name, &sketch_name);
+    }
+    if std::mem::take(&mut view.repeat_drawing_crop) {
+        workspaces.crop_tools.drawing_sketch.cancel();
+        workspaces.crop_tools.crop_view.repeat(state);
+    }
+}
+
 type DrawModifyDialogs<'a> = (
     &'a mut crate::blend_dialog::BlendDialog,
     &'a mut crate::hole_dialog::HoleDialog,

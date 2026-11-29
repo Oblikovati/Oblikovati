@@ -3,18 +3,18 @@
 pub use super::asset_kind::GuiPartAssetKind;
 pub use super::browser_choice::GuiBrowserChoice;
 #[path = "drawing_break.rs"]
-mod drawing_break;
-pub use self::drawing_break::{
-    GuiDrawingBreakAction, GuiDrawingBreakCreateRequest, GuiDrawingBreakDeleteRequest,
-    GuiDrawingBreakEditRequest,
-};
+pub mod drawing_break;
+pub use self::drawing_break::GuiDrawingBreakAction;
+#[path = "drawing_crop.rs"]
+pub mod drawing_crop;
+pub use self::drawing_crop::GuiDrawingCropAction;
 pub use super::drawing_section::{
     GuiDrawingSectionAction, GuiDrawingSectionPropertiesEditRequest, GuiDrawingSectionViewRequest,
 };
 pub use super::feature_requests::{
     GuiAuxiliaryGuide, GuiAuxiliaryViewRequest, GuiBaseViewRequest, GuiDetailPropertiesEditRequest,
-    GuiDetailViewRequest, GuiDrawingBreakBoundary, GuiDrawingLayoutAction, GuiDrawingLine,
-    GuiDrawingProjection, GuiDrawingShadedTriangle, GuiDrawingViewAlignmentMode,
+    GuiDetailViewRequest, GuiDrawingBreakBoundary, GuiDrawingCropBoundary, GuiDrawingLayoutAction,
+    GuiDrawingLine, GuiDrawingProjection, GuiDrawingShadedTriangle, GuiDrawingViewAlignmentMode,
     GuiDrawingViewAlignmentRequest, GuiExtrudeDistanceValidation, GuiExtrudeEditRequest,
     GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover, GuiExtrudeProfilePick,
     GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest, GuiLayoutComponent,

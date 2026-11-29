@@ -37,8 +37,11 @@ impl GuiFrameEngine {
         }
         let selector_context_gesture = self.selector_context_gesture;
         self.selector_context_gesture &= ui.is_mouse_down(imgui::MouseButton::Right);
-        self.workspaces
-            .set_selected_drawing_view(self.workspace.view.selected_drawing_view.as_deref());
+        feature_actions::sync_drawing_browser_requests(
+            &mut self.workspace.view,
+            &mut self.workspaces,
+            &request.commands,
+        );
         let band_height = crate::chrome::ribbon_band(
             ui,
             request,
