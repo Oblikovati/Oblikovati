@@ -171,6 +171,7 @@ glyph_catalog! {
     FreeformEditForm => "freeform-edit-form",
     FreeformAddDistance => "freeform-add-distance",
     FreeformCreaseEdges => "freeform-crease-edges",
+    FreeformMergeEdges => "freeform-merge-edges",
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",
