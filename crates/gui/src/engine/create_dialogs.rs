@@ -61,6 +61,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_convert: crate::freeform_convert_dialog::FreeformConvertDialog,
     pub(super) freeform_merge_edges: crate::freeform_merge_edges_dialog::FreeformMergeEdgesDialog,
     pub(super) freeform_insert_edge: crate::freeform_insert_edge_dialog::FreeformInsertEdgeDialog,
+    pub(super) freeform_symmetry: crate::freeform_symmetry_dialog::FreeformSymmetryDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -118,6 +119,7 @@ impl CreateFeatureDialogs {
         self.freeform_convert.register_dockable(registry)?;
         self.freeform_merge_edges.register_dockable(registry)?;
         self.freeform_insert_edge.register_dockable(registry)?;
+        self.freeform_symmetry.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -161,6 +163,7 @@ impl CreateFeatureDialogs {
         self.ipart.synchronize(state);
         self.sweep.synchronize(state, actions);
         self.loft.synchronize(state, actions);
+        self.freeform_symmetry.synchronize(state, actions);
         self.grounded_point.synchronize(state);
     }
 
@@ -172,6 +175,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.freeform_crease.status_prompt())
             .or_else(|| self.freeform_bridge.status_prompt())
             .or_else(|| self.freeform_merge_edges.status_prompt())
+            .or_else(|| self.freeform_symmetry.status_prompt())
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| {
                 state
@@ -245,6 +249,7 @@ impl CreateFeatureDialogs {
         self.freeform_convert.close(actions);
         self.freeform_merge_edges.close(actions);
         self.freeform_insert_edge.close(actions);
+        self.freeform_symmetry.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -315,5 +320,6 @@ impl CreateFeatureDialogs {
         self.freeform_convert.panel(ui, commands, ctx, selected);
         self.freeform_merge_edges.panel(ui, commands, ctx, selected);
         self.freeform_insert_edge.panel(ui, commands, ctx, selected);
+        self.freeform_symmetry.panel(ui, commands, ctx, selected);
     }
 }

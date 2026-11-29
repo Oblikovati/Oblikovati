@@ -86,6 +86,9 @@ pub enum GuiFreeformAction {
     CancelCrease,
     OpenBridge,
     Bridge(crate::GuiFreeformBridgeAction),
+    OpenSymmetry,
+    SetSymmetryTarget(crate::GuiFreeformSymmetryTarget),
+    CloseSymmetry,
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
     Convert(crate::GuiFreeformConvertAction),
@@ -156,9 +159,11 @@ impl GuiFreeformAction {
             | Self::OpenMergeEdges
             | Self::BeginCrease(_)
             | Self::OpenBridge
+            | Self::OpenSymmetry
+            | Self::SetSymmetryTarget(_)
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
             Self::Bridge(action) => action.enabled(state),
-            Self::CloseEditForm | Self::CancelCrease => true,
+            Self::CloseEditForm | Self::CancelCrease | Self::CloseSymmetry => true,
             Self::CommitCrease => {
                 doc_ready
                     && state.authoring == GuiAuthoringContext::Freeform

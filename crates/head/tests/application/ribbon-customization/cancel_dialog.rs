@@ -42,6 +42,7 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         "Convert to Freeform",
         "Merge Edge",
         "Insert Edge",
+        "Symmetry",
     ] {
         if let Some((position, size)) = diagnostics::window_geometry(title) {
             let center = world

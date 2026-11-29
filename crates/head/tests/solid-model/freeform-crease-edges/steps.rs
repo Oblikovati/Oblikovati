@@ -217,6 +217,7 @@ fn then_dialog_closes_and_remains_in_freeform(world: &mut ApplicationWorld) {
         "Bridge",
         "Merge Edge",
         "Insert Edge",
+        "Symmetry",
     ] {
         assert!(
             super::super::diagnostics::window_geometry(title).is_none(),

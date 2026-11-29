@@ -393,6 +393,8 @@ pub struct GuiCommandState {
     pub freeform_insert_edge_preview: Option<crate::GuiFreeformInsertEdgePreviewState>,
     /// Latest edge pick routed to the active Freeform Insert Edge dialog.
     pub freeform_insert_edge_pick: Option<crate::GuiFreeformInsertEdgePick>,
+    /// Latest face pick routed to the active Freeform Symmetry dialog.
+    pub freeform_symmetry_pick: Option<crate::GuiFreeformSymmetryPick>,
 }
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).
