@@ -13,6 +13,7 @@ pub struct HeadDimensionAnnotation {
     pub witnesses: Option<[[f64; 2]; 2]>,
     pub unit: Option<&'static str>,
     pub text: String,
+    pub basic_box: bool,
     pub role: GuiDimensionLabelRole,
     pub edit: Option<oblikovati_gui::GuiDimensionEdit>,
 }

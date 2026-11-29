@@ -8,6 +8,8 @@ use crate::{
 use oblikovati_gui::GuiDimensionAction;
 use oblikovati_session::selection::SelectionClickMode;
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey};
+#[path = "owner_dimension_properties.rs"]
+mod dimension_properties;
 #[path = "owner_sketch_dimension_placement.rs"]
 mod placement_choice;
 
@@ -37,6 +39,12 @@ impl<
             }
             GuiDimensionAction::SetType(kind) => self.set_dimension_type(kind),
             GuiDimensionAction::ToggleSelectedDriven => self.toggle_selected_dimension_driven(),
+            GuiDimensionAction::OpenProperties => self.open_dimension_properties(),
+            GuiDimensionAction::CloseProperties => self.close_dimension_properties(),
+            GuiDimensionAction::ApplyProperties(edit) => self.apply_dimension_properties(edit),
+            GuiDimensionAction::ApplyDocumentSettings(settings) => {
+                self.apply_document_dimension_settings(settings)
+            }
             GuiDimensionAction::Apply {
                 id,
                 expression,

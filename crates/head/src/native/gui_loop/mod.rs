@@ -97,6 +97,10 @@ impl NativeGui {
         self.engine.reject_dimension_edit(value, cause);
         self.deadline = Some(Duration::ZERO);
     }
+    pub(super) fn reject_dimension_properties(&mut self, cause: &str) {
+        self.engine.reject_dimension_properties(cause);
+        self.deadline = Some(Duration::ZERO);
+    }
     pub(super) fn reject_offset_plane(
         &mut self,
         document: u64,

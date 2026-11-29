@@ -55,6 +55,7 @@ pub(super) fn projected_dimension_labels(
                     witnesses: projection.witnesses,
                     unit: annotation.unit.map(str::to_owned),
                     text: annotation.text,
+                    basic_box: annotation.basic_box,
                     role: annotation.role,
                     edit: annotation.edit,
                 });

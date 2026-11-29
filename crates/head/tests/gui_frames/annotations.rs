@@ -17,6 +17,7 @@ fn annotation_projection_preserves_other_labels_and_names_local_declines() {
                 witnesses: None,
                 unit: None,
                 text: "d0 = 10 mm".into(),
+                basic_box: false,
                 role: Driving,
                 edit: None,
             });
@@ -31,6 +32,7 @@ fn annotation_projection_preserves_other_labels_and_names_local_declines() {
             witnesses: None,
             unit: None,
             text: "d0 = 10 mm".into(),
+            basic_box: false,
             role: Driving,
             edit: None,
         }]
@@ -54,6 +56,7 @@ fn unprojectable_dimension_line_reports_its_failure_without_hiding_the_label() {
             witnesses: None,
             unit: None,
             text: "10".into(),
+            basic_box: false,
             role: oblikovati_gui::GuiDimensionLabelRole::Driving,
             edit: None,
         });
@@ -76,6 +79,7 @@ fn projection_failure_during_resize_retries_and_reports_a_persistent_error() {
             witnesses: None,
             unit: None,
             text: "10".into(),
+            basic_box: false,
             role: oblikovati_gui::GuiDimensionLabelRole::Driving,
             edit: None,
         });

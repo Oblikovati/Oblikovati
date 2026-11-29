@@ -149,17 +149,34 @@ pub(super) fn owner_parameter_snapshot<
     let parameters = &session.snapshot().parameters;
     let units = std::sync::Arc::new(parameters.units().clone());
     let feature_consumers = feature_parameter_consumers(session.snapshot());
+    let ref_params: std::collections::BTreeSet<u64> = session
+        .snapshot()
+        .sketches
+        .sketches()
+        .iter()
+        .flat_map(|sketch| {
+            let geom = sketch.geometry();
+            geom.dimensional_constraints()
+                .filter(|(c, _)| geom.dimension_is_reference(c.id).unwrap_or(false))
+                .map(|(_, param)| param)
+                .collect::<Vec<_>>()
+        })
+        .collect();
     let rows = parameters
         .ids()
         .iter()
         .map(|id| {
-            projected_parameter_row(
+            let mut row = projected_parameter_row(
                 parameters,
                 document,
                 *id,
                 feature_consumers.get(id).map(Vec::as_slice),
                 &units,
-            )
+            )?;
+            if ref_params.contains(id) {
+                row.detail.parameter_info.kind = "reference".into();
+            }
+            Ok(row)
         })
         .collect::<Result<Vec<_>, String>>()?;
     let linked_tables = Client::new(FileQueryHost::new(files))

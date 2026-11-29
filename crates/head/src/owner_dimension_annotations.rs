@@ -5,6 +5,8 @@ use oblikovati_gui::GuiDimensionLabelRole;
 use oblikovati_model::{document_sketch::PlacedSketch, history::DocumentSnapshot};
 #[path = "dimension_line.rs"]
 pub(in crate::owner) mod dimension_line;
+#[path = "dimension_tolerance_text.rs"]
+mod dimension_tolerance_text;
 
 impl<
     O: TransactionObserver,
@@ -224,26 +226,30 @@ pub(super) fn dimension_annotation(
     } else {
         GuiDimensionLabelRole::Driving
     };
-    let text = match (&role, &state.health) {
+    let stored = stored_expression(snapshot, state, quantity.dimension);
+    let (text, basic_box) = match (&role, &state.health) {
         (GuiDimensionLabelRole::Driven, _) => {
-            format!("({})", annotation_value(quantity, value))
+            (format!("({})", annotation_value(quantity, value)), false)
         }
         (_, oblikovati_model::parameter::ParameterHealth::Healthy) => {
-            let value = annotation_value(quantity, value);
-            if !snapshot
+            let has_drivers = !snapshot
                 .parameters
                 .drivers(parameter)
                 .map_err(|cause| cause.to_string())?
-                .is_empty()
-            {
-                format!("fx:{value}")
-            } else {
-                value
-            }
+                .is_empty();
+            let formatted = dimension_tolerance_text::format_driving_annotation(
+                snapshot,
+                quantity,
+                state,
+                &stored,
+                has_drivers,
+            );
+            (formatted.text, formatted.basic_box)
         }
-        (_, oblikovati_model::parameter::ParameterHealth::Failed(_)) => {
-            format!("{}: {value} (source unavailable)", state.name)
-        }
+        (_, oblikovati_model::parameter::ParameterHealth::Failed(_)) => (
+            format!("{}: {value} (source unavailable)", state.name),
+            false,
+        ),
     };
     let edit = Some(oblikovati_gui::GuiDimensionEdit {
         sketch: sketch.id().0,
@@ -252,7 +258,7 @@ pub(super) fn dimension_annotation(
         expression: if role == GuiDimensionLabelRole::Driven {
             measured_value
         } else {
-            stored_expression(snapshot, state, quantity.dimension)
+            stored
         },
         driven: role == GuiDimensionLabelRole::Driven,
     });
@@ -272,6 +278,7 @@ pub(super) fn dimension_annotation(
         witnesses: measurement.and_then(|shape| shape.witnesses),
         unit: (!unit.is_empty()).then_some(unit),
         text,
+        basic_box,
         role,
         edit,
     }))

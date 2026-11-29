@@ -118,6 +118,7 @@ fn annotation(
         witnesses: None,
         unit: None,
         text: "distance".into(),
+        basic_box: false,
         role: oblikovati_gui::GuiDimensionLabelRole::Driving,
         edit: None,
     }

@@ -136,6 +136,7 @@ impl<
             witnesses: None,
             unit: None,
             text,
+            basic_box: false,
             edit: None,
             role: oblikovati_gui::GuiDimensionLabelRole::Preview,
         }))

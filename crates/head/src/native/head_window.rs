@@ -2,6 +2,14 @@
 //! Head window operations and lifecycle.
 use super::*;
 
+impl NativeHeadWindow {
+    fn with_gui(&mut self, f: impl FnOnce(&mut gui_loop::NativeGui)) {
+        if let Some(gui) = self.gui.as_mut() {
+            f(gui);
+        }
+    }
+}
+
 impl HeadWindow for NativeHeadWindow {
     fn open_directory(&mut self, path: &std::path::Path) -> Result<(), String> {
         crate::frames::resource_browser::open_directory(path)
@@ -216,9 +224,7 @@ impl HeadWindow for NativeHeadWindow {
             .and_then(|gui| gui.extrude_profile_target())
     }
     fn request_revolve(&mut self) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.request_revolve();
-        }
+        self.with_gui(gui_loop::NativeGui::request_revolve);
     }
     fn has_pending_ribbon_model_pick(&self) -> bool {
         self.gui
@@ -226,24 +232,19 @@ impl HeadWindow for NativeHeadWindow {
             .is_some_and(|gui| gui.has_pending_ribbon_model_pick())
     }
     fn resolve_ribbon_model_pick(&mut self, face: bool) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.resolve_ribbon_model_pick(face);
-        }
+        self.with_gui(|gui| gui.resolve_ribbon_model_pick(face));
     }
     fn resolve_extrusion_model_pick(&mut self, hit: &mut dyn FnMut() -> Option<(u64, String)>) {
-        self.gui
-            .iter_mut()
-            .for_each(|gui| gui.resolve_extrusion_model_pick(&mut *hit));
+        self.with_gui(|gui| gui.resolve_extrusion_model_pick(&mut *hit));
     }
     fn reject_dimension_edit(&mut self, value: &oblikovati_gui::GuiDimensionValue, cause: &str) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.reject_dimension_edit(value, cause);
-        }
+        self.with_gui(|gui| gui.reject_dimension_edit(value, cause));
+    }
+    fn reject_dimension_properties(&mut self, cause: &str) {
+        self.with_gui(|gui| gui.reject_dimension_properties(cause));
     }
     fn reject_extrusion(&mut self, request: &oblikovati_gui::GuiExtrudePreview, cause: &str) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.reject_extrusion(request, cause);
-        }
+        self.with_gui(|gui| gui.reject_extrusion(request, cause));
     }
     fn reject_offset_plane(
         &mut self,
@@ -252,18 +253,14 @@ impl HeadWindow for NativeHeadWindow {
         offset: &str,
         cause: &str,
     ) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.reject_offset_plane(document, base, offset, cause);
-        }
+        self.with_gui(|gui| gui.reject_offset_plane(document, base, offset, cause));
     }
     fn reject_extrusion_edit(
         &mut self,
         request: &oblikovati_gui::GuiExtrudeEditRequest,
         cause: &str,
     ) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.reject_extrusion_edit(request, cause);
-        }
+        self.with_gui(|gui| gui.reject_extrusion_edit(request, cause));
     }
     fn set_datum_planes(&mut self, update: &crate::HeadDatumPlaneUpdate) -> Result<bool, String> {
         let changed = self.view.set_datum_planes(&update.planes)?;
