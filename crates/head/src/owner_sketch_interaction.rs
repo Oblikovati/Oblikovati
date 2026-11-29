@@ -53,6 +53,7 @@ impl<
         let edit = match self.sketch_tool.take() {
             Some(SketchToolState::Fillet(tool)) => tool.edit,
             Some(SketchToolState::Chamfer(tool)) => tool.edit,
+            Some(SketchToolState::BridgeCurve(tool)) => tool.edit,
             Some(SketchToolState::Geometric(tool)) => tool.edit,
             Some(SketchToolState::Dimension(tool)) => tool.edit,
             Some(SketchToolState::Move(tool)) => tool.edit,
@@ -119,6 +120,9 @@ impl<
             Some(SketchToolState::Fillet(tool)) => self.process_sketch_fillet(tool, event, window),
             Some(SketchToolState::Chamfer(tool)) => {
                 self.process_sketch_chamfer(tool, event, window)
+            }
+            Some(SketchToolState::BridgeCurve(tool)) => {
+                self.process_sketch_bridge_curve(tool, event, window)
             }
             Some(SketchToolState::Text(tool)) => self.process_sketch_text(tool, event, window),
             Some(SketchToolState::Block(tool)) => self.process_block_placement(tool, event, window),

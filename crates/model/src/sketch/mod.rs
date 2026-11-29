@@ -16,6 +16,11 @@ pub use auto_dimension::{
     AutoDimensionEntry, AutoDimensionOptions, AutoDimensionPlan, plan_auto_dimension,
     removable_auto_dimensions,
 };
+mod bridge_curve;
+pub use bridge_curve::{
+    BridgeCurvePlan, SketchBridgeCurveEnd, bridge_curve_endpoints, pick_bridge_curve_end,
+    plan_bridge_curve,
+};
 mod center_point;
 mod centerline;
 mod curve_format;

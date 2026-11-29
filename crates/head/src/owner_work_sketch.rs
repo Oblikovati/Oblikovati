@@ -386,6 +386,7 @@ impl<
             tool,
             oblikovati_gui::GuiSketchTool::Fillet
                 | oblikovati_gui::GuiSketchTool::Chamfer
+                | oblikovati_gui::GuiSketchTool::BridgeCurve
                 | oblikovati_gui::GuiSketchTool::Text
         ) {
             match tool {
@@ -394,6 +395,9 @@ impl<
                 }
                 oblikovati_gui::GuiSketchTool::Chamfer => {
                     self.start_sketch_chamfer(document, sketch)?
+                }
+                oblikovati_gui::GuiSketchTool::BridgeCurve => {
+                    self.start_sketch_bridge_curve(document, sketch)?
                 }
                 _ => self.start_sketch_text(document, sketch)?,
             }

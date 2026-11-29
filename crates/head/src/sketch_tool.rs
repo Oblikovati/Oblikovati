@@ -6,6 +6,7 @@ use oblikovati_model::document_sketch::DocumentSketchId;
 pub(crate) enum SketchToolState {
     Fillet(Box<crate::owner::sketch_fillet::SketchFilletState>),
     Chamfer(Box<crate::owner::sketch_fillet::sketch_chamfer::SketchChamferState>),
+    BridgeCurve(Box<crate::owner::sketch_tools_gui::bridge_curve::SketchBridgeCurveState>),
     Text(Box<crate::owner::sketch_text::SketchTextTool>),
     Block(Box<crate::owner::block_placement::SketchBlockPlacement>),
     Move(Box<crate::owner::sketch_move::SketchMoveState>),
@@ -28,6 +29,7 @@ impl SketchToolState {
             Self::Text(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Fillet(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Chamfer(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::BridgeCurve(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Geometric(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Dimension(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::AutoDimension(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
@@ -46,6 +48,7 @@ impl SketchToolState {
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",
             Self::Chamfer(_) => "Chamfer",
+            Self::BridgeCurve(_) => "Bridge Curve",
             Self::Text(_) => "Text",
             Self::Geometric(tool) => tool.choice.label(),
             Self::Dimension(_) => "Dimension",
