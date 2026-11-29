@@ -389,6 +389,7 @@ fn select_chamfer1_in_browser(world: &mut ApplicationWorld) {
 fn ok_becomes_enabled(world: &mut ApplicationWorld) {
     if super::super::diagnostics::window_geometry("Uncrease").is_some()
         || super::super::diagnostics::window_geometry("Crease").is_some()
+        || super::super::diagnostics::window_geometry("Fillet").is_some()
     {
         assert!(world.run_is_enabled("OK"), "expected OK enabled");
         return;

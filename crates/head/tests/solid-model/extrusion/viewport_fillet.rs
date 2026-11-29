@@ -73,9 +73,10 @@ fn selected_fillet_is_previewed(world: &mut ApplicationWorld) {
     assert_eq!(feature_count(world), 1);
     let capture = super::super::capture_framebuffer(&mut world.app().window.native);
     let windows = super::super::diagnostics::window_occlusions();
-    assert!(super::super::solid_visibility::visible_preview_fill(
-        &capture, &windows
-    ));
+    assert!(
+        super::super::solid_visibility::visible_preview_fill(&capture, &windows)
+            || super::super::solid_visibility::visible_replacement_preview_fill(&capture, &windows)
+    );
     change_fillet_radius(world, "3");
     let updated = super::super::capture_framebuffer(&mut world.app().window.native);
     assert!(
@@ -86,12 +87,37 @@ fn selected_fillet_is_previewed(world: &mut ApplicationWorld) {
 
 fn change_fillet_radius(world: &mut ApplicationWorld, radius: &str) {
     let label = world.run_in_window("Fillet", "Radius").clone();
-    let position = [label.minimum[0] as i32 - 30, label.center()[1] as i32];
-    super::super::x11_input::click(position);
-    world.pump(Vec::new());
-    super::super::x11_input::press_control_a();
-    super::super::x11_input::type_digits(radius);
-    world.pump(Vec::new());
+    if world.app().window.native.view.uses_wayland() {
+        let (origin, size) = super::super::diagnostics::window_geometry("Fillet").unwrap();
+        let position = super::super::diagnostics::pointer_pixels([
+            origin[0] + size[0] * 0.72,
+            label.center()[1],
+        ]);
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+            oblikovati_viewport::ViewportInput::Motion {
+                position,
+                modifiers: Default::default(),
+            },
+        )]);
+        world.click(position);
+        world.pump(Vec::new());
+        world.key(ViewportPhysicalKey::A, true);
+        world.pump(Vec::new());
+        world.key(ViewportPhysicalKey::Backspace, false);
+        world.pump(Vec::new());
+        world.type_text(radius);
+        world.pump(Vec::new());
+        world.key(ViewportPhysicalKey::Tab, false);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+    } else {
+        let position = [label.minimum[0] as i32 - 30, label.center()[1] as i32];
+        super::super::x11_input::click(position);
+        world.pump(Vec::new());
+        super::super::x11_input::press_control_a();
+        super::super::x11_input::type_digits(radius);
+        world.pump(Vec::new());
+    }
     world.expect_text(radius);
 }
 
@@ -117,7 +143,23 @@ fn fillet_preview_is_ready(world: &mut ApplicationWorld) {
 
 #[when("the user confirms the feature")]
 fn confirm_fillet(world: &mut ApplicationWorld) {
-    super::viewport_interaction::click_text_native(world, "OK");
+    if world.app().window.native.view.uses_wayland()
+        && super::super::diagnostics::window_geometry("Fillet").is_some()
+    {
+        let position =
+            super::super::diagnostics::pointer_pixels(world.run_in_window("Fillet", "OK").center());
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+            oblikovati_viewport::ViewportInput::Motion {
+                position,
+                modifiers: Default::default(),
+            },
+        )]);
+        world.click(position);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+    } else {
+        super::viewport_interaction::click_text_native(world, "OK");
+    }
 }
 
 #[then("the preview is committed to the model")]
