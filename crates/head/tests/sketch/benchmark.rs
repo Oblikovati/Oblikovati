@@ -53,6 +53,15 @@ mod dimension_linear;
 mod dimension_radius;
 #[path = "ellipse/steps.rs"]
 mod ellipse;
+#[cfg(target_os = "linux")]
+#[path = "equal/arc_circle.rs"]
+mod equal_arc_circle;
+#[cfg(target_os = "linux")]
+#[path = "equal/circles.rs"]
+mod equal_circles;
+#[cfg(target_os = "linux")]
+#[path = "equal/fixtures.rs"]
+mod equal_fixtures;
 #[path = "explode-block/steps.rs"]
 mod explode_block;
 #[path = "explode-block/history.rs"]
@@ -160,6 +169,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "dimension-expression",
     "dimension-linear",
     "dimension-radius",
+    "equal",
     "horizontal",
     "line",
     "point",
