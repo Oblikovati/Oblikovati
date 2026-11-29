@@ -412,6 +412,7 @@ fn prompt_cancel(world: &mut ApplicationWorld) {
     if super::assembly_component_mirror::click_dialog_if_open(world, "Cancel")
         || super::assembly_component_pattern::click_dialog_if_open(world, "Cancel")
         || super::drawing_section_view::click_dialog_if_open(world, "Cancel")
+        || super::drawing_break_view::click_dialog_if_open(world, "Cancel")
     {
         return;
     }
@@ -475,8 +476,7 @@ fn document_closes(world: &mut ApplicationWorld) {
 }
 #[then("another open document becomes active")]
 fn other_active(world: &mut ApplicationWorld) {
-    let other = world.other_document.expect("expected another document");
-    world.expect_active(other);
+    world.expect_active(world.other_document.expect("expected another document"));
 }
 #[given("a part with a rectangular sketch is saved in the MCAD Software")]
 fn saved_sketch_part(world: &mut ApplicationWorld) {
@@ -485,15 +485,13 @@ fn saved_sketch_part(world: &mut ApplicationWorld) {
     world.draw_rectangle();
     world.finish_sketch();
     world.pump(Vec::new());
-    let path = world.save_part_to_file(id, "saved part.opd");
-    world.saved_path = Some(path);
+    world.saved_path = Some(world.save_part_to_file(id, "saved part.opd"));
 }
 #[given("the part uses the observed preview configuration for a sketch thumbnail")]
 fn stored_picture(world: &mut ApplicationWorld) {
     let path = world.saved_path.clone().expect("expected a saved part");
-    let picture = oblikovati_persistence::package::preview_picture_of_file(&path);
     assert!(
-        picture.is_some(),
+        oblikovati_persistence::package::preview_picture_of_file(&path).is_some(),
         "saved file {path:?}: expected a picture in it"
     );
 }

@@ -215,6 +215,8 @@ mod document_tabs;
 mod drawing_auxiliary_view;
 #[path = "../drawing/base-view/steps.rs"]
 mod drawing_base_view;
+#[path = "../drawing/break-view/steps.rs"]
+mod drawing_break_view;
 #[path = "../drawing/detail-view/steps.rs"]
 mod drawing_detail_view;
 #[path = "../drawing/projected-view/steps.rs"]

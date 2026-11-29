@@ -33,6 +33,7 @@ pub enum GuiShellAction {
     CreateDrawingDetailView(Box<GuiDetailViewRequest>),
     EditDrawingDetailProperties(GuiDetailPropertiesEditRequest),
     DrawingSection(GuiDrawingSectionAction),
+    DrawingBreak(GuiDrawingBreakAction),
     SetDrawingViewAlignment(GuiDrawingViewAlignmentRequest),
     PlaceComponent {
         assembly: u64,
@@ -455,13 +456,9 @@ pub enum GuiShellAction {
     ConstrainSketch(crate::GuiSketchConstraint),
     Dimension(crate::GuiDimensionAction),
     Save,
-    /// Recompute the active part and report failed features.
     UpdatePart,
-    /// Set the ambient selection priority for viewport picks.
     SetSelectionMode(GuiSelectionMode),
-    /// Show the full selection filter.
     OpenSelectionFilter,
-    /// Show the complete transaction timelines.
     OpenHistoryBrowser,
     /// Move a document's transaction cursor.
     JumpHistoryTo {

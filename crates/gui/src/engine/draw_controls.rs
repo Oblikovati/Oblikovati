@@ -233,6 +233,12 @@ impl GuiFrameEngine {
             self.workspaces
                 .open_edit_drawing_view(&request.commands, &view);
         }
+        if let Some((view, brk)) = self.workspace.view.edit_drawing_break.take() {
+            self.workspaces
+                .open_edit_drawing_break(&request.commands, &view, &brk);
+        }
+        self.workspaces
+            .set_highlighted_drawing_break(self.workspace.view.highlighted_drawing_break.clone());
         self.workspaces
             .panel(ui, &request.commands, area, detached, &mut selected);
         if let Some(view) = self.workspaces.take_selected_drawing_view() {
@@ -447,22 +453,14 @@ impl GuiFrameEngine {
         let snapshot = self.capture_controls(request.extent)?;
         let mut activity = frame_activity()?;
         let mut capture = input_capture(self.context.io());
-        capture.keyboard = (capture.keyboard
-            & !keys.tool_keyboard
-            & (capture.text || self.context.io().nav_visible))
-            || popup_open
-            || self.ribbon.tips.consumed
-            || self.workspace.browser_consumed_arrow()
-            || self.ribbon.customization.navigation_consumed;
-        if super::frame_inputs::has_arrow_press(request) {
-            capture.keyboard |= (activity.pending_navigation && !keys.tool_keyboard)
-                || self.workspace.feature_keyboard_focus();
-            let tips_arrow = self.ribbon.tips.active()
-                && !capture.text
-                && !popup_open
-                && !self.workspace.browser_consumed_arrow();
-            capture.keyboard &= !tips_arrow;
-        }
+        super::frame_inputs::update_keyboard_capture(
+            &mut capture,
+            self.context.io(),
+            request,
+            &self.ribbon,
+            &self.workspace,
+            [keys.tool_keyboard, popup_open, activity.pending_navigation],
+        );
         feature_actions::finish_frame_capture(
             &mut capture,
             &self.ribbon,

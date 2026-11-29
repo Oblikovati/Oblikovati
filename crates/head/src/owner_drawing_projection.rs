@@ -401,6 +401,7 @@ impl<
                 } else {
                     let projection = project_evaluated_part(history, document, definition, part)?;
                     let first = output.lines.len();
+                    let first_shaded = output.shaded_triangles.len();
                     append_curves(
                         &mut output,
                         &projection,
@@ -417,6 +418,12 @@ impl<
                             false,
                         )?;
                     }
+                    super::drawing_create::drawing_break::apply_breaks_to_view_output(
+                        &mut output,
+                        definition,
+                        first,
+                        first_shaded,
+                    );
                     keep_view_bounds(&mut output, first, &definition.name);
                 }
                 Ok(())
@@ -474,25 +481,7 @@ fn keep_view_bounds(projection: &mut GuiDrawingProjection, first: usize, name: &
         projection.view_bounds_mm.insert(name.to_owned(), bounds);
     }
 }
-fn append_curves(
-    output: &mut GuiDrawingProjection,
-    view: &oblikovati_martensite::DrawingBaseProjection,
-    style: oblikovati_api::types::DrawingViewStyle,
-    history: &oblikovati_model::history::DocumentEditHistory,
-    document: oblikovati_model::identity::DocumentGuid,
-    view_name: Option<&str>,
-) -> Result<(), String> {
-    let lines = oblikovati_drawing::sample_projection(view, style, history, document)?;
-    output
-        .lines
-        .extend(lines.into_iter().map(|line| GuiDrawingLine {
-            points: line.points,
-            hidden: line.hidden,
-            preview: false,
-            view_name: view_name.map(str::to_owned),
-        }));
-    Ok(())
-}
+use super::drawing_create::drawing_break::append_curves;
 #[cfg(test)]
 #[path = "owner_drawing_projection_tests.rs"]
 mod saved_sheet_tests;

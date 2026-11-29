@@ -13,10 +13,14 @@ mod base_view_dialog;
 mod base_view_modals;
 #[path = "base_view_tabs.rs"]
 mod base_view_tabs;
+#[path = "break_view_dialog.rs"]
+mod break_view_dialog;
 #[path = "detail_view_dialog.rs"]
 mod detail_view_dialog;
 #[path = "drawing_border_zones.rs"]
 mod drawing_border_zones;
+#[path = "drawing_break_overlay.rs"]
+mod drawing_break_overlay;
 #[path = "drawing_detail_overlay.rs"]
 mod drawing_detail_overlay;
 #[path = "drawing_lines.rs"]
@@ -80,9 +84,11 @@ pub(crate) struct DocumentWorkspaces {
     auxiliary_view: auxiliary_view_dialog::AuxiliaryViewDialog,
     detail_view: detail_view_dialog::DetailViewDialog,
     section_view: section_view_dialog::SectionViewDialog,
+    break_view: break_view_dialog::BreakViewDialog,
     sheet_interaction: drawing_sheet_interaction::DrawingSheetInteraction,
     assembly_place: assembly_place_dialog::AssemblyPlaceDialog,
     selected_drawing_view: Option<String>,
+    highlighted_drawing_break: Option<(String, String)>,
     expecting_presentation: bool,
     last_document: Option<u64>,
 }
@@ -95,9 +101,11 @@ impl Default for DocumentWorkspaces {
             auxiliary_view: Default::default(),
             detail_view: Default::default(),
             section_view: Default::default(),
+            break_view: Default::default(),
             sheet_interaction: Default::default(),
             assembly_place: Default::default(),
             selected_drawing_view: None,
+            highlighted_drawing_break: None,
             expecting_presentation: false,
             last_document: None,
         }
@@ -112,6 +120,7 @@ impl DocumentWorkspaces {
         self.auxiliary_view.register_dockable(registry)?;
         self.detail_view.register_dockable(registry)?;
         self.section_view.register_dockable(registry)?;
+        self.break_view.register_dockable(registry)?;
         self.assembly_place.register_dockable(registry)
     }
     pub(crate) fn sync_before_docking(
@@ -124,10 +133,14 @@ impl DocumentWorkspaces {
         self.auxiliary_view.sync_before_docking(state, actions);
         self.detail_view.sync_before_docking(state);
         self.section_view.sync_before_docking(state, actions);
+        self.break_view.sync_before_docking(state);
         self.assembly_place.sync_before_docking(state, actions);
     }
     pub(crate) fn set_selected_drawing_view(&mut self, view: Option<&str>) {
         self.selected_drawing_view = view.map(str::to_owned);
+    }
+    pub(crate) fn set_highlighted_drawing_break(&mut self, target: Option<(String, String)>) {
+        self.highlighted_drawing_break = target;
     }
     pub(crate) fn selected_drawing_view(&self) -> Option<&str> {
         self.selected_drawing_view.as_deref()
@@ -170,7 +183,21 @@ impl DocumentWorkspaces {
     }
     pub(crate) fn request_section_view(&mut self, state: &GuiCommandState) {
         self.detail_view.cancel();
+        self.break_view.cancel();
         self.section_view.start(state);
+    }
+    pub(crate) fn request_break_view(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.break_view.start(state);
+    }
+    pub(crate) fn open_edit_drawing_break(
+        &mut self,
+        state: &GuiCommandState,
+        view_name: &str,
+        break_name: &str,
+    ) {
+        self.detail_view.cancel();
+        self.break_view.open_edit(state, view_name, break_name);
     }
     pub(crate) fn open_edit_drawing_view(&mut self, state: &GuiCommandState, view_name: &str) {
         self.detail_view.cancel();
@@ -182,6 +209,7 @@ impl DocumentWorkspaces {
             .or_else(|| self.auxiliary_view.status_prompt())
             .or_else(|| self.detail_view.status_prompt())
             .or_else(|| self.section_view.status_prompt())
+            .or_else(|| self.break_view.status_prompt())
     }
     pub(crate) fn take_selected_drawing_view(&mut self) -> Option<String> {
         self.sheet_interaction.take_selected_view()
@@ -209,6 +237,7 @@ impl DocumentWorkspaces {
             || self.auxiliary_view.needs_frame()
             || self.detail_view.needs_frame()
             || self.section_view.needs_frame()
+            || self.break_view.needs_frame()
             || self.assembly_place.needs_frame()
     }
     /// Draw the active document's surroundings; example: `workspaces.panel(ui, &state, area)`.
@@ -228,9 +257,15 @@ impl DocumentWorkspaces {
         }
         match state.document_type {
             Some(DOCUMENT_DRAWING) if !detached => {
+                let highlighted = self
+                    .highlighted_drawing_break
+                    .as_ref()
+                    .map(|(v, b)| (v.as_str(), b.as_str()));
                 let overlays = SheetOverlays {
                     detail_fence: self.detail_view.preview_fence(),
                     section_line: self.section_view.preview_line(),
+                    break_guide: self.break_view.preview_guide(),
+                    highlighted_break: highlighted,
                     selected_view: self.selected_drawing_view.as_deref(),
                 };
                 draw_active_sheet_with_preview(ui, state, area, overlays);
@@ -243,6 +278,7 @@ impl DocumentWorkspaces {
                     &mut self.auxiliary_view,
                     &mut self.detail_view,
                     &mut self.section_view,
+                    &mut self.break_view,
                     actions,
                 );
             }
@@ -255,6 +291,7 @@ impl DocumentWorkspaces {
         self.auxiliary_view.panel(ui, state, actions);
         self.detail_view.panel(ui, state, actions);
         self.section_view.panel(ui, state, actions);
+        self.break_view.panel(ui, state, actions);
         self.assembly_place.panel(ui, state, actions);
     }
 }
@@ -275,6 +312,8 @@ struct SheetOverlays<'a> {
         &'a str,
     )>,
     section_line: Option<drawing_section_overlay::SectionLinePreview<'a>>,
+    break_guide: Option<drawing_break_overlay::BreakGuidePreview<'a>>,
+    highlighted_break: Option<(&'a str, &'a str)>,
     selected_view: Option<&'a str>,
 }
 
@@ -418,49 +457,15 @@ fn sheet_on_list(
         [minimum, maximum],
         dimensions,
     );
-    list.with_clip_rect_intersect(area_clip[0], area_clip[1], || {
-        drawing_detail_overlay::draw(
-            ui,
-            list,
-            &sheet.views,
-            overlays.detail_fence,
-            [minimum, maximum],
-            dimensions,
-        );
-        drawing_section_overlay::draw(
-            ui,
-            list,
-            &sheet.views,
-            overlays.section_line,
-            [minimum, maximum],
-            dimensions,
-        );
-    });
-    drawing_view_labels::draw(
+    drawing_break_overlay::draw_sheet_overlays(
         ui,
         list,
-        &sheet.views,
-        &sheet.annotations,
+        sheet,
         projection,
-        area_clip,
-        [minimum, maximum],
+        overlays,
+        [area_clip, [minimum, maximum]],
         dimensions,
     );
-    drawing_markup::draw(
-        ui,
-        list,
-        &sheet.annotations,
-        projection,
-        [minimum, maximum],
-        dimensions,
-    );
-    list.with_clip_rect_intersect(minimum, maximum, || {
-        for table in sheet.annotations.iter().filter_map(
-            oblikovati_model::drawing::DrawingAnnotationDefinition::authored_table_presentation,
-        ) {
-            drawing_lines::draw_table(ui, list, &table, [minimum, maximum], dimensions);
-        }
-    });
     if sheet.border {
         list.add_rect(border_minimum, border_maximum, LINE_COLOR)
             .build();

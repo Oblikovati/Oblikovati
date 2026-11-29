@@ -62,6 +62,29 @@ pub(super) fn frame_focus(focus: Option<crate::GuiAccessibleFocus>) -> Option<us
     }
 }
 
+pub(super) fn update_keyboard_capture(
+    capture: &mut crate::GuiInputCapture,
+    io: &imgui::Io,
+    request: &crate::GuiFrameRequest,
+    ribbon: &crate::ribbon::DocumentRibbon,
+    workspace: &crate::application::workspace_layout::WorkspaceLayout,
+    flags: [bool; 3],
+) {
+    let [tool_kb, popup, pending_nav] = flags;
+    let browser_arrow = workspace.browser_consumed_arrow();
+    capture.keyboard = (capture.keyboard & !tool_kb & (capture.text || io.nav_visible))
+        || popup
+        || ribbon.tips.consumed
+        || browser_arrow
+        || ribbon.customization.navigation_consumed;
+    if has_arrow_press(request) {
+        capture.keyboard |= (pending_nav && !tool_kb) || workspace.feature_keyboard_focus();
+        if ribbon.tips.active() && !capture.text && !popup && !browser_arrow {
+            capture.keyboard = false;
+        }
+    }
+}
+
 #[cfg(test)]
 mod focus_tests {
     #[test]

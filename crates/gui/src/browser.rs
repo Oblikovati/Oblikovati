@@ -102,7 +102,7 @@ impl BrowserTree<'_> {
             GuiBrowserKind::Part => self.modeling("End of Part", view, actions),
             GuiBrowserKind::SheetMetal => self.folded_model(view, actions),
             GuiBrowserKind::Assembly => self.assembly(view, actions),
-            GuiBrowserKind::Drawing => self.drawing(view),
+            GuiBrowserKind::Drawing => self.drawing(view, actions),
             GuiBrowserKind::Presentation => self.ui.text("Scene1"),
         }
     }
@@ -200,7 +200,7 @@ impl BrowserTree<'_> {
             actions,
         );
     }
-    fn drawing(&self, view: &mut BrowserView) {
+    fn drawing(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         let drawing = self
             .state
             .document
@@ -228,17 +228,21 @@ impl BrowserTree<'_> {
                 let selected = view.selected_row == Some((branch, row))
                     || (branch > 0 && view.selected_drawing_view.as_deref() == Some(raw_name));
                 let children = drawing_tree::projected_children(drawing, branch, name);
+                let breaks = drawing_tree::view_breaks(drawing, branch, name);
                 let chosen = if name == drawing_tree::SHEET_TITLE_BLOCK {
                     drawing_tree::title_block_row(self.ui, self.expansion, selected, view)
-                } else if !children.is_empty() {
+                } else if !children.is_empty() || !breaks.is_empty() {
                     drawing_tree::nested_view_row(
                         self.ui,
+                        drawing,
+                        self.state.document,
                         self.expansion,
                         selected,
                         (branch, row),
                         name,
                         &children,
                         view,
+                        actions,
                     )
                 } else {
                     let clicked = self

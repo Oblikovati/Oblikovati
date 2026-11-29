@@ -2,8 +2,13 @@
 //! Owned drawing recipes; geometry projection and referenced-document resolution are injected by the host.
 mod annotation;
 mod border;
+mod break_view;
 mod centerlines;
 pub use border::border_zone_label;
+pub use break_view::{
+    DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS, DrawingBreakEdit,
+    DrawingBreakOrientation, DrawingBreakSpec, DrawingBreakStyle, next_break_name,
+};
 pub use centerlines::{CENTERLINE_OVERSHOOT_MM, DrawingCenterlines, drawing_view_bounds};
 mod datum_feature;
 pub use datum_feature::DrawingDatumFeaturePresentation;

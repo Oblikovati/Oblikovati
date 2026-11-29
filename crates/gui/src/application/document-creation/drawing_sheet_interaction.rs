@@ -2,6 +2,7 @@
 //! Interactive drawing sheet overlays: preview boundary, directional markers, double-click edit, and view menus.
 use super::auxiliary_view_dialog::{AuxiliaryStage, AuxiliaryViewDialog};
 use super::base_view_dialog::BaseViewDialog;
+use super::break_view_dialog::{BreakStage, BreakViewDialog};
 use super::detail_view_dialog::{DetailStage, DetailViewDialog};
 use super::drawing_lines::screen_point;
 use super::drawing_sheet_hit_test::{
@@ -87,6 +88,7 @@ impl DrawingSheetInteraction {
         auxiliary_view: &mut AuxiliaryViewDialog,
         detail_view: &mut DetailViewDialog,
         section_view: &mut SectionViewDialog,
+        break_view: &mut BreakViewDialog,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(id) = state.document else {
@@ -193,6 +195,25 @@ impl DrawingSheetInteraction {
                     }
                 }
                 SectionStage::Idle => {}
+            }
+        } else if !over_ui && inside_area && break_view.is_active() {
+            if ui.is_mouse_clicked(MouseButton::Left) {
+                match break_view.stage {
+                    BreakStage::SelectView => {
+                        if let Some(projection) = state.drawing_projections.get(&id)
+                            && let Some(view_name) = hit_test_view(
+                                pointer, drawing, projection, minimum, maximum, dimensions, false,
+                            )
+                        {
+                            break_view.select_view(state, &view_name);
+                        }
+                    }
+                    BreakStage::PickStart { .. } | BreakStage::PickEnd { .. } => {
+                        let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
+                        break_view.handle_sheet_click(sheet_mm, state, actions);
+                    }
+                    BreakStage::Idle | BreakStage::Edit { .. } => {}
+                }
             }
         } else if !over_ui && inside_sheet && auxiliary_view.is_active() {
             handle_auxiliary_sheet_input(

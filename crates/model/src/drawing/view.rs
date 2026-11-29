@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    DrawingDetailSpec, DrawingError, DrawingSectionSpec, spelling, validation::require_label,
+    DrawingBreakSpec, DrawingDetailSpec, DrawingError, DrawingSectionSpec, spelling,
+    validation::require_label,
 };
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
@@ -195,6 +196,8 @@ pub struct DrawingBaseViewDefinition {
     pub alignment_broken: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alignment_callout: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breaks: Vec<DrawingBreakSpec>,
 }
 impl DrawingBaseViewDefinition {
     /// Define a base view without inventing its projection; example: `DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1., [100.,100.])?`.
@@ -228,6 +231,7 @@ impl DrawingBaseViewDefinition {
             source_model: None,
             alignment_broken: false,
             alignment_callout: None,
+            breaks: Vec::new(),
         };
         view.validate()?;
         Ok(view)
@@ -465,6 +469,9 @@ impl DrawingBaseViewDefinition {
                 "view {:?} rotation {}: expected finite degrees",
                 self.name, self.rotation_deg
             )));
+        }
+        for brk in &self.breaks {
+            brk.validate()?;
         }
         Ok(())
     }

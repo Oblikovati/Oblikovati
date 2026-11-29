@@ -470,27 +470,18 @@ impl DrawingDocument {
         }
         self.sheet_mut(sheet)
     }
-    fn sheet_mut(&mut self, sheet: usize) -> Result<&mut DrawingSheetRecipe, DrawingError> {
+    pub(super) fn sheet_mut(
+        &mut self,
+        sheet: usize,
+    ) -> Result<&mut DrawingSheetRecipe, DrawingError> {
         let count = self.recipe.sheets.len();
-        self.recipe.sheets.get_mut(sheet).ok_or_else(|| {
-            DrawingError(format!(
-                "sheet index {sheet}: expected an index below {count}"
-            ))
-        })
+        self.recipe
+            .sheets
+            .get_mut(sheet)
+            .ok_or_else(|| DrawingError(format!("sheet index {sheet}: expected below {count}")))
     }
 }
-fn view_index(sheet: &DrawingSheetRecipe, name: &str) -> Result<usize, DrawingError> {
-    sheet
-        .views
-        .iter()
-        .position(|view| view.name == name)
-        .ok_or_else(|| {
-            DrawingError(format!(
-                "drawing view {name:?}: expected a view on sheet {:?}",
-                sheet.name
-            ))
-        })
-}
+pub(super) use super::break_view::view_index;
 #[cfg(test)]
 #[path = "auxiliary_tests.rs"]
 mod auxiliary_tests;

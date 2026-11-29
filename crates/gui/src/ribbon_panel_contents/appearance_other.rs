@@ -331,9 +331,11 @@ fn drawing_modify(
     }
     let (position, size) = icons.appearance.cell(1);
     icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(true);
-    icons.button(ui, "Break", Glyph::DrawingBreak, size);
-    unavailable_tooltip(ui);
+    let can_break = state.document.is_some() && !state.drawing_updates_deferred;
+    let disabled = ui.begin_disabled(!can_break);
+    if icons.button(ui, "Break", Glyph::DrawingBreak, size) {
+        owners.workspaces.request_break_view(state);
+    }
     drop(disabled);
     let (position, size) = icons.appearance.cell(2);
     icons.cursor(ui, origin, position);
