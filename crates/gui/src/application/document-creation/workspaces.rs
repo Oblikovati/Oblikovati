@@ -45,6 +45,8 @@ mod drawing_sheet_hit_test;
 mod drawing_sheet_interaction;
 #[path = "drawing_sketch_tool.rs"]
 mod drawing_sketch_tool;
+#[path = "drawing_slice_overlay.rs"]
+mod drawing_slice_overlay;
 use drawing_break_overlay::SheetOverlays;
 #[path = "drawing_view_labels.rs"]
 mod drawing_view_labels;
@@ -56,6 +58,8 @@ mod presentation_panels;
 mod projected_view_tool;
 #[path = "section_view_dialog.rs"]
 mod section_view_dialog;
+#[path = "slice_view_dialog.rs"]
+mod slice_view_dialog;
 use insert_dialog::InsertDialog;
 
 /// An A3 landscape sheet: the built-in drawing template's only format.
@@ -226,6 +230,7 @@ impl DocumentWorkspaces {
         self.detail_view.cancel();
         self.break_view.cancel();
         self.crop_tools.crop_view.cancel();
+        self.crop_tools.slice_view.cancel();
         self.crop_tools.drawing_sketch.cancel();
         let sketch = self
             .crop_tools
@@ -233,6 +238,15 @@ impl DocumentWorkspaces {
             .as_ref()
             .map(|(v, s)| (v.as_str(), s.as_str()));
         self.crop_tools.break_out.start(state, sketch);
+    }
+    pub(crate) fn request_slice_view(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.break_view.cancel();
+        self.crop_tools.crop_view.cancel();
+        self.crop_tools.break_out.cancel();
+        self.crop_tools.drawing_sketch.cancel();
+        let selected = self.selected_drawing_view.as_deref();
+        self.crop_tools.slice_view.start(state, selected);
     }
     pub(crate) fn request_drawing_sketch(&mut self, state: &GuiCommandState) {
         self.detail_view.cancel();

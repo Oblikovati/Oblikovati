@@ -281,6 +281,7 @@ pub(super) fn draw_sheet_overlays(
             bounds,
             dimensions,
         );
+        super::drawing_slice_overlay::draw(list, projection, bounds, dimensions);
     });
     super::drawing_view_labels::draw(
         ui,

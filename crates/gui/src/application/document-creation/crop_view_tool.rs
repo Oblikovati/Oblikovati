@@ -244,11 +244,12 @@ fn find_view<'a>(
         .find(|v| v.name == view_name)
 }
 
-/// Bundled drawing Crop, Break Out, and view-sketch tools owned by `DocumentWorkspaces`.
+/// Bundled drawing Crop, Break Out, Slice, and view-sketch tools owned by `DocumentWorkspaces`.
 #[derive(Default)]
 pub(crate) struct DrawingCropTools {
     pub(crate) crop_view: CropViewTool,
     pub(crate) break_out: super::break_out_dialog::BreakOutDialog,
+    pub(crate) slice_view: super::slice_view_dialog::SliceViewDialog,
     pub(crate) drawing_sketch: super::drawing_sketch_tool::DrawingSketchTool,
     pub(crate) highlighted_crop: Option<String>,
     pub(crate) selected_sketch: Option<(String, String)>,
@@ -260,27 +261,32 @@ impl DrawingCropTools {
         registry: &mut crate::dockable_lifecycle::DockRegistry,
     ) -> Result<(), String> {
         self.drawing_sketch.register_dockable(registry)?;
-        self.break_out.register_dockable(registry)
+        self.break_out.register_dockable(registry)?;
+        self.slice_view.register_dockable(registry)
     }
     pub(super) fn sync_before_docking(&mut self, state: &GuiCommandState) {
         self.crop_view.sync_before_docking(state);
         self.break_out.sync_before_docking(state);
+        self.slice_view.sync_before_docking(state);
         self.drawing_sketch.sync_before_docking(state);
     }
     pub(super) fn cancel_all(&mut self) {
         self.crop_view.cancel();
         self.break_out.cancel();
+        self.slice_view.cancel();
         self.drawing_sketch.cancel();
     }
     pub(super) fn needs_frame(&self) -> bool {
         self.crop_view.needs_frame()
             || self.break_out.needs_frame()
+            || self.slice_view.needs_frame()
             || self.drawing_sketch.needs_frame()
     }
     pub(super) fn status_prompt(&self) -> Option<&'static str> {
         self.crop_view
             .status_prompt()
             .or_else(|| self.break_out.status_prompt())
+            .or_else(|| self.slice_view.status_prompt())
             .or_else(|| self.drawing_sketch.status_prompt())
     }
     pub(super) fn panel(
@@ -310,5 +316,6 @@ impl DrawingCropTools {
             }
         }
         self.break_out.panel(ui, state, actions);
+        self.slice_view.panel(ui, state, actions);
     }
 }

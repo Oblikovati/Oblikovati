@@ -418,22 +418,21 @@ impl<
                             false,
                         )?;
                     }
-                    super::drawing_create::drawing_break::apply_breaks_to_view_output(
+                    use super::drawing_create as dc;
+                    dc::drawing_break::apply_breaks_to_view_output(
                         &mut output,
                         definition,
                         first,
                         first_shaded,
                     );
-                    super::drawing_create::drawing_crop::apply_crop_to_view_output(
+                    dc::drawing_crop::apply_crop_to_view_output(
                         &mut output,
                         definition,
                         first,
                         first_shaded,
                     );
-                    super::drawing_create::drawing_break_out::append_break_out_boundaries(
-                        &mut output,
-                        definition,
-                    );
+                    dc::drawing_break_out::append_break_out_boundaries(&mut output, definition);
+                    dc::drawing_slice::append_slice_lines(&mut output, views, definition);
                     keep_view_bounds(&mut output, first, &definition.name);
                 }
                 Ok(())

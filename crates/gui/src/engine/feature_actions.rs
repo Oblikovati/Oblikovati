@@ -51,8 +51,24 @@ pub(super) fn sync_drawing_browser_requests(
     }
     if std::mem::take(&mut view.repeat_drawing_break_out) {
         workspaces.crop_tools.crop_view.cancel();
+        workspaces.crop_tools.slice_view.cancel();
         workspaces.crop_tools.drawing_sketch.cancel();
         workspaces.crop_tools.break_out.repeat(state);
+    }
+    if let Some((view_name, slice_name)) = view.edit_drawing_slice.take() {
+        workspaces.crop_tools.crop_view.cancel();
+        workspaces.crop_tools.break_out.cancel();
+        workspaces.crop_tools.drawing_sketch.cancel();
+        workspaces
+            .crop_tools
+            .slice_view
+            .open_edit(state, &view_name, &slice_name);
+    }
+    if std::mem::take(&mut view.repeat_drawing_slice) {
+        workspaces.crop_tools.crop_view.cancel();
+        workspaces.crop_tools.break_out.cancel();
+        workspaces.crop_tools.drawing_sketch.cancel();
+        workspaces.crop_tools.slice_view.repeat(state);
     }
 }
 

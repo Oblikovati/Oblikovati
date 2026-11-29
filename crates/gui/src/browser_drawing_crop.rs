@@ -27,8 +27,12 @@ pub(crate) fn view_has_crop_or_sketches(
     branch: usize,
     view_name: &str,
 ) -> bool {
-    find_branch_view(drawing, branch, view_name)
-        .is_some_and(|v| v.crop.is_some() || !v.break_outs.is_empty() || !v.sketches.is_empty())
+    find_branch_view(drawing, branch, view_name).is_some_and(|v| {
+        v.crop.is_some()
+            || !v.break_outs.is_empty()
+            || !v.slices.is_empty()
+            || !v.sketches.is_empty()
+    })
 }
 
 /// Draw unconsumed view-owned sketches, Break Out entries, and any Crop entry
@@ -71,6 +75,16 @@ pub(crate) fn draw_view_crop_and_sketches(
         drawing_id,
         &def.name,
         &def.break_outs,
+        expansion,
+        id_prefix,
+        view,
+        actions,
+    );
+    super::browser_drawing_slice::draw_view_slices(
+        ui,
+        drawing_id,
+        &def.name,
+        &def.slices,
         expansion,
         id_prefix,
         view,

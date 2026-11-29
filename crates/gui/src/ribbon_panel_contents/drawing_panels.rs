@@ -126,6 +126,13 @@ pub(super) fn drawing_modify(
         owners.workspaces.request_crop_view(state, actions);
     }
     drop(disabled);
+    let (position, size) = icons.appearance.cell(4);
+    icons.cursor(ui, origin, position);
+    let disabled = ui.begin_disabled(!can_modify);
+    if icons.button(ui, "Slice", Glyph::SliceGraphics, size) {
+        owners.workspaces.request_slice_view(state);
+    }
+    drop(disabled);
 }
 
 pub(super) fn drawing_sketch(

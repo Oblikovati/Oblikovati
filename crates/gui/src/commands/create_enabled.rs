@@ -59,6 +59,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::DrawingSection(action) => action.enabled(state),
         GuiShellAction::DrawingBreak(action) => action.enabled(state),
         GuiShellAction::DrawingBreakOut(action) => action.enabled(state),
+        GuiShellAction::DrawingSlice(action) => action.enabled(state),
         GuiShellAction::DrawingCrop(action) => action.enabled(state),
         GuiShellAction::Revolve(action) => action.enabled(state),
         GuiShellAction::Sweep(action) => action.enabled(state),

@@ -207,6 +207,15 @@ pub struct GuiDrawingBreakOutBoundary {
     pub break_out_name: String,
     pub polyline: Vec<[f64; 2]>,
 }
+/// Sheet-space slice line authored on a related view for a drawing Slice operation.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiDrawingSliceLine {
+    pub view_name: String,
+    pub slice_name: String,
+    pub source_view: String,
+    pub start_mm: [f64; 2],
+    pub end_mm: [f64; 2],
+}
 /// Sheet-space closed polyline describing a view's authored crop boundary.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiDrawingCropBoundary {
@@ -223,6 +232,7 @@ pub struct GuiDrawingProjection {
     pub view_bounds_mm: std::collections::BTreeMap<String, [[f64; 2]; 2]>,
     pub break_boundaries: Vec<GuiDrawingBreakBoundary>,
     pub break_out_boundaries: Vec<GuiDrawingBreakOutBoundary>,
+    pub slice_lines: Vec<GuiDrawingSliceLine>,
     pub crop_boundaries: Vec<GuiDrawingCropBoundary>,
     pub preview_bounds_mm: Option<[[f64; 2]; 2]>,
     pub staged_preview_bounds_mm: Vec<[[f64; 2]; 2]>,
