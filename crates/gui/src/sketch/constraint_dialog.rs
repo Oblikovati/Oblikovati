@@ -11,6 +11,7 @@ const TITLE: &str = "Create Constraint";
 pub enum GuiConstraintDialogKind {
     FixedOrReference,
     AlreadyExists,
+    OverConstrained,
 }
 
 /// Owner-published state for the Create Constraint modal dialog.
@@ -88,6 +89,9 @@ pub(crate) fn draw_dialog(
     match dialog.kind {
         GuiConstraintDialogKind::FixedOrReference => {
             ui.text("Cannot constrain or dimension reference or fixed geometry");
+        }
+        GuiConstraintDialogKind::OverConstrained => {
+            ui.text("Adding this constraint will over-constrain the sketch");
         }
         GuiConstraintDialogKind::AlreadyExists => {
             ui.text("Sketch constraint already exists");

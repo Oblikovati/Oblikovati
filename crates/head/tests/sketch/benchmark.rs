@@ -122,6 +122,18 @@ mod sketch_visibility;
 mod spline_interpolation;
 #[path = "trim/steps.rs"]
 mod trim;
+#[cfg(target_os = "linux")]
+#[path = "vertical/fixtures.rs"]
+mod vertical_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "vertical/lines.rs"]
+mod vertical_lines;
+#[cfg(target_os = "linux")]
+#[path = "vertical/points.rs"]
+mod vertical_points;
+#[cfg(target_os = "linux")]
+#[path = "vertical/targets.rs"]
+mod vertical_targets;
 
 #[path = "viewport-entity-interaction/steps.rs"]
 mod viewport_entity_interaction;
@@ -146,6 +158,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-two-point",
     "spline-interpolation",
     "trim",
+    "vertical",
 ];
 #[test]
 fn sketch_step_binding_diagnostic() {

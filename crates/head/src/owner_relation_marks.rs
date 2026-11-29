@@ -12,6 +12,24 @@ pub(in crate::owner) struct RelationMark {
     pub related: Vec<SketchEntityId>,
 }
 
+pub(in crate::owner) fn origin_projection_marks(
+    sketch: &oblikovati_model::document_sketch::PlacedSketch,
+) -> Vec<RelationMark> {
+    sketch
+        .point_projections()
+        .iter()
+        .filter_map(|projection| {
+            let at = point_at(sketch.geometry(), projection.anchor)?;
+            Some(RelationMark {
+                id: SketchConstraintId(0),
+                at,
+                text: "Proj".into(),
+                related: Vec::new(),
+            })
+        })
+        .collect()
+}
+
 pub(in crate::owner) fn relation_marks(geometry: &Sketch2D) -> Vec<RelationMark> {
     geometry
         .constraints()

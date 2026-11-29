@@ -17,6 +17,7 @@ use oblikovati_session::selection::SketchPickTarget;
 pub(super) enum GeometricConflict {
     FixedOrReference,
     AlreadyExists,
+    OverConstrained,
 }
 
 impl<
@@ -152,6 +153,11 @@ impl<
                         kind: GuiConstraintDialogKind::AlreadyExists,
                     });
                 }
+            }
+            GeometricConflict::OverConstrained => {
+                self.sketch_memory.constraint_dialog = Some(GuiConstraintDialogState {
+                    kind: GuiConstraintDialogKind::OverConstrained,
+                });
             }
         }
         false
@@ -340,6 +346,9 @@ fn detect_geometric_conflict(
                 {
                     return Some(GeometricConflict::FixedOrReference);
                 }
+                if has_line_alignment(geometry, id, !vertical) {
+                    return Some(GeometricConflict::OverConstrained);
+                }
             }
             if geometry.ellipse(id).is_ok() {
                 let major_axis = request
@@ -349,6 +358,9 @@ fn detect_geometric_conflict(
                     .unwrap_or(true);
                 if has_ellipse_alignment(geometry, id, major_axis, vertical) {
                     return Some(GeometricConflict::AlreadyExists);
+                }
+                if has_ellipse_alignment(geometry, id, major_axis, !vertical) {
+                    return Some(GeometricConflict::OverConstrained);
                 }
             }
         } else if let [a, b] = *refs {
