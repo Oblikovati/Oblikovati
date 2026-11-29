@@ -3,16 +3,20 @@
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
+use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
 
 const REJECTION_POPUP: &str = "Move could not be completed";
+const CONSTRAINT_REMOVAL_POPUP: &str = "Remove Constraints";
 
 /// One stage of a canvas move.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiSketchMoveStage {
     Geometry,
     Base,
+    ConfirmConstraintRemoval,
     Target,
     ZeroDisplacement,
+    ConstrainedRejection,
 }
 /// Current move stage and selection settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +35,7 @@ pub enum GuiSketchMoveAction {
     SetOptimizeSingle(bool),
     SetCopy(bool),
     ChooseBase,
+    RespondConstraintRemoval(bool),
     CancelRejection,
 }
 
@@ -47,6 +52,7 @@ pub(crate) fn panel(
     }
     let Some(status) = state.sketch_move else {
         rejected_move_dialog(ui, None, actions);
+        constraint_removal_dialog(ui, state, None, actions);
         return;
     };
     crate::external_dock_window::ExternalDockWindow::fit_dockable(
@@ -61,8 +67,11 @@ pub(crate) fn panel(
             ui.text(match status.stage {
                 GuiSketchMoveStage::Geometry => "Select geometry",
                 GuiSketchMoveStage::Base => "Select base point",
+                GuiSketchMoveStage::ConfirmConstraintRemoval => "Remove constraints?",
                 GuiSketchMoveStage::Target => "Select end point",
-                GuiSketchMoveStage::ZeroDisplacement => "Move could not be completed",
+                GuiSketchMoveStage::ZeroDisplacement | GuiSketchMoveStage::ConstrainedRejection => {
+                    "Move could not be completed"
+                }
             });
             let mut optimize = status.optimize_single;
             let disabled = ui.begin_disabled(status.stage != GuiSketchMoveStage::Geometry);
@@ -95,8 +104,73 @@ pub(crate) fn panel(
         },
     );
     rejected_move_dialog(ui, Some(status), actions);
+    constraint_removal_dialog(ui, state, Some(status), actions);
     if !open {
         actions.push(GuiShellAction::SketchMove(GuiSketchMoveAction::Done));
+    }
+}
+
+fn constraint_removal_dialog(
+    ui: &Ui,
+    state: &GuiCommandState,
+    status: Option<GuiSketchMoveStatus>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let asking =
+        status.is_some_and(|value| value.stage == GuiSketchMoveStage::ConfirmConstraintRemoval);
+    if asking {
+        ui.open_popup(CONSTRAINT_REMOVAL_POPUP);
+    }
+    let Some(_popup) = ui.begin_modal_popup(CONSTRAINT_REMOVAL_POPUP) else {
+        return;
+    };
+    if !asking {
+        ui.close_current_popup();
+        return;
+    }
+    ui.text("The geometry being moved is constrained. Remove constraints?");
+    ui.spacing();
+    let current = state
+        .prompts
+        .frequency(ApplicationPrompt::RemoveSketchConstraintsOnMove);
+    if let Some(_combo) = ui.begin_combo("##move-constraint-frequency", frequency_label(current)) {
+        for frequency in PromptFrequency::ALL {
+            let selected = current == frequency;
+            if ui
+                .selectable_config(frequency_label(frequency))
+                .selected(selected)
+                .build()
+                && !selected
+            {
+                actions.push(GuiShellAction::SetPromptFrequency {
+                    prompt: ApplicationPrompt::RemoveSketchConstraintsOnMove,
+                    frequency,
+                });
+            }
+        }
+    }
+    ui.spacing();
+    if ui.button("Yes") {
+        ui.close_current_popup();
+        actions.push(GuiShellAction::SketchMove(
+            GuiSketchMoveAction::RespondConstraintRemoval(true),
+        ));
+    }
+    ui.same_line();
+    if ui.button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        ui.close_current_popup();
+        actions.push(GuiShellAction::SketchMove(
+            GuiSketchMoveAction::RespondConstraintRemoval(false),
+        ));
+    }
+}
+
+fn frequency_label(frequency: PromptFrequency) -> &'static str {
+    match frequency {
+        PromptFrequency::AlwaysShow => "Always show this message",
+        PromptFrequency::OncePerOperation => "Show once per operation",
+        PromptFrequency::SuppressForSession => "Suppress for this session",
+        PromptFrequency::SuppressPermanently => "Suppress permanently",
     }
 }
 
@@ -105,22 +179,30 @@ fn rejected_move_dialog(
     status: Option<GuiSketchMoveStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let rejected = status.is_some_and(|value| value.stage == GuiSketchMoveStage::ZeroDisplacement);
-    if rejected {
+    let rejection = status.and_then(|value| match value.stage {
+        GuiSketchMoveStage::ZeroDisplacement => {
+            Some("The base point and end point must be different.")
+        }
+        GuiSketchMoveStage::ConstrainedRejection => {
+            Some("The selected geometry could not be moved.")
+        }
+        _ => None,
+    });
+    if rejection.is_some() {
         ui.open_popup(REJECTION_POPUP);
     }
     let Some(_popup) = ui.begin_modal_popup(REJECTION_POPUP) else {
         return;
     };
-    if !rejected {
+    let Some(message) = rejection else {
         ui.close_current_popup();
         return;
-    }
-    draw_rejection_content(ui, actions);
+    };
+    draw_rejection_content(ui, message, actions);
 }
 
-fn draw_rejection_content(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
-    ui.text("The base point and end point must be different.");
+fn draw_rejection_content(ui: &Ui, message: &str, actions: &mut Vec<GuiShellAction>) {
+    ui.text(message);
     if ui.button("Cancel") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         ui.close_current_popup();
         actions.push(GuiShellAction::SketchMove(

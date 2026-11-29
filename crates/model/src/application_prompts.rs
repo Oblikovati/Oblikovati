@@ -10,6 +10,7 @@ pub enum ApplicationPrompt {
     ExistingSectionView,
     DuplicateSketchConstraint,
     OverConstrainedSketch,
+    RemoveSketchConstraintsOnMove,
 }
 /// One prompt's frequency; `SuppressForSession` never reaches a stored preference.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +48,7 @@ pub struct PromptPreferences {
     pub existing_section_view: PromptFrequency,
     pub duplicate_sketch_constraint: PromptFrequency,
     pub over_constrained_sketch: PromptFrequency,
+    pub remove_sketch_constraints_on_move: PromptFrequency,
 }
 impl PromptPreferences {
     /// Read one prompt; example: `prompts.frequency(ApplicationPrompt::SaveChanges)`.
@@ -57,6 +59,9 @@ impl PromptPreferences {
             ApplicationPrompt::ExistingSectionView => self.existing_section_view,
             ApplicationPrompt::DuplicateSketchConstraint => self.duplicate_sketch_constraint,
             ApplicationPrompt::OverConstrainedSketch => self.over_constrained_sketch,
+            ApplicationPrompt::RemoveSketchConstraintsOnMove => {
+                self.remove_sketch_constraints_on_move
+            }
         }
     }
     /// Copy with one prompt changed; example: `prompts.with(prompt, PromptFrequency::AlwaysShow)`.
@@ -69,6 +74,9 @@ impl PromptPreferences {
                 self.duplicate_sketch_constraint = frequency
             }
             ApplicationPrompt::OverConstrainedSketch => self.over_constrained_sketch = frequency,
+            ApplicationPrompt::RemoveSketchConstraintsOnMove => {
+                self.remove_sketch_constraints_on_move = frequency
+            }
         }
         self
     }
@@ -80,6 +88,7 @@ impl PromptPreferences {
             self.existing_section_view,
             self.duplicate_sketch_constraint,
             self.over_constrained_sketch,
+            self.remove_sketch_constraints_on_move,
         ] {
             if !frequency.durable() {
                 return Err(format!(

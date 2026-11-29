@@ -362,7 +362,8 @@ impl<
                             || self
                                 .sketch_memory
                                 .recent_constraints
-                                .contains(&(edit.sketch, candidate.constraint)))
+                                .contains(&(edit.sketch, candidate.constraint))
+                            || relation_marks::is_fix_constraint(geometry, candidate.constraint))
                         && !sketch
                             .hidden_constraint_glyphs()
                             .contains(&candidate.constraint)
@@ -460,11 +461,19 @@ impl<
         };
         let show_all = sketch.constraints_shown();
         let recent = &self.sketch_memory.recent_constraints;
+        let suppressed = match self.sketch_tool.as_ref() {
+            Some(crate::sketch_tool::SketchToolState::Move(tool)) => tool.suppressed_constraints(),
+            _ => &[],
+        };
         let mut marks: Vec<_> = relation_marks(sketch.geometry())
             .into_iter()
             .filter(|m| {
                 !sketch.hidden_constraint_glyphs().contains(&m.id)
-                    && (show_all || m.text == "Fix" || recent.contains(&(edit.sketch, m.id)))
+                    && !suppressed.contains(&m.id)
+                    && (show_all
+                        || m.text == "Fix"
+                        || recent.contains(&(edit.sketch, m.id))
+                        || relation_marks::is_fix_constraint(sketch.geometry(), m.id))
             })
             .collect();
         if show_all {

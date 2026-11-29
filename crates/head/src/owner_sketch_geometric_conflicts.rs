@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure conflict detection and preferred-point helpers for sketch geometric constraints.
+#[path = "owner_sketch_geometric_conflict_helpers.rs"]
+mod helpers;
+pub(super) use self::helpers::preferred_geometric_relation;
 use oblikovati_api::{types::*, wire::AddConstraintArgs};
 use oblikovati_model::sketch::{
     LineRelation, PlanarConstraint, Sketch2D, SketchAxisOperand, SketchEntityId,
@@ -11,56 +14,13 @@ pub(super) enum GeometricConflict {
     OverConstrained,
 }
 
-pub(super) fn preferred_geometric_relation(
-    geometry: &Sketch2D,
-    requests: &[AddConstraintArgs],
-) -> Option<(PlanarConstraint, Vec<SketchEntityId>)> {
-    let [request] = requests else {
-        return None;
-    };
-    let refs = request.entities.as_deref()?;
-    let [first, second] = *refs else {
-        return None;
-    };
-    let (a, b) = (SketchEntityId(first), SketchEntityId(second));
-    let kind = GeometricConstraintKind(request.kind.clone().into());
-    if kind == GEO_CONSTRAINT_CONCENTRIC {
-        let second_center = centered_curve_center(geometry, b)?;
-        return Some((
-            PlanarConstraint::Concentric { curves: [a, b] },
-            vec![second_center],
-        ));
-    }
-    if kind == GEO_CONSTRAINT_PARALLEL
-        && geometry.line(a).is_ok()
-        && let Ok(second_line) = geometry.line(b)
-        && !entity_is_fixed(geometry, a)
-    {
-        return Some((
-            PlanarConstraint::Lines {
-                lines: [a, b],
-                relation: LineRelation::Parallel,
-            },
-            second_line.endpoints.to_vec(),
-        ));
-    }
-    if geometry.point(a).is_err() || geometry.point(b).is_err() {
-        return None;
-    }
-    let relation = if kind == GEO_CONSTRAINT_HORIZONTAL || kind == GEO_CONSTRAINT_HORIZONTAL_ALIGN {
-        PlanarConstraint::Horizontal { points: [a, b] }
-    } else if kind == GEO_CONSTRAINT_VERTICAL || kind == GEO_CONSTRAINT_VERTICAL_ALIGN {
-        PlanarConstraint::Vertical { points: [a, b] }
-    } else {
-        return None;
-    };
-    Some((relation, vec![b]))
-}
-
 pub(super) fn detect_geometric_conflict(
     geometry: &Sketch2D,
     requests: &[AddConstraintArgs],
 ) -> Option<GeometricConflict> {
+    if let Some(conflict) = helpers::detect_fix_conflict(geometry, requests) {
+        return Some(conflict);
+    }
     let [request] = requests else {
         return None;
     };

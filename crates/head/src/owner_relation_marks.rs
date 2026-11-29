@@ -316,8 +316,28 @@ fn ground_mark(
             vec![circle.id],
         ));
     }
+    if let Some(line) = geometry.lines().iter().find(|line| {
+        line.endpoints
+            .iter()
+            .all(|end| points.iter().any(|p| p.id == *end))
+    }) {
+        let at = line_middle(geometry, line.id)?;
+        return Some((at, "Fix", vec![line.id]));
+    }
     let at = point_at(geometry, first.id)?;
     Some((at, "Fix", points.iter().map(|p| p.id).collect()))
+}
+
+pub(super) fn is_fix_constraint(geometry: &Sketch2D, id: SketchConstraintId) -> bool {
+    geometry.constraints().iter().any(|c| {
+        c.id == id
+            && matches!(
+                c.relation,
+                PlanarConstraint::Fix { .. }
+                    | PlanarConstraint::Ground { .. }
+                    | PlanarConstraint::FixCircle { .. }
+            )
+    })
 }
 fn line_tangent_point(
     geometry: &Sketch2D,
@@ -441,9 +461,7 @@ fn line_fraction(geometry: &Sketch2D, line: SketchEntityId, t: f64) -> Option<[f
     Some([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
 }
 fn line_middle(geometry: &Sketch2D, line: SketchEntityId) -> Option<[f64; 2]> {
-    let [start, end] = geometry.line(line).ok()?.endpoints;
-    let (start, end) = (point_at(geometry, start)?, point_at(geometry, end)?);
-    Some([(start[0] + end[0]) * 0.5, (start[1] + end[1]) * 0.5])
+    line_fraction(geometry, line, 0.5)
 }
 
 pub(super) fn cancels_pick(event: oblikovati_viewport::ViewportEvent) -> bool {

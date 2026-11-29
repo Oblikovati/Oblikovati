@@ -131,6 +131,8 @@ pub(crate) fn draw_dialog(
             actions.push(GuiShellAction::DismissConstraintDialog);
         }
         ui.same_line();
+        let _ = ui.button("Help");
+        ui.same_line();
     }
     if ui.button("Cancel") {
         ui.close_current_popup();
