@@ -34,7 +34,7 @@ pub(crate) struct SketchMoveState {
     pub preview: Option<ViewportSketchPreview>,
 }
 impl SketchMoveState {
-    pub(super) fn accepts_geometry(&self) -> bool {
+    pub(crate) fn accepts_geometry(&self) -> bool {
         matches!(self.stage, MoveStage::Geometry)
     }
     pub(crate) fn suppressed_constraints(&self) -> &[SketchConstraintId] {

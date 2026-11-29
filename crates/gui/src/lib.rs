@@ -121,6 +121,7 @@ pub use sketch::{
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},
     constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState},
     constraint_glyphs::{GuiConstraintCandidate, GuiConstraintGlyph, GuiConstraintHover},
+    copy_tool::{GuiSketchCopyAction, GuiSketchCopyStage, GuiSketchCopyStatus},
     curvature::{GuiCurvatureAction, GuiCurvatureSettings, GuiCurvatureSliders},
     dimension_edit::{GuiDimensionEdit, GuiDimensionValue},
     dimension_properties::{

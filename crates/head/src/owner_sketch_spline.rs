@@ -122,6 +122,16 @@ impl<
                         .is_ok_and(|session| !session.in_transaction());
             return available.then(|| tool.preview.clone()).flatten();
         }
+        if let Some(SketchToolState::Copy(tool)) = &self.sketch_tool {
+            let available =
+                self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
+                    && self
+                        .files
+                        .workspace()
+                        .session(tool.edit.document)
+                        .is_ok_and(|session| !session.in_transaction());
+            return available.then(|| tool.preview.clone()).flatten();
+        }
         if let Some(SketchToolState::Block(tool)) = &self.sketch_tool {
             return self
                 .sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)

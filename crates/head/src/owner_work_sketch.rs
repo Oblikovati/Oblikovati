@@ -316,6 +316,12 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_move_command(action)
     }
+    fn sketch_copy_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchCopyAction,
+    ) -> Result<bool, String> {
+        self.sketch_copy_command(action)
+    }
     fn sketch_chamfer_from_gui(
         &mut self,
         action: oblikovati_gui::GuiSketchChamferAction,

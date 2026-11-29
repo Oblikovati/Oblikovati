@@ -78,6 +78,16 @@ mod constraint_settings_inference_native;
 mod constraint_settings_relax;
 #[path = "construction/steps.rs"]
 mod construction;
+#[path = "copy/circle_steps.rs"]
+mod copy_circle_steps;
+#[path = "copy/ellipse_steps.rs"]
+mod copy_ellipse_steps;
+#[path = "copy/helpers.rs"]
+mod copy_helpers;
+#[path = "copy/hourglass_steps.rs"]
+mod copy_hourglass_steps;
+#[path = "copy/precise_steps.rs"]
+mod copy_precise_steps;
 #[path = "dimension-diameter/steps.rs"]
 mod dimension_diameter;
 #[path = "dimension-driven/steps.rs"]
@@ -253,6 +263,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "collinear",
     "concentric",
     "construction",
+    "copy",
     "dimension-diameter",
     "dimension-driven",
     "dimension-edit",

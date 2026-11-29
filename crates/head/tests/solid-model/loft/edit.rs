@@ -73,6 +73,11 @@ fn committed_loft_remains_visible(world: &mut ApplicationWorld) {
 
 #[then("both options are unchecked")]
 fn saved_options_remain_unchecked(world: &mut ApplicationWorld) {
+    if world.state().sketch_copy.is_some() {
+        assert!(!world.checked("Pin Mini-Toolbar Position"));
+        assert!(!world.checked("Auto Fade"));
+        return;
+    }
     for label in OPTIONS {
         assert!(!world.checked_run(world.run_in_window("Loft", label)));
     }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+#[path = "owner_sketch_copy.rs"]
+pub(crate) mod sketch_copy;
 #[path = "owner_sketch_trim.rs"]
 pub(crate) mod sketch_trim;
 use crate::{HeadWindow, placement_input::SketchPlacementState, sketch_tool::SketchToolState};
@@ -57,6 +59,7 @@ impl<
             Some(SketchToolState::Geometric(tool)) => tool.edit,
             Some(SketchToolState::Dimension(tool)) => tool.edit,
             Some(SketchToolState::Move(tool)) => tool.edit,
+            Some(SketchToolState::Copy(tool)) => tool.edit,
             Some(SketchToolState::Trim(tool)) => tool.edit,
             _ => return Ok(()),
         };
@@ -127,6 +130,7 @@ impl<
             Some(SketchToolState::Text(tool)) => self.process_sketch_text(tool, event, window),
             Some(SketchToolState::Block(tool)) => self.process_block_placement(tool, event, window),
             Some(SketchToolState::Move(tool)) => self.process_sketch_move(tool, event, window),
+            Some(SketchToolState::Copy(tool)) => self.process_sketch_copy(tool, event, window),
             Some(SketchToolState::Trim(tool)) => self.process_sketch_trim(tool, event, window),
             Some(SketchToolState::Placement(tool)) => {
                 self.process_placement_event(tool, event, window)
@@ -147,8 +151,14 @@ impl<
             }
             None => match self
                 .note_sketch_context(event, window)
-                .and_then(|()| self.sketch_ready_key(event))
-            {
+                .and_then(|()| self.sketch_clipboard_event(event, window))
+                .and_then(|handled| {
+                    if handled {
+                        Ok(true)
+                    } else {
+                        self.sketch_ready_key(event)
+                    }
+                }) {
                 Ok(true) => true,
                 Ok(false) => {
                     let changed = self.process_sketch_pick(event, window);

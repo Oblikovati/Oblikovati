@@ -39,19 +39,21 @@ impl<
             ));
         };
         let (tool, result) = match tool {
-            SketchToolState::Placement(mut tool) => {
-                let result = self.place_precise_point(&mut tool, point);
-                (SketchToolState::Placement(tool), result)
+            SketchToolState::Placement(mut t) => {
+                let r = self.place_precise_point(&mut t, point);
+                (SketchToolState::Placement(t), r)
             }
-            SketchToolState::Move(mut tool) => {
-                let result = self.precise_move_point(&mut tool, point);
-                (SketchToolState::Move(tool), result)
+            SketchToolState::Move(mut t) => {
+                let r = self.precise_move_point(&mut t, point);
+                (SketchToolState::Move(t), r)
+            }
+            SketchToolState::Copy(mut t) => {
+                let r = self.precise_copy_point(&mut t, point);
+                (SketchToolState::Copy(t), r)
             }
             other => (
                 other,
-                Err(format!(
-                    "precise point {point:?}: expected a point-taking command"
-                )),
+                Err(format!("precise point {point:?}: expected a point tool")),
             ),
         };
         self.sketch_tool = Some(tool);
@@ -155,7 +157,7 @@ impl<
         if let Some(tool) = self.placement_state() {
             return Some(self.precise_target_at(tool.document, tool.pointer_position()));
         }
-        let (edit, pointer) = self.move_precise_target()?;
+        let (edit, pointer) = self.transform_precise_target()?;
         Some(self.precise_target_at(edit.document, pointer))
     }
     fn precise_target_at(
@@ -206,14 +208,14 @@ impl<
         let plane = if let Some(tool) = self.placement_state() {
             tool.plane
         } else {
-            self.move_precise_target()?.0.plane
+            self.transform_precise_target()?.0.plane
         };
         Some((plane, self.sketch_memory.triad.unwrap_or_default()))
     }
     /// Move the triad by two picks, or put it back; example: from the toolbar's buttons.
     pub fn precise_triad_from_gui(&mut self, command: GuiTriadCommand) -> Result<bool, String> {
         match command {
-            GuiTriadCommand::ResetToOrigin => self.sketch_memory.triad = None,
+            GuiTriadCommand::ResetToOrigin => self.reset_precise_triad(),
             GuiTriadCommand::Reposition => {
                 self.sketch_memory.triad_pick = Some(TriadPick::Source);
                 self.placement_notice("Select the triad's origin".into());
