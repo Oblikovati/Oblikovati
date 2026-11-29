@@ -20,12 +20,14 @@ pub use application::document_creation::{
 };
 mod appearance_choice;
 mod asset_choice;
-pub use asset_choice::{GuiAppearancePreview, GuiAssetChoice, GuiAssetLibrary};
+pub use asset_choice::{GuiAppearancePreview, GuiAssetChoice, GuiAssetLibrary, GuiMaterialData};
 mod appearance_editor;
 mod asset_browser_view;
+mod material_editor;
 pub use appearance_editor::{
     AppearanceCopy, AppearanceTemplate, GuiAppearanceChange, GuiAppearanceEdit,
 };
+pub use material_editor::GuiMaterialEdit;
 mod browser;
 pub use browser::{
     GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserFeature, GuiBrowserKind,

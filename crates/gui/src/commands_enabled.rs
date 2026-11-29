@@ -273,6 +273,11 @@ impl GuiShellAction {
                     && state.authoring == GuiAuthoringContext::Part
                     && !state.transaction_open
             }
+            Self::EditDocumentMaterial(edit) => {
+                state.document == Some(edit.document)
+                    && state.authoring == GuiAuthoringContext::Part
+                    && !state.transaction_open
+            }
             Self::OpenClearBodyAppearance { document } => {
                 state.document == Some(*document)
                     && state.authoring == GuiAuthoringContext::Part

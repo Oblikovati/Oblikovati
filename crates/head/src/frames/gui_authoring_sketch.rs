@@ -42,6 +42,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::EditDocumentAppearance(edit) => {
             owner.edit_document_appearance_from_gui(edit)
         }
+        GuiShellAction::EditDocumentMaterial(edit) => {
+            owner.edit_document_material_from_gui(edit.as_ref())
+        }
         GuiShellAction::OpenClearBodyAppearance { .. } => Ok(false),
         GuiShellAction::ClearSelectedFaceAppearance { document, keys } => {
             owner.clear_selected_face_appearances_from_gui(*document, keys)

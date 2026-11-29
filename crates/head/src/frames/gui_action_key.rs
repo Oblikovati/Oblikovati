@@ -100,6 +100,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::UpdateBodyProperties { .. }
         | GuiShellAction::AssignPartAsset { .. }
         | GuiShellAction::EditDocumentAppearance(_)
+        | GuiShellAction::EditDocumentMaterial(_)
         | GuiShellAction::SetBodyAppearance { .. }
         | GuiShellAction::ClearSelectedFaceAppearance { .. }
         | GuiShellAction::ClearSelectedMixedAppearance { .. }

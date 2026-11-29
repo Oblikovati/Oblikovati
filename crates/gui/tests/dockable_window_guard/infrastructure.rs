@@ -5,6 +5,7 @@
 pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("appearance_editor.rs", "modal:Save Edits"),
     ("appearance_editor/image_chooser.rs", "modal:TITLE"),
+    ("material_editor.rs", "modal:Save Edits"),
     (
         "application/document-creation/assembly_place_dialog.rs",
         "modal:FILE_CHOOSER",

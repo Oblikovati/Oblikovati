@@ -1,17 +1,31 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Asset identity and the name shown by a selector.
 /// One named asset in a selector and its authored base-colour swatch.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiAssetChoice {
     pub id: String,
     pub name: String,
     pub swatch: Option<[u8; 3]>,
     pub appearance_preview: Option<GuiAppearancePreview>,
     pub appearance_metadata: Option<oblikovati_model::assets::AppearanceMetadata>,
+    pub material_data: Option<GuiMaterialData>,
     pub category: Option<&'static str>,
     pub document: bool,
     pub used: bool,
     pub library: Option<GuiAssetLibrary>,
+}
+
+/// Editable document material data projected for the Material Editor.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GuiMaterialData {
+    pub document_owned: bool,
+    pub appearance_id: String,
+    pub density: f64,
+    pub isotropy_class: String,
+    pub mechanical: oblikovati_api::types::Mechanical,
+    pub thermal: oblikovati_api::types::Thermal,
+    pub anisotropic: oblikovati_api::types::AnisotropicElastic,
+    pub metadata: oblikovati_model::assets::MaterialMetadata,
 }
 
 impl GuiAssetChoice {

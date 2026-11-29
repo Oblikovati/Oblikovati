@@ -207,6 +207,8 @@ mod home_recent_documents;
 #[cfg(target_os = "linux")]
 mod linux_dpi;
 mod material_browser_scenarios;
+#[path = "material-editor/steps.rs"]
+mod material_editor;
 #[path = "model-browser/steps.rs"]
 mod model_browser;
 mod object_visibility;
@@ -487,13 +489,9 @@ fn feature_root(area: &str) -> PathBuf {
     );
     selected
 }
-
 #[test]
 fn default_scenario_source_is_the_pinned_checkout() {
     let root = scenario_root_from_override(None);
-    assert!(
-        root.join(".git").is_dir(),
-        "scenario root {root:?}: expected the pinned Git checkout"
-    );
+    assert!(root.join(".git").is_dir(), "expected pinned Git checkout");
     scenario_source::verify_required(&root, false, false).unwrap();
 }

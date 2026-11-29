@@ -171,6 +171,7 @@ pub enum GuiShellAction {
         id: String,
     },
     EditDocumentAppearance(crate::GuiAppearanceEdit),
+    EditDocumentMaterial(Box<crate::GuiMaterialEdit>),
     /// Open the clear tool for the active document.
     OpenClearBodyAppearance {
         document: u64,
