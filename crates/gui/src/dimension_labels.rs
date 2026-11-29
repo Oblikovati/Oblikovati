@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::GuiFrameRequest;
 use oblikovati_api::types::{
-    TOKEN_DIMENSION_DRIVEN, TOKEN_DIMENSION_DRIVING, TOKEN_DIMENSION_SKETCH,
+    TOKEN_DIMENSION_DRIVEN, TOKEN_DIMENSION_DRIVING, TOKEN_DIMENSION_SKETCH, TOKEN_SKETCH_SELECTED,
 };
 mod layout;
 pub(crate) use layout::{LabelPosition, dimension_label_layout};
@@ -39,7 +39,12 @@ pub(crate) fn draw_dimension_labels(
     let draw = ui.get_background_draw_list();
     for (label, position) in request.commands.dimension_labels.iter().zip(positions) {
         let Some(position) = position else { continue };
-        let color = leader_color(ui, request);
+        let selected = is_dimension_selected(request, label);
+        let color = if selected {
+            selected_color(ui, request)
+        } else {
+            leader_color(ui, request)
+        };
         if let Some([from, to]) = label.line {
             draw.add_line(point(from), point(to), color).build();
             if let Some([a, b]) = label.witnesses {
@@ -65,7 +70,11 @@ pub(crate) fn draw_dimension_labels(
     // a nearby dimension can draw through the caption.
     for (label, position) in request.commands.dimension_labels.iter().zip(positions) {
         let Some(position) = position else { continue };
-        let color = label_color(ui, request, label.role);
+        let color = if is_dimension_selected(request, label) {
+            selected_color(ui, request)
+        } else {
+            label_color(ui, request, label.role)
+        };
         if label.role == GuiDimensionLabelRole::LoftPlacedSection {
             let anchor = [position.anchor[0] - 3., position.anchor[1] - 7.];
             crate::widget_abi::background_literal_text(ui, anchor, color, "+");
@@ -119,6 +128,21 @@ fn annotation_backdrop(ui: &imgui::Ui, request: &GuiFrameRequest, y: f32) -> [f3
         }
     };
     [rgb[0], rgb[1], rgb[2], 1.]
+}
+fn is_dimension_selected(request: &GuiFrameRequest, label: &GuiDimensionLabel) -> bool {
+    label.edit.as_ref().is_some_and(|edit| {
+        request
+            .commands
+            .selected_sketch_dimensions
+            .contains(&(edit.sketch, edit.constraint))
+    })
+}
+fn selected_color(ui: &imgui::Ui, request: &GuiFrameRequest) -> [f32; 4] {
+    let Some(theme) = request.commands.theme.as_ref() else {
+        return ui.style_color(imgui::StyleColor::Text);
+    };
+    let color = &theme.palette()[&TOKEN_SKETCH_SELECTED];
+    [color.r, color.g, color.b, color.a]
 }
 fn leader_color(ui: &imgui::Ui, request: &GuiFrameRequest) -> [f32; 4] {
     let [r, g, b, _] = annotation_backdrop(ui, request, ui.io().display_size[1] * 0.5);

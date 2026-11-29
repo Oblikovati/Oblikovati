@@ -350,6 +350,33 @@ pub(super) fn gui_sketch_selection<O: TransactionObserver>(
             .collect(),
     }
 }
+/// Block definition names in the active document for the sketch block dialogs.
+pub(super) fn gui_sketch_block_names<O: TransactionObserver>(
+    session: &oblikovati_session::DocumentSession<O>,
+) -> Vec<String> {
+    session
+        .snapshot()
+        .sketches
+        .block_definitions()
+        .iter()
+        .map(|definition| definition.name().to_owned())
+        .collect()
+}
+/// Selected dimensional constraints `(sketch_id, constraint_id)` in the active editor.
+pub(super) fn gui_selected_sketch_dimensions<O: TransactionObserver>(
+    session: &oblikovati_session::DocumentSession<O>,
+) -> Vec<(u64, u64)> {
+    session
+        .selected_editor_picks()
+        .iter()
+        .filter_map(|pick| match pick.target() {
+            oblikovati_session::selection::SketchPickTarget::Dimension(id) => {
+                Some((pick.sketch().0, id.0))
+            }
+            _ => None,
+        })
+        .collect()
+}
 /// A face a click chose in the view; it lasts until the next click, and no edit depends on it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::owner) struct ChosenModelFace {

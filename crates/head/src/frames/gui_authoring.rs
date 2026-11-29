@@ -104,6 +104,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SelectSketchContextCandidate { token, entity } => {
             owner.select_sketch_context_candidate(*token, *entity)
         }
+        GuiShellAction::SelectSketchContextDimension { token, dimension } => {
+            owner.select_sketch_context_dimension(*token, *dimension)
+        }
         GuiShellAction::ToggleCenterPointFormat => owner.toggle_center_point_format_from_gui(),
         GuiShellAction::SetCenterPoint { point, center } => {
             owner.set_center_point_from_gui(*point, *center)

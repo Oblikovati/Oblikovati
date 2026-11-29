@@ -46,6 +46,9 @@ impl GuiShellAction {
             Self::SelectSketchContextCandidate { token, entity } => {
                 sketch_enabled::context_candidate(state, *token, *entity)
             }
+            Self::SelectSketchContextDimension { token, dimension } => {
+                sketch_enabled::context_dimension(state, *token, *dimension)
+            }
             Self::PreviewSketchPattern(None) => true,
             Self::OpenSketchPattern { sketch, pattern } => {
                 sketch_enabled::open_pattern(state, *sketch, *pattern)
@@ -472,11 +475,8 @@ impl GuiShellAction {
             | Self::StartSketchAt { .. } => state.authoring == GuiAuthoringContext::Part,
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
             Self::Dimension(crate::GuiDimensionAction::Apply { id, .. }) => {
-                state
-                    .dimension_draft
-                    .as_ref()
-                    .is_some_and(|draft| draft.id == *id)
-                    && !state.transaction_open
+                !state.transaction_open
+                    && state.dimension_draft.as_ref().is_some_and(|d| d.id == *id)
             }
             Self::Dimension(crate::GuiDimensionAction::Cancel { id }) => {
                 sketch_enabled::dimension_cancel(state, *id)

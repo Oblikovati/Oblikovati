@@ -6,6 +6,10 @@ use cucumber::{given, then, when};
 use oblikovati_model::sketch::SketchArc2D;
 use oblikovati_viewport::ViewportPhysicalKey;
 
+#[path = "canonical.rs"]
+mod canonical;
+#[path = "interaction.rs"]
+mod interaction;
 #[path = "numeric.rs"]
 mod numeric;
 
@@ -50,9 +54,10 @@ fn arc_middle_pixel(world: &mut ApplicationWorld) -> [i32; 2] {
 }
 fn pointer_arc(world: &mut ApplicationWorld) {
     select_tool(world);
-    world.sketch_click(START);
-    world.sketch_click(END);
-    world.sketch_click(ON_ARC);
+    for point in [START, END, ON_ARC] {
+        world.hover(point);
+        world.sketch_click(point);
+    }
 }
 fn exit_tool(world: &mut ApplicationWorld) {
     world.escape();

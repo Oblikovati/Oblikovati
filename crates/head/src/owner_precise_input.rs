@@ -3,7 +3,7 @@
 #[path = "owner_relation_marks.rs"]
 mod relation_marks;
 #[path = "owner_sketch_context.rs"]
-mod sketch_context;
+pub(in crate::owner) mod sketch_context;
 use super::*;
 use crate::HeadWindow;
 use crate::{placement_input::SketchPlacementState, sketch_tool::SketchToolState};
@@ -372,6 +372,8 @@ impl<
                 target.candidates.clear();
             }
         }
+        let picks = session.selected_sketch_picks(edit.sketch);
+        sketch_context::apply_selection_context(&mut target, geometry, &picks);
         target.token = token;
         self.sketch_memory.context_serial = token;
         self.sketch_memory.context = Some(target);

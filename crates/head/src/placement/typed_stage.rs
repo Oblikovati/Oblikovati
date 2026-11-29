@@ -50,6 +50,7 @@ impl SketchPlacementState {
             // A radius alone cannot say which side the arc bows to: ask for the end again.
             self.accepted.pop();
             self.fields = Default::default();
+            self.cursor_point = None;
             return Ok(true);
         }
         if !matches!(

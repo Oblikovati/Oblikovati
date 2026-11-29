@@ -99,6 +99,11 @@ pub enum GuiShellAction {
         token: u64,
         entity: oblikovati_model::sketch::SketchEntityId,
     },
+    /// Select one checked dimension from the current sketch context menu.
+    SelectSketchContextDimension {
+        token: u64,
+        dimension: oblikovati_model::sketch::SketchConstraintId,
+    },
     /// Select one relation offered by the current glyph context.
     SelectContextConstraintGlyph {
         token: u64,

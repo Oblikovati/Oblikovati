@@ -68,8 +68,11 @@ impl<
                 .filter(|id| geometry.has_geometric_relation(*id)),
             glyph_candidates: target.glyph_candidates.clone(),
             center_point: point.is_some_and(|point| geometry.is_center_point(point)),
+            dimension_candidates: target.dimension_candidates.clone(),
             candidates: target.candidates.clone(),
             relations,
+            selection_kind: target.selection_kind,
+            close_loop: target.close_loop,
         }))
     }
     pub(super) fn select_sketch_context_glyph(
@@ -187,6 +190,40 @@ impl<
     ) -> Result<bool, String> {
         let edit = self.checked_context_candidate(token, entity)?;
         self.store_sketch_click(edit, Some(entity), SelectionClickMode::Replace)?;
+        self.publish_selection_count(edit)?;
+        self.sketch_memory.context = None;
+        Ok(true)
+    }
+
+    pub(super) fn select_context_dimension(
+        &mut self,
+        token: u64,
+        dimension: oblikovati_model::sketch::SketchConstraintId,
+    ) -> Result<bool, String> {
+        let target = self.sketch_memory.context.as_ref().ok_or_else(|| {
+            format!("sketch context {token}, dimension {dimension:?}: expected an open context")
+        })?;
+        let edit = self.active_sketch_edit().ok_or_else(|| {
+            format!("sketch context {token}, dimension {dimension:?}: expected an active sketch")
+        })?;
+        if target.token != token
+            || target.document != edit.document
+            || target.sketch != edit.sketch
+            || self.sketch_tool.is_some()
+            || !target.dimension_candidates.contains(&dimension)
+            || !self.sketch_context_valid(edit.document, edit.sketch, target.generation)
+        {
+            return Err(format!(
+                "sketch context {token}, dimension {dimension:?}: expected a current offered dimension"
+            ));
+        }
+        self.store_sketch_target(
+            edit,
+            Some(oblikovati_session::selection::SketchPickTarget::Dimension(
+                dimension,
+            )),
+            SelectionClickMode::Replace,
+        )?;
         self.publish_selection_count(edit)?;
         self.sketch_memory.context = None;
         Ok(true)

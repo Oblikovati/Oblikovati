@@ -116,6 +116,14 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.select_sketch_context_candidate(token, entity)
         }
+        fn select_sketch_context_dimension(
+            &mut self,
+            token: u64,
+            dimension: oblikovati_model::sketch::SketchConstraintId,
+        ) -> Result<bool, String> {
+            self.$owner
+                .select_sketch_context_dimension(token, dimension)
+        }
         fn preview_sketch_pattern_from_gui(
             &mut self,
             request: Option<oblikovati_model::history::SketchRectangularPatternRequest>,

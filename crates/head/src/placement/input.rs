@@ -146,15 +146,13 @@ impl SketchPlacementState {
     /// A field's value before there is a shape to read it from, as the pointer gives it.
     #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
     pub(crate) fn stage_field_value(&self, index: usize) -> f64 {
-        if let Some(typed) = self.fields.typed_values().get(index).copied().flatten() {
-            return typed;
+        let typed = self.fields.typed_values().get(index).copied().flatten();
+        let preview = self.preview.as_ref().and_then(|r| r.fields.get(index));
+        if let Some(value) = typed.or_else(|| preview.map(|f| f.value)) {
+            return value;
         }
-        if let Some(field) = self
-            .preview
-            .as_ref()
-            .and_then(|recipe| recipe.fields.get(index))
-        {
-            return field.value;
+        if index == 0 && self.least_typed_radius() > 0. {
+            return self.least_typed_radius();
         }
         let (Some(first), Some(cursor)) = (self.accepted.first(), self.cursor_point) else {
             return 0.;

@@ -114,18 +114,13 @@ impl<
             dimension_labels: Vec::new(),
             sketch_delete_available: self.sketch_delete_available(document),
             sketch_selection: browser_selection::gui_sketch_selection(session),
+            selected_sketch_dimensions: browser_selection::gui_selected_sketch_dimensions(session),
             sketch_inference_scope: inference_scope,
             sketch_inference_scope_error: inference_scope_error,
             sketch_pick_cue: self.gui_sketch_pick_cue(),
             model_pick_cue,
             face_toolbar_anchor,
-            sketch_block_names: session
-                .snapshot()
-                .sketches
-                .block_definitions()
-                .iter()
-                .map(|definition| definition.name().to_owned())
-                .collect(),
+            sketch_block_names: browser_selection::gui_sketch_block_names(session),
             sketch_block_created: self.block_created.clone(),
             sketch_pattern_created: self.pattern_result,
             sketch_pattern_available: true,
