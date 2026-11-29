@@ -260,6 +260,9 @@ impl<
                 )));
             }
         }
+        if let Some(dim) = self.annotation_priority_hit(edit, sketch.geometry(), pixel, window)? {
+            return Ok(Some(SketchPickTarget::Dimension(dim)));
+        }
         if loose.is_some_and(|hit| sketch.geometry().point(hit.entity).is_ok()) {
             return Ok(loose.map(|hit| SketchPickTarget::Entity(hit.entity)));
         }

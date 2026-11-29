@@ -412,6 +412,9 @@ impl<
             dimension_tool_active: self.dimension_tool_active(),
             dimension_orientation: self.gui_dimension_orientation(),
             dimension_type: self.gui_dimension_type(),
+            driven_style_error: self.sketch_memory.driven_style_error.clone(),
+            sketch_selection_priority: self.sketch_memory.selection_priority,
+            sketch_selection_priority_menu: self.sketch_memory.selection_priority_menu,
             takes_command_alias: self
                 .placement_state()
                 .is_some_and(|tool| tool.takes_command_alias()),

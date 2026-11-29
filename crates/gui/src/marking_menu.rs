@@ -51,6 +51,12 @@ impl MarkingEntry {
                 .sketch_context
                 .as_ref()
                 .is_some_and(|context| context.center_point),
+            Some(GuiShellAction::Dimension(crate::GuiDimensionAction::ToggleSelectedDriven)) => {
+                state
+                    .sketch_context
+                    .as_ref()
+                    .is_some_and(|context| context.driven_dimension)
+            }
             _ => false,
         }
     }

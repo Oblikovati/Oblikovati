@@ -49,6 +49,29 @@ impl DocumentSnapshot {
         self.sketches = candidate.sketches;
         Ok(())
     }
+    /// Check whether converting a driven dimension to driving (Normal) would over-constrain the sketch.
+    /// Example: `snapshot.driving_dimension_would_overconstrain(sketch, dimension)?;`.
+    pub fn driving_dimension_would_overconstrain(
+        &self,
+        sketch: DocumentSketchId,
+        dimension: SketchConstraintId,
+    ) -> Result<bool, SketchError> {
+        let geometry = self.sketches.get(sketch)?.geometry();
+        if !geometry.dimension_is_reference(dimension)? {
+            return Ok(false);
+        }
+        let anchors = self.resolve_sketch_projected_points(sketch)?;
+        let tol = SolveOptions::default().rank_tolerance;
+        let prior = geometry
+            .analyze_with_grounded_points(&self.parameters, &anchors, tol)?
+            .redundant_equations;
+        let mut candidate = geometry.clone();
+        candidate.set_dimension_reference(dimension, false)?;
+        let after = candidate
+            .analyze_with_grounded_points(&self.parameters, &anchors, tol)?
+            .redundant_equations;
+        Ok(after > prior)
+    }
     fn apply_dimension_edit(
         &mut self,
         sketch: DocumentSketchId,

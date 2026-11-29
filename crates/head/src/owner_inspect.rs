@@ -161,10 +161,7 @@ impl<
         }
         match key {
             ViewportPhysicalKey::D
-                if !modifiers.control
-                    && !modifiers.shift
-                    && !modifiers.alt
-                    && !modifiers.super_key =>
+                if modifiers == oblikovati_viewport::ViewportModifiers::default() =>
             {
                 self.apply_dimension_intent(&oblikovati_gui::GuiDimensionAction::Start)?;
             }
@@ -177,6 +174,7 @@ impl<
             ViewportPhysicalKey::M => self.start_measure()?,
             ViewportPhysicalKey::F8 => self.set_constraints_shown(true)?,
             ViewportPhysicalKey::F9 => self.set_constraints_shown(false)?,
+            ViewportPhysicalKey::F10 if modifiers.shift => self.open_selection_priority_menu(),
             _ => return Ok(false),
         }
         Ok(true)

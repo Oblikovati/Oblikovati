@@ -404,12 +404,14 @@ impl<
         } else {
             None
         };
-        let auto_dimension = (picks.is_empty()
-            && target.point.is_none()
-            && target.curve.is_none()
-            && target.block.is_none()
-            && target.text.is_none()
-            && target.glyph.is_none())
+        let annotation_priority = self.sketch_memory.selection_priority
+            == oblikovati_gui::GuiSketchSelectionPriority::Annotation;
+        let auto_dimension = (annotation_priority
+            || (target.point.is_none()
+                && target.curve.is_none()
+                && target.block.is_none()
+                && target.text.is_none()
+                && target.glyph.is_none()))
         .then(|| target.dimension_candidates.first().copied())
         .flatten();
         if auto_dimension.is_none() {

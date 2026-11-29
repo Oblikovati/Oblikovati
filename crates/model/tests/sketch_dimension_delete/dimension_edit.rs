@@ -251,5 +251,39 @@ fn source_geometry(snapshot: &DocumentSnapshot) -> &Sketch2D {
     placed.geometry()
 }
 
+#[test]
+fn driven_radius_reports_overconstrain_only_while_competing_diameter_is_driving() {
+    let mut snapshot = snapshot(MODEL_PARAM, "15 mm");
+    set_reference(&mut snapshot, true);
+    assert!(
+        !snapshot
+            .driving_dimension_would_overconstrain(DocumentSketchId(1), SketchConstraintId(1))
+            .unwrap()
+    );
+    snapshot
+        .parameters
+        .insert_expression(2, "diameter", MODEL_PARAM, "40 mm")
+        .unwrap();
+    let mut geometry = source_geometry(&snapshot).clone();
+    geometry
+        .add_constraint(
+            SketchConstraintId(2),
+            PlanarConstraint::Diameter {
+                curve: SketchEntityId(2),
+                parameter: 2,
+            },
+        )
+        .unwrap();
+    snapshot
+        .sketches
+        .replace_geometry(DocumentSketchId(1), geometry)
+        .unwrap();
+    assert!(
+        snapshot
+            .driving_dimension_would_overconstrain(DocumentSketchId(1), SketchConstraintId(1))
+            .unwrap()
+    );
+}
+
 #[path = "angular_drive.rs"]
 mod angles;

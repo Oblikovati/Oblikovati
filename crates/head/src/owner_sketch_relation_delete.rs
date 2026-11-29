@@ -74,6 +74,15 @@ impl<
             centerline_applicable: target
                 .curve
                 .is_some_and(|curve| geometry.line(curve).is_ok()),
+            driven_dimension: session
+                .selected_sketch_picks(edit.sketch)
+                .into_iter()
+                .find_map(|pick| match pick.target() {
+                    oblikovati_session::selection::SketchPickTarget::Dimension(id) => Some(id),
+                    _ => None,
+                })
+                .or_else(|| target.dimension_candidates.first().copied())
+                .is_some_and(|id| geometry.dimension_is_reference(id).unwrap_or(false)),
             dimension_candidates: target.dimension_candidates.clone(),
             candidates: target.candidates.clone(),
             relations,

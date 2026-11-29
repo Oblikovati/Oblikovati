@@ -121,6 +121,10 @@ pub(super) fn dimension_action(
                     context.selection_kind == Some(crate::GuiSketchSelectionContext::Dimension)
                 })
         }
+        crate::GuiDimensionAction::DismissStyleError => state.driven_style_error.is_some(),
+        crate::GuiDimensionAction::SetSelectionPriority(_) => {
+            state.sketch_at_ready && !state.transaction_open
+        }
         crate::GuiDimensionAction::Apply { id, .. } => {
             !state.transaction_open
                 && state

@@ -22,6 +22,14 @@ pub struct GuiDimensionTypeMenu {
 /// Canonical refusal text for a duplicate dimension attempt.
 pub const DUPLICATE_DIMENSION_REFUSAL: &str = "Sketch dimension already exists";
 
+/// Sketch-mode selection priority chosen from the Shift+F10 menu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiSketchSelectionPriority {
+    #[default]
+    Sketch,
+    Annotation,
+}
+
 /// UI intent for one owner draft; example: `GuiDimensionAction::Start`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiDimensionAction {
@@ -29,6 +37,8 @@ pub enum GuiDimensionAction {
     SetOrientation(String),
     SetType(String),
     ToggleSelectedDriven,
+    DismissStyleError,
+    SetSelectionPriority(GuiSketchSelectionPriority),
     Apply {
         id: u64,
         expression: String,

@@ -19,6 +19,13 @@ impl<O: TransactionObserver> DocumentSession<O> {
         input: &SketchDimensionCreation,
     ) -> Result<SketchDimensionCreationReport, EditError<SketchDimensionCreationError>> {
         self.history.preview(|snapshot, ids| {
+            let mut settings = snapshot.effective_sketch_settings();
+            if settings.over_constrained_behavior
+                != oblikovati_api::types::OVER_CONSTRAINED_APPLY_DRIVING
+            {
+                settings.over_constrained_behavior = oblikovati_api::types::OVER_CONSTRAINED_PROMPT;
+                snapshot.sketch_settings = Some(settings);
+            }
             snapshot.create_sketch_dimension(sketch, input, self.sketch_options, ids)
         })
     }

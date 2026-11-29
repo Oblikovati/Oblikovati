@@ -22,6 +22,9 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub spline_tension: Option<crate::owner::sketch_tools_gui::sketch_spline::SplineTensionDraft>,
     pub recent_constraints: Vec<(DocumentSketchId, SketchConstraintId)>,
     pub constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
+    pub driven_style_error: Option<String>,
+    pub selection_priority: oblikovati_gui::GuiSketchSelectionPriority,
+    pub selection_priority_menu: u64,
 }
 
 impl Default for SketchCommandMemory {
@@ -39,6 +42,9 @@ impl Default for SketchCommandMemory {
             spline_tension: None,
             recent_constraints: Vec::new(),
             constraint_dialog: None,
+            driven_style_error: None,
+            selection_priority: oblikovati_gui::GuiSketchSelectionPriority::Sketch,
+            selection_priority_menu: 0,
         }
     }
 }
