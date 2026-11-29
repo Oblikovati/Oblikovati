@@ -79,13 +79,17 @@ fn draw_symmetry_popup(
         actions.push(sym_action);
         ui.close_current_popup();
     }
+    let mirror_action = GuiShellAction::Freeform(GuiFreeformAction::Mirror(
+        crate::GuiFreeformMirrorAction::Open,
+    ));
     if symmetry_menu_item(
         ui,
         icons,
         "Mirror##ff-sym-menu-mirror",
-        IconGlyph::Mirror,
-        state.authoring == crate::GuiAuthoringContext::Freeform,
+        IconGlyph::FreeformMirror,
+        mirror_action.dispatchable(state),
     ) {
+        actions.push(mirror_action);
         ui.close_current_popup();
     }
     let _clear = symmetry_menu_item(

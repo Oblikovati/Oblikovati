@@ -62,6 +62,8 @@ mod solid_freeform_face;
 mod solid_freeform_insert_edge;
 #[path = "../freeform-merge-edges/steps.rs"]
 mod solid_freeform_merge_edges;
+#[path = "../freeform-mirror/steps.rs"]
+mod solid_freeform_mirror;
 #[path = "../freeform-plane/steps.rs"]
 mod solid_freeform_plane;
 #[path = "../freeform-quadball/steps.rs"]

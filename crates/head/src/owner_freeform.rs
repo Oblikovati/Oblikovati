@@ -23,6 +23,8 @@ pub(super) mod cylinder_mesh;
 pub(super) mod insert_edge;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
+#[path = "owner_freeform_mirror.rs"]
+pub(super) mod mirror;
 #[path = "owner_freeform_overlay.rs"]
 mod overlay;
 #[path = "owner_freeform_plane.rs"]
@@ -108,6 +110,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) convert: convert::FreeformConvertOwnerState,
     pub(in crate::owner) insert_edge: insert_edge::FreeformInsertEdgeOwnerState,
     pub(in crate::owner) symmetry: symmetry::FreeformSymmetryOwnerState,
+    pub(in crate::owner) mirror: mirror::FreeformMirrorOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -133,6 +136,7 @@ impl FreeformOwnerState {
         self.convert.clear_draft();
         self.insert_edge.clear_draft();
         self.symmetry.clear();
+        self.mirror.clear_draft();
     }
 }
 
@@ -294,6 +298,7 @@ impl<
                 self.create_features.freeform.symmetry.clear();
                 Ok(false)
             }
+            GuiFreeformAction::Mirror(action) => self.freeform_mirror_command(action),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
             GuiFreeformAction::Convert(action) => self.freeform_convert_command(action),

@@ -395,6 +395,12 @@ pub struct GuiCommandState {
     pub freeform_insert_edge_pick: Option<crate::GuiFreeformInsertEdgePick>,
     /// Latest face pick routed to the active Freeform Symmetry dialog.
     pub freeform_symmetry_pick: Option<crate::GuiFreeformSymmetryPick>,
+    /// True while the Freeform Mirror dialog is open for body/plane picking.
+    pub freeform_mirror_active: bool,
+    /// Generation-scoped preview snapshot for the active Freeform Mirror draft.
+    pub freeform_mirror_preview: Option<crate::GuiFreeformMirrorPreviewState>,
+    /// Latest body or plane pick routed to the active Freeform Mirror dialog.
+    pub freeform_mirror_pick: Option<crate::GuiFreeformMirrorPick>,
 }
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).

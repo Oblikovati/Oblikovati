@@ -143,6 +143,13 @@ pub(crate) fn origin_row(
                 ),
             ));
         }
+        if state.freeform_mirror_active
+            && let Some(plane) = picked_plane
+        {
+            actions.push(GuiShellAction::Freeform(crate::GuiFreeformAction::Mirror(
+                crate::GuiFreeformMirrorAction::PickOriginPlane(plane),
+            )));
+        }
         if state.freeform_thicken_active
             && let Some(axis) = picked_axis
         {

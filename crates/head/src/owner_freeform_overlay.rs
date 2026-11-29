@@ -90,7 +90,14 @@ impl<
         tris.extend(self.active_form_inserted_edge_triangles(document, form_id));
         let has_creases = self.has_freeform_crease_overlay(document, form_id);
         let has_bridges = self.has_freeform_bridge_overlay(document, form_id);
-        if def.is_finished() && smooth && !translucent && !has_creases && !has_bridges {
+        let has_mirrors = self.has_freeform_mirror_overlay(document, form_id);
+        if def.is_finished()
+            && smooth
+            && !translucent
+            && !has_creases
+            && !has_bridges
+            && !has_mirrors
+        {
             return Ok((tris, false));
         }
         if !def.is_finished() || !smooth || translucent {
@@ -153,6 +160,7 @@ impl<
         }
         self.append_freeform_crease_overlay(document, form_id, &mut tris)?;
         self.append_freeform_bridge_overlay(document, form_id, &mut tris)?;
+        self.append_freeform_mirror_overlay(document, form_id, &mut tris)?;
         Ok((tris, def.is_finished() && translucent))
     }
 
