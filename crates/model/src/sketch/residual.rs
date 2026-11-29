@@ -41,6 +41,10 @@ pub(super) enum PlanarEquation {
     Coincident,
     Coordinate(usize),
     Fix([f64; 2]),
+    FixCircle {
+        center: [f64; 2],
+        radius: f64,
+    },
     Ground(Vec<[f64; 2]>),
     Midpoint,
     PointOnLine,
@@ -100,6 +104,7 @@ impl PreparedConstraint {
     pub fn equations(&self) -> usize {
         match self.equation {
             PlanarEquation::Ground(ref positions) => positions.len() * 2,
+            PlanarEquation::FixCircle { .. } => 3,
             PlanarEquation::AxisCollinear { .. }
             | PlanarEquation::ArcMidpoint(_)
             | PlanarEquation::Coincident
@@ -128,6 +133,7 @@ impl PreparedConstraint {
     fn fixed_variable_count(&self) -> usize {
         match self.equation {
             PlanarEquation::Fix(_) | PlanarEquation::EqualRadius => 2,
+            PlanarEquation::FixCircle { .. } => 3,
             PlanarEquation::ScalarLength { .. } | PlanarEquation::AxisAlignment { .. } => 1,
             PlanarEquation::PointOnCircle => 5,
             PlanarEquation::LineTangent(_)
@@ -184,6 +190,7 @@ impl ResidualSource for PreparedConstraint {
             PlanarEquation::Coincident
             | PlanarEquation::Coordinate(_)
             | PlanarEquation::Fix(_)
+            | PlanarEquation::FixCircle { .. }
             | PlanarEquation::Ground(_)
             | PlanarEquation::PatternPointLink(_)
             | PlanarEquation::Midpoint
@@ -304,6 +311,11 @@ impl ResidualSource for PreparedConstraint {
             PlanarEquation::Fix(position) => {
                 super::ground_constraint::coordinate_residuals(variables, &[position])
             }
+            PlanarEquation::FixCircle { center, radius } => Ok(vec![
+                variables[0].shifted(-center[0])?,
+                variables[1].shifted(-center[1])?,
+                variables[2].shifted(-radius)?,
+            ]),
             PlanarEquation::Ground(ref positions) => {
                 super::ground_constraint::coordinate_residuals(variables, positions)
             }

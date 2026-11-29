@@ -60,7 +60,7 @@ impl<
             .snapshot()
             .require_converged_resolved_sketch_with_datums(pick.sketch, &datums)
             .map_err(|cause| cause.to_string())?;
-        if !source.sketch.visible() {
+        if !source.sketch.visible() || source.sketch.geometry().profile_curve_ids().is_empty() {
             return Ok(false);
         }
         let Some(target) = oblikovati_martensite::pick_sketch_profile(
@@ -130,7 +130,7 @@ impl<
             .snapshot()
             .require_converged_resolved_sketch_with_datums(pick.sketch, &datums)
             .map_err(|cause| cause.to_string())?;
-        if !source.sketch.visible() {
+        if !source.sketch.visible() || source.sketch.geometry().profile_curve_ids().is_empty() {
             self.clear_extrude_profile_hover();
             return Ok(None);
         }

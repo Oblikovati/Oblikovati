@@ -68,6 +68,12 @@ impl<
                 .filter(|id| geometry.has_geometric_relation(*id)),
             glyph_candidates: target.glyph_candidates.clone(),
             center_point: point.is_some_and(|point| geometry.is_center_point(point)),
+            construction: target
+                .curve
+                .is_some_and(|curve| geometry.is_construction(curve).unwrap_or(false)),
+            centerline_applicable: target
+                .curve
+                .is_some_and(|curve| geometry.line(curve).is_ok()),
             dimension_candidates: target.dimension_candidates.clone(),
             candidates: target.candidates.clone(),
             relations,

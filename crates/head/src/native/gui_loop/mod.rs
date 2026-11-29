@@ -121,6 +121,10 @@ impl NativeGui {
         self.deadline = Some(Duration::ZERO);
         Ok(())
     }
+    pub(super) fn request_save_exit_environment(&mut self, document: u64) {
+        self.engine.request_save_exit_environment(document);
+        self.deadline = Some(Duration::ZERO);
+    }
     pub(super) fn note_presented_frame(&mut self, capture: &ViewportCapture) {
         self.engine.note_presented_window_capture(capture);
     }

@@ -69,6 +69,22 @@ pub(super) fn same_relation(first: &PlanarConstraint, second: &PlanarConstraint)
                 position: second,
             },
         ) => first_point == second_point && same_components(*first, *second),
+        (
+            PlanarConstraint::FixCircle {
+                circle: first_circle,
+                center: first_center,
+                radius: first_radius,
+            },
+            PlanarConstraint::FixCircle {
+                circle: second_circle,
+                center: second_center,
+                radius: second_radius,
+            },
+        ) => {
+            first_circle == second_circle
+                && same_components(*first_center, *second_center)
+                && same_components([*first_radius, 0.], [*second_radius, 0.])
+        }
         _ => first == second,
     }
 }

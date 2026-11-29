@@ -228,6 +228,27 @@ impl<
             .sketches
             .get(edit.sketch)
             .map_err(|cause| cause.to_string())?;
+        if let Some((sketch_id, candidates)) = window.hovered_constraint_glyphs()
+            && sketch_id == edit.sketch
+            && sketch.constraints_shown()
+        {
+            let visible: Vec<_> = candidates
+                .into_iter()
+                .filter(|candidate| {
+                    !sketch
+                        .hidden_constraint_glyphs()
+                        .contains(&candidate.constraint)
+                        && sketch
+                            .geometry()
+                            .has_geometric_relation(candidate.constraint)
+                })
+                .collect();
+            if let [single] = visible.as_slice() {
+                return Ok(Some(SketchPickTarget::GeometricConstraint(
+                    single.constraint,
+                )));
+            }
+        }
         if loose.is_some_and(|hit| sketch.geometry().point(hit.entity).is_ok()) {
             return Ok(loose.map(|hit| SketchPickTarget::Entity(hit.entity)));
         }

@@ -66,6 +66,7 @@ pub(crate) struct ClosePrompt {
     accessible_choice: Option<crate::GuiClosePromptChoice>,
     accessible_focus: Option<crate::GuiClosePromptChoice>,
     leaving: Vec<u64>,
+    leaving_for_save: bool,
     /// Closes held until the sketch has finished; the next frame routes them again.
     continuing: Vec<u64>,
     opening_save: bool,
@@ -78,6 +79,11 @@ pub(crate) struct ClosePrompt {
     shared_exit_answer: Option<(CloseAnswer, Vec<u64>)>,
 }
 impl ClosePrompt {
+    /// Guard a Save requested while a sketch edit is active.
+    pub(crate) fn request_save_exit_environment(&mut self, id: u64) {
+        self.leaving_for_save = true;
+        self.ask_to_leave(id);
+    }
     /// Begin one guarded application exit; example: `prompt.request_application_exit()`.
     pub(crate) fn request_application_exit(&mut self) {
         if !self.application_exit {
@@ -285,7 +291,11 @@ impl ClosePrompt {
         let Some(_prompt) = ui.begin_modal_popup(EXIT_ENVIRONMENT) else {
             return;
         };
-        let message = "Exit the sketch environment and continue?";
+        let message = if self.leaving_for_save {
+            "The current environment must be exited before saving."
+        } else {
+            "Exit the sketch environment and continue?"
+        };
         self.begin_semantics(ui, EXIT_ENVIRONMENT, message.into());
         ui.text(message);
         frequency_list(ui, state, ApplicationPrompt::ExitEnvironment, outcome);
@@ -298,9 +308,15 @@ impl ClosePrompt {
             || self.escape.pressed(ui);
         if accepted {
             let held = std::mem::take(&mut self.leaving);
-            self.leave_sketch(held, outcome);
+            if std::mem::take(&mut self.leaving_for_save) {
+                outcome.actions.push(GuiShellAction::FinishSketch);
+                outcome.actions.push(GuiShellAction::Save);
+            } else {
+                self.leave_sketch(held, outcome);
+            }
         } else if cancelled {
             self.leaving.clear();
+            self.leaving_for_save = false;
         }
         if accepted || cancelled {
             self.accessible_prompt = None;

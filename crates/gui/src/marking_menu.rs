@@ -38,6 +38,22 @@ impl MarkingEntry {
             .as_ref()
             .is_some_and(|action| action.enabled(state))
     }
+
+    fn is_checked(&self, state: &GuiCommandState) -> bool {
+        match self.action {
+            Some(GuiShellAction::ToggleSketchFormat(
+                oblikovati_model::sketch::SketchCurveFormat::Construction,
+            )) => state
+                .sketch_context
+                .as_ref()
+                .is_some_and(|context| context.construction),
+            Some(GuiShellAction::ToggleCenterPointFormat) => state
+                .sketch_context
+                .as_ref()
+                .is_some_and(|context| context.center_point),
+            _ => false,
+        }
+    }
 }
 
 /// Use the linear context menu when marking is disabled or the user chose classic.
@@ -138,6 +154,7 @@ fn draw_row(
     let Some(entry) = entry else { return };
     if ui
         .menu_item_config(entry.label)
+        .selected(entry.is_checked(state))
         .enabled(entry.dispatchable(state))
         .build()
         && let Some(action) = entry.action
@@ -195,6 +212,11 @@ fn draw_slot(
     };
     ui.set_cursor_pos([origin[0] + position[0], origin[1] + position[1]]);
     let disabled = ui.begin_disabled(!slot.entry.dispatchable(state));
+    let lit = ui.style_color(imgui::StyleColor::ButtonActive);
+    let _highlight = slot
+        .entry
+        .is_checked(state)
+        .then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
     let pressed = slot_button(ui, &slot, state.marking_menu_display.style, icons);
     drop(disabled);
     if pressed && let Some(action) = slot.entry.action {

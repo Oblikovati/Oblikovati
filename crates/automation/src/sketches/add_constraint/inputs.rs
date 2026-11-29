@@ -54,6 +54,9 @@ fn point_line_input(kind: &GeometricConstraintKind, operand: &Operand) -> Option
         (shape, kind) if *shape == SKETCH_ENTITY_POINT && *kind == GEO_CONSTRAINT_FIX => {
             Some(Creation::Fix { point: operand.id })
         }
+        (shape, kind) if *shape == SKETCH_ENTITY_CIRCLE && *kind == GEO_CONSTRAINT_FIX => {
+            Some(Creation::FixCircle { circle: operand.id })
+        }
         (shape, kind) if *shape == SKETCH_ENTITY_LINE && *kind == GEO_CONSTRAINT_HORIZONTAL => {
             relation(LineHorizontal { line: operand.id })
         }

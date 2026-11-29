@@ -129,17 +129,35 @@ impl<
     pub(super) fn ready_hover_feedback(
         &self,
     ) -> Option<oblikovati_viewport::ViewportSketchFeedback> {
-        let cue = self.sketch_pick_cue.as_ref()?;
-        if cue.source != CueSource::Hover || self.gui_sketch_pick_cue().is_none() {
-            return None;
+        if let Some(cue) = self.sketch_pick_cue.as_ref()
+            && cue.source == CueSource::Hover
+            && self.gui_sketch_pick_cue().is_some()
+            && let SketchPickTarget::Entity(entity) = cue.target
+        {
+            return Some(oblikovati_viewport::ViewportSketchFeedback::Entities(
+                oblikovati_viewport::ViewportSketchHover {
+                    sketch: cue.edit.sketch,
+                    entities: vec![entity],
+                },
+            ));
         }
-        let SketchPickTarget::Entity(entity) = cue.target else {
+        let edit = self.active_sketch_edit()?;
+        let session = self.files.workspace().session(edit.document).ok()?;
+        let picks = session.selected_sketch_picks(edit.sketch);
+        let [pick] = picks.as_slice() else {
             return None;
         };
-        Some(oblikovati_viewport::ViewportSketchFeedback::Entities(
+        let SketchPickTarget::GeometricConstraint(constraint) = pick.target() else {
+            return None;
+        };
+        let sketch = session.snapshot().sketches.get(edit.sketch).ok()?;
+        let mark = super::owner_precise_input::relation_marks(sketch.geometry())
+            .into_iter()
+            .find(|mark| mark.id == constraint)?;
+        (!mark.related.is_empty()).then_some(oblikovati_viewport::ViewportSketchFeedback::Entities(
             oblikovati_viewport::ViewportSketchHover {
-                sketch: cue.edit.sketch,
-                entities: vec![entity],
+                sketch: edit.sketch,
+                entities: mark.related,
             },
         ))
     }

@@ -173,11 +173,36 @@ impl<
     fn start_measure(&mut self) -> Result<(), String> {
         let (edit, generation) = self.capture_sketch_tool_context()?;
         self.retire_sketch_tool()?;
+        let session = self
+            .files
+            .workspace()
+            .session(edit.document)
+            .map_err(|cause| cause.to_string())?;
+        let snapshot = session.snapshot();
+        let sketch = snapshot
+            .sketches
+            .get(edit.sketch)
+            .map_err(|cause| cause.to_string())?
+            .geometry();
+        let picks = crate::sketch_inspect::measure::picks_from_selection(
+            sketch,
+            &session.selected_sketch_picks(edit.sketch),
+        );
+        let rows = if picks.is_empty() {
+            Vec::new()
+        } else {
+            let context = MeasureContext {
+                sketch,
+                plane: edit.plane,
+                units: snapshot.parameters.units(),
+            };
+            measure_rows(&context, &picks)?
+        };
         self.sketch_tool = Some(SketchToolState::Measure(Box::new(SketchMeasureState {
             edit,
             generation,
-            picks: Vec::new(),
-            rows: Vec::new(),
+            picks,
+            rows,
         })));
         self.placement_notice("Select geometry to measure".into());
         Ok(())

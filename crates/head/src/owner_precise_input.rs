@@ -17,7 +17,7 @@ use oblikovati_model::{
 use oblikovati_viewport::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
 };
-use relation_marks::relation_marks;
+pub(in crate::owner) use relation_marks::relation_marks;
 pub(super) use sketch_context::SketchContextTarget;
 use sketch_context::context_target;
 pub use sketch_memory::HeadConstraintMark;
@@ -377,9 +377,28 @@ impl<
             }
         }
         let picks = session.selected_sketch_picks(edit.sketch);
+        let select_target = if let Some(glyph) = target.glyph {
+            Some(oblikovati_session::selection::SketchPickTarget::GeometricConstraint(glyph))
+        } else if target.block.is_none() && target.text.is_none() {
+            target
+                .point
+                .or(target.curve)
+                .map(oblikovati_session::selection::SketchPickTarget::Entity)
+                .filter(|hit| !picks.iter().any(|pick| pick.target() == *hit))
+        } else {
+            None
+        };
         sketch_context::apply_selection_context(&mut target, geometry, &picks);
         target.token = token;
         self.sketch_memory.context_serial = token;
+        if let Some(picked) = select_target {
+            self.store_sketch_target(
+                edit,
+                Some(picked),
+                oblikovati_session::selection::SelectionClickMode::Replace,
+            )?;
+            self.publish_selection_count(edit)?;
+        }
         self.sketch_memory.context = Some(target);
         Ok(())
     }

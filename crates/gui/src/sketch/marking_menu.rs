@@ -31,17 +31,29 @@ pub(super) fn draw_selection(
     classic: bool,
     icons: &crate::icons::GuiRibbonIcons,
 ) {
-    let menu = selection_menu(kind);
+    let centerline = state
+        .sketch_context
+        .as_ref()
+        .is_some_and(|context| context.centerline_applicable);
+    let menu = selection_menu(kind, centerline);
     if classic {
         crate::marking_menu::draw_classic(ui, &menu, state, actions, selection_entry);
     } else {
         crate::marking_menu::draw(ui, &menu, state, actions, selection_entry, icons);
     }
 }
-fn selection_menu(kind: super::inspect::GuiSketchSelectionContext) -> MarkingMenuView {
+fn selection_menu(
+    kind: super::inspect::GuiSketchSelectionContext,
+    centerline: bool,
+) -> MarkingMenuView {
     use super::inspect::GuiSketchSelectionContext::{Curve, Dimension, Point};
     use oblikovati_api::{types::ScreenQuadrant, wire::MarkingMenuItem};
     let slots: &[(u8, &str)] = match kind {
+        Curve if centerline => &[
+            (0, "Sketch.Selection.Construction"),
+            (1, "Sketch.Selection.Centerline"),
+            (3, "Sketch.Selection.Finish"),
+        ],
         Curve => &[
             (0, "Sketch.Selection.Construction"),
             (3, "Sketch.Selection.Finish"),
@@ -70,12 +82,15 @@ fn selection_menu(kind: super::inspect::GuiSketchSelectionContext) -> MarkingMen
 }
 fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
     use crate::marking_menu::MarkingEntry;
-    use oblikovati_model::sketch::SketchCurveFormat::Construction;
+    use oblikovati_model::sketch::SketchCurveFormat::{Centerline, Construction};
     Some(match id {
         "Sketch.Selection.Construction" => MarkingEntry::command((
             "Construction",
             GuiShellAction::ToggleSketchFormat(Construction),
         )),
+        "Sketch.Selection.Centerline" => {
+            MarkingEntry::command(("Centerline", GuiShellAction::ToggleSketchFormat(Centerline)))
+        }
         "Sketch.Selection.CenterPoint" => {
             MarkingEntry::command(("Center Point", GuiShellAction::ToggleCenterPointFormat))
         }
