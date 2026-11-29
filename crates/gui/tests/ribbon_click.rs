@@ -105,18 +105,19 @@ fn context_changes_select_the_supported_ribbon_commands() {
 fn manual_view_selection_survives_sketch_exit() {
     let mut engine = GuiFrameEngine::new().unwrap();
     let mut request = ribbon_request();
+    request.extent[0] = 1920;
     enter_part(&mut request);
     request.commands.authoring = GuiAuthoringContext::Sketch;
     settle_ribbon(&mut engine, &mut request);
     view_tab::select_view_tab(&mut engine, &mut request);
-    expect_ribbon(&mut engine, &mut request, [398., 90.], Home);
-    expect_ribbon(&mut engine, &mut request, [398., 90.], Home);
+    expect_caption(&mut engine, &mut request, "Home", false, Home);
+    expect_caption(&mut engine, &mut request, "Home", false, Home);
     request.commands.authoring = GuiAuthoringContext::Part;
     settle_ribbon(&mut engine, &mut request);
-    expect_ribbon(&mut engine, &mut request, [398., 90.], Home);
+    expect_caption(&mut engine, &mut request, "Home", false, Home);
     request.commands = Default::default();
     settle_ribbon(&mut engine, &mut request);
-    expect_ribbon(&mut engine, &mut request, [50., 90.], NewPart);
+    expect_caption(&mut engine, &mut request, "New Part", false, NewPart);
 }
 #[test]
 fn the_ribbon_captures_the_full_logical_window_width_at_high_dpi() {
