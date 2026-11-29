@@ -146,6 +146,7 @@ pub(super) struct SheetOverlays<'a> {
     pub(super) highlighted_crop: Option<&'a str>,
     pub(super) sketch_overlay: Option<super::drawing_sketch_tool::DrawingSketchOverlay<'a>>,
     pub(super) selected_view: Option<&'a str>,
+    pub(super) general_dimension: Option<&'a super::drawing_dimension::GeneralDimensionTool>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -209,6 +210,7 @@ pub(super) fn sheet_on_list(
     draw_sheet_overlays(
         ui,
         list,
+        drawing,
         sheet,
         projection,
         overlays,
@@ -230,9 +232,11 @@ pub(super) fn sheet_on_list(
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn draw_sheet_overlays(
     ui: &imgui::Ui,
     list: &imgui::DrawListMut<'_>,
+    drawing: &oblikovati_model::drawing::DrawingDocument,
     sheet: &oblikovati_model::drawing::DrawingSheetRecipe,
     projection: Option<&GuiDrawingProjection>,
     overlays: SheetOverlays<'_>,
@@ -294,6 +298,9 @@ pub(super) fn draw_sheet_overlays(
         dimensions,
     );
     super::drawing_markup::draw(ui, list, &sheet.annotations, projection, bounds, dimensions);
+    if let Some(dim_tool) = overlays.general_dimension {
+        super::drawing_dimension::draw_overlay(ui, list, drawing, dim_tool, bounds, dimensions);
+    }
     list.with_clip_rect_intersect(bounds[0], bounds[1], || {
         for table in sheet.annotations.iter().filter_map(
             oblikovati_model::drawing::DrawingAnnotationDefinition::authored_table_presentation,

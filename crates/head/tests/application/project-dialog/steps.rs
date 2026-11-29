@@ -280,6 +280,9 @@ fn existing_active(world: &mut ApplicationWorld) {
 #[when("I choose New")]
 #[when("the user chooses New")]
 fn choose_new(world: &mut ApplicationWorld) {
+    if super::drawing_general_dimension::click_new_if_style_editor_open(world) {
+        return;
+    }
     choose_button(world, "New");
 }
 #[then("the new-project wizard opens on a project-type page")]

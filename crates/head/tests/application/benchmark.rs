@@ -2,10 +2,9 @@
 use super::*;
 use crate::native::{drawn_windows, quick_access_icons};
 use cucumber::{
-    Parser as _, World as _, WriterExt as _,
+    World as _, WriterExt as _,
     writer::{self, Stats as _},
 };
-use futures::StreamExt as _;
 use std::{fmt, fs, path::PathBuf};
 mod binding_inventory;
 mod capture_only;
@@ -235,6 +234,8 @@ mod drawing_break_view;
 mod drawing_crop_view;
 #[path = "../drawing/detail-view/steps.rs"]
 mod drawing_detail_view;
+#[path = "../drawing/general-dimension/steps.rs"]
+mod drawing_general_dimension;
 #[path = "../drawing/overlay-view/steps.rs"]
 mod drawing_overlay_view;
 #[path = "../drawing/projected-view/steps.rs"]
@@ -457,42 +458,7 @@ fn run_scenarios(root: PathBuf, keep_feature: fn(&cucumber::gherkin::Feature) ->
         "scenario benchmark: expected at least one executed scenario"
     );
 }
-fn report_parser_errors(root: &std::path::Path) {
-    let parsed = cucumber::parser::Basic::default().parse(root, Default::default());
-    let errors = futures::executor::block_on(parsed.collect::<Vec<_>>());
-    for error in errors.into_iter().filter_map(Result::err) {
-        eprintln!("{}", parser_diagnostic(&error));
-    }
-}
-fn parser_diagnostic(error: &cucumber::parser::Error) -> String {
-    format!("scenario source error: {error:#?}")
-}
-#[test]
-fn parser_diagnostic_includes_the_underlying_read_error() {
-    let cause = std::io::Error::new(std::io::ErrorKind::NotFound, "fixture absent");
-    let error = cucumber::parser::Error::from(cucumber::gherkin::ParseFileError::Reading {
-        path: "broken.feature".into(),
-        source: cause,
-    });
-    let message = parser_diagnostic(&error);
-    assert!(message.contains("broken.feature"));
-    assert!(message.contains("fixture absent"));
-}
-fn scenario_selected(name: &str) -> bool {
-    std::env::var("OBK_BDD_SCENARIO").map_or(true, |wanted| {
-        wanted.split('|').any(|part| scenario_matches(name, part))
-    })
-}
-fn scenario_matches(name: &str, wanted: &str) -> bool {
-    let mut remainder = name;
-    for part in wanted.split('<') {
-        let literal = part.split_once('>').map_or(part, |(_, suffix)| suffix);
-        let Some((_, after)) = remainder.split_once(literal) else {
-            return false;
-        };
-        remainder = after;
-    }
-    true
-}
 mod benchmark_paths;
-use benchmark_paths::{feature_root, scenario_root, verify_scenario_source};
+use benchmark_paths::{
+    feature_root, report_parser_errors, scenario_root, scenario_selected, verify_scenario_source,
+};

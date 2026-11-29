@@ -143,6 +143,15 @@ macro_rules! drawing_work_methods {
         ) -> Result<bool, String> {
             Err(format!("drawing crop {action:?}: expected a drawing owner"))
         }
+        /// Create, edit, delete, or style drawing general dimensions.
+        fn drawing_dimension_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingDimensionAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "drawing dimension {action:?}: expected a drawing owner"
+            ))
+        }
     };
 }
 macro_rules! forward_drawing_work {
@@ -237,6 +246,12 @@ macro_rules! forward_drawing_work {
         ) -> Result<bool, String> {
             self.$owner.drawing_crop_from_gui(action)
         }
+        fn drawing_dimension_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingDimensionAction,
+        ) -> Result<bool, String> {
+            self.$owner.drawing_dimension_from_gui(action)
+        }
     };
 }
 macro_rules! impl_owner_drawing_work {
@@ -330,6 +345,12 @@ macro_rules! impl_owner_drawing_work {
             action: &oblikovati_gui::GuiDrawingCropAction,
         ) -> Result<bool, String> {
             self.drawing_crop_action(action)
+        }
+        fn drawing_dimension_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingDimensionAction,
+        ) -> Result<bool, String> {
+            self.drawing_dimension_action(action)
         }
     };
 }

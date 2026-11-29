@@ -252,6 +252,7 @@ pub(crate) struct DrawingCropTools {
     pub(crate) slice_view: super::slice_view_dialog::SliceViewDialog,
     pub(crate) overlay_view: super::overlay_view_dialog::OverlayViewDialog,
     pub(crate) drawing_sketch: super::drawing_sketch_tool::DrawingSketchTool,
+    pub(crate) general_dimension: super::drawing_dimension::GeneralDimensionTool,
     pub(crate) highlighted_crop: Option<String>,
     pub(crate) selected_sketch: Option<(String, String)>,
 }
@@ -264,7 +265,8 @@ impl DrawingCropTools {
         self.drawing_sketch.register_dockable(registry)?;
         self.break_out.register_dockable(registry)?;
         self.slice_view.register_dockable(registry)?;
-        self.overlay_view.register_dockable(registry)
+        self.overlay_view.register_dockable(registry)?;
+        self.general_dimension.register_dockable(registry)
     }
     pub(super) fn sync_before_docking(&mut self, state: &GuiCommandState) {
         self.crop_view.sync_before_docking(state);
@@ -272,6 +274,7 @@ impl DrawingCropTools {
         self.slice_view.sync_before_docking(state);
         self.overlay_view.sync_before_docking(state);
         self.drawing_sketch.sync_before_docking(state);
+        self.general_dimension.sync_before_docking(state);
     }
     pub(super) fn cancel_all(&mut self) {
         self.crop_view.cancel();
@@ -279,6 +282,7 @@ impl DrawingCropTools {
         self.slice_view.cancel();
         self.overlay_view.cancel();
         self.drawing_sketch.cancel();
+        self.general_dimension.cancel();
     }
     pub(super) fn needs_frame(&self) -> bool {
         self.crop_view.needs_frame()
@@ -286,6 +290,7 @@ impl DrawingCropTools {
             || self.slice_view.needs_frame()
             || self.overlay_view.needs_frame()
             || self.drawing_sketch.needs_frame()
+            || self.general_dimension.needs_frame()
     }
     pub(super) fn status_prompt(&self) -> Option<&'static str> {
         self.crop_view
@@ -294,6 +299,7 @@ impl DrawingCropTools {
             .or_else(|| self.slice_view.status_prompt())
             .or_else(|| self.overlay_view.status_prompt())
             .or_else(|| self.drawing_sketch.status_prompt())
+            .or_else(|| self.general_dimension.status_prompt())
     }
     pub(crate) fn sync_browser_requests(
         &mut self,
@@ -366,5 +372,6 @@ impl DrawingCropTools {
         self.break_out.panel(ui, state, actions);
         self.slice_view.panel(ui, state, actions);
         self.overlay_view.panel(ui, state, actions);
+        self.general_dimension.draw_dialogs(ui, state, actions);
     }
 }

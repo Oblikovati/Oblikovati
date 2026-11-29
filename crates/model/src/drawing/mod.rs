@@ -27,6 +27,17 @@ pub use detail::{
     DetailCutoutShape, DetailFenceShape, DrawingDetailPropertiesEdit, DrawingDetailSpec,
     next_detail_identifier,
 };
+mod dimension;
+mod dimension_ops;
+mod dimension_style;
+#[cfg(test)]
+mod dimension_tests;
+pub use dimension::{
+    DrawingArrowheadStyle, DrawingDimensionDefinition, DrawingDimensionKind,
+    DrawingInspectionShape, DrawingTextAlignment, DrawingToleranceMethod,
+    FormattedDrawingDimension, iso_hole_fit_deviations_mm,
+};
+pub use dimension_style::{DrawingDimensionStyle, DrawingLinearUnit};
 mod section;
 pub use section::{
     DEFAULT_SECTION_DEPTH_MM, DrawingSectionPropertiesEdit, DrawingSectionSpec,

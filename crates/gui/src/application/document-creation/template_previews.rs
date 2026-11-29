@@ -52,7 +52,8 @@ impl GuiTemplateSheet {
                     | DrawingAnnotationDefinition::SurfaceTexture { .. }
                     | DrawingAnnotationDefinition::FeatureControlFrame { .. }
                     | DrawingAnnotationDefinition::Centerlines { .. }
-                    | DrawingAnnotationDefinition::RevisionCloud { .. } => None,
+                    | DrawingAnnotationDefinition::RevisionCloud { .. }
+                    | DrawingAnnotationDefinition::Dimension(_) => None,
                 })
                 .collect(),
         })

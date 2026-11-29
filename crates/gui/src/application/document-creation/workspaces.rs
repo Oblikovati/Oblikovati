@@ -31,6 +31,8 @@ mod drawing_break_overlay;
 mod drawing_crop_overlay;
 #[path = "drawing_detail_overlay.rs"]
 mod drawing_detail_overlay;
+#[path = "drawing-dimension/mod.rs"]
+pub(crate) mod drawing_dimension;
 #[path = "drawing_lines.rs"]
 mod drawing_lines;
 #[path = "drawing_markup.rs"]
@@ -359,6 +361,7 @@ impl DocumentWorkspaces {
                     highlighted_crop: self.crop_tools.highlighted_crop.as_deref(),
                     sketch_overlay,
                     selected_view: self.selected_drawing_view.as_deref(),
+                    general_dimension: Some(&self.crop_tools.general_dimension),
                 };
                 draw_active_sheet_with_preview(ui, state, area, overlays);
                 self.sheet_interaction.handle(

@@ -156,3 +156,85 @@ pub(super) fn drawing_sketch(
     }
     drop(disabled);
 }
+
+pub(super) fn annotate_dimension(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let icons = owners.icons;
+    let (position, size) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, position);
+    let can_dim = state.document.is_some() && !state.drawing_updates_deferred;
+    let active = owners.workspaces.crop_tools.general_dimension.is_active();
+    let disabled = ui.begin_disabled(!can_dim);
+    let _active_color =
+        active.then(|| ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.45, 0.78, 1.0]));
+    if icons.button(ui, "General Dimension", Glyph::Dimension, size) {
+        owners.workspaces.crop_tools.general_dimension.start(state);
+    }
+    drop(_active_color);
+    drop(disabled);
+
+    let (pos_style, _) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, [pos_style[0], pos_style[1] + 10.0]);
+    let selected_dim = owners
+        .workspaces
+        .crop_tools
+        .general_dimension
+        .selected_dimension
+        .clone();
+    let Some(doc_id) = state.document else {
+        return;
+    };
+    let Some(drawing) = state.drawing_documents.get(&doc_id) else {
+        return;
+    };
+    let styles = drawing.dimension_styles();
+    let current_dim = selected_dim.as_deref().and_then(|name| {
+        drawing
+            .dimensions_on_sheet(drawing.active_sheet())
+            .into_iter()
+            .find(|d| d.name == name)
+            .cloned()
+    });
+    let preview_label = current_dim
+        .as_ref()
+        .and_then(|d| d.style_name.as_deref())
+        .unwrap_or("By Standard");
+    ui.set_next_item_width(156.0);
+    if let Some(_combo) = ui.begin_combo("##drawing-dimension-style-selector", preview_label) {
+        let is_standard = current_dim.as_ref().is_none_or(|d| d.style_name.is_none());
+        if ui
+            .selectable_config("By Standard")
+            .selected(is_standard)
+            .build()
+            && let Some(mut dim) = current_dim.clone()
+        {
+            dim.style_name = None;
+            actions.push(GuiShellAction::DrawingDimension(
+                crate::GuiDrawingDimensionAction::Update {
+                    drawing: doc_id,
+                    dimension: Box::new(dim),
+                },
+            ));
+        }
+        for style in &styles {
+            let sel = current_dim.as_ref().and_then(|d| d.style_name.as_deref())
+                == Some(style.name.as_str());
+            if ui.selectable_config(&style.name).selected(sel).build()
+                && let Some(mut dim) = current_dim.clone()
+            {
+                dim.style_name = Some(style.name.clone());
+                actions.push(GuiShellAction::DrawingDimension(
+                    crate::GuiDrawingDimensionAction::Update {
+                        drawing: doc_id,
+                        dimension: Box::new(dim),
+                    },
+                ));
+            }
+        }
+    }
+}

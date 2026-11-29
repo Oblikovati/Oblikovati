@@ -38,6 +38,7 @@ pub enum GuiShellAction {
     DrawingSlice(GuiDrawingSliceAction),
     DrawingOverlay(GuiDrawingOverlayAction),
     DrawingCrop(GuiDrawingCropAction),
+    DrawingDimension(GuiDrawingDimensionAction),
     SetDrawingViewAlignment(GuiDrawingViewAlignmentRequest),
     PlaceComponent {
         assembly: u64,
