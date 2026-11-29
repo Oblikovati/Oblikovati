@@ -55,11 +55,17 @@ impl Sketch2D {
         curve: SketchEntityId,
     ) -> Result<Vec<f64>, SketchError> {
         let endpoints = self.line(line)?.endpoints;
-        let (center, radius) = self.frame_values(self.circular_frame(curve)?)?;
         let mut values = Vec::new();
         for point in endpoints {
             values.extend(self.point(point)?.position);
         }
+        if let Ok(ellipse) = self.ellipse(curve) {
+            values.extend(self.point(ellipse.center())?.position);
+            values.extend(ellipse.radii());
+            values.push(ellipse.orientation());
+            return Ok(values);
+        }
+        let (center, radius) = self.frame_values(self.circular_frame(curve)?)?;
         values.extend(center);
         values.push(radius);
         Ok(values)
@@ -71,6 +77,42 @@ impl Sketch2D {
         values.extend(second.0);
         values.extend([first.1, second.1]);
         Ok(values)
+    }
+    /// Solve while preferring the current radii of the given circles during initial tangency.
+    pub(crate) fn solve_preserving_circle_radii(
+        &self,
+        parameters: &crate::parameter::ParameterCollection<u64>,
+        anchors: &[super::SketchPoint2D],
+        curves: [SketchEntityId; 2],
+        options: oblikovati_solve::nonlinear::SolveOptions,
+    ) -> Result<Option<Sketch2D>, SketchError> {
+        let prepared = super::grounded::prepare(self, parameters, anchors)?;
+        let mut preferences = Vec::new();
+        for id in curves {
+            if let Ok(circle) = self.circle(id) {
+                let col = self.variable_column(super::variables::SketchVariable::Radius(id))?;
+                if let (Some(slot), _) = prepared.preference_slot(col, circle.radius) {
+                    preferences.push((slot, circle.radius));
+                }
+            }
+        }
+        if preferences.is_empty() {
+            return Ok(None);
+        }
+        let result = oblikovati_solve::nonlinear::solve_with_preference(
+            &prepared.warm_start_values(self),
+            &prepared.blocks(),
+            &prepared.constants,
+            &preferences,
+            options,
+            || false,
+        )
+        .map_err(|cause| super::source::source_failure(&prepared.origins, cause))?;
+        if result.solution.termination != oblikovati_solve::nonlinear::SolveTermination::Converged {
+            return Ok(None);
+        }
+        let values = prepared.restore(&result.solution.values)?;
+        self.candidate_values(&values).map(Some)
     }
 }
 pub(super) fn constants(values: &[f64]) -> Result<Vec<DualNumber>, ResidualError> {

@@ -197,6 +197,12 @@ fn pair_rows(
     if let Some(angle) = line_pair_angle(context.sketch, picks)? {
         rows.push(format!("Angle {:.2} deg", angle.to_degrees()));
     }
+    if let Some(center_distance) = conic_pair_center_distance(context.sketch, picks) {
+        rows.push(format!(
+            "Center distance {}",
+            length(context, center_distance)?
+        ));
+    }
     let range = pair_range(context.sketch, picks)?;
     rows.push(format!(
         "Minimum distance {}",
@@ -246,6 +252,14 @@ fn pair_range(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<SketchDistan
         }
     };
     range.map_err(|cause| cause.to_string())
+}
+fn conic_pair_center_distance(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Option<f64> {
+    let [MeasurePick::Curve(first), MeasurePick::Curve(second)] = picks else {
+        return None;
+    };
+    let a = measure_sketch_curve(sketch, first).ok()?.conic?.center;
+    let b = measure_sketch_curve(sketch, second).ok()?.conic?.center;
+    Some((a[0] - b[0]).hypot(a[1] - b[1]))
 }
 /// The acute angle between two lines; anything else has no one angle to report.
 fn line_pair_angle(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<Option<f64>, String> {

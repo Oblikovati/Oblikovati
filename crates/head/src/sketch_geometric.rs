@@ -25,8 +25,9 @@ pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> b
         | GuiSketchConstraint::Perpendicular
         | GuiSketchConstraint::Collinear => operands::category(kind) == Some(Line),
         GuiSketchConstraint::Concentric => operands::category(kind) == Some(Circular),
-        GuiSketchConstraint::Equal | GuiSketchConstraint::Tangent => {
-            matches!(operands::category(kind), Some(Line | Circular))
+        GuiSketchConstraint::Equal => matches!(operands::category(kind), Some(Line | Circular)),
+        GuiSketchConstraint::Tangent => {
+            matches!(operands::category(kind), Some(Line | Circular | Elliptical))
         }
         GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
             matches!(operands::category(kind), Some(Point | Line | Elliptical))
@@ -52,9 +53,8 @@ pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'stati
         | GuiSketchConstraint::Collinear => "Select two lines. Escape cancels.",
         GuiSketchConstraint::Equal => "Select two lines, or two circles/arcs. Escape cancels.",
         GuiSketchConstraint::Concentric => "Select two circles or arcs. Escape cancels.",
-        GuiSketchConstraint::Tangent => {
-            "Select a line and circle/arc, or two circles/arcs. Escape cancels."
-        }
+        GuiSketchConstraint::Tangent if has_pick => "Select second curve. Escape cancels.",
+        GuiSketchConstraint::Tangent => "Select first curve. Escape cancels.",
         GuiSketchConstraint::Fix => "Select a point, line, or circle to fix. Escape cancels.",
         GuiSketchConstraint::Coincident if has_pick => {
             "Select second curve or point. Escape cancels."
@@ -108,7 +108,9 @@ impl SketchGeometricState {
             | GuiSketchConstraint::Collinear => self.line_pair_recipe(&lines),
             GuiSketchConstraint::Equal
             | GuiSketchConstraint::Concentric
-            | GuiSketchConstraint::Tangent => curve_relation_recipe(self.choice, &lines, &circular),
+            | GuiSketchConstraint::Tangent => {
+                curve_relation_recipe(self.choice, &lines, &circular, &elliptical)
+            }
             GuiSketchConstraint::Fix => None,
         };
         Ok(recipe
@@ -267,6 +269,7 @@ fn curve_relation_recipe(
     choice: GuiSketchConstraint,
     lines: &[SketchEntityId],
     circular: &[SketchEntityId],
+    elliptical: &[SketchEntityId],
 ) -> Option<(GeometricConstraintKind, Vec<u64>)> {
     match choice {
         GuiSketchConstraint::Equal if lines.len() >= 2 => {
@@ -276,6 +279,9 @@ fn curve_relation_recipe(
         GuiSketchConstraint::Concentric => pair_recipe(GEO_CONSTRAINT_CONCENTRIC, circular),
         GuiSketchConstraint::Tangent if !lines.is_empty() && !circular.is_empty() => {
             Some((GEO_CONSTRAINT_TANGENT, vec![lines[0].0, circular[0].0]))
+        }
+        GuiSketchConstraint::Tangent if !lines.is_empty() && !elliptical.is_empty() => {
+            Some((GEO_CONSTRAINT_TANGENT, vec![lines[0].0, elliptical[0].0]))
         }
         GuiSketchConstraint::Tangent => pair_recipe(GEO_CONSTRAINT_TANGENT, circular),
         _ => None,
