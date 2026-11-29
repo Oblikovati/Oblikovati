@@ -188,6 +188,8 @@ mod appearance_browser_scenarios;
 mod appearance_editor_scenarios;
 #[path = "application-closing/steps.rs"]
 mod application_closing;
+#[path = "../assembly/assembly-bill-of-materials/steps.rs"]
+mod assembly_bill_of_materials;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;
@@ -278,7 +280,7 @@ fn application_scenarios_use_the_native_window() {
             let setting = configured
                 .as_deref()
                 .map(|value| value.to_str().expect("BDD area: expected UTF-8"));
-            let area = selected_area(setting).unwrap();
+            let area = scenario_source::selected_area(setting).unwrap();
             let _reports = report_destination::reserve(&world::reports_folder())
                 .unwrap_or_else(|error| panic!("{error}"));
             run_scenarios(feature_root(area), |_| true);
@@ -286,25 +288,6 @@ fn application_scenarios_use_the_native_window() {
         .unwrap()
         .join()
         .unwrap();
-}
-fn selected_area(setting: Option<&str>) -> Result<&str, String> {
-    match setting {
-        None | Some("application") => Ok("application"),
-        Some("solid-model") => Ok("solid-model"),
-        Some(other) => Err(format!(
-            "BDD area {other:?}: expected application or solid-model"
-        )),
-    }
-}
-#[test]
-fn native_area_selection_keeps_application_default_and_rejects_invalid_values() {
-    assert_eq!(selected_area(None).unwrap(), "application");
-    assert_eq!(selected_area(Some("solid-model")).unwrap(), "solid-model");
-    assert!(
-        selected_area(Some("sketch"))
-            .unwrap_err()
-            .contains("expected application or solid-model")
-    );
 }
 /// Run one area's features. `OBK_BDD_SCENARIO` narrows a run to matching scenario names.
 fn run_scenarios(root: PathBuf, keep_feature: fn(&cucumber::gherkin::Feature) -> bool) {

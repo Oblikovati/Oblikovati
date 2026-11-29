@@ -247,4 +247,36 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("shape_generator/modals.rs", "modal:INTRO_TITLE"),
     ("shape_generator/modals.rs", "modal:NOTICE_TITLE"),
     ("shape_generator/modals.rs", "MASS_HUD_WINDOW"),
+    // Assembly Bill of Materials transient configuration, renumbering, sort, and export modals.
+    (
+        "assembly_bom_dialog/modals.rs",
+        "modal:STRUCTURED_PROPS_TITLE",
+    ),
+    (
+        "assembly_bom_dialog/modals.rs",
+        "modal:PARTS_ONLY_PROPS_TITLE",
+    ),
+    ("assembly_bom_dialog/modals.rs", "modal:RENUMBER_TITLE"),
+    (
+        "assembly_bom_dialog/modals.rs",
+        "modal:RENUMBER_WARNING_TITLE",
+    ),
+    ("assembly_bom_dialog/action_modals.rs", "modal:SORT_TITLE"),
+    (
+        "assembly_bom_dialog/action_modals.rs",
+        "modal:CUSTOM_PROPS_TITLE",
+    ),
+    ("assembly_bom_dialog/action_modals.rs", "modal:title"),
+    (
+        "assembly_bom_dialog/export_modals.rs",
+        "modal:EXPORT_BOM_TITLE",
+    ),
+    (
+        "assembly_bom_dialog/export_modals.rs",
+        "modal:BOM_EXPORT_SAVE_TITLE",
+    ),
+    (
+        "assembly_bom_dialog/export_modals.rs",
+        "modal:BOM_EXPORT_OPTIONS_TITLE",
+    ),
 ];

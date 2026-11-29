@@ -39,6 +39,7 @@ pub(crate) enum RibbonPanel {
     Visibility,
     Windows,
     Component,
+    AssembleManage,
     SheetMetalTools,
     DrawingViews,
     DrawingModify,
@@ -121,6 +122,7 @@ impl RibbonPanel {
             Self::Visibility => "Visibility",
             Self::Windows => "Windows",
             Self::Component => "Component",
+            Self::AssembleManage => "Manage",
             Self::SheetMetalTools => "Sheet Metal",
             Self::PartPrimitives => "Primitives",
             Self::DrawingViews | Self::PartCreate => "Create",
@@ -217,6 +219,7 @@ impl RibbonPanel {
             | Self::Visibility
             | Self::Windows
             | Self::Component
+            | Self::AssembleManage
             | Self::SheetMetalTools
             | Self::DrawingViews
             | Self::DrawingModify
@@ -357,7 +360,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             PartPrint,
         ],
         RibbonTab::SheetMetal => vec![SheetMetalTools, Sketch],
-        RibbonTab::Assemble => vec![Component],
+        RibbonTab::Assemble => vec![Component, AssembleManage],
         RibbonTab::PlaceViews => vec![DrawingViews, DrawingModify, DrawingSketch, DrawingSheets],
         RibbonTab::Annotate
             if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) =>

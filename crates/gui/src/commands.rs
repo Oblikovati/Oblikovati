@@ -37,6 +37,7 @@ pub enum GuiShellAction {
         path: String,
         name: String,
     },
+    OpenAssemblyBom,
     PreviewComponent(Option<(u64, u64)>),
     PreviewComponentFile {
         assembly: u64,

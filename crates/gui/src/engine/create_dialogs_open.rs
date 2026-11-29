@@ -95,6 +95,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::BendPart(crate::GuiBendPartAction::OpenEdit(feature)) => {
                 self.bend_part.open(state, Some(feature), actions);
             }
+            GuiShellAction::OpenAssemblyBom => {
+                self.assembly_bom.open(state);
+            }
             GuiShellAction::Ipart(crate::GuiIpartAction::Open) => {
                 self.ipart.open(state);
             }

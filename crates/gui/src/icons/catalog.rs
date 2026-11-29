@@ -88,6 +88,7 @@ glyph_catalog! {
     SwitchWindow => "layout-two-v",
     NewWindow => "view-new",
     PlaceComponent => "place",
+    BillOfMaterials => "bom",
     InsertModel => "insert",
     SheetFlange => "sheet-metal-flange",
     SheetUnfold => "sheet-metal-unfold",

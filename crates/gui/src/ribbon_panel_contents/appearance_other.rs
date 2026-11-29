@@ -13,6 +13,7 @@ pub(super) fn draw(
 ) -> bool {
     match panel {
         RibbonPanel::Component => component(ui, origin, state, owners, actions),
+        RibbonPanel::AssembleManage => assemble_manage(ui, origin, state, owners, actions),
         RibbonPanel::DrawingViews => drawing_views(ui, origin, state, owners),
         RibbonPanel::PresentationModel => {
             let size = owners.icons.appearance.single_cell();
@@ -69,6 +70,25 @@ fn component(
     icons.button(ui, "Create", Glyph::NewAssembly, size);
     unavailable_tooltip(ui);
     drop(disabled);
+}
+fn assemble_manage(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let icons = owners.icons;
+    let size = icons.appearance.single_cell();
+    icons.cursor(ui, origin, [0., 0.]);
+    crate::chrome::command_control(
+        ui,
+        "Bill of Materials",
+        GuiShellAction::OpenAssemblyBom,
+        state,
+        actions,
+        || icons.button(ui, "Bill of Materials", Glyph::BillOfMaterials, size),
+    );
 }
 fn drawing_views(
     ui: &Ui,

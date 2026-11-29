@@ -45,6 +45,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) bend_part: crate::bend_part_dialog::BendPartDialog,
     pub(super) freeform_box: crate::freeform_box_dialog::FreeformBoxDialog,
     pub(super) repair_bodies: crate::repair_bodies_dialog::RepairBodiesDialog,
+    pub(super) assembly_bom: crate::assembly_bom_dialog::AssemblyBomDialog,
     pub(super) ipart: crate::ipart_dialog::IpartDialog,
     pub(super) freeform_sphere: crate::freeform_sphere_dialog::FreeformSphereDialog,
     pub(super) freeform_cylinder: crate::freeform_cylinder_dialog::FreeformCylinderDialog,
@@ -114,6 +115,7 @@ impl CreateFeatureDialogs {
         self.bend_part.register_dockable(registry)?;
         self.freeform_box.register_dockable(registry)?;
         self.repair_bodies.register_dockable(registry)?;
+        self.assembly_bom.register_dockable(registry)?;
         self.ipart.register_dockable(registry)?;
         self.freeform_sphere.register_dockable(registry)?;
         self.freeform_cylinder.register_dockable(registry)?;
@@ -263,6 +265,7 @@ impl CreateFeatureDialogs {
         self.bend_part.close(actions);
         self.freeform_box.close(actions);
         self.repair_bodies.close(actions);
+        self.assembly_bom.close();
         self.ipart.close();
         self.freeform_sphere.close(actions);
         self.freeform_cylinder.close(actions);
@@ -341,6 +344,7 @@ impl CreateFeatureDialogs {
         self.bend_part.panel(ui, commands, ctx, selected);
         self.freeform_box.panel(ui, commands, ctx, selected);
         self.repair_bodies.panel(ui, commands, area, selected);
+        self.assembly_bom.panel(ui, commands, area, selected);
         self.ipart.panel(ui, commands, area, selected);
         self.freeform_sphere.panel(ui, commands, ctx, selected);
         self.freeform_cylinder.panel(ui, commands, ctx, selected);

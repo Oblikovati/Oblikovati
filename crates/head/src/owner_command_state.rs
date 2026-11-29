@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Everything the GUI draws from in one frame, read from the owner's documents and settings.
+#[path = "owner_bom.rs"]
+mod bom;
 #[path = "owner_command_state_helpers.rs"]
 mod helpers;
 use super::*;
@@ -219,6 +221,7 @@ impl<
                     })
                 })
                 .collect(),
+            assembly_bom_components: bom::components(&self.files, document),
             authoring: self.gui_authoring_context(document)?,
             undo_label: session.undo_label().map(str::to_owned),
             redo_label: session.redo_label().map(str::to_owned),

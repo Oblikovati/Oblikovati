@@ -48,6 +48,17 @@ pub(super) fn validate_gate_filters(strict: bool, configured: &[&str]) -> Result
     Ok(())
 }
 
+pub(super) fn selected_area(setting: Option<&str>) -> Result<&str, String> {
+    match setting {
+        None | Some("application") => Ok("application"),
+        Some("assembly") => Ok("assembly"),
+        Some("solid-model") => Ok("solid-model"),
+        Some(other) => Err(format!(
+            "BDD area {other:?}: expected application, assembly, or solid-model"
+        )),
+    }
+}
+
 pub(super) fn configured_filters() -> Vec<&'static str> {
     [
         "OBK_BDD_DIAGNOSTIC",
@@ -92,6 +103,18 @@ fn verifier_command(restore: bool) -> Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_area_selection_keeps_application_default_and_rejects_invalid_values() {
+        assert_eq!(selected_area(None).unwrap(), "application");
+        assert_eq!(selected_area(Some("assembly")).unwrap(), "assembly");
+        assert_eq!(selected_area(Some("solid-model")).unwrap(), "solid-model");
+        assert!(
+            selected_area(Some("sketch"))
+                .unwrap_err()
+                .contains("expected application, assembly, or solid-model")
+        );
+    }
 
     #[test]
     fn strict_gate_refuses_filtered_or_diagnostic_runs() {
