@@ -255,6 +255,15 @@ impl<
             return DesktopCommandNotice::SaveRequiresExitEnvironment { document };
         }
         if self.files.path(document).is_err() {
+            if let Some(target_path) = self.take_pending_simplify_output_path(document) {
+                return match self.save_selected_document(document, &target_path) {
+                    Ok(saved) => {
+                        self.clear_pending_simplify_output_path(document);
+                        saved_notice(document, saved)
+                    }
+                    Err(cause) => DesktopCommandNotice::SaveFailed { document, cause },
+                };
+            }
             return DesktopCommandNotice::SavePathRequired { document };
         }
         self.save_bound_document(document)

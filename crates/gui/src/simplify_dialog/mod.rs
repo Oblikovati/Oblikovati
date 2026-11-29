@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Dockable Properties panel for Part Simplify (#3918).
+//! Dockable Properties panel for Part Simplify (#3918) and Assembly Simplify (#4207).
+pub mod assembly;
 mod controls;
 pub mod types;
 
@@ -8,7 +9,11 @@ use crate::feature_properties::draw_properties_header;
 use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
+pub use assembly::{
+    AssemblySimplifyPreset, GuiAssemblySimplifyRequest, GuiAssemblySimplifySummary,
+};
 use imgui::Ui;
+use oblikovati_api::types::DOCUMENT_ASSEMBLY;
 use oblikovati_model::feature::{
     FeatureId,
     simplify::{
@@ -23,6 +28,7 @@ pub use types::{
 
 pub(crate) struct SimplifyDialog {
     dock: crate::dockable_lifecycle::DockableState,
+    assembly: assembly::AssemblySimplifyDialogState,
     document: Option<u64>,
     pub(super) editing: Option<FeatureId>,
     pub(super) preset: SimplifyPreset,
@@ -58,6 +64,7 @@ impl Default for SimplifyDialog {
     fn default() -> Self {
         let mut dialog = Self {
             dock: Default::default(),
+            assembly: Default::default(),
             document: None,
             editing: None,
             preset: SimplifyPreset::ModerateDetail,
@@ -132,6 +139,11 @@ impl SimplifyDialog {
         feature: Option<FeatureId>,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        if state.document_type == Some(DOCUMENT_ASSEMBLY) && feature.is_none() {
+            self.document = None;
+            self.assembly.open(state, actions);
+            return;
+        }
         let Some(document) = state.document else {
             return;
         };
@@ -192,6 +204,7 @@ impl SimplifyDialog {
     }
 
     pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
+        self.assembly.close(actions);
         if self.document.take().is_some() {
             actions.push(GuiShellAction::Simplify(GuiSimplifyAction::Clear));
         }
@@ -205,6 +218,10 @@ impl SimplifyDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        if self.assembly.is_open() {
+            self.assembly.synchronize(state, actions);
+            return;
+        }
         let Some(document) = self.document else {
             return;
         };
@@ -319,6 +336,27 @@ impl SimplifyDialog {
         ),
         actions: &mut Vec<GuiShellAction>,
     ) {
+        if self.assembly.is_open() {
+            let size = if self.assembly.save_required_open {
+                [360.0, 128.0]
+            } else {
+                let height = 680.0_f32.min((area.bottom - area.top) - 24.0).max(320.0);
+                [356.0, height]
+            };
+            widget_abi::fit_viewport_properties(ui, "Simplify", area, size);
+            let _border = crate::theme::property_window_border(ui);
+            let mut keep_open = true;
+            Self::dockable_window(ui, "Simplify", &mut keep_open).build(|| {
+                crate::theme::floating_property_shadow(ui);
+                let _spacing = ui.push_style_var(imgui::StyleVar::ItemSpacing([6.0, 2.5]));
+                let _padding = ui.push_style_var(imgui::StyleVar::FramePadding([5.0, 2.0]));
+                self.assembly.draw_contents(ui, state, icons, actions);
+            });
+            if !keep_open {
+                self.assembly.close(actions);
+            }
+            return;
+        }
         if self.document.is_none() {
             return;
         }
@@ -377,7 +415,7 @@ impl SimplifyDialog {
     }
 }
 
-fn format_mm(cm: f64) -> String {
+pub(super) fn format_mm(cm: f64) -> String {
     let mm = cm * 10.0;
     if (mm - mm.round()).abs() < 1e-6 {
         format!("{} mm", mm.round() as i64)
@@ -386,7 +424,7 @@ fn format_mm(cm: f64) -> String {
     }
 }
 
-fn parse_length_cm(raw: &str) -> Option<f64> {
+pub(super) fn parse_length_cm(raw: &str) -> Option<f64> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;

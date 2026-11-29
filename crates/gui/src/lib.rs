@@ -332,6 +332,7 @@ pub use sculpt_dialog::{
     GuiSculptPreview, GuiSculptPreviewState, GuiSculptRequest,
 };
 pub use simplify_dialog::{
+    AssemblySimplifyPreset, GuiAssemblySimplifyRequest, GuiAssemblySimplifySummary,
     GuiSimplifyAction, GuiSimplifyBodySummary, GuiSimplifyEditSeed, GuiSimplifyPick,
     GuiSimplifyPickMode, GuiSimplifyPreview, GuiSimplifyPreviewState, GuiSimplifyRequest,
 };
