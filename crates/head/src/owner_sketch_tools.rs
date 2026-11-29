@@ -25,7 +25,7 @@ pub(super) fn gui_placement_tool(tool: Gui, scale: f64) -> Result<Tool, String> 
         Gui::CenterRectangle => Tool::CenterRectangle,
         Gui::ThreePointRectangle => Tool::ThreePointRectangle,
         Gui::ThreePointCenterRectangle => Tool::ThreePointCenterRectangle,
-        Gui::Fillet | Gui::Text => {
+        Gui::Fillet | Gui::Chamfer | Gui::Text => {
             return Err(format!("{tool:?}: expected a point placement tool"));
         }
     })

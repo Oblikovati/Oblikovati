@@ -161,6 +161,7 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         }
         IconGlyph::Arc => include_str!("../../assets/identity/cmd-sketch-arc-three-point-32.svg"),
         IconGlyph::SketchFillet => include_str!("../../assets/identity/cmd-sketch-fillet-32.svg"),
+        IconGlyph::SketchChamfer => include_str!("../../assets/identity/cmd-sketch-chamfer-32.svg"),
         IconGlyph::SketchText => include_str!("../../assets/identity/cmd-sketch-text-32.svg"),
         IconGlyph::Coil => include_str!("../../assets/identity/cmd-model-coil-32.svg"),
         IconGlyph::Emboss => include_str!("../../assets/identity/cmd-model-emboss-32.svg"),

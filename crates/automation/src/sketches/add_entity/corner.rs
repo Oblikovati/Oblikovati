@@ -149,13 +149,15 @@ fn bind_dimensions(
             SketchCornerSize::Fillet(_) => MeasuredDimensionOperands::Radius {
                 curve: report.entity,
             },
-            SketchCornerSize::Chamfer(_) => MeasuredDimensionOperands::CornerSetback {
-                points: [
-                    report.virtual_corners[*index],
-                    report.trimmed[*index],
-                    report.far[*index],
-                ],
-            },
+            SketchCornerSize::Chamfer(_) | SketchCornerSize::ExtendedChamfer(_) => {
+                MeasuredDimensionOperands::CornerSetback {
+                    points: [
+                        report.virtual_corners[*index],
+                        report.trimmed[*index],
+                        report.far[*index],
+                    ],
+                }
+            }
         };
         let created = snapshot
             .create_sketch_dimension(

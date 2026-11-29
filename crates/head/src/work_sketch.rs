@@ -367,6 +367,15 @@ pub trait HeadSketchWork {
             "sketch move {action:?}: expected an active sketch owner"
         ))
     }
+    /// Update or finish the 2D Sketch Chamfer tool; example: `work.sketch_chamfer_from_gui(action)?`.
+    fn sketch_chamfer_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchChamferAction,
+    ) -> Result<bool, String> {
+        Err(format!(
+            "sketch chamfer {action:?}: expected an active sketch owner"
+        ))
+    }
     /// Start or cancel the sketch Trim tool; example: `work.sketch_trim_from_gui(action)?`.
     fn sketch_trim_from_gui(
         &mut self,

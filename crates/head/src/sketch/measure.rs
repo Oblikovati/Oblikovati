@@ -302,11 +302,16 @@ fn point_to_line_range(
         },
     })
 }
-/// The acute angle between two lines; anything else has no one angle to report.
+/// Interior angle when two lines share a corner endpoint; otherwise the acute angle between them.
 fn line_pair_angle(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<Option<f64>, String> {
     let [MeasurePick::Curve(first), MeasurePick::Curve(second)] = picks else {
         return Ok(None);
     };
+    if let Some([a, b]) = shared_vertex_rays(sketch, first, second) {
+        let cross = a[0] * b[1] - a[1] * b[0];
+        let dot = a[0] * b[0] + a[1] * b[1];
+        return Ok(Some(cross.abs().atan2(dot)));
+    }
     let directions = [first, second].map(|curve| line_direction(sketch, curve));
     let [Some(a), Some(b)] = directions else {
         return Ok(None);
@@ -314,6 +319,28 @@ fn line_pair_angle(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<Option<
     let cross = a[0] * b[1] - a[1] * b[0];
     let dot = a[0] * b[0] + a[1] * b[1];
     Ok(Some(cross.abs().atan2(dot.abs())))
+}
+fn shared_vertex_rays(
+    sketch: &Sketch2D,
+    first: SketchEntityId,
+    second: SketchEntityId,
+) -> Option<[[f64; 2]; 2]> {
+    let a = sketch.line(first).ok()?.endpoints;
+    let b = sketch.line(second).ok()?.endpoints;
+    for (i, pa) in a.into_iter().enumerate() {
+        for (j, pb) in b.into_iter().enumerate() {
+            if sketch.points_coincident(pa, pb).ok().unwrap_or(false) {
+                let va = sketch.point(pa).ok()?.position;
+                let fa = sketch.point(a[1 - i]).ok()?.position;
+                let fb = sketch.point(b[1 - j]).ok()?.position;
+                return Some([
+                    [fa[0] - va[0], fa[1] - va[1]],
+                    [fb[0] - va[0], fb[1] - va[1]],
+                ]);
+            }
+        }
+    }
+    None
 }
 fn line_direction(sketch: &Sketch2D, curve: SketchEntityId) -> Option<[f64; 2]> {
     let measure = measure_sketch_curve(sketch, curve).ok()?;

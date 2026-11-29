@@ -77,6 +77,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:MESSAGE",
     ),
     ("ribbon_panels.rs", "##ribbon-temporary-panel"),
+    ("sketch/chamfer.rs", "modal:WARNING_POPUP"),
     ("sketch/command_alias.rs", "##command-alias"),
     ("sketch/constraint_dialog.rs", "modal:TITLE"),
     ("sketch/line/mod.rs", "##sketch-hud"),

@@ -25,6 +25,7 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub driven_style_error: Option<String>,
     pub selection_priority: oblikovati_gui::GuiSketchSelectionPriority,
     pub selection_priority_menu: u64,
+    pub chamfer: crate::owner::sketch_fillet::sketch_chamfer::SketchChamferSession,
 }
 
 impl Default for SketchCommandMemory {
@@ -45,6 +46,7 @@ impl Default for SketchCommandMemory {
             driven_style_error: None,
             selection_priority: oblikovati_gui::GuiSketchSelectionPriority::Sketch,
             selection_priority_menu: 0,
+            chamfer: Default::default(),
         }
     }
 }
