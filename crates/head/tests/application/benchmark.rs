@@ -232,6 +232,8 @@ mod drawing_auxiliary_view;
 mod drawing_base_view;
 #[path = "../drawing/baseline-dimension/steps.rs"]
 mod drawing_baseline_dimension;
+#[path = "../drawing/baseline-dimension-set/steps.rs"]
+mod drawing_baseline_dimension_set;
 #[path = "../drawing/break-out/steps.rs"]
 mod drawing_break_out;
 #[path = "../drawing/break-view/steps.rs"]

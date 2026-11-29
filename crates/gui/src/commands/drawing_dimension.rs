@@ -17,6 +17,11 @@ pub enum GuiDrawingDimensionAction {
         drawing: u64,
         dimension: Box<DrawingDimensionDefinition>,
     },
+    UpdateBatch {
+        drawing: u64,
+        label: String,
+        dimensions: Vec<DrawingDimensionDefinition>,
+    },
     Delete {
         drawing: u64,
         name: String,

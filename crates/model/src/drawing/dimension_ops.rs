@@ -118,6 +118,35 @@ impl DrawingDocument {
         Ok(())
     }
 
+    /// Generate the next unique baseline dimension set identifier on a sheet.
+    pub fn next_baseline_set_id(&self, sheet_index: usize) -> String {
+        let existing: Vec<&str> = self
+            .dimensions_on_sheet(sheet_index)
+            .into_iter()
+            .filter_map(|d| d.baseline_set_id.as_deref())
+            .collect();
+        let mut n = 1usize;
+        loop {
+            let candidate = format!("BaselineSet{n}");
+            if !existing.contains(&candidate.as_str()) {
+                return candidate;
+            }
+            n += 1;
+        }
+    }
+
+    /// Replace multiple existing general dimensions on a sheet atomically by name.
+    pub fn update_drawing_dimensions(
+        &mut self,
+        sheet_index: usize,
+        dimensions: Vec<DrawingDimensionDefinition>,
+    ) -> Result<(), DrawingError> {
+        for dim in dimensions {
+            self.update_drawing_dimension(sheet_index, dim)?;
+        }
+        Ok(())
+    }
+
     /// Delete a general dimension from a sheet by name.
     pub fn delete_drawing_dimension(
         &mut self,
