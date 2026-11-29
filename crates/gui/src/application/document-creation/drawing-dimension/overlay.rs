@@ -29,6 +29,16 @@ pub(crate) fn handle_sheet_input(
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
     let (pointer, minimum, maximum, dimensions) = geom;
+    if super::baseline_overlay::handle_baseline_sheet_input(
+        ui,
+        state,
+        projection,
+        geom,
+        &mut tool.baseline,
+        actions,
+    ) {
+        return true;
+    }
     if !ui.io().want_capture_keyboard
         && !tool.is_active()
         && ui.is_key_pressed(imgui::Key::D)
@@ -142,6 +152,15 @@ pub(crate) fn draw_overlay(
     let active = drawing.active_sheet();
     let preview = tool.preview_dimension();
     list.with_clip_rect_intersect(minimum, maximum, || {
+        super::baseline_overlay::draw_baseline_overlay(
+            ui,
+            list,
+            drawing,
+            &tool.baseline,
+            minimum,
+            maximum,
+            dimensions,
+        );
         for edge in &tool.selected_edges {
             for pair in edge.points_mm.windows(2) {
                 let a = screen_point(pair[0], minimum, maximum, dimensions);
@@ -240,7 +259,7 @@ pub(crate) fn draw_overlay(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_dimension(
+pub(super) fn draw_dimension(
     ui: &Ui,
     list: &imgui::DrawListMut<'_>,
     dim: &DrawingDimensionDefinition,

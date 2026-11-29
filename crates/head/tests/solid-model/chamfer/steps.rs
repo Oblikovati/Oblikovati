@@ -95,12 +95,15 @@ fn reports_chamfer_creation_failed(world: &mut ApplicationWorld) {
 
 #[when("I choose Edit")]
 fn choose_edit_in_failure_modal(world: &mut ApplicationWorld) {
-    let window = ["Create Face Draft", "Edit Face Draft", "Create Chamfer"]
+    if let Some(window) = ["Create Face Draft", "Edit Face Draft", "Create Chamfer"]
         .into_iter()
         .find(|name| super::super::diagnostics::window_geometry(name).is_some())
-        .unwrap_or("Create Chamfer");
-    let center = world.run_in_window(window, "Edit").center();
-    world.click(super::super::diagnostics::pointer_pixels(center));
+    {
+        let center = world.run_in_window(window, "Edit").center();
+        world.click(super::super::diagnostics::pointer_pixels(center));
+    } else {
+        world.click_text("Edit");
+    }
     world.pump(Vec::new());
     world.pump(Vec::new());
 }

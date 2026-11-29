@@ -9,6 +9,10 @@ pub enum GuiDrawingDimensionAction {
         drawing: u64,
         dimension: Box<DrawingDimensionDefinition>,
     },
+    CreateBatch {
+        drawing: u64,
+        dimensions: Vec<DrawingDimensionDefinition>,
+    },
     Update {
         drawing: u64,
         dimension: Box<DrawingDimensionDefinition>,
