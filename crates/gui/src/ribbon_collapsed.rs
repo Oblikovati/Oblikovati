@@ -213,15 +213,17 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
     use crate::icons::IconGlyph;
     match panel {
         RibbonPanel::Launch => IconGlyph::NewPart,
-        RibbonPanel::Create | RibbonPanel::Sketch | RibbonPanel::DrawingSketch => {
-            IconGlyph::CreateSketch
-        }
+        RibbonPanel::Create
+        | RibbonPanel::Sketch
+        | RibbonPanel::DrawingSketch
+        | RibbonPanel::Sketch3DDraw => IconGlyph::CreateSketch,
         RibbonPanel::Exit
         | RibbonPanel::FreeformExit
         | RibbonPanel::RepairExit
-        | RibbonPanel::AnalysisExit => IconGlyph::FinishSketch,
+        | RibbonPanel::AnalysisExit
+        | RibbonPanel::Sketch3DExit => IconGlyph::FinishSketch,
         RibbonPanel::RepairTools | RibbonPanel::RepairModify => IconGlyph::RepairBodies,
-        RibbonPanel::Constrain => IconGlyph::Coincident,
+        RibbonPanel::Constrain | RibbonPanel::Sketch3DConstrain => IconGlyph::Coincident,
         RibbonPanel::Layout => IconGlyph::CreateBlock,
         RibbonPanel::Modify | RibbonPanel::PresentationModel => IconGlyph::Move,
         RibbonPanel::SketchPattern | RibbonPanel::PartPattern => IconGlyph::RectangularPattern,

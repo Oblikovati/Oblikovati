@@ -466,6 +466,7 @@ impl<
                 .context_helix
                 .filter(|(doc, _, _)| *doc == document)
                 .map(|(_, sketch, helix)| (sketch, helix)),
+            spatial_line: self.gui_spatial_line_state(document),
         })
     }
 }

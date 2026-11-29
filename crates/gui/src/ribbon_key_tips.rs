@@ -261,6 +261,7 @@ pub(crate) fn tab_tip(tab: RibbonTab) -> char {
         RibbonTab::Assemble | RibbonTab::Annotate => 'A',
         RibbonTab::PlaceViews | RibbonTab::Presentation => 'P',
         RibbonTab::Sketch => 'S',
+        RibbonTab::Sketch3D => '3',
         RibbonTab::Inspect => 'I',
         RibbonTab::Freeform => 'F',
         RibbonTab::Repair => 'R',

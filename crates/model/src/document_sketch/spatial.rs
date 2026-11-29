@@ -134,4 +134,5 @@ fn spatial_ids(sketch: &SpatialSketch) -> impl Iterator<Item = u64> + '_ {
         .map(|point| point.id.0)
         .chain(sketch.lines().iter().map(|line| line.id.0))
         .chain(sketch.helices().iter().map(|helix| helix.id.0))
+        .chain(sketch.constraints().iter().map(|c| c.id.0))
 }

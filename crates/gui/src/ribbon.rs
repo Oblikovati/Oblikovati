@@ -63,6 +63,7 @@ pub(crate) enum RibbonTab {
     Annotate,
     Presentation,
     Sketch,
+    Sketch3D,
     Inspect,
     Freeform,
     Repair,
@@ -82,6 +83,7 @@ impl RibbonTab {
             Self::Annotate => "Annotate",
             Self::Presentation => "Presentation",
             Self::Sketch => "Sketch",
+            Self::Sketch3D => "3D Sketch",
             Self::Inspect => "Inspect",
             Self::Freeform => "Freeform",
             Self::Repair => "Repair",
@@ -94,7 +96,7 @@ impl RibbonTab {
 }
 #[derive(Default)]
 pub(crate) struct DocumentRibbon {
-    previous: Option<(RibbonKey, bool, bool, bool, bool, bool)>,
+    previous: Option<(RibbonKey, bool, bool, bool, bool, bool, bool)>,
     previous_document: Option<u64>,
     pre_sketch_tab: Option<(u64, RibbonTab)>,
     before_home: Option<(u64, RibbonTab, RibbonPlacement)>,
@@ -190,12 +192,29 @@ impl DocumentRibbon {
     pub(crate) fn prepare(&mut self, state: &GuiCommandState) -> RibbonFrame {
         let key = document_ribbon_key(state);
         let sketch = state.authoring == GuiAuthoringContext::Sketch;
+        let sketch3d = state.active_spatial_sketch.is_some();
         let freeform = state.authoring == GuiAuthoringContext::Freeform;
         let analysis = state.authoring == GuiAuthoringContext::ShapeGenerator;
         let sheet_metal = active_sheet_metal(state);
         let repair = state.repair_environment.is_some();
-        let tabs = document_tabs(&key, sketch, freeform, analysis, sheet_metal, repair);
-        let identity = (key, sketch, freeform, analysis, sheet_metal, repair);
+        let tabs = document_tabs(
+            &key,
+            sketch,
+            sketch3d,
+            freeform,
+            analysis,
+            sheet_metal,
+            repair,
+        );
+        let identity = (
+            key,
+            sketch,
+            sketch3d,
+            freeform,
+            analysis,
+            sheet_metal,
+            repair,
+        );
         let changed = self.previous.as_ref() != Some(&identity);
         self.settling_frames = self.settling_frames.saturating_sub(1);
         if changed {
@@ -218,10 +237,13 @@ impl DocumentRibbon {
     fn update_contextual_tab(
         &mut self,
         document: Option<u64>,
-        identity: &(RibbonKey, bool, bool, bool, bool, bool),
+        identity: &(RibbonKey, bool, bool, bool, bool, bool, bool),
         tabs: &[RibbonTab],
     ) {
-        let was_sketch = self.previous.as_ref().is_some_and(|(_, s, _, _, _, _)| *s);
+        let was_sketch = self
+            .previous
+            .as_ref()
+            .is_some_and(|(_, s, _, _, _, _, _)| *s);
         if identity.1 && !was_sketch && document == self.previous_document {
             self.pre_sketch_tab = document.map(|id| (id, self.active));
         }
@@ -231,16 +253,23 @@ impl DocumentRibbon {
         self.active = self
             .restored_part_tab(document, identity, tabs)
             .unwrap_or_else(|| {
-                contextual_tab(tabs, identity.1, identity.2, identity.3, identity.5)
+                contextual_tab(
+                    tabs, identity.1, identity.2, identity.3, identity.4, identity.6,
+                )
             });
     }
     fn restored_part_tab(
         &self,
         document: Option<u64>,
-        identity: &(RibbonKey, bool, bool, bool, bool, bool),
+        identity: &(RibbonKey, bool, bool, bool, bool, bool, bool),
         tabs: &[RibbonTab],
     ) -> Option<RibbonTab> {
-        if identity.1 || !self.previous.as_ref().is_some_and(|(_, s, _, _, _, _)| *s) {
+        if identity.1
+            || !self
+                .previous
+                .as_ref()
+                .is_some_and(|(_, s, _, _, _, _, _)| *s)
+        {
             return None;
         }
         let (saved_document, tab) = self.pre_sketch_tab?;
@@ -248,18 +277,19 @@ impl DocumentRibbon {
     }
     fn keep_tab_after_sketch(
         &self,
-        identity: &(RibbonKey, bool, bool, bool, bool, bool),
+        identity: &(RibbonKey, bool, bool, bool, bool, bool, bool),
         tabs: &[RibbonTab],
     ) -> bool {
         self.previous.as_ref().is_some_and(
-            |(old_key, old_sketch, old_ff, old_an, old_sheet, old_repair)| {
+            |(old_key, old_sketch, old_s3d, old_ff, old_an, old_sheet, old_repair)| {
                 old_key == &identity.0
                     && *old_sketch
                     && !identity.1
-                    && *old_ff == identity.2
-                    && *old_an == identity.3
-                    && *old_sheet == identity.4
-                    && *old_repair == identity.5
+                    && *old_s3d == identity.2
+                    && *old_ff == identity.3
+                    && *old_an == identity.4
+                    && *old_sheet == identity.5
+                    && *old_repair == identity.6
             },
         ) && self.active != RibbonTab::Sketch
             && tabs.contains(&self.active)
@@ -302,6 +332,7 @@ fn active_sheet_metal(state: &GuiCommandState) -> bool {
 fn document_tabs(
     key: &RibbonKey,
     sketch: bool,
+    sketch3d: bool,
     freeform: bool,
     analysis: bool,
     sheet_metal: bool,
@@ -320,6 +351,9 @@ fn document_tabs(
         } else {
             RibbonTab::Model
         });
+        if sketch3d {
+            tabs.push(RibbonTab::Sketch3D);
+        }
         if freeform {
             tabs.push(RibbonTab::Freeform);
         }
@@ -358,11 +392,12 @@ fn document_tabs(
 fn contextual_tab(
     tabs: &[RibbonTab],
     sketch: bool,
+    sketch3d: bool,
     freeform: bool,
     analysis: bool,
     repair: bool,
 ) -> RibbonTab {
-    // Enter repair, analysis, freeform, or sketch on its contextual tab; otherwise use the document's first tab.
+    // Enter repair, analysis, freeform, 3D sketch, or 2D sketch on its contextual tab.
     if repair && tabs.contains(&RibbonTab::Repair) {
         return RibbonTab::Repair;
     }
@@ -371,6 +406,9 @@ fn contextual_tab(
     }
     if freeform && tabs.contains(&RibbonTab::Freeform) {
         return RibbonTab::Freeform;
+    }
+    if sketch3d && tabs.contains(&RibbonTab::Sketch3D) {
+        return RibbonTab::Sketch3D;
     }
     if sketch && tabs.contains(&RibbonTab::Sketch) {
         return RibbonTab::Sketch;

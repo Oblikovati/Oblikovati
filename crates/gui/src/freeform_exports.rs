@@ -89,6 +89,9 @@ pub use crate::freeform_torus_dialog::{
     GuiFreeformTorusPreviewState, GuiFreeformTorusRequest,
 };
 pub use crate::freeform_weld_vertices_dialog::{GuiFreeformWeldMode, GuiFreeformWeldState};
+pub use crate::helical_curve_dialog::line_types::{
+    GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialLineState,
+};
 pub use crate::helical_curve_dialog::types::{
     GuiHelicalCurveDefinition, GuiHelicalCurveEditSeed, GuiHelicalCurvePreview,
     GuiHelicalCurvePreviewState, GuiHelicalCurveRequest, GuiHelicalCurveViewportPick,

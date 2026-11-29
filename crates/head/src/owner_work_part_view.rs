@@ -94,11 +94,13 @@ macro_rules! desktop_part_view_work {
             let ucs_changed = self.process_ucs_inputs(inputs);
             let wp_cancelled = self.handle_work_point_escape(inputs);
             let copy_changed = self.process_copy_components_inputs(inputs, window)?;
+            let spatial_line_changed = self.process_spatial_line_inputs(inputs, window)?;
             Ok(self.process_live_placement_inputs(inputs, window)?
                 || cue_changed
                 || ucs_changed
                 || wp_cancelled
-                || copy_changed)
+                || copy_changed
+                || spatial_line_changed)
         }
         fn poll_window(
             &mut self,

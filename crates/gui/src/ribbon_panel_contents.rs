@@ -16,6 +16,7 @@ pub(crate) use muted::{
     floating_notes,
 };
 mod sketch;
+mod sketch3d;
 mod view_visibility;
 use muted::{muted_icon_commands, part_modify_controls};
 
@@ -343,6 +344,12 @@ pub(crate) fn draw_panel_content(
             actions,
         ),
         RibbonPanel::Sketch => start_sketch_command(ui, state, owners, actions),
+        RibbonPanel::Sketch3DDraw => {
+            sketch3d::draw_controls(ui, origin, state, owners.icons, actions)
+        }
+        RibbonPanel::Sketch3DConstrain => {
+            sketch3d::constrain_controls(ui, origin, state, owners.icons, actions)
+        }
         other
             if crate::shape_generator::ribbon::draw_panel(
                 ui,

@@ -38,6 +38,9 @@ impl<
         if let Some(changed) = self.pick_helical_curve_point(document, line)? {
             return Ok(changed);
         }
+        if let Some(changed) = self.pick_spatial_line_viewport(document, line, depth_window)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_section_view_geometry(document, line)? {
             return Ok(changed);
         }

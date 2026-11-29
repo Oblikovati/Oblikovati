@@ -91,6 +91,19 @@ impl<
             self.active_spatial_sketch_for(document),
             preview_helix,
         );
+        let plane_resolver = self
+            .part_scenes
+            .current(session)
+            .ok()
+            .map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+        super::owner_blend::owner_spatial_sketch::overlay::append_spatial_line_overlays(
+            &mut update.axes,
+            &mut update.planes,
+            session.snapshot(),
+            plane_resolver,
+            self.active_spatial_sketch_for(document),
+            &self.create_features.spatial_sketch.line,
+        );
         update.planes.extend(section_planes);
         Ok(update)
     }

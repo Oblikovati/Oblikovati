@@ -256,6 +256,9 @@ mod ribbon_panel_visibility;
 mod section_view;
 #[path = "../sketch/benchmark.rs"]
 mod sketch;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/line/steps.rs"]
+mod sketch3d_line;
 #[path = "../solid-model/extrusion/steps.rs"]
 mod solid_extrusion;
 #[path = "../solid-model/loft/steps.rs"]
