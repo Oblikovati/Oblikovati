@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use super::{
     SpatialSketch, SpatialSketchArc, SpatialSketchAxisConstraint, SpatialSketchCoincident,
-    SpatialSketchControlVertexSpline, SpatialSketchFixConstraint, SpatialSketchHelix,
-    SpatialSketchLengthAnnotation, SpatialSketchLine, SpatialSketchPoint,
+    SpatialSketchColinearConstraint, SpatialSketchControlVertexSpline, SpatialSketchFixConstraint,
+    SpatialSketchHelix, SpatialSketchLengthAnnotation, SpatialSketchLine, SpatialSketchPoint,
     SpatialSketchRadiusAnnotation, SpatialSketchRecipe, constraints,
 };
 use crate::sketch::SketchEntityId;
@@ -21,6 +21,7 @@ pub(super) fn validate_geometry(
     constraints_list: &[SpatialSketchCoincident],
     axis_constraints: &[SpatialSketchAxisConstraint],
     fix_constraints: &[SpatialSketchFixConstraint],
+    colinear_constraints: &[SpatialSketchColinearConstraint],
     annotations: &[SpatialSketchLengthAnnotation],
     radius_annotations: &[SpatialSketchRadiusAnnotation],
 ) -> Result<(), String> {
@@ -66,6 +67,7 @@ pub(super) fn validate_geometry(
         constraints_list,
         axis_constraints,
         fix_constraints,
+        colinear_constraints,
         annotations,
         radius_annotations,
         &point_ids,
@@ -120,6 +122,7 @@ impl SpatialSketch {
             && self.constraints == other.constraints
             && self.axis_constraints == other.axis_constraints
             && self.fix_constraints == other.fix_constraints
+            && self.colinear_constraints == other.colinear_constraints
             && self.length_annotations.len() == other.length_annotations.len()
             && self
                 .length_annotations
@@ -163,6 +166,7 @@ impl SpatialSketch {
             constraints: self.constraints.clone(),
             axis_constraints: self.axis_constraints.clone(),
             fix_constraints: self.fix_constraints.clone(),
+            colinear_constraints: self.colinear_constraints.clone(),
             length_annotations: self.length_annotations.clone(),
             radius_annotations: self.radius_annotations.clone(),
             visible: self.visible,
@@ -183,10 +187,19 @@ impl SpatialSketch {
             recipe.constraints.clone(),
             recipe.axis_constraints.clone(),
             recipe.fix_constraints.clone(),
+            recipe.colinear_constraints.clone(),
             recipe.length_annotations.clone(),
             recipe.radius_annotations.clone(),
             recipe.visible,
         )
+    }
+
+    pub fn fix_constraints(&self) -> &[SpatialSketchFixConstraint] {
+        &self.fix_constraints
+    }
+
+    pub fn colinear_constraints(&self) -> &[SpatialSketchColinearConstraint] {
+        &self.colinear_constraints
     }
 
     /// Replace the sketch's fix constraints while preserving all other geometry.
@@ -206,6 +219,32 @@ impl SpatialSketch {
             self.constraints,
             self.axis_constraints,
             fix_constraints,
+            self.colinear_constraints,
+            self.length_annotations,
+            self.radius_annotations,
+            self.visible,
+        )
+    }
+
+    /// Replace points and colinear constraints while preserving all other sketch geometry.
+    pub fn with_points_and_colinear_constraints(
+        self,
+        points: Vec<SpatialSketchPoint>,
+        colinear_constraints: Vec<SpatialSketchColinearConstraint>,
+    ) -> Result<Self, String> {
+        Self::build_validated(
+            self.id,
+            self.name,
+            points,
+            self.lines,
+            self.arcs,
+            self.splines,
+            self.center_points,
+            self.helices,
+            self.constraints,
+            self.axis_constraints,
+            self.fix_constraints,
+            colinear_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,

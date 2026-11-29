@@ -142,7 +142,10 @@ fn append_saved_spatial_lines(
                 .filter(|(sid, _)| *sid == sketch.id())
                 .and_then(|(_, cid)| sketch.axis_constraints().iter().find(|c| c.id == cid))
                 .is_some_and(|c| c.line == line.id);
-            let selected = state.selected_line == Some((sketch.id(), line.id)) || axis_selected;
+            let colinear_first = state.colinear.first_line == Some((sketch.id(), line.id));
+            let selected = state.selected_line == Some((sketch.id(), line.id))
+                || axis_selected
+                || colinear_first;
             let color = if selected
                 && !(line.construction && state.spline.construction_just_enabled && !axis_selected)
             {

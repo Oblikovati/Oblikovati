@@ -3,8 +3,8 @@
 use super::arc::SpatialArcToolState;
 use super::bend::SpatialBendToolState;
 use super::coincident::SpatialCoincidentToolState;
-use super::overlay::plane_basis;
-use super::pick::{parse_leading_number, resolve_line_pick};
+use super::colinear::{SpatialColinearToolState, active_spatial_status_prompt};
+use super::pick::resolve_line_pick;
 use super::spline::{SpatialSplineToolState, spline_gui_fields};
 use super::*;
 use oblikovati_gui::{
@@ -35,6 +35,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
     pub coincident: SpatialCoincidentToolState,
+    pub colinear: SpatialColinearToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
@@ -67,6 +68,7 @@ impl Default for SpatialLineToolState {
             arc: SpatialArcToolState::default(),
             bend: SpatialBendToolState::default(),
             coincident: SpatialCoincidentToolState::default(),
+            colinear: SpatialColinearToolState::default(),
             spline: SpatialSplineToolState::default(),
             first_point: None,
             triad_origin: [0.0, 0.0, 0.0],
@@ -100,6 +102,7 @@ impl SpatialLineToolState {
         self.arc.reset_for_sketch();
         self.bend.reset_for_sketch();
         self.coincident.reset_for_sketch();
+        self.colinear.reset_for_sketch();
         self.spline.reset_for_sketch();
         self.clear_pending_input();
         self.selected_line = None;
@@ -112,7 +115,11 @@ impl SpatialLineToolState {
     }
 
     pub(in crate::owner) fn tool_active(&self) -> bool {
-        self.active || self.arc.mode.is_some() || self.bend.active || self.coincident.active
+        self.active
+            || self.arc.mode.is_some()
+            || self.bend.active
+            || self.coincident.active
+            || self.colinear.active
     }
 
     pub(in crate::owner) fn clear_pending_input(&mut self) {
@@ -122,29 +129,6 @@ impl SpatialLineToolState {
         self.length_tooltip = None;
         self.second_text.clear();
         self.second_active = false;
-    }
-
-    pub(in crate::owner) fn preview_endpoint(&self) -> Option<[f64; 3]> {
-        let (start, _, _) = self.first_point?;
-        if let Some(len_mm) = parse_leading_number(&self.length_text)
-            && len_mm > 0.0
-        {
-            let len_cm = len_mm * 0.1;
-            let angle_deg = parse_leading_number(&self.second_text).unwrap_or(0.0);
-            let (u, v) = plane_basis(self.plane_index);
-            let rad = angle_deg.to_radians();
-            let dir = [
-                u[0] * rad.cos() + v[0] * rad.sin(),
-                u[1] * rad.cos() + v[1] * rad.sin(),
-                u[2] * rad.cos() + v[2] * rad.sin(),
-            ];
-            return Some([
-                start[0] + dir[0] * len_cm,
-                start[1] + dir[1] * len_cm,
-                start[2] + dir[2] * len_cm,
-            ]);
-        }
-        self.hover_point
     }
 }
 
@@ -168,17 +152,7 @@ impl<
         let (dyn_dim_vis, dyn_ang_vis, dyn_dim_txt, dyn_ang_txt) =
             st.arc
                 .dynamic_hud_fields(st.dynamic_input_enabled, st.hover_point, st.plane_index);
-        let status_prompt = if let Some(prompt) = st.coincident.status_prompt() {
-            Some(prompt.to_owned())
-        } else if let Some(prompt) = st.arc.status_prompt() {
-            Some(prompt.to_owned())
-        } else if st.active {
-            Some(LINE_STATUS_HINT.to_owned())
-        } else if st.reposition_preview {
-            Some(REPOSITION_STATUS_HINT.to_owned())
-        } else {
-            None
-        };
+        let status_prompt = active_spatial_status_prompt(st);
         let spatial_snap = self
             .files
             .workspace()
@@ -270,6 +244,8 @@ impl<
             bend_equal: st.bend.equal,
             coincident_active: st.coincident.active,
             coincident_has_first: st.coincident.first.is_some(),
+            colinear_active: st.colinear.active,
+            colinear_has_first: st.colinear.first_line.is_some(),
             selected_bend_annotation: st.bend.selected_annotation,
             selected_axis_constraint: st.bend.selected_axis_constraint,
             bend_annotations,
@@ -294,6 +270,7 @@ impl<
                 st.bend.active = false;
                 st.bend.clear_selection();
                 st.coincident.reset_for_sketch();
+                st.colinear.reset_for_sketch();
                 st.clear_pending_input();
                 st.selected_line = None;
                 st.reposition_preview = false;
@@ -325,6 +302,7 @@ impl<
                 Ok(true)
             }
             GuiSpatialSketchAction::StartCoincident => Ok(self.start_spatial_coincident()),
+            GuiSpatialSketchAction::StartColinear => Ok(self.start_spatial_colinear()),
             GuiSpatialSketchAction::ApplyFixToSelected => {
                 self.apply_spatial_fix_to_selected(document)
             }
@@ -362,6 +340,7 @@ impl<
                 st.arc.points.clear();
                 st.bend.active = false;
                 st.coincident.reset_for_sketch();
+                st.colinear.reset_for_sketch();
                 st.clear_pending_input();
                 st.coincident_error = false;
                 st.candidates.clear();
@@ -432,6 +411,11 @@ impl<
             return Ok(None);
         };
         let tol = tolerance.unwrap_or(0.35).max(0.25);
+        if self.create_features.spatial_sketch.line.colinear.active {
+            return self
+                .pick_spatial_colinear(document, sketch_id, ray, tol)
+                .map(Some);
+        }
         if self.create_features.spatial_sketch.line.coincident.active {
             return self
                 .pick_spatial_coincident(document, sketch_id, ray, tol)

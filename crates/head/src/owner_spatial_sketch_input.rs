@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Point placement, commit, and live keyboard/motion input for 3D Sketch Line.
-use super::overlay::plane_normal;
+use super::line::SpatialLineToolState;
+use super::overlay::{plane_basis, plane_normal};
 use super::pick::{
     collect_candidates_near, distance3, intersect_ray_with_plane, numeric_key_char,
     parse_leading_number,
@@ -253,6 +254,10 @@ impl<
             st.candidates.clear();
             return true;
         }
+        if st.colinear.active {
+            st.colinear.reset_for_sketch();
+            return true;
+        }
         if st.coincident.active {
             st.coincident.reset_for_sketch();
             return true;
@@ -427,5 +432,30 @@ impl<
         );
         self.create_features.spatial_sketch.line.candidates = entries;
         Ok(true)
+    }
+}
+
+impl SpatialLineToolState {
+    pub(in crate::owner) fn preview_endpoint(&self) -> Option<[f64; 3]> {
+        let (start, _, _) = self.first_point?;
+        if let Some(len_mm) = parse_leading_number(&self.length_text)
+            && len_mm > 0.0
+        {
+            let len_cm = len_mm * 0.1;
+            let angle_deg = parse_leading_number(&self.second_text).unwrap_or(0.0);
+            let (u, v) = plane_basis(self.plane_index);
+            let rad = angle_deg.to_radians();
+            let dir = [
+                u[0] * rad.cos() + v[0] * rad.sin(),
+                u[1] * rad.cos() + v[1] * rad.sin(),
+                u[2] * rad.cos() + v[2] * rad.sin(),
+            ];
+            return Some([
+                start[0] + dir[0] * len_cm,
+                start[1] + dir[1] * len_cm,
+                start[2] + dir[2] * len_cm,
+            ]);
+        }
+        self.hover_point
     }
 }
