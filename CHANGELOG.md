@@ -44,7 +44,6 @@
 - Added analytic face properties from the selected-face context menu. (#4053)
 
 - Show the type and highlight of a sketch entity under the pointer in Ready. (#4043)
-
 - Show the picked sketch entity type and sketch name near the pointer. (#4042)
 
 - Added Move and Measure pointer feedback for sketch curves, points, and midpoints. (#4034)
@@ -289,6 +288,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- Copied all browser assets (`web/*.html`, `web/*.css`, `web/*.js`) into the `app.oblikovati.org` nginx image and returned `404` for missing files instead of `index.html` (#4203), coalesced browser canvas resizes into `requestAnimationFrame` (#4204), hid desktop window controls in browser tabs via `GuiWindowChrome::Browser` (#4205), and updated the pinned Martensite kernel to `v0.17.0` (`113d6b5bb`, `martensite-webgpu 0.2.0`, `martensite-render-core 0.1.1`) for WebGPU/Vulkan parity, GPU-resident `wasm32` shadow maps, and raster-image caching.
 - Corrected the native draw call for application window captions on Windows ARM64. (#3803)
 - Preserved exact pointer positions when drawing an untyped sketch Line and rejected Close for chains with fewer than two accepted segments. (#3830)
 - Rendered Windows windows at the monitor DPI and scaled layout, input, and fonts when display density changes. Linux X11 uses desktop DPI from X resources or XSETTINGS for the same layout, input, and font scaling. Kept floating property panels clear of the Model browser under fractional display scaling. (#3850)

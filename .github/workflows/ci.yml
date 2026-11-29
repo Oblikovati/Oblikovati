@@ -100,16 +100,10 @@ jobs:
         env:
           TARGET_TRIPLE: ${{ matrix.target }}
         run: |
-          if [ "$TARGET_TRIPLE" = aarch64-pc-windows-msvc ] || [ "$TARGET_TRIPLE" = x86_64-apple-darwin ]; then
+          if [ "$TARGET_TRIPLE" = aarch64-pc-windows-msvc ] || [ "$TARGET_TRIPLE" = x86_64-apple-darwin ] || [ "$TARGET_TRIPLE" = aarch64-unknown-linux-gnu ]; then
             cargo xtask lint
             cargo xtask build
           elif [ "$RUNNER_OS" = Linux ]; then
-            if [ "$RUNNER_ARCH" = ARM64 ]; then
-              export VK_LAYER_PATH=/usr/share/vulkan/explicit_layer.d
-              export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
-              export OBLIKOVATI_VULKAN_VALIDATION=1
-              dpkg-query -W vulkan-validationlayers mesa-vulkan-drivers
-            fi
             ./tools/with-xvfb.sh --window-manager cargo xtask native
           elif [ "$RUNNER_OS" = Windows ]; then
             if [ "$RUNNER_ARCH" = X64 ]; then

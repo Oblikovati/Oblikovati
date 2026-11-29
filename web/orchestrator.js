@@ -50,6 +50,43 @@ function scheduleWake(wakeAfterMs) {
   }, wakeAfterMs);
 }
 
+// A frame drawn right after the OffscreenCanvas changes size, outside an animation frame,
+// can fail to reach the screen; the browser then stretches the last shown frame to the new
+// size. Apply only the newest size once per animation frame and draw in that same callback.
+let pendingResize = null;
+
+function applyCanvasResize() {
+  const { msg, replies } = pendingResize;
+  pendingResize = null;
+  let outcome;
+  try {
+    if (!runtime) throw new Error("resize: expected a running Oblikovati runtime");
+    const res = JSON.parse(runtime.resize(msg.cssWidth, msg.cssHeight, msg.dpr));
+    scheduleWake(res.wakeAfterMs);
+    outcome = { ok: true, extent: [res.width, res.height] };
+  } catch (error) {
+    outcome = { ok: false, error: String(error) };
+  }
+  // Superseded requests are answered with the size that was actually applied.
+  replies.forEach((reply) => reply(outcome));
+  if (!outcome.ok && replies.length === 0) {
+    self.postMessage({ type: "error", message: outcome.error });
+  }
+}
+
+function queueCanvasResize(msg, reply) {
+  const first = pendingResize === null;
+  const replies = first ? [] : pendingResize.replies;
+  if (msg.id !== undefined) replies.push(reply);
+  pendingResize = { msg, replies };
+  if (!first) return;
+  if (typeof self.requestAnimationFrame === "function") {
+    self.requestAnimationFrame(applyCanvasResize);
+  } else {
+    setTimeout(applyCanvasResize, 16);
+  }
+}
+
 self.onmessage = async (event) => {
   const msg = event.data;
   const reply = (payload, transfer = []) => {
@@ -130,12 +167,9 @@ self.onmessage = async (event) => {
       case "focus":
         scheduleWake(runtime.focus_event(Boolean(msg.focused)));
         break;
-      case "resize": {
-        const res = JSON.parse(runtime.resize(msg.cssWidth, msg.cssHeight, msg.dpr));
-        scheduleWake(res.wakeAfterMs);
-        if (msg.id !== undefined) reply({ ok: true, extent: [res.width, res.height] });
+      case "resize":
+        queueCanvasResize(msg, reply);
         break;
-      }
       case "openDocument": {
         const bytes = new Uint8Array(msg.bytes);
         scheduleWake(runtime.open_document_bytes(msg.name, bytes));

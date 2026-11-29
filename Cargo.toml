@@ -21,6 +21,9 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = 0
+# Optimize dependencies (Martensite geometry/Vulkan, ImGui, tiny-skia) in dev/test
+# builds while keeping workspace crates unoptimized for fast rebuilds and exact coverage.
+opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
