@@ -43,9 +43,12 @@ pub(crate) struct GuiDimensionValueEditor {
     unplaced: bool,
     reference: bool,
     choice_open: bool,
-    choice_id: Option<u64>,
+    choice_id: Option<(u64, &'static str)>,
     duplicate_open: bool,
     duplicate_id: Option<(u64, &'static str)>,
+    style_error_open: bool,
+    style_error_shown: bool,
+    priority_menu_token: u64,
     overlap_chooser: overlap::DimensionChooser,
 }
 fn dimension_choice_action(
@@ -71,6 +74,7 @@ const DRIVEN_TITLE: &str = "Driven Dimension";
 const SIZE: [f32; 2] = [240., 110.];
 const REFUSAL_SIZE: [f32; 2] = [440., 200.];
 const INVALID_TEXT: [f32; 4] = [0.95, 0.2, 0.2, 1.];
+const DRIVEN_FIELD_BG: [f32; 4] = [0.76, 0.76, 0.76, 1.];
 
 impl DockableWindow for GuiDimensionValueEditor {}
 impl GuiDimensionValueEditor {
@@ -107,6 +111,7 @@ impl GuiDimensionValueEditor {
             || self.closed_this_frame
             || self.choice_open
             || self.duplicate_open
+            || self.style_error_open
             || self.overlap_chooser.is_open()
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
@@ -129,10 +134,23 @@ impl GuiDimensionValueEditor {
         }
         linear_menus::orientation_menu(ui, &request.commands, actions);
         linear_menus::dimension_type_menu(ui, &request.commands, actions);
+        linear_menus::selection_priority_menu(
+            ui,
+            &request.commands,
+            &mut self.priority_menu_token,
+            actions,
+        );
         self.closed_this_frame = false;
         self.choice_open = false;
         self.duplicate_open = false;
-        if self.dimension_choice(ui, request, actions)
+        self.style_error_open = false;
+        if linear_menus::style_error_modal(
+            ui,
+            &request.commands,
+            &mut self.style_error_open,
+            &mut self.style_error_shown,
+            actions,
+        ) || self.dimension_choice(ui, request, actions)
             || linear_menus::duplicate_warning(
                 ui,
                 request,
@@ -188,11 +206,15 @@ impl GuiDimensionValueEditor {
                 let invalid = !edit.driven && !expression_syntax_valid(&self.text);
                 let red =
                     invalid.then(|| ui.push_style_color(imgui::StyleColor::Text, INVALID_TEXT));
+                let gray_bg = edit
+                    .driven
+                    .then(|| ui.push_style_color(imgui::StyleColor::FrameBg, DRIVEN_FIELD_BG));
                 let _changed = ui
                     .input_text("##dimension-value", &mut self.text)
                     .read_only(edit.driven)
                     .auto_select_all(true)
                     .build();
+                drop(gray_bg);
                 drop(red);
                 let entered = !self.warning_active
                     && (ui.is_item_active() || ui.is_item_deactivated())
@@ -264,26 +286,26 @@ impl GuiDimensionValueEditor {
         request: &GuiFrameRequest,
         actions: &mut Vec<GuiShellAction>,
     ) -> bool {
-        const TITLE: &str = "Over-constrained dimension";
         let Some(draft) = request
             .commands
             .dimension_draft
             .as_ref()
             .filter(|d| d.choice_required)
         else {
-            if self.choice_id.take().is_some()
-                && let Some(_popup) = ui.begin_modal_popup(TITLE)
+            if let Some((_, title)) = self.choice_id.take()
+                && let Some(_popup) = ui.begin_modal_popup(title)
             {
                 ui.close_current_popup();
             }
             return false;
         };
+        let title = linear_menus::modal_title(&draft.kind);
         self.choice_open = true;
-        if self.choice_id != Some(draft.id) {
-            self.choice_id = Some(draft.id);
-            ui.open_popup(TITLE);
+        if self.choice_id != Some((draft.id, title)) {
+            self.choice_id = Some((draft.id, title));
+            ui.open_popup(title);
         }
-        let Some(_popup) = ui.begin_modal_popup(TITLE) else {
+        let Some(_popup) = ui.begin_modal_popup(title) else {
             return true;
         };
         if let Some(action) = dimension_choice_action(ui, draft) {

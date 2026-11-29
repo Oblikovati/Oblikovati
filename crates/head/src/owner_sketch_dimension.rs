@@ -37,6 +37,10 @@ impl<
             }
             GuiDimensionAction::SetType(kind) => self.set_dimension_type(kind),
             GuiDimensionAction::ToggleSelectedDriven => self.toggle_selected_dimension_driven(),
+            GuiDimensionAction::DismissStyleError => Ok(self.dismiss_driven_style_error()),
+            GuiDimensionAction::SetSelectionPriority(priority) => {
+                Ok(self.set_sketch_selection_priority(*priority))
+            }
             GuiDimensionAction::Apply {
                 id,
                 expression,
@@ -154,6 +158,11 @@ impl<
         let tool = self.checked_dimension_draft(id)?;
         let duplicate = tool.duplicate_warning;
         let had_committed = tool.committed.is_some();
+        let linear = tool.proposal.as_ref().is_some_and(|proposal| {
+            proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_DISTANCE.0.as_ref()
+                || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_OFFSET.0.as_ref()
+                || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_RADIUS.0.as_ref()
+        });
         if duplicate {
             let edit = tool.edit;
             let _ = self.clear_geometric_picks(edit);
@@ -168,7 +177,10 @@ impl<
             return Ok(true);
         }
         self.reset_dimension_draft(id)?;
-        if had_committed && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
+        if had_committed
+            && !linear
+            && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut()
+        {
             tool.escape_once_after_accept = true;
         }
         Ok(true)

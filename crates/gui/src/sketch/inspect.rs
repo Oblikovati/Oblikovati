@@ -114,6 +114,8 @@ pub struct GuiSketchContext {
     pub construction: bool,
     /// Whether Centerline applies to the curve under the context pointer or selection.
     pub centerline_applicable: bool,
+    /// Whether the selected or targeted dimension is currently driven (reference).
+    pub driven_dimension: bool,
     /// Dimensions within reach; listed before curves in Select Other.
     pub dimension_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
     /// Every entity within reach; two or more is what Select Other is for.

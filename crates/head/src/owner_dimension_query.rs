@@ -299,7 +299,7 @@ impl<
             .snapshot()
             .effective_sketch_settings()
             .over_constrained_behavior
-            != oblikovati_api::types::OVER_CONSTRAINED_PROMPT
+            == oblikovati_api::types::OVER_CONSTRAINED_APPLY_DRIVING
         {
             return Ok(false);
         }
@@ -314,12 +314,15 @@ impl<
             reference: request.driven,
             text_point: tool.placed,
         };
-        Ok(matches!(
-            session.preview_sketch_dimension(tool.edit.sketch, &input),
-            Err(EditError::Mutation(
-                SketchDimensionCreationError::ChoiceRequired
-            ))
-        ))
+        Ok(
+            match session.preview_sketch_dimension(tool.edit.sketch, &input) {
+                Err(EditError::Mutation(SketchDimensionCreationError::ChoiceRequired)) => true,
+                Err(EditError::Mutation(SketchDimensionCreationError::Sketch(
+                    oblikovati_model::sketch::SketchError::Definition(message),
+                ))) => message.contains("redundant equations"),
+                _ => false,
+            },
+        )
     }
     pub(super) fn dimension_ready(&self, tool: &SketchDimensionState) -> Result<bool, String> {
         let session = self

@@ -9,16 +9,106 @@ use oblikovati_api::types::{
 const DUPLICATE_LINEAR_TITLE: &str = "Create Linear Dimension";
 const DUPLICATE_RADIAL_TITLE: &str = "Create Radial Dimension";
 const DUPLICATE_DIAMETER_TITLE: &str = "Create Diameter Dimension";
+const STYLE_ERROR_TITLE: &str = "Change Style of Multiple Sketch Objects";
 const ORIENTATION_MENU: &str = "##dimension-orientation-menu";
 const TYPE_MENU: &str = "##dimension-type-menu";
+const PRIORITY_MENU: &str = "##sketch-selection-priority-menu";
 
-fn duplicate_title(kind: &str) -> &'static str {
+pub(super) fn modal_title(kind: &str) -> &'static str {
     if kind == DIM_CONSTRAINT_DIAMETER.0.as_ref() {
         DUPLICATE_DIAMETER_TITLE
     } else if kind == DIM_CONSTRAINT_RADIUS.0.as_ref() {
         DUPLICATE_RADIAL_TITLE
     } else {
         DUPLICATE_LINEAR_TITLE
+    }
+}
+
+pub(super) fn style_error_modal(
+    ui: &Ui,
+    state: &GuiCommandState,
+    open: &mut bool,
+    was_open: &mut bool,
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    let Some(message) = state.driven_style_error.as_deref() else {
+        if std::mem::take(was_open)
+            && let Some(_popup) = ui.begin_modal_popup(STYLE_ERROR_TITLE)
+        {
+            ui.close_current_popup();
+        }
+        return false;
+    };
+    *open = true;
+    if !*was_open {
+        *was_open = true;
+        ui.open_popup(STYLE_ERROR_TITLE);
+    }
+    let Some(_popup) = ui.begin_modal_popup(STYLE_ERROR_TITLE) else {
+        return true;
+    };
+    ui.text_wrapped("Change Style of Multiple Sketch Objects: problems encountered while executing this command.");
+    ui.separator();
+    let part_name = state
+        .browser
+        .as_ref()
+        .map(|browser| browser.name.as_str())
+        .filter(|name| !name.is_empty())
+        .unwrap_or("Part1");
+    ui.child_window("##style-error-tree")
+        .size([420.0, 72.0])
+        .border(true)
+        .build(|| {
+            if let Some(_root) = ui.tree_node_config(part_name).push() {
+                ui.text_wrapped(message);
+            }
+        });
+    ui.spacing();
+    if crate::widget_abi::button(ui, "Cancel", [0.; 2]) || ui.is_key_pressed_no_repeat(Key::Escape)
+    {
+        actions.push(GuiShellAction::Dimension(
+            GuiDimensionAction::DismissStyleError,
+        ));
+        ui.close_current_popup();
+        *was_open = false;
+    }
+    true
+}
+
+pub(super) fn selection_priority_menu(
+    ui: &Ui,
+    state: &GuiCommandState,
+    seen_token: &mut u64,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if !state.sketch_at_ready {
+        return;
+    }
+    if state.sketch_selection_priority_menu != 0
+        && state.sketch_selection_priority_menu != *seen_token
+    {
+        *seen_token = state.sketch_selection_priority_menu;
+        ui.open_popup(PRIORITY_MENU);
+    }
+    let Some(_popup) = ui.begin_popup(PRIORITY_MENU) else {
+        return;
+    };
+    for (label, choice) in [
+        ("Sketch Priority", crate::GuiSketchSelectionPriority::Sketch),
+        (
+            "Annotation Priority",
+            crate::GuiSketchSelectionPriority::Annotation,
+        ),
+    ] {
+        let action = GuiShellAction::Dimension(GuiDimensionAction::SetSelectionPriority(choice));
+        if ui
+            .menu_item_config(label)
+            .selected(state.sketch_selection_priority == choice)
+            .enabled(action.enabled(state))
+            .build()
+        {
+            actions.push(action);
+        }
     }
 }
 
@@ -41,7 +131,7 @@ pub(super) fn duplicate_warning(
         }
         return false;
     };
-    let title = duplicate_title(&draft.kind);
+    let title = modal_title(&draft.kind);
     *duplicate_open = true;
     if *duplicate_id != Some((draft.id, title)) {
         *duplicate_id = Some((draft.id, title));

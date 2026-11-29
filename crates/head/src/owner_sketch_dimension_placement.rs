@@ -21,12 +21,49 @@ impl<
         tool.curve_kind_override = Some(parsed);
         Ok(true)
     }
+    pub(super) fn dismiss_driven_style_error(&mut self) -> bool {
+        self.sketch_memory.driven_style_error.take().is_some()
+    }
+    pub(super) fn set_sketch_selection_priority(
+        &mut self,
+        priority: oblikovati_gui::GuiSketchSelectionPriority,
+    ) -> bool {
+        let changed = self.sketch_memory.selection_priority != priority;
+        self.sketch_memory.selection_priority = priority;
+        changed
+    }
+    pub(in crate::owner) fn open_selection_priority_menu(&mut self) {
+        self.sketch_memory.selection_priority_menu = self
+            .sketch_memory
+            .selection_priority_menu
+            .wrapping_add(1)
+            .max(1);
+    }
+    pub(in crate::owner) fn annotation_priority_hit(
+        &self,
+        edit: crate::HeadSketchEdit,
+        geometry: &oblikovati_model::sketch::Sketch2D,
+        pixel: [i32; 2],
+        window: &dyn crate::HeadWindow,
+    ) -> Result<Option<oblikovati_model::sketch::SketchConstraintId>, String> {
+        if self.sketch_memory.selection_priority
+            != oblikovati_gui::GuiSketchSelectionPriority::Annotation
+        {
+            return Ok(None);
+        }
+        Ok(super::owner_precise_input::sketch_context::dimension_hits(
+            geometry, edit.plane, pixel, window,
+        )?
+        .into_iter()
+        .next()
+        .map(|(_, id)| id))
+    }
     pub(super) fn toggle_selected_dimension_driven(&mut self) -> Result<bool, String> {
         use oblikovati_session::selection::SketchPickTarget;
         let edit = self
             .active_sketch_edit()
             .ok_or_else(|| "driven dimension: expected an active sketch".to_string())?;
-        let (dimension, currently_driven) = {
+        let (dimension, currently_driven, over_constrained, measured_expr) = {
             let session = self
                 .files
                 .workspace()
@@ -40,8 +77,8 @@ impl<
                     _ => None,
                 })
                 .ok_or_else(|| "driven dimension: expected a selected dimension".to_string())?;
-            let geometry = session
-                .snapshot()
+            let snapshot = session.snapshot();
+            let geometry = snapshot
                 .sketches
                 .get(edit.sketch)
                 .map_err(|cause| cause.to_string())?
@@ -49,8 +86,26 @@ impl<
             let driven = geometry
                 .dimension_is_reference(dimension)
                 .map_err(|cause| cause.to_string())?;
-            (dimension, driven)
+            let (over_constrained, measured_expr) = if driven {
+                let over = snapshot
+                    .driving_dimension_would_overconstrain(edit.sketch, dimension)
+                    .unwrap_or(false);
+                let expr = geometry
+                    .measure_dimension(dimension)
+                    .ok()
+                    .and_then(|q| snapshot.parameters.units().format_display(q).ok());
+                (over, expr)
+            } else {
+                (false, None)
+            };
+            (dimension, driven, over_constrained, measured_expr)
         };
+        self.sketch_memory.context = None;
+        if over_constrained {
+            self.sketch_memory.driven_style_error =
+                Some("Changing this dimension to Normal would over-constrain the sketch.".into());
+            return Ok(true);
+        }
         self.files
             .commands(edit.document)
             .map_err(|cause| cause.to_string())?
@@ -58,14 +113,13 @@ impl<
                 edit.sketch,
                 dimension,
                 &oblikovati_model::history::SketchDimensionEdit {
-                    target_expression: None,
+                    target_expression: measured_expr,
                     resolve_once: false,
                     reference: Some(!currently_driven),
                     drive_limits: None,
                 },
             )
             .map_err(|cause| cause.to_string())?;
-        self.sketch_memory.context = None;
         Ok(true)
     }
     pub(super) fn dimension_hover_cue(

@@ -406,12 +406,14 @@ impl<
         } else {
             None
         };
-        let auto_dimension = (picks.is_empty()
-            && target.point.is_none()
-            && target.curve.is_none()
-            && target.block.is_none()
-            && target.text.is_none()
-            && target.glyph.is_none())
+        let annotation_priority = self.sketch_memory.selection_priority
+            == oblikovati_gui::GuiSketchSelectionPriority::Annotation;
+        let auto_dimension = (annotation_priority
+            || (target.point.is_none()
+                && target.curve.is_none()
+                && target.block.is_none()
+                && target.text.is_none()
+                && target.glyph.is_none()))
         .then(|| target.dimension_candidates.first().copied())
         .flatten();
         if auto_dimension.is_none() {
@@ -452,10 +454,8 @@ impl<
     pub fn sketch_constraint_marks(&self) -> Vec<HeadConstraintMark> {
         let Some((edit, sketch)) = self.active_sketch_edit().and_then(|edit| {
             let session = self.files.workspace().session(edit.document).ok()?;
-            Some((
-                edit,
-                session.snapshot().sketches.get(edit.sketch).ok()?.clone(),
-            ))
+            let sketch = session.snapshot().sketches.get(edit.sketch).ok()?.clone();
+            Some((edit, sketch))
         }) else {
             return Vec::new();
         };
@@ -471,7 +471,6 @@ impl<
                 !sketch.hidden_constraint_glyphs().contains(&m.id)
                     && !suppressed.contains(&m.id)
                     && (show_all
-                        || m.text == "Fix"
                         || recent.contains(&(edit.sketch, m.id))
                         || relation_marks::is_fix_constraint(sketch.geometry(), m.id))
             })

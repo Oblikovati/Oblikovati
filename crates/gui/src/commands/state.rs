@@ -251,6 +251,12 @@ pub struct GuiCommandState {
     pub dimension_orientation: Option<String>,
     /// Active circular curve type choice while General Dimension awaits placement.
     pub dimension_type: Option<crate::GuiDimensionTypeMenu>,
+    /// Diagnostic when converting a driven dimension to Normal would over-constrain the sketch.
+    pub driven_style_error: Option<String>,
+    /// Active sketch-mode selection priority (Shift+F10).
+    pub sketch_selection_priority: crate::GuiSketchSelectionPriority,
+    /// Monotonic token incremented whenever Shift+F10 opens the selection priority popup.
+    pub sketch_selection_priority_menu: u64,
     /// A running command has no field for what is typed, so it opens the command box.
     pub takes_command_alias: bool,
     /// Alias text entered while a sketch is ready for a command.
