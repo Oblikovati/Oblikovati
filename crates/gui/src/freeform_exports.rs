@@ -32,3 +32,4 @@ pub use crate::freeform_torus_dialog::{
     GuiFreeformTorusAction, GuiFreeformTorusPick, GuiFreeformTorusPreview,
     GuiFreeformTorusPreviewState, GuiFreeformTorusRequest,
 };
+pub use crate::freeform_weld_vertices_dialog::{GuiFreeformWeldMode, GuiFreeformWeldState};

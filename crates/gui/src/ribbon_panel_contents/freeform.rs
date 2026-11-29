@@ -22,6 +22,26 @@ pub(super) fn freeform_edit_controls(
     );
 }
 
+pub(super) fn freeform_modify_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    crate::freeform_crease_dialog::ribbon_menu::draw(ui, origin, state, icons, actions);
+    let (position, size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, position);
+    icons.command_button(
+        ui,
+        "Weld Vertices",
+        GuiShellAction::Freeform(GuiFreeformAction::OpenWeldVertices),
+        state,
+        size,
+        actions,
+    );
+}
+
 pub(super) fn freeform_tools_controls(
     ui: &Ui,
     origin: [f32; 2],

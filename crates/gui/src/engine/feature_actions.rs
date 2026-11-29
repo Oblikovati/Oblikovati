@@ -193,6 +193,7 @@ enum Draft {
     FreeformEditForm,
     FreeformAddDistance,
     FreeformCrease,
+    FreeformWeldVertices,
     MoveBody,
 }
 
@@ -353,6 +354,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Freeform(
             crate::GuiFreeformAction::OpenCrease | crate::GuiFreeformAction::OpenUncrease,
         ) => Draft::FreeformCrease,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenWeldVertices) => {
+            Draft::FreeformWeldVertices
+        }
         _ => return None,
     })
 }

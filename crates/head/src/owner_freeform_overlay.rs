@@ -8,12 +8,14 @@ use super::{
     torus_mesh::build_freeform_torus_preview_triangles,
 };
 use crate::owner::*;
-use oblikovati_gui::GuiFreeformBoxRequest;
+use oblikovati_gui::{
+    GuiFreeformBoxPick, GuiFreeformBoxPickTarget, GuiFreeformBoxRequest, GuiOriginPlaneKind,
+};
 use oblikovati_model::{
     feature::{
         freeform::{FreeformBoxSpec, FreeformPrimitive},
         part::PartFeatureDefinition,
-        work_plane::{WorkPlaneReference, WorkPlaneResolver},
+        work_plane::{WorkPlaneOrigin, WorkPlaneReference, WorkPlaneResolver},
     },
     sketch::SketchPlane,
 };
@@ -56,20 +58,30 @@ impl<
         let translucent = self.create_features.freeform.translucent;
         let mut tris = self.active_form_distance_annotation_triangles(document, form_id);
         let has_creases = self.has_freeform_crease_overlay(document, form_id);
-        if def.is_finished() && smooth && !translucent && !has_creases {
+        let has_welds = self.has_freeform_weld_overlay(document, form_id);
+        if def.is_finished() && smooth && !translucent && !has_creases && !has_welds {
             return Ok((tris, false));
         }
-        if !def.is_finished() || !smooth || translucent {
-            for primitive in def.primitives() {
+        if !def.is_finished() || !smooth || translucent || has_welds {
+            for (prim_idx, primitive) in def.primitives().iter().enumerate() {
                 match primitive {
                     FreeformPrimitive::Box(spec) => {
                         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                        tris.extend(build_freeform_box_display_triangles(
-                            &plane,
-                            spec,
-                            smooth,
-                            translucent,
-                        ));
+                        if has_welds {
+                            tris.extend(self.build_freeform_box_with_welds(
+                                (document, form_id, prim_idx),
+                                &plane,
+                                spec,
+                                (smooth, translucent),
+                            )?);
+                        } else {
+                            tris.extend(build_freeform_box_display_triangles(
+                                &plane,
+                                spec,
+                                smooth,
+                                translucent,
+                            ));
+                        }
                     }
                     FreeformPrimitive::Sphere(spec) => {
                         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
@@ -95,7 +107,41 @@ impl<
             }
         }
         self.append_freeform_crease_overlay(document, form_id, &mut tris)?;
-        Ok((tris, def.is_finished() && translucent))
+        self.append_freeform_weld_overlay(document, form_id, &mut tris)?;
+        Ok((tris, def.is_finished() && (translucent || has_welds)))
+    }
+
+    pub(super) fn pick_freeform_origin_plane(
+        &mut self,
+        kind: GuiOriginPlaneKind,
+    ) -> Result<bool, String> {
+        if !self.create_features.freeform.box_active {
+            return Ok(false);
+        }
+        let document = self.active_document_id()?;
+        let generation = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?
+            .generation();
+        let origin = match kind {
+            GuiOriginPlaneKind::Xy => WorkPlaneOrigin::XY,
+            GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ,
+            GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ,
+        };
+        let plane_ref = WorkPlaneReference::Origin(origin);
+        self.create_features.freeform.picked_plane = Some(plane_ref.clone());
+        self.create_features.freeform.pick_target = GuiFreeformBoxPickTarget::Center;
+        self.create_features.freeform.pick_seq += 1;
+        self.create_features.freeform.pick = Some(GuiFreeformBoxPick {
+            document,
+            generation,
+            sequence: self.create_features.freeform.pick_seq,
+            plane: Some((plane_ref, kind.label().to_string())),
+            center_cm: None,
+        });
+        Ok(true)
     }
 
     pub(super) fn resolve_freeform_plane_ref(

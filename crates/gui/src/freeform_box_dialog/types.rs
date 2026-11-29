@@ -83,6 +83,11 @@ pub enum GuiFreeformAction {
     BeginCrease(crate::GuiFreeformCreaseMode),
     CommitCrease,
     CancelCrease,
+    OpenWeldVertices,
+    BeginWeldVertices(crate::GuiFreeformWeldMode, f64),
+    SetWeldMode(crate::GuiFreeformWeldMode, f64),
+    CommitWeldVertices,
+    CancelWeldVertices,
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
 }
@@ -149,8 +154,11 @@ impl GuiFreeformAction {
             | Self::OpenCrease
             | Self::OpenUncrease
             | Self::BeginCrease(_)
+            | Self::OpenWeldVertices
+            | Self::BeginWeldVertices(_, _)
+            | Self::SetWeldMode(_, _)
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
-            Self::CloseEditForm | Self::CancelCrease => true,
+            Self::CloseEditForm | Self::CancelCrease | Self::CancelWeldVertices => true,
             Self::CommitCrease => {
                 doc_ready
                     && state.authoring == GuiAuthoringContext::Freeform
@@ -158,6 +166,14 @@ impl GuiFreeformAction {
                         .freeform_crease
                         .as_ref()
                         .is_some_and(|c| c.mode.is_some() && c.selected_edge_count > 0)
+            }
+            Self::CommitWeldVertices => {
+                doc_ready
+                    && state.authoring == GuiAuthoringContext::Freeform
+                    && state
+                        .freeform_weld
+                        .as_ref()
+                        .is_some_and(|w| w.mode.is_some() && w.selected_vertex_count >= 2)
             }
             Self::AddDistance(action) => {
                 if matches!(action, crate::GuiFreeformAddDistanceAction::Open)

@@ -31,6 +31,8 @@ pub(super) mod sphere_mesh;
 mod torus;
 #[path = "owner_freeform_torus_mesh.rs"]
 pub(super) mod torus_mesh;
+#[path = "owner_freeform_weld.rs"]
+pub(super) mod weld;
 use cylinder::FreeformCylinderPreview;
 use mesh::{build_freeform_box_display_triangles, intersect_ray_with_plane};
 use oblikovati_automation::{append_freeform_primitive, prepare_freeform_box, replace_freeform};
@@ -38,14 +40,12 @@ use oblikovati_gui::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
     GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,
     GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget, GuiFreeformQuadballPick,
-    GuiFreeformQuadballPickTarget, GuiOriginPlaneKind,
+    GuiFreeformQuadballPickTarget,
 };
 use oblikovati_model::{
     feature::{
-        FeatureId,
-        freeform::FreeformPrimitive,
-        part::PartFeatureDefinition,
-        work_plane::{WorkPlaneOrigin, WorkPlaneReference},
+        FeatureId, freeform::FreeformPrimitive, part::PartFeatureDefinition,
+        work_plane::WorkPlaneReference,
     },
     history::DocumentSnapshot,
 };
@@ -95,6 +95,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
     pub(in crate::owner) add_distance: add_distance::FreeformAddDistanceOwnerState,
     pub(in crate::owner) crease: crease::FreeformCreaseOwnerState,
+    pub(in crate::owner) weld: weld::FreeformWeldOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -115,6 +116,7 @@ impl FreeformOwnerState {
         self.plane.preview = None;
         self.add_distance.clear_draft();
         self.crease.clear_draft();
+        self.weld.clear_draft();
     }
 }
 
@@ -257,10 +259,15 @@ impl<
             GuiFreeformAction::OpenEditForm
             | GuiFreeformAction::CloseEditForm
             | GuiFreeformAction::OpenCrease
-            | GuiFreeformAction::OpenUncrease => Ok(false),
+            | GuiFreeformAction::OpenUncrease
+            | GuiFreeformAction::OpenWeldVertices => Ok(false),
             GuiFreeformAction::BeginCrease(mode) => self.begin_freeform_crease(mode),
             GuiFreeformAction::CommitCrease => self.commit_freeform_crease(),
             GuiFreeformAction::CancelCrease => self.cancel_freeform_crease(),
+            GuiFreeformAction::BeginWeldVertices(mode, tol) => self.begin_freeform_weld(mode, tol),
+            GuiFreeformAction::SetWeldMode(mode, tol) => self.set_freeform_weld_mode(mode, tol),
+            GuiFreeformAction::CommitWeldVertices => self.commit_freeform_weld(),
+            GuiFreeformAction::CancelWeldVertices => self.cancel_freeform_weld(),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
         }
@@ -305,36 +312,6 @@ impl<
             center_cm: Some(center_cm),
         });
         Ok(Some(true))
-    }
-
-    fn pick_freeform_origin_plane(&mut self, kind: GuiOriginPlaneKind) -> Result<bool, String> {
-        if !self.create_features.freeform.box_active {
-            return Ok(false);
-        }
-        let document = self.active_document_id()?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
-        let origin = match kind {
-            GuiOriginPlaneKind::Xy => WorkPlaneOrigin::XY,
-            GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ,
-            GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ,
-        };
-        let plane_ref = WorkPlaneReference::Origin(origin);
-        self.create_features.freeform.picked_plane = Some(plane_ref.clone());
-        self.create_features.freeform.pick_target = GuiFreeformBoxPickTarget::Center;
-        self.create_features.freeform.pick_seq += 1;
-        self.create_features.freeform.pick = Some(GuiFreeformBoxPick {
-            document,
-            generation,
-            sequence: self.create_features.freeform.pick_seq,
-            plane: Some((plane_ref, kind.label().to_string())),
-            center_cm: None,
-        });
-        Ok(true)
     }
 
     fn preview_freeform_box(&mut self, request: &GuiFreeformBoxRequest) -> Result<bool, String> {
