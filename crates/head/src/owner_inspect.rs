@@ -95,8 +95,15 @@ impl<
                 .map_err(|cause| cause.to_string())?;
         }
         if let Some((id, _)) = pending {
+            let linear = self
+                .dimension_state()
+                .and_then(|tool| tool.proposal.as_ref())
+                .is_some_and(|proposal| {
+                    proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_DISTANCE.0.as_ref()
+                        || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_OFFSET.0.as_ref()
+                });
             self.reset_dimension_draft(id)?;
-            if let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
+            if !linear && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
                 tool.escape_once_after_accept = true;
             }
         } else if self.dimension_state().is_some() {

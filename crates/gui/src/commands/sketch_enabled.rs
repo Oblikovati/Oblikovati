@@ -100,11 +100,29 @@ pub(super) fn context_dimension(
         })
 }
 
-pub(super) fn dimension_cancel(state: &GuiCommandState, id: u64) -> bool {
-    state
-        .dimension_draft
-        .as_ref()
-        .is_some_and(|draft| draft.id == id)
+pub(super) fn dimension_action(
+    state: &GuiCommandState,
+    action: &crate::GuiDimensionAction,
+) -> bool {
+    match action {
+        crate::GuiDimensionAction::Start => {
+            state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
+        }
+        crate::GuiDimensionAction::SetOrientation(_) => {
+            !state.transaction_open && state.dimension_orientation.is_some()
+        }
+        crate::GuiDimensionAction::Apply { id, .. } => {
+            !state.transaction_open
+                && state
+                    .dimension_draft
+                    .as_ref()
+                    .is_some_and(|draft| draft.id == *id)
+        }
+        crate::GuiDimensionAction::Cancel { id } => state
+            .dimension_draft
+            .as_ref()
+            .is_some_and(|draft| draft.id == *id),
+    }
 }
 
 pub(super) fn format_available(state: &GuiCommandState) -> bool {

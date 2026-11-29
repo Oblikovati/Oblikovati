@@ -17,6 +17,24 @@ impl<
             _ => None,
         }
     }
+    pub(super) fn gui_dimension_orientation(&self) -> Option<String> {
+        let tool = self.dimension_state()?;
+        if tool.placed.is_some()
+            || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
+        {
+            return None;
+        }
+        let session = self.files.workspace().session(tool.edit.document).ok()?;
+        let geometry = session
+            .snapshot()
+            .sketches
+            .get(tool.edit.sketch)
+            .ok()?
+            .geometry();
+        tool.linear_orientation(geometry, &session.selected_sketch_picks(tool.edit.sketch))
+            .ok()
+            .flatten()
+    }
     pub(super) fn gui_dimension_draft(&self) -> Result<Option<GuiDimensionDraft>, String> {
         if let Some(draft) = self.pending_placement_dimension()? {
             return Ok(Some(draft));

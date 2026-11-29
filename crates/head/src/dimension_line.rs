@@ -27,11 +27,36 @@ pub(in crate::owner) fn distance_line(
                 witnesses: Some([a, b]),
             })
         }
+        PlanarConstraint::Offset { point, line, .. } => offset_line(geometry, *point, *line, label),
         PlanarConstraint::Radius { curve, .. } | PlanarConstraint::Diameter { curve, .. } => {
             radial_line(geometry, *curve, label)
         }
         _ => None,
     }
+}
+fn offset_line(
+    geometry: &Sketch2D,
+    point: oblikovati_model::sketch::SketchEntityId,
+    line: oblikovati_model::sketch::SketchEntityId,
+    label: [f64; 2],
+) -> Option<MeasurementLine> {
+    let p = geometry.point(point).ok()?.position;
+    let [a, b] = geometry.line(line).ok()?.endpoints;
+    let [pa, pb] = [
+        geometry.point(a).ok()?.position,
+        geometry.point(b).ok()?.position,
+    ];
+    let dir = [pb[0] - pa[0], pb[1] - pa[1]];
+    let len_sq = dir[0] * dir[0] + dir[1] * dir[1];
+    if !len_sq.is_finite() || len_sq == 0. {
+        return None;
+    }
+    let t = ((p[0] - pa[0]) * dir[0] + (p[1] - pa[1]) * dir[1]) / len_sq;
+    let foot = [pa[0] + t * dir[0], pa[1] + t * dir[1]];
+    Some(MeasurementLine {
+        line: aligned_line(p, foot, label)?,
+        witnesses: Some([p, foot]),
+    })
 }
 fn radial_line(
     geometry: &Sketch2D,

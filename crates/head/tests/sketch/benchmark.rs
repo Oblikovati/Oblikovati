@@ -45,6 +45,8 @@ mod dimension_expression;
 #[cfg(target_os = "linux")]
 #[path = "dimension-label-overlap/native.rs"]
 pub(super) mod dimension_label_overlap;
+#[path = "dimension-linear/steps.rs"]
+mod dimension_linear;
 #[path = "ellipse/steps.rs"]
 mod ellipse;
 #[path = "explode-block/steps.rs"]
@@ -117,6 +119,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "circle-center-point",
     "circle-tangent",
     "dimension-expression",
+    "dimension-linear",
     "line",
     "point",
     "precise-input",

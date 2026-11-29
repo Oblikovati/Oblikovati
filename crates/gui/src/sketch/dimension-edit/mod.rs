@@ -3,6 +3,7 @@
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
 use imgui::{Key, Ui};
+pub(crate) mod linear_menus;
 mod overlap;
 
 /// What a label's editor needs; example: `d34` and its stored expression `4 mm`.
@@ -43,6 +44,8 @@ pub(crate) struct GuiDimensionValueEditor {
     reference: bool,
     choice_open: bool,
     choice_id: Option<u64>,
+    duplicate_open: bool,
+    duplicate_id: Option<u64>,
     overlap_chooser: overlap::DimensionChooser,
 }
 fn dimension_choice_action(
@@ -103,6 +106,7 @@ impl GuiDimensionValueEditor {
         self.open.is_some()
             || self.closed_this_frame
             || self.choice_open
+            || self.duplicate_open
             || self.overlap_chooser.is_open()
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
@@ -123,9 +127,19 @@ impl GuiDimensionValueEditor {
         {
             actions.push(action);
         }
+        linear_menus::orientation_menu(ui, &request.commands, actions);
         self.closed_this_frame = false;
         self.choice_open = false;
-        if self.dimension_choice(ui, request, actions) {
+        self.duplicate_open = false;
+        if self.dimension_choice(ui, request, actions)
+            || linear_menus::duplicate_warning(
+                ui,
+                request,
+                &mut self.duplicate_open,
+                &mut self.duplicate_id,
+                actions,
+            )
+        {
             return;
         }
         self.open_from_draft(request, dimension_positions);
@@ -148,75 +162,79 @@ impl GuiDimensionValueEditor {
         let size = if self.unplaced { REFUSAL_SIZE } else { SIZE };
         Self::fit_dockable(ui, title, self.position, size);
         let mut window_open = true;
-        Self::dockable_window(ui, title, &mut window_open).build(|| {
-            ui.text(&edit.name);
-            if !self.unplaced {
+        let focus_window = self.focus;
+        Self::dockable_window(ui, title, &mut window_open)
+            .focused(focus_window)
+            .build(|| {
+                ui.text(&edit.name);
+                if !self.unplaced {
+                    ui.same_line();
+                }
+                if self.unplaced {
+                    if let Some(refusal) = state
+                        .dimension_draft
+                        .as_ref()
+                        .and_then(|draft| draft.refusal.as_deref())
+                    {
+                        ui.text_wrapped(refusal);
+                    }
+                    ui.checkbox("Reference (driven)", &mut self.reference);
+                }
+                if std::mem::take(&mut self.focus) {
+                    ui.set_keyboard_focus_here();
+                }
+                let invalid = !edit.driven && !expression_syntax_valid(&self.text);
+                let red =
+                    invalid.then(|| ui.push_style_color(imgui::StyleColor::Text, INVALID_TEXT));
+                let entered = ui
+                    .input_text("##dimension-value", &mut self.text)
+                    .read_only(edit.driven)
+                    .auto_select_all(true)
+                    .enter_returns_true(true)
+                    .build();
+                drop(red);
+                let disabled = ui.begin_disabled(edit.driven || state.transaction_open);
+                let confirmed = crate::widget_abi::button(ui, "OK", [0.; 2]);
+                drop(disabled);
                 ui.same_line();
-            }
-            if self.unplaced {
-                if let Some(refusal) = state
-                    .dimension_draft
-                    .as_ref()
-                    .and_then(|draft| draft.refusal.as_deref())
+                let cancelled_by_button = crate::widget_abi::button(ui, "Cancel", [0.; 2]);
+                let accepted = entered || confirmed;
+                if accepted && !edit.driven {
+                    if let (true, Some(id)) = (self.unplaced, self.owner_draft) {
+                        let action = GuiShellAction::Dimension(crate::GuiDimensionAction::Apply {
+                            id,
+                            expression: self.text.clone(),
+                            driven: self.reference,
+                        });
+                        if action.dispatchable(state) {
+                            actions.push(action);
+                        }
+                    } else {
+                        let value = GuiDimensionValue {
+                            sketch: edit.sketch,
+                            constraint: edit.constraint,
+                            expression: self.text.clone(),
+                        };
+                        let action = GuiShellAction::EditDimensionValue(value);
+                        if action.dispatchable(state) {
+                            self.submitted = Some(edit.clone());
+                            actions.push(action);
+                            close = true;
+                        }
+                    }
+                }
+                let cancelled = !self.warning_active
+                    && (cancelled_by_button || ui.is_key_pressed_no_repeat(Key::Escape));
+                close |= cancelled || self.warning(ui);
+                if close
+                    && !accepted
+                    && let Some(id) = self.owner_draft
                 {
-                    ui.text_wrapped(refusal);
+                    actions.push(GuiShellAction::Dimension(
+                        crate::GuiDimensionAction::Cancel { id },
+                    ));
                 }
-                ui.checkbox("Reference (driven)", &mut self.reference);
-            }
-            if std::mem::take(&mut self.focus) {
-                ui.set_keyboard_focus_here();
-            }
-            let invalid = !edit.driven && !expression_syntax_valid(&self.text);
-            let red = invalid.then(|| ui.push_style_color(imgui::StyleColor::Text, INVALID_TEXT));
-            let entered = ui
-                .input_text("##dimension-value", &mut self.text)
-                .read_only(edit.driven)
-                .auto_select_all(true)
-                .enter_returns_true(true)
-                .build();
-            drop(red);
-            let disabled = ui.begin_disabled(edit.driven || state.transaction_open);
-            let confirmed = crate::widget_abi::button(ui, "OK", [0.; 2]);
-            drop(disabled);
-            ui.same_line();
-            let cancelled_by_button = crate::widget_abi::button(ui, "Cancel", [0.; 2]);
-            let accepted = entered || confirmed;
-            if accepted && !edit.driven {
-                if let (true, Some(id)) = (self.unplaced, self.owner_draft) {
-                    let action = GuiShellAction::Dimension(crate::GuiDimensionAction::Apply {
-                        id,
-                        expression: self.text.clone(),
-                        driven: self.reference,
-                    });
-                    if action.dispatchable(state) {
-                        actions.push(action);
-                    }
-                } else {
-                    let value = GuiDimensionValue {
-                        sketch: edit.sketch,
-                        constraint: edit.constraint,
-                        expression: self.text.clone(),
-                    };
-                    let action = GuiShellAction::EditDimensionValue(value);
-                    if action.dispatchable(state) {
-                        self.submitted = Some(edit.clone());
-                        actions.push(action);
-                        close = true;
-                    }
-                }
-            }
-            let cancelled = !self.warning_active
-                && (cancelled_by_button || ui.is_key_pressed_no_repeat(Key::Escape));
-            close |= cancelled || self.warning(ui);
-            if close
-                && !accepted
-                && let Some(id) = self.owner_draft
-            {
-                actions.push(GuiShellAction::Dimension(
-                    crate::GuiDimensionAction::Cancel { id },
-                ));
-            }
-        });
+            });
         if !window_open {
             if let Some(id) = self.owner_draft {
                 actions.push(GuiShellAction::Dimension(

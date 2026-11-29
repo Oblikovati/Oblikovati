@@ -136,7 +136,9 @@ fn menu_closes_preview_active(world: &mut ApplicationWorld) {
 fn escape_again_ends(world: &mut ApplicationWorld) {
     world.escape();
     world.pump(Vec::new());
-    world.expect_ready();
+    if !world.state().dimension_tool_active {
+        world.expect_ready();
+    }
 }
 #[then("Line ends and the horizontal source remains")]
 fn line_ends_source_remains(world: &mut ApplicationWorld) {

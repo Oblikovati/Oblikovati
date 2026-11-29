@@ -407,6 +407,7 @@ impl<
                 .placement_state()
                 .is_some_and(|tool| self.placement_context_valid(tool)),
             dimension_tool_active: self.dimension_tool_active(),
+            dimension_orientation: self.gui_dimension_orientation(),
             takes_command_alias: self
                 .placement_state()
                 .is_some_and(|tool| tool.takes_command_alias()),

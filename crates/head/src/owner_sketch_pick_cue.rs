@@ -193,9 +193,40 @@ impl<
         )
         .map(Some)
     }
+    pub(super) fn record_dimension_pick_cue(
+        &mut self,
+        edit: HeadSketchEdit,
+        pixel: [i32; 2],
+        position: [f64; 2],
+        label: &str,
+    ) {
+        let Ok(session) = self.files.workspace().session(edit.document) else {
+            return;
+        };
+        let Ok(sketch) = session.snapshot().sketches.get(edit.sketch) else {
+            return;
+        };
+        self.sketch_pick_cue = Some(SketchPickCue {
+            source: CueSource::Hover,
+            edit,
+            generation: session.generation(),
+            target: SketchPickTarget::Entity(oblikovati_model::sketch::SketchEntityId(0)),
+            cue: oblikovati_gui::GuiSketchPickCue {
+                pixel,
+                text: format!("{label} ({})", sketch.name()),
+                plane: edit.plane,
+                position,
+            },
+        });
+    }
     pub(super) fn gui_sketch_pick_cue(&self) -> Option<oblikovati_gui::GuiSketchPickCue> {
         let cue = self.sketch_pick_cue.as_ref()?;
-        if self.sketch_tool.is_some() || self.active_sketch_edit() != Some(cue.edit) {
+        let allowed_tool = match &self.sketch_tool {
+            None => true,
+            Some(crate::sketch_tool::SketchToolState::Dimension(tool)) => tool.placed.is_none(),
+            _ => false,
+        };
+        if !allowed_tool || self.active_sketch_edit() != Some(cue.edit) {
             return None;
         }
         let session = self.files.workspace().session(cue.edit.document).ok()?;

@@ -377,7 +377,27 @@ impl<
             }
         }
         let picks = session.selected_sketch_picks(edit.sketch);
-        sketch_context::apply_selection_context(&mut target, geometry, &picks);
+        let auto_dimension = (picks.is_empty()
+            && target.point.is_none()
+            && target.curve.is_none()
+            && target.block.is_none()
+            && target.text.is_none()
+            && target.glyph.is_none())
+        .then(|| target.dimension_candidates.first().copied())
+        .flatten();
+        if auto_dimension.is_none() {
+            sketch_context::apply_selection_context(&mut target, geometry, &picks);
+        }
+        if let Some(dimension) = auto_dimension {
+            self.store_sketch_target(
+                edit,
+                Some(oblikovati_session::selection::SketchPickTarget::Dimension(
+                    dimension,
+                )),
+                oblikovati_session::selection::SelectionClickMode::Replace,
+            )?;
+            target.selection_kind = Some(oblikovati_gui::GuiSketchSelectionContext::Dimension);
+        }
         target.token = token;
         self.sketch_memory.context_serial = token;
         self.sketch_memory.context = Some(target);
