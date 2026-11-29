@@ -29,6 +29,8 @@ pub enum GuiShellAction {
     },
     CreateDrawingBaseView(Box<GuiBaseViewRequest>),
     CreateDrawingAuxiliaryView(Box<GuiAuxiliaryViewRequest>),
+    CreateDrawingDetailView(Box<GuiDetailViewRequest>),
+    EditDrawingDetailProperties(GuiDetailPropertiesEditRequest),
     PlaceComponent {
         assembly: u64,
         request: oblikovati_api::wire::PlaceOccurrenceArgs,

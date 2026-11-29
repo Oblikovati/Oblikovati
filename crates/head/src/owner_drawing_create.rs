@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One GUI action groups drawing model-reference, base-view, projected-view, and edit calls.
 use super::*;
+#[path = "owner_drawing_detail.rs"]
+pub(super) mod drawing_detail;
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
     BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DOCUMENT_DRAWING, DOCUMENT_PART,
@@ -44,11 +46,12 @@ impl<
             .clone()
             .ok_or("active drawing: expected drawing content")?;
         let mut views = build_requested_views(&drawing_snapshot, request)?;
-        if !drawing_snapshot.model_reference().is_empty()
-            && drawing_snapshot.model_reference() != reference
-        {
+        let existing_reference = drawing_snapshot.model_reference().to_owned();
+        let secondary_source = !existing_reference.is_empty() && existing_reference != reference;
+        if secondary_source {
             for view in &mut views {
                 view.model_reference = Some(reference.clone());
+                view.source_model = Some(reference.clone());
             }
         }
         self.with_drawing_part(source, |part, history, document| {
@@ -79,7 +82,7 @@ impl<
                 Ok::<_, String>(())
             })
             .map_err(|cause| cause.to_string())?;
-        if transient {
+        if transient && !secondary_source {
             self.files
                 .attach_drawing_reference(request.drawing, reference, source, true)
                 .map_err(|cause| cause.to_string())?;

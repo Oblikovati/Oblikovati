@@ -7,6 +7,11 @@ pub use border::border_zone_label;
 pub use centerlines::{CENTERLINE_OVERSHOOT_MM, DrawingCenterlines, drawing_view_bounds};
 mod datum_feature;
 pub use datum_feature::DrawingDatumFeaturePresentation;
+mod detail;
+pub use detail::{
+    DetailCutoutShape, DetailFenceShape, DrawingDetailPropertiesEdit, DrawingDetailSpec,
+    next_detail_identifier,
+};
 mod document;
 mod format;
 pub use format::DrawingTitleProperty;

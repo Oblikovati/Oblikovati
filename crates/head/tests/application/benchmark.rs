@@ -207,6 +207,8 @@ mod document_tabs;
 mod drawing_auxiliary_view;
 #[path = "../drawing/base-view/steps.rs"]
 mod drawing_base_view;
+#[path = "../drawing/detail-view/steps.rs"]
+mod drawing_detail_view;
 mod extrude_resume_native;
 #[path = "file-menu/steps.rs"]
 mod file_menu;

@@ -39,6 +39,7 @@ pub(super) struct BaseViewDialog {
     dock_state: crate::dockable_lifecycle::DockableState,
     pub(super) editing_view: Option<String>,
     pub(super) editing_parent: Option<String>,
+    pub(super) editing_is_detail: bool,
     pub(super) parent_scale: f64,
     pub(super) scale_from_base: bool,
     pub(super) style_from_base: bool,
@@ -179,10 +180,14 @@ impl BaseViewDialog {
         if let Some(Some(formatted)) = self.modals.draw_format_text(ui) {
             self.label_format = Some(formatted);
         }
-        if edited {
+        if edited && !self.editing_is_detail {
             self.preview_dirty = true;
         }
-        if self.drawing.is_some() && self.preview_dirty && self.has_saved_source() {
+        if self.drawing.is_some()
+            && self.preview_dirty
+            && !self.editing_is_detail
+            && self.has_saved_source()
+        {
             if let Some(request) = self.build_request(drawing)
                 && GuiShellAction::PreviewDrawingBaseView(Some(Box::new(request.clone())))
                     .dispatchable(state)
@@ -249,6 +254,7 @@ impl BaseViewDialog {
     pub(super) fn reset_defaults(&mut self, state: &GuiCommandState) {
         self.editing_view = None;
         self.editing_parent = None;
+        self.editing_is_detail = false;
         self.parent_scale = 1.0;
         self.scale_from_base = false;
         self.style_from_base = false;
@@ -313,7 +319,9 @@ impl BaseViewDialog {
         }
         ui.same_line();
         if crate::widget_abi::button(ui, "Cancel", [80., 0.])
-            || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape))
+            || (!self.modals.needs_frame()
+                && ui.is_window_focused()
+                && ui.is_key_pressed_no_repeat(Key::Escape))
         {
             self.close_and_clear(actions);
         }

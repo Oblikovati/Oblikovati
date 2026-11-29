@@ -159,13 +159,14 @@ mod extrude_handle;
 mod ucs_tool;
 pub use commands::{
     GuiAuthoringContext, GuiAuxiliaryGuide, GuiAuxiliaryViewRequest, GuiBaseViewRequest,
-    GuiBrowserChoice, GuiCommandState, GuiDocumentStorage, GuiDrawingLayoutAction, GuiDrawingLine,
-    GuiDrawingProjection, GuiDrawingShadedTriangle, GuiExtrudeDistanceValidation,
-    GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover,
-    GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest,
-    GuiLayoutComponent, GuiMoveBodyRequest, GuiOffsetPlaneBase, GuiOffsetPlaneValidation,
-    GuiParameterMutation, GuiPartAssetKind, GuiPreviewImage, GuiProject, GuiProjectAction,
-    GuiProjectGroup, GuiProjectSettings, GuiProjectedViewRequest, GuiSelectionMode, GuiShellAction,
+    GuiBrowserChoice, GuiCommandState, GuiDetailPropertiesEditRequest, GuiDetailViewRequest,
+    GuiDocumentStorage, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection,
+    GuiDrawingShadedTriangle, GuiExtrudeDistanceValidation, GuiExtrudeEditRequest,
+    GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover, GuiExtrudeProfilePick,
+    GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest, GuiLayoutComponent,
+    GuiMoveBodyRequest, GuiOffsetPlaneBase, GuiOffsetPlaneValidation, GuiParameterMutation,
+    GuiPartAssetKind, GuiPreviewImage, GuiProject, GuiProjectAction, GuiProjectGroup,
+    GuiProjectSettings, GuiProjectedViewRequest, GuiSelectionMode, GuiShellAction,
     GuiShellFeatureRequest, GuiSketchLineStyle,
 };
 pub use engine::{
@@ -461,14 +462,10 @@ mod work_axis_action;
 mod work_point;
 pub use dimensions::{GuiDimensionAction, GuiDimensionDraft};
 pub use work_axis_action::{GuiWorkAxisAction, GuiWorkAxisDisplay, GuiWorkAxisMode};
-
 mod dimension_labels;
 pub use application::view_visibility::*;
 pub use application::workspace_layout::object_visibility::GuiOverlayCategory;
 pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
-
-mod sketch_delete;
-
 mod clear_appearance;
 mod constraint_settings_ui;
 #[cfg(test)]
@@ -479,6 +476,7 @@ mod detached_drawing;
 mod icons;
 mod part_options_ui;
 mod popup_press;
+mod sketch_delete;
 mod sketch_options_hud;
 mod sketch_options_ui;
 mod ui_scale;

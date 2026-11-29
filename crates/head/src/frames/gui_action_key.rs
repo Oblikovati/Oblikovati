@@ -20,6 +20,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetDocumentUnits { .. }
         | GuiShellAction::CreateDrawingBaseView(_)
         | GuiShellAction::CreateDrawingAuxiliaryView(_)
+        | GuiShellAction::CreateDrawingDetailView(_)
+        | GuiShellAction::EditDrawingDetailProperties(_)
         | GuiShellAction::PlaceComponent { .. }
         | GuiShellAction::PlaceComponentFile { .. }
         | GuiShellAction::OpenAssemblyBom

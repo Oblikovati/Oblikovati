@@ -228,6 +228,10 @@ impl GuiFrameEngine {
             self.orientation.set_suspended(true);
         }
         let detached = self.document_tabs.is_detached(request.commands.document);
+        if let Some(view) = self.workspace.view.edit_drawing_view.take() {
+            self.workspaces
+                .open_edit_drawing_view(&request.commands, &view);
+        }
         self.workspaces
             .panel(ui, &request.commands, area, detached, &mut selected);
         if let Some(view) = self.workspaces.take_selected_drawing_view() {
@@ -451,17 +455,13 @@ impl GuiFrameEngine {
             || self.workspace.browser_consumed_arrow()
             || self.ribbon.customization.navigation_consumed;
         if super::frame_inputs::has_arrow_press(request) {
-            if activity.pending_navigation && !keys.tool_keyboard {
-                capture.keyboard = true;
-            }
-            if self.ribbon.tips.active()
+            capture.keyboard |= (activity.pending_navigation && !keys.tool_keyboard)
+                || self.workspace.feature_keyboard_focus();
+            let tips_arrow = self.ribbon.tips.active()
                 && !capture.text
                 && !popup_open
-                && !self.workspace.browser_consumed_arrow()
-            {
-                capture.keyboard = false;
-            }
-            capture.keyboard |= self.workspace.feature_keyboard_focus();
+                && !self.workspace.browser_consumed_arrow();
+            capture.keyboard &= !tips_arrow;
         }
         feature_actions::finish_frame_capture(
             &mut capture,

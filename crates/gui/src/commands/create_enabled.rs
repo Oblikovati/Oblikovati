@@ -4,6 +4,32 @@ use crate::{GuiCommandState, GuiShellAction};
 
 pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Option<bool> {
     Some(match action {
+        GuiShellAction::CreateDrawingDetailView(request) => {
+            state.document == Some(request.drawing)
+                && !state.drawing_updates_deferred
+                && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
+                && !state.transaction_open
+                && !request.parent_view.trim().is_empty()
+                && !request.identifier.trim().is_empty()
+                && request.scale.is_finite()
+                && request.scale > 0.
+                && request.center.iter().all(|value| value.is_finite())
+                && request
+                    .fence_center_mm
+                    .iter()
+                    .all(|value| value.is_finite())
+                && request
+                    .fence_extents_mm
+                    .iter()
+                    .all(|value| value.is_finite() && *value > 0.)
+        }
+        GuiShellAction::EditDrawingDetailProperties(request) => {
+            state.document == Some(request.drawing)
+                && !state.drawing_updates_deferred
+                && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
+                && !state.transaction_open
+                && !request.view_name.trim().is_empty()
+        }
         GuiShellAction::Revolve(action) => action.enabled(state),
         GuiShellAction::Sweep(action) => action.enabled(state),
         GuiShellAction::Loft(action) => action.enabled(state),

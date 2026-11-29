@@ -242,7 +242,7 @@ fn choose_cancel_in_aux_form(world: &mut ApplicationWorld) {
 #[then("the form closes")]
 fn verify_aux_form_closes(_world: &mut ApplicationWorld) {
     assert!(
-        window_geometry("Auxiliary View").is_none(),
-        "expected Auxiliary View form closed"
+        window_geometry("Auxiliary View").is_none() && window_geometry("Detail View").is_none(),
+        "expected Auxiliary View / Detail View form closed"
     );
 }

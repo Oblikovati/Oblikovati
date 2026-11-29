@@ -281,18 +281,22 @@ impl DrawingDocument {
         let old_orientation = updated.orientation;
         let base_center = [updated.center_x_mm, updated.center_y_mm];
         if let Some(next_name) = edit.name
-            && next_name != old_name
+            && !next_name.trim().is_empty()
         {
-            if target
-                .views
-                .iter()
-                .any(|candidate| candidate.name == next_name)
-            {
-                return Err(DrawingError(format!(
-                    "view {next_name:?}: expected a unique name within sheet {sheet}"
-                )));
+            if let Some(detail) = updated.detail.as_mut() {
+                detail.identifier = next_name.trim().into();
+            } else if next_name != old_name {
+                if target
+                    .views
+                    .iter()
+                    .any(|candidate| candidate.name == next_name)
+                {
+                    return Err(DrawingError(format!(
+                        "view {next_name:?}: expected a unique name within sheet {sheet}"
+                    )));
+                }
+                updated.name = next_name.into();
             }
-            updated.name = next_name.into();
         }
         if let Some(orientation) = edit.orientation {
             updated.orientation = orientation;
@@ -304,6 +308,9 @@ impl DrawingDocument {
             && let Some(parent_name) = updated.parent_view.as_deref()
         {
             updated.independent_scale = !linked;
+            if let Some(detail) = updated.detail.as_mut() {
+                detail.scale_from_base = linked;
+            }
             if linked && let Some(parent) = target.views.iter().find(|v| v.name == parent_name) {
                 updated.scale = parent.scale;
             }
@@ -331,17 +338,52 @@ impl DrawingDocument {
             if child.scale_from_base() {
                 child.scale = new_scale;
             }
-            if new_orientation != old_orientation
-                && child.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED
-            {
-                let direction = super::ProjectedDirection::from_offset(
-                    base_center,
-                    [child.center_x_mm, child.center_y_mm],
-                );
-                child.orientation =
-                    super::projected_orientation(new_orientation, direction, standard);
+            if new_orientation != old_orientation {
+                if child.detail.is_some() {
+                    child.orientation = new_orientation;
+                } else if child.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED {
+                    let direction = super::ProjectedDirection::from_offset(
+                        base_center,
+                        [child.center_x_mm, child.center_y_mm],
+                    );
+                    child.orientation =
+                        super::projected_orientation(new_orientation, direction, standard);
+                }
             }
         }
+        Ok(())
+    }
+    /// Update fence/cutout properties of an existing detail view on one sheet.
+    pub fn edit_detail_properties(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        edit: super::DrawingDetailPropertiesEdit,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        let Some(existing) = target.views[index].detail.clone() else {
+            return Err(DrawingError(format!(
+                "drawing view {name:?}: expected a detail view"
+            )));
+        };
+        let mut next = existing;
+        if let Some(shape) = edit.fence_shape {
+            next.fence_shape = shape;
+        }
+        if let Some(cutout) = edit.cutout_shape {
+            next.cutout_shape = cutout;
+        }
+        if let Some(attach) = edit.attach_fence {
+            next.attach_fence = attach;
+        }
+        if let Some(full) = edit.full_boundary {
+            next.full_boundary = full;
+        }
+        if let Some(conn) = edit.connection_line {
+            next.connection_line = conn;
+        }
+        target.views[index].detail = Some(next.normalized()?);
         Ok(())
     }
     /// Append an authored annotation; example: `drawing.add_annotation_definition(0, annotation)?`.
@@ -414,65 +456,5 @@ fn view_index(sheet: &DrawingSheetRecipe, name: &str) -> Result<usize, DrawingEr
 }
 
 #[cfg(test)]
-mod auxiliary_tests {
-    use super::super::{
-        DrawingBaseViewDefinition, DrawingBaseViewEdit, DrawingDocument,
-        auxiliary_frame_from_parent_edge,
-    };
-    use oblikovati_api::types::BASE_VIEW_FRONT;
-
-    #[test]
-    fn auxiliary_frame_is_orthonormal_and_flips_with_side() {
-        let pos = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [0., 1.], 1.).unwrap();
-        let neg = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [0., 1.], -1.).unwrap();
-        let dot = (0..3)
-            .map(|i| pos.normal[i] * pos.x_direction[i])
-            .sum::<f64>();
-        assert!(dot.abs() < 1e-12 && (pos.normal[0] + neg.normal[0]).abs() < 1e-12);
-        assert!(auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [0., 0.], 1.).is_err());
-    }
-
-    #[test]
-    fn auxiliary_scale_link_follows_parent_until_detached() {
-        let mut doc = DrawingDocument::new();
-        doc.set_model_reference("part.opd").unwrap();
-        let base =
-            DrawingBaseViewDefinition::new("VIEW:1", BASE_VIEW_FRONT, 0.01, [150., 150.]).unwrap();
-        let frame = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [0., 1.], 1.).unwrap();
-        let aux = DrawingBaseViewDefinition::new_auxiliary(
-            "A",
-            "VIEW:1",
-            BASE_VIEW_FRONT,
-            frame,
-            0.01,
-            [240., 150.],
-        )
-        .unwrap();
-        doc.add_base_view_definition(0, base).unwrap();
-        doc.add_base_view_definition(0, aux).unwrap();
-        doc.edit_base_view(
-            0,
-            "VIEW:1",
-            DrawingBaseViewEdit {
-                scale: Some(0.005),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-        assert!((doc.sheets()[0].views[1].scale - 0.005).abs() < 1e-9);
-        doc.edit_base_view(
-            0,
-            "A",
-            DrawingBaseViewEdit {
-                scale: Some(0.02),
-                scale_from_base: Some(false),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-        assert!(
-            !doc.sheets()[0].views[1].scale_from_base()
-                && (doc.sheets()[0].views[1].scale - 0.02).abs() < 1e-9
-        );
-    }
-}
+#[path = "auxiliary_tests.rs"]
+mod auxiliary_tests;

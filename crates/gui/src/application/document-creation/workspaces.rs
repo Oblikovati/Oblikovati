@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What a drawing or a presentation shows around the viewport once it is created.
-use crate::application::document_saving::folder_browser::{
-    DialogEscape, FileTypeList, FolderBrowser, dialog_buttons, file_name_field, file_type_field,
-};
-use crate::application::file_system::NativeFolders;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Condition, Ui};
 use oblikovati_api::types::{DOCUMENT_DRAWING, DOCUMENT_PRESENTATION};
-use std::rc::Rc;
 #[path = "assembly_place_dialog.rs"]
 mod assembly_place_dialog;
 #[path = "auxiliary_view_dialog.rs"]
@@ -18,8 +13,12 @@ mod base_view_dialog;
 mod base_view_modals;
 #[path = "base_view_tabs.rs"]
 mod base_view_tabs;
+#[path = "detail_view_dialog.rs"]
+mod detail_view_dialog;
 #[path = "drawing_border_zones.rs"]
 mod drawing_border_zones;
+#[path = "drawing_detail_overlay.rs"]
+mod drawing_detail_overlay;
 #[path = "drawing_lines.rs"]
 mod drawing_lines;
 #[path = "drawing_markup.rs"]
@@ -28,8 +27,10 @@ mod drawing_markup;
 mod drawing_sheet_interaction;
 #[path = "drawing_view_labels.rs"]
 mod drawing_view_labels;
+#[path = "insert_dialog.rs"]
+mod insert_dialog;
+use insert_dialog::InsertDialog;
 
-const INSERT: &str = "Insert";
 /// An A3 landscape sheet: the built-in drawing template's only format.
 #[cfg(test)]
 const SHEET_RATIO: f32 = 420. / 297.;
@@ -67,6 +68,7 @@ pub(crate) struct DocumentWorkspaces {
     insert: InsertDialog,
     base_view: base_view_dialog::BaseViewDialog,
     auxiliary_view: auxiliary_view_dialog::AuxiliaryViewDialog,
+    detail_view: detail_view_dialog::DetailViewDialog,
     sheet_interaction: drawing_sheet_interaction::DrawingSheetInteraction,
     assembly_place: assembly_place_dialog::AssemblyPlaceDialog,
     expecting_presentation: bool,
@@ -78,6 +80,7 @@ impl Default for DocumentWorkspaces {
             insert: InsertDialog::new(),
             base_view: Default::default(),
             auxiliary_view: Default::default(),
+            detail_view: Default::default(),
             sheet_interaction: Default::default(),
             assembly_place: Default::default(),
             expecting_presentation: false,
@@ -92,6 +95,7 @@ impl DocumentWorkspaces {
     ) -> Result<(), String> {
         self.base_view.register_dockable(registry)?;
         self.auxiliary_view.register_dockable(registry)?;
+        self.detail_view.register_dockable(registry)?;
         self.assembly_place.register_dockable(registry)
     }
     pub(crate) fn sync_before_docking(
@@ -101,19 +105,34 @@ impl DocumentWorkspaces {
     ) {
         self.base_view.sync_before_docking(state, actions);
         self.auxiliary_view.sync_before_docking(state, actions);
+        self.detail_view.sync_before_docking(state);
         self.assembly_place.sync_before_docking(state, actions);
     }
     pub(crate) fn request_assembly_place(&mut self) {
         self.assembly_place.request();
     }
     pub(crate) fn request_base_view(&mut self) {
+        self.detail_view.cancel();
         self.base_view.request();
     }
     pub(crate) fn request_auxiliary_view(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
         self.auxiliary_view.request(state);
     }
+    pub(crate) fn request_detail_view(&mut self) {
+        self.detail_view.start(&GuiCommandState {
+            document: self.last_document,
+            ..Default::default()
+        });
+    }
+    pub(crate) fn open_edit_drawing_view(&mut self, state: &GuiCommandState, view_name: &str) {
+        self.detail_view.cancel();
+        self.base_view.open_edit(state, view_name);
+    }
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
-        self.auxiliary_view.status_prompt()
+        self.auxiliary_view
+            .status_prompt()
+            .or_else(|| self.detail_view.status_prompt())
     }
     pub(crate) fn take_selected_drawing_view(&mut self) -> Option<String> {
         self.sheet_interaction.take_selected_view()
@@ -138,6 +157,7 @@ impl DocumentWorkspaces {
             || self.insert.opening
             || self.base_view.needs_frame()
             || self.auxiliary_view.needs_frame()
+            || self.detail_view.needs_frame()
             || self.assembly_place.needs_frame()
     }
     /// Draw the active document's surroundings; example: `workspaces.panel(ui, &state, area)`.
@@ -157,13 +177,14 @@ impl DocumentWorkspaces {
         }
         match state.document_type {
             Some(DOCUMENT_DRAWING) if !detached => {
-                draw_active_sheet(ui, state, area);
+                draw_active_sheet_with_preview(ui, state, area, self.detail_view.preview_fence());
                 self.sheet_interaction.handle(
                     ui,
                     state,
                     area,
                     &mut self.base_view,
                     &mut self.auxiliary_view,
+                    &mut self.detail_view,
                     actions,
                 );
             }
@@ -173,6 +194,7 @@ impl DocumentWorkspaces {
         self.insert.panel(ui);
         self.base_view.panel(ui, state, actions);
         self.auxiliary_view.panel(ui, state, actions);
+        self.detail_view.panel(ui, state, actions);
         self.assembly_place.panel(ui, state, actions);
     }
 }
@@ -185,6 +207,19 @@ fn active_name(state: &GuiCommandState) -> &str {
 }
 
 pub(crate) fn draw_active_sheet(ui: &Ui, state: &GuiCommandState, area: WorkspaceArea) -> bool {
+    draw_active_sheet_with_preview(ui, state, area, None)
+}
+fn draw_active_sheet_with_preview(
+    ui: &Ui,
+    state: &GuiCommandState,
+    area: WorkspaceArea,
+    preview_fence: Option<(
+        [f64; 2],
+        [f64; 2],
+        oblikovati_model::drawing::DetailFenceShape,
+        &str,
+    )>,
+) -> bool {
     let Some(id) = state.document else {
         return false;
     };
@@ -199,6 +234,7 @@ pub(crate) fn draw_active_sheet(ui: &Ui, state: &GuiCommandState, area: Workspac
         drawing,
         state.drawing_projections.get(&id),
         sheet_color(ui),
+        preview_fence,
     );
     true
 }
@@ -245,6 +281,7 @@ pub(crate) fn draw_sheet_in_window(
             drawing,
             projection,
             sheet_color(ui),
+            None,
         );
     }
     ui.dummy([0., height]);
@@ -256,6 +293,7 @@ fn sheet_color(ui: &Ui) -> [f32; 4] {
         SHEET_COLOR
     }
 }
+#[allow(clippy::too_many_arguments)]
 fn sheet_on_list(
     ui: &Ui,
     list: &imgui::DrawListMut<'_>,
@@ -264,12 +302,19 @@ fn sheet_on_list(
     drawing: &oblikovati_model::drawing::DrawingDocument,
     projection: Option<&crate::GuiDrawingProjection>,
     paper: [f32; 4],
+    preview_fence: Option<(
+        [f64; 2],
+        [f64; 2],
+        oblikovati_model::drawing::DetailFenceShape,
+        &str,
+    )>,
 ) {
     let sheet = &drawing.sheets()[drawing.active_sheet()];
     let Ok(dimensions) = sheet.dimensions_mm() else {
         return;
     };
     let (minimum, maximum) = sheet_rectangle(area, dimensions);
+    let area_clip = [[area.left, area.top], [area.right, area.bottom]];
     list.add_rect(minimum, maximum, paper).filled(true).build();
     let (border_minimum, border_maximum) =
         sheet_inner_bounds(minimum, maximum, dimensions, sheet.border_margins_mm());
@@ -288,6 +333,7 @@ fn sheet_on_list(
             ui,
             list,
             projection,
+            area_clip,
             minimum,
             maximum,
             dimensions,
@@ -297,12 +343,23 @@ fn sheet_on_list(
             list, projection, minimum, maximum, dimensions,
         );
     }
+    list.with_clip_rect_intersect(area_clip[0], area_clip[1], || {
+        drawing_detail_overlay::draw(
+            ui,
+            list,
+            &sheet.views,
+            preview_fence,
+            [minimum, maximum],
+            dimensions,
+        );
+    });
     drawing_view_labels::draw(
         ui,
         list,
         &sheet.views,
         &sheet.annotations,
         projection,
+        area_clip,
         [minimum, maximum],
         dimensions,
     );
@@ -435,52 +492,6 @@ fn fixed_panel(ui: &Ui, title: &str, position: [f32; 2], size: [f32; 2], empty: 
         .resizable(false)
         .collapsible(false)
         .build(|| ui.text_disabled(empty));
-}
-/// Choosing an assembly is real; placing it is not, and the dialog says so instead of pretending.
-struct InsertDialog {
-    browser: FolderBrowser,
-    name: String,
-    file_type: usize,
-    types: FileTypeList,
-    escape: DialogEscape,
-    opening: bool,
-}
-impl InsertDialog {
-    fn new() -> Self {
-        Self {
-            browser: FolderBrowser::new(Rc::new(NativeFolders)),
-            name: String::new(),
-            file_type: 0,
-            types: FileTypeList::assemblies(),
-            escape: DialogEscape::default(),
-            opening: false,
-        }
-    }
-    fn request(&mut self) {
-        self.browser.refresh();
-        self.name.clear();
-        self.opening = true;
-    }
-    fn panel(&mut self, ui: &Ui) {
-        if std::mem::take(&mut self.opening) {
-            ui.open_popup(INSERT);
-        }
-        crate::application::document_saving::folder_browser::center_dialog(ui, [640., 480.]);
-        let Some(_dialog) = ui.begin_modal_popup(INSERT) else {
-            return;
-        };
-        let filter = self.types.filter(self.file_type);
-        if let Some(name) = self.browser.controls(ui, "Look in", filter) {
-            self.name = name;
-        }
-        ui.separator();
-        file_name_field(ui, &mut self.name);
-        file_type_field(ui, &self.types, &mut self.file_type);
-        ui.text_disabled("Inserting a model is not available in this build.");
-        if dialog_buttons(ui, "Open", false, false, &mut self.escape).is_some() {
-            ui.close_current_popup();
-        }
-    }
 }
 #[cfg(test)]
 #[path = "../../../tests/application/document-creation/workspaces.rs"]

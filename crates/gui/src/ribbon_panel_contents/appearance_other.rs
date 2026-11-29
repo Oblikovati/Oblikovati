@@ -137,6 +137,11 @@ fn drawing_views(
     if icons.button(ui, "Auxiliary", Glyph::DrawingAuxiliary, size) {
         owners.workspaces.request_auxiliary_view(state);
     }
+    let (position, size) = icons.appearance.cell(3);
+    icons.cursor(ui, origin, position);
+    if icons.button(ui, "Detail", Glyph::DrawingDetail, size) {
+        owners.workspaces.request_detail_view();
+    }
     drop(disabled);
 }
 fn unavailable(

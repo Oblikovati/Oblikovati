@@ -2,13 +2,16 @@
 //! Interactive drawing sheet overlays: preview boundary, directional markers, double-click edit, and view menus.
 use super::auxiliary_view_dialog::{AuxiliaryStage, AuxiliaryViewDialog};
 use super::base_view_dialog::BaseViewDialog;
+use super::detail_view_dialog::{DetailStage, DetailViewDialog};
 use super::drawing_lines::screen_point;
 use super::{WorkspaceArea, sheet_rectangle};
 use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::DrawingDocument;
+use oblikovati_api::types::{DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL};
+use oblikovati_model::drawing::{DetailFenceShape, DrawingDocument};
 
 const VIEW_MENU_POPUP: &str = "##drawing-view-context-menu";
+const FENCE_MENU_POPUP: &str = "##drawing-detail-fence-menu";
 const BOUNDARY_COLOR: [f32; 4] = [0.12, 0.56, 0.24, 1.];
 const MARKER_FILL: [f32; 4] = [0.16, 0.68, 0.30, 0.92];
 const MARKER_OUTLINE: [f32; 4] = [0.06, 0.34, 0.14, 1.];
@@ -16,6 +19,7 @@ const MARKER_OUTLINE: [f32; 4] = [0.06, 0.34, 0.14, 1.];
 #[derive(Default)]
 pub(super) struct DrawingSheetInteraction {
     context_view: Option<String>,
+    context_fence: Option<String>,
     selected_view: Option<String>,
 }
 
@@ -61,6 +65,7 @@ impl DrawingSheetInteraction {
         });
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn handle(
         &mut self,
         ui: &Ui,
@@ -68,6 +73,7 @@ impl DrawingSheetInteraction {
         area: WorkspaceArea,
         base_view: &mut BaseViewDialog,
         auxiliary_view: &mut AuxiliaryViewDialog,
+        detail_view: &mut DetailViewDialog,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(id) = state.document else {
@@ -83,41 +89,78 @@ impl DrawingSheetInteraction {
         let (minimum, maximum) = sheet_rectangle(area, dimensions);
         let pointer = ui.io().mouse_pos;
         let over_ui = ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel());
+        let inside_area = pointer[0] >= area.left
+            && pointer[0] <= area.right
+            && pointer[1] >= area.top
+            && pointer[1] <= area.bottom;
         let inside_sheet = pointer[0] >= minimum[0]
             && pointer[0] <= maximum[0]
             && pointer[1] >= minimum[1]
             && pointer[1] <= maximum[1];
 
-        if !over_ui && inside_sheet {
-            if auxiliary_view.is_active() {
-                handle_auxiliary_sheet_input(
-                    ui,
-                    state,
-                    drawing,
-                    state.drawing_projections.get(&id),
-                    (pointer, minimum, maximum, dimensions),
-                    auxiliary_view,
-                    actions,
-                );
-            } else if base_view.is_open_for_create() && ui.is_mouse_clicked(MouseButton::Left) {
+        if !over_ui && inside_area && detail_view.is_active() {
+            if ui.is_mouse_clicked(MouseButton::Left) {
+                match detail_view.stage {
+                    DetailStage::SelectParentView => {
+                        if let Some(projection) = state.drawing_projections.get(&id)
+                            && let Some(view_name) = hit_test_view(
+                                pointer, drawing, projection, minimum, maximum, dimensions, true,
+                            )
+                        {
+                            detail_view.select_parent(state, &view_name);
+                        }
+                    }
+                    DetailStage::PickFenceCenter
+                    | DetailStage::PickFenceEndpoint { .. }
+                    | DetailStage::PickLocation { .. } => {
+                        let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
+                        detail_view.handle_sheet_click(sheet_mm, state, actions);
+                    }
+                    DetailStage::Idle => {}
+                }
+            }
+        } else if !over_ui && inside_sheet && auxiliary_view.is_active() {
+            handle_auxiliary_sheet_input(
+                ui,
+                state,
+                drawing,
+                state.drawing_projections.get(&id),
+                (pointer, minimum, maximum, dimensions),
+                auxiliary_view,
+                actions,
+            );
+        } else if !over_ui && inside_area {
+            if inside_sheet
+                && base_view.is_open_for_create()
+                && ui.is_mouse_clicked(MouseButton::Left)
+            {
                 let sheet_mm = screen_to_sheet_mm(pointer, minimum, maximum, dimensions);
                 base_view.add_projected_at(sheet_mm);
             } else if let Some(projection) = state.drawing_projections.get(&id) {
-                let hit = hit_test_view(pointer, drawing, projection, minimum, maximum, dimensions);
+                let fence_hit =
+                    hit_test_detail_fence(pointer, drawing, minimum, maximum, dimensions);
+                let hit = hit_test_view(
+                    pointer, drawing, projection, minimum, maximum, dimensions, false,
+                );
                 if ui.is_mouse_double_clicked(MouseButton::Left)
                     && let Some(view_name) = hit.as_deref()
                 {
                     base_view.open_edit(state, view_name);
-                } else if ui.is_mouse_released(MouseButton::Right)
-                    && let Some(view_name) = hit
-                {
-                    self.selected_view = Some(view_name.clone());
-                    self.context_view = Some(view_name);
-                    ui.open_popup(VIEW_MENU_POPUP);
+                } else if ui.is_mouse_released(MouseButton::Right) {
+                    if let Some(detail_name) = fence_hit {
+                        self.selected_view = Some(detail_name.clone());
+                        self.context_fence = Some(detail_name);
+                        ui.open_popup(FENCE_MENU_POPUP);
+                    } else if let Some(view_name) = hit {
+                        self.selected_view = Some(view_name.clone());
+                        self.context_view = Some(view_name);
+                        ui.open_popup(VIEW_MENU_POPUP);
+                    }
                 }
             }
         }
-        self.draw_context_popup(ui, state, base_view, auxiliary_view);
+        self.draw_context_popup(ui, state, base_view, auxiliary_view, detail_view);
+        self.draw_fence_popup(ui, state, base_view, detail_view);
     }
 
     fn draw_context_popup(
@@ -126,6 +169,7 @@ impl DrawingSheetInteraction {
         state: &GuiCommandState,
         base_view: &mut BaseViewDialog,
         auxiliary_view: &mut AuxiliaryViewDialog,
+        detail_view: &mut DetailViewDialog,
     ) {
         let Some(_popup) = ui.begin_popup(VIEW_MENU_POPUP) else {
             return;
@@ -138,6 +182,8 @@ impl DrawingSheetInteraction {
                     base_view.open_edit(state, name);
                 } else if command == "Auxiliary View" {
                     auxiliary_view.select_parent(state, name.to_owned());
+                } else if command == "Detail View" {
+                    detail_view.select_parent(state, name);
                 }
             }
             ui.close_current_popup();
@@ -152,6 +198,29 @@ impl DrawingSheetInteraction {
         ui.menu_item("Rotate");
         ui.menu_item("Show View Label");
         if ui.menu_item("Edit View Label")
+            && let Some(name) = target.as_deref()
+        {
+            base_view.open_edit(state, name);
+        }
+    }
+
+    fn draw_fence_popup(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        base_view: &mut BaseViewDialog,
+        detail_view: &mut DetailViewDialog,
+    ) {
+        let Some(_popup) = ui.begin_popup(FENCE_MENU_POPUP) else {
+            return;
+        };
+        let target = self.context_fence.clone();
+        if ui.menu_item("Edit Detail Properties")
+            && let Some(name) = target.as_deref()
+        {
+            detail_view.open_edit_properties(state, name);
+        }
+        if ui.menu_item("Edit View")
             && let Some(name) = target.as_deref()
         {
             base_view.open_edit(state, name);
@@ -227,6 +296,52 @@ fn screen_to_sheet_mm(
     [u * dimensions[0], v * dimensions[1]]
 }
 
+fn hit_test_detail_fence(
+    pointer: [f32; 2],
+    drawing: &DrawingDocument,
+    minimum: [f32; 2],
+    maximum: [f32; 2],
+    dimensions: [f64; 2],
+) -> Option<String> {
+    let sheet = &drawing.sheets()[drawing.active_sheet()];
+    let sx = (maximum[0] - minimum[0]) / dimensions[0].max(1.) as f32;
+    let sy = (maximum[1] - minimum[1]) / dimensions[1].max(1.) as f32;
+    for view in sheet.views.iter().rev() {
+        if view.kind != DRAWING_VIEW_DETAIL {
+            continue;
+        }
+        let Some(spec) = view.detail.as_ref() else {
+            continue;
+        };
+        let Some(parent) = view
+            .parent_view
+            .as_deref()
+            .and_then(|name| sheet.views.iter().find(|v| v.name == name))
+        else {
+            continue;
+        };
+        let fence_mm = [
+            parent.center_x_mm + spec.fence_center_mm[0],
+            parent.center_y_mm + spec.fence_center_mm[1],
+        ];
+        let c = screen_point(fence_mm, minimum, maximum, dimensions);
+        let rx = (spec.fence_extents_mm[0] as f32 * sx).max(8.) + 10.;
+        let ry = (spec.fence_extents_mm[1] as f32 * sy).max(8.) + 10.;
+        let hit = match spec.fence_shape {
+            DetailFenceShape::Circular => {
+                (pointer[0] - c[0]).hypot(pointer[1] - c[1]) <= rx.max(ry)
+            }
+            DetailFenceShape::Rectangular => {
+                (pointer[0] - c[0]).abs() <= rx && (pointer[1] - c[1]).abs() <= ry
+            }
+        };
+        if hit {
+            return Some(view.name.clone());
+        }
+    }
+    None
+}
+
 fn hit_test_view(
     pointer: [f32; 2],
     drawing: &DrawingDocument,
@@ -234,11 +349,15 @@ fn hit_test_view(
     minimum: [f32; 2],
     maximum: [f32; 2],
     dimensions: [f64; 2],
+    base_only: bool,
 ) -> Option<String> {
     let sheet = &drawing.sheets()[drawing.active_sheet()];
     let pad = 20.;
     let mut best: Option<(f32, String)> = None;
-    for view in &sheet.views {
+    for view in sheet.views.iter().rev() {
+        if base_only && view.kind != DRAWING_VIEW_BASE {
+            continue;
+        }
         let Some([bmin, bmax]) = projection.view_bounds_mm.get(&view.name) else {
             continue;
         };
@@ -274,8 +393,9 @@ fn handle_auxiliary_sheet_input(
         AuxiliaryStage::SelectParent => {
             if ui.is_mouse_clicked(MouseButton::Left)
                 && let Some(projection) = projection
-                && let Some(name) =
-                    hit_test_view(pointer, drawing, projection, minimum, maximum, dimensions)
+                && let Some(name) = hit_test_view(
+                    pointer, drawing, projection, minimum, maximum, dimensions, false,
+                )
             {
                 auxiliary_view.select_parent(state, name);
             }

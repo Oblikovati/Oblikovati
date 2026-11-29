@@ -28,10 +28,11 @@ impl BaseViewDialog {
         self.set_document(Some(drawing_id));
         self.editing_view = Some(view.name.clone());
         self.editing_parent = view.parent_view.clone();
+        self.editing_is_detail = view.kind == oblikovati_api::types::DRAWING_VIEW_DETAIL;
         self.source = preferred_source(state);
         let model_ref = view.resolved_model_reference(&sheet.views, drawing.model_reference());
         self.source_path = (!model_ref.is_empty()).then(|| model_ref.to_owned());
-        self.view_name = view.name.clone();
+        self.view_name = view.display_identifier().to_owned();
         self.orientation = orientation_index(view.orientation);
         self.original_orientation = self.orientation;
         self.style_from_base =
@@ -53,7 +54,7 @@ impl BaseViewDialog {
         self.show_label = view.show_label();
         self.label_format = None;
         self.projected.clear();
-        self.preview_dirty = true;
+        self.preview_dirty = !self.editing_is_detail;
     }
 
     pub(super) fn component_tab(&mut self, ui: &Ui, state: &GuiCommandState) -> bool {
@@ -80,7 +81,7 @@ impl BaseViewDialog {
         ui.same_line();
         if crate::widget_abi::button(ui, "Edit View Label", [0., 0.]) {
             self.modals
-                .request_format_text(self.label_format.as_deref());
+                .request_format_text(self.label_format.as_deref(), self.editing_is_detail);
         }
         let has_parent = self.editing_parent.is_some();
         if has_parent && ui.checkbox("Scale from Base", &mut self.scale_from_base) {

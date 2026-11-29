@@ -95,6 +95,7 @@ glyph_catalog! {
     DrawingBase => "drawing-base-view",
     DrawingProjected => "drawing-projected-view",
     DrawingAuxiliary => "drawing-auxiliary-view",
+    DrawingDetail => "drawing-detail-view",
     DrawingBreak => "drawing-break-view",
     DrawingCrop => "point-cloud-crop",
     DrawingSheet => "sheet-add",

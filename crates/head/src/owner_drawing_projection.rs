@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing display state follows the current drawing and referenced part generations.
 use super::*;
-use oblikovati_api::types::{SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE};
+use oblikovati_api::types::{
+    DRAWING_VIEW_DETAIL, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
+};
 use oblikovati_drawing::project_evaluated_part;
 use oblikovati_gui::{GuiDrawingLine, GuiDrawingProjection};
 use oblikovati_model::drawing::{
@@ -355,26 +357,46 @@ impl<
                 continue;
             }
             let style = definition.resolved_style(views);
+            let parent_scale = definition
+                .parent_view
+                .as_deref()
+                .and_then(|parent| views.iter().find(|v| v.name == parent))
+                .map_or(definition.scale, |parent| parent.scale);
             self.with_drawing_part(source, |part, history, document| {
-                let projection = project_evaluated_part(history, document, definition, part)?;
-                let first = output.lines.len();
-                append_curves(
-                    &mut output,
-                    &projection,
-                    style,
-                    history,
-                    document,
-                    Some(&definition.name),
-                )?;
-                if matches!(style, SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE) {
-                    super::drawing_create::auxiliary::append_shaded(
+                if definition.kind == DRAWING_VIEW_DETAIL
+                    && let Some(spec) = definition.detail.as_ref()
+                {
+                    super::drawing_create::drawing_detail::append_detail_projection(
                         &mut output,
                         definition,
+                        spec,
+                        parent_scale,
+                        style,
                         part,
-                        false,
+                        history,
+                        document,
                     )?;
+                } else {
+                    let projection = project_evaluated_part(history, document, definition, part)?;
+                    let first = output.lines.len();
+                    append_curves(
+                        &mut output,
+                        &projection,
+                        style,
+                        history,
+                        document,
+                        Some(&definition.name),
+                    )?;
+                    if matches!(style, SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE) {
+                        super::drawing_create::auxiliary::append_shaded(
+                            &mut output,
+                            definition,
+                            part,
+                            false,
+                        )?;
+                    }
+                    keep_view_bounds(&mut output, first, &definition.name);
                 }
-                keep_view_bounds(&mut output, first, &definition.name);
                 Ok(())
             })?;
         }
@@ -453,38 +475,5 @@ fn append_curves(
 }
 
 #[cfg(test)]
-mod saved_sheet_tests {
-    use super::*;
-    use oblikovati_persistence::package::{SavedDrawingLine, SavedDrawingView, SavedDrawingViews};
-
-    #[test]
-    fn deferred_projection_uses_only_the_active_sheet_and_preserves_line_style() {
-        let line = SavedDrawingLine {
-            points: vec![[1., 2.], [3., 4.]],
-            hidden: true,
-        };
-        let views = SavedDrawingViews {
-            version: SavedDrawingViews::VERSION,
-            drawing_recipe: DrawingDocument::new().recipe().clone(),
-            views: vec![
-                SavedDrawingView {
-                    sheet: "Other".into(),
-                    view: "Side".into(),
-                    lines: vec![line.clone()],
-                },
-                SavedDrawingView {
-                    sheet: "Sheet".into(),
-                    view: "Front".into(),
-                    lines: vec![line],
-                },
-            ],
-        };
-        let output = saved_sheet_projection(&views, "Sheet");
-        assert_eq!(output.lines.len(), 1);
-        assert_eq!(output.lines[0].points, vec![[1., 2.], [3., 4.]]);
-        assert!(output.lines[0].hidden);
-        assert!(!output.lines[0].preview);
-        assert_eq!(output.error, None);
-        assert!(saved_sheet_projection(&views, "Missing").lines.is_empty());
-    }
-}
+#[path = "owner_drawing_projection_tests.rs"]
+mod saved_sheet_tests;
