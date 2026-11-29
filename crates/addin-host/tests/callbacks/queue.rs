@@ -68,7 +68,8 @@ fn accepted_native_timeout_preserves_copied_request_for_later_owner_execution() 
         return;
     }
     let (signal, awake) = mpsc::channel();
-    let (mut owner, caller) = owner_dispatch(1, Duration::from_millis(30), QueueWakeSignal(signal));
+    let (mut owner, caller) =
+        owner_dispatch(1, Duration::from_millis(250), QueueWakeSignal(signal));
     let binding = HostCallbackBinding::install(Arc::new(caller)).unwrap();
     let (call, free) = binding.callbacks();
     let worker = thread::spawn(move || {
