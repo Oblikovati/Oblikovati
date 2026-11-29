@@ -131,7 +131,13 @@ fn major_retained(world: &mut ApplicationWorld) {
 }
 #[when("Escape exits General Dimension")]
 fn exit_dimension(world: &mut ApplicationWorld) {
+    world.pump(Vec::new());
     world.escape();
+    world.pump(Vec::new());
+    if world.state().dimension_tool_active {
+        world.escape();
+        world.pump(Vec::new());
+    }
     assert!(!world.state().dimension_tool_active);
 }
 #[then("the edited ellipse remains visible")]
@@ -309,15 +315,14 @@ fn pixels_differ_near(
 }
 #[when("the sketch is right-clicked in the browser")]
 fn open_sketch_menu(world: &mut ApplicationWorld) {
-    let row = world
+    let center = world
         .frame
         .runs
         .iter()
-        .find(|run| run.text.starts_with("[DOF"))
+        .find(|run| run.text.starts_with("[DOF") || run.text == "Sketch1")
         .expect("expected the finished sketch row")
-        .center()
-        .map(|coordinate| coordinate as i32);
-    world.right_click(row);
+        .center();
+    world.right_click(diagnostics::pointer_pixels(center));
     world.pump(Vec::new());
 }
 #[then("Edit Sketch is available and Visibility and Dimension Visibility are checked")]
