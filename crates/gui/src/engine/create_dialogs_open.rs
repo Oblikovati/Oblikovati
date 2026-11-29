@@ -226,6 +226,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::Freeform(crate::GuiFreeformAction::Subdivide(
                 crate::GuiFreeformSubdivideAction::Open,
             )) => self.freeform_subdivide.open(state, actions),
+            GuiShellAction::Freeform(crate::GuiFreeformAction::MatchEdge(
+                crate::GuiFreeformMatchEdgeAction::Open,
+            )) => self.freeform_match_edge.open(state, actions),
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }

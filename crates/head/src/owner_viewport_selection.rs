@@ -141,6 +141,11 @@ impl<
         if let Some(changed) = self.pick_bend_part_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
+        if let Some(changed) =
+            self.pick_freeform_match_edge_geometry(document, line, depth_window)?
+        {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_freeform_crease_geometry(document, line)? {
             return Ok(changed);
         }

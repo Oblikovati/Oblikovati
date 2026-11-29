@@ -60,7 +60,6 @@ impl<
         }
         Ok(())
     }
-
     pub(super) fn active_form_overlay_triangles(
         &self,
         document: u64,
@@ -92,6 +91,7 @@ impl<
         tris.extend(self.active_form_inserted_edge_triangles(document, form_id));
         let has_creases = self.has_freeform_crease_overlay(document, form_id);
         let has_bridges = self.has_freeform_bridge_overlay(document, form_id);
+        let has_match = self.has_freeform_match_edge_overlay();
         let flatten_active = self.create_features.freeform.flatten.active;
         let overrides = self
             .create_features
@@ -110,6 +110,7 @@ impl<
             && !translucent
             && !has_creases
             && !has_bridges
+            && !has_match
             && !flatten_active
             && overrides.is_none()
             && custom_cage.is_none()
@@ -194,6 +195,7 @@ impl<
         }
         self.append_freeform_crease_overlay(document, form_id, &mut tris)?;
         self.append_freeform_bridge_overlay(document, form_id, &mut tris)?;
+        self.append_freeform_match_edge_overlay(&mut tris);
         tris.extend(self.freeform_flatten_overlay_triangles(document)?);
         Ok((
             tris,

@@ -42,6 +42,18 @@ pub(crate) fn draw(
         bridge_size,
         actions,
     );
+    let (match_pos, match_size) = icons.appearance.cell(4);
+    icons.cursor(ui, origin, match_pos);
+    icons.command_button(
+        ui,
+        "Match Edge",
+        GuiShellAction::Freeform(GuiFreeformAction::MatchEdge(
+            crate::GuiFreeformMatchEdgeAction::Open,
+        )),
+        state,
+        match_size,
+        actions,
+    );
 }
 
 fn draw_variants_popup(

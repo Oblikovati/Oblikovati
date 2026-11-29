@@ -88,6 +88,7 @@ mod freeform_exports;
 mod freeform_face_dialog;
 mod freeform_flatten_dialog;
 mod freeform_insert_edge_dialog;
+mod freeform_match_edge_dialog;
 mod freeform_plane_dialog;
 mod freeform_quadball_dialog;
 mod freeform_sphere_dialog;

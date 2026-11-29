@@ -25,6 +25,10 @@ pub(super) mod flatten;
 pub(super) mod flatten_math;
 #[path = "owner_freeform_insert_edge.rs"]
 pub(super) mod insert_edge;
+#[path = "owner_freeform_match_edge.rs"]
+pub(super) mod match_edge;
+#[path = "owner_freeform_match_edge_mesh.rs"]
+pub(super) mod match_edge_mesh;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
 #[path = "owner_freeform_overlay.rs"]
@@ -118,6 +122,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) symmetry: symmetry::FreeformSymmetryOwnerState,
     pub(in crate::owner) flatten: flatten::FreeformFlattenOwnerState,
     pub(in crate::owner) subdivide: subdivide::FreeformSubdivideOwnerState,
+    pub(in crate::owner) match_edge: match_edge::FreeformMatchEdgeOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -145,6 +150,7 @@ impl FreeformOwnerState {
         self.symmetry.clear();
         self.flatten.clear_draft();
         self.subdivide.clear_draft();
+        self.match_edge.clear_draft();
     }
 }
 
@@ -311,6 +317,7 @@ impl<
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
             GuiFreeformAction::Convert(action) => self.freeform_convert_command(action),
             GuiFreeformAction::InsertEdge(action) => self.freeform_insert_edge_command(action),
+            GuiFreeformAction::MatchEdge(action) => self.freeform_match_edge_command(action),
         }
     }
 

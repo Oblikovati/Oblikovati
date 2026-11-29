@@ -248,7 +248,7 @@ impl<
         Ok(())
     }
 
-    fn active_freeform_edges_and_quads(
+    pub(super) fn active_freeform_edges_and_quads(
         &self,
         document: u64,
         form_id: FeatureId,

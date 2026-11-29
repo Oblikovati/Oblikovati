@@ -239,4 +239,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("ipart_dialog/options.rs", "modal:OPTIONS_TITLE"),
     ("freeform_symmetry_dialog/mod.rs", "modal:WARNING_TITLE"),
     ("work_plane_dialog/mod.rs", "ANGLE_WINDOW"),
+    (
+        "freeform_match_edge_dialog/controls.rs",
+        "modal:FAILURE_MODAL_TITLE",
+    ),
 ];

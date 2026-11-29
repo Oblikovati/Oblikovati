@@ -179,6 +179,7 @@ glyph_catalog! {
     FreeformMergeEdges => "freeform-merge-edges",
     FreeformSymmetry => "freeform-symmetry",
     FreeformSubdivide => "freeform-subdivide",
+    FreeformMatchEdge => "freeform-match-edge",
     IMate => "imate",
     RepairBodies => "repair-bodies",
     ExportObjects => "export-objects",

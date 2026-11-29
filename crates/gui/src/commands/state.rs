@@ -335,6 +335,8 @@ pub struct GuiCommandState {
     pub freeform_subdivide_preview: Option<crate::GuiFreeformSubdividePreviewState>,
     /// Latest freeform face pick routed to the active Freeform Subdivide dialog (#3918).
     pub freeform_subdivide_pick: Option<crate::GuiFreeformSubdividePick>,
+    /// Live Freeform Match Edge selection, tolerance, continuity, and preview state (#3918).
+    pub freeform_match_edge: Option<crate::GuiFreeformMatchEdgeState>,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.
