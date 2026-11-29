@@ -59,6 +59,8 @@ pub(super) mod thicken_mesh;
 mod torus;
 #[path = "owner_freeform_torus_mesh.rs"]
 pub(super) mod torus_mesh;
+#[path = "owner_freeform_weld.rs"]
+pub(super) mod weld;
 use cylinder::FreeformCylinderPreview;
 use mesh::intersect_ray_with_plane;
 use oblikovati_gui::{
@@ -123,6 +125,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) flatten: flatten::FreeformFlattenOwnerState,
     pub(in crate::owner) subdivide: subdivide::FreeformSubdivideOwnerState,
     pub(in crate::owner) match_edge: match_edge::FreeformMatchEdgeOwnerState,
+    pub(in crate::owner) weld: weld::FreeformWeldOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -151,6 +154,7 @@ impl FreeformOwnerState {
         self.flatten.clear_draft();
         self.subdivide.clear_draft();
         self.match_edge.clear_draft();
+        self.weld.clear_draft();
     }
 }
 
@@ -295,10 +299,15 @@ impl<
             | GuiFreeformAction::OpenCrease
             | GuiFreeformAction::OpenUncrease
             | GuiFreeformAction::OpenBridge
-            | GuiFreeformAction::OpenMergeEdges => Ok(false),
+            | GuiFreeformAction::OpenMergeEdges
+            | GuiFreeformAction::OpenWeldVertices => Ok(false),
             GuiFreeformAction::BeginCrease(mode) => self.begin_freeform_crease(mode),
             GuiFreeformAction::CommitCrease => self.commit_freeform_crease(),
             GuiFreeformAction::CancelCrease => self.cancel_freeform_crease(),
+            GuiFreeformAction::BeginWeldVertices(mode, tol) => self.begin_freeform_weld(mode, tol),
+            GuiFreeformAction::SetWeldMode(mode, tol) => self.set_freeform_weld_mode(mode, tol),
+            GuiFreeformAction::CommitWeldVertices => self.commit_freeform_weld(),
+            GuiFreeformAction::CancelWeldVertices => self.cancel_freeform_weld(),
             GuiFreeformAction::Bridge(action) => self.freeform_bridge_command(action),
             GuiFreeformAction::OpenSymmetry => {
                 self.create_features.freeform.symmetry.open();

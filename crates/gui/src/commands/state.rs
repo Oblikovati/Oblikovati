@@ -337,6 +337,8 @@ pub struct GuiCommandState {
     pub freeform_subdivide_pick: Option<crate::GuiFreeformSubdividePick>,
     /// Live Freeform Match Edge selection, tolerance, continuity, and preview state (#3918).
     pub freeform_match_edge: Option<crate::GuiFreeformMatchEdgeState>,
+    /// Live Weld Vertices selection and accepted-weld counts (#3918).
+    pub freeform_weld: Option<crate::GuiFreeformWeldState>,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.

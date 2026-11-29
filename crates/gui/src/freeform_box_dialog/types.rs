@@ -90,6 +90,11 @@ pub enum GuiFreeformAction {
     SetSymmetryTarget(crate::GuiFreeformSymmetryTarget),
     CloseSymmetry,
     Subdivide(crate::GuiFreeformSubdivideAction),
+    OpenWeldVertices,
+    BeginWeldVertices(crate::GuiFreeformWeldMode, f64),
+    SetWeldMode(crate::GuiFreeformWeldMode, f64),
+    CommitWeldVertices,
+    CancelWeldVertices,
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
     Convert(crate::GuiFreeformConvertAction),
@@ -163,9 +168,15 @@ impl GuiFreeformAction {
             | Self::OpenBridge
             | Self::OpenSymmetry
             | Self::SetSymmetryTarget(_)
+            | Self::OpenWeldVertices
+            | Self::BeginWeldVertices(_, _)
+            | Self::SetWeldMode(_, _)
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
             Self::Bridge(action) => action.enabled(state),
-            Self::CloseEditForm | Self::CancelCrease | Self::CloseSymmetry => true,
+            Self::CloseEditForm
+            | Self::CancelCrease
+            | Self::CloseSymmetry
+            | Self::CancelWeldVertices => true,
             Self::CommitCrease => {
                 doc_ready
                     && state.authoring == GuiAuthoringContext::Freeform
@@ -173,6 +184,14 @@ impl GuiFreeformAction {
                         .freeform_crease
                         .as_ref()
                         .is_some_and(|c| c.mode.is_some() && c.selected_edge_count > 0)
+            }
+            Self::CommitWeldVertices => {
+                doc_ready
+                    && state.authoring == GuiAuthoringContext::Freeform
+                    && state
+                        .freeform_weld
+                        .as_ref()
+                        .is_some_and(|w| w.mode.is_some() && w.selected_vertex_count >= 2)
             }
             Self::AddDistance(action) => {
                 if matches!(action, crate::GuiFreeformAddDistanceAction::Open)

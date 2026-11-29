@@ -264,6 +264,16 @@ pub(crate) fn draw_panel_content(
                 size,
                 actions,
             );
+            let (position, size) = owners.icons.appearance.cell(5);
+            owners.icons.cursor(ui, origin, position);
+            owners.icons.command_button(
+                ui,
+                "Weld Vertices",
+                GuiShellAction::Freeform(crate::GuiFreeformAction::OpenWeldVertices),
+                state,
+                size,
+                actions,
+            );
         }
         RibbonPanel::FreeformTools => {
             freeform::freeform_tools_controls(ui, origin, state, owners.icons, actions);

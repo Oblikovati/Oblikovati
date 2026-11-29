@@ -314,6 +314,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::Freeform(crate::GuiFreeformAction::MatchEdge(
             crate::GuiFreeformMatchEdgeAction::Open,
         )) => IconGlyph::FreeformMatchEdge,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenWeldVertices) => {
+            IconGlyph::FreeformWeldVertices
+        }
         GuiShellAction::Freeform(crate::GuiFreeformAction::Finish) => IconGlyph::FinishSketch,
         GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance(
             crate::GuiFreeformAddDistanceAction::Open,

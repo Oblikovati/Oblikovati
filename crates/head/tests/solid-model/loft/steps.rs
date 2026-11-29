@@ -86,6 +86,8 @@ mod solid_freeform_toggle_smooth;
 mod solid_freeform_toggle_translucent;
 #[path = "../freeform-torus/steps.rs"]
 mod solid_freeform_torus;
+#[path = "../freeform-weld-vertices/steps.rs"]
+mod solid_freeform_weld_vertices;
 #[path = "../hole/steps.rs"]
 mod solid_hole;
 #[path = "../imate/steps.rs"]

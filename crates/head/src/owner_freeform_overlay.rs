@@ -92,6 +92,7 @@ impl<
         let has_creases = self.has_freeform_crease_overlay(document, form_id);
         let has_bridges = self.has_freeform_bridge_overlay(document, form_id);
         let has_match = self.has_freeform_match_edge_overlay();
+        let has_welds = self.has_freeform_weld_overlay(document, form_id);
         let flatten_active = self.create_features.freeform.flatten.active;
         let overrides = self
             .create_features
@@ -111,6 +112,7 @@ impl<
             && !has_creases
             && !has_bridges
             && !has_match
+            && !has_welds
             && !flatten_active
             && overrides.is_none()
             && custom_cage.is_none()
@@ -120,6 +122,7 @@ impl<
         if !def.is_finished()
             || !smooth
             || translucent
+            || has_welds
             || flatten_active
             || overrides.is_some()
             || custom_cage.is_some()
@@ -129,7 +132,14 @@ impl<
                 match primitive {
                     FreeformPrimitive::Box(spec) => {
                         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                        if let Some(cage) = custom_cage {
+                        if has_welds {
+                            tris.extend(self.build_freeform_box_with_welds(
+                                (document, form_id, idx),
+                                &plane,
+                                spec,
+                                (smooth, translucent),
+                            )?);
+                        } else if let Some(cage) = custom_cage {
                             tris.extend(build_cage_display_triangles(
                                 &plane,
                                 spec,
@@ -196,10 +206,12 @@ impl<
         self.append_freeform_crease_overlay(document, form_id, &mut tris)?;
         self.append_freeform_bridge_overlay(document, form_id, &mut tris)?;
         self.append_freeform_match_edge_overlay(&mut tris);
+        self.append_freeform_weld_overlay(document, form_id, &mut tris)?;
         tris.extend(self.freeform_flatten_overlay_triangles(document)?);
         Ok((
             tris,
-            def.is_finished() && (translucent || overrides.is_some() || custom_cage.is_some()),
+            def.is_finished()
+                && (translucent || has_welds || overrides.is_some() || custom_cage.is_some()),
         ))
     }
 
