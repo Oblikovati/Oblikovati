@@ -4,6 +4,7 @@ mod ceramic;
 mod concrete;
 mod effects;
 mod height_map;
+mod material_metadata;
 mod metal;
 mod texture;
 use super::{AppearanceAsset, AssetAssignments, AssetCollection, MaterialAsset};
@@ -15,6 +16,7 @@ pub use effects::{
     GenericRoughSurface,
 };
 pub use height_map::AppearanceHeightMap;
+pub use material_metadata::{MaterialMetadata, MaterialType};
 pub use metal::{MetalAppearance, MetalFinish, MetalKind};
 use oblikovati_api::{
     contract::{Appearance, Material},
@@ -151,6 +153,7 @@ pub struct DocumentAssets {
     materials: AssetCollection<MaterialAsset>,
     appearances: AssetCollection<AppearanceAsset>,
     appearance_metadata: std::collections::BTreeMap<String, AppearanceMetadata>,
+    material_metadata: std::collections::BTreeMap<String, MaterialMetadata>,
     pub assignments: AssetAssignments,
 }
 impl DocumentAssets {
@@ -259,6 +262,40 @@ impl DocumentAssets {
         Ok(())
     }
 
+    /// Read the authored material metadata; example: `assets.material_metadata("custom")`.
+    pub fn material_metadata(&self, id: &str) -> Option<&MaterialMetadata> {
+        self.material_metadata.get(id)
+    }
+
+    /// Iterate persisted material metadata; example: `assets.material_metadata_entries().count()`.
+    pub fn material_metadata_entries(&self) -> impl Iterator<Item = (&str, &MaterialMetadata)> {
+        self.material_metadata
+            .iter()
+            .map(|(id, metadata)| (id.as_str(), metadata))
+    }
+
+    /// Set or clear a document material's metadata; example: `assets.set_material_metadata(id, metadata)?`.
+    pub fn set_material_metadata(
+        &mut self,
+        id: &str,
+        metadata: MaterialMetadata,
+    ) -> Result<(), String> {
+        if self.materials.get(id).is_none() {
+            return Err(format!(
+                "material {id:?}: expected a document-owned definition for its metadata"
+            ));
+        }
+        metadata
+            .validate()
+            .map_err(|cause| format!("material {id:?}: {cause}"))?;
+        if metadata == MaterialMetadata::default() {
+            self.material_metadata.remove(id);
+        } else {
+            self.material_metadata.insert(id.into(), metadata);
+        }
+        Ok(())
+    }
+
     /// Test whether the document has no authored asset content; example: `assets.is_empty()` for recipe omission.
     pub fn is_empty(&self) -> bool {
         self.materials.ordered().next().is_none()
@@ -272,6 +309,7 @@ impl PartialEq for DocumentAssets {
         self.materials.ordered().eq(other.materials.ordered())
             && self.appearances.ordered().eq(other.appearances.ordered())
             && self.appearance_metadata == other.appearance_metadata
+            && self.material_metadata == other.material_metadata
             && self.assignments == other.assignments
     }
 }

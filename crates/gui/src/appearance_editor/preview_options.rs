@@ -5,7 +5,7 @@ use crate::asset_browser_view::{PreviewLight, paint_appearance_preview, paint_cu
 use imgui::Ui;
 
 #[derive(Default)]
-pub(super) struct PreviewOptions {
+pub(crate) struct PreviewOptions {
     cube: bool,
     environment: usize,
 }
@@ -27,7 +27,7 @@ const ENVIRONMENTS: [(&str, PreviewLight); 4] = [
 ];
 
 impl PreviewOptions {
-    pub(super) fn draw(&mut self, ui: &Ui, asset: &GuiAssetChoice) {
+    pub(crate) fn draw(&mut self, ui: &Ui, asset: &GuiAssetChoice) {
         let [left, top] = ui.cursor_screen_pos();
         let width = ui.content_region_avail()[0];
         ui.dummy([width, 116.]);
