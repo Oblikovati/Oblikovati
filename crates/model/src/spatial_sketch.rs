@@ -14,6 +14,9 @@ pub use constraints::{
     SpatialSketchRadiusAnnotation, align_segment_colinear_to_line,
     project_point_onto_supporting_line,
 };
+#[path = "spatial_sketch_equal.rs"]
+mod equal;
+pub use equal::{SpatialSketchEqualConstraint, resize_arc_to_radius, resize_segment_to_length};
 #[path = "spatial_sketch_helix.rs"]
 mod helix;
 pub use helix::{HelixFrame, SpatialSketchHelix};
@@ -70,6 +73,7 @@ pub struct SpatialSketch {
     axis_constraints: Vec<SpatialSketchAxisConstraint>,
     fix_constraints: Vec<SpatialSketchFixConstraint>,
     colinear_constraints: Vec<SpatialSketchColinearConstraint>,
+    equal_constraints: Vec<SpatialSketchEqualConstraint>,
     length_annotations: Vec<SpatialSketchLengthAnnotation>,
     radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
     visible: bool,
@@ -99,6 +103,8 @@ pub struct SpatialSketchRecipe {
     pub fix_constraints: Vec<SpatialSketchFixConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colinear_constraints: Vec<SpatialSketchColinearConstraint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub equal_constraints: Vec<SpatialSketchEqualConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub length_annotations: Vec<SpatialSketchLengthAnnotation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -260,6 +266,7 @@ impl SpatialSketch {
             axis_constraints,
             Vec::new(),
             Vec::new(),
+            Vec::new(),
             length_annotations,
             radius_annotations,
             visible,
@@ -280,6 +287,7 @@ impl SpatialSketch {
         axis_constraints: Vec<SpatialSketchAxisConstraint>,
         fix_constraints: Vec<SpatialSketchFixConstraint>,
         colinear_constraints: Vec<SpatialSketchColinearConstraint>,
+        equal_constraints: Vec<SpatialSketchEqualConstraint>,
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
         radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
         visible: bool,
@@ -300,6 +308,7 @@ impl SpatialSketch {
             &axis_constraints,
             &fix_constraints,
             &colinear_constraints,
+            &equal_constraints,
             &length_annotations,
             &radius_annotations,
         )?;
@@ -316,6 +325,7 @@ impl SpatialSketch {
             axis_constraints,
             fix_constraints,
             colinear_constraints,
+            equal_constraints,
             length_annotations,
             radius_annotations,
             visible,
@@ -343,6 +353,7 @@ impl SpatialSketch {
             self.axis_constraints,
             self.fix_constraints,
             self.colinear_constraints,
+            self.equal_constraints,
             length_annotations,
             self.radius_annotations,
             self.visible,
@@ -365,47 +376,6 @@ impl SpatialSketch {
             self.splines,
             center_points,
             self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
-    }
-
-    /// Replace the sketch's axis-alignment constraints while preserving all other geometry.
-    pub fn with_axis_constraints(
-        self,
-        axis_constraints: Vec<SpatialSketchAxisConstraint>,
-    ) -> Result<Self, String> {
-        Self::with_complete_spatial_geometry(
-            self.id,
-            self.name,
-            self.points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            axis_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
-    }
-
-    /// Replace the sketch's helical curves after validating identities and parameters.
-    pub fn with_helices(self, helices: Vec<SpatialSketchHelix>) -> Result<Self, String> {
-        Self::with_complete_spatial_geometry(
-            self.id,
-            self.name,
-            self.points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            helices,
             self.constraints,
             self.axis_constraints,
             self.length_annotations,

@@ -420,6 +420,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartColinear) => {
             IconGlyph::Collinear
         }
+        GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::StartEqual
+            | crate::GuiSpatialSketchAction::StartEqualFromSearch,
+        ) => IconGlyph::Equal,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ApplyFixToSelected) => {
             IconGlyph::Fix
         }

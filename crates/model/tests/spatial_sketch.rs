@@ -466,3 +466,5 @@ fn line_construction_and_control_vertex_spline_round_trip_and_sample() {
 mod coincident_tests;
 #[path = "spatial_sketch_colinear/tests.rs"]
 mod colinear_tests;
+#[path = "spatial_sketch_equal/tests.rs"]
+mod equal_tests;

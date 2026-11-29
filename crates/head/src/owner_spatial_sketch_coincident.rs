@@ -76,6 +76,7 @@ impl<
         st.coincident.active = true;
         st.coincident.first = None;
         st.colinear.reset_for_sketch();
+        st.equal.reset_for_sketch();
         true
     }
 
