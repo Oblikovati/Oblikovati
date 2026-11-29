@@ -276,12 +276,14 @@ pub trait HeadWindow {
             )),
         }
     }
-
+    /// Return the active Extrude profile pick target when Extrude accepts viewport picks.
+    fn extrude_profile_target(&self) -> Option<oblikovati_gui::GuiExtrudeProfilePick> {
+        None
+    }
     /// Apply one view-only input before projecting that same event; example: `window.process_view_input(&event)?`.
     fn process_view_input(&mut self, _: &ViewportEvent) -> Result<bool, String> {
         Ok(false)
     }
-
     /// Project sketch witnesses; example: `window.sketch_pixels(plane, &points)?` for a pick pass.
     fn sketch_pixels(
         &self,
@@ -293,7 +295,6 @@ pub trait HeadWindow {
             .map(|point| self.sketch_pixel(plane, *point))
             .collect()
     }
-
     /// Project ordered picks with individual errors; example: `window.sketch_pixel_results(plane, &points)?`.
     fn sketch_pixel_results(
         &self,

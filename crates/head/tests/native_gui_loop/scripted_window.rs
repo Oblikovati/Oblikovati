@@ -43,6 +43,9 @@ impl HeadWindow for ScriptedGuiWindow {
     ) -> Result<bool, String> {
         self.native.set_tool_feedback(feedback)
     }
+    fn extrude_profile_target(&self) -> Option<oblikovati_gui::GuiExtrudeProfilePick> {
+        self.native.extrude_profile_target()
+    }
     fn validate_gui_constraint_settings(
         &self,
         action: &oblikovati_gui::GuiShellAction,

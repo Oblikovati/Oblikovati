@@ -387,13 +387,7 @@ macro_rules! forward_owner_view_work {
             self.$owner
                 .click_model_with_modifiers(document, line, window, toggle)
         }
-        fn pick_extrude_profile(
-            &mut self,
-            selection: oblikovati_gui::GuiExtrudeProfilePick,
-            line: [[f64; 3]; 2],
-        ) -> Result<bool, String> {
-            self.$owner.pick_extrude_profile(selection, line)
-        }
+        crate::work_extrusion::forward_extrusion_profile_work!($owner);
         fn context_click_model(
             &mut self,
             document: u64,

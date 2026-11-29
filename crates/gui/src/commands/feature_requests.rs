@@ -30,6 +30,23 @@ pub struct GuiExtrudeProfilePick {
     pub generation: u64,
     pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
 }
+/// One certified viewport pick result for Extrude profile selection.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiExtrudeProfileHit {
+    pub pick: GuiExtrudeProfilePick,
+    pub regions: Vec<i32>,
+    pub toggle: bool,
+}
+/// Transient hover state while Extrude is accepting profile picks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiExtrudeProfileHover {
+    pub document: u64,
+    pub generation: u64,
+    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
+    pub pixel: [i32; 2],
+    pub regions: Vec<i32>,
+    pub is_loop: bool,
+}
 /// Bound a new extrusion by the target body's thickness or by selected face keys.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiExtrudeReferenceExtent {

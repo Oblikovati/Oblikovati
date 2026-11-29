@@ -152,13 +152,14 @@ pub use region_identity::{
 mod stored_prism;
 pub use sketch_prism::{
     ConditionalProfileLine, ConditionalProfileMapping, ConditionalProfileVertex,
-    SketchDirectedCurve, SketchPrismSelection, SketchProfileExtent, SketchRegionBoundary,
-    SketchRegionCurveUse, SketchRegionMeasure, certified_sketch_region_measures,
-    certified_sketch_regions, certified_sketch_regions_with_datums,
-    certified_sketch_regions_with_policy, conditional_profile_mapping, offset_sketch_profile,
-    pick_sketch_region, pick_sketch_region_index, retain_certified_sketch_prism,
-    retain_resolved_sketch_prism, retain_selected_sketch_prism, retain_sketch_prism_definition,
-    sketch_profile_extent,
+    SketchDirectedCurve, SketchPrismSelection, SketchProfileExtent, SketchProfilePickTarget,
+    SketchRegionBoundary, SketchRegionCurveUse, SketchRegionMeasure,
+    certified_sketch_region_measures, certified_sketch_regions,
+    certified_sketch_regions_with_datums, certified_sketch_regions_with_policy,
+    conditional_profile_mapping, offset_sketch_profile, pick_sketch_profile,
+    pick_sketch_profile_with_triangles, pick_sketch_region, pick_sketch_region_index,
+    retain_certified_sketch_prism, retain_resolved_sketch_prism, retain_selected_sketch_prism,
+    retain_sketch_prism_definition, sketch_profile_extent, sketch_profile_region_triangles,
 };
 pub use stored_prism::retain_stored_sketch_prism;
 

@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod boundary;
+pub(crate) mod intersecting;
+mod intersecting_cells;
 mod profile_offset;
+mod profile_pick;
 pub(crate) mod regions;
 pub use profile_offset::offset_sketch_profile;
+pub use profile_pick::{
+    SketchProfilePickTarget, pick_sketch_profile, pick_sketch_profile_with_triangles,
+    sketch_profile_region_triangles,
+};
 pub use regions::{
     SketchRegionBoundary, SketchRegionCurveUse, SketchRegionMeasure,
     certified_sketch_region_measures, certified_sketch_regions,

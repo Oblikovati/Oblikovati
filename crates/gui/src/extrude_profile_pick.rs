@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Pick certified regions for a New Solid draft, including after Clear or Apply.
+//! Pick certified regions or closed loops for a New Solid draft, including after Clear or Apply.
 use super::{ExtrudeDialog, GuiCommandState, GuiShellAction};
-use crate::GuiExtrudeProfilePick;
+use crate::{GuiExtrudeProfileHover, GuiExtrudeProfilePick};
 use imgui::Ui;
+
+const LOOP_STATUS_PROMPT: &str = "Click to add regions within the loop";
+const REGION_STATUS_PROMPT: &str = "Select profile";
 
 impl ExtrudeDialog {
     pub(super) fn open_requested_draft(&mut self, state: &GuiCommandState) {
@@ -65,6 +68,7 @@ impl ExtrudeDialog {
         }
         false
     }
+
     pub(super) fn await_profile_pick(
         &mut self,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
@@ -77,7 +81,10 @@ impl ExtrudeDialog {
         self.profile_pick_request = self.profile_pick_request.wrapping_add(1);
     }
 
-    fn profile_pick_target(&self, state: &GuiCommandState) -> Option<GuiExtrudeProfilePick> {
+    pub(crate) fn profile_pick_target(
+        &self,
+        state: &GuiCommandState,
+    ) -> Option<GuiExtrudeProfilePick> {
         let document = self.document?;
         if self.edit_feature.is_some() || self.source_edit || self.reference.awaits_pick() {
             return None;
@@ -99,6 +106,60 @@ impl ExtrudeDialog {
         })
     }
 
+    pub(crate) fn status_prompt(&self, state: &GuiCommandState) -> Option<&'static str> {
+        self.distance_prompt()
+            .or_else(|| self.profile_prompt(state))
+    }
+
+    pub(crate) fn finish_profile_picking(
+        &self,
+        ui: &Ui,
+        request: &crate::GuiFrameRequest,
+        actions: &mut [GuiShellAction],
+    ) -> Option<GuiExtrudeProfilePick> {
+        self.route_profile_pick(&request.commands, actions);
+        self.draw_profile_hover_cue(ui, &request.commands, request.layout_scale());
+        self.profile_pick_target(&request.commands)
+    }
+
+    pub(crate) fn profile_prompt(&self, state: &GuiCommandState) -> Option<&'static str> {
+        let target = self.profile_pick_target(state)?;
+        if let Some(hover) = active_hover(state, target)
+            && hover.is_loop
+        {
+            return Some(LOOP_STATUS_PROMPT);
+        }
+        self.sketch.is_none().then_some(REGION_STATUS_PROMPT)
+    }
+
+    pub(crate) fn draw_profile_hover_cue(&self, ui: &Ui, state: &GuiCommandState, scale: [f32; 2]) {
+        let Some(target) = self.profile_pick_target(state) else {
+            return;
+        };
+        let Some(hover) = active_hover(state, target) else {
+            return;
+        };
+        let has_unselected = hover
+            .regions
+            .iter()
+            .any(|&region| !self.has_selected_region(region));
+        if !has_unselected || scale[0] <= 0. || scale[1] <= 0. {
+            return;
+        }
+        let pos = [
+            hover.pixel[0] as f32 / scale[0] + 14.,
+            hover.pixel[1] as f32 / scale[1] + 14.,
+        ];
+        let badge = [16., 16.];
+        let end = [pos[0] + badge[0], pos[1] + badge[1]];
+        let list = ui.get_foreground_draw_list();
+        list.add_rect(pos, end, [0.13, 0.77, 0.37, 0.92])
+            .filled(true)
+            .rounding(3.)
+            .build();
+        list.add_text([pos[0] + 4., pos[1] + 1.], [1., 1., 1., 1.], "+");
+    }
+
     pub(crate) fn route_profile_pick(
         &self,
         state: &GuiCommandState,
@@ -109,9 +170,7 @@ impl ExtrudeDialog {
         };
         for action in actions {
             if let GuiShellAction::ClickModel {
-                toggle: false,
-                extrude_profile,
-                ..
+                extrude_profile, ..
             } = action
             {
                 *extrude_profile = Some(pick);
@@ -120,21 +179,78 @@ impl ExtrudeDialog {
     }
 
     pub(super) fn observe_profile_pick(&mut self, state: &GuiCommandState) {
-        if let Some((pick, profile)) = state.extrude_profile_pick
-            && self.profile_pick_target(state) == Some(pick)
-        {
-            // A hit is a single response, including a click on an already selected region.
-            self.profile_pick_request = self.profile_pick_request.wrapping_add(1);
-            if self.sketch.is_none() {
-                self.sketch = Some(pick.sketch);
-                self.profile = profile;
-                self.profile_pick_sketch = None;
-            } else if self.profile != profile
-                && !self.additional_profiles.contains(&i64::from(profile))
-            {
-                self.additional_profiles.push(i64::from(profile));
+        let Some(hit) = state.extrude_profile_pick.as_ref() else {
+            return;
+        };
+        if self.profile_pick_target(state) != Some(hit.pick) || hit.regions.is_empty() {
+            return;
+        }
+        // A hit is a single response, including a click on an already selected region.
+        self.profile_pick_request = self.profile_pick_request.wrapping_add(1);
+        if hit.toggle {
+            for &region in &hit.regions {
+                self.toggle_region(hit.pick.sketch, region);
             }
-            self.commit_error = None;
+        } else {
+            for &region in &hit.regions {
+                self.add_region(hit.pick.sketch, region);
+            }
+        }
+        self.commit_error = None;
+    }
+
+    fn has_selected_region(&self, region: i32) -> bool {
+        self.sketch.is_some()
+            && (self.profile == region || self.additional_profiles.contains(&i64::from(region)))
+    }
+
+    fn add_region(
+        &mut self,
+        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        region: i32,
+    ) {
+        if self.sketch.is_none() {
+            self.sketch = Some(sketch);
+            self.profile = region;
+            self.profile_pick_sketch = None;
+        } else if self.profile != region && !self.additional_profiles.contains(&i64::from(region)) {
+            self.additional_profiles.push(i64::from(region));
         }
     }
+
+    fn toggle_region(
+        &mut self,
+        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        region: i32,
+    ) {
+        if !self.has_selected_region(region) {
+            self.add_region(sketch, region);
+            return;
+        }
+        if self.profile == region {
+            if let Some(next) = self.additional_profiles.first().copied() {
+                self.additional_profiles.remove(0);
+                if let Ok(promoted) = i32::try_from(next) {
+                    self.profile = promoted;
+                }
+            } else {
+                self.await_profile_pick(sketch);
+            }
+            return;
+        }
+        self.additional_profiles
+            .retain(|&index| index != i64::from(region));
+    }
+}
+
+fn active_hover(
+    state: &GuiCommandState,
+    target: GuiExtrudeProfilePick,
+) -> Option<&GuiExtrudeProfileHover> {
+    state.extrude_profile_hover.as_ref().filter(|hover| {
+        hover.document == target.document
+            && hover.generation == target.generation
+            && hover.sketch == target.sketch
+            && !hover.regions.is_empty()
+    })
 }

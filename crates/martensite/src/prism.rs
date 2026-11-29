@@ -27,7 +27,7 @@ pub use named::{
     prepare_dependent_named_publication, prepare_full_named_publication, preview_sculpt_curves,
     retain_certified_named_sketch_prism, retain_named_sketch_prism, validate_full_named_snapshot,
 };
-mod mesh;
+pub(crate) mod mesh;
 pub(crate) mod placement;
 pub(crate) mod profile;
 mod provenance;

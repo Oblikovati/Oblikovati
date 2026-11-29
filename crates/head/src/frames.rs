@@ -240,6 +240,10 @@ fn process_frame_inputs(
         changed |= gui.changed;
         if gui.consumed_input {
             changed |= window.set_tool_feedback(None)?;
+            changed |= owner.clear_extrude_profile_hover();
+        }
+        if window.extrude_profile_target().is_none() {
+            changed |= owner.clear_extrude_profile_hover();
         }
         if !gui.consumed_input {
             if gui.sketch_double_click && gui::dispatch_sketch_double_click(window, owner, event)? {

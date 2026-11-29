@@ -18,13 +18,33 @@ macro_rules! work_extrusion {
         }
 
         /// Classify an extrusion profile on the active sketch.
-        /// Example: `work.pick_extrude_profile(selection, ray)?` before previewing the draft.
+        /// Example: `work.pick_extrude_profile(selection, ray, 0.04, false)?` before previewing the draft.
         fn pick_extrude_profile(
             &mut self,
             _: oblikovati_gui::GuiExtrudeProfilePick,
             _: [[f64; 3]; 2],
+            _: f64,
+            _: bool,
         ) -> Result<bool, String> {
             Ok(false)
+        }
+
+        /// Update transient hover prehighlight while Extrude is accepting profile picks.
+        /// Example: `work.hover_extrude_profile(selection, ray, pixel, 0.04)?`.
+        fn hover_extrude_profile(
+            &mut self,
+            _: oblikovati_gui::GuiExtrudeProfilePick,
+            _: [[f64; 3]; 2],
+            _: [i32; 2],
+            _: f64,
+        ) -> Result<Option<oblikovati_viewport::ViewportSketchFeedback>, String> {
+            Ok(None)
+        }
+
+        /// Clear transient Extrude profile hover prehighlight.
+        /// Example: `work.clear_extrude_profile_hover()`.
+        fn clear_extrude_profile_hover(&mut self) -> bool {
+            false
         }
 
         /// Commit an extrusion draft after its certified preview.
@@ -37,3 +57,32 @@ macro_rules! work_extrusion {
     };
 }
 pub(crate) use work_extrusion;
+
+macro_rules! forward_extrusion_profile_work {
+    ($owner:ident) => {
+        fn pick_extrude_profile(
+            &mut self,
+            selection: oblikovati_gui::GuiExtrudeProfilePick,
+            line: [[f64; 3]; 2],
+            perimeter_tolerance: f64,
+            toggle: bool,
+        ) -> Result<bool, String> {
+            self.$owner
+                .pick_extrude_profile(selection, line, perimeter_tolerance, toggle)
+        }
+        fn hover_extrude_profile(
+            &mut self,
+            selection: oblikovati_gui::GuiExtrudeProfilePick,
+            line: [[f64; 3]; 2],
+            pixel: [i32; 2],
+            perimeter_tolerance: f64,
+        ) -> Result<Option<oblikovati_viewport::ViewportSketchFeedback>, String> {
+            self.$owner
+                .hover_extrude_profile(selection, line, pixel, perimeter_tolerance)
+        }
+        fn clear_extrude_profile_hover(&mut self) -> bool {
+            self.$owner.clear_extrude_profile_hover()
+        }
+    };
+}
+pub(crate) use forward_extrusion_profile_work;

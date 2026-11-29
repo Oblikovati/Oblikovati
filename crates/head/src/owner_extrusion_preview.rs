@@ -343,6 +343,13 @@ impl<
         {
             self.clear_extrusion_preview();
         }
+        if self
+            .extrusion_profile_hover
+            .as_ref()
+            .is_some_and(|hover| Some((hover.document, hover.generation)) != current)
+        {
+            self.clear_extrude_profile_hover();
+        }
         let stale = self.component_preview.as_ref().is_some_and(|preview| {
             current.map(|(document, _)| document) != Some(preview.assembly)
                 || preview.generations != self.component_preview_generations()
@@ -374,6 +381,12 @@ impl<
                     .triangles
                     .extend(preview.triangles.iter().copied());
             }
+        }
+        if let Some(hover) = &self.extrusion_profile_hover {
+            update
+                .scene
+                .triangles
+                .extend(hover.scene.triangles.iter().copied());
         }
         if let Some(preview) = &self.component_preview {
             update

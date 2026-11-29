@@ -97,7 +97,7 @@ impl GuiFrameEngine {
             (
                 self.command_alias.text(),
                 self.extrude_dialog
-                    .distance_prompt()
+                    .status_prompt(&request.commands)
                     .or_else(|| self.create_dialogs.status_prompt(&request.commands))
                     .or_else(|| self.offset_plane.status_prompt())
                     .or_else(|| self.direct_edit_dialog.status_prompt())
@@ -133,30 +133,16 @@ impl GuiFrameEngine {
             &mut self.home,
             &mut selected,
         );
-        let mut open_inference_scope = false;
-        selected.retain(|action| {
-            if matches!(action, GuiShellAction::OpenInferenceScope) {
-                open_inference_scope = true;
-                return false;
-            }
-            if let GuiShellAction::OpenClearBodyAppearance { document } = action {
-                self.clear_appearance.open(*document);
-                return false;
-            }
-            if matches!(action, GuiShellAction::OpenIProperties) {
-                self.metadata.open(&request.commands);
-                return false;
-            }
-            if matches!(action, GuiShellAction::OpenHistoryBrowser) {
-                self.history_browser.open();
-                return false;
-            }
-            if matches!(action, GuiShellAction::OpenSelectionFilter) {
-                self.selection_filter.open();
-                return false;
-            }
-            true
-        });
+        let open_inference_scope = super::model_click::take_utility_panel_actions(
+            (
+                &mut self.clear_appearance,
+                &mut self.metadata,
+                &mut self.history_browser,
+                &mut self.selection_filter,
+            ),
+            &request.commands,
+            &mut selected,
+        );
         super::inference_dialog::draw(
             &mut self.inference_scope,
             ui,
@@ -191,12 +177,21 @@ impl GuiFrameEngine {
             selector_context_gesture,
             &mut selected,
         );
-        self.extrude_dialog
-            .route_profile_pick(&request.commands, &mut selected);
-        if selected.contains(&GuiShellAction::OpenModelStateTable) {
-            self.model_state_table.open(&request.commands);
-        }
-        selected.retain(|action| !matches!(action, GuiShellAction::OpenModelStateTable));
+        let extrude_profile_target =
+            self.extrude_dialog
+                .finish_profile_picking(ui, request, &mut selected);
+        selected.retain(|action| match action {
+            GuiShellAction::OpenModelStateTable => {
+                self.model_state_table.open(&request.commands);
+                false
+            }
+            GuiShellAction::OpenSketchPattern { sketch, pattern } => {
+                self.sketch_pattern
+                    .open_edit(&request.commands, *sketch, *pattern);
+                false
+            }
+            _ => true,
+        });
         self.model_state_table
             .panel(ui, &request.commands, &mut selected);
         super::work_plane::sync_offset_plane(
@@ -206,13 +201,6 @@ impl GuiFrameEngine {
             &mut self.create_dialogs.work_plane,
             &mut selected,
         );
-        for action in &selected {
-            if let GuiShellAction::OpenSketchPattern { sketch, pattern } = action {
-                self.sketch_pattern
-                    .open_edit(&request.commands, *sketch, *pattern);
-            }
-        }
-        selected.retain(|action| !matches!(action, GuiShellAction::OpenSketchPattern { .. }));
         if !self.home.active {
             if let Some(zoom) = self.ribbon.customization.pending_zoom.take() {
                 self.orientation.run_zoom(zoom, request, &mut selected);
@@ -433,7 +421,6 @@ impl GuiFrameEngine {
         self.known_document_type = request.commands.document_type;
         self.workspaces.note_created(&selected);
         let (popup_open, doubled) = sketch_activation(ui, request, &mut self.popup_was_open);
-        // A dialog over the workspace is not a picture of the document, nor of its tab.
         if popup_open {
             self.document_tabs.previews.showing = None;
         }
@@ -445,10 +432,10 @@ impl GuiFrameEngine {
         let snapshot = self.capture_controls(request.extent)?;
         let mut activity = frame_activity()?;
         let mut capture = input_capture(self.context.io());
-        capture.keyboard &= !keys.tool_keyboard;
-        // Keep sketch shortcuts after ribbon clicks, except while a widget or popup owns the keys.
-        capture.keyboard &= capture.text || self.context.io().nav_visible;
-        capture.keyboard |= popup_open
+        capture.keyboard = (capture.keyboard
+            & !keys.tool_keyboard
+            & (capture.text || self.context.io().nav_visible))
+            || popup_open
             || self.ribbon.tips.consumed
             || self.workspace.browser_consumed_arrow()
             || self.ribbon.customization.navigation_consumed;
@@ -490,6 +477,7 @@ impl GuiFrameEngine {
             actions: selected,
             parameter_actions,
             constraint_hover,
+            extrude_profile_target,
             capture,
             sketch_double_click: doubled,
             activity,

@@ -30,6 +30,44 @@ impl GuiFrameEngine {
     }
 }
 
+pub(super) fn take_utility_panel_actions(
+    panels: (
+        &mut crate::clear_appearance::ClearAppearance,
+        &mut crate::application::document_metadata::MetadataEditor,
+        &mut crate::history_browser::HistoryBrowser,
+        &mut crate::selection_filter::SelectionFilterPanel,
+    ),
+    commands: &GuiCommandState,
+    selected: &mut Vec<GuiShellAction>,
+) -> bool {
+    let (clear_appearance, metadata, history_browser, selection_filter) = panels;
+    let mut open_inference_scope = false;
+    selected.retain(|action| match action {
+        GuiShellAction::OpenInferenceScope => {
+            open_inference_scope = true;
+            false
+        }
+        GuiShellAction::OpenClearBodyAppearance { document } => {
+            clear_appearance.open(*document);
+            false
+        }
+        GuiShellAction::OpenIProperties => {
+            metadata.open(commands);
+            false
+        }
+        GuiShellAction::OpenHistoryBrowser => {
+            history_browser.open();
+            false
+        }
+        GuiShellAction::OpenSelectionFilter => {
+            selection_filter.open();
+            false
+        }
+        _ => true,
+    });
+    open_inference_scope
+}
+
 impl crate::ribbon::DocumentRibbon {
     pub(crate) fn cancel_unrouted_model_pick(&mut self, actions: &[GuiShellAction]) -> bool {
         if actions
