@@ -136,6 +136,10 @@ pub(super) fn modify(
             GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start),
         ),
         ("Delete", GuiShellAction::DeleteSketchSelection),
+        (
+            "Trim",
+            GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start),
+        ),
     ]
     .into_iter()
     .enumerate()

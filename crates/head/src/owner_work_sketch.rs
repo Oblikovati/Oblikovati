@@ -10,24 +10,7 @@ impl<
 > crate::HeadSketchWork for DesktopOwner<O, W, F, G, R, S>
 {
     fn set_sketch_isolation_from_gui(&mut self, isolated: bool) -> Result<bool, String> {
-        let edit = self
-            .active_sketch_edit()
-            .ok_or("sketch isolation: expected an active sketch")?;
-        if self
-            .files
-            .document_type(edit.document)
-            .map_err(|error| error.to_string())?
-            != oblikovati_api::types::DOCUMENT_PART
-        {
-            return Err(format!(
-                "sketch isolation document {}: expected a part",
-                edit.document
-            ));
-        }
-        self.files
-            .commands(edit.document)
-            .map_err(|error| error.to_string())?
-            .set_sketch_isolated(isolated)
+        self.set_sketch_isolation(isolated)
     }
     fn sketch_tool_candidate(
         &mut self,
@@ -340,6 +323,12 @@ impl<
         action: oblikovati_gui::GuiSketchMoveAction,
     ) -> Result<bool, String> {
         self.sketch_move_command(action)
+    }
+    fn sketch_trim_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchTrimAction,
+    ) -> Result<bool, String> {
+        self.sketch_trim_command(action)
     }
     fn sketch_curvature_from_gui(
         &mut self,

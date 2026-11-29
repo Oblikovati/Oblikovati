@@ -353,6 +353,7 @@ mod tests {
 }
 
 mod sketch_split;
+mod sketch_trim;
 
 mod sketch_placement_recipe;
 mod sketch_polyline;

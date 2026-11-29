@@ -108,3 +108,5 @@ pub use measure::{
 };
 mod picking;
 pub use picking::{SketchEntityPickWitness, SketchPickQuery, nearest_sketch_entity_candidate};
+mod trim;
+pub use trim::{default_trim_options, plan_sketch_trim};

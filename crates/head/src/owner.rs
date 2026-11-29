@@ -91,7 +91,7 @@ mod sketch_formats;
 #[path = "owner_sketch_geometric.rs"]
 mod sketch_geometric;
 #[path = "owner_sketch_interaction.rs"]
-mod sketch_interaction;
+pub(crate) mod sketch_interaction;
 #[path = "owner_sketch_move.rs"]
 pub(crate) mod sketch_move;
 #[path = "owner_sketch_pattern.rs"]

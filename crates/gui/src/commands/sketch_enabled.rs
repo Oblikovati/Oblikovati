@@ -149,3 +149,22 @@ pub(super) fn open_pattern(
             })
         })
 }
+
+pub(super) fn sketch_move(state: &GuiCommandState, action: crate::GuiSketchMoveAction) -> bool {
+    match action {
+        crate::GuiSketchMoveAction::Start => state.sketch_at_ready && !state.transaction_open,
+        crate::GuiSketchMoveAction::Done => state.sketch_move.is_some(),
+        crate::GuiSketchMoveAction::SetOptimizeSingle(_)
+        | crate::GuiSketchMoveAction::SetCopy(_) => state
+            .sketch_move
+            .is_some_and(|status| status.stage == crate::GuiSketchMoveStage::Geometry),
+        crate::GuiSketchMoveAction::CancelRejection => state
+            .sketch_move
+            .is_some_and(|status| status.stage == crate::GuiSketchMoveStage::ZeroDisplacement),
+        crate::GuiSketchMoveAction::ChooseBase => {
+            state.sketch_move.is_some_and(|status| {
+                status.stage == crate::GuiSketchMoveStage::Geometry && status.selection_count > 0
+            }) && !state.transaction_open
+        }
+    }
+}

@@ -363,6 +363,7 @@ impl GuiFrameEngine {
         let editors = (&mut self.sketch_text, &mut self.curvature_settings);
         Self::draw_sketch_editors(editors, ui, commands, &mut selected);
         crate::sketch::line::command_menu(ui, commands, &mut selected);
+        crate::sketch::trim::command_menu(ui, commands, &mut selected);
         self.precise_input
             .panel(ui, &request.commands, &mut selected);
         crate::sketch::inspect::canvas_menu(

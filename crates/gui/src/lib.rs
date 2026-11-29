@@ -142,6 +142,7 @@ pub use sketch::text::{
     GuiSketchTextAction, GuiSketchTextDraft, GuiSketchTextEditorFields, GuiSketchTextFieldSources,
     GuiSketchTextFormatting, GuiSketchTextPresetId,
 };
+pub use sketch::trim::GuiSketchTrimAction;
 mod sketch_flyouts;
 mod sketch_formats;
 mod sketch_tools;
