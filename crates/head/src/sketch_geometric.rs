@@ -21,10 +21,11 @@ use operands::OperandCategory::{Circular, Elliptical, Line, Point};
 
 pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> bool {
     match choice {
-        GuiSketchConstraint::Parallel | GuiSketchConstraint::Perpendicular => {
+        GuiSketchConstraint::Parallel
+        | GuiSketchConstraint::Perpendicular
+        | GuiSketchConstraint::Collinear => {
             matches!(operands::category(kind), Some(Line | Elliptical))
         }
-        GuiSketchConstraint::Collinear => operands::category(kind) == Some(Line),
         GuiSketchConstraint::Concentric => {
             matches!(operands::category(kind), Some(Circular | Elliptical))
         }
@@ -51,13 +52,16 @@ pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'stati
         GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
             "Select a line or two points (hold Shift to switch modes). Escape cancels."
         }
-        GuiSketchConstraint::Parallel | GuiSketchConstraint::Perpendicular if has_pick => {
+        GuiSketchConstraint::Parallel
+        | GuiSketchConstraint::Perpendicular
+        | GuiSketchConstraint::Collinear
+            if has_pick =>
+        {
             "Select second line or ellipse axis. Escape cancels."
         }
-        GuiSketchConstraint::Parallel | GuiSketchConstraint::Perpendicular => {
-            "Select first line or ellipse axis. Escape cancels."
-        }
-        GuiSketchConstraint::Collinear => "Select two lines. Escape cancels.",
+        GuiSketchConstraint::Parallel
+        | GuiSketchConstraint::Perpendicular
+        | GuiSketchConstraint::Collinear => "Select first line or ellipse axis. Escape cancels.",
         GuiSketchConstraint::Equal => "Select two lines, or two circles/arcs. Escape cancels.",
         GuiSketchConstraint::Concentric if has_pick => {
             "Select second arc, circle, or ellipse. Escape cancels."
@@ -118,6 +122,13 @@ impl SketchGeometricState {
         if self.choice == GuiSketchConstraint::Perpendicular {
             return Ok(axis_relation_requests(
                 GEO_CONSTRAINT_PERPENDICULAR,
+                &operands,
+                index,
+            ));
+        }
+        if self.choice == GuiSketchConstraint::Collinear {
+            return Ok(axis_relation_requests(
+                GEO_CONSTRAINT_COLLINEAR,
                 &operands,
                 index,
             ));

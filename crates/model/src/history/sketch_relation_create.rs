@@ -101,6 +101,35 @@ impl DocumentSnapshot {
                 geometry = preserved;
             }
         }
+        if targets.is_empty()
+            && let SketchGeometricConstraintCreation::Relation(
+                crate::sketch::PlanarConstraint::Lines {
+                    lines: [_, second],
+                    relation: crate::sketch::LineRelation::Collinear,
+                },
+            ) = input
+            && let Ok(line) = geometry.line(*second)
+        {
+            let anchors = self
+                .resolve_sketch_projected_points(sketch)
+                .map_err(SketchGeometricCreationError::Sketch)?;
+            let preferred_points: Vec<_> = line
+                .endpoints
+                .iter()
+                .filter_map(|pt| geometry.point(*pt).copied().ok())
+                .collect();
+            if let Ok((outcome, _)) = geometry.solve_with_point_preferences(
+                &self.parameters,
+                &anchors,
+                &preferred_points,
+                options,
+                || false,
+            ) && outcome.numerical().termination
+                == oblikovati_solve::nonlinear::SolveTermination::Converged
+            {
+                geometry = outcome.into_candidate();
+            }
+        }
         let preference = self
             .apply_geometric_preference(sketch, &mut geometry, &targets, options)
             .map_err(SketchGeometricCreationError::Sketch)?;

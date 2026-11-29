@@ -84,6 +84,43 @@ fn relation_marks_for(
                 })
                 .collect()
         }
+        PlanarConstraint::Lines {
+            lines,
+            relation: LineRelation::Collinear,
+        } => {
+            let related = lines.to_vec();
+            [(lines[0], 0.35), (lines[1], 0.65)]
+                .into_iter()
+                .filter_map(|(line, t)| {
+                    Some(RelationMark {
+                        id,
+                        at: line_fraction(geometry, line, t)?,
+                        text: "Col".into(),
+                        related: related.clone(),
+                    })
+                })
+                .collect()
+        }
+        PlanarConstraint::AxisCollinear { axes } => {
+            let related = vec![axes[0].entity(), axes[1].entity()];
+            axes.iter()
+                .filter_map(|axis| {
+                    let at = match *axis {
+                        SketchAxisOperand::Line { line } => line_fraction(geometry, line, 0.25)?,
+                        SketchAxisOperand::Ellipse {
+                            ellipse,
+                            major_axis,
+                        } => ellipse_axis_mark(geometry, ellipse, major_axis)?,
+                    };
+                    Some(RelationMark {
+                        id,
+                        at,
+                        text: "Col".into(),
+                        related: related.clone(),
+                    })
+                })
+                .collect()
+        }
         PlanarConstraint::AxisRelation {
             axes,
             perpendicular,
@@ -384,6 +421,12 @@ fn point_pair_middle(geometry: &Sketch2D, points: [SketchEntityId; 2]) -> Option
         point_at(geometry, points[1])?,
     );
     Some([(first[0] + second[0]) * 0.5, (first[1] + second[1]) * 0.5])
+}
+fn line_fraction(geometry: &Sketch2D, line: SketchEntityId, t: f64) -> Option<[f64; 2]> {
+    let endpoints = geometry.line(line).ok()?.endpoints;
+    let a = point_at(geometry, endpoints[0])?;
+    let b = point_at(geometry, endpoints[1])?;
+    Some([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
 }
 fn line_middle(geometry: &Sketch2D, line: SketchEntityId) -> Option<[f64; 2]> {
     let [start, end] = geometry.line(line).ok()?.endpoints;

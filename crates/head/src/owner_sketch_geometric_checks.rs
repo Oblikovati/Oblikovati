@@ -152,9 +152,14 @@ impl<
                 }
             }
             GeometricConflict::OverConstrained => {
-                self.sketch_memory.constraint_dialog = Some(GuiConstraintDialogState {
-                    kind: GuiConstraintDialogKind::OverConstrained,
-                });
+                let frequency = self
+                    .prompt_frequencies
+                    .frequency(ApplicationPrompt::OverConstrainedSketch);
+                if !frequency.suppressed() {
+                    self.sketch_memory.constraint_dialog = Some(GuiConstraintDialogState {
+                        kind: GuiConstraintDialogKind::OverConstrained,
+                    });
+                }
             }
         }
         false
@@ -292,6 +297,7 @@ impl<
                     | GuiSketchConstraint::Vertical
                     | GuiSketchConstraint::Parallel
                     | GuiSketchConstraint::Perpendicular
+                    | GuiSketchConstraint::Collinear
             )
             && let Some(ellipse_id) = tool.hovered_ellipse
         {

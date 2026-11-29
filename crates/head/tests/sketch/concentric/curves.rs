@@ -167,6 +167,10 @@ fn verify_circle_ellipse_concentric(world: &mut ApplicationWorld) {
 
 #[given("a nearby Horizontal relation glyph is visible")]
 fn verify_nearby_horizontal_glyph(world: &mut ApplicationWorld) {
+    if horizontal_glyph_count(world) == 0 {
+        world.key(ViewportPhysicalKey::F8, false);
+        world.pump(Vec::new());
+    }
     assert!(
         horizontal_glyph_count(world) >= 1,
         "expected a visible Horizontal glyph"

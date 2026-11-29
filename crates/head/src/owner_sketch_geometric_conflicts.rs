@@ -104,6 +104,14 @@ pub(super) fn detect_geometric_conflict(
         }
     } else if kind == GEO_CONSTRAINT_PERPENDICULAR {
         return detect_perpendicular_conflict(geometry, request, refs);
+    } else if kind == GEO_CONSTRAINT_COLLINEAR
+        && let [a, b] = *refs
+    {
+        return detect_collinear_conflict(
+            geometry,
+            [SketchEntityId(a), SketchEntityId(b)],
+            request,
+        );
     } else if kind == GEO_CONSTRAINT_CONCENTRIC
         && let [a, b] = *refs
     {
@@ -114,6 +122,61 @@ pub(super) fn detect_geometric_conflict(
         if centers_have_driving_distance(geometry, pair) {
             return Some(GeometricConflict::OverConstrained);
         }
+    }
+    None
+}
+
+fn detect_collinear_conflict(
+    geometry: &Sketch2D,
+    pair: [SketchEntityId; 2],
+    request: &AddConstraintArgs,
+) -> Option<GeometricConflict> {
+    if has_line_relation(geometry, pair, LineRelation::Collinear)
+        || geometry.constraints().iter().any(|c| {
+            matches!(c.relation, PlanarConstraint::AxisCollinear { axes } if {
+                let ids = [axes[0].entity(), axes[1].entity()];
+                ids == pair || ids == [pair[1], pair[0]]
+            })
+        })
+    {
+        return Some(GeometricConflict::AlreadyExists);
+    }
+    if curve_is_fixed(geometry, pair[0]) && curve_is_fixed(geometry, pair[1]) {
+        return Some(GeometricConflict::FixedOrReference);
+    }
+    let major_one = request
+        .use_ellipse_one_major_axis
+        .as_deref()
+        .copied()
+        .unwrap_or(true);
+    let major_two = request
+        .use_ellipse_two_major_axis
+        .as_deref()
+        .copied()
+        .unwrap_or(true);
+    let (line_id, ellipse_id, major_axis) =
+        if geometry.line(pair[0]).is_ok() && geometry.ellipse(pair[1]).is_ok() {
+            (pair[0], pair[1], major_two)
+        } else if geometry.ellipse(pair[0]).is_ok() && geometry.line(pair[1]).is_ok() {
+            (pair[1], pair[0], major_one)
+        } else {
+            return None;
+        };
+    if !curve_is_fixed(geometry, line_id) {
+        return None;
+    }
+    let line = geometry.line(line_id).ok()?;
+    let (a, b) = (
+        geometry.point(line.endpoints[0]).ok()?,
+        geometry.point(line.endpoints[1]).ok()?,
+    );
+    let dx = (b.position[0] - a.position[0]).abs();
+    let dy = (b.position[1] - a.position[1]).abs();
+    if (has_ellipse_alignment(geometry, ellipse_id, major_axis, false) && dy > 1e-6 * dx.max(1.0))
+        || (has_ellipse_alignment(geometry, ellipse_id, major_axis, true)
+            && dx > 1e-6 * dy.max(1.0))
+    {
+        return Some(GeometricConflict::OverConstrained);
     }
     None
 }

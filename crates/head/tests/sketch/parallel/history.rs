@@ -93,6 +93,12 @@ fn first_segment_rotates_and_glyphs_appear(world: &mut ApplicationWorld) {
 
 #[then("the command requests its first line again")]
 fn parallel_requests_first_line_again(world: &mut ApplicationWorld) {
+    if world.state().active_sketch_constraint
+        == Some(oblikovati_gui::GuiSketchConstraint::Collinear)
+    {
+        world.expect_status("Select first line or ellipse axis");
+        return;
+    }
     expect_parallel_first_prompt(world);
 }
 
@@ -167,7 +173,9 @@ fn expand_prompts_in_constraint_dialog(world: &mut ApplicationWorld) {
     let btn = world
         .run_in_window("Create Constraint", "Prompts>>")
         .center();
-    synthetic_click(world, diagnostics::pointer_pixels(btn));
+    let pos = diagnostics::pointer_pixels(btn);
+    synthetic_click(world, pos);
+    world.pump(Vec::new());
 }
 
 #[then("four message-frequency options are visible")]

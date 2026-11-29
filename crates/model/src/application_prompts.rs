@@ -9,6 +9,7 @@ pub enum ApplicationPrompt {
     ExitEnvironment,
     ExistingSectionView,
     DuplicateSketchConstraint,
+    OverConstrainedSketch,
 }
 /// One prompt's frequency; `SuppressForSession` never reaches a stored preference.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,6 +46,7 @@ pub struct PromptPreferences {
     pub exit_environment: PromptFrequency,
     pub existing_section_view: PromptFrequency,
     pub duplicate_sketch_constraint: PromptFrequency,
+    pub over_constrained_sketch: PromptFrequency,
 }
 impl PromptPreferences {
     /// Read one prompt; example: `prompts.frequency(ApplicationPrompt::SaveChanges)`.
@@ -54,6 +56,7 @@ impl PromptPreferences {
             ApplicationPrompt::ExitEnvironment => self.exit_environment,
             ApplicationPrompt::ExistingSectionView => self.existing_section_view,
             ApplicationPrompt::DuplicateSketchConstraint => self.duplicate_sketch_constraint,
+            ApplicationPrompt::OverConstrainedSketch => self.over_constrained_sketch,
         }
     }
     /// Copy with one prompt changed; example: `prompts.with(prompt, PromptFrequency::AlwaysShow)`.
@@ -65,6 +68,7 @@ impl PromptPreferences {
             ApplicationPrompt::DuplicateSketchConstraint => {
                 self.duplicate_sketch_constraint = frequency
             }
+            ApplicationPrompt::OverConstrainedSketch => self.over_constrained_sketch = frequency,
         }
         self
     }
@@ -75,6 +79,7 @@ impl PromptPreferences {
             self.exit_environment,
             self.existing_section_view,
             self.duplicate_sketch_constraint,
+            self.over_constrained_sketch,
         ] {
             if !frequency.durable() {
                 return Err(format!(

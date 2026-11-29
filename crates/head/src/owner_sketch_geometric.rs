@@ -108,6 +108,7 @@ impl<
                     | GuiSketchConstraint::Vertical
                     | GuiSketchConstraint::Parallel
                     | GuiSketchConstraint::Perpendicular
+                    | GuiSketchConstraint::Collinear
             )
         {
             return None;

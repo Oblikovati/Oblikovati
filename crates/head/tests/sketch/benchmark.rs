@@ -22,6 +22,12 @@ mod coincident_points;
 #[path = "coincident/segments.rs"]
 mod coincident_segments;
 #[cfg(target_os = "linux")]
+#[path = "collinear/ellipse.rs"]
+mod collinear_ellipse;
+#[cfg(target_os = "linux")]
+#[path = "collinear/fixtures.rs"]
+mod collinear_fixtures;
+#[cfg(target_os = "linux")]
 #[path = "concentric/circles.rs"]
 mod concentric_circles;
 #[cfg(target_os = "linux")]
@@ -185,6 +191,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "arc-three-point",
     "circle-center-point",
     "circle-tangent",
+    "collinear",
     "concentric",
     "construction",
     "dimension-diameter",
