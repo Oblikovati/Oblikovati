@@ -2,6 +2,14 @@
 # #3574: Windows cannot replace the running tool during workspace builds.
 xtask = "run --locked --target-dir target/xtask --package oblikovati-build --"
 
+# Windows gives the main thread a 1 MiB stack (Linux: 8 MiB); the desktop startup path
+# overflows it in debug builds, so reserve 16 MiB for the executables.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "link-arg=/STACK:16777216"]
+
+[target.'cfg(all(windows, target_env = "gnu"))']
+rustflags = ["-C", "link-arg=-Wl,--stack,16777216"]
+
 # Installed Linux CLI archives locate bundled libraries without a source checkout.
 [target.'cfg(target_os = "linux")']
 rustflags = ["-C", "link-arg=-Wl,-rpath,$ORIGIN/../lib"]
