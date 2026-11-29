@@ -200,6 +200,7 @@ fn expand_prompts(world: &mut ApplicationWorld) {
         .center();
     synthetic_click(world, diagnostics::pointer_pixels(button));
     world.pump(Vec::new());
+    world.pump(Vec::new());
 }
 
 #[then("four warning-frequency choices are visible with Always show this message selected")]

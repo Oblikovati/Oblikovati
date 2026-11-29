@@ -56,20 +56,32 @@ fn relation_marks_for(
                 })
             })
             .collect(),
+        PlanarConstraint::EqualRadius { curves } => curves
+            .iter()
+            .filter_map(|curve| {
+                Some(RelationMark {
+                    id,
+                    at: concentric_mark_point(geometry, *curve, 1)?,
+                    text: "=".into(),
+                    related: curves.to_vec(),
+                })
+            })
+            .collect(),
         PlanarConstraint::Lines {
             lines,
-            relation: LineRelation::Parallel | LineRelation::Perpendicular,
+            relation:
+                LineRelation::Parallel | LineRelation::Perpendicular | LineRelation::EqualLength,
         } => {
-            let text = if matches!(
-                relation,
+            let text = match relation {
                 PlanarConstraint::Lines {
                     relation: LineRelation::Perpendicular,
                     ..
-                }
-            ) {
-                "Perp"
-            } else {
-                "//"
+                } => "Perp",
+                PlanarConstraint::Lines {
+                    relation: LineRelation::EqualLength,
+                    ..
+                } => "=",
+                _ => "//",
             };
             let related = lines.to_vec();
             [lines[1], lines[0]]

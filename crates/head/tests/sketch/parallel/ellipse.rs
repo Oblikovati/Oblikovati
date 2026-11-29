@@ -108,7 +108,7 @@ fn ready_returns_with_relation_retained(world: &mut ApplicationWorld) {
         PlanarConstraint::AxisRelation {
             perpendicular: false,
             ..
-        }
+        } | PlanarConstraint::EqualRadius { .. }
     )));
 }
 

@@ -181,6 +181,25 @@ fn rectangle_reorients_vertical(world: &mut ApplicationWorld) {
 fn rectangle_result_remains(world: &mut ApplicationWorld) {
     world.expect_ready();
     let geometry = world.edited_geometry();
+    let has_equal = geometry.constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            PlanarConstraint::Lines {
+                relation: oblikovati_model::sketch::LineRelation::EqualLength,
+                ..
+            }
+        )
+    });
+    if has_equal {
+        let lines = geometry.lines();
+        assert_eq!(lines.len(), 4);
+        let first_len = super::equal_fixtures::line_length(&geometry, lines[0].id);
+        for line in lines {
+            let len = super::equal_fixtures::line_length(&geometry, line.id);
+            assert!((len - first_len).abs() < 1e-4, "expected square edges");
+        }
+        return;
+    }
     let edge = target_line(world);
     assert!(line_is_vertical(&geometry, edge));
     assert!(

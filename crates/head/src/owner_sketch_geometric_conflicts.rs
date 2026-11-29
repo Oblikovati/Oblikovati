@@ -92,11 +92,22 @@ pub(super) fn detect_geometric_conflict(
         if entity_is_fixed(geometry, pair[0]) && entity_is_fixed(geometry, pair[1]) {
             return Some(GeometricConflict::FixedOrReference);
         }
-    } else if kind == GEO_CONSTRAINT_TANGENT
+    } else if (kind == GEO_CONSTRAINT_TANGENT
+        || kind == GEO_CONSTRAINT_EQUAL_LENGTH
+        || kind == GEO_CONSTRAINT_EQUAL_RADIUS)
         && let [a, b] = *refs
     {
         let pair = [SketchEntityId(a), SketchEntityId(b)];
-        if has_tangent_relation(geometry, pair) {
+        let dup = if kind == GEO_CONSTRAINT_TANGENT {
+            has_tangent_relation(geometry, pair)
+        } else {
+            has_line_relation(geometry, pair, LineRelation::EqualLength)
+                || geometry.constraints().iter().any(|c| {
+                    matches!(c.relation, PlanarConstraint::EqualRadius { curves }
+                        if curves == pair || curves == [pair[1], pair[0]])
+                })
+        };
+        if dup {
             return Some(GeometricConflict::AlreadyExists);
         }
         if curve_is_fixed(geometry, pair[0]) && curve_is_fixed(geometry, pair[1]) {

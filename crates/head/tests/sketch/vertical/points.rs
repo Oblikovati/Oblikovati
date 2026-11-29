@@ -166,7 +166,11 @@ fn invokes_vertical_both_points(world: &mut ApplicationWorld) {
 
 #[then("the command resets to the first-selection prompt")]
 fn resets_to_first_selection_prompt(world: &mut ApplicationWorld) {
-    expect_vertical_first_prompt(world);
+    if world.state().active_sketch_constraint == Some(oblikovati_gui::GuiSketchConstraint::Equal) {
+        super::equal_fixtures::expect_equal_first_prompt(world);
+    } else {
+        expect_vertical_first_prompt(world);
+    }
     assert!(world.state().sketch_selection.entities.is_empty());
 }
 

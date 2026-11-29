@@ -284,6 +284,10 @@ fn verify_retained_parallel_relation(world: &mut ApplicationWorld) {
 
 #[when("the user measure both curves")]
 fn measure_both_curves(world: &mut ApplicationWorld) {
+    if world.edited_geometry().lines().len() < 2 && world.edited_geometry().circles().len() >= 2 {
+        super::equal_circles::measure_both_circles(world);
+        return;
+    }
     open_measure_and_pick_both_lines(world);
 }
 
