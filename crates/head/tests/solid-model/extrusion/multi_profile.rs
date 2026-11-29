@@ -88,16 +88,7 @@ fn rectangle_only(world: &mut ApplicationWorld) {
     assert!(world.run_is_enabled("OK"));
 }
 
-#[given(
-    "a disposable copy of the native fixture `fixtures/cad/region-properties/two-rectangles.opd` is open"
-)]
-fn open_two_rectangles(world: &mut ApplicationWorld) {
-    let source = super::super::super::scenario_root()
-        .join("fixtures/cad/region-properties/two-rectangles.opd");
-    let copy = world.scratch_folder().join("two-rectangles.opd");
-    std::fs::copy(source, &copy).unwrap();
-    world.open_fixture(&copy);
-}
+// Handled by the generic `a disposable copy of the native fixture \`{word}\` is open` step.
 
 #[given("the finished sketch has two separate visible closed regions")]
 fn two_rectangles_visible(world: &mut ApplicationWorld) {

@@ -240,7 +240,7 @@ impl SweepDialog {
         let (Some(document), Some(generation)) = (self.document, state.document_generation) else {
             return;
         };
-        let height = if self.show_help { 471. } else { 397. };
+        let height = if self.show_help { 536. } else { 464. };
         crate::widget_abi::fit_viewport_properties(ui, "Sweep", area, [300., height]);
         let _border = crate::theme::property_window_border(ui);
         let mut open = true;
@@ -268,7 +268,7 @@ impl SweepDialog {
         let preview = state.sweep_preview.as_ref();
         self.adopt_profile_pick(preview);
         self.adopt_path_pick(preview);
-        if self.feature.is_some()
+        if (self.feature.is_some()
             || preview.is_some_and(|state| {
                 matches!(
                     state.result,
@@ -278,7 +278,8 @@ impl SweepDialog {
                         | GuiSweepPreview::MissingPath
                         | GuiSweepPreview::Failed(_)
                 )
-            })
+            }))
+            && ui.collapsing_header("Input Geometry", imgui::TreeNodeFlags::DEFAULT_OPEN)
         {
             self.profile_selector(ui);
             crate::theme::property_label(ui, "Path");

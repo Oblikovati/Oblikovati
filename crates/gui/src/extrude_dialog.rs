@@ -56,6 +56,7 @@ pub(crate) struct ExtrudeDialog {
     reference: reference::ReferenceDraft,
     operation: Option<oblikovati_model::feature::sketch_prism::PrismBoolean>,
     body_name: String,
+    match_shape: bool,
     previewed: bool,
     handle: crate::extrude_handle::DistanceHandle,
     preview_hidden: bool,
@@ -285,6 +286,7 @@ impl ExtrudeDialog {
             }
         }
         edited |= self.draw_output(ui, state, controls.icons);
+        self.draw_advanced_properties(ui);
         if edited {
             self.commit_error = None;
             if self.previewed {

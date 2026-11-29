@@ -12,9 +12,7 @@ use cucumber::{given, then, when};
 
 fn preview_eye_point(world: &ApplicationWorld) -> [i32; 2] {
     let ([left, _], [width, _]) = diagnostics::window_geometry("Extrude").unwrap();
-    let header_y = world
-        .run_in_window("Extrude", "Extrusion1›Profile")
-        .center()[1];
+    let header_y = world.run_in_window("Extrude", "Extrusion1›").center()[1];
     diagnostics::pointer_pixels([left + width - 10. - 24. - 4. - 12., header_y])
 }
 

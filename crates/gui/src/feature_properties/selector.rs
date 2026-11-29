@@ -73,7 +73,7 @@ fn draw_icons<T: Copy + Eq>(
     let cell = ((ui.content_region_avail()[0] - spacing * (count - 1.)) / count).max(1.);
     let show_caption = choices
         .iter()
-        .all(|(_, label, _)| ui.calc_text_size(label)[0] + 4. <= cell);
+        .all(|(_, label, _)| ui.calc_text_size(label)[0] <= cell + 8.);
     let icon = icons.logical[IconSize::Small.index()].map(|axis| axis.min(cell));
     let mut selected = None;
     for (index, (choice, label, glyph)) in choices.iter().copied().enumerate() {

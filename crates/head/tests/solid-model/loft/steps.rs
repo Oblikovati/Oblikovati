@@ -38,6 +38,8 @@ mod solid_export_objects;
 mod solid_extend_surface;
 #[path = "../extract_ifeature/steps.rs"]
 mod solid_extract_ifeature;
+#[path = "../feature-properties/steps.rs"]
+mod solid_feature_properties;
 #[path = "../fillet/steps.rs"]
 mod solid_fillet;
 #[path = "../finish/steps.rs"]

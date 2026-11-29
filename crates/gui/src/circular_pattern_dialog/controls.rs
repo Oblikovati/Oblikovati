@@ -39,6 +39,9 @@ impl CircularPatternDialog {
     }
 
     fn draw_input_geometry(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+        if !ui.collapsing_header("Input Geometry", imgui::TreeNodeFlags::DEFAULT_OPEN) {
+            return;
+        }
         crate::theme::property_label(ui, "Features");
         let has_features = !self.sources.is_empty();
         let feat_label = match self.sources.len() {
