@@ -253,6 +253,10 @@ impl<
             st.candidates.clear();
             return true;
         }
+        if st.coincident.active {
+            st.coincident.reset_for_sketch();
+            return true;
+        }
         if st.bend.active {
             st.bend.active = false;
             st.bend.placed_in_session = 0;

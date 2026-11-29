@@ -2,6 +2,7 @@
 //! Interactive 3D Sketch Line authoring state, GUI snapshot, and actions.
 use super::arc::SpatialArcToolState;
 use super::bend::SpatialBendToolState;
+use super::coincident::SpatialCoincidentToolState;
 use super::overlay::plane_basis;
 use super::pick::{parse_leading_number, resolve_line_pick};
 use super::spline::{SpatialSplineToolState, spline_gui_fields};
@@ -33,6 +34,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub active: bool,
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
+    pub coincident: SpatialCoincidentToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
@@ -64,6 +66,7 @@ impl Default for SpatialLineToolState {
             active: false,
             arc: SpatialArcToolState::default(),
             bend: SpatialBendToolState::default(),
+            coincident: SpatialCoincidentToolState::default(),
             spline: SpatialSplineToolState::default(),
             first_point: None,
             triad_origin: [0.0, 0.0, 0.0],
@@ -96,6 +99,7 @@ impl SpatialLineToolState {
         self.active = false;
         self.arc.reset_for_sketch();
         self.bend.reset_for_sketch();
+        self.coincident.reset_for_sketch();
         self.spline.reset_for_sketch();
         self.clear_pending_input();
         self.selected_line = None;
@@ -108,7 +112,7 @@ impl SpatialLineToolState {
     }
 
     pub(in crate::owner) fn tool_active(&self) -> bool {
-        self.active || self.arc.mode.is_some() || self.bend.active
+        self.active || self.arc.mode.is_some() || self.bend.active || self.coincident.active
     }
 
     pub(in crate::owner) fn clear_pending_input(&mut self) {
@@ -164,7 +168,9 @@ impl<
         let (dyn_dim_vis, dyn_ang_vis, dyn_dim_txt, dyn_ang_txt) =
             st.arc
                 .dynamic_hud_fields(st.dynamic_input_enabled, st.hover_point, st.plane_index);
-        let status_prompt = if let Some(prompt) = st.arc.status_prompt() {
+        let status_prompt = if let Some(prompt) = st.coincident.status_prompt() {
+            Some(prompt.to_owned())
+        } else if let Some(prompt) = st.arc.status_prompt() {
             Some(prompt.to_owned())
         } else if st.active {
             Some(LINE_STATUS_HINT.to_owned())
@@ -179,15 +185,12 @@ impl<
             .session(document)
             .ok()
             .and_then(|session| session.snapshot().sketches.spatial(sketch_id));
-        let annotations = spatial_snap
-            .map(|sketch| {
-                sketch
-                    .length_annotations()
-                    .iter()
-                    .map(|ann| ([0, 0], format_clean(ann.value_mm)))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let ann = super::coincident::gui_spatial_annotations(
+            sketch_id,
+            spatial_snap,
+            st.bend.selected_annotation,
+        );
+        let (annotations, bend_annotations) = (ann.length, ann.bend);
         let selected_point_is_center = st
             .arc
             .selected_point
@@ -206,18 +209,6 @@ impl<
             .arc
             .selected_arc
             .is_some_and(|(sid, aid)| st.arc.curvature_arcs.contains(&(sid.0, aid.0)));
-        let bend_annotations = spatial_snap
-            .map(|sketch| {
-                sketch
-                    .radius_annotations()
-                    .iter()
-                    .map(|ann| {
-                        let sel = st.bend.selected_annotation == Some((sketch_id, ann.id));
-                        ([0, 0], ann.display_label(), sel)
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
         let spline_fields = spline_gui_fields(st, spatial_snap);
         Some(GuiSpatialLineState {
             active: st.active,
@@ -277,6 +268,8 @@ impl<
             bend_active: st.bend.active,
             bend_radius_text: st.bend.radius_text.clone(),
             bend_equal: st.bend.equal,
+            coincident_active: st.coincident.active,
+            coincident_has_first: st.coincident.first.is_some(),
             selected_bend_annotation: st.bend.selected_annotation,
             selected_axis_constraint: st.bend.selected_axis_constraint,
             bend_annotations,
@@ -300,6 +293,7 @@ impl<
                 st.arc.clear_selection();
                 st.bend.active = false;
                 st.bend.clear_selection();
+                st.coincident.reset_for_sketch();
                 st.clear_pending_input();
                 st.selected_line = None;
                 st.reposition_preview = false;
@@ -329,6 +323,10 @@ impl<
             GuiSpatialSketchAction::SetBendRadiusText(text) => {
                 st.bend.radius_text = text;
                 Ok(true)
+            }
+            GuiSpatialSketchAction::StartCoincident => Ok(self.start_spatial_coincident()),
+            GuiSpatialSketchAction::ApplyFixToSelected => {
+                self.apply_spatial_fix_to_selected(document)
             }
             GuiSpatialSketchAction::DeleteSelectedEntity => {
                 self.delete_selected_spatial_entity(document)
@@ -363,6 +361,7 @@ impl<
                 st.arc.mode = None;
                 st.arc.points.clear();
                 st.bend.active = false;
+                st.coincident.reset_for_sketch();
                 st.clear_pending_input();
                 st.coincident_error = false;
                 st.candidates.clear();
@@ -433,6 +432,11 @@ impl<
             return Ok(None);
         };
         let tol = tolerance.unwrap_or(0.35).max(0.25);
+        if self.create_features.spatial_sketch.line.coincident.active {
+            return self
+                .pick_spatial_coincident(document, sketch_id, ray, tol)
+                .map(Some);
+        }
         if self.create_features.spatial_sketch.line.bend.active {
             return self
                 .pick_spatial_bend_corner(document, sketch_id, ray, tol)

@@ -461,3 +461,6 @@ fn line_construction_and_control_vertex_spline_round_trip_and_sample() {
     assert!(sketch.same_recipe(&restored));
     assert_eq!(restored.splines(), &[spline]);
 }
+
+#[path = "spatial_sketch_coincident/tests.rs"]
+mod coincident_tests;

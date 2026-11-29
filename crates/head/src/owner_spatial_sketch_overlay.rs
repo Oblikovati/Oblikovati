@@ -225,6 +225,7 @@ fn append_saved_spatial_lines(
             }
         }
         super::spline::append_spatial_splines(axes, sketch, state);
+        super::coincident::append_free_points_and_fix_glyphs(axes, sketch, state, active_spatial);
         for ann in sketch.radius_annotations() {
             let Some((mid, text_pos)) = super::bend::bend_leader_segment(sketch, ann) else {
                 continue;
@@ -243,7 +244,13 @@ fn append_saved_spatial_lines(
                     continue;
                 }
                 if let Some(pt) = sketch.point(constraint.point) {
-                    push_cross_marker(axes, pt.position, 0.28, CONSTRAINT_GOLD);
+                    let sel = state.selected_constraint == Some((sketch.id(), constraint.id));
+                    let color = if sel {
+                        LINE_SELECTED_BLUE
+                    } else {
+                        CONSTRAINT_GOLD
+                    };
+                    push_cross_marker_selected(axes, pt.position, 0.28, color, sel);
                 }
             }
             for axis in sketch.axis_constraints() {

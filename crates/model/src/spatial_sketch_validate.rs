@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 
 use super::{
     SpatialSketch, SpatialSketchArc, SpatialSketchAxisConstraint, SpatialSketchCoincident,
-    SpatialSketchControlVertexSpline, SpatialSketchHelix, SpatialSketchLengthAnnotation,
-    SpatialSketchLine, SpatialSketchPoint, SpatialSketchRadiusAnnotation, SpatialSketchRecipe,
-    constraints,
+    SpatialSketchControlVertexSpline, SpatialSketchFixConstraint, SpatialSketchHelix,
+    SpatialSketchLengthAnnotation, SpatialSketchLine, SpatialSketchPoint,
+    SpatialSketchRadiusAnnotation, SpatialSketchRecipe, constraints,
 };
 use crate::sketch::SketchEntityId;
 
@@ -20,6 +20,7 @@ pub(super) fn validate_geometry(
     helices: &[SpatialSketchHelix],
     constraints_list: &[SpatialSketchCoincident],
     axis_constraints: &[SpatialSketchAxisConstraint],
+    fix_constraints: &[SpatialSketchFixConstraint],
     annotations: &[SpatialSketchLengthAnnotation],
     radius_annotations: &[SpatialSketchRadiusAnnotation],
 ) -> Result<(), String> {
@@ -64,6 +65,7 @@ pub(super) fn validate_geometry(
     constraints::validate_constraints(
         constraints_list,
         axis_constraints,
+        fix_constraints,
         annotations,
         radius_annotations,
         &point_ids,
@@ -117,6 +119,7 @@ impl SpatialSketch {
                 .all(|(a, b)| a.same_recipe(b))
             && self.constraints == other.constraints
             && self.axis_constraints == other.axis_constraints
+            && self.fix_constraints == other.fix_constraints
             && self.length_annotations.len() == other.length_annotations.len()
             && self
                 .length_annotations
@@ -159,6 +162,7 @@ impl SpatialSketch {
             helices: self.helices.clone(),
             constraints: self.constraints.clone(),
             axis_constraints: self.axis_constraints.clone(),
+            fix_constraints: self.fix_constraints.clone(),
             length_annotations: self.length_annotations.clone(),
             radius_annotations: self.radius_annotations.clone(),
             visible: self.visible,
@@ -167,7 +171,7 @@ impl SpatialSketch {
 
     /// Validate saved geometry; example: `SpatialSketch::from_recipe(&recipe)?`.
     pub fn from_recipe(recipe: &SpatialSketchRecipe) -> Result<Self, String> {
-        Self::with_complete_spatial_geometry(
+        Self::build_validated(
             recipe.id,
             recipe.name.clone(),
             recipe.points.clone(),
@@ -178,9 +182,33 @@ impl SpatialSketch {
             recipe.helices.clone(),
             recipe.constraints.clone(),
             recipe.axis_constraints.clone(),
+            recipe.fix_constraints.clone(),
             recipe.length_annotations.clone(),
             recipe.radius_annotations.clone(),
             recipe.visible,
+        )
+    }
+
+    /// Replace the sketch's fix constraints while preserving all other geometry.
+    pub fn with_fix_constraints(
+        self,
+        fix_constraints: Vec<SpatialSketchFixConstraint>,
+    ) -> Result<Self, String> {
+        Self::build_validated(
+            self.id,
+            self.name,
+            self.points,
+            self.lines,
+            self.arcs,
+            self.splines,
+            self.center_points,
+            self.helices,
+            self.constraints,
+            self.axis_constraints,
+            fix_constraints,
+            self.length_annotations,
+            self.radius_annotations,
+            self.visible,
         )
     }
 }

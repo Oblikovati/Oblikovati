@@ -88,6 +88,8 @@ pub struct GuiSpatialLineState {
     pub bend_active: bool,
     pub bend_radius_text: String,
     pub bend_equal: bool,
+    pub coincident_active: bool,
+    pub coincident_has_first: bool,
     pub selected_bend_annotation: Option<(DocumentSketchId, SketchEntityId)>,
     pub selected_axis_constraint: Option<(DocumentSketchId, SketchEntityId)>,
     pub bend_annotations: Vec<([i32; 2], String, bool)>,
