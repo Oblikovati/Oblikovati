@@ -180,7 +180,7 @@ impl GuiShellAction {
                 !state.transaction_open
             }
             Self::SetSketchOptions(_) => state.sketch_options.is_some(),
-            Self::SetOverlayVisibility(..) => state.document.is_some(),
+            Self::SetOverlayVisibility(..) | Self::SectionView(..) => state.document.is_some(),
             Self::ViewVisibility(action) => match action {
                 crate::GuiViewVisibilityAction::ToggleAnalysis => {
                     state.document.is_some() && state.view_visibility.analysis_available

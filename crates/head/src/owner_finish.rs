@@ -106,6 +106,8 @@ impl<
             && !self.create_features.imate.preview_faces.is_empty()
         {
             self.create_features.imate.preview_faces.clone()
+        } else if !self.section_selected_faces(document).is_empty() {
+            self.section_selected_faces(document)
         } else {
             self.current_face_appearance_picks(document)
                 .iter()

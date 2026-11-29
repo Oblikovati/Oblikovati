@@ -6,14 +6,6 @@ use crate::ribbon_command_layout::RibbonAppearance;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
-const SECTION_MENU: &str = "##section-view-menu";
-const SECTION_CHOICES: [&str; 4] = [
-    "End Section View",
-    "Half Section View",
-    "Quarter Section View",
-    "Three Quarter Section View",
-];
-
 /// Draw the View > Visibility panel with all grouped visibility controls.
 pub(super) fn draw_visibility_panel(
     ui: &Ui,
@@ -51,7 +43,9 @@ pub(super) fn draw_visibility_panel(
 
     let (pos5, size5) = visibility_cell(icons, 5);
     icons.cursor(ui, origin, pos5);
-    draw_section_view_button(ui, state, icons, size5);
+    owners.workspace.pending_layout |= crate::application::section_view::SectionViewUi::ribbon_menu(
+        ui, icons, state, size5, actions,
+    );
 
     let (pos6, size6) = visibility_cell(icons, 6);
     icons.cursor(ui, origin, pos6);
@@ -203,26 +197,6 @@ fn draw_slice_graphics_button(
         actions.push(GuiShellAction::ViewVisibility(
             GuiViewVisibilityAction::ToggleSliceGraphics,
         ));
-    }
-}
-
-fn draw_section_view_button(
-    ui: &Ui,
-    state: &GuiCommandState,
-    icons: &GuiRibbonIcons,
-    size: [f32; 2],
-) {
-    let disabled = ui.begin_disabled(state.document.is_none());
-    if icons.button(ui, "Section View", IconGlyph::SectionView, size) {
-        ui.open_popup(SECTION_MENU);
-        crate::widget_abi::next_window_position(ui, [ui.item_rect_min()[0], ui.item_rect_max()[1]]);
-    }
-    drop(disabled);
-    let Some(_popup) = ui.begin_popup(SECTION_MENU) else {
-        return;
-    };
-    for choice in SECTION_CHOICES {
-        let _ = ui.menu_item(choice);
     }
 }
 

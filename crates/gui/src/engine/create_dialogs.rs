@@ -73,6 +73,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_mirror: crate::freeform_mirror_dialog::FreeformMirrorDialog,
     pub(super) shape_generator: crate::shape_generator::ShapeGeneratorDialogs,
     pub(super) helical_curve: crate::helical_curve_dialog::HelicalCurveDialog,
+    pub(super) section_view: crate::application::section_view::SectionViewUi,
 }
 
 impl CreateFeatureDialogs {
@@ -209,6 +210,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.freeform_align.status_prompt())
             .or_else(|| self.freeform_mirror.status_prompt())
             .or_else(|| state.ucs.status_prompt())
+            .or_else(|| state.section_view.status_prompt())
             .or_else(|| {
                 state
                     .repair_environment
@@ -373,5 +375,6 @@ impl CreateFeatureDialogs {
         self.freeform_mirror.panel(ui, commands, ctx, selected);
         self.shape_generator.panel(ui, commands, ctx.0, selected);
         self.helical_curve.panel(ui, commands, ctx.0, selected);
+        self.section_view.draw(ui, commands, selected);
     }
 }

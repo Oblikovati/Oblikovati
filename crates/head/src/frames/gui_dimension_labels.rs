@@ -157,6 +157,15 @@ pub(super) fn project_precise_triad(
 ) {
     commands.work_axes = project_work_axes(window, owner);
     project_work_point_overlays(window, commands);
+    if let Some(session) = commands.section_view.session.as_mut()
+        && let Some((anchor, ring)) = owner.active_section_guide_geometry()
+    {
+        session.toolbar_anchor = window.model_pixel(anchor).ok();
+        session.rotate_ring = ring
+            .into_iter()
+            .filter_map(|pt| window.model_pixel(pt).ok())
+            .collect();
+    }
     let Some(target) = commands.precise_target.as_mut() else {
         return;
     };

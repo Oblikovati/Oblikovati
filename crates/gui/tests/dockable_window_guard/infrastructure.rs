@@ -268,4 +268,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "application/document-creation/base_view_modals.rs",
         "modal:FORMAT_TEXT_TITLE",
     ),
+    // Section View transient existing-section prompt and compact viewport toolbar.
+    (
+        "application/section-view/mod.rs",
+        "modal:EXISTING_PROMPT_TITLE",
+    ),
+    ("application/section-view/mod.rs", "TOOLBAR_WINDOW"),
 ];

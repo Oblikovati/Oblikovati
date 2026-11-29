@@ -75,6 +75,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             }
         }),
         GuiShellAction::ViewVisibility(action) => owner.view_visibility_from_gui(*action),
+        GuiShellAction::SectionView(action) => owner.section_view_from_gui(action.clone()),
         GuiShellAction::SetPartOptions(options) => owner.set_part_options_from_gui(*options),
         GuiShellAction::LineCommand(command) => owner.line_command_from_gui(*command),
         GuiShellAction::PrecisePoint(point) => owner.precise_point_from_gui(point),

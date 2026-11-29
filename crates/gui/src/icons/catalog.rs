@@ -146,6 +146,7 @@ glyph_catalog! {
     InsertIFeature => "insert",
     Import => "point-cloud-import",
     SketchVisibility => "show-constraints",
+    SectionView => "section-view",
     RibbonDensity => "layout-single",
     BrandWordmark => "view-cube",
     CopyObject => "copy-object",
@@ -196,7 +197,6 @@ glyph_catalog! {
     Zebra => "zebra",
     MateGlyph => "mate",
     SliceGraphics => "drawing-slice-view",
-    SectionView => "drawing-section-view",
 }
 
 pub(crate) fn document_glyph(kind: crate::GuiTemplateKind) -> IconGlyph {

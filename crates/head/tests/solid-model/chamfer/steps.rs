@@ -243,6 +243,22 @@ fn verify_2mm_45deg_preview(world: &mut ApplicationWorld) {
 #[when("I accept the preview")]
 #[when("I accept the dialog")]
 fn accept_current_chamfer(world: &mut ApplicationWorld) {
+    use crate::native::gui_loop_tests::application_bdd::diagnostics;
+    let section_toolbar = "Section View Toolbar##section-view-toolbar";
+    if diagnostics::window_geometry(section_toolbar).is_some() {
+        let center = world.run_in_window(section_toolbar, "OK").center();
+        let pos = diagnostics::pointer_pixels(center);
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+            oblikovati_viewport::ViewportInput::Motion {
+                position: pos,
+                modifiers: Default::default(),
+            },
+        )]);
+        world.click(pos);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     accept_chamfer_and_wait(world);
 }
 

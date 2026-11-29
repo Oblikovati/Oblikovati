@@ -481,6 +481,15 @@ macro_rules! forward_owner_view_work {
         ) -> Result<bool, String> {
             self.$owner.work_point_from_gui(action)
         }
+        fn section_view_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSectionViewAction,
+        ) -> Result<bool, String> {
+            self.$owner.section_view_from_gui(action)
+        }
+        fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
+            self.$owner.active_section_guide_geometry()
+        }
         fn take_scene(&mut self) -> Result<Option<$crate::HeadSceneUpdate>, String> {
             self.$owner.take_scene()
         }

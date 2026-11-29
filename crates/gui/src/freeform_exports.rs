@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public re-exports for Freeform and Spatial Sketch dialog types and actions (#3918).
+pub use crate::application::section_view::types::{
+    GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction, GuiSectionViewMode,
+    GuiSectionViewSession, GuiSectionViewState,
+};
 pub use crate::freeform_add_distance_dialog::{
     GuiFreeformAddDistanceAction, GuiFreeformAddDistancePick, GuiFreeformAddDistancePickTarget,
     GuiFreeformAddDistancePreview, GuiFreeformAddDistancePreviewState,

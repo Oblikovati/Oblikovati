@@ -60,6 +60,7 @@ pub enum GuiShellAction {
     SetSketchIsolation(bool),
     SetOverlayVisibility(crate::GuiOverlayCategory, bool),
     ViewVisibility(crate::GuiViewVisibilityAction),
+    SectionView(crate::GuiSectionViewAction),
     SetPartOptions(oblikovati_model::application_options::PartApplicationOptions),
     SketchMove(crate::GuiSketchMoveAction),
     SketchCurvature(crate::GuiCurvatureAction),

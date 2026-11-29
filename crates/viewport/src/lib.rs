@@ -24,7 +24,11 @@ pub use keyboard::ViewportPhysicalKey;
 pub use oblikovati_model::viewport_keyboard_keys;
 mod presentation;
 mod scene_placement;
+mod section_clip;
 pub use presentation::{PartPresentation, PartPresentationDecline};
+pub use section_clip::{
+    SECTION_CAP_COLOR, SectionClipMode, SectionClipPlane, clip_scene_with_section,
+};
 mod datum_axis;
 mod datum_plane;
 #[path = "scene/normal.rs"]

@@ -29,6 +29,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetSketchIsolation(_)
         | GuiShellAction::SetOverlayVisibility(..)
         | GuiShellAction::ViewVisibility(..)
+        | GuiShellAction::SectionView(..)
         | GuiShellAction::SetPartOptions(_)
         | GuiShellAction::LineCommand(_)
         | GuiShellAction::PrecisePoint(_)

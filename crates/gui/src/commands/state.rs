@@ -227,6 +227,7 @@ pub struct GuiCommandState {
     pub shell_v2_pick: Option<crate::GuiShellV2Pick>,
     pub move_body_preview: Option<crate::GuiMoveBodyPreviewState>,
     pub move_body_pick: Option<crate::GuiMoveBodyPick>,
+    pub section_view: crate::GuiSectionViewState,
     /// Selected named solid face reference key when a model face is chosen.
     pub selected_model_face: Option<Vec<u8>>,
     /// The exact extrusion draft accepted for preview at this document generation.

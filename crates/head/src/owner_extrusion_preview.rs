@@ -396,6 +396,10 @@ impl<
         }
         if let Some((document, _)) = current {
             self.append_finished_freeform_bridges(document, &mut update.scene.triangles)?;
+            if let Some((mode, planes)) = self.active_section_for_scene(document) {
+                update.scene =
+                    oblikovati_viewport::clip_scene_with_section(&update.scene, mode, &planes);
+            }
         }
         Ok(Some(update))
     }
