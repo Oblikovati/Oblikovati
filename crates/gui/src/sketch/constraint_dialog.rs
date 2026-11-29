@@ -92,26 +92,11 @@ pub(crate) fn draw_dialog(
         }
         GuiConstraintDialogKind::OverConstrained => {
             ui.text("Adding this constraint will over-constrain the sketch");
+            draw_prompts_toggle(ui, prompts_open, staged_frequency);
         }
         GuiConstraintDialogKind::AlreadyExists => {
             ui.text("Sketch constraint already exists");
-            ui.spacing();
-            if ui.button(if *prompts_open {
-                "Prompts <<"
-            } else {
-                "Prompts >>"
-            }) {
-                *prompts_open = !*prompts_open;
-            }
-            if *prompts_open {
-                ui.spacing();
-                for frequency in PromptFrequency::ALL {
-                    let selected = *staged_frequency == frequency;
-                    if ui.radio_button_bool(frequency_label(frequency), selected) {
-                        *staged_frequency = frequency;
-                    }
-                }
-            }
+            draw_prompts_toggle(ui, prompts_open, staged_frequency);
         }
     }
     ui.spacing();
@@ -134,6 +119,26 @@ pub(crate) fn draw_dialog(
     if ui.button("Cancel") {
         ui.close_current_popup();
         actions.push(GuiShellAction::DismissConstraintDialog);
+    }
+}
+
+fn draw_prompts_toggle(ui: &Ui, prompts_open: &mut bool, staged_frequency: &mut PromptFrequency) {
+    ui.spacing();
+    if ui.button(if *prompts_open {
+        "Prompts <<"
+    } else {
+        "Prompts >>"
+    }) {
+        *prompts_open = !*prompts_open;
+    }
+    if *prompts_open {
+        ui.spacing();
+        for frequency in PromptFrequency::ALL {
+            let selected = *staged_frequency == frequency;
+            if ui.radio_button_bool(frequency_label(frequency), selected) {
+                *staged_frequency = frequency;
+            }
+        }
     }
 }
 

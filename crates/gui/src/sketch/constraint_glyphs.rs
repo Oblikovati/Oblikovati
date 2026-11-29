@@ -55,6 +55,7 @@ pub(crate) fn draw_constraint_glyphs(
         })
         .collect();
     candidates.sort_unstable_by_key(|candidate| candidate.constraint);
+    candidates.dedup_by_key(|candidate| candidate.constraint);
     Some(GuiConstraintHover {
         sketch: first.sketch,
         constraint: first.constraint,

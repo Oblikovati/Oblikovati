@@ -197,6 +197,9 @@ fn pair_rows(
     if let Some(angle) = line_pair_angle(context.sketch, picks)? {
         rows.push(format!("Angle {:.2} deg", angle.to_degrees()));
     }
+    if let Some(distance) = conic_pair_center_distance(context.sketch, picks)? {
+        rows.push(format!("Center distance {}", length(context, distance)?));
+    }
     let range = pair_range(context.sketch, picks)?;
     rows.push(format!(
         "Minimum distance {}",
@@ -211,6 +214,22 @@ fn pair_rows(
         model_delta(context, range.minimum.points)?
     ));
     Ok(())
+}
+fn conic_pair_center_distance(
+    sketch: &Sketch2D,
+    picks: [MeasurePick; 2],
+) -> Result<Option<f64>, String> {
+    let [MeasurePick::Curve(first), MeasurePick::Curve(second)] = picks else {
+        return Ok(None);
+    };
+    let a = measure_sketch_curve(sketch, first).map_err(|cause| cause.to_string())?;
+    let b = measure_sketch_curve(sketch, second).map_err(|cause| cause.to_string())?;
+    let (Some(ca), Some(cb)) = (a.conic, b.conic) else {
+        return Ok(None);
+    };
+    Ok(Some(
+        (ca.center[0] - cb.center[0]).hypot(ca.center[1] - cb.center[1]),
+    ))
 }
 fn pair_range(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<SketchDistanceRange, String> {
     let range = match picks {

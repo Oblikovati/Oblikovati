@@ -185,3 +185,30 @@ fn circular_arcs_keep_their_existing_numeric_readout_and_sweep_label() {
         ]
     );
 }
+#[test]
+fn two_circles_report_their_center_distance_and_minimum_distance() {
+    let mut sketch = Sketch2D::default();
+    sketch.add_point(SketchEntityId(10), [0., 0.]).unwrap();
+    sketch.add_point(SketchEntityId(11), [0., 0.]).unwrap();
+    sketch
+        .add_circle(SketchEntityId(1), SketchEntityId(10), 0.20475)
+        .unwrap();
+    sketch
+        .add_circle(SketchEntityId(2), SketchEntityId(11), 0.22065)
+        .unwrap();
+    let measured = rows(
+        &sketch,
+        &[
+            MeasurePick::Curve(SketchEntityId(1)),
+            MeasurePick::Curve(SketchEntityId(2)),
+        ],
+    );
+    assert!(
+        measured.contains(&"Center distance 0.000 mm".to_owned()),
+        "{measured:?}"
+    );
+    assert!(
+        measured.contains(&"Minimum distance 0.159 mm".to_owned()),
+        "{measured:?}"
+    );
+}
