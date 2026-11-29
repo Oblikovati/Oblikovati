@@ -477,6 +477,12 @@ mod freeform_bridge_dialog;
 mod freeform_crease_dialog;
 mod freeform_merge_edges_dialog;
 pub use freeform_crease_dialog::{GuiFreeformCreaseMode, GuiFreeformCreaseState};
+mod helical_curve_dialog;
+pub use helical_curve_dialog::types::{
+    GuiHelicalCurveDefinition, GuiHelicalCurveEditSeed, GuiHelicalCurvePreview,
+    GuiHelicalCurvePreviewState, GuiHelicalCurveRequest, GuiHelicalCurveViewportPick,
+    GuiSpatialSketchAction,
+};
 mod model_state_table;
 mod model_state_table_acceptance;
 mod model_state_table_cells;

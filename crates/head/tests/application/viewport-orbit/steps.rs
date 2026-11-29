@@ -273,6 +273,8 @@ fn click_ok(world: &mut ApplicationWorld) {
         "Uncrease",
         "Convert to Freeform",
         "Insert Edge",
+        "Sweep",
+        "Helical Curve",
     ] {
         if diagnostics::window_geometry(window).is_some() {
             let button = world.run_in_window(window, "OK").center();

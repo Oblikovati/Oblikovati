@@ -252,6 +252,12 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.work_plane_command(action)
         }
+        fn spatial_sketch_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSpatialSketchAction,
+        ) -> Result<bool, String> {
+            self.spatial_sketch_command(action)
+        }
         fn extend_surface_from_gui(
             &mut self,
             action: oblikovati_gui::GuiExtendSurfaceAction,

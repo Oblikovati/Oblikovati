@@ -74,6 +74,19 @@ impl<
                 super::owner_blend::owner_move_body::seed::axis_overlay_segments(overlay, bounds),
             );
         }
+        let preview_helix = self
+            .create_features
+            .spatial_sketch
+            .preview
+            .as_ref()
+            .filter(|(req, _)| req.document == document)
+            .and_then(|(_, res)| res.as_ref().ok());
+        super::owner_blend::owner_spatial_sketch::append_spatial_helix_overlays(
+            &mut update.axes,
+            session.snapshot(),
+            self.active_spatial_sketch_for(document),
+            preview_helix,
+        );
         Ok(update)
     }
 

@@ -440,7 +440,7 @@ fn start_sketch_command(
     let _highlight = owners
         .plane_selection_active
         .then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
-    single_command(ui, RibbonPanel::Sketch, state, owners.icons, actions);
+    sketch::draw_start_sketch_split(ui, state, owners.icons, actions);
     if owners.sketch_tip {
         crate::ribbon_key_tips::badge(ui, "SK");
     }

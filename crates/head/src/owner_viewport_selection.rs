@@ -35,6 +35,9 @@ impl<
         toggle: bool,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
+        if let Some(changed) = self.pick_helical_curve_point(document, line)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_work_axis_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
@@ -231,6 +234,9 @@ impl<
         depth_window: Option<f64>,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
+        if self.context_click_spatial_helix(document, line, depth_window)? {
+            return Ok(true);
+        }
         self.click_part_with_window(document, line, depth_window, false, true)
     }
     fn click_part_with_window(

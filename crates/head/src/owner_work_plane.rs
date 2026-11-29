@@ -326,6 +326,15 @@ impl<
             GuiWorkPlanePick::TopologyFace(key)
             | GuiWorkPlanePick::TopologyEdge(key)
             | GuiWorkPlanePick::TopologyVertex(key) => Ok(hex_key(key)),
+            GuiWorkPlanePick::SpatialCurveEndpoint(sketch, curve, at_end) => Ok(format!(
+                "spatial-curve/v1/{}/{}/{}",
+                sketch.0,
+                curve.0,
+                if *at_end { "end" } else { "start" }
+            )),
+            GuiWorkPlanePick::SpatialCurve(sketch, curve) => {
+                Ok(format!("spatial-curve/v1/{}/{}/start", sketch.0, curve.0))
+            }
         }
     }
 }
@@ -372,7 +381,9 @@ fn api_kind_for_mode(mode: GuiWorkPlaneMode) -> Result<&'static str, String> {
         GuiWorkPlaneMode::MidplaneTwoPlanes => WORK_PLANE_TWO_PLANES.0.as_ref(),
         GuiWorkPlaneMode::ThreePoints => WORK_PLANE_THREE_POINTS.0.as_ref(),
         GuiWorkPlaneMode::ParallelThroughPoint => WORK_PLANE_PLANE_AND_POINT.0.as_ref(),
-        GuiWorkPlaneMode::NormalToAxisThroughPoint => WORK_PLANE_NORMAL_TO_CURVE.0.as_ref(),
+        GuiWorkPlaneMode::NormalToAxisThroughPoint | GuiWorkPlaneMode::NormalToCurveAtPoint => {
+            WORK_PLANE_NORMAL_TO_CURVE.0.as_ref()
+        }
         GuiWorkPlaneMode::AngleToPlaneAroundEdge => WORK_PLANE_LINE_PLANE_ANGLE.0.as_ref(),
         GuiWorkPlaneMode::TwoCoplanarEdges => WORK_PLANE_TWO_LINES.0.as_ref(),
         GuiWorkPlaneMode::LineThroughPoint => WORK_PLANE_LINE_AND_POINT.0.as_ref(),

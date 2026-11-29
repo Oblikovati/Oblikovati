@@ -260,10 +260,13 @@ fn resolve_sketch<'a>(
 }
 
 fn map_regions<T>(
-    sketch: ResolvedDocumentSketch<'_>,
+    mut sketch: ResolvedDocumentSketch<'_>,
     policy: crate::PrismResolutionPolicy,
     project: impl FnMut(&PlanarRegion) -> T,
 ) -> Result<Vec<T>, EvaluationFailure> {
+    // Region topology and area are invariant under rigid 3D plane placement; canonical XY avoids
+    // tilted-plane self-join certification declines on full circles (#3918).
+    sketch.plane = oblikovati_model::sketch::SketchPlane::xy();
     Ok(
         resolved_regions(sketch, policy)?.map_or_else(Vec::new, |regions| {
             regions.regions().iter().map(project).collect()

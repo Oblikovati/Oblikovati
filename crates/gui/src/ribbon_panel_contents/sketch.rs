@@ -141,6 +141,44 @@ pub(super) fn visibility_controls(
     sketch_visibility(ui, state, icons, size, actions);
 }
 
+pub(super) fn draw_start_sketch_split(
+    ui: &Ui,
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let host = icons.appearance.single_cell();
+    icons.command_button(
+        ui,
+        "Start 2D Sketch",
+        GuiShellAction::ChooseSketchPlane,
+        state,
+        crate::ribbon_split::primary_size(host),
+        actions,
+    );
+    if crate::ribbon_split::trigger(ui, icons, "##sketch-variants", host[1]) {
+        ui.open_popup("##sketch-variant-menu");
+    }
+    let Some(_popup) = ui.begin_popup("##sketch-variant-menu") else {
+        return;
+    };
+    let items = [
+        ("Start 2D Sketch", GuiShellAction::ChooseSketchPlane),
+        (
+            "Start 3D Sketch",
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Start),
+        ),
+    ];
+    for (label, action) in items {
+        let disabled = ui.begin_disabled(!action.dispatchable(state));
+        if crate::widget_abi::button(ui, label, [150., 24.]) {
+            actions.push(action);
+            ui.close_current_popup();
+        }
+        drop(disabled);
+    }
+}
+
 fn sketch_visibility(
     ui: &Ui,
     state: &GuiCommandState,

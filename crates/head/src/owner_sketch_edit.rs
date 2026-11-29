@@ -50,6 +50,16 @@ impl<
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<(), String> {
+        let is_spatial = self
+            .files
+            .workspace()
+            .session(document)
+            .ok()
+            .is_some_and(|session| session.snapshot().sketches.spatial(sketch).is_some());
+        if is_spatial {
+            self.edit_spatial_sketch(document, sketch)?;
+            return Ok(());
+        }
         self.require_sketch_edit_entry(document)?;
         self.watch_sketch_edit(document, sketch)?;
         // A feature took this sketch out of view: opening it brings it back while it is open.

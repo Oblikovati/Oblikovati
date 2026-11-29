@@ -41,9 +41,23 @@ pub(super) fn sync_offset_plane(
     commands: &GuiCommandState,
     workspace: &mut crate::application::workspace_layout::WorkspaceLayout,
     offset_plane: &mut crate::offset_plane::OffsetPlaneDialog,
-    work_plane: &mut crate::work_plane_dialog::WorkPlaneDialog,
+    create_dialogs: &mut super::create_dialogs::CreateFeatureDialogs,
     selected: &mut Vec<GuiShellAction>,
 ) {
+    let helix_open = selected.iter().rev().find_map(|action| match action {
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenHelicalCurve) => {
+            Some(None)
+        }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenEditHelicalCurve {
+            sketch,
+            helix,
+        }) => Some(Some((*sketch, *helix))),
+        _ => None,
+    });
+    if let Some(target) = helix_open {
+        create_dialogs.helical_curve.open(commands, target);
+    }
+    let work_plane = &mut create_dialogs.work_plane;
     let started_mode = selected.iter().rev().find_map(|action| match action {
         GuiShellAction::WorkPlane(crate::GuiWorkPlaneAction::Start(mode)) => Some(*mode),
         _ => None,

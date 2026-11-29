@@ -20,7 +20,7 @@ const REFERENCE_VARIANTS: [(&str, GuiWorkPlaneMode); 5] = [
     ("Through Axis and Point", GuiWorkPlaneMode::LineThroughPoint),
     ("Two Coplanar Edges", GuiWorkPlaneMode::TwoCoplanarEdges),
 ];
-const ORIENTATION_VARIANTS: [(&str, GuiWorkPlaneMode); 6] = [
+const ORIENTATION_VARIANTS: [(&str, GuiWorkPlaneMode); 7] = [
     (
         "Angle to Plane around Edge",
         GuiWorkPlaneMode::AngleToPlaneAroundEdge,
@@ -40,6 +40,10 @@ const ORIENTATION_VARIANTS: [(&str, GuiWorkPlaneMode); 6] = [
     (
         "Normal to Axis through Point",
         GuiWorkPlaneMode::NormalToAxisThroughPoint,
+    ),
+    (
+        "Normal to Curve at Point",
+        GuiWorkPlaneMode::NormalToCurveAtPoint,
     ),
     ("Midplane of Torus", GuiWorkPlaneMode::MidplaneOfTorus),
 ];

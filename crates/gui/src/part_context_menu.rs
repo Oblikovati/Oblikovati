@@ -41,6 +41,14 @@ pub(crate) fn canvas_menu(
     let Some(_popup) = ui.begin_popup(POPUP) else {
         return false;
     };
+    if let Some((sketch, helix)) = state.context_helix
+        && state.active_spatial_sketch == Some(sketch)
+        && ui.menu_item("Edit Helical Curve")
+    {
+        actions.push(GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::OpenEditHelicalCurve { sketch, helix },
+        ));
+    }
     if separate {
         draw_face_standard(ui, state, actions, face.as_ref(), icons);
     }

@@ -181,6 +181,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::Ucs(_)
         | GuiShellAction::WorkPoint(_)
         | GuiShellAction::WorkPlane(_)
+        | GuiShellAction::SpatialSketch(_)
         | GuiShellAction::ExtendSurface(_)
         | GuiShellAction::BoundaryPatch(_)
         | GuiShellAction::Mirror(_)

@@ -28,6 +28,7 @@ macro_rules! for_each_part_gui_work_method {
             (ruled_surface_from_gui, GuiRuledSurfaceAction, "ruled surface"),
             (ucs_from_gui, GuiUcsAction, "ucs"),
             (work_plane_from_gui, GuiWorkPlaneAction, "work plane"),
+            (spatial_sketch_from_gui, GuiSpatialSketchAction, "spatial sketch"),
             (extend_surface_from_gui, GuiExtendSurfaceAction, "extend surface"),
             (boundary_patch_from_gui, GuiBoundaryPatchAction, "boundary patch"),
             (mirror_from_gui, GuiMirrorAction, "mirror"),

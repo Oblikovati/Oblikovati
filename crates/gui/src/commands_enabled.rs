@@ -423,6 +423,7 @@ impl GuiShellAction {
                 sketch_enabled::selected_face(state, *document, key)
             }
             Self::CloseFaceProperties => state.face_properties.is_some(),
+            Self::SpatialSketch(action) => action.enabled(state),
             Self::ChooseSketchPlane
             | Self::ChooseSketchPlaneForExtrude
             | Self::StartSketchOn(_)

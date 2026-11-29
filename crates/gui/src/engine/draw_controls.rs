@@ -203,7 +203,7 @@ impl GuiFrameEngine {
             &request.commands,
             &mut self.workspace,
             &mut self.offset_plane,
-            &mut self.create_dialogs.work_plane,
+            &mut self.create_dialogs,
             &mut selected,
         );
         for action in &selected {

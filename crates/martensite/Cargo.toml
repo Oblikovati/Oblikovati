@@ -110,6 +110,10 @@ name = "coil"
 path = "tests/coil.rs"
 
 [[test]]
+name = "sweep_helical_spring"
+path = "tests/sweep_helical_spring.rs"
+
+[[test]]
 name = "emboss"
 path = "tests/emboss.rs"
 

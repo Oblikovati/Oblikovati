@@ -159,7 +159,7 @@ impl DocumentSnapshot {
             return Ok(None);
         }
         self.effective_work_geometry()
-            .evaluate_work_geometry_unbound(&self.parameters)
+            .evaluate_work_geometry_with_sketches(&self.parameters, &self.sketches)
             .map(Some)
             .map_err(DocumentSketchPlacementError::Replay)
     }

@@ -140,6 +140,14 @@ fn populate_browser<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .iter()
         .enumerate()
         .map(|(index, sketch)| browser_sketch(snapshot, sketch, index, client))
+        .chain(
+            snapshot
+                .sketches
+                .spatial_sketches()
+                .iter()
+                .enumerate()
+                .map(|(index, spatial)| browser_spatial_sketch(snapshot, spatial, index)),
+        )
         .collect();
     browser.features = snapshot
         .work_geometry
@@ -164,6 +172,8 @@ fn populate_browser<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .collect();
     browser.loft_edits = super::loft::loft_edits(snapshot);
     browser.sweep_edits = super::owner_blend::owner_sweep::edit_seeds(snapshot);
+    browser.helical_curve_edits =
+        super::owner_blend::owner_spatial_sketch::spatial_helix_edit_seeds(snapshot);
     browser.revolve_edits = super::owner_blend::owner_revolve::edit_seeds(snapshot);
     browser.coil_edits = super::owner_blend::owner_coil::edit_seeds(snapshot);
     browser.emboss_edits = super::owner_blend::owner_emboss::edit_seeds(snapshot);
@@ -418,6 +428,34 @@ fn browser_sketch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
         consumed_by: exclusive_sketch_consumer(snapshot, sketch.id()),
     }
 }
+fn browser_spatial_sketch(
+    snapshot: &oblikovati_model::history::DocumentSnapshot,
+    spatial: &oblikovati_model::spatial_sketch::SpatialSketch,
+    index: usize,
+) -> GuiBrowserSketch {
+    let name = spatial
+        .name()
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("3D Sketch{}", index + 1));
+    let entity_count =
+        (spatial.points().len() + spatial.lines().len() + spatial.helices().len()) as i64;
+    GuiBrowserSketch {
+        id: spatial.id(),
+        visible: spatial.visible(),
+        line_style: oblikovati_gui::GuiSketchLineStyle::default(),
+        dimensions_shown: false,
+        name: name.clone(),
+        inspection: Ok(oblikovati_api::wire::SketchInfo {
+            name,
+            plane: "3D".into(),
+            entity_count,
+            healthy: true,
+            ..Default::default()
+        }),
+        consumed_by: exclusive_sketch_consumer(snapshot, spatial.id()),
+    }
+}
+
 fn exclusive_sketch_consumer(
     snapshot: &oblikovati_model::history::DocumentSnapshot,
     sketch: oblikovati_model::document_sketch::DocumentSketchId,

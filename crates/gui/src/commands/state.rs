@@ -393,6 +393,13 @@ pub struct GuiCommandState {
     pub freeform_insert_edge_preview: Option<crate::GuiFreeformInsertEdgePreviewState>,
     /// Latest edge pick routed to the active Freeform Insert Edge dialog.
     pub freeform_insert_edge_pick: Option<crate::GuiFreeformInsertEdgePick>,
+    pub active_spatial_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
+    pub helical_curve_preview: Option<crate::GuiHelicalCurvePreviewState>,
+    pub helical_curve_pick: Option<crate::GuiHelicalCurveViewportPick>,
+    pub context_helix: Option<(
+        oblikovati_model::document_sketch::DocumentSketchId,
+        oblikovati_model::sketch::SketchEntityId,
+    )>,
 }
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).

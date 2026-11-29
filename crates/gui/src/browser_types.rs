@@ -39,6 +39,8 @@ pub struct GuiModelBrowser {
     pub loft_edits: std::collections::BTreeMap<FeatureId, crate::GuiLoftEditSeed>,
     /// Authored options for editable Sweep features.
     pub sweep_edits: std::collections::BTreeMap<FeatureId, crate::GuiSweepEditSeed>,
+    /// Authored Helical Curve seeds for editable 3D sketch helices, keyed by `(sketch_id, helix_id)`.
+    pub helical_curve_edits: std::collections::BTreeMap<(u64, u64), crate::GuiHelicalCurveEditSeed>,
     /// Authored options for editable Revolve features.
     pub revolve_edits: std::collections::BTreeMap<FeatureId, crate::GuiRevolveEditSeed>,
     /// Authored options for editable Coil features.

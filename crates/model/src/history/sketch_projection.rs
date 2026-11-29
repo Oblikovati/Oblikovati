@@ -27,7 +27,7 @@ impl CurrentSketchProjectionInputs {
         Self {
             datums: snapshot
                 .effective_work_geometry()
-                .evaluate_work_geometry_unbound(&snapshot.parameters),
+                .evaluate_work_geometry_with_sketches(&snapshot.parameters, &snapshot.sketches),
         }
     }
 }
@@ -164,7 +164,7 @@ impl DocumentSnapshot {
         // #3760: source, host plane and orientation must consume the same immutable replay.
         let datums = self
             .effective_work_geometry()
-            .evaluate_work_geometry_unbound(&self.parameters)
+            .evaluate_work_geometry_with_sketches(&self.parameters, &self.sketches)
             .map_err(DocumentSketchPlacementError::Replay)?;
         self.project_datum_point_into_sketch_with_datums(sketch, reference, &datums)
     }

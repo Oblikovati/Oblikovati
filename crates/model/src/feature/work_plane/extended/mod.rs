@@ -218,6 +218,11 @@ pub enum WorkPlaneExtendedDefinition {
         surface: WorkPlaneSurfaceReference,
         plane: WorkPlaneReference,
     },
+    NormalToCurveAtPoint {
+        sketch: crate::document_sketch::DocumentSketchId,
+        curve: crate::sketch::SketchEntityId,
+        at_end: bool,
+    },
 }
 
 /// Versioned persisted source recipe for extended work-plane definitions (Source v58 / Program v68).
@@ -284,6 +289,9 @@ impl WorkPlaneExtendedDefinition {
                 keys.push(surface.read_key());
                 keys.extend(plane_key(plane));
             }
+            Self::NormalToCurveAtPoint { sketch, .. } => {
+                keys.push(FeatureReadKey::Sketch(sketch.0));
+            }
         }
         FeatureReadFootprint::new(keys, false)
     }
@@ -319,6 +327,7 @@ impl WorkPlaneExtendedDefinition {
             | Self::TangentThroughEdge { .. }
             | Self::TangentThroughPoint { .. }
             | Self::TangentParallelToPlane { .. } => true,
+            Self::NormalToCurveAtPoint { .. } => false,
         }
     }
 

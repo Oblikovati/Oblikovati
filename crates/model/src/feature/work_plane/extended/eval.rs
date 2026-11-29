@@ -71,6 +71,16 @@ pub trait WorkPlaneExtendedResolver: WorkPlaneResolver {
             surface.face.key()
         )))
     }
+    fn spatial_curve_normal_plane(
+        &self,
+        sketch: crate::document_sketch::DocumentSketchId,
+        curve: crate::sketch::SketchEntityId,
+        at_end: bool,
+    ) -> Result<SketchPlane, WorkPlaneError> {
+        Err(WorkPlaneError::Frame(SketchError::Definition(format!(
+            "spatial curve ({sketch:?}, {curve:?}, at_end={at_end}): expected a current spatial sketch resolver"
+        ))))
+    }
 }
 
 struct PlainPlaneResolver<'a, R: WorkPlaneResolver>(&'a R);
@@ -160,6 +170,11 @@ impl WorkPlaneExtendedDefinition {
                 let reference = plane.clone().frame(resolver)?;
                 resolver.tangent_parallel_to_plane(surface, reference)
             }
+            Self::NormalToCurveAtPoint {
+                sketch,
+                curve,
+                at_end,
+            } => resolver.spatial_curve_normal_plane(*sketch, *curve, *at_end),
         }
     }
 }

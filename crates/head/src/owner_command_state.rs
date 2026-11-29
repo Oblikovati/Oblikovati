@@ -77,6 +77,7 @@ impl<
         } else {
             None
         };
+        let mark_eligibility = self.part_mark_eligibility(document);
         let session = self
             .files
             .workspace()
@@ -293,7 +294,7 @@ impl<
             surface_trim_pick: self.gui_surface_trim_pick(document, session.generation()),
             sculpt_preview: self.gui_sculpt_preview(document, session.generation()),
             sculpt_pick: self.gui_sculpt_pick(document, session.generation()),
-            mark_eligibility: self.part_mark_eligibility(document),
+            mark_eligibility,
             mark_preview: self.gui_mark_preview(document, session.generation()),
             mark_face_pick: self.gui_mark_face_pick(document, session.generation()),
             mark_sketch_pick: self.gui_mark_sketch_pick(document, session.generation()),
@@ -473,6 +474,20 @@ impl<
                 .work_plane
                 .preview
                 .is_some_and(|(doc, _)| doc == document),
+            active_spatial_sketch: self.active_spatial_sketch_for(document),
+            helical_curve_preview: self.gui_helical_curve_preview(document),
+            helical_curve_pick: self
+                .create_features
+                .spatial_sketch
+                .last_pick
+                .clone()
+                .filter(|pick| pick.document == document),
+            context_helix: self
+                .create_features
+                .spatial_sketch
+                .context_helix
+                .filter(|(doc, _, _)| *doc == document)
+                .map(|(_, sketch, helix)| (sketch, helix)),
         })
     }
 }
