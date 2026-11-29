@@ -16,6 +16,10 @@ pub use crate::freeform_cylinder_dialog::{
 pub use crate::freeform_face_dialog::{
     GuiFreeformFaceAction, GuiFreeformFaceMode, GuiFreeformFaceSides,
 };
+pub use crate::freeform_match_edge_dialog::types::{
+    GuiFreeformMatchEdgeAction, GuiFreeformMatchEdgeContinuity, GuiFreeformMatchEdgePickTarget,
+    GuiFreeformMatchEdgeState,
+};
 pub use crate::freeform_plane_dialog::{
     GuiFreeformPlaneAction, GuiFreeformPlanePick, GuiFreeformPlanePickTarget,
     GuiFreeformPlanePreview, GuiFreeformPlanePreviewState, GuiFreeformPlaneRequest,

@@ -11,6 +11,10 @@ pub(super) mod crease_mesh;
 pub(super) mod cylinder;
 #[path = "owner_freeform_cylinder_mesh.rs"]
 pub(super) mod cylinder_mesh;
+#[path = "owner_freeform_match_edge.rs"]
+pub(super) mod match_edge;
+#[path = "owner_freeform_match_edge_mesh.rs"]
+pub(super) mod match_edge_mesh;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
 #[path = "owner_freeform_overlay.rs"]
@@ -50,20 +54,12 @@ use oblikovati_model::{
     history::DocumentSnapshot,
 };
 use oblikovati_viewport::ViewportScene;
-use overlay::request_to_box_spec;
+use overlay::{FreeformSelectThrough, request_to_box_spec};
 use std::collections::BTreeSet;
 
 pub(in crate::owner) struct FreeformBoxPreview {
     pub(super) request: GuiFreeformBoxRequest,
     result: Result<(), String>,
-}
-
-pub(in crate::owner) struct FreeformSelectThrough(pub(in crate::owner) bool);
-
-impl Default for FreeformSelectThrough {
-    fn default() -> Self {
-        Self(true)
-    }
 }
 
 #[derive(Default)]
@@ -95,6 +91,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
     pub(in crate::owner) add_distance: add_distance::FreeformAddDistanceOwnerState,
     pub(in crate::owner) crease: crease::FreeformCreaseOwnerState,
+    pub(in crate::owner) match_edge: match_edge::FreeformMatchEdgeOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -115,6 +112,7 @@ impl FreeformOwnerState {
         self.plane.preview = None;
         self.add_distance.clear_draft();
         self.crease.clear_draft();
+        self.match_edge.clear_draft();
     }
 }
 
@@ -263,16 +261,8 @@ impl<
             GuiFreeformAction::CancelCrease => self.cancel_freeform_crease(),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
+            GuiFreeformAction::MatchEdge(action) => self.freeform_match_edge_command(action),
         }
-    }
-
-    fn toggle_freeform_translucent(&mut self) -> Result<bool, String> {
-        if self.create_features.freeform.active_form.is_none() {
-            return Ok(false);
-        }
-        self.create_features.freeform.translucent = !self.create_features.freeform.translucent;
-        self.refresh_active_freeform_overlay()?;
-        Ok(true)
     }
 
     pub(in crate::owner) fn pick_freeform_box_geometry(

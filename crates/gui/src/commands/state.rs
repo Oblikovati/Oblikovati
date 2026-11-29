@@ -329,6 +329,8 @@ pub struct GuiCommandState {
     pub freeform_select_through: bool,
     /// Live Crease / Uncrease Edges selection and creased-edge counts (#3918).
     pub freeform_crease: Option<crate::GuiFreeformCreaseState>,
+    /// Live Freeform Match Edge selection, tolerance, continuity, and preview state (#3918).
+    pub freeform_match_edge: Option<crate::GuiFreeformMatchEdgeState>,
     /// True while the Freeform Box dialog is open for placement/center picking.
     pub freeform_box_active: bool,
     /// Generation-scoped preview snapshot for the active Freeform Box draft.

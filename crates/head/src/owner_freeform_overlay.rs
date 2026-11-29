@@ -18,6 +18,14 @@ use oblikovati_model::{
     sketch::SketchPlane,
 };
 
+pub(in crate::owner) struct FreeformSelectThrough(pub(in crate::owner) bool);
+
+impl Default for FreeformSelectThrough {
+    fn default() -> Self {
+        Self(true)
+    }
+}
+
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -27,6 +35,14 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
+    pub(super) fn toggle_freeform_translucent(&mut self) -> Result<bool, String> {
+        if self.create_features.freeform.active_form.is_none() {
+            return Ok(false);
+        }
+        self.create_features.freeform.translucent = !self.create_features.freeform.translucent;
+        self.refresh_active_freeform_overlay()?;
+        Ok(true)
+    }
     pub(super) fn active_form_overlay_triangles(
         &self,
         document: u64,
@@ -56,7 +72,8 @@ impl<
         let translucent = self.create_features.freeform.translucent;
         let mut tris = self.active_form_distance_annotation_triangles(document, form_id);
         let has_creases = self.has_freeform_crease_overlay(document, form_id);
-        if def.is_finished() && smooth && !translucent && !has_creases {
+        let has_match = self.has_freeform_match_edge_overlay();
+        if def.is_finished() && smooth && !translucent && !has_creases && !has_match {
             return Ok((tris, false));
         }
         if !def.is_finished() || !smooth || translucent {
@@ -95,6 +112,7 @@ impl<
             }
         }
         self.append_freeform_crease_overlay(document, form_id, &mut tris)?;
+        self.append_freeform_match_edge_overlay(&mut tris);
         Ok((tris, def.is_finished() && translucent))
     }
 

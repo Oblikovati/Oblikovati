@@ -85,6 +85,7 @@ pub enum GuiFreeformAction {
     CancelCrease,
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
+    MatchEdge(crate::GuiFreeformMatchEdgeAction),
 }
 
 impl GuiFreeformBoxAction {
@@ -168,6 +169,7 @@ impl GuiFreeformAction {
                     action.enabled(state)
                 }
             }
+            Self::MatchEdge(action) => action.enabled(state),
         }
     }
 }

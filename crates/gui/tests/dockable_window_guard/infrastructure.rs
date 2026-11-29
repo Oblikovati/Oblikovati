@@ -238,4 +238,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("direct_edit_dialog/manipulator.rs", "MANIPULATOR_WINDOW"),
     ("ipart_dialog/options.rs", "modal:OPTIONS_TITLE"),
     ("work_plane_dialog/mod.rs", "ANGLE_WINDOW"),
+    (
+        "freeform_match_edge_dialog/controls.rs",
+        "modal:FAILURE_MODAL_TITLE",
+    ),
 ];

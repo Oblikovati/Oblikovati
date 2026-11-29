@@ -151,6 +151,13 @@ fn reports_replace_face_creation_failed(world: &mut ApplicationWorld) {
 
 #[when("Edit is clicked")]
 fn edit_is_clicked(world: &mut ApplicationWorld) {
+    if super::super::diagnostics::window_geometry("Match failed").is_some() {
+        let center = world.run_in_window("Match failed", "Edit").center();
+        world.click(super::super::diagnostics::pointer_pixels(center));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     click_modal_control(world, "Edit");
 }
 
