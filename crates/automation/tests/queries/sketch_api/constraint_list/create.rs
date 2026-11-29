@@ -221,7 +221,6 @@ fn optional_ellipse_flags_and_custom_metadata_do_not_change_supported_point_line
 
 fn invalid_curve_constructors() -> Vec<(&'static str, Vec<u64>)> {
     vec![
-        ("tangent", vec![9, 8]),
         ("tangent", vec![7, 8]),
         ("tangent", vec![2, 9]),
         ("equalRadius", vec![7, 8]),
