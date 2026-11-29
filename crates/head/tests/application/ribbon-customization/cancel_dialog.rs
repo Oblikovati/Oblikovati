@@ -52,6 +52,7 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         "Make Uniform",
         "Align Form",
         "Freeform Mirror",
+        "Create Line",
     ] {
         if let Some((position, size)) = diagnostics::window_geometry(title) {
             let center = world

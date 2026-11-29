@@ -80,4 +80,58 @@ impl<
             })
             .unwrap();
     }
+
+    pub(crate) fn active_spatial_sketch_snapshot_for_test(
+        &self,
+        document: u64,
+    ) -> Option<oblikovati_model::spatial_sketch::SpatialSketch> {
+        let sketch_id = self.active_spatial_sketch_for(document)?;
+        let session = self.files.workspace().session(document).ok()?;
+        session.snapshot().sketches.spatial(sketch_id).cloned()
+    }
+
+    pub(crate) fn find_spatial_sketch_by_name_for_test(
+        &self,
+        document: u64,
+        name: &str,
+    ) -> Option<oblikovati_model::document_sketch::DocumentSketchId> {
+        let session = self.files.workspace().session(document).ok()?;
+        session
+            .snapshot()
+            .sketches
+            .spatial_sketches()
+            .iter()
+            .find(|s| s.name() == Some(name))
+            .map(|s| s.id())
+    }
+
+    pub(crate) fn first_planar_line_endpoint_for_test(
+        &self,
+        document: u64,
+        sketch_name: &str,
+    ) -> Option<[f64; 3]> {
+        let session = self.files.workspace().session(document).ok()?;
+        let eval = self.part_scenes.current(session).ok();
+        let planes =
+            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+        let sketch = session
+            .snapshot()
+            .sketches
+            .sketches()
+            .iter()
+            .find(|s| s.name() == sketch_name)?;
+        let pt = sketch.geometry().points().first()?;
+        sketch.plane(planes).ok()?.to_model(pt.position).ok()
+    }
+
+    pub(crate) fn datum_overlay_for_test(&mut self) -> crate::HeadDatumPlaneUpdate {
+        self.datum_planes_for_view().unwrap()
+    }
+
+    pub(crate) fn dispatch_spatial_action_for_test(
+        &mut self,
+        action: oblikovati_gui::GuiSpatialSketchAction,
+    ) {
+        self.spatial_sketch_command(action).unwrap();
+    }
 }

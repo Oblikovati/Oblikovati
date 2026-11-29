@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch toolbar and Helical Curve Properties dialog (#3918).
+pub mod line_types;
+pub(crate) mod line_ui;
 pub mod types;
 
 use crate::{
@@ -187,6 +189,7 @@ impl HelicalCurveDialog {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.toolbar.panel(ui, state, area, actions);
+        line_ui::draw_overlays(ui, state, area, actions);
         let pending_open = actions.iter().rev().find_map(|action| match action {
             GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenHelicalCurve) => Some(None),
             GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenEditHelicalCurve {

@@ -306,4 +306,12 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "assembly_bom_dialog/export_modals.rs",
         "modal:BOM_EXPORT_OPTIONS_TITLE",
     ),
+    // 3D Sketch Line transient error modal and viewport overlays.
+    (
+        "helical_curve_dialog/line_ui.rs",
+        "modal:COINCIDENT_ERROR_TITLE",
+    ),
+    ("helical_curve_dialog/line_ui.rs", "HUD_WINDOW"),
+    ("helical_curve_dialog/line_ui.rs", "CANDIDATE_WINDOW"),
+    ("helical_curve_dialog/line_ui.rs", "CUE_WINDOW"),
 ];

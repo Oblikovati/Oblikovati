@@ -388,6 +388,18 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::ShapeGenerator(crate::GuiShapeGeneratorAction::OpenReport) => {
             IconGlyph::Annotation
         }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartLine) => IconGlyph::Line,
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenHelicalCurve) => {
+            IconGlyph::Coil
+        }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Finish) => {
+            IconGlyph::FinishSketch
+        }
+        GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::ToggleSnapObject(_)
+            | crate::GuiSpatialSketchAction::ToggleInferConstraints(_)
+            | crate::GuiSpatialSketchAction::ToggleShowConstraints(_),
+        ) => IconGlyph::Coincident,
         _ => return None,
     })
 }

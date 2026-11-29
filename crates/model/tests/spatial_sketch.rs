@@ -166,3 +166,57 @@ fn recipe_validation_rejects_bad_references_and_tracks_coordinate_bits() {
     recipe.spatial_sketches[0].lines.push(line(3, 2, 99));
     assert!(DocumentSketches::from_recipe(&recipe).is_err());
 }
+
+#[test]
+fn coincident_constraints_and_length_annotations_validate_and_round_trip() {
+    use oblikovati_model::spatial_sketch::{
+        SpatialSketchCoincident, SpatialSketchLengthAnnotation,
+    };
+    let points = vec![
+        point(1, [0., 0., 0.]),
+        point(2, [2., 0., 0.]),
+        point(3, [1., 0., 0.]),
+        point(4, [1., 2., 0.]),
+    ];
+    let lines = vec![line(10, 1, 2), line(11, 3, 4)];
+    let constraints = vec![SpatialSketchCoincident {
+        id: SketchEntityId(20),
+        point: SketchEntityId(3),
+        curve: SketchEntityId(10),
+        hidden: false,
+    }];
+    let annotations = vec![SpatialSketchLengthAnnotation {
+        line: SketchEntityId(10),
+        value_mm: 20.0,
+    }];
+    let sketch = SpatialSketch::new(
+        DocumentSketchId(1),
+        Some("3D Sketch1".into()),
+        vec![],
+        vec![],
+    )
+    .unwrap()
+    .with_lines_and_constraints(points, lines, constraints.clone(), annotations.clone())
+    .unwrap();
+    assert_eq!(sketch.constraints(), constraints);
+    assert_eq!(sketch.length_annotations(), annotations);
+    assert_eq!(
+        sketch.line_endpoints(&sketch.lines()[0]),
+        Some(([0., 0., 0.], [2., 0., 0.]))
+    );
+    let restored = SpatialSketch::from_recipe(&sketch.recipe()).unwrap();
+    assert!(sketch.same_recipe(&restored));
+    // Reject invalid constraint references
+    let bad = sketch.clone().with_lines_and_constraints(
+        sketch.points().to_vec(),
+        sketch.lines().to_vec(),
+        vec![SpatialSketchCoincident {
+            id: SketchEntityId(21),
+            point: SketchEntityId(99),
+            curve: SketchEntityId(10),
+            hidden: false,
+        }],
+        vec![],
+    );
+    assert!(bad.is_err());
+}

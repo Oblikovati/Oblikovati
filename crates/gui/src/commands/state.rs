@@ -436,6 +436,7 @@ pub struct GuiCommandState {
         oblikovati_model::document_sketch::DocumentSketchId,
         oblikovati_model::sketch::SketchEntityId,
     )>,
+    pub spatial_line: Option<crate::GuiSpatialLineState>,
 }
 
 #[path = "state_methods.rs"]

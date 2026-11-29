@@ -88,6 +88,9 @@ pub(crate) enum RibbonPanel {
     RepairTools,
     RepairModify,
     RepairExit,
+    Sketch3DDraw,
+    Sketch3DConstrain,
+    Sketch3DExit,
 }
 impl RibbonPanel {
     pub(crate) fn label(self) -> &'static str {
@@ -171,6 +174,9 @@ impl RibbonPanel {
             Self::RepairTools => "Repair",
             Self::RepairModify => "Modify",
             Self::RepairExit => "Exit",
+            Self::Sketch3DDraw => "Draw",
+            Self::Sketch3DConstrain => "Constrain",
+            Self::Sketch3DExit => "Exit",
         }
     }
     pub(crate) fn command(self) -> Option<(&'static str, GuiShellAction)> {
@@ -178,6 +184,10 @@ impl RibbonPanel {
             Self::Launch => ("New Part", GuiShellAction::NewPart),
             Self::Sketch => ("Start 2D Sketch", GuiShellAction::ChooseSketchPlane),
             Self::Exit => ("Finish Sketch", GuiShellAction::FinishSketch),
+            Self::Sketch3DExit => (
+                "Finish 3D Sketch",
+                GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Finish),
+            ),
             Self::FreeformExit => (
                 "Finish Freeform",
                 GuiShellAction::Freeform(crate::GuiFreeformAction::Finish),
@@ -267,7 +277,9 @@ impl RibbonPanel {
             | Self::PartToleranceAnalysis
             | Self::PresentationModel
             | Self::RepairTools
-            | Self::RepairModify => {
+            | Self::RepairModify
+            | Self::Sketch3DDraw
+            | Self::Sketch3DConstrain => {
                 return None;
             }
         })
@@ -401,6 +413,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             }
             panels
         }
+        RibbonTab::Sketch3D => vec![Sketch3DDraw, Sketch3DConstrain, Sketch3DExit],
         RibbonTab::Repair => vec![RepairTools, RepairModify, RepairExit],
         RibbonTab::Inspect => vec![ToolMeasure, InspectAnalysis],
         RibbonTab::Manage if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) => {

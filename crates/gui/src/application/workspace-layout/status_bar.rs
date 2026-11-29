@@ -45,11 +45,17 @@ pub(crate) fn status_bar(
             .as_ref()
             .filter(|copy| copy.stage == crate::GuiCopyComponentsStage::Placing)
             .map(|_| "Place components");
+        let spatial_prompt = request
+            .commands
+            .spatial_line
+            .as_ref()
+            .and_then(|line| line.status_prompt.as_deref());
         let prompt = if home {
             command_status(request.status.as_deref(), None)
         } else {
             command_status(
                 copy_prompt
+                    .or(spatial_prompt)
                     .or(tool_prompt)
                     .or(request.commands.work_axis_prompt.as_deref())
                     .or(request.status.as_deref()),

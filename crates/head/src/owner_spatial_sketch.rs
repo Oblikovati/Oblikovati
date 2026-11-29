@@ -16,6 +16,14 @@ use oblikovati_model::{
 use oblikovati_viewport::ViewportDatumAxis;
 use std::collections::BTreeMap;
 
+#[path = "owner_spatial_sketch_input.rs"]
+pub(in crate::owner) mod input;
+#[path = "owner_spatial_sketch_line.rs"]
+pub(in crate::owner) mod line;
+#[path = "owner_spatial_sketch_overlay.rs"]
+pub(in crate::owner) mod overlay;
+#[path = "owner_spatial_sketch_pick.rs"]
+pub(in crate::owner) mod pick;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "owner_spatial_sketch_test.rs"]
 mod test_helpers;
@@ -30,6 +38,7 @@ pub(in crate::owner) struct SpatialSketchOwnerState {
     pub(in crate::owner) preview:
         Option<(GuiHelicalCurveRequest, Result<SpatialSketchHelix, String>)>,
     pub(in crate::owner) context_helix: Option<(u64, DocumentSketchId, SketchEntityId)>,
+    pub(in crate::owner) line: line::SpatialLineToolState,
 }
 
 const HELIX_COLOR: Rgba = Rgba {
@@ -117,6 +126,7 @@ impl<
             GuiSpatialSketchAction::CommitHelicalCurve(request) => {
                 self.commit_helical_curve(*request)
             }
+            other => self.spatial_line_action(document, other),
         }
     }
 
@@ -146,6 +156,7 @@ impl<
         self.create_features.spatial_sketch.helix_dialog_open = false;
         self.create_features.spatial_sketch.preview = None;
         self.create_features.spatial_sketch.context_helix = None;
+        self.create_features.spatial_sketch.line.reset_for_sketch();
         Ok(true)
     }
 
@@ -173,6 +184,7 @@ impl<
         self.create_features.spatial_sketch.helix_dialog_open = false;
         self.create_features.spatial_sketch.preview = None;
         self.create_features.spatial_sketch.context_helix = None;
+        self.create_features.spatial_sketch.line.reset_for_sketch();
         Ok(true)
     }
 
@@ -184,6 +196,7 @@ impl<
         self.create_features.spatial_sketch.helix_dialog_open = false;
         self.create_features.spatial_sketch.preview = None;
         self.create_features.spatial_sketch.context_helix = None;
+        self.create_features.spatial_sketch.line.reset_for_sketch();
         self.part_scenes.ensure_current(&mut self.files, document)?;
         self.part_scenes.invalidate_presentation();
         Ok(true)

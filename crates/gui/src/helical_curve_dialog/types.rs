@@ -84,6 +84,21 @@ pub enum GuiSpatialSketchAction {
     Start,
     Edit(DocumentSketchId),
     Finish,
+    StartLine,
+    CancelLine,
+    RepeatLine,
+    ToggleOrthoMode,
+    CyclePlaneGuide,
+    ToggleDynamicInput(bool),
+    ToggleSnapObject(bool),
+    ToggleInferConstraints(bool),
+    ToggleShowConstraints(bool),
+    SelectCandidate(usize),
+    OpenCandidatesAt([f64; 3]),
+    CloseCandidateList,
+    DismissCoincidentError,
+    HideSelectedConstraint,
+    ClearSelection,
     OpenHelicalCurve,
     OpenEditHelicalCurve {
         sketch: DocumentSketchId,
@@ -99,11 +114,26 @@ impl GuiSpatialSketchAction {
         let can_part = state.document.is_some()
             && state.authoring == GuiAuthoringContext::Part
             && !state.transaction_open;
+        let in_spatial = can_part && state.active_spatial_sketch.is_some();
         match self {
-            Self::Start => can_part && state.active_spatial_sketch.is_none(),
-            Self::Edit(_) => can_part && state.active_spatial_sketch.is_none(),
-            Self::Finish => can_part && state.active_spatial_sketch.is_some(),
-            Self::OpenHelicalCurve => can_part && state.active_spatial_sketch.is_some(),
+            Self::Start | Self::Edit(_) => can_part && state.active_spatial_sketch.is_none(),
+            Self::Finish
+            | Self::StartLine
+            | Self::CancelLine
+            | Self::RepeatLine
+            | Self::ToggleOrthoMode
+            | Self::CyclePlaneGuide
+            | Self::ToggleDynamicInput(_)
+            | Self::ToggleSnapObject(_)
+            | Self::ToggleInferConstraints(_)
+            | Self::ToggleShowConstraints(_)
+            | Self::SelectCandidate(_)
+            | Self::OpenCandidatesAt(_)
+            | Self::CloseCandidateList
+            | Self::DismissCoincidentError
+            | Self::HideSelectedConstraint
+            | Self::ClearSelection
+            | Self::OpenHelicalCurve => in_spatial,
             Self::OpenEditHelicalCurve { sketch, helix } => {
                 can_part
                     && state.active_spatial_sketch == Some(*sketch)
