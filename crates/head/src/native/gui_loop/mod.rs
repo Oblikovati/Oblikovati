@@ -36,6 +36,7 @@ pub(super) struct NativeGui {
     accessibility_popup_active: bool,
     accessibility_focus_frames: u8,
     clipboard: Option<GuiClipboard>,
+    extrude_profile_target: Option<oblikovati_gui::GuiExtrudeProfilePick>,
 }
 impl NativeGui {
     pub(super) fn save_workspace_layout(&mut self) -> Result<Vec<u8>, String> {
@@ -88,24 +89,12 @@ impl NativeGui {
             self.deadline = Some(Duration::ZERO);
         }
     }
-    pub(super) fn request_extrusion(&mut self) {
-        self.engine.request_extrusion();
-        self.deadline = Some(Duration::ZERO);
-    }
     pub(super) fn reject_dimension_edit(
         &mut self,
         value: &oblikovati_gui::GuiDimensionValue,
         cause: &str,
     ) {
         self.engine.reject_dimension_edit(value, cause);
-        self.deadline = Some(Duration::ZERO);
-    }
-    pub(super) fn reject_extrusion(
-        &mut self,
-        request: &oblikovati_gui::GuiExtrudePreview,
-        cause: &str,
-    ) {
-        self.engine.reject_extrusion(request, cause);
         self.deadline = Some(Duration::ZERO);
     }
     pub(super) fn reject_offset_plane(
@@ -236,6 +225,7 @@ impl NativeGui {
             mapped: true,
             pointer: Default::default(),
             last_capture: Default::default(),
+            extrude_profile_target: None,
             window_controls: None,
             close_prompt: None,
             accessibility_popup_active: false,
@@ -271,6 +261,7 @@ impl NativeGui {
         self.last_frame = Some(now);
         self.activity = output.activity;
         self.last_capture = output.capture;
+        self.extrude_profile_target = output.extrude_profile_target;
         self.window_controls = Some(output.window_controls);
         self.close_prompt = output.close_prompt;
         self.accessibility_popup_active = output.accessibility_popup_active;

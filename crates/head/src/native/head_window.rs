@@ -210,6 +210,11 @@ impl HeadWindow for NativeHeadWindow {
             gui.request_extrusion();
         }
     }
+    fn extrude_profile_target(&self) -> Option<oblikovati_gui::GuiExtrudeProfilePick> {
+        self.gui
+            .as_ref()
+            .and_then(|gui| gui.extrude_profile_target())
+    }
     fn request_revolve(&mut self) {
         if let Some(gui) = self.gui.as_mut() {
             gui.request_revolve();

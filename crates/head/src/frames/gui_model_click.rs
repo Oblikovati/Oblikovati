@@ -95,13 +95,14 @@ pub(super) fn dispatch(
     document: u64,
     (pixel, toggle, profile): ([i32; 2], bool, Option<GuiExtrudeProfilePick>),
 ) -> Result<bool, String> {
-    if let Some(profile) = profile
-        && owner.pick_extrude_profile(profile, window.view_line(pixel)?)?
-    {
-        if window.has_pending_ribbon_model_pick() {
-            window.resolve_ribbon_model_pick(false);
+    if let Some(profile) = profile {
+        let tolerance = profile_perimeter_tolerance(window)?;
+        if owner.pick_extrude_profile(profile, window.view_line(pixel)?, tolerance, toggle)? {
+            if window.has_pending_ribbon_model_pick() {
+                window.resolve_ribbon_model_pick(false);
+            }
+            return Ok(true);
         }
-        return Ok(true);
     }
     let result = select(window, owner, document, pixel, toggle);
     if !toggle && matches!(result, Ok(true)) {
@@ -140,6 +141,13 @@ pub(super) fn depth_window(window: &mut dyn HeadWindow) -> Result<Option<f64>, S
         return Ok(None);
     };
     crate::part_scene::pick_candidates::depth_window(window.view_camera()?.scale, height).map(Some)
+}
+pub(super) fn profile_perimeter_tolerance(window: &mut dyn HeadWindow) -> Result<f64, String> {
+    let Some([_, height]) = window.window_capture_extent()? else {
+        return Ok(0.05);
+    };
+    let scale = window.view_camera()?.scale;
+    Ok(((scale / f64::from(height.max(1))) * 8.0).clamp(0.01, 0.25))
 }
 
 #[cfg(test)]

@@ -112,6 +112,8 @@ mod solid_mark;
 mod solid_mirror;
 #[path = "../move_bodies/steps.rs"]
 mod solid_move_bodies;
+#[path = "../profile-selection/steps.rs"]
+mod solid_profile_selection;
 #[path = "../rectangular_pattern/steps.rs"]
 mod solid_rectangular_pattern;
 #[path = "../repair-bodies/steps.rs"]

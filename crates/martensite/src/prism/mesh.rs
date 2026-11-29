@@ -159,7 +159,7 @@ pub(super) fn body_face_triangles(
         .collect())
 }
 
-pub(super) fn body_face_display_triangles(
+pub(crate) fn body_face_display_triangles(
     source: &Shape,
     options: PrismMeshOptions,
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {

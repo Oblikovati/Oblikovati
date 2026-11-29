@@ -11,10 +11,12 @@ mod activity;
 mod application;
 #[cfg(test)]
 mod test_context;
-pub use application::document_creation::template_previews::GuiTemplateSheet;
-pub use application::document_creation::templates::{
-    GuiDocumentTemplate, GuiProjectTemplate, GuiTemplateFolder, GuiTemplateKind,
-    GuiTemplateMaterial, GuiTemplateMaterialEntry, GuiTemplateUnits,
+pub use application::document_creation::{
+    template_previews::GuiTemplateSheet,
+    templates::{
+        GuiDocumentTemplate, GuiProjectTemplate, GuiTemplateFolder, GuiTemplateKind,
+        GuiTemplateMaterial, GuiTemplateMaterialEntry, GuiTemplateUnits,
+    },
 };
 mod appearance_choice;
 mod asset_choice;
@@ -156,11 +158,12 @@ mod ucs_tool;
 pub use commands::{
     GuiAuthoringContext, GuiBaseViewRequest, GuiBrowserChoice, GuiCommandState, GuiDocumentStorage,
     GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection, GuiExtrudeDistanceValidation,
-    GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfilePick, GuiExtrudeReferenceExtent,
-    GuiFilletEditRequest, GuiFilletRequest, GuiLayoutComponent, GuiMoveBodyRequest,
-    GuiOffsetPlaneBase, GuiOffsetPlaneValidation, GuiParameterMutation, GuiPartAssetKind,
-    GuiPreviewImage, GuiProject, GuiProjectAction, GuiProjectGroup, GuiProjectSettings,
-    GuiSelectionMode, GuiShellAction, GuiShellFeatureRequest, GuiSketchLineStyle,
+    GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover,
+    GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest,
+    GuiLayoutComponent, GuiMoveBodyRequest, GuiOffsetPlaneBase, GuiOffsetPlaneValidation,
+    GuiParameterMutation, GuiPartAssetKind, GuiPreviewImage, GuiProject, GuiProjectAction,
+    GuiProjectGroup, GuiProjectSettings, GuiSelectionMode, GuiShellAction, GuiShellFeatureRequest,
+    GuiSketchLineStyle,
 };
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,
@@ -175,7 +178,6 @@ pub use oblikovati_viewport::{
     GuiAtlas, GuiBatch, GuiFrame, GuiTextureKey, GuiTextureResources, GuiTextureSource, GuiVertex,
 };
 pub use sketch_tools::GuiSketchTool;
-
 mod sketch_constraints;
 pub use sketch_constraints::GuiSketchConstraint;
 
@@ -464,26 +466,21 @@ pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
 
 mod sketch_delete;
 
-mod constraint_settings_ui;
-mod part_options_ui;
-mod sketch_options_hud;
-mod sketch_options_ui;
-mod ui_scale;
-
-mod icons;
-
 mod clear_appearance;
-
+mod constraint_settings_ui;
 #[cfg(test)]
 #[path = "../tests/context/parallel.rs"]
 mod context_parallel_tests;
-
 #[allow(unsafe_code)]
 mod detached_drawing;
+mod icons;
+mod part_options_ui;
 mod popup_press;
+mod sketch_options_hud;
+mod sketch_options_ui;
+mod ui_scale;
 mod window_frame;
 pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, drawing_preview_frame};
-
 mod freeform_align_dialog;
 mod freeform_bridge_dialog;
 mod freeform_crease_dialog;

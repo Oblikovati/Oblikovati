@@ -13,6 +13,23 @@ impl NativeGui {
         self.engine.request_revolve();
         self.deadline = Some(Duration::ZERO);
     }
+    pub(in crate::native) fn request_extrusion(&mut self) {
+        self.engine.request_extrusion();
+        self.deadline = Some(Duration::ZERO);
+    }
+    pub(in crate::native) fn extrude_profile_target(
+        &self,
+    ) -> Option<oblikovati_gui::GuiExtrudeProfilePick> {
+        self.extrude_profile_target
+    }
+    pub(in crate::native) fn reject_extrusion(
+        &mut self,
+        request: &oblikovati_gui::GuiExtrudePreview,
+        cause: &str,
+    ) {
+        self.engine.reject_extrusion(request, cause);
+        self.deadline = Some(Duration::ZERO);
+    }
 }
 
 #[cfg(target_os = "linux")]

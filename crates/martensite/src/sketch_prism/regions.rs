@@ -112,10 +112,9 @@ pub fn certified_sketch_regions_with_policy(
     sketch_id: DocumentSketchId,
     policy: crate::PrismResolutionPolicy,
 ) -> Result<Vec<SketchRegionBoundary>, EvaluationFailure> {
-    map_regions(
-        resolve_sketch(document, sketch_id, None)?,
-        policy,
-        region_boundary,
+    Ok(
+        resolved_region_list(resolve_sketch(document, sketch_id, None)?, policy)?
+            .map_or_else(Vec::new, |regions| regions.boundaries()),
     )
 }
 
@@ -127,10 +126,9 @@ pub fn certified_sketch_regions_with_datums(
     policy: crate::PrismResolutionPolicy,
     datums: &WorkGeometryEvaluation,
 ) -> Result<Vec<SketchRegionBoundary>, EvaluationFailure> {
-    map_regions(
-        resolve_sketch(document, sketch_id, Some(datums))?,
-        policy,
-        region_boundary,
+    Ok(
+        resolved_region_list(resolve_sketch(document, sketch_id, Some(datums))?, policy)?
+            .map_or_else(Vec::new, |regions| regions.boundaries()),
     )
 }
 
@@ -185,20 +183,20 @@ fn pick_region<T>(
         .to_model(point)
         .map_err(|cause| failed(cause.to_string()))?;
     let resolution = policy.for_sketch(&sketch)?;
-    let Some(regions) = resolved_regions(sketch, policy)? else {
+    let Some(regions) = resolved_region_list(sketch, policy)? else {
         return Ok(None);
     };
-    classify_region(&regions, Point3::new(x, y, z), resolution.weld, project)
+    classify_region_list(&regions, Point3::new(x, y, z), resolution.weld, project)
 }
 
-fn classify_region<T>(
-    regions: &PlanarRegionSet,
+pub(super) fn classify_region_list<T>(
+    regions: &super::intersecting::ResolvedRegionList,
     point: Point3,
     tolerance: f64,
     mut project: impl FnMut(usize, &PlanarRegion) -> T,
 ) -> Result<Option<T>, EvaluationFailure> {
     let mut hit = None;
-    for (index, region) in regions.regions().iter().enumerate() {
+    for (index, region) in regions.iter_regions().into_iter().enumerate() {
         let classifier = BRepClassFaceClassifier::with_face_point3d(
             region.face(),
             &point,
@@ -265,10 +263,31 @@ fn map_regions<T>(
     project: impl FnMut(&PlanarRegion) -> T,
 ) -> Result<Vec<T>, EvaluationFailure> {
     Ok(
-        resolved_regions(sketch, policy)?.map_or_else(Vec::new, |regions| {
-            regions.regions().iter().map(project).collect()
+        resolved_region_list(sketch, policy)?.map_or_else(Vec::new, |regions| {
+            regions.iter_regions().into_iter().map(project).collect()
         }),
     )
+}
+
+pub(crate) fn resolved_region_list(
+    sketch: ResolvedDocumentSketch<'_>,
+    policy: crate::PrismResolutionPolicy,
+) -> Result<Option<super::intersecting::ResolvedRegionList>, EvaluationFailure> {
+    let sketch_id = sketch.sketch.id();
+    let policy = policy.validate().map_err(|cause| {
+        Phase::Input
+            .refused(Kind::InvalidInput, Entity::Body, cause)
+            .with_sketch_identity(sketch_id)
+    })?;
+    let (profile, _) = input::profile(sketch.sketch.geometry(), sketch.plane)
+        .map_err(|cause| cause.with_sketch_identity(sketch_id))?;
+    if profile.curves.is_empty() {
+        return Ok(None);
+    }
+    let resolution = policy.for_sketch(&sketch)?;
+    let regions = super::intersecting::ResolvedRegionList::build(&profile, resolution.kernel())
+        .map_err(|cause| cause.with_sketch_identity(sketch_id))?;
+    Ok(Some(regions))
 }
 
 pub(crate) fn resolved_regions(

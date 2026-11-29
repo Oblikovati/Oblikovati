@@ -65,6 +65,7 @@ pub struct GuiFrameOutput {
     pub actions: Vec<GuiShellAction>,
     pub parameter_actions: Vec<crate::GuiParameterAction>,
     pub constraint_hover: Option<crate::GuiConstraintHover>,
+    pub extrude_profile_target: Option<crate::GuiExtrudeProfilePick>,
     pub capture: GuiInputCapture,
     pub sketch_double_click: bool,
     pub activity: GuiFrameActivity,

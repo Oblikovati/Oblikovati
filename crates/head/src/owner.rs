@@ -175,14 +175,15 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     create_features: Box<owner_blend::CreateFeatureState>,
     extrusion_preview: Option<owner_extrusion_preview::ScenePreview>,
     extrusion_draft_preview: Option<oblikovati_gui::GuiExtrudePreview>,
-    extrusion_profile_pick: Option<(oblikovati_gui::GuiExtrudeProfilePick, i32)>,
+    extrusion_profile_pick: Option<oblikovati_gui::GuiExtrudeProfileHit>,
+    extrusion_profile_hover: Option<owner_extrusion::ProfileHover>,
     extrusion_handle_axis: Option<[[f64; 3]; 2]>,
     extrusion_distance_validation: Option<(u64, oblikovati_gui::GuiExtrudeDistanceValidation)>,
     offset_plane_validation: Option<oblikovati_gui::GuiOffsetPlaneValidation>,
     component_preview: Option<owner_extrusion_preview::ComponentPreview>,
     sketch_scenes: crate::sketch_scene::DesktopSketchScenes,
     command_notice: Option<DesktopCommandNotice>,
-    /// Sketches being edited in documents that are not active, by document.
+    /// Sketched edits parked in background documents.
     parked_sketch_edits:
         std::collections::BTreeMap<u64, oblikovati_model::document_sketch::DocumentSketchId>,
     sketch_edit: Option<(
@@ -304,6 +305,7 @@ impl<
             extrusion_preview: None,
             extrusion_draft_preview: None,
             extrusion_profile_pick: None,
+            extrusion_profile_hover: None,
             extrusion_handle_axis: None,
             extrusion_distance_validation: None,
             offset_plane_validation: None,
@@ -471,7 +473,7 @@ mod owner_blend;
 #[path = "owner_command_state.rs"]
 mod owner_command_state;
 #[path = "owner_extrusion.rs"]
-mod owner_extrusion;
+pub(crate) mod owner_extrusion;
 #[path = "owner_extrusion_preview.rs"]
 mod owner_extrusion_preview;
 #[path = "owner_host.rs"]
