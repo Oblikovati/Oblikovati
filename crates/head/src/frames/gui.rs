@@ -314,12 +314,9 @@ pub(super) fn dispatch_action(
             return report(window, resource_browser::open(url).map(|()| true));
         }
         GuiShellAction::OpenDocumentFolder(document) => {
-            let result = owner.saved_document_path(*document).and_then(|file| {
-                let directory = file
-                    .parent()
-                    .ok_or_else(|| format!("file {file:?} has no parent"))?;
-                window.open_directory(directory).map(|()| true)
-            });
+            let result = owner
+                .saved_document_path(*document)
+                .and_then(|file| window.reveal_file(file).map(|()| true));
             return report(window, result);
         }
         GuiShellAction::OrientView {

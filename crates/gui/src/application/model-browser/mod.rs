@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The model browser's dialogs and panes: Find, Relationships, line properties and Favorites.
+#[path = "assembly_root_menu.rs"]
+pub(crate) mod assembly_root_menu;
 #[path = "browser_keys.rs"]
 pub(crate) mod browser_keys;
 #[path = "browser_root.rs"]

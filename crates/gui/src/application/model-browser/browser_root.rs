@@ -82,6 +82,10 @@ fn root_menu(
     let Some(_menu) = ui.begin_popup(ROOT_MENU) else {
         return;
     };
+    if browser.kind == crate::GuiBrowserKind::Assembly {
+        super::assembly_root_menu::draw(ui, state, browser, view, actions);
+        return;
+    }
     file_location_item(ui, state, actions);
     if ui
         .menu_item_config("Copy File Path")
@@ -105,7 +109,11 @@ fn root_menu(
     }
 }
 
-fn file_location_item(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+pub(super) fn file_location_item(
+    ui: &Ui,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
     let request = state.document.map(GuiShellAction::OpenDocumentFolder);
     let enabled = request.as_ref().is_some_and(|action| action.enabled(state));
     if ui

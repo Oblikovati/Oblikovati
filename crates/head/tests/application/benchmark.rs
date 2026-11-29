@@ -210,6 +210,8 @@ mod assembly_document_loading;
 mod assembly_document_saving;
 #[path = "../assembly/assembly-free-move/steps.rs"]
 mod assembly_free_move;
+#[path = "../assembly/assembly-root-context-menu/steps.rs"]
+mod assembly_root_context_menu;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;
