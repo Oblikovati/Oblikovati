@@ -22,6 +22,9 @@ mod midpoint_line;
 #[path = "tangent_arc.rs"]
 mod tangent_arc;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[path = "tangent_circle.rs"]
+mod tangent_circle;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub(crate) use tangent_arc::TangentArcSource;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[path = "pending_dimension.rs"]
@@ -44,6 +47,8 @@ pub(crate) struct SketchPlacementState {
     midpoint_vertex: Option<oblikovati_model::sketch::SketchEntityId>,
     #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
     tangent_source: Option<TangentArcSource>,
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    tangent_circle_picks: Vec<(oblikovati_model::sketch::SketchEntityId, [f64; 2])>,
     line: line::LineChain,
     cursor_point: Option<[f64; 2]>,
     /// Where the numeric fields follow the pointer, in window pixels.
@@ -99,6 +104,8 @@ impl SketchPlacementState {
             midpoint_vertex: None,
             #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
             tangent_source: None,
+            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            tangent_circle_picks: Vec::new(),
             line: Default::default(),
             cursor_point: None,
             center_point: false,
@@ -437,6 +444,7 @@ impl SketchPlacementState {
         #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
         {
             self.tangent_source = None;
+            self.tangent_circle_picks.clear();
         }
         self.cursor_point = None;
         self.cursor_vertex = None;
@@ -453,6 +461,10 @@ impl SketchPlacementState {
             } else {
                 "Select Sketch Point".to_owned()
             };
+        }
+        #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+        if self.tool == crate::SketchPlacementTool::TangentCircle {
+            return self.tool.prompt(self.tangent_circle_picks.len());
         }
         self.tool.prompt(self.accepted.len())
     }

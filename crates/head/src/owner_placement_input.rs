@@ -11,6 +11,8 @@ use oblikovati_model::{
 use oblikovati_viewport::ViewportEvent;
 #[path = "owner_tangent_arc.rs"]
 mod tangent_arc;
+#[path = "owner_tangent_circle.rs"]
+mod tangent_circle;
 enum PlacementWindow<'a> {
     Shared(&'a dyn HeadWindow),
     Live(&'a mut dyn HeadWindow),
@@ -315,6 +317,9 @@ impl<
     ) -> bool {
         if tool.tool == crate::SketchPlacementTool::TangentArc {
             return self.tangent_arc_cursor(tool, window, pixel, place);
+        }
+        if tool.tool == crate::SketchPlacementTool::TangentCircle {
+            return self.tangent_circle_cursor(tool, window, pixel, place);
         }
         if place && tool.tool == crate::SketchPlacementTool::Point {
             if let Err(cause) = self.place_point_at_pointer(tool, window, pixel) {

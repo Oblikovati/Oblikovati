@@ -75,6 +75,18 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
     > {
         self.session.create_curve_tangent_arc(sketch, input)
     }
+    /// Create one three-line tangent circle on this document without changing focus.
+    /// Example: `commands.create_tangent_circle(sketch, &input)?;`.
+    pub fn create_tangent_circle(
+        &mut self,
+        sketch: DocumentSketchId,
+        input: &oblikovati_model::history::SketchTangentCircleCreation,
+    ) -> Result<
+        oblikovati_model::history::SketchTangentCircleReport,
+        CommandError<SketchLineCreationError>,
+    > {
+        self.session.create_tangent_circle(sketch, input)
+    }
 }
 
 impl<O: TransactionObserver> SessionCommands<'_, O> {

@@ -9,6 +9,8 @@ mod arc_tangent;
 mod arc_three_point;
 #[path = "circle-center-point/steps.rs"]
 mod circle_center_point;
+#[path = "circle-tangent/steps.rs"]
+mod circle_tangent;
 #[path = "coincident/context.rs"]
 mod coincident_context;
 #[path = "coincident/move_relation.rs"]
@@ -113,6 +115,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "arc-tangent",
     "arc-three-point",
     "circle-center-point",
+    "circle-tangent",
     "dimension-expression",
     "line",
     "point",

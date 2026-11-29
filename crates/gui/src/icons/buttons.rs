@@ -399,7 +399,9 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::CenterRectangle => IconGlyph::CenterRectangle,
         GuiSketchTool::ThreePointRectangle => IconGlyph::ThreePointRectangle,
         GuiSketchTool::ThreePointCenterRectangle => IconGlyph::ThreePointCenterRectangle,
-        GuiSketchTool::Circle | GuiSketchTool::ThreePointCircle => IconGlyph::Circle,
+        GuiSketchTool::Circle | GuiSketchTool::ThreePointCircle | GuiSketchTool::TangentCircle => {
+            IconGlyph::Circle
+        }
         GuiSketchTool::CenterPointArc => IconGlyph::CenterPointArc,
         GuiSketchTool::ThreePointArc | GuiSketchTool::TangentArc => IconGlyph::Arc,
         GuiSketchTool::Point => IconGlyph::Point,

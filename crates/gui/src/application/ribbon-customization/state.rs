@@ -55,6 +55,7 @@ impl Command {
                 GuiSketchTool::ThreePointRectangle => "sketch-three-point-rectangle",
                 GuiSketchTool::ThreePointCenterRectangle => "sketch-three-point-center-rectangle",
                 GuiSketchTool::ThreePointCircle => "sketch-three-point-circle",
+                GuiSketchTool::TangentCircle => "sketch-tangent-circle",
                 GuiSketchTool::ThreePointArc => "sketch-three-point-arc",
                 GuiSketchTool::TangentArc => "sketch-tangent-arc",
             },

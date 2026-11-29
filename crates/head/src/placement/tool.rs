@@ -47,6 +47,7 @@ pub enum SketchPlacementTool {
     ThreePointCircle {
         options: CircumcircleOptions,
     },
+    TangentCircle,
     Rectangle,
     CenterRectangle,
     CenterPointArc,
@@ -106,6 +107,7 @@ impl SketchPlacementTool {
             Self::ThreePointArc { .. } => "Three-point arc",
             Self::TangentArc => "Tangent arc",
             Self::ThreePointCircle { .. } => "Three-point circle",
+            Self::TangentCircle => "Tangent circle",
             Self::Rectangle => "Rectangle",
             Self::CenterRectangle => "Center rectangle",
             Self::ThreePointRectangle => "Three-point rectangle",
@@ -126,6 +128,7 @@ impl SketchPlacementTool {
             Self::ThreePointRectangle
             | Self::ThreePointCenterRectangle
             | Self::ThreePointCircle { .. }
+            | Self::TangentCircle
             | Self::ThreePointArc { .. }
             | Self::CenterPointArc
             | Self::Ellipse
@@ -184,6 +187,9 @@ impl SketchPlacementTool {
             }
             Self::ThreePointCircle { options } => {
                 circular_recipe([first, next, cursor], Circular::Circle, options, service)
+            }
+            Self::TangentCircle => {
+                return Err("tangent circle requires three picked support lines".into());
             }
             Self::Ellipse => ellipse_recipe::from_clicks([first, next, cursor]),
             Self::Polygon { sides } => {
@@ -310,6 +316,9 @@ impl SketchPlacementTool {
             (Self::ThreePointArc { .. }, _) => return "Select point on arc".into(),
             (Self::TangentArc, 0) => return "Select start point".into(),
             (Self::TangentArc, _) => return "Select end point".into(),
+            (Self::TangentCircle, 0) => return "Select first line".into(),
+            (Self::TangentCircle, 1) => return "Select second line".into(),
+            (Self::TangentCircle, _) => return "Select third line to create a circle".into(),
             _ => {}
         }
         let labels = self.point_labels();
@@ -334,6 +343,7 @@ impl SketchPlacementTool {
                 "the second circumference point",
                 "the third circumference point",
             ],
+            Self::TangentCircle => &["the first line", "the second line", "the third line"],
             Self::CenterPointArc | Self::CenterPointArcSlot { .. } => {
                 &["the centre point", "the start point", "the end point"]
             }

@@ -92,6 +92,12 @@ impl<
             Some(SketchToolState::Move(tool)) if tool.accepts_geometry() => {
                 Some((tool.edit, SketchPickFilter::Any))
             }
+            Some(SketchToolState::Placement(tool))
+                if tool.tool == crate::SketchPlacementTool::TangentCircle =>
+            {
+                self.active_sketch_edit()
+                    .map(|edit| (edit, SketchPickFilter::Lines))
+            }
             _ => None,
         }
     }
@@ -120,6 +126,11 @@ impl<
                     .get(edit.sketch)
                     .map_err(|cause| cause.to_string())?;
                 tool.wants(sketch.geometry(), &picks, entity)
+            }
+            Some(SketchToolState::Placement(tool))
+                if tool.tool == crate::SketchPlacementTool::TangentCircle =>
+            {
+                Ok(!tool.tangent_circle_contains(entity))
             }
             _ => Ok(false),
         }

@@ -15,6 +15,7 @@ pub enum GuiSketchTool {
     ThreePointRectangle,
     ThreePointCenterRectangle,
     ThreePointCircle,
+    TangentCircle,
     ThreePointArc,
     TangentArc,
 }
@@ -54,6 +55,7 @@ impl GuiSketchTool {
             Self::ThreePointRectangle => "3-Pt Rect.",
             Self::ThreePointCenterRectangle => "3-Pt Center Rect.",
             Self::ThreePointCircle => "3-Point Circle",
+            Self::TangentCircle => "Tangent Circle",
             Self::ThreePointArc => "3-Point Arc",
             Self::TangentArc => "Tangent Arc",
         }

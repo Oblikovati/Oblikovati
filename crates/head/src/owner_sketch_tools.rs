@@ -7,6 +7,7 @@ pub(super) fn gui_placement_tool(tool: Gui, scale: f64) -> Result<Tool, String> 
     let options = gui_circular_accuracy(scale)?;
     Ok(match tool {
         Gui::ThreePointCircle => Tool::ThreePointCircle { options },
+        Gui::TangentCircle => Tool::TangentCircle,
         Gui::ThreePointArc => Tool::ThreePointArc { options },
         Gui::TangentArc => Tool::TangentArc,
         Gui::Line => Tool::Line,

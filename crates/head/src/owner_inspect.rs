@@ -96,6 +96,9 @@ impl<
         }
         if let Some((id, _)) = pending {
             self.reset_dimension_draft(id)?;
+            if let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
+                tool.escape_once_after_accept = true;
+            }
         } else if self.dimension_state().is_some() {
             self.clear_geometric_picks(edit)?;
             let generation = self.capture_sketch_tool_context()?.1;
