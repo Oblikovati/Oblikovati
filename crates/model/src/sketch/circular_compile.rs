@@ -18,8 +18,7 @@ impl Sketch2D {
             PlanarConstraint::LineTangent { curve, .. } if self.ellipse(*curve).is_err() => {
                 vec![*curve]
             }
-            PlanarConstraint::Concentric { curves }
-            | PlanarConstraint::EqualRadius { curves }
+            PlanarConstraint::EqualRadius { curves }
             | PlanarConstraint::CircularTangent { curves, .. } => curves.to_vec(),
             _ => Vec::new(),
         };

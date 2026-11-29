@@ -43,6 +43,19 @@ fn relation_marks_for(
     relation: &PlanarConstraint,
 ) -> Vec<RelationMark> {
     match relation {
+        PlanarConstraint::Concentric { curves } => curves
+            .iter()
+            .enumerate()
+            .filter_map(|(index, curve)| {
+                let at = concentric_mark_point(geometry, *curve, index)?;
+                Some(RelationMark {
+                    id,
+                    at,
+                    text: "Con".into(),
+                    related: curves.to_vec(),
+                })
+            })
+            .collect(),
         PlanarConstraint::Lines {
             lines,
             relation: LineRelation::Parallel,
@@ -116,6 +129,50 @@ fn ellipse_axis_mark(
         center[0] + dir[0] * radius * 0.55,
         center[1] + dir[1] * radius * 0.55,
     ])
+}
+fn concentric_mark_point(
+    geometry: &Sketch2D,
+    curve: SketchEntityId,
+    index: usize,
+) -> Option<[f64; 2]> {
+    if let Ok(circle) = geometry.circle(curve) {
+        let center = point_at(geometry, circle.center)?;
+        let angle = if index == 0 {
+            std::f64::consts::FRAC_PI_4
+        } else {
+            3.0 * std::f64::consts::FRAC_PI_4
+        };
+        return Some([
+            center[0] + circle.radius * angle.cos(),
+            center[1] + circle.radius * angle.sin(),
+        ]);
+    }
+    if let Ok(ellipse) = geometry.ellipse(curve) {
+        let center = point_at(geometry, ellipse.center())?;
+        let [u, v] = ellipse.major_axis();
+        let [major_r, _] = ellipse.radii();
+        let sign = if index == 0 { -1.0 } else { 1.0 };
+        return Some([
+            center[0] + sign * u * major_r,
+            center[1] + sign * v * major_r,
+        ]);
+    }
+    if let Ok(arc) = geometry.arc(curve) {
+        let center = point_at(geometry, arc.center)?;
+        let start = point_at(geometry, arc.start)?;
+        let end = point_at(geometry, arc.end)?;
+        let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
+        let a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
+        let r = (start[0] - center[0]).hypot(start[1] - center[1]);
+        let sweep = if arc.counter_clockwise {
+            (a1 - a0).rem_euclid(std::f64::consts::TAU)
+        } else {
+            -((a0 - a1).rem_euclid(std::f64::consts::TAU))
+        };
+        let mid = a0 + sweep * 0.5;
+        return Some([center[0] + r * mid.cos(), center[1] + r * mid.sin()]);
+    }
+    None
 }
 fn relation_mark(
     geometry: &Sketch2D,

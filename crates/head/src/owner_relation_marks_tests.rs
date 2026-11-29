@@ -161,3 +161,34 @@ fn ground_relation_emits_fix_mark_at_first_endpoint() {
     assert_eq!(marks[0].text, "Fix");
     assert_eq!(marks[0].at, [-1., 0.]);
 }
+
+#[test]
+fn concentric_emits_paired_marks_sharing_constraint_and_related_curves() {
+    let mut sketch = Sketch2D::default();
+    sketch.add_point(SketchEntityId(1), [0., 0.]).unwrap();
+    sketch.add_point(SketchEntityId(2), [0., 0.]).unwrap();
+    sketch
+        .add_circle(SketchEntityId(3), SketchEntityId(1), 1.0)
+        .unwrap();
+    sketch
+        .add_circle(SketchEntityId(4), SketchEntityId(2), 2.0)
+        .unwrap();
+    let id = SketchConstraintId(9);
+    sketch
+        .add_constraint(
+            id,
+            PlanarConstraint::Concentric {
+                curves: [SketchEntityId(3), SketchEntityId(4)],
+            },
+        )
+        .unwrap();
+    let marks = relation_marks(&sketch);
+    assert_eq!(marks.len(), 2);
+    assert!(marks.iter().all(|m| m.id == id && m.text == "Con"));
+    assert!(
+        marks
+            .iter()
+            .all(|m| m.related == [SketchEntityId(3), SketchEntityId(4)])
+    );
+    assert_ne!(marks[0].at, marks[1].at);
+}

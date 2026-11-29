@@ -27,7 +27,9 @@ pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> b
         GuiSketchConstraint::Perpendicular | GuiSketchConstraint::Collinear => {
             operands::category(kind) == Some(Line)
         }
-        GuiSketchConstraint::Concentric => operands::category(kind) == Some(Circular),
+        GuiSketchConstraint::Concentric => {
+            matches!(operands::category(kind), Some(Circular | Elliptical))
+        }
         GuiSketchConstraint::Equal => matches!(operands::category(kind), Some(Line | Circular)),
         GuiSketchConstraint::Tangent => {
             matches!(operands::category(kind), Some(Line | Circular | Elliptical))
@@ -59,7 +61,10 @@ pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'stati
             "Select two lines. Escape cancels."
         }
         GuiSketchConstraint::Equal => "Select two lines, or two circles/arcs. Escape cancels.",
-        GuiSketchConstraint::Concentric => "Select two circles or arcs. Escape cancels.",
+        GuiSketchConstraint::Concentric if has_pick => {
+            "Select second arc, circle, or ellipse. Escape cancels."
+        }
+        GuiSketchConstraint::Concentric => "Select first arc, circle, or ellipse. Escape cancels.",
         GuiSketchConstraint::Tangent if has_pick => "Select second curve. Escape cancels.",
         GuiSketchConstraint::Tangent => "Select first curve. Escape cancels.",
         GuiSketchConstraint::Fix => "Select a point, line, or circle to fix. Escape cancels.",
@@ -108,6 +113,11 @@ impl SketchGeometricState {
         if self.choice == GuiSketchConstraint::Parallel {
             return Ok(parallel_requests(&operands, index));
         }
+        let centered: Vec<SketchEntityId> = operands
+            .iter()
+            .filter(|operand| matches!(operand.category, Circular | Elliptical))
+            .map(|operand| operand.id)
+            .collect();
         let recipe = match self.choice {
             GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
                 self.alignment_recipe(&points, &lines)
@@ -116,9 +126,8 @@ impl SketchGeometricState {
             GuiSketchConstraint::Perpendicular | GuiSketchConstraint::Collinear => {
                 self.line_pair_recipe(&lines)
             }
-            GuiSketchConstraint::Equal
-            | GuiSketchConstraint::Concentric
-            | GuiSketchConstraint::Tangent => {
+            GuiSketchConstraint::Concentric => pair_recipe(GEO_CONSTRAINT_CONCENTRIC, &centered),
+            GuiSketchConstraint::Equal | GuiSketchConstraint::Tangent => {
                 curve_relation_recipe(self.choice, &lines, &circular, &elliptical)
             }
             GuiSketchConstraint::Fix | GuiSketchConstraint::Parallel => None,

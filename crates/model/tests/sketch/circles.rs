@@ -346,3 +346,42 @@ fn unconstrained_radii_keep_their_authored_values_while_centers_move() {
         );
     }
 }
+#[test]
+fn concentric_circle_and_ellipse_align_centers_without_rotating_ellipse() {
+    use oblikovati_model::sketch::{SketchEllipse2D, SketchPoint2D};
+    let mut sketch = Sketch2D::default();
+    sketch.add_point(entity(1), [-1.5, 0.5]).unwrap();
+    sketch.add_circle(entity(2), entity(1), 0.4).unwrap();
+    sketch.add_point(entity(3), [1.5, 2.0]).unwrap();
+    let angle = 32.0_f64.to_radians();
+    let axis = [angle.cos(), angle.sin()];
+    sketch
+        .add_ellipse(SketchEllipse2D::new(entity(4), entity(3), axis, [1.0, 0.6]).unwrap())
+        .unwrap();
+    relation(
+        &mut sketch,
+        1,
+        PlanarConstraint::Concentric {
+            curves: [entity(2), entity(4)],
+        },
+    );
+    let target = SketchPoint2D {
+        id: entity(3),
+        position: [1.5, 2.0],
+    };
+    let (result, _) = sketch
+        .solve_with_point_preferences(
+            &parameters(),
+            &[],
+            &[target],
+            SolveOptions::default(),
+            || false,
+        )
+        .unwrap();
+    assert_eq!(result.numerical().termination, SolveTermination::Converged);
+    assert_point(result.candidate(), 1, [1.5, 2.0]);
+    assert_point(result.candidate(), 3, [1.5, 2.0]);
+    let solved_ellipse = result.candidate().ellipse(entity(4)).unwrap();
+    assert!((solved_ellipse.major_axis()[0] - axis[0]).abs() < 1e-9);
+    assert!((solved_ellipse.major_axis()[1] - axis[1]).abs() < 1e-9);
+}

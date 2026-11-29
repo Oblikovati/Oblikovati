@@ -22,6 +22,13 @@ pub(super) fn preferred_geometric_relation(
     };
     let (a, b) = (SketchEntityId(first), SketchEntityId(second));
     let kind = GeometricConstraintKind(request.kind.clone().into());
+    if kind == GEO_CONSTRAINT_CONCENTRIC {
+        let second_center = centered_curve_center(geometry, b)?;
+        return Some((
+            PlanarConstraint::Concentric { curves: [a, b] },
+            vec![second_center],
+        ));
+    }
     if kind == GEO_CONSTRAINT_PARALLEL
         && geometry.line(a).is_ok()
         && let Ok(second_line) = geometry.line(b)
@@ -93,8 +100,56 @@ pub(super) fn detect_geometric_conflict(
         if curve_is_fixed(geometry, pair[0]) && curve_is_fixed(geometry, pair[1]) {
             return Some(GeometricConflict::FixedOrReference);
         }
+    } else if kind == GEO_CONSTRAINT_CONCENTRIC
+        && let [a, b] = *refs
+    {
+        let pair = [SketchEntityId(a), SketchEntityId(b)];
+        if has_concentric(geometry, pair) {
+            return Some(GeometricConflict::AlreadyExists);
+        }
+        if centers_have_driving_distance(geometry, pair) {
+            return Some(GeometricConflict::OverConstrained);
+        }
     }
     None
+}
+
+fn centered_curve_center(geometry: &Sketch2D, id: SketchEntityId) -> Option<SketchEntityId> {
+    if let Ok(circle) = geometry.circle(id) {
+        return Some(circle.center);
+    }
+    if let Ok(arc) = geometry.arc(id) {
+        return Some(arc.center);
+    }
+    if let Ok(ellipse) = geometry.ellipse(id) {
+        return Some(ellipse.center());
+    }
+    None
+}
+
+fn has_concentric(geometry: &Sketch2D, pair: [SketchEntityId; 2]) -> bool {
+    geometry.constraints().iter().any(|c| match c.relation {
+        PlanarConstraint::Concentric { curves } => curves == pair || curves == [pair[1], pair[0]],
+        _ => false,
+    })
+}
+
+fn centers_have_driving_distance(geometry: &Sketch2D, pair: [SketchEntityId; 2]) -> bool {
+    let (Some(a), Some(b)) = (
+        centered_curve_center(geometry, pair[0]),
+        centered_curve_center(geometry, pair[1]),
+    ) else {
+        return false;
+    };
+    if a == b {
+        return false;
+    }
+    geometry.constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            PlanarConstraint::Distance { points, .. } if points == [a, b] || points == [b, a]
+        ) && !geometry.dimension_is_reference(c.id).unwrap_or(false)
+    })
 }
 
 fn has_tangent_relation(geometry: &Sketch2D, pair: [SketchEntityId; 2]) -> bool {

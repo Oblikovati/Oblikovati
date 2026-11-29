@@ -22,6 +22,15 @@ mod coincident_points;
 #[path = "coincident/segments.rs"]
 mod coincident_segments;
 #[cfg(target_os = "linux")]
+#[path = "concentric/circles.rs"]
+mod concentric_circles;
+#[cfg(target_os = "linux")]
+#[path = "concentric/curves.rs"]
+mod concentric_curves;
+#[cfg(target_os = "linux")]
+#[path = "concentric/fixtures.rs"]
+mod concentric_fixtures;
+#[cfg(target_os = "linux")]
 #[path = "constraint_fixture.rs"]
 mod constraint_fixture;
 #[path = "constraint-glyph-hover/steps.rs"]
@@ -167,6 +176,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "arc-three-point",
     "circle-center-point",
     "circle-tangent",
+    "concentric",
     "construction",
     "dimension-diameter",
     "dimension-expression",

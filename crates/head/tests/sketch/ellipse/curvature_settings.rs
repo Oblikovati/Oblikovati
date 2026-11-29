@@ -153,8 +153,10 @@ fn cancel(world: &mut ApplicationWorld) {
         let pos = super::super::diagnostics::pointer_pixels(
             world.run_in_window("Create Constraint", "Cancel").center(),
         );
+        #[cfg(target_os = "linux")]
+        super::super::horizontal_fixtures::synthetic_click(world, pos);
+        #[cfg(not(target_os = "linux"))]
         world.click(pos);
-        world.pump(Vec::new());
         return;
     }
     let curvature_open = world.state().curvature_settings.is_some();

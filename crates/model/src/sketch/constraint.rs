@@ -264,8 +264,11 @@ impl Sketch2D {
                 self.circular_frame(*curve)?;
                 vec![*point]
             }
-            PlanarConstraint::Concentric { curves }
-            | PlanarConstraint::EqualRadius { curves }
+            PlanarConstraint::Concentric { curves } => curves
+                .iter()
+                .map(|curve| self.centered_curve_center(*curve))
+                .collect::<Result<Vec<_>, _>>()?,
+            PlanarConstraint::EqualRadius { curves }
             | PlanarConstraint::CircularTangent { curves, .. } => {
                 for curve in curves {
                     self.circular_frame(*curve)?;
