@@ -19,19 +19,22 @@ fn dialog_open_on_empty_part(world: &mut ApplicationWorld) {
     }
     world.expect_text(SAVE_IN);
 }
+const ACTIVE_WINDOW: &str = "Active Window";
 #[when("I choose Active Window as the preview source")]
 #[when("the user chooses Active Window as the preview source")]
 fn choose_active_window(world: &mut ApplicationWorld) {
-    choose_window(world);
+    world.click_text(ACTIVE_WINDOW);
+    assert!(world.radio_selected(ACTIVE_WINDOW));
+    assert!(!world.radio_selected(ICONIC));
 }
 #[then("a capture control appears beside Active Window")]
 fn capture_beside(world: &mut ApplicationWorld) {
-    preview_controls::position(world, WINDOW, "Capture");
+    preview_controls::position(world, ACTIVE_WINDOW, "Capture");
 }
 #[when("I activate the capture control")]
 #[when("the user activates the capture control")]
 fn activate_capture(world: &mut ApplicationWorld) {
-    let position = preview_controls::position(world, WINDOW, "Capture");
+    let position = preview_controls::position(world, ACTIVE_WINDOW, "Capture");
     world.click(position);
     world.pump(Vec::new());
 }
@@ -253,7 +256,12 @@ fn pane_recent(world: &mut ApplicationWorld) {
 }
 fn proposed_name_of(world: &mut ApplicationWorld) -> String {
     let id = world.active_id();
-    format!("{}.opd", world.document_name(id))
+    let ext = if world.state().document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY) {
+        "oad"
+    } else {
+        "opd"
+    };
+    format!("{}.{ext}", world.document_name(id))
 }
 #[given("the dialog displays a current folder and proposed file name")]
 #[given("a proposed file name is displayed")]

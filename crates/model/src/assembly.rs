@@ -4,14 +4,16 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Supported assembly relationship kinds listed in the model browser.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AssemblyRelationshipKind {
     Flush,
     Rigid,
 }
 
-/// One transient/authored assembly relationship attached to an occurrence.
-#[derive(Clone, Debug, PartialEq)]
+/// One authored assembly relationship attached to an occurrence.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AssemblyRelationshipRecipe {
     pub name: String,
     pub kind: AssemblyRelationshipKind,
@@ -26,13 +28,16 @@ pub struct AssemblyOccurrenceRecipe {
     /// Session identity; it is assigned on open and is not stored in Go packages.
     #[serde(skip)]
     pub session_id: u64,
-    /// Assembly relationships attached to this occurrence; not yet stored in Go packages.
-    #[serde(skip)]
+    /// Assembly relationships attached to this occurrence; omitted when empty for Go compatibility.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub relationships: Vec<AssemblyRelationshipRecipe>,
     pub name: String,
     pub component: String,
     pub transform: Vec<f64>,
     pub suppressed: bool,
+    /// Display visibility override; omitted when visible for Go package compatibility.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     pub grounded: bool,
     pub adaptive: bool,
     pub flexible: bool,
@@ -145,5 +150,32 @@ mod tests {
             AssemblyRelationshipKind::Rigid
         );
         assert_eq!(occurrence.relationships[0].name, "Rigid:1");
+    }
+
+    #[test]
+    fn hidden_and_relationships_round_trip_and_default_omits_them() {
+        let plain = AssemblyOccurrenceRecipe {
+            name: "Part:1".into(),
+            component: "part.opd".into(),
+            ..Default::default()
+        };
+        let plain_json = serde_json::to_string(&plain).unwrap();
+        assert!(!plain_json.contains("hidden"));
+        assert!(!plain_json.contains("relationships"));
+        let decoded_plain: AssemblyOccurrenceRecipe = serde_json::from_str(&plain_json).unwrap();
+        assert!(!decoded_plain.hidden);
+        assert!(decoded_plain.relationships.is_empty());
+
+        let mut custom = plain;
+        custom.hidden = true;
+        custom.relationships.push(AssemblyRelationshipRecipe {
+            name: "Rigid:1".into(),
+            kind: AssemblyRelationshipKind::Rigid,
+            plane: "Part:1 <-> Part:2".into(),
+            offset: 0.0,
+        });
+        let custom_json = serde_json::to_string(&custom).unwrap();
+        let decoded: AssemblyOccurrenceRecipe = serde_json::from_str(&custom_json).unwrap();
+        assert_eq!(decoded, custom);
     }
 }

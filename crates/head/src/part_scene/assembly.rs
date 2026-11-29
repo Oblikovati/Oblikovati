@@ -78,7 +78,7 @@ fn collect_revisions<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFi
     if let Some(occurrences) = &session.snapshot().assembly {
         for occurrence in occurrences
             .iter()
-            .filter(|item| !item.suppressed && !item.virtual_)
+            .filter(|item| !item.suppressed && !item.hidden && !item.virtual_)
         {
             match component_document(files, document, occurrence) {
                 Ok(component) => collect_revisions(files, component, source, depth + 1)?,

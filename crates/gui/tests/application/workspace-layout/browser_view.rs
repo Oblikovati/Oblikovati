@@ -55,6 +55,7 @@ fn occurrence_search_keeps_nested_ancestors() {
         name: name.into(),
         component: String::new(),
         suppressed: false,
+        hidden: false,
         grounded: false,
         virtual_: false,
         deferred: false,

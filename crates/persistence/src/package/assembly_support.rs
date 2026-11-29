@@ -209,7 +209,6 @@ fn same_authored_occurrences(
         && left.iter().zip(right).all(|(a, b)| {
             let mut other = b.clone();
             other.session_id = a.session_id;
-            other.relationships = a.relationships.clone();
             *a == other
         })
 }

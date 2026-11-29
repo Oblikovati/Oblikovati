@@ -22,8 +22,8 @@ impl<
             LockPartView, Nothing, Occurrence, PartViewAnnotationScale, PartViewAutosave,
             PartViewBodyVisibility, PublishPartView, RenameModelState, RenamePartView,
             RestorePartViewCamera, Root, SavePartViewCamera, SetOccurrenceGrounded,
-            SetOccurrenceSuppressed, ShowFeatureDimensions, SketchDimensionsShown,
-            ToggleModelStateEditScope,
+            SetOccurrenceSuppressed, SetOccurrenceVisible, ShowFeatureDimensions,
+            SketchDimensionsShown, ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
         if let Body { key, feature, .. } = choice
@@ -62,6 +62,15 @@ impl<
             self.document_host()
                 .add_occurrence_rigid_relationship(document, first, second)
                 .map_err(|cause| cause.to_string())?;
+            return Ok(true);
+        }
+        if let SetOccurrenceVisible { path, visible } = choice {
+            self.document_host()
+                .set_occurrence_visible(document, path, *visible)
+                .map_err(|cause| cause.to_string())?;
+            if !visible && self.selected_occurrence.as_ref() == Some(&(document, path.clone())) {
+                self.selected_occurrence = None;
+            }
             return Ok(true);
         }
         if let SetOccurrenceSuppressed { path, suppressed } = choice {
@@ -266,6 +275,7 @@ impl<
             | SetOccurrenceGrounded { .. }
             | AddRigidRelationship { .. }
             | SetOccurrenceSuppressed { .. }
+            | SetOccurrenceVisible { .. }
             | Occurrence(_) => {}
             Nothing => {
                 commands

@@ -50,7 +50,7 @@ impl DesktopPartScenes {
         for (ordinal, row) in rows
             .iter()
             .enumerate()
-            .filter(|(_, row)| !row.suppressed && !row.virtual_)
+            .filter(|(_, row)| !row.suppressed && !row.hidden && !row.virtual_)
         {
             let Some(component) = files.document_reference(owner, &row.component) else {
                 continue;

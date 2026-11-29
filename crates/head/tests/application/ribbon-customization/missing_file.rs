@@ -50,6 +50,10 @@ fn filename_selected(world: &mut ApplicationWorld) {
 }
 #[when("the user cancels the file picker")]
 fn cancel_picker(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Open").is_some() {
+        super::super::assembly_document_saving::click_dialog_cancel(world);
+        return;
+    }
     let target = transaction_steps::target_label(world).to_owned();
     cancel_customization(world);
     assert_eq!(transaction_steps::target_label(world), target);

@@ -97,7 +97,7 @@ fn dialog_contents(world: &mut ApplicationWorld) {
 #[when("I cancel Save As")]
 #[when("the user cancels Save As")]
 fn cancel_dialog(world: &mut ApplicationWorld) {
-    world.click_text("Cancel");
+    super::assembly_document_saving::click_dialog_cancel(world);
 }
 #[then("the Save As dialog closes")]
 fn save_as_closed(world: &mut ApplicationWorld) {
