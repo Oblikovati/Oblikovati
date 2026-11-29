@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+mod arc_radius;
 mod corner;
 use super::{
     PlanarConstraint, Sketch2D, SketchConstraint, SketchError, SketchRelationId,
@@ -28,7 +29,7 @@ pub(super) fn prepare(
         values: sketch.variable_values(),
         parameter_dependencies: sketch.parameter_dependencies(),
     };
-    append_arc_sources(sketch, &mut prepared)?;
+    append_arc_sources(sketch, parameters, &mut prepared)?;
     append_pattern_point_sources(sketch, parameters, &mut prepared)?;
     append_pattern_radius_sources(sketch, &mut prepared)?;
     Ok(prepared)
@@ -71,13 +72,21 @@ fn authored_sources(
         .collect::<Result<Vec<_>, SketchError>>()
         .map(|sources| sources.into_iter().unzip())
 }
-fn append_arc_sources(sketch: &Sketch2D, prepared: &mut PreparedSketch) -> Result<(), SketchError> {
+fn append_arc_sources(
+    sketch: &Sketch2D,
+    parameters: &ParameterCollection<u64>,
+    prepared: &mut PreparedSketch,
+) -> Result<(), SketchError> {
     for arc in &sketch.arcs {
-        prepared.sources.push(PreparedConstraint {
-            equation: PlanarEquation::ArcCircularity,
-            projection: None,
-            variables: sketch.arc_columns(arc)?,
-        });
+        let source = match arc_radius::collapsed_arc_source(sketch, parameters, arc)? {
+            Some(collapsed) => collapsed,
+            None => PreparedConstraint {
+                equation: PlanarEquation::ArcCircularity,
+                projection: None,
+                variables: sketch.arc_columns(arc)?,
+            },
+        };
+        prepared.sources.push(source);
         prepared
             .origins
             .push(SketchRelationId::ArcCircularity(arc.id));
@@ -156,6 +165,9 @@ fn prepared_source(
     parameters: &ParameterCollection<u64>,
 ) -> Result<PreparedConstraint, SketchError> {
     if let Some(source) = corner_tangent_source(sketch, constraint)? {
+        return Ok(source);
+    }
+    if let Some(source) = arc_radius::arc_radius_source(sketch, constraint, parameters)? {
         return Ok(source);
     }
     let equation = equation(sketch, constraint, parameters)?;

@@ -286,6 +286,12 @@ fn both_ellipses(world: &mut ApplicationWorld) {
 
 #[when("Done is clicked")]
 fn done(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Measure").is_some() {
+        let done = world.run_in_window("Measure", "Done").center();
+        world.click(diagnostics::pointer_pixels(done));
+        world.pump(Vec::new());
+        return;
+    }
     if diagnostics::window_geometry("Move Bodies").is_some() {
         let done = world.run_in_window("Move Bodies", "Done").center();
         world.click(diagnostics::pointer_pixels(done));

@@ -101,6 +101,7 @@ impl<
                 .is_some_and(|proposal| {
                     proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_DISTANCE.0.as_ref()
                         || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_OFFSET.0.as_ref()
+                        || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_RADIUS.0.as_ref()
                 });
             self.reset_dimension_draft(id)?;
             if !linear && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {

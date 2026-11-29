@@ -49,6 +49,8 @@ mod dimension_expression;
 pub(super) mod dimension_label_overlap;
 #[path = "dimension-linear/steps.rs"]
 mod dimension_linear;
+#[path = "dimension-radius/steps.rs"]
+mod dimension_radius;
 #[path = "ellipse/steps.rs"]
 mod ellipse;
 #[path = "explode-block/steps.rs"]
@@ -136,6 +138,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "construction",
     "dimension-expression",
     "dimension-linear",
+    "dimension-radius",
     "horizontal",
     "line",
     "point",

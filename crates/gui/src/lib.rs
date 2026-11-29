@@ -460,7 +460,9 @@ mod offset_plane;
 mod part_context_menu;
 mod work_axis_action;
 mod work_point;
-pub use dimensions::{DUPLICATE_DIMENSION_REFUSAL, GuiDimensionAction, GuiDimensionDraft};
+pub use dimensions::{
+    DUPLICATE_DIMENSION_REFUSAL, GuiDimensionAction, GuiDimensionDraft, GuiDimensionTypeMenu,
+};
 pub use work_axis_action::{GuiWorkAxisAction, GuiWorkAxisDisplay, GuiWorkAxisMode};
 mod dimension_labels;
 pub use application::view_visibility::*;

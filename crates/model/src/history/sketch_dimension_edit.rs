@@ -200,7 +200,7 @@ fn arc_ends_at_radius(
         .find(|known| known.id == dimension)
         .map(|constraint| &constraint.relation);
     let (curve, radius) = match relation {
-        Some(PlanarConstraint::Radius { curve, .. }) => (*curve, value),
+        Some(PlanarConstraint::Radius { curve, .. }) => (*curve, value.abs()),
         Some(PlanarConstraint::Diameter { curve, .. }) => (*curve, value / 2.),
         _ => return Vec::new(),
     };

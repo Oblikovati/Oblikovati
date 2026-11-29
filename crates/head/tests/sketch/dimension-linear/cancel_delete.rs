@@ -145,8 +145,13 @@ fn type_slash(world: &mut ApplicationWorld) {
 
 #[then("the incomplete expression is displayed red")]
 fn incomplete_slash_red(world: &mut ApplicationWorld) {
-    let [red, green, blue] = world.run_in_window("Edit Dimension", "/").color;
-    assert!(red > 200 && green < 100 && blue < 100);
+    let run = world.run_in_window("Edit Dimension", "/").clone();
+    let [red, green, blue] = run.color;
+    assert!(
+        red > 200 && green < 100 && blue < 100,
+        "expected red '/' in Edit Dimension, got rgb=({red},{green},{blue}) run={run:?} window={:?}",
+        world.window_text("Edit Dimension")
+    );
 }
 
 #[when("Return is performed")]
