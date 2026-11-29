@@ -40,4 +40,18 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
         self.session
             .create_sketch_geometric_constraint_preferred_projected(sketch, input, point, project)
     }
+    /// Prepare a multi-point preferred relation on the owned document before publishing its reply.
+    /// Example: `commands.create_sketch_geometric_constraint_preferred_points_projected(sketch, &input, &points, |reply| reply)?`.
+    pub fn create_sketch_geometric_constraint_preferred_points_projected<R, E>(
+        &mut self,
+        sketch: DocumentSketchId,
+        input: &SketchGeometricConstraintCreation,
+        points: &[SketchEntityId],
+        project: impl FnOnce(SketchGeometricCreationProjectionInput) -> Result<R, E>,
+    ) -> Result<R, CommandError<E>> {
+        self.session
+            .create_sketch_geometric_constraint_preferred_points_projected(
+                sketch, input, points, project,
+            )
+    }
 }

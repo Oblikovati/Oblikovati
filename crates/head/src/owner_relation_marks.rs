@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Placement of geometric-constraint marks in sketch coordinates.
 use oblikovati_model::sketch::{
-    LineRelation, PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId,
+    LineRelation, PlanarConstraint, Sketch2D, SketchAxisOperand, SketchConstraintId, SketchEntityId,
 };
 
 #[derive(Debug, PartialEq)]
@@ -34,16 +34,88 @@ pub(in crate::owner) fn relation_marks(geometry: &Sketch2D) -> Vec<RelationMark>
     geometry
         .constraints()
         .iter()
-        .filter_map(|constraint| {
-            let (at, text, related) = relation_mark(geometry, &constraint.relation)?;
-            Some(RelationMark {
-                id: constraint.id,
+        .flat_map(|constraint| relation_marks_for(geometry, constraint.id, &constraint.relation))
+        .collect()
+}
+fn relation_marks_for(
+    geometry: &Sketch2D,
+    id: SketchConstraintId,
+    relation: &PlanarConstraint,
+) -> Vec<RelationMark> {
+    match relation {
+        PlanarConstraint::Lines {
+            lines,
+            relation: LineRelation::Parallel,
+        } => {
+            let related = lines.to_vec();
+            [lines[1], lines[0]]
+                .into_iter()
+                .filter_map(|line| {
+                    Some(RelationMark {
+                        id,
+                        at: line_middle(geometry, line)?,
+                        text: "//".into(),
+                        related: related.clone(),
+                    })
+                })
+                .collect()
+        }
+        PlanarConstraint::AxisRelation {
+            axes,
+            perpendicular,
+        } => {
+            let text = if *perpendicular { "⊥" } else { "//" };
+            let related = vec![axes[0].entity(), axes[1].entity()];
+            [axes[1], axes[0]]
+                .into_iter()
+                .filter_map(|axis| {
+                    Some(RelationMark {
+                        id,
+                        at: axis_mark_point(geometry, axis)?,
+                        text: text.into(),
+                        related: related.clone(),
+                    })
+                })
+                .collect()
+        }
+        _ => relation_mark(geometry, relation)
+            .map(|(at, text, related)| RelationMark {
+                id,
                 at,
                 text: text.into(),
                 related,
             })
-        })
-        .collect()
+            .into_iter()
+            .collect(),
+    }
+}
+fn axis_mark_point(geometry: &Sketch2D, axis: SketchAxisOperand) -> Option<[f64; 2]> {
+    match axis {
+        SketchAxisOperand::Line { line } => line_middle(geometry, line),
+        SketchAxisOperand::Ellipse {
+            ellipse,
+            major_axis,
+        } => ellipse_axis_mark(geometry, ellipse, major_axis),
+    }
+}
+fn ellipse_axis_mark(
+    geometry: &Sketch2D,
+    ellipse: SketchEntityId,
+    major_axis: bool,
+) -> Option<[f64; 2]> {
+    let shape = geometry.ellipse(ellipse).ok()?;
+    let center = point_at(geometry, shape.center())?;
+    let [u, v] = shape.major_axis();
+    let [major_r, minor_r] = shape.radii();
+    let (dir, radius) = if major_axis {
+        ([u, v], major_r)
+    } else {
+        ([-v, u], minor_r)
+    };
+    Some([
+        center[0] + dir[0] * radius * 0.55,
+        center[1] + dir[1] * radius * 0.55,
+    ])
 }
 fn relation_mark(
     geometry: &Sketch2D,
@@ -70,19 +142,7 @@ fn relation_mark(
             major_axis,
             vertical,
         } => {
-            let shape = geometry.ellipse(*ellipse).ok()?;
-            let center = point_at(geometry, shape.center())?;
-            let [u, v] = shape.major_axis();
-            let [major_r, minor_r] = shape.radii();
-            let (dir, radius) = if *major_axis {
-                ([u, v], major_r)
-            } else {
-                ([-v, u], minor_r)
-            };
-            let at = [
-                center[0] + dir[0] * radius * 0.55,
-                center[1] + dir[1] * radius * 0.55,
-            ];
+            let at = ellipse_axis_mark(geometry, *ellipse, *major_axis)?;
             let text = if *vertical { "V" } else { "H" };
             (at, text, vec![*ellipse])
         }
@@ -294,80 +354,5 @@ pub(super) fn left_press(event: oblikovati_viewport::ViewportEvent) -> Option<[i
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn sketch_with_a_horizontal_line() -> Sketch2D {
-        let mut sketch = Sketch2D::default();
-        let [start, end, line] = [1, 2, 3].map(SketchEntityId);
-        sketch.add_point(start, [0., 0.]).unwrap();
-        sketch.add_point(end, [4., 0.]).unwrap();
-        sketch.add_line(line, [start, end]).unwrap();
-        sketch
-            .add_constraint(
-                oblikovati_model::sketch::SketchConstraintId(1),
-                PlanarConstraint::LineHorizontal { line },
-            )
-            .unwrap();
-        sketch
-    }
-    #[test]
-    fn a_horizontal_relation_marks_the_middle_of_its_line() {
-        assert_eq!(
-            relation_marks(&sketch_with_a_horizontal_line()),
-            [RelationMark {
-                id: oblikovati_model::sketch::SketchConstraintId(1),
-                at: [2., 0.],
-                text: "H".to_owned(),
-                related: vec![SketchEntityId(3)]
-            }]
-        );
-    }
-    #[test]
-    fn a_relation_with_no_mark_yet_is_left_out() {
-        let sketch = Sketch2D::default();
-        assert!(relation_marks(&sketch).is_empty());
-    }
-    #[test]
-    fn parallel_mark_keeps_constraint_and_both_related_lines() {
-        let mut sketch = Sketch2D::default();
-        for (id, point) in [(1, [0., 0.]), (2, [4., 0.]), (3, [0., 2.]), (4, [4., 2.])] {
-            sketch.add_point(SketchEntityId(id), point).unwrap();
-        }
-        let lines = [SketchEntityId(5), SketchEntityId(6)];
-        sketch
-            .add_line(lines[0], [SketchEntityId(1), SketchEntityId(2)])
-            .unwrap();
-        sketch
-            .add_line(lines[1], [SketchEntityId(3), SketchEntityId(4)])
-            .unwrap();
-        let id = SketchConstraintId(7);
-        sketch
-            .add_constraint(
-                id,
-                PlanarConstraint::Lines {
-                    lines,
-                    relation: LineRelation::Parallel,
-                },
-            )
-            .unwrap();
-        assert_eq!(
-            relation_marks(&sketch),
-            [RelationMark {
-                id,
-                at: [2., 0.],
-                text: "//".into(),
-                related: lines.to_vec()
-            }]
-        );
-    }
-    #[test]
-    fn nonparallel_relations_do_not_claim_parallel_hover() {
-        for relation in [
-            LineRelation::Perpendicular,
-            LineRelation::Collinear,
-            LineRelation::EqualLength,
-        ] {
-            assert_ne!(line_relation_text(relation), "//");
-        }
-    }
-}
+#[path = "owner_relation_marks_tests.rs"]
+mod tests;

@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Pure conflict detection and preferred-point helpers for sketch geometric constraints.
+use oblikovati_api::{types::*, wire::AddConstraintArgs};
+use oblikovati_model::sketch::{LineRelation, PlanarConstraint, Sketch2D, SketchEntityId};
+
+pub(super) enum GeometricConflict {
+    FixedOrReference,
+    AlreadyExists,
+    OverConstrained,
+}
+
+pub(super) fn preferred_geometric_relation(
+    geometry: &Sketch2D,
+    requests: &[AddConstraintArgs],
+) -> Option<(PlanarConstraint, Vec<SketchEntityId>)> {
+    let [request] = requests else {
+        return None;
+    };
+    let refs = request.entities.as_deref()?;
+    let [first, second] = *refs else {
+        return None;
+    };
+    let (a, b) = (SketchEntityId(first), SketchEntityId(second));
+    let kind = GeometricConstraintKind(request.kind.clone().into());
+    if kind == GEO_CONSTRAINT_PARALLEL
+        && geometry.line(a).is_ok()
+        && let Ok(second_line) = geometry.line(b)
+        && !entity_is_fixed(geometry, a)
+    {
+        return Some((
+            PlanarConstraint::Lines {
+                lines: [a, b],
+                relation: LineRelation::Parallel,
+            },
+            second_line.endpoints.to_vec(),
+        ));
+    }
+    if geometry.point(a).is_err() || geometry.point(b).is_err() {
+        return None;
+    }
+    let relation = if kind == GEO_CONSTRAINT_HORIZONTAL || kind == GEO_CONSTRAINT_HORIZONTAL_ALIGN {
+        PlanarConstraint::Horizontal { points: [a, b] }
+    } else if kind == GEO_CONSTRAINT_VERTICAL || kind == GEO_CONSTRAINT_VERTICAL_ALIGN {
+        PlanarConstraint::Vertical { points: [a, b] }
+    } else {
+        return None;
+    };
+    Some((relation, vec![b]))
+}
+
+pub(super) fn detect_geometric_conflict(
+    geometry: &Sketch2D,
+    requests: &[AddConstraintArgs],
+) -> Option<GeometricConflict> {
+    let [request] = requests else {
+        return None;
+    };
+    let refs = request.entities.as_deref()?;
+    let kind = GeometricConstraintKind(request.kind.clone().into());
+    if kind == GEO_CONSTRAINT_HORIZONTAL || kind == GEO_CONSTRAINT_VERTICAL {
+        let vertical = kind == GEO_CONSTRAINT_VERTICAL;
+        if let [entity] = *refs {
+            return detect_single_alignment_conflict(
+                geometry,
+                SketchEntityId(entity),
+                request,
+                vertical,
+            );
+        }
+        if let [a, b] = *refs {
+            let pair = [SketchEntityId(a), SketchEntityId(b)];
+            if has_point_alignment(geometry, pair, vertical) {
+                return Some(GeometricConflict::AlreadyExists);
+            }
+        }
+    } else if kind == GEO_CONSTRAINT_PARALLEL
+        && let [a, b] = *refs
+    {
+        let pair = [SketchEntityId(a), SketchEntityId(b)];
+        if has_parallel_relation(geometry, pair) {
+            return Some(GeometricConflict::AlreadyExists);
+        }
+        if entity_is_fixed(geometry, pair[0]) && entity_is_fixed(geometry, pair[1]) {
+            return Some(GeometricConflict::FixedOrReference);
+        }
+    } else if kind == GEO_CONSTRAINT_TANGENT
+        && let [a, b] = *refs
+    {
+        let pair = [SketchEntityId(a), SketchEntityId(b)];
+        if has_tangent_relation(geometry, pair) {
+            return Some(GeometricConflict::AlreadyExists);
+        }
+        if curve_is_fixed(geometry, pair[0]) && curve_is_fixed(geometry, pair[1]) {
+            return Some(GeometricConflict::FixedOrReference);
+        }
+    }
+    None
+}
+
+fn has_tangent_relation(geometry: &Sketch2D, pair: [SketchEntityId; 2]) -> bool {
+    geometry.constraints().iter().any(|c| match c.relation {
+        PlanarConstraint::LineTangent { line, curve, .. } => {
+            [line, curve] == pair || [curve, line] == pair
+        }
+        PlanarConstraint::CircularTangent { curves, .. } => {
+            curves == pair || curves == [pair[1], pair[0]]
+        }
+        _ => false,
+    })
+}
+
+fn curve_is_fixed(geometry: &Sketch2D, id: SketchEntityId) -> bool {
+    if let Ok(line) = geometry.line(id) {
+        return line
+            .endpoints
+            .iter()
+            .all(|pt| point_is_fixed(geometry, *pt));
+    }
+    if let Ok(circle) = geometry.circle(id) {
+        let fixed_circle = geometry.constraints().iter().any(|c| {
+            matches!(c.relation, PlanarConstraint::FixCircle { circle: c_id, .. } if c_id == id)
+        });
+        if fixed_circle {
+            return true;
+        }
+        let driving_size = geometry.constraints().iter().any(|c| {
+            !geometry.dimension_is_reference(c.id).unwrap_or(false)
+                && matches!(
+                    c.relation,
+                    PlanarConstraint::Radius { curve, .. }
+                        | PlanarConstraint::Diameter { curve, .. }
+                    if curve == id
+                )
+        });
+        return point_is_fixed(geometry, circle.center) && driving_size;
+    }
+    if let Ok(arc) = geometry.arc(id) {
+        return point_is_fixed(geometry, arc.center)
+            && point_is_fixed(geometry, arc.start)
+            && point_is_fixed(geometry, arc.end);
+    }
+    false
+}
+
+fn detect_single_alignment_conflict(
+    geometry: &Sketch2D,
+    id: SketchEntityId,
+    request: &AddConstraintArgs,
+    vertical: bool,
+) -> Option<GeometricConflict> {
+    if let Ok(line) = geometry.line(id) {
+        if has_line_alignment(geometry, id, vertical) {
+            return Some(GeometricConflict::AlreadyExists);
+        }
+        if line
+            .endpoints
+            .iter()
+            .all(|pt| point_is_fixed(geometry, *pt))
+        {
+            return Some(GeometricConflict::FixedOrReference);
+        }
+        if has_line_alignment(geometry, id, !vertical) {
+            return Some(GeometricConflict::OverConstrained);
+        }
+    }
+    if geometry.ellipse(id).is_ok() {
+        let major_axis = request
+            .use_ellipse_major_axis
+            .as_deref()
+            .copied()
+            .unwrap_or(true);
+        if has_ellipse_alignment(geometry, id, major_axis, vertical) {
+            return Some(GeometricConflict::AlreadyExists);
+        }
+        if has_ellipse_alignment(geometry, id, major_axis, !vertical) {
+            return Some(GeometricConflict::OverConstrained);
+        }
+    }
+    None
+}
+
+fn entity_is_fixed(geometry: &Sketch2D, id: SketchEntityId) -> bool {
+    if let Ok(line) = geometry.line(id) {
+        return line
+            .endpoints
+            .iter()
+            .all(|pt| point_is_fixed(geometry, *pt));
+    }
+    point_is_fixed(geometry, id)
+}
+
+fn has_parallel_relation(geometry: &Sketch2D, pair: [SketchEntityId; 2]) -> bool {
+    let matches_pair = |a: SketchEntityId, b: SketchEntityId| [a, b] == pair || [b, a] == pair;
+    geometry.constraints().iter().any(|c| match &c.relation {
+        PlanarConstraint::Lines {
+            lines,
+            relation: LineRelation::Parallel,
+        } => matches_pair(lines[0], lines[1]),
+        PlanarConstraint::AxisRelation {
+            axes,
+            perpendicular: false,
+        } => matches_pair(axes[0].entity(), axes[1].entity()),
+        _ => false,
+    })
+}
+
+fn point_is_fixed(geometry: &Sketch2D, point: SketchEntityId) -> bool {
+    geometry.constraints().iter().any(|c| match &c.relation {
+        PlanarConstraint::Fix { point: id, .. } => *id == point,
+        PlanarConstraint::Ground { points } => points.iter().any(|p| p.id == point),
+        _ => false,
+    })
+}
+
+fn has_line_alignment(geometry: &Sketch2D, line: SketchEntityId, vertical: bool) -> bool {
+    geometry.constraints().iter().any(|c| match c.relation {
+        PlanarConstraint::LineHorizontal { line: id } => !vertical && id == line,
+        PlanarConstraint::LineVertical { line: id } => vertical && id == line,
+        _ => false,
+    })
+}
+
+fn has_point_alignment(geometry: &Sketch2D, pair: [SketchEntityId; 2], vertical: bool) -> bool {
+    geometry.constraints().iter().any(|c| match c.relation {
+        PlanarConstraint::Horizontal { points } => {
+            !vertical && (points == pair || points == [pair[1], pair[0]])
+        }
+        PlanarConstraint::Vertical { points } => {
+            vertical && (points == pair || points == [pair[1], pair[0]])
+        }
+        _ => false,
+    })
+}
+
+fn has_ellipse_alignment(
+    geometry: &Sketch2D,
+    ellipse: SketchEntityId,
+    major_axis: bool,
+    vertical: bool,
+) -> bool {
+    geometry.constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            PlanarConstraint::EllipseAxisAlignment {
+                ellipse: id,
+                major_axis: m,
+                vertical: v,
+            } if id == ellipse && m == major_axis && v == vertical
+        )
+    })
+}

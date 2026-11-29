@@ -104,7 +104,9 @@ impl<
         if window.navigation_active()
             || !matches!(
                 tool.choice,
-                GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical
+                GuiSketchConstraint::Horizontal
+                    | GuiSketchConstraint::Vertical
+                    | GuiSketchConstraint::Parallel
             )
         {
             return None;
@@ -162,7 +164,7 @@ impl<
         if applied {
             tool.generation = self.capture_sketch_tool_context()?.1;
         }
-        if self.sketch_memory.constraint_dialog.is_none() {
+        if applied || self.sketch_memory.constraint_dialog.is_none() {
             self.clear_geometric_picks(tool.edit)?;
             tool.midpoint_lines.clear();
             self.geometric_prompt(tool)?;
