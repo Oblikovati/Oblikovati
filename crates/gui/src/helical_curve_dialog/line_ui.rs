@@ -247,6 +247,45 @@ pub(crate) fn spatial_context_menu(
         draw_selected_line_menu(ui, actions);
         return true;
     }
+    if line.selected_spline.is_some() {
+        draw_repeat_action(ui, line, actions);
+        if ui
+            .menu_item_config("Construction")
+            .selected(line.selected_spline_construction)
+            .build()
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ToggleConstruction,
+            ));
+        }
+        if ui
+            .menu_item_config("Display Curvature")
+            .selected(line.selected_spline_curvature)
+            .build()
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ToggleSelectedSplineCurvature,
+            ));
+        }
+        if ui.menu_item("Delete") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::DeleteSelectedEntity,
+            ));
+        }
+        let _ = ui.menu_item("Convert to Interpolation");
+        let _ = ui.menu_item("Insert Vertex");
+        if ui
+            .menu_item_config("Polygon Visibility")
+            .selected(line.selected_spline_polygon_visible)
+            .build()
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility,
+            ));
+        }
+        draw_selected_line_menu(ui, actions);
+        return true;
+    }
     if line.selected_point.is_some() {
         draw_repeat_action(ui, line, actions);
         if ui
@@ -259,6 +298,16 @@ pub(crate) fn spatial_context_menu(
             ));
         }
         let _ = ui.menu_item("3D Transform");
+        if let Some(poly_vis) = line.selected_point_spline_polygon_visible
+            && ui
+                .menu_item_config("Polygon Visibility")
+                .selected(poly_vis)
+                .build()
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility,
+            ));
+        }
         if line.context_overlap_available && ui.menu_item("Select Other") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::OpenSelectOther,
@@ -271,7 +320,15 @@ pub(crate) fn spatial_context_menu(
         return false;
     }
     draw_repeat_action(ui, line, actions);
-    let _ = ui.menu_item("Construction");
+    if ui
+        .menu_item_config("Construction")
+        .selected(line.selected_line_construction)
+        .build()
+    {
+        actions.push(GuiShellAction::SpatialSketch(
+            GuiSpatialSketchAction::ToggleConstruction,
+        ));
+    }
     if ui.menu_item("Delete") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::DeleteSelectedEntity,

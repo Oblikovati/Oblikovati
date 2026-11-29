@@ -2,6 +2,7 @@
 //! Ready-mode picking, right-click hover/selection, and constraint hiding for 3D Sketches.
 use super::bend::{ray_hits_axis_constraint, ray_hits_bend_annotation};
 use super::pick::{point_distance_to_segment, ray_distance_to_point};
+use super::spline::ray_hits_spline;
 use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -172,6 +173,10 @@ impl<
             .arcs()
             .iter()
             .find_map(|arc| ray_hits_arc(ray, spatial, arc, tol).map(|pos| (arc.id, pos)));
+        let hit_spline = spatial
+            .splines()
+            .iter()
+            .find_map(|sp| ray_hits_spline(ray, spatial, sp, tol).map(|pos| (sp.id, pos)));
         let hit_line = spatial
             .lines()
             .iter()
@@ -187,6 +192,7 @@ impl<
         st.selected_constraint = None;
         st.arc.clear_selection();
         st.bend.clear_selection();
+        st.spline.clear_selection();
         st.candidates.clear();
         if let Some(ann_id) = hit_rad {
             st.bend.selected_annotation = Some((sketch_id, ann_id));
@@ -207,6 +213,11 @@ impl<
         if let Some((aid, pos)) = hit_arc {
             st.arc.selected_arc = Some((sketch_id, aid));
             st.arc.last_pick_pos = Some(pos);
+            st.pick_cue = None;
+            return Ok(Some(true));
+        }
+        if let Some((spid, _)) = hit_spline {
+            st.spline.selected_spline = Some((sketch_id, spid));
             st.pick_cue = None;
             return Ok(Some(true));
         }
@@ -309,9 +320,11 @@ impl<
             || st.selected_constraint.is_some()
             || st.arc.selected_arc.is_some()
             || st.arc.selected_point.is_some()
+            || st.spline.selected_spline.is_some()
             || st.bend.selected_annotation.is_some()
             || st.bend.selected_axis_constraint.is_some();
         if has_selection {
+            st.spline.construction_just_enabled = false;
             st.arc.hovered_arc = None;
             st.arc.hovered_point = None;
             if let Some((aid, _)) = hit_arc

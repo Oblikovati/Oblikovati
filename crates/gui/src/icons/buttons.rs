@@ -408,6 +408,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::FinishSketch
         }
         GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::ToggleConstruction
+            | crate::GuiSpatialSketchAction::ToggleSelectedArcConstruction,
+        ) => IconGlyph::Construction,
+        GuiShellAction::SpatialSketch(
             crate::GuiSpatialSketchAction::ToggleSnapObject(_)
             | crate::GuiSpatialSketchAction::ToggleInferConstraints(_)
             | crate::GuiSpatialSketchAction::ToggleShowConstraints(_),

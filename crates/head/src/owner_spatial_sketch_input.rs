@@ -131,6 +131,7 @@ impl<
                 lines.push(SpatialSketchLine {
                     id: line_id,
                     endpoints: [p1_id, p2_id],
+                    construction: false,
                 });
                 for (pt_id, curve_opt) in [(p1_id, start.2), (p2_id, end.2)] {
                     if let Some(curve_id) = curve_opt

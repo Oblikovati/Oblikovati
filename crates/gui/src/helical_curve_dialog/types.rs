@@ -97,8 +97,11 @@ pub enum GuiSpatialSketchAction {
     SetBendRadiusText(String),
     DeleteSelectedEntity,
     DeleteSelectedConstraints,
+    ToggleConstruction,
     ToggleSelectedArcConstruction,
     ToggleSelectedArcCurvature,
+    ToggleSelectedSplineCurvature,
+    ToggleSelectedSplinePolygonVisibility,
     ToggleSelectedPointCenterPoint,
     OpenSelectOther,
     ToggleOrthoMode,
@@ -145,8 +148,11 @@ impl GuiSpatialSketchAction {
             | Self::SetBendRadiusText(_)
             | Self::DeleteSelectedEntity
             | Self::DeleteSelectedConstraints
+            | Self::ToggleConstruction
             | Self::ToggleSelectedArcConstruction
             | Self::ToggleSelectedArcCurvature
+            | Self::ToggleSelectedSplineCurvature
+            | Self::ToggleSelectedSplinePolygonVisibility
             | Self::ToggleSelectedPointCenterPoint
             | Self::OpenSelectOther
             | Self::ToggleOrthoMode

@@ -236,7 +236,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::ManageLayout => IconGlyph::NewAssembly,
         RibbonPanel::ManageAuthor => IconGlyph::NewPart,
         RibbonPanel::ManageRules => IconGlyph::Parameters,
-        RibbonPanel::Format => IconGlyph::Construction,
+        RibbonPanel::Format | RibbonPanel::Sketch3DFormat => IconGlyph::Construction,
         RibbonPanel::Parameters => IconGlyph::Parameters,
         RibbonPanel::ToolOptions => IconGlyph::Preferences,
         RibbonPanel::ToolAssets => IconGlyph::Materials,

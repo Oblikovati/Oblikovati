@@ -4,6 +4,7 @@ use super::arc::SpatialArcToolState;
 use super::bend::SpatialBendToolState;
 use super::overlay::plane_basis;
 use super::pick::{parse_leading_number, resolve_line_pick};
+use super::spline::{SpatialSplineToolState, spline_gui_fields};
 use super::*;
 use oblikovati_gui::{
     GuiSpatialArcMode, GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialLastCommand,
@@ -32,6 +33,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub active: bool,
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
+    pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
     pub plane_index: u8,
@@ -62,6 +64,7 @@ impl Default for SpatialLineToolState {
             active: false,
             arc: SpatialArcToolState::default(),
             bend: SpatialBendToolState::default(),
+            spline: SpatialSplineToolState::default(),
             first_point: None,
             triad_origin: [0.0, 0.0, 0.0],
             plane_index: 0,
@@ -93,6 +96,7 @@ impl SpatialLineToolState {
         self.active = false;
         self.arc.reset_for_sketch();
         self.bend.reset_for_sketch();
+        self.spline.reset_for_sketch();
         self.clear_pending_input();
         self.selected_line = None;
         self.reposition_preview = false;
@@ -214,6 +218,7 @@ impl<
                     .collect()
             })
             .unwrap_or_default();
+        let spline_fields = spline_gui_fields(st, spatial_snap);
         Some(GuiSpatialLineState {
             active: st.active,
             arc_mode: st.arc.mode,
@@ -238,9 +243,16 @@ impl<
             show_constraints: st.show_constraints,
             coincident_error: st.coincident_error,
             selected_line: st.selected_line,
+            selected_line_construction: spline_fields.selected_line_construction,
             selected_arc: st.arc.selected_arc,
+            selected_spline: spline_fields.selected_spline,
+            selected_spline_construction: spline_fields.selected_spline_construction,
+            selected_spline_curvature: spline_fields.selected_spline_curvature,
+            selected_spline_polygon_visible: spline_fields.selected_spline_polygon_visible,
             selected_point: st.arc.selected_point,
             selected_point_is_center,
+            selected_point_spline_polygon_visible: spline_fields
+                .selected_point_spline_polygon_visible,
             selected_arc_construction,
             selected_arc_curvature,
             hovered_arc: st.arc.hovered_arc,
@@ -322,11 +334,18 @@ impl<
                 self.delete_selected_spatial_entity(document)
             }
             GuiSpatialSketchAction::DeleteSelectedConstraints => Ok(true),
-            GuiSpatialSketchAction::ToggleSelectedArcConstruction => {
-                self.toggle_selected_arc_construction(document)
+            GuiSpatialSketchAction::ToggleConstruction
+            | GuiSpatialSketchAction::ToggleSelectedArcConstruction => {
+                self.toggle_spatial_construction(document)
             }
             GuiSpatialSketchAction::ToggleSelectedArcCurvature => {
                 Ok(self.toggle_selected_arc_curvature())
+            }
+            GuiSpatialSketchAction::ToggleSelectedSplineCurvature => {
+                Ok(self.toggle_selected_spline_curvature())
+            }
+            GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility => {
+                self.toggle_selected_spline_polygon_visibility(document)
             }
             GuiSpatialSketchAction::ToggleSelectedPointCenterPoint => {
                 self.toggle_selected_point_center_point(document)
@@ -387,6 +406,7 @@ impl<
                 st.selected_constraint = None;
                 st.arc.clear_selection();
                 st.bend.clear_selection();
+                st.spline.clear_selection();
                 st.candidates.clear();
                 Ok(true)
             }

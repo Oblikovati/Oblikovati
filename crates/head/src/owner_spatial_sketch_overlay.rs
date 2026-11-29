@@ -143,19 +143,21 @@ fn append_saved_spatial_lines(
                 .and_then(|(_, cid)| sketch.axis_constraints().iter().find(|c| c.id == cid))
                 .is_some_and(|c| c.line == line.id);
             let selected = state.selected_line == Some((sketch.id(), line.id)) || axis_selected;
-            let color = if selected {
+            let color = if selected
+                && !(line.construction && state.spline.construction_just_enabled && !axis_selected)
+            {
                 LINE_SELECTED_BLUE
+            } else if line.construction {
+                super::spline::CONSTRUCTION_CYAN
             } else {
                 LINE_PURPLE
             };
-            push_segment(
-                axes,
-                a,
-                b,
-                color,
-                if selected { 2.6 } else { 2.0 },
-                selected,
-            );
+            let width = if selected { 2.6 } else { 2.0 };
+            if line.construction {
+                super::spline::append_dashed_segment(axes, a, b, color, width, selected);
+            } else {
+                push_segment(axes, a, b, color, width, selected);
+            }
             if state.selected_line == Some((sketch.id(), line.id)) && state.reposition_preview {
                 push_cross_marker(axes, a, 0.22, MARKER_GREEN);
                 push_cross_marker(axes, b, 0.22, MARKER_GREEN);
@@ -168,10 +170,13 @@ fn append_saved_spatial_lines(
             let key = (sketch.id(), arc.id);
             let selected = state.arc.selected_arc == Some(key);
             let hovered = !selected && state.arc.hovered_arc == Some(key);
-            let color = if selected {
+            let color = if selected && !(arc.construction && state.spline.construction_just_enabled)
+            {
                 LINE_SELECTED_BLUE
             } else if hovered {
                 MARKER_GREEN
+            } else if arc.construction {
+                super::spline::CONSTRUCTION_CYAN
             } else {
                 LINE_PURPLE
             };
@@ -219,6 +224,7 @@ fn append_saved_spatial_lines(
                 push_cross_marker_selected(axes, pos, 0.14, pt_color, pt_sel);
             }
         }
+        super::spline::append_spatial_splines(axes, sketch, state);
         for ann in sketch.radius_annotations() {
             let Some((mid, text_pos)) = super::bend::bend_leader_segment(sketch, ann) else {
                 continue;

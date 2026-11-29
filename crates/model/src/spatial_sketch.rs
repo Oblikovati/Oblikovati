@@ -15,6 +15,9 @@ pub use constraints::{
 #[path = "spatial_sketch_helix.rs"]
 mod helix;
 pub use helix::{HelixFrame, SpatialSketchHelix};
+#[path = "spatial_sketch_spline.rs"]
+mod spline;
+pub use spline::SpatialSketchControlVertexSpline;
 #[path = "spatial_sketch_validate.rs"]
 mod validate;
 
@@ -26,6 +29,10 @@ fn default_visible() -> bool {
 
 fn is_true(value: &bool) -> bool {
     *value
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// A spatial point in the document's working length unit.
@@ -42,9 +49,11 @@ pub struct SpatialSketchPoint {
 pub struct SpatialSketchLine {
     pub id: SketchEntityId,
     pub endpoints: [SketchEntityId; 2],
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub construction: bool,
 }
 
-/// Validated spatial point, line, arc, bend annotation, and helical curve geometry for one document sketch.
+/// Validated spatial point, line, arc, spline, bend annotation, and helical curve geometry for one document sketch.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpatialSketch {
     id: DocumentSketchId,
@@ -52,6 +61,7 @@ pub struct SpatialSketch {
     points: Vec<SpatialSketchPoint>,
     lines: Vec<SpatialSketchLine>,
     arcs: Vec<SpatialSketchArc>,
+    splines: Vec<SpatialSketchControlVertexSpline>,
     center_points: Vec<SketchEntityId>,
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
@@ -71,6 +81,8 @@ pub struct SpatialSketchRecipe {
     pub lines: Vec<SpatialSketchLine>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arcs: Vec<SpatialSketchArc>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub splines: Vec<SpatialSketchControlVertexSpline>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub center_points: Vec<SketchEntityId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -193,6 +205,40 @@ impl SpatialSketch {
         radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
         visible: bool,
     ) -> Result<Self, String> {
+        Self::with_complete_spatial_geometry(
+            id,
+            name,
+            points,
+            lines,
+            arcs,
+            Vec::new(),
+            center_points,
+            helices,
+            constraints,
+            axis_constraints,
+            length_annotations,
+            radius_annotations,
+            visible,
+        )
+    }
+
+    /// Validate a sketch including splines, arcs, bends, helices, and constraints.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_complete_spatial_geometry(
+        id: DocumentSketchId,
+        name: Option<String>,
+        points: Vec<SpatialSketchPoint>,
+        lines: Vec<SpatialSketchLine>,
+        arcs: Vec<SpatialSketchArc>,
+        splines: Vec<SpatialSketchControlVertexSpline>,
+        center_points: Vec<SketchEntityId>,
+        helices: Vec<SpatialSketchHelix>,
+        constraints: Vec<SpatialSketchCoincident>,
+        axis_constraints: Vec<SpatialSketchAxisConstraint>,
+        length_annotations: Vec<SpatialSketchLengthAnnotation>,
+        radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
+        visible: bool,
+    ) -> Result<Self, String> {
         if id.0 == 0 {
             return Err(format!(
                 "spatial sketch {id:?}: expected a nonzero identity"
@@ -202,6 +248,7 @@ impl SpatialSketch {
             &points,
             &lines,
             &arcs,
+            &splines,
             &center_points,
             &helices,
             &constraints,
@@ -215,6 +262,7 @@ impl SpatialSketch {
             points,
             lines,
             arcs,
+            splines,
             center_points,
             helices,
             constraints,
@@ -225,7 +273,7 @@ impl SpatialSketch {
         })
     }
 
-    /// Replace points, lines, constraints, and length annotations while preserving arcs, helices, and bend data.
+    /// Replace points, lines, constraints, and length annotations while preserving arcs, splines, helices, and bend data.
     pub fn with_lines_and_constraints(
         self,
         points: Vec<SpatialSketchPoint>,
@@ -233,12 +281,13 @@ impl SpatialSketch {
         constraints: Vec<SpatialSketchCoincident>,
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
     ) -> Result<Self, String> {
-        Self::with_all_geometry(
+        Self::with_complete_spatial_geometry(
             self.id,
             self.name,
             points,
             lines,
             self.arcs,
+            self.splines,
             self.center_points,
             self.helices,
             constraints,
@@ -249,19 +298,20 @@ impl SpatialSketch {
         )
     }
 
-    /// Replace points, arcs, and center-point flags while preserving lines, helices, and constraints.
+    /// Replace points, arcs, and center-point flags while preserving lines, splines, helices, and constraints.
     pub fn with_arcs_and_points(
         self,
         points: Vec<SpatialSketchPoint>,
         arcs: Vec<SpatialSketchArc>,
         center_points: Vec<SketchEntityId>,
     ) -> Result<Self, String> {
-        Self::with_all_geometry(
+        Self::with_complete_spatial_geometry(
             self.id,
             self.name,
             points,
             self.lines,
             arcs,
+            self.splines,
             center_points,
             self.helices,
             self.constraints,
@@ -277,12 +327,13 @@ impl SpatialSketch {
         self,
         axis_constraints: Vec<SpatialSketchAxisConstraint>,
     ) -> Result<Self, String> {
-        Self::with_all_geometry(
+        Self::with_complete_spatial_geometry(
             self.id,
             self.name,
             self.points,
             self.lines,
             self.arcs,
+            self.splines,
             self.center_points,
             self.helices,
             self.constraints,
@@ -295,12 +346,13 @@ impl SpatialSketch {
 
     /// Replace the sketch's helical curves after validating identities and parameters.
     pub fn with_helices(self, helices: Vec<SpatialSketchHelix>) -> Result<Self, String> {
-        Self::with_all_geometry(
+        Self::with_complete_spatial_geometry(
             self.id,
             self.name,
             self.points,
             self.lines,
             self.arcs,
+            self.splines,
             self.center_points,
             helices,
             self.constraints,
@@ -321,86 +373,6 @@ impl SpatialSketch {
     pub fn with_visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
-    }
-
-    /// Compare authored coordinates by their exact bits; example: `first.same_recipe(&second)`.
-    pub fn same_recipe(&self, other: &Self) -> bool {
-        self.id == other.id
-            && self.name == other.name
-            && self.visible == other.visible
-            && self.lines == other.lines
-            && self.center_points == other.center_points
-            && self.arcs.len() == other.arcs.len()
-            && self
-                .arcs
-                .iter()
-                .zip(&other.arcs)
-                .all(|(a, b)| a.same_recipe(b))
-            && self.constraints == other.constraints
-            && self.axis_constraints == other.axis_constraints
-            && self.length_annotations.len() == other.length_annotations.len()
-            && self
-                .length_annotations
-                .iter()
-                .zip(&other.length_annotations)
-                .all(|(a, b)| a.same_recipe(b))
-            && self.radius_annotations.len() == other.radius_annotations.len()
-            && self
-                .radius_annotations
-                .iter()
-                .zip(&other.radius_annotations)
-                .all(|(a, b)| a.same_recipe(b))
-            && self.helices.len() == other.helices.len()
-            && self
-                .helices
-                .iter()
-                .zip(&other.helices)
-                .all(|(a, b)| a.same_recipe(b))
-            && self.points.len() == other.points.len()
-            && self.points.iter().zip(&other.points).all(|(left, right)| {
-                left.id == right.id
-                    && left
-                        .position
-                        .iter()
-                        .zip(right.position)
-                        .all(|(a, b)| a.to_bits() == b.to_bits())
-            })
-    }
-
-    /// Capture validated geometry; example: `sketch.recipe()`.
-    pub fn recipe(&self) -> SpatialSketchRecipe {
-        SpatialSketchRecipe {
-            id: self.id,
-            name: self.name.clone(),
-            points: self.points.clone(),
-            lines: self.lines.clone(),
-            arcs: self.arcs.clone(),
-            center_points: self.center_points.clone(),
-            helices: self.helices.clone(),
-            constraints: self.constraints.clone(),
-            axis_constraints: self.axis_constraints.clone(),
-            length_annotations: self.length_annotations.clone(),
-            radius_annotations: self.radius_annotations.clone(),
-            visible: self.visible,
-        }
-    }
-
-    /// Validate saved geometry; example: `SpatialSketch::from_recipe(&recipe)?`.
-    pub fn from_recipe(recipe: &SpatialSketchRecipe) -> Result<Self, String> {
-        Self::with_all_geometry(
-            recipe.id,
-            recipe.name.clone(),
-            recipe.points.clone(),
-            recipe.lines.clone(),
-            recipe.arcs.clone(),
-            recipe.center_points.clone(),
-            recipe.helices.clone(),
-            recipe.constraints.clone(),
-            recipe.axis_constraints.clone(),
-            recipe.length_annotations.clone(),
-            recipe.radius_annotations.clone(),
-            recipe.visible,
-        )
     }
 
     pub fn id(&self) -> DocumentSketchId {

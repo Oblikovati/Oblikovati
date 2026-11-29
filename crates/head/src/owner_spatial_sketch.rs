@@ -30,6 +30,8 @@ pub(in crate::owner) mod overlay;
 pub(in crate::owner) mod pick;
 #[path = "owner_spatial_sketch_select.rs"]
 pub(in crate::owner) mod select;
+#[path = "owner_spatial_sketch_spline.rs"]
+pub(in crate::owner) mod spline;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "owner_spatial_sketch_test.rs"]
 mod test_helpers;
