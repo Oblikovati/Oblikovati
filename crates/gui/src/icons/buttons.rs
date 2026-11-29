@@ -442,6 +442,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             crate::GuiSpatialSketchAction::StartPerpendicular
             | crate::GuiSpatialSketchAction::StartPerpendicularFromSearch,
         ) => IconGlyph::Perpendicular,
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartTangent) => {
+            IconGlyph::Tangent
+        }
         _ => return None,
     })
 }

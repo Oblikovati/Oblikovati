@@ -44,9 +44,12 @@ pub(in crate::owner) mod pick;
 pub(in crate::owner) mod select;
 #[path = "owner_spatial_sketch_spline.rs"]
 pub(in crate::owner) mod spline;
+#[path = "owner_spatial_sketch_tangent.rs"]
+pub(in crate::owner) mod tangent;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "owner_spatial_sketch_test.rs"]
 mod test_helpers;
+use tangent::intersect_ray_with_xy_or_fallback;
 
 /// Active 3D Spatial Sketch and Helical Curve authoring state owned by `DesktopOwner`.
 #[derive(Default)]
@@ -480,20 +483,4 @@ fn format_clean(value: f64) -> String {
     } else {
         format!("{rounded}")
     }
-}
-
-fn intersect_ray_with_xy_or_fallback([origin, dir]: [[f64; 3]; 2]) -> [f64; 3] {
-    if dir[2].abs() > 1e-6 {
-        let t = -origin[2] / dir[2];
-        if t.is_finite() {
-            return [origin[0] + t * dir[0], origin[1] + t * dir[1], 0.0];
-        }
-    }
-    if dir[1].abs() > 1e-6 {
-        let t = -origin[1] / dir[1];
-        if t.is_finite() {
-            return [origin[0] + t * dir[0], 0.0, origin[2] + t * dir[2]];
-        }
-    }
-    [origin[0], origin[1], origin[2]]
 }

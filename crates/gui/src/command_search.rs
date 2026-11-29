@@ -14,6 +14,32 @@ struct SearchableCommand {
 
 const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
+        label: "Tangent",
+        category: "3D Sketch > Constrain > Tangent",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartTangent),
+    },
+    SearchableCommand {
+        label: "Tangent to Surface and Parallel to Plane",
+        category: "3D Sketch > Work Features > Plane > Tangent to Surface and Parallel to Plane",
+        keywords: "",
+        action: || {
+            GuiShellAction::WorkPlane(crate::GuiWorkPlaneAction::Start(
+                crate::GuiWorkPlaneMode::TangentParallelToPlane,
+            ))
+        },
+    },
+    SearchableCommand {
+        label: "Tangent to Surface and Parallel to Plane",
+        category: "3D Model > Work Features > Plane > Tangent to Surface and Parallel to Plane",
+        keywords: "",
+        action: || {
+            GuiShellAction::WorkPlane(crate::GuiWorkPlaneAction::Start(
+                crate::GuiWorkPlaneMode::TangentParallelToPlane,
+            ))
+        },
+    },
+    SearchableCommand {
         label: "Perpendicular",
         category: "3D Sketch > Constrain > Perpendicular",
         keywords: "",

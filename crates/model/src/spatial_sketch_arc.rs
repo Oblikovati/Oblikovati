@@ -272,3 +272,35 @@ fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = norm(v);
     (len.is_finite() && len > 1e-12).then(|| scale(v, 1.0 / len))
 }
+
+impl super::SpatialSketch {
+    /// Replace points, arcs, and center-point flags while preserving lines, splines, helices, and constraints.
+    pub fn with_arcs_and_points(
+        self,
+        points: Vec<super::SpatialSketchPoint>,
+        arcs: Vec<SpatialSketchArc>,
+        center_points: Vec<SketchEntityId>,
+    ) -> Result<Self, String> {
+        Self::build_validated(
+            self.id,
+            self.name,
+            points,
+            self.lines,
+            arcs,
+            self.splines,
+            center_points,
+            self.helices,
+            self.constraints,
+            self.axis_constraints,
+            self.fix_constraints,
+            self.colinear_constraints,
+            self.equal_constraints,
+            self.parallel_constraints,
+            self.perpendicular_constraints,
+            self.tangent_constraints,
+            self.length_annotations,
+            self.radius_annotations,
+            self.visible,
+        )
+    }
+}

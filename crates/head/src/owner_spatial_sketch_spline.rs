@@ -29,6 +29,12 @@ const LINE_SELECTED_BLUE: Rgba = Rgba {
     b: 1.0,
     a: 1.0,
 };
+const SPLINE_CANCELED_GREEN: Rgba = Rgba {
+    r: 0.15,
+    g: 0.85,
+    b: 0.25,
+    a: 1.0,
+};
 const CONTROL_POLYGON_COLOR: Rgba = Rgba {
     r: 0.74,
     g: 0.74,
@@ -168,16 +174,22 @@ pub(in crate::owner) fn append_spatial_splines(
             continue;
         };
         let key = (sketch.id(), spline.id);
-        let selected = state.spline.selected_spline == Some(key);
+        let tangent_blue =
+            super::tangent::is_spline_highlighted_blue_by_tangent(sketch, spline.id, state);
+        let tangent_green =
+            super::tangent::is_spline_highlighted_green_by_tangent(sketch, spline.id, state);
+        let selected = state.spline.selected_spline == Some(key) || tangent_blue;
         let color = if selected && !(spline.construction && state.spline.construction_just_enabled)
         {
             LINE_SELECTED_BLUE
+        } else if tangent_green {
+            SPLINE_CANCELED_GREEN
         } else if spline.construction {
             CONSTRUCTION_CYAN
         } else {
             LINE_PURPLE
         };
-        let width = if selected { 2.6 } else { 2.0 };
+        let width = if selected || tangent_green { 2.6 } else { 2.0 };
         let pts = spline.sample_points(&positions, 32);
         for (idx, seg) in pts.windows(2).enumerate() {
             if spline.construction && idx % 2 == 1 {

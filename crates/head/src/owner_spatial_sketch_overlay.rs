@@ -227,6 +227,7 @@ fn append_saved_spatial_lines(
         super::coincident::append_free_points_and_fix_glyphs(axes, sketch, state, active_spatial);
         super::parallel::append_parallel_glyphs(axes, sketch, state, active_spatial);
         super::perpendicular::append_perpendicular_glyphs(axes, sketch, state, active_spatial);
+        super::tangent::append_tangent_glyphs(axes, sketch, state, active_spatial);
         for ann in sketch.radius_annotations() {
             let Some((mid, text_pos)) = super::bend::bend_leader_segment(sketch, ann) else {
                 continue;

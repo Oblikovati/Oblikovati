@@ -8,7 +8,8 @@ use super::{
     SpatialSketchEqualConstraint, SpatialSketchFixConstraint, SpatialSketchHelix,
     SpatialSketchLengthAnnotation, SpatialSketchLine, SpatialSketchParallelConstraint,
     SpatialSketchPerpendicularConstraint, SpatialSketchPoint, SpatialSketchRadiusAnnotation,
-    SpatialSketchRecipe, constraints, equal, parallel, perpendicular,
+    SpatialSketchRecipe, SpatialSketchTangentConstraint, constraints, equal, parallel,
+    perpendicular, tangent,
 };
 use crate::sketch::SketchEntityId;
 
@@ -27,6 +28,7 @@ pub(super) fn validate_geometry(
     equal_constraints: &[SpatialSketchEqualConstraint],
     parallel_constraints: &[SpatialSketchParallelConstraint],
     perpendicular_constraints: &[SpatialSketchPerpendicularConstraint],
+    tangent_constraints: &[SpatialSketchTangentConstraint],
     annotations: &[SpatialSketchLengthAnnotation],
     radius_annotations: &[SpatialSketchRadiusAnnotation],
 ) -> Result<(), String> {
@@ -60,9 +62,11 @@ pub(super) fn validate_geometry(
         arc.validate(&point_ids)?;
         arc_ids.insert(arc.id);
     }
+    let mut spline_ids = BTreeSet::new();
     for spline in splines {
         validate_identity(&mut identities, spline.id)?;
         spline.validate(&point_ids)?;
+        spline_ids.insert(spline.id);
     }
     for helix in helices {
         validate_identity(&mut identities, helix.id)?;
@@ -85,6 +89,13 @@ pub(super) fn validate_geometry(
     perpendicular::validate_perpendicular_constraints(
         perpendicular_constraints,
         &line_ids,
+        &mut identities,
+    )?;
+    tangent::validate_tangent_constraints(
+        tangent_constraints,
+        &line_ids,
+        &arc_ids,
+        &spline_ids,
         &mut identities,
     )
 }
@@ -138,6 +149,7 @@ impl SpatialSketch {
             && self.equal_constraints == other.equal_constraints
             && self.parallel_constraints == other.parallel_constraints
             && self.perpendicular_constraints == other.perpendicular_constraints
+            && self.tangent_constraints == other.tangent_constraints
             && self.length_annotations.len() == other.length_annotations.len()
             && self
                 .length_annotations
@@ -185,6 +197,7 @@ impl SpatialSketch {
             equal_constraints: self.equal_constraints.clone(),
             parallel_constraints: self.parallel_constraints.clone(),
             perpendicular_constraints: self.perpendicular_constraints.clone(),
+            tangent_constraints: self.tangent_constraints.clone(),
             length_annotations: self.length_annotations.clone(),
             radius_annotations: self.radius_annotations.clone(),
             visible: self.visible,
@@ -209,6 +222,7 @@ impl SpatialSketch {
             recipe.equal_constraints.clone(),
             recipe.parallel_constraints.clone(),
             recipe.perpendicular_constraints.clone(),
+            recipe.tangent_constraints.clone(),
             recipe.length_annotations.clone(),
             recipe.radius_annotations.clone(),
             recipe.visible,
@@ -262,6 +276,7 @@ impl SpatialSketch {
             self.equal_constraints,
             self.parallel_constraints,
             self.perpendicular_constraints,
+            self.tangent_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,
@@ -286,6 +301,7 @@ impl SpatialSketch {
             self.equal_constraints,
             self.parallel_constraints,
             self.perpendicular_constraints,
+            self.tangent_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,
@@ -313,6 +329,7 @@ impl SpatialSketch {
             self.equal_constraints,
             self.parallel_constraints,
             self.perpendicular_constraints,
+            self.tangent_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,
@@ -341,6 +358,7 @@ impl SpatialSketch {
             self.equal_constraints,
             self.parallel_constraints,
             self.perpendicular_constraints,
+            self.tangent_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,
@@ -370,6 +388,7 @@ impl SpatialSketch {
             equal_constraints,
             self.parallel_constraints,
             self.perpendicular_constraints,
+            self.tangent_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,
@@ -398,6 +417,7 @@ impl SpatialSketch {
             self.equal_constraints,
             parallel_constraints,
             self.perpendicular_constraints,
+            self.tangent_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,
@@ -426,6 +446,7 @@ impl SpatialSketch {
             self.equal_constraints,
             self.parallel_constraints,
             perpendicular_constraints,
+            self.tangent_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,

@@ -474,3 +474,5 @@ mod fix_tests;
 mod parallel_tests;
 #[path = "spatial_sketch_perpendicular/tests.rs"]
 mod perpendicular_tests;
+#[path = "spatial_sketch_tangent/tests.rs"]
+mod tangent_tests;

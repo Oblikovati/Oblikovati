@@ -10,6 +10,7 @@ use super::parallel::{SpatialParallelToolState, reset_constraint_tools, visible_
 use super::perpendicular::{SpatialPerpendicularToolState, visible_perpendicular_glyphs};
 use super::pick::resolve_line_pick;
 use super::spline::{SpatialSplineToolState, spline_gui_fields};
+use super::tangent::{SpatialTangentToolState, visible_tangent_glyphs};
 use super::*;
 use oblikovati_gui::{
     GuiSpatialArcMode, GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialLastCommand,
@@ -44,6 +45,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub fix: SpatialFixToolState,
     pub parallel: SpatialParallelToolState,
     pub perpendicular: SpatialPerpendicularToolState,
+    pub tangent: SpatialTangentToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
@@ -67,45 +69,6 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub last_command_was_line: bool,
     pub hover_point: Option<[f64; 3]>,
     pub hud_pixel: [i32; 2],
-}
-
-impl Default for SpatialLineToolState {
-    fn default() -> Self {
-        Self {
-            active: false,
-            arc: SpatialArcToolState::default(),
-            bend: SpatialBendToolState::default(),
-            coincident: SpatialCoincidentToolState::default(),
-            colinear: SpatialColinearToolState::default(),
-            equal: SpatialEqualToolState::default(),
-            fix: SpatialFixToolState::default(),
-            parallel: SpatialParallelToolState::default(),
-            perpendicular: SpatialPerpendicularToolState::default(),
-            spline: SpatialSplineToolState::default(),
-            first_point: None,
-            triad_origin: [0.0, 0.0, 0.0],
-            plane_index: 0,
-            ortho_guides: true,
-            dynamic_input_enabled: true,
-            length_text: String::new(),
-            length_locked: false,
-            length_tooltip: None,
-            second_text: String::new(),
-            second_active: false,
-            snap_object: true,
-            infer_constraints: true,
-            show_constraints: false,
-            coincident_error: false,
-            selected_line: None,
-            reposition_preview: false,
-            selected_constraint: None,
-            pick_cue: None,
-            candidates: Vec::new(),
-            last_command_was_line: false,
-            hover_point: None,
-            hud_pixel: [420, 320],
-        }
-    }
 }
 
 impl SpatialLineToolState {
@@ -135,6 +98,7 @@ impl SpatialLineToolState {
             || self.equal.active
             || self.parallel.active
             || self.perpendicular.active
+            || self.tangent.active
             || self.fix.any_active()
     }
 
@@ -271,11 +235,14 @@ impl<
             parallel_has_first: st.parallel.first_line.is_some(),
             perpendicular_active: st.perpendicular.active,
             perpendicular_has_first: st.perpendicular.first_line.is_some(),
+            tangent_active: st.tangent.active,
+            tangent_has_first: st.tangent.first_spline.is_some(),
             show_constraints_pick: st.fix.show_constraints_pick,
             selected_entity_fixed,
             visible_fix_glyphs,
             visible_parallel_glyphs: visible_parallel_glyphs(sketch_id, st, spatial_snap),
             visible_perpendicular_glyphs: visible_perpendicular_glyphs(sketch_id, st, spatial_snap),
+            visible_tangent_glyphs: visible_tangent_glyphs(sketch_id, st, spatial_snap),
             selected_bend_annotation: st.bend.selected_annotation,
             selected_axis_constraint: st.bend.selected_axis_constraint,
             bend_annotations,
@@ -417,6 +384,7 @@ impl<
                 st.arc.clear_selection();
                 st.bend.clear_selection();
                 st.spline.clear_selection();
+                st.tangent.canceled_spline = None;
                 st.candidates.clear();
                 Ok(true)
             }
