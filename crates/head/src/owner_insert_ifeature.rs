@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Planar face picking, translucent preview, and placement validation for Insert iFeature (#3918).
-use super::*;
-use oblikovati_automation::{
-    ExtractedSizeParameter, parse_ifeature_length_cm, read_ifeature_file,
-    validate_ifeature_placement,
-};
-use oblikovati_gui::{
-    GuiInsertIFeatureAction, GuiInsertIFeatureError, GuiInsertIFeatureFacePick,
-    GuiInsertIFeaturePlacementRequest, GuiInsertIFeatureState,
-};
-use oblikovati_model::sketch::SketchPlane;
-use oblikovati_viewport::{ViewportScene, ViewportTriangle};
-use std::path::Path;
+#[path = "owner_insert_ifeature_preview.rs"]
+mod preview;
 
-const PREVIEW_FILL: [f32; 4] = [0.18, 0.80, 0.48, 0.45];
-const PREVIEW_PLANE_INDICATOR: [f32; 4] = [0.13, 0.77, 0.37, 0.65];
+use super::*;
+use oblikovati_automation::{refresh_ifeature_placement, validate_ifeature_placement};
+use oblikovati_gui::{
+    GuiInsertIFeatureAction, GuiInsertIFeatureError, GuiInsertIFeatureErrorKind,
+    GuiInsertIFeatureFacePick, GuiInsertIFeaturePlacementRequest, GuiInsertIFeatureState,
+};
+use oblikovati_viewport::ViewportScene;
+use preview::{
+    FacePlacementFrame, build_preview_triangles, load_ifeature_package,
+    resolve_ifeature_display_name, to_automation_size_params,
+};
 
 #[derive(Default)]
 pub(in crate::owner) struct InsertIFeatureOwnerState {
@@ -24,13 +23,6 @@ pub(in crate::owner) struct InsertIFeatureOwnerState {
     pub(in crate::owner) pick: Option<GuiInsertIFeatureFacePick>,
     pub(in crate::owner) state: Option<GuiInsertIFeatureState>,
     pub(in crate::owner) error: Option<GuiInsertIFeatureError>,
-}
-
-struct FacePlacementFrame {
-    plane: SketchPlane,
-    center_uv: [f64; 2],
-    span_cm: [f64; 2],
-    host_thickness_cm: f64,
 }
 
 impl<
@@ -86,7 +78,7 @@ impl<
         action: GuiInsertIFeatureAction,
     ) -> Result<bool, String> {
         match action {
-            GuiInsertIFeatureAction::Open => {
+            GuiInsertIFeatureAction::Open | GuiInsertIFeatureAction::OpenCatalog(_) => {
                 let state = &mut self.create_features.insert_ifeature;
                 state.active = true;
                 state.pick = None;
@@ -112,6 +104,7 @@ impl<
             GuiInsertIFeatureAction::PreviewPlacement(request) => {
                 self.preview_insert_ifeature(&request)
             }
+            GuiInsertIFeatureAction::Refresh(request) => self.refresh_insert_ifeature(&request),
             GuiInsertIFeatureAction::Finish(request) => self.finish_insert_ifeature(&request),
             GuiInsertIFeatureAction::DismissError => {
                 let had = self.create_features.insert_ifeature.error.take().is_some();
@@ -183,10 +176,7 @@ impl<
             self.clear_extrusion_preview();
             return Ok(false);
         };
-        let length_cm = param_length_or(&request.size_parameters, "Length", 1.5).max(0.1);
-        let width_cm = param_length_or(&request.size_parameters, "Width", 1.0).max(0.1);
-        let depth_cm = param_length_or(&request.size_parameters, "Depth", 0.5).max(0.05);
-        let triangles = build_ifeature_preview_triangles(&frame, length_cm, width_cm, depth_cm);
+        let triangles = build_preview_triangles(&frame, &request.size_parameters);
         let scene = ViewportScene {
             background: [0.14, 0.16, 0.19],
             triangles,
@@ -197,32 +187,62 @@ impl<
         Ok(true)
     }
 
-    fn finish_insert_ifeature(
+    fn refresh_insert_ifeature(
         &mut self,
         request: &GuiInsertIFeaturePlacementRequest,
     ) -> Result<bool, String> {
         self.require_browser_document(request.document)?;
-        let _package = read_ifeature_file(Path::new(&request.package_path))?;
+        let display_name = resolve_ifeature_display_name(&request.package_path);
         let Some(frame) = self.resolve_planar_face_frame(request.document, &request.face_key)?
         else {
             self.publish_insert_error(
                 request.document,
                 request.generation,
+                GuiInsertIFeatureErrorKind::UpdateFailed,
+                format!("The {display_name} feature file encountered errors during update"),
+                "selected placement reference is no longer a valid planar face".to_owned(),
+            );
+            return Ok(true);
+        };
+        let params = to_automation_size_params(&request.size_parameters);
+        match refresh_ifeature_placement(
+            &display_name,
+            &params,
+            frame.span_cm,
+            frame.host_thickness_cm,
+        ) {
+            Ok(_plan) => self.preview_insert_ifeature(request),
+            Err(err) => {
+                self.publish_insert_error(
+                    request.document,
+                    request.generation,
+                    GuiInsertIFeatureErrorKind::UpdateFailed,
+                    err.headline,
+                    err.cause,
+                );
+                Ok(true)
+            }
+        }
+    }
+
+    fn finish_insert_ifeature(
+        &mut self,
+        request: &GuiInsertIFeaturePlacementRequest,
+    ) -> Result<bool, String> {
+        self.require_browser_document(request.document)?;
+        let _package = load_ifeature_package(&request.package_path)?;
+        let Some(frame) = self.resolve_planar_face_frame(request.document, &request.face_key)?
+        else {
+            self.publish_insert_error(
+                request.document,
+                request.generation,
+                GuiInsertIFeatureErrorKind::PlacementFailed,
                 "Failed to place iFeature".to_owned(),
                 "selected placement reference is no longer a valid planar face".to_owned(),
             );
             return Ok(true);
         };
-        let params: Vec<ExtractedSizeParameter> = request
-            .size_parameters
-            .iter()
-            .map(|row| ExtractedSizeParameter {
-                name: row.name.clone(),
-                value: row.value.clone(),
-                limit: row.limit.clone(),
-                prompt: row.prompt.clone(),
-            })
-            .collect();
+        let params = to_automation_size_params(&request.size_parameters);
         match validate_ifeature_placement(&params, frame.span_cm, frame.host_thickness_cm) {
             Ok(_plan) => {
                 let state = &mut self.create_features.insert_ifeature;
@@ -237,6 +257,7 @@ impl<
                 self.publish_insert_error(
                     request.document,
                     request.generation,
+                    GuiInsertIFeatureErrorKind::PlacementFailed,
                     err.headline,
                     err.cause,
                 );
@@ -249,6 +270,7 @@ impl<
         &mut self,
         document: u64,
         generation: u64,
+        kind: GuiInsertIFeatureErrorKind,
         headline: String,
         cause: String,
     ) {
@@ -258,6 +280,7 @@ impl<
             document,
             generation,
             sequence: state.error_seq,
+            kind,
             headline,
             cause,
         });
@@ -282,10 +305,8 @@ impl<
                 continue;
             };
             let recipe = plane.recipe();
-            let origin = recipe.origin;
-            let x_axis = recipe.x_axis;
-            let y_axis = recipe.y_axis;
-            let normal = plane.normal();
+            let (origin, x_axis, y_axis, normal) =
+                (recipe.origin, recipe.x_axis, recipe.y_axis, plane.normal());
             let vertices = body
                 .vertex_positions(session.history(), guid)
                 .unwrap_or_default();
@@ -331,74 +352,6 @@ impl<
         }
         Ok(None)
     }
-}
-
-fn param_length_or(
-    params: &[oblikovati_gui::GuiInsertIFeatureSizeRow],
-    name: &str,
-    fallback_cm: f64,
-) -> f64 {
-    params
-        .iter()
-        .find(|row| row.name.eq_ignore_ascii_case(name))
-        .and_then(|row| parse_ifeature_length_cm(&row.value).ok())
-        .unwrap_or(fallback_cm)
-}
-
-fn build_ifeature_preview_triangles(
-    frame: &FacePlacementFrame,
-    length_cm: f64,
-    width_cm: f64,
-    depth_cm: f64,
-) -> Vec<ViewportTriangle> {
-    let recipe = frame.plane.recipe();
-    let origin = recipe.origin;
-    let x = recipe.x_axis;
-    let y = recipe.y_axis;
-    let n = frame.plane.normal();
-    let [cu, cv] = frame.center_uv;
-    let to_world = |u: f64, v: f64, w: f64| -> [f32; 3] {
-        [
-            (origin[0] + x[0] * (cu + u) + y[0] * (cv + v) + n[0] * w) as f32,
-            (origin[1] + x[1] * (cu + u) + y[1] * (cv + v) + n[1] * w) as f32,
-            (origin[2] + x[2] * (cu + u) + y[2] * (cv + v) + n[2] * w) as f32,
-        ]
-    };
-    let hx = length_cm * 0.5;
-    let hy = width_cm * 0.5;
-    let lift = 0.015;
-    let z_bot = -depth_cm;
-    let t0 = to_world(-hx, -hy, lift);
-    let t1 = to_world(hx, -hy, lift);
-    let t2 = to_world(hx, hy, lift);
-    let t3 = to_world(-hx, hy, lift);
-    let b0 = to_world(-hx, -hy, z_bot);
-    let b1 = to_world(hx, -hy, z_bot);
-    let b2 = to_world(hx, hy, z_bot);
-    let b3 = to_world(-hx, hy, z_bot);
-    let mut out = Vec::with_capacity(12);
-    push_quad(&mut out, [t0, t1, t2, t3], PREVIEW_PLANE_INDICATOR);
-    push_quad(&mut out, [b0, b3, b2, b1], PREVIEW_FILL);
-    push_quad(&mut out, [t0, b0, b1, t1], PREVIEW_FILL);
-    push_quad(&mut out, [t1, b1, b2, t2], PREVIEW_FILL);
-    push_quad(&mut out, [t2, b2, b3, t3], PREVIEW_FILL);
-    push_quad(&mut out, [t3, b3, b0, t0], PREVIEW_FILL);
-    out
-}
-
-fn push_quad(out: &mut Vec<ViewportTriangle>, pts: [[f32; 3]; 4], color: [f32; 4]) {
-    out.push(ViewportTriangle {
-        positions: [pts[0], pts[1], pts[2]],
-        normals: None,
-        color,
-        face_index: None,
-    });
-    out.push(ViewportTriangle {
-        positions: [pts[0], pts[2], pts[3]],
-        normals: None,
-        color,
-        face_index: None,
-    });
 }
 
 fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {

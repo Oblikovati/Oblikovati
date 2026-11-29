@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Typed Insert iFeature `.oif` package loading, preview metadata, and placement validation (#3918).
+#[path = "insert_ifeature_catalog.rs"]
+mod catalog;
+pub use catalog::{boss_round_package, catalog_ifeature_package, refresh_ifeature_placement};
+
 use crate::extract_ifeature::{
     ExtractedPositionGeometry, ExtractedSizeParameter, IFeaturePackage, IFeatureType,
 };
@@ -202,6 +206,15 @@ pub fn validate_ifeature_placement(
     face_span_cm: [f64; 2],
     host_thickness_cm: f64,
 ) -> Result<IFeaturePlacementPlan, IFeaturePlacementError> {
+    let is_boss = size_parameters
+        .iter()
+        .any(|row| row.name.eq_ignore_ascii_case("Diameter"))
+        && !size_parameters
+            .iter()
+            .any(|row| row.name.eq_ignore_ascii_case("Length"));
+    if is_boss {
+        return catalog::validate_boss_round_placement(size_parameters, face_span_cm);
+    }
     let fail = |cause: String| IFeaturePlacementError {
         headline: "Failed to place iFeature".to_owned(),
         cause,

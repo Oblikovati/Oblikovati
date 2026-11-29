@@ -345,20 +345,22 @@ fn load_ifeature_file(path: &Path) -> Result<LoadedIFeature, String> {
     })
 }
 
-/// Transient modal reporting a failed iFeature placement (e.g. "Failed to place iFeature").
+/// Transient modal reporting a failed iFeature placement or update.
 #[derive(Default)]
 pub(super) struct PlacementErrorModal {
     open_requested: bool,
     pub(super) active: bool,
     pub(super) headline: String,
     cause: String,
+    dismiss_label: String,
     escape: DialogEscape,
 }
 
 impl PlacementErrorModal {
-    pub(super) fn request(&mut self, headline: String, cause: String) {
+    pub(super) fn request(&mut self, headline: String, cause: String, dismiss_label: &str) {
         self.headline = headline;
         self.cause = cause;
+        self.dismiss_label = dismiss_label.to_owned();
         self.open_requested = true;
         self.active = true;
         self.escape = DialogEscape::default();
@@ -373,6 +375,7 @@ impl PlacementErrorModal {
         self.open_requested = false;
         self.headline.clear();
         self.cause.clear();
+        self.dismiss_label.clear();
     }
 
     /// Returns `true` when the user dismissed the error modal.
@@ -383,11 +386,11 @@ impl PlacementErrorModal {
         if std::mem::take(&mut self.open_requested) {
             ui.open_popup(ERROR_TITLE);
         }
-        center_dialog(ui, [440., 180.]);
+        center_dialog(ui, [480., 180.]);
         let Some(_modal) = ui.begin_modal_popup(ERROR_TITLE) else {
             return false;
         };
-        ui.text(&self.headline);
+        ui.text_wrapped(&self.headline);
         if !self.cause.is_empty() {
             ui.dummy([0., 4.]);
             ui.text_disabled(&self.cause);
@@ -395,8 +398,13 @@ impl PlacementErrorModal {
         ui.dummy([0., 12.]);
         ui.separator();
         ui.dummy([0., 4.]);
-        let cancelled = widget_abi::button(ui, "Cancel", [84., 28.]) || self.escape.pressed(ui);
-        if cancelled {
+        let label = if self.dismiss_label.is_empty() {
+            "Cancel"
+        } else {
+            &self.dismiss_label
+        };
+        let dismissed = widget_abi::button(ui, label, [84., 28.]) || self.escape.pressed(ui);
+        if dismissed {
             self.active = false;
             ui.close_current_popup();
             return true;

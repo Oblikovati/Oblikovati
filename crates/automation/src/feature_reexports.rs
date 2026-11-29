@@ -87,9 +87,10 @@ pub use super::imate::{
     prepare_imate_definition, replace_imate,
 };
 pub use super::insert_ifeature::{
-    IFeatureFilePreview, IFeaturePlacementError, IFeaturePlacementPlan, inspect_ifeature_preview,
-    parse_ifeature_angle_deg, parse_ifeature_length_cm, pocket_rectangular_2_fillets_package,
-    read_ifeature_file, validate_ifeature_placement,
+    IFeatureFilePreview, IFeaturePlacementError, IFeaturePlacementPlan, boss_round_package,
+    catalog_ifeature_package, inspect_ifeature_preview, parse_ifeature_angle_deg,
+    parse_ifeature_length_cm, pocket_rectangular_2_fillets_package, read_ifeature_file,
+    refresh_ifeature_placement, validate_ifeature_placement,
 };
 pub use super::mirror::{
     MirrorInputs, PreparedMirror, build_mirror_definition, prepare_mirror_definition,

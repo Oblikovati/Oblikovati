@@ -48,12 +48,31 @@ pub struct GuiInsertIFeatureFacePick {
     pub host_thickness_cm: f64,
 }
 
-/// Placement failure notification sent from `DesktopOwner` back to Insert iFeature.
+/// Kind of Insert iFeature error modal (determines its dismissal button label).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiInsertIFeatureErrorKind {
+    #[default]
+    PlacementFailed,
+    UpdateFailed,
+}
+
+impl GuiInsertIFeatureErrorKind {
+    /// Dismissal button label shown in the Insert iFeature error modal.
+    pub fn dismiss_label(self) -> &'static str {
+        match self {
+            Self::PlacementFailed => "Cancel",
+            Self::UpdateFailed => "OK",
+        }
+    }
+}
+
+/// Placement or update failure notification sent from `DesktopOwner` back to Insert iFeature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiInsertIFeatureError {
     pub document: u64,
     pub generation: u64,
     pub sequence: u64,
+    pub kind: GuiInsertIFeatureErrorKind,
     pub headline: String,
     pub cause: String,
 }
@@ -91,9 +110,11 @@ pub struct GuiInsertIFeaturePlacementRequest {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiInsertIFeatureAction {
     Open,
+    OpenCatalog(String),
     Clear,
     SyncState(Box<GuiInsertIFeatureState>),
     PreviewPlacement(Box<GuiInsertIFeaturePlacementRequest>),
+    Refresh(Box<GuiInsertIFeaturePlacementRequest>),
     Finish(Box<GuiInsertIFeaturePlacementRequest>),
     DismissError,
 }
@@ -103,7 +124,12 @@ impl GuiInsertIFeatureAction {
     pub fn enabled(&self, state: &GuiCommandState) -> bool {
         match self {
             Self::Clear | Self::DismissError => true,
-            Self::Open | Self::SyncState(_) | Self::PreviewPlacement(_) | Self::Finish(_) => {
+            Self::Open
+            | Self::OpenCatalog(_)
+            | Self::SyncState(_)
+            | Self::PreviewPlacement(_)
+            | Self::Refresh(_)
+            | Self::Finish(_) => {
                 state.authoring == GuiAuthoringContext::Part
                     && state.document.is_some()
                     && !state.transaction_open

@@ -78,6 +78,8 @@ mod solid_freeform_toggle_translucent;
 mod solid_freeform_torus;
 #[path = "../hole/steps.rs"]
 mod solid_hole;
+#[path = "../ifeature_boss_round/steps.rs"]
+mod solid_ifeature_boss_round;
 #[path = "../imate/steps.rs"]
 mod solid_imate;
 #[path = "../import/steps.rs"]
