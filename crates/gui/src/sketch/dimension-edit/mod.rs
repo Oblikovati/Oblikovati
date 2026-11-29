@@ -45,7 +45,7 @@ pub(crate) struct GuiDimensionValueEditor {
     choice_open: bool,
     choice_id: Option<u64>,
     duplicate_open: bool,
-    duplicate_id: Option<u64>,
+    duplicate_id: Option<(u64, &'static str)>,
     overlap_chooser: overlap::DimensionChooser,
 }
 fn dimension_choice_action(
@@ -128,6 +128,7 @@ impl GuiDimensionValueEditor {
             actions.push(action);
         }
         linear_menus::orientation_menu(ui, &request.commands, actions);
+        linear_menus::arc_type_menu(ui, &request.commands, actions);
         self.closed_this_frame = false;
         self.choice_open = false;
         self.duplicate_open = false;
@@ -180,7 +181,8 @@ impl GuiDimensionValueEditor {
                     }
                     ui.checkbox("Reference (driven)", &mut self.reference);
                 }
-                if std::mem::take(&mut self.focus) {
+                let refocus = std::mem::take(&mut self.focus);
+                if refocus {
                     ui.set_keyboard_focus_here();
                 }
                 let invalid = !edit.driven && !expression_syntax_valid(&self.text);
@@ -193,6 +195,9 @@ impl GuiDimensionValueEditor {
                     .enter_returns_true(true)
                     .build();
                 drop(red);
+                if refocus && !ui.is_item_active() {
+                    self.focus = true;
+                }
                 let disabled = ui.begin_disabled(edit.driven || state.transaction_open);
                 let confirmed = crate::widget_abi::button(ui, "OK", [0.; 2]);
                 drop(disabled);
@@ -384,10 +389,11 @@ impl GuiDimensionValueEditor {
         }
         match hit {
             overlap::DimensionHit::One(edit) => {
+                let mouse = ui.io().mouse_pos;
                 self.text.clone_from(&edit.expression);
                 self.set_edit(Some(edit));
                 self.focus = true;
-                self.position = ui.io().mouse_pos;
+                self.position = [mouse[0] + 16., mouse[1] + 16.];
             }
             overlap::DimensionHit::Multiple(choices) => {
                 self.overlap_chooser

@@ -18,6 +18,7 @@ pub struct SketchApplicationOptions {
     pub create_dimensions_on_value_input: bool,
     pub auto_project_origin: bool,
     pub suppress_format_overrides: bool,
+    pub auto_scale_on_initial_dimension: bool,
 }
 impl Default for SketchApplicationOptions {
     fn default() -> Self {
@@ -38,6 +39,7 @@ impl Default for SketchApplicationOptions {
             create_dimensions_on_value_input: true,
             auto_project_origin: true,
             suppress_format_overrides: false,
+            auto_scale_on_initial_dimension: false,
         }
     }
 }

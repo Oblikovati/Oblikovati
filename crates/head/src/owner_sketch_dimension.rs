@@ -35,6 +35,7 @@ impl<
             GuiDimensionAction::SetOrientation(orientation) => {
                 self.set_dimension_orientation(orientation)
             }
+            GuiDimensionAction::SetArcType(kind) => self.set_dimension_arc_type(kind),
             GuiDimensionAction::Apply {
                 id,
                 expression,
@@ -62,6 +63,7 @@ impl<
             placed: None,
             cursor: None,
             orientation_override: None,
+            arc_kind_override: None,
             hovered_midpoint: None,
             picked_midpoint: None,
             proposal: None,
@@ -81,6 +83,14 @@ impl<
             return Err("dimension orientation: expected an active dimension command".into());
         };
         tool.orientation_override = Some(measure);
+        Ok(true)
+    }
+    fn set_dimension_arc_type(&mut self, kind: &str) -> Result<bool, String> {
+        let kind = crate::sketch_dimension::parse_arc_type(kind)?;
+        let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() else {
+            return Err("arc dimension type: expected an active dimension command".into());
+        };
+        tool.arc_kind_override = Some(kind);
         Ok(true)
     }
     fn accept_dimension_draft(
@@ -129,10 +139,11 @@ impl<
         if target.is_none() && reference.is_none() {
             return Ok(());
         }
+        let auto_scale = self.sketch_options.auto_scale_on_initial_dimension;
         self.files
             .commands(edit.document)
             .map_err(|cause| cause.to_string())?
-            .edit_sketch_dimension(
+            .edit_sketch_dimension_auto_scale(
                 edit.sketch,
                 oblikovati_model::sketch::SketchConstraintId(owned.constraint),
                 &oblikovati_model::history::SketchDimensionEdit {
@@ -141,6 +152,7 @@ impl<
                     reference,
                     drive_limits: None,
                 },
+                auto_scale,
             )
             .map_err(|cause| cause.to_string())?;
         Ok(())
@@ -150,12 +162,16 @@ impl<
         let duplicate = tool.duplicate_warning;
         let had_committed = tool.committed.is_some();
         if duplicate {
+            let edit = tool.edit;
+            let _ = self.clear_geometric_picks(edit);
             if let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
                 tool.placed = None;
                 tool.proposal = None;
                 tool.refusal = None;
                 tool.duplicate_warning = false;
+                tool.arc_kind_override = None;
             }
+            self.dimension_prompt(false);
             return Ok(true);
         }
         self.reset_dimension_draft(id)?;

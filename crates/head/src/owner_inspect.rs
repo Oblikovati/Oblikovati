@@ -79,10 +79,12 @@ impl<
             .as_ref()
             .is_none_or(|(_, original)| *original != value.expression)
         {
+            let auto_scale =
+                pending.is_some() && self.sketch_options.auto_scale_on_initial_dimension;
             self.files
                 .commands(edit.document)
                 .map_err(|cause| cause.to_string())?
-                .edit_sketch_dimension(
+                .edit_sketch_dimension_auto_scale(
                     oblikovati_model::document_sketch::DocumentSketchId(value.sketch),
                     oblikovati_model::sketch::SketchConstraintId(value.constraint),
                     &oblikovati_model::history::SketchDimensionEdit {
@@ -91,6 +93,7 @@ impl<
                         reference: None,
                         drive_limits: None,
                     },
+                    auto_scale,
                 )
                 .map_err(|cause| cause.to_string())?;
         }

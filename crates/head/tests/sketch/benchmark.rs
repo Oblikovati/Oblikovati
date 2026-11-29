@@ -42,6 +42,8 @@ mod constraint_settings_inference_native;
 mod constraint_settings_relax;
 #[path = "construction/steps.rs"]
 mod construction;
+#[path = "dimension-diameter/steps.rs"]
+mod dimension_diameter;
 #[path = "dimension-expression/steps.rs"]
 mod dimension_expression;
 #[cfg(target_os = "linux")]
@@ -134,6 +136,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "circle-center-point",
     "circle-tangent",
     "construction",
+    "dimension-diameter",
     "dimension-expression",
     "dimension-linear",
     "horizontal",

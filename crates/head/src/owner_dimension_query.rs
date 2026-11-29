@@ -35,6 +35,24 @@ impl<
             .ok()
             .flatten()
     }
+    pub(super) fn gui_dimension_arc_type(&self) -> Option<String> {
+        let tool = self.dimension_state()?;
+        if tool.placed.is_some()
+            || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
+        {
+            return None;
+        }
+        let session = self.files.workspace().session(tool.edit.document).ok()?;
+        let geometry = session
+            .snapshot()
+            .sketches
+            .get(tool.edit.sketch)
+            .ok()?
+            .geometry();
+        tool.arc_dimension_type(geometry, &session.selected_sketch_picks(tool.edit.sketch))
+            .ok()
+            .flatten()
+    }
     pub(super) fn gui_dimension_draft(&self) -> Result<Option<GuiDimensionDraft>, String> {
         if let Some(draft) = self.pending_placement_dimension()? {
             return Ok(Some(draft));
@@ -109,16 +127,43 @@ impl<
             return Ok(None);
         };
         let request = self.dimension_request_at(tool, position)?;
+        let line = self.dimension_preview_line(tool, &request, position);
         Ok(Some(crate::HeadDimensionAnnotation {
             plane: tool.edit.plane,
             position,
-            line: None,
+            line,
             witnesses: None,
             unit: None,
             text: format!("{} = {}", request.kind, request.expression),
             edit: None,
             role: oblikovati_gui::GuiDimensionLabelRole::Preview,
         }))
+    }
+    fn dimension_preview_line(
+        &self,
+        tool: &SketchDimensionState,
+        request: &oblikovati_api::wire::AddDimensionArgs,
+        position: [f64; 2],
+    ) -> Option<[[f64; 2]; 2]> {
+        if request.kind != oblikovati_api::types::DIM_CONSTRAINT_DIAMETER.0.as_ref() {
+            return None;
+        }
+        let &[curve] = request.entities.as_deref()? else {
+            return None;
+        };
+        let session = self.files.workspace().session(tool.edit.document).ok()?;
+        let geometry = session
+            .snapshot()
+            .sketches
+            .get(tool.edit.sketch)
+            .ok()?
+            .geometry();
+        super::dimension_annotations::dimension_line::diameter_line(
+            geometry,
+            oblikovati_model::sketch::SketchEntityId(curve),
+            position,
+        )
+        .map(|shape| shape.line)
     }
     pub(super) fn dimension_request(
         &self,

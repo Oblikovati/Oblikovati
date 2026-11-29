@@ -111,6 +111,9 @@ pub(super) fn dimension_action(
         crate::GuiDimensionAction::SetOrientation(_) => {
             !state.transaction_open && state.dimension_orientation.is_some()
         }
+        crate::GuiDimensionAction::SetArcType(_) => {
+            !state.transaction_open && state.dimension_arc_type.is_some()
+        }
         crate::GuiDimensionAction::Apply { id, .. } => {
             !state.transaction_open
                 && state

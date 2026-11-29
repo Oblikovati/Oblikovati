@@ -6,13 +6,14 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_DISTANCE,
-        DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS, DIM_CONSTRAINT_ELLIPSE_RADIUS, DIM_CONSTRAINT_OFFSET,
-        DIM_CONSTRAINT_RADIUS, DimensionConstraintKind,
+        DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER,
+        DIM_CONSTRAINT_DISTANCE, DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,
+        DIM_CONSTRAINT_ELLIPSE_RADIUS, DIM_CONSTRAINT_OFFSET, DIM_CONSTRAINT_RADIUS,
+        DimensionConstraintKind,
     },
     wire::AddDimensionArgs,
 };
-use oblikovati_model::sketch::{PlanarConstraint, Sketch2D, SketchEntityId};
+use oblikovati_model::sketch::{Sketch2D, SketchEntityId};
 use oblikovati_model::{
     sketch::{
         DistanceMeasure, MeasuredDimensionOperands, SeededDimensionOperands,
@@ -22,6 +23,13 @@ use oblikovati_model::{
 };
 use oblikovati_session::selection::SketchPick;
 
+#[path = "sketch_dimension_modes.rs"]
+mod modes;
+use modes::{arc_type_name, dimension_distance_measure};
+pub(crate) use modes::{
+    duplicate_linear_dimension, orientation_name, parse_arc_type, parse_orientation,
+};
+
 pub(crate) struct SketchDimensionState {
     pub edit: HeadSketchEdit,
     pub generation: u64,
@@ -29,6 +37,7 @@ pub(crate) struct SketchDimensionState {
     pub placed: Option<[f64; 2]>,
     pub cursor: Option<[f64; 2]>,
     pub orientation_override: Option<DistanceMeasure>,
+    pub arc_kind_override: Option<DimensionConstraintKind>,
     pub hovered_midpoint: Option<[f64; 2]>,
     pub picked_midpoint: Option<[f64; 2]>,
     pub proposal: Option<AddDimensionArgs>,
@@ -46,6 +55,7 @@ impl SketchDimensionState {
         self.placed = None;
         self.cursor = None;
         self.orientation_override = None;
+        self.arc_kind_override = None;
         self.hovered_midpoint = None;
         self.picked_midpoint = None;
         self.proposal = None;
@@ -108,9 +118,32 @@ impl SketchDimensionState {
             return Ok(None);
         }
         let at = self.cursor.unwrap_or([0., 0.]);
-        let (kind, _, orientation) =
-            dimension_selection_recipe(geometry, &selected, at, self.orientation_override)?;
+        let (kind, _, orientation) = dimension_selection_recipe(
+            geometry,
+            &selected,
+            at,
+            self.orientation_override,
+            self.arc_kind_override.as_ref(),
+        )?;
         Ok((kind == DIM_CONSTRAINT_DISTANCE).then_some(orientation))
+    }
+    pub(crate) fn arc_dimension_type(
+        &self,
+        geometry: &Sketch2D,
+        picks: &[SketchPick],
+    ) -> Result<Option<String>, String> {
+        let selected = operands::resolve(geometry, picks)?;
+        let [operand] = selected.as_slice() else {
+            return Ok(None);
+        };
+        if operand.category != Circular || geometry.arc(operand.id).is_err() {
+            return Ok(None);
+        }
+        let kind = self
+            .arc_kind_override
+            .as_ref()
+            .unwrap_or(&DIM_CONSTRAINT_RADIUS);
+        Ok(Some(arc_type_name(kind).into()))
     }
     pub(crate) fn request_at(
         &self,
@@ -121,8 +154,13 @@ impl SketchDimensionState {
         position: [f64; 2],
     ) -> Result<AddDimensionArgs, String> {
         let selected = operands::resolve(geometry, picks)?;
-        let (kind, entities, orientation) =
-            dimension_selection_recipe(geometry, &selected, position, self.orientation_override)?;
+        let (kind, entities, orientation) = dimension_selection_recipe(
+            geometry,
+            &selected,
+            position,
+            self.orientation_override,
+            self.arc_kind_override.as_ref(),
+        )?;
         let input = dimension_measurement_input(kind.0.as_ref(), &entities, &orientation)?;
         let measured = geometry
             .measure_dimension_input(&input)
@@ -156,11 +194,12 @@ fn dimension_selection_recipe(
     selected: &[operands::SketchOperand],
     at: [f64; 2],
     orientation_override: Option<DistanceMeasure>,
+    arc_kind_override: Option<&DimensionConstraintKind>,
 ) -> Result<(DimensionConstraintKind, Vec<u64>, String), String> {
     if let [operand] = selected
         && matches!(operand.category, Circular | Elliptical)
     {
-        let kind = curve_dimension_kind(geometry, *operand, at)?;
+        let kind = curve_dimension_kind(geometry, *operand, at, arc_kind_override)?;
         return Ok((kind, vec![operand.id.0], String::new()));
     }
     let lines = operands::ids(selected, Line);
@@ -229,12 +268,13 @@ fn curve_dimension_kind(
     geometry: &Sketch2D,
     operand: operands::SketchOperand,
     at: [f64; 2],
+    arc_kind_override: Option<&DimensionConstraintKind>,
 ) -> Result<DimensionConstraintKind, String> {
     match operand.category {
         Circular => Ok(if geometry.circle(operand.id).is_ok() {
             DIM_CONSTRAINT_DIAMETER
         } else {
-            DIM_CONSTRAINT_RADIUS
+            arc_kind_override.cloned().unwrap_or(DIM_CONSTRAINT_RADIUS)
         }),
         Elliptical => ellipse_dimension_kind(geometry, operand.id, at),
         _ => Err(format!(
@@ -326,6 +366,9 @@ fn curve_dimension_input(
         kind if kind == DIM_CONSTRAINT_DIAMETER.0.as_ref() => {
             MeasuredDimensionOperands::Diameter { curve }
         }
+        kind if kind == DIM_CONSTRAINT_ARC_LENGTH.0.as_ref() => {
+            MeasuredDimensionOperands::ArcLength { arc: curve }
+        }
         kind if kind == DIM_CONSTRAINT_ELLIPSE_RADIUS.0.as_ref() => {
             MeasuredDimensionOperands::EllipseRadius { ellipse: curve }
         }
@@ -362,52 +405,6 @@ fn pair_dimension_input(
         _ => return None,
     })
 }
-pub(crate) fn duplicate_linear_dimension(geometry: &Sketch2D, request: &AddDimensionArgs) -> bool {
-    let Some([first, second]) = request
-        .entities
-        .as_deref()
-        .and_then(|ids| <[u64; 2]>::try_from(ids).ok())
-    else {
-        return false;
-    };
-    let (a, b) = (SketchEntityId(first), SketchEntityId(second));
-    if request.kind == DIM_CONSTRAINT_DISTANCE.0.as_ref() {
-        let wanted = dimension_distance_measure(&request.orientation);
-        return geometry.constraints().iter().any(|row| {
-            matches!(
-                row.relation,
-                PlanarConstraint::Distance { points, measure, .. }
-                    if measure == wanted && (points == [a, b] || points == [b, a])
-            )
-        });
-    }
-    if request.kind == DIM_CONSTRAINT_OFFSET.0.as_ref() {
-        return geometry.constraints().iter().any(|row| {
-            matches!(
-                row.relation,
-                PlanarConstraint::Offset { point, line, .. } if point == a && line == b
-            )
-        });
-    }
-    false
-}
-pub(crate) fn orientation_name(measure: DistanceMeasure) -> &'static str {
-    match measure {
-        DistanceMeasure::Horizontal => "horizontal",
-        DistanceMeasure::Vertical => "vertical",
-        DistanceMeasure::Aligned => "aligned",
-    }
-}
-pub(crate) fn parse_orientation(name: &str) -> Result<DistanceMeasure, String> {
-    match name {
-        "horizontal" => Ok(DistanceMeasure::Horizontal),
-        "vertical" => Ok(DistanceMeasure::Vertical),
-        "aligned" => Ok(DistanceMeasure::Aligned),
-        _ => Err(format!(
-            "dimension orientation {name:?}: expected aligned, horizontal, or vertical"
-        )),
-    }
-}
 pub(crate) fn line_midpoint_hit(
     geometry: &Sketch2D,
     plane: oblikovati_model::sketch::SketchPlane,
@@ -429,11 +426,4 @@ pub(crate) fn line_midpoint_hit(
         }
     }
     Ok(best.map(|(_, mid)| mid))
-}
-fn dimension_distance_measure(orientation: &str) -> DistanceMeasure {
-    match orientation {
-        "horizontal" => DistanceMeasure::Horizontal,
-        "vertical" => DistanceMeasure::Vertical,
-        _ => DistanceMeasure::Aligned,
-    }
 }
