@@ -1,12 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/// A drawing view chosen in the desktop dialog.
+/// One pending orthographic projected view placed alongside a base view.
 #[derive(Clone, Debug, PartialEq)]
+pub struct GuiProjectedViewRequest {
+    pub direction: String,
+    pub center: [f64; 2],
+}
+/// A drawing view chosen or edited in the desktop Drawing View form.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiBaseViewRequest {
     pub drawing: u64,
     pub source: u64,
+    pub source_path: Option<String>,
+    pub editing_view: Option<String>,
+    pub name: String,
     pub orientation: String,
+    pub style: String,
     pub scale: f64,
     pub center: [f64; 2],
+    pub show_label: bool,
+    pub label_text: Option<String>,
+    pub projected: Vec<GuiProjectedViewRequest>,
 }
 /// Transient profile preview request owned by the current document.
 #[derive(Clone, Debug, PartialEq)]
@@ -105,7 +118,10 @@ pub struct GuiExtrudeEditRequest {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiDrawingProjection {
     pub lines: Vec<GuiDrawingLine>,
+    pub shaded_triangles: Vec<GuiDrawingShadedTriangle>,
     pub view_bounds_mm: std::collections::BTreeMap<String, [[f64; 2]; 2]>,
+    pub preview_bounds_mm: Option<[[f64; 2]; 2]>,
+    pub preview_scale: Option<f64>,
     pub parts_lists: Vec<oblikovati_model::drawing::DrawingPartsListPresentation>,
     pub error: Option<String>,
 }
@@ -114,6 +130,13 @@ pub struct GuiDrawingProjection {
 pub struct GuiDrawingLine {
     pub points: Vec<[f64; 2]>,
     pub hidden: bool,
+    pub preview: bool,
+}
+/// One projected shaded triangle in sheet millimetres.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiDrawingShadedTriangle {
+    pub points: [[f64; 2]; 3],
+    pub shade: f32,
     pub preview: bool,
 }
 

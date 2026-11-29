@@ -96,6 +96,9 @@ impl WorkspaceLayout {
     pub(crate) fn set_auto_expand_representations(&mut self, enabled: bool) {
         self.view.set_auto_expand_representations(enabled);
     }
+    pub(crate) fn select_drawing_view(&mut self, view: String) {
+        self.view.select_drawing_view(view);
+    }
     pub(crate) fn register_dockables(
         &self,
         registry: &mut crate::dockable_lifecycle::DockRegistry,

@@ -1,10 +1,123 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{DrawingError, spelling, validation::require_label};
 use oblikovati_api::types::{
-    BaseViewOrientation, DRAWING_VIEW_BASE, DrawingViewStyle, DrawingViewType,
-    HIDDEN_LINE_VIEW_STYLE,
+    BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
+    BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DRAFTING_ANSI, DRAWING_VIEW_BASE,
+    DRAWING_VIEW_PROJECTED, DraftingStandard, DrawingViewStyle, DrawingViewType,
+    FROM_BASE_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
 };
 use serde::{Deserialize, Serialize};
+
+/// Orthographic projection direction relative to a parent base view on the sheet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProjectedDirection {
+    Above,
+    Below,
+    Left,
+    Right,
+}
+impl ProjectedDirection {
+    /// Parse a canonical direction name; example: `ProjectedDirection::parse("below")`.
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "above" => Some(Self::Above),
+            "below" => Some(Self::Below),
+            "left" => Some(Self::Left),
+            "right" => Some(Self::Right),
+            _ => None,
+        }
+    }
+    /// Infer the dominant projection direction from a base center to a child center in sheet mm.
+    pub fn from_offset(base: [f64; 2], child: [f64; 2]) -> Self {
+        let dx = child[0] - base[0];
+        let dy = child[1] - base[1];
+        if dy.abs() >= dx.abs() {
+            if dy < 0. { Self::Below } else { Self::Above }
+        } else if dx < 0. {
+            Self::Left
+        } else {
+            Self::Right
+        }
+    }
+}
+
+/// Compute the orthographic orientation of a projected child view from its base view.
+pub fn projected_orientation(
+    base: BaseViewOrientation,
+    direction: ProjectedDirection,
+    standard: DraftingStandard,
+) -> BaseViewOrientation {
+    let third_angle = standard == DRAFTING_ANSI;
+    let effective = if third_angle {
+        direction
+    } else {
+        match direction {
+            ProjectedDirection::Above => ProjectedDirection::Below,
+            ProjectedDirection::Below => ProjectedDirection::Above,
+            ProjectedDirection::Left => ProjectedDirection::Right,
+            ProjectedDirection::Right => ProjectedDirection::Left,
+        }
+    };
+    match (base, effective) {
+        (BASE_VIEW_FRONT, ProjectedDirection::Above) => BASE_VIEW_TOP,
+        (BASE_VIEW_FRONT, ProjectedDirection::Below) => BASE_VIEW_BOTTOM,
+        (BASE_VIEW_FRONT, ProjectedDirection::Left) => BASE_VIEW_LEFT,
+        (BASE_VIEW_FRONT, ProjectedDirection::Right) => BASE_VIEW_RIGHT,
+        (BASE_VIEW_BACK, ProjectedDirection::Above) => BASE_VIEW_TOP,
+        (BASE_VIEW_BACK, ProjectedDirection::Below) => BASE_VIEW_BOTTOM,
+        (BASE_VIEW_BACK, ProjectedDirection::Left) => BASE_VIEW_RIGHT,
+        (BASE_VIEW_BACK, ProjectedDirection::Right) => BASE_VIEW_LEFT,
+        (BASE_VIEW_TOP, ProjectedDirection::Above) => BASE_VIEW_BACK,
+        (BASE_VIEW_TOP, ProjectedDirection::Below) => BASE_VIEW_FRONT,
+        (BASE_VIEW_TOP, ProjectedDirection::Left) => BASE_VIEW_LEFT,
+        (BASE_VIEW_TOP, ProjectedDirection::Right) => BASE_VIEW_RIGHT,
+        (BASE_VIEW_BOTTOM, ProjectedDirection::Above) => BASE_VIEW_FRONT,
+        (BASE_VIEW_BOTTOM, ProjectedDirection::Below) => BASE_VIEW_BACK,
+        (BASE_VIEW_BOTTOM, ProjectedDirection::Left) => BASE_VIEW_LEFT,
+        (BASE_VIEW_BOTTOM, ProjectedDirection::Right) => BASE_VIEW_RIGHT,
+        (BASE_VIEW_RIGHT, ProjectedDirection::Above) => BASE_VIEW_TOP,
+        (BASE_VIEW_RIGHT, ProjectedDirection::Below) => BASE_VIEW_BOTTOM,
+        (BASE_VIEW_RIGHT, ProjectedDirection::Left) => BASE_VIEW_FRONT,
+        (BASE_VIEW_RIGHT, ProjectedDirection::Right) => BASE_VIEW_BACK,
+        (BASE_VIEW_LEFT, ProjectedDirection::Above) => BASE_VIEW_TOP,
+        (BASE_VIEW_LEFT, ProjectedDirection::Below) => BASE_VIEW_BOTTOM,
+        (BASE_VIEW_LEFT, ProjectedDirection::Left) => BASE_VIEW_BACK,
+        (BASE_VIEW_LEFT, ProjectedDirection::Right) => BASE_VIEW_FRONT,
+        _ => BASE_VIEW_ISO,
+    }
+}
+
+/// Format a positive drawing scale cleanly as a ratio; example: `format_scale(0.01) == "1:100"`.
+pub fn format_scale(scale: f64) -> String {
+    if !scale.is_finite() || scale <= 0. {
+        return "1:1".into();
+    }
+    if scale >= 1. {
+        format!("{}:1", format_ratio_number(scale))
+    } else {
+        format!("1:{}", format_ratio_number(1. / scale))
+    }
+}
+fn format_ratio_number(value: f64) -> String {
+    let rounded = value.round();
+    if (value - rounded).abs() < 1e-6 {
+        format!("{}", rounded as i64)
+    } else {
+        let text = format!("{value:.4}");
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    }
+}
+
+/// Editable fields for updating an existing base view definition.
+#[derive(Default)]
+pub struct DrawingBaseViewEdit<'a> {
+    pub name: Option<&'a str>,
+    pub orientation: Option<BaseViewOrientation>,
+    pub scale: Option<f64>,
+    pub style: Option<DrawingViewStyle>,
+    pub show_label: Option<bool>,
+    pub label_text: Option<&'a str>,
+}
 
 /// Changes to a view caption. Omitted fields retain their authored values.
 #[derive(Default)]
@@ -47,6 +160,8 @@ pub struct DrawingBaseViewDefinition {
     label_x_mm: f64,
     #[serde(default, rename = "labelYmm", skip_serializing_if = "is_zero")]
     label_y_mm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_view: Option<String>,
 }
 impl DrawingBaseViewDefinition {
     /// Define a base view without inventing its projection; example: `DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1., [100.,100.])?`.
@@ -71,9 +186,38 @@ impl DrawingBaseViewDefinition {
             hide_scale: false,
             label_x_mm: 0.,
             label_y_mm: 0.,
+            parent_view: None,
         };
         view.validate()?;
         Ok(view)
+    }
+    /// Define a projected child view attached to a parent base view.
+    pub fn new_projected(
+        name: &str,
+        parent_view: &str,
+        orientation: BaseViewOrientation,
+        scale: f64,
+        center: [f64; 2],
+    ) -> Result<Self, DrawingError> {
+        let mut view = Self::new(name, orientation, scale, center)?;
+        view.kind = DRAWING_VIEW_PROJECTED;
+        view.style = FROM_BASE_VIEW_STYLE;
+        view.parent_view = Some(parent_view.into());
+        view.hide_label = true;
+        view.validate()?;
+        Ok(view)
+    }
+    /// Resolve `FROM_BASE_VIEW_STYLE` against the sheet's views.
+    pub fn resolved_style(&self, views: &[Self]) -> DrawingViewStyle {
+        if self.style != FROM_BASE_VIEW_STYLE {
+            return self.style;
+        }
+        self.parent_view
+            .as_deref()
+            .and_then(|parent| views.iter().find(|candidate| candidate.name == parent))
+            .map(|parent| parent.style)
+            .filter(|style| *style != FROM_BASE_VIEW_STYLE)
+            .unwrap_or(HIDDEN_LINE_VIEW_STYLE)
     }
     pub(super) fn validate(&self) -> Result<(), DrawingError> {
         require_label("view name", &self.name)?;
@@ -132,12 +276,12 @@ impl DrawingBaseViewDefinition {
         Ok(())
     }
     fn require_view_options(&self) -> Result<(), DrawingError> {
-        if self.kind != DRAWING_VIEW_BASE
+        if !matches!(self.kind, DRAWING_VIEW_BASE | DRAWING_VIEW_PROJECTED)
             || spelling::base_orientation::name(&self.orientation).is_none()
             || spelling::view_style::name(&self.style).is_none()
         {
             return Err(DrawingError(format!(
-                "view {:?}, kind {:?}, orientation {:?}, style {:?}: expected a base view with canonical orientation and style",
+                "view {:?}, kind {:?}, orientation {:?}, style {:?}: expected a base or projected view with canonical orientation and style",
                 self.name, self.kind, self.orientation, self.style
             )));
         }
@@ -173,9 +317,5 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 fn scale_note(scale: f64) -> String {
-    if scale >= 1. {
-        format!("{scale}:1")
-    } else {
-        format!("1:{}", 1. / scale)
-    }
+    format_scale(scale)
 }

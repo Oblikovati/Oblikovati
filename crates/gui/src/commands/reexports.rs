@@ -4,9 +4,10 @@ pub use super::asset_kind::GuiPartAssetKind;
 pub use super::browser_choice::GuiBrowserChoice;
 pub use super::feature_requests::{
     GuiBaseViewRequest, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection,
-    GuiExtrudeDistanceValidation, GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit,
-    GuiExtrudeProfileHover, GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest,
-    GuiFilletRequest, GuiLayoutComponent, GuiMoveBodyRequest, GuiShellFeatureRequest,
+    GuiDrawingShadedTriangle, GuiExtrudeDistanceValidation, GuiExtrudeEditRequest,
+    GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover, GuiExtrudeProfilePick,
+    GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest, GuiLayoutComponent,
+    GuiMoveBodyRequest, GuiProjectedViewRequest, GuiShellFeatureRequest,
 };
 pub use super::line_style::GuiSketchLineStyle;
 pub use super::misc::{GuiOffsetPlaneBase, GuiOffsetPlaneValidation, GuiSelectionMode};

@@ -26,6 +26,7 @@ fn drawing_preview_retains_current_part_replay() {
         orientation: "front".into(),
         scale: 1.,
         center: [100., 80.],
+        ..Default::default()
     };
     assert!(owner.part_scenes.current_part(&owner.files, part).is_err());
     assert!(owner.base_view_preview_from_gui(Some(&request)).unwrap());
@@ -68,6 +69,7 @@ fn gui_base_view_is_one_undo_step_and_rolls_back_on_failure() {
         orientation: "invalid".into(),
         scale: 1.,
         center: [100., 80.],
+        ..Default::default()
     };
     assert!(owner.base_view_preview_from_gui(Some(&request)).is_err());
     assert!(owner.base_view_from_gui(&request).is_err());

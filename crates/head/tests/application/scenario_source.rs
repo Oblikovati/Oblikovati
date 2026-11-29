@@ -76,6 +76,16 @@ fn verify_command(root: &Path, restore: bool) -> Result<(), String> {
     Ok(())
 }
 
+pub(super) fn selected_area(setting: Option<&str>) -> Result<&str, String> {
+    match setting {
+        None => Ok("application"),
+        Some(area @ ("application" | "solid-model" | "drawing")) => Ok(area),
+        Some(other) => Err(format!(
+            "BDD area {other:?}: expected application, solid-model, or drawing"
+        )),
+    }
+}
+
 fn verifier_command(restore: bool) -> Command {
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let python = if cfg!(windows) { "python" } else { "python3" };
@@ -92,6 +102,18 @@ fn verifier_command(restore: bool) -> Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_area_selection_keeps_application_default_and_rejects_invalid_values() {
+        assert_eq!(selected_area(None).unwrap(), "application");
+        assert_eq!(selected_area(Some("solid-model")).unwrap(), "solid-model");
+        assert_eq!(selected_area(Some("drawing")).unwrap(), "drawing");
+        assert!(
+            selected_area(Some("sketch"))
+                .unwrap_err()
+                .contains("expected application, solid-model, or drawing")
+        );
+    }
 
     #[test]
     fn strict_gate_refuses_filtered_or_diagnostic_runs() {

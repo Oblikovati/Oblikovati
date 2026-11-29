@@ -12,12 +12,18 @@ use std::rc::Rc;
 mod assembly_place_dialog;
 #[path = "base_view_dialog.rs"]
 mod base_view_dialog;
+#[path = "base_view_modals.rs"]
+mod base_view_modals;
+#[path = "base_view_tabs.rs"]
+mod base_view_tabs;
 #[path = "drawing_border_zones.rs"]
 mod drawing_border_zones;
 #[path = "drawing_lines.rs"]
 mod drawing_lines;
 #[path = "drawing_markup.rs"]
 mod drawing_markup;
+#[path = "drawing_sheet_interaction.rs"]
+mod drawing_sheet_interaction;
 #[path = "drawing_view_labels.rs"]
 mod drawing_view_labels;
 
@@ -58,6 +64,7 @@ impl WorkspaceArea {
 pub(crate) struct DocumentWorkspaces {
     insert: InsertDialog,
     base_view: base_view_dialog::BaseViewDialog,
+    sheet_interaction: drawing_sheet_interaction::DrawingSheetInteraction,
     assembly_place: assembly_place_dialog::AssemblyPlaceDialog,
     expecting_presentation: bool,
     last_document: Option<u64>,
@@ -67,6 +74,7 @@ impl Default for DocumentWorkspaces {
         Self {
             insert: InsertDialog::new(),
             base_view: Default::default(),
+            sheet_interaction: Default::default(),
             assembly_place: Default::default(),
             expecting_presentation: false,
             last_document: None,
@@ -94,6 +102,9 @@ impl DocumentWorkspaces {
     }
     pub(crate) fn request_base_view(&mut self) {
         self.base_view.request();
+    }
+    pub(crate) fn take_selected_drawing_view(&mut self) -> Option<String> {
+        self.sheet_interaction.take_selected_view()
     }
     /// Open the assembly chooser; example: the ribbon's Insert Model button.
     pub(crate) fn request_insert(&mut self) {
@@ -134,6 +145,8 @@ impl DocumentWorkspaces {
         match state.document_type {
             Some(DOCUMENT_DRAWING) if !detached => {
                 draw_active_sheet(ui, state, area);
+                self.sheet_interaction
+                    .handle(ui, state, area, &mut self.base_view);
             }
             Some(DOCUMENT_PRESENTATION) => presentation_panels(ui, area),
             _ => {}
@@ -170,7 +183,7 @@ pub(crate) fn draw_active_sheet(ui: &Ui, state: &GuiCommandState, area: Workspac
     true
 }
 /// The largest sheet of the template's ratio inside the area, centred.
-fn sheet_rectangle(area: WorkspaceArea, dimensions: [f64; 2]) -> ([f32; 2], [f32; 2]) {
+pub(super) fn sheet_rectangle(area: WorkspaceArea, dimensions: [f64; 2]) -> ([f32; 2], [f32; 2]) {
     let ratio = dimensions[0] / dimensions[1];
     let available = [
         (area.right - area.left - 2. * SHEET_MARGIN).max(1.),
@@ -260,6 +273,9 @@ fn sheet_on_list(
             dimensions,
             drawing.standard_style().visible_line_mm,
         );
+        drawing_sheet_interaction::DrawingSheetInteraction::draw_preview_decorations(
+            list, projection, minimum, maximum, dimensions,
+        );
     }
     drawing_view_labels::draw(
         ui,
@@ -314,11 +330,22 @@ fn sheet_on_list(
         LINE_COLOR,
         format!("Title: {name}"),
     );
+    let active_scale = projection
+        .and_then(|proj| proj.preview_scale)
+        .or_else(|| {
+            sheet
+                .views
+                .iter()
+                .find(|v| v.kind == oblikovati_api::types::DRAWING_VIEW_BASE)
+                .map(|v| v.scale)
+        })
+        .unwrap_or(1.0);
+    let scale_label = oblikovati_model::drawing::format_scale(active_scale);
     list.add_text(
         [inset, divider + 10.],
         LINE_COLOR,
         format!(
-            "Scale 1:1   Sheet {} of {}",
+            "Scale {scale_label}   Sheet {} of {}",
             drawing.active_sheet() + 1,
             drawing.sheets().len()
         ),

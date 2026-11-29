@@ -42,6 +42,8 @@ pub(crate) struct BrowserView {
     expansion: Option<bool>,
     /// The drawing tree row a click chose, as its branch and row.
     pub selected_row: Option<(usize, usize)>,
+    /// The drawing view name selected from the sheet or browser.
+    pub selected_drawing_view: Option<String>,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
     pub(super) picked_plane_reference: Option<String>,
@@ -166,6 +168,10 @@ impl BrowserView {
         });
     }
     /// Read the initial representation-tree preference; example: `view.auto_expand_representations()`.
+    pub(crate) fn select_drawing_view(&mut self, view: String) {
+        self.selected_row = None;
+        self.selected_drawing_view = Some(view);
+    }
     pub(crate) fn auto_expand_representations(&self) -> bool {
         self.auto_expand_representations.0
     }

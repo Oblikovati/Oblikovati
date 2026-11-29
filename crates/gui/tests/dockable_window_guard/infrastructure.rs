@@ -247,4 +247,21 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("shape_generator/modals.rs", "modal:INTRO_TITLE"),
     ("shape_generator/modals.rs", "modal:NOTICE_TITLE"),
     ("shape_generator/modals.rs", "MASS_HUD_WINDOW"),
+    // Drawing View transient file chooser, warnings, and Format Text modals.
+    (
+        "application/document-creation/base_view_modals.rs",
+        "modal:FILE_CHOOSER_TITLE",
+    ),
+    (
+        "application/document-creation/base_view_modals.rs",
+        "modal:UNSAVED_WARNING_TITLE",
+    ),
+    (
+        "application/document-creation/base_view_modals.rs",
+        "modal:DEPENDENT_WARNING_TITLE",
+    ),
+    (
+        "application/document-creation/base_view_modals.rs",
+        "modal:FORMAT_TEXT_TITLE",
+    ),
 ];

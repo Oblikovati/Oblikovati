@@ -156,14 +156,20 @@ impl GuiShellAction {
                 Self::CreateDrawingBaseView(request.clone()).enabled(state)
             }
             Self::CreateDrawingBaseView(request) => {
+                let has_source = request.editing_view.is_some()
+                    || request
+                        .source_path
+                        .as_deref()
+                        .is_some_and(|path| !path.trim().is_empty())
+                    || state
+                        .documents
+                        .iter()
+                        .any(|row| row.id == request.source && row.type_ == "part");
                 state.document == Some(request.drawing)
                     && !state.drawing_updates_deferred
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
                     && !state.transaction_open
-                    && state
-                        .documents
-                        .iter()
-                        .any(|row| row.id == request.source && row.type_ == "part")
+                    && has_source
                     && request.scale.is_finite()
                     && request.scale > 0.
                     && request.center.iter().all(|value| value.is_finite())

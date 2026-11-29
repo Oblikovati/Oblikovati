@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing display state follows the current drawing and referenced part generations.
 use super::*;
-use oblikovati_drawing::project_evaluated_part;
-use oblikovati_gui::{GuiDrawingLine, GuiDrawingProjection};
+use oblikovati_api::types::{SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE};
+use oblikovati_drawing::{project_evaluated_part, sample_shaded_triangles};
+use oblikovati_gui::{GuiDrawingLine, GuiDrawingProjection, GuiDrawingShadedTriangle};
 use oblikovati_model::drawing::{
     DrawingAnnotationDefinition, DrawingDocument, drawing_view_bounds,
 };
@@ -16,6 +17,7 @@ pub(super) struct DrawingViewPreview {
     drawing_generation: u64,
     source: u64,
     source_generation: u64,
+    editing_view: Option<String>,
     focus: oblikovati_session::workspace::WorkspaceFocusIdentity,
     projection: GuiDrawingProjection,
 }
@@ -31,6 +33,7 @@ impl<
     pub(super) fn gui_drawing_projections(
         &mut self,
     ) -> Result<BTreeMap<u64, GuiDrawingProjection>, String> {
+        let active_preview_skip = self.active_preview_skip();
         let mut outputs = BTreeMap::new();
         let ids = self.files.workspace().documents().to_vec();
         for id in ids {
@@ -43,7 +46,11 @@ impl<
             let Some(drawing) = session.snapshot().drawing.clone() else {
                 continue;
             };
-            let output = self.drawing_projection(id, generation, &drawing);
+            let skip = active_preview_skip
+                .as_ref()
+                .filter(|(preview_drawing, _)| *preview_drawing == id)
+                .map(|(_, view_name)| view_name.as_str());
+            let output = self.drawing_projection(id, generation, &drawing, skip);
             outputs.insert(id, output);
         }
         let workspace = self.files.workspace();
@@ -59,6 +66,11 @@ impl<
             && let Some(output) = outputs.get_mut(&preview.drawing)
         {
             output.lines.extend(preview.projection.lines.clone());
+            output
+                .shaded_triangles
+                .extend(preview.projection.shaded_triangles.clone());
+            output.preview_bounds_mm = preview.projection.preview_bounds_mm;
+            output.preview_scale = preview.projection.preview_scale;
         }
         self.drawing_projections
             .borrow_mut()
@@ -66,6 +78,26 @@ impl<
             .retain(|id, _| outputs.contains_key(id));
         Ok(outputs)
     }
+
+    fn active_preview_skip(&self) -> Option<(u64, String)> {
+        let preview = self.drawing_view_preview.as_ref()?;
+        let editing = preview.editing_view.as_ref()?;
+        let workspace = self.files.workspace();
+        if workspace.active_document() == Some(preview.drawing)
+            && workspace.retains_focus(&preview.focus)
+            && workspace
+                .session(preview.drawing)
+                .is_ok_and(|session| session.generation() == preview.drawing_generation)
+            && workspace
+                .session(preview.source)
+                .is_ok_and(|session| session.generation() == preview.source_generation)
+        {
+            Some((preview.drawing, editing.clone()))
+        } else {
+            None
+        }
+    }
+
     pub(super) fn set_drawing_view_preview(
         &mut self,
         request: Option<&oblikovati_gui::GuiBaseViewRequest>,
@@ -74,57 +106,68 @@ impl<
         let Some(request) = request else {
             return Ok(changed);
         };
-        self.drawing_source_reference(request)?;
-        let workspace = self.files.workspace();
-        let drawing = workspace
+        let (source, _reference, _transient) = self.resolve_drawing_source(request)?;
+        let content = self
+            .files
+            .workspace()
             .session(request.drawing)
-            .map_err(|cause| cause.to_string())?;
-        let content = drawing
+            .map_err(|cause| cause.to_string())?
             .snapshot()
             .drawing
-            .as_ref()
+            .clone()
             .ok_or("drawing preview: expected drawing content")?;
-        let args = oblikovati_api::wire::AddBaseViewArgs {
-            orientation: request.orientation.clone(),
-            scale: request.scale,
-            center_xmm: request.center[0],
-            center_ymm: request.center[1],
-            ..Default::default()
-        };
-        let view = oblikovati_automation::prepare_base_view(content, &args)
-            .map_err(|cause| cause.to_string())?;
-        let mut projection =
-            self.with_drawing_part(request.source, |part, history, document| {
-                let projected = project_evaluated_part(history, document, &view, part)?;
-                let mut output = GuiDrawingProjection::default();
-                append_curves(&mut output, &projected, view.style, history, document)?;
-                Ok(output)
-            })?;
-        let workspace = self.files.workspace();
-        let drawing = workspace
-            .session(request.drawing)
-            .map_err(|cause| cause.to_string())?;
-        let source = workspace
-            .session(request.source)
-            .map_err(|cause| cause.to_string())?;
+        let views = super::drawing_create::build_requested_views(&content, request)?;
+        let mut projection = self.with_drawing_part(source, |part, history, document| {
+            let mut output = GuiDrawingProjection::default();
+            for (index, view) in views.iter().enumerate() {
+                let effective_style = view.resolved_style(&views);
+                let projected = project_evaluated_part(history, document, view, part)?;
+                let first = output.lines.len();
+                append_curves(&mut output, &projected, effective_style, history, document)?;
+                if matches!(
+                    effective_style,
+                    SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE
+                ) {
+                    append_shaded(&mut output, view, part, true)?;
+                }
+                if index == 0 {
+                    let points = output.lines[first..]
+                        .iter()
+                        .flat_map(|line| line.points.iter().copied());
+                    output.preview_bounds_mm = drawing_view_bounds(points);
+                }
+            }
+            output.preview_scale = Some(request.scale);
+            Ok(output)
+        })?;
         for line in &mut projection.lines {
             line.preview = true;
         }
+        let workspace = self.files.workspace();
+        let drawing = workspace
+            .session(request.drawing)
+            .map_err(|cause| cause.to_string())?;
+        let source_session = workspace
+            .session(source)
+            .map_err(|cause| cause.to_string())?;
         self.drawing_view_preview = Some(DrawingViewPreview {
             drawing: request.drawing,
             drawing_generation: drawing.generation(),
-            source: request.source,
-            source_generation: source.generation(),
+            source,
+            source_generation: source_session.generation(),
+            editing_view: request.editing_view.clone(),
             focus: workspace.focus_identity(),
             projection,
         });
         Ok(true)
     }
+
     fn drawing_projection(
         &mut self,
         drawing_id: u64,
         generation: u64,
         drawing: &DrawingDocument,
+        skip_view: Option<&str>,
     ) -> GuiDrawingProjection {
         match self.files.deferred_drawing_views(drawing_id) {
             Ok(Some(views)) => {
@@ -158,17 +201,19 @@ impl<
         {
             return GuiDrawingProjection::default();
         }
-        let result = self.resolve_drawing_projection(drawing_id, generation, drawing);
+        let result = self.resolve_drawing_projection(drawing_id, generation, drawing, skip_view);
         result.unwrap_or_else(|error| GuiDrawingProjection {
             error: Some(error),
             ..Default::default()
         })
     }
+
     fn resolve_drawing_projection(
         &mut self,
         drawing_id: u64,
         generation: u64,
         drawing: &DrawingDocument,
+        skip_view: Option<&str>,
     ) -> Result<GuiDrawingProjection, String> {
         let name = drawing.model_reference();
         let source = match self.files.drawing_reference(drawing_id, name) {
@@ -202,12 +247,13 @@ impl<
             .session(source)
             .map_err(|cause| cause.to_string())?;
         let key = (generation, source, session.generation());
-        if let Some((_, cached)) = self
-            .drawing_projections
-            .borrow()
-            .0
-            .get(&drawing_id)
-            .filter(|(old, _)| *old == key)
+        if skip_view.is_none()
+            && let Some((_, cached)) = self
+                .drawing_projections
+                .borrow()
+                .0
+                .get(&drawing_id)
+                .filter(|(old, _)| *old == key)
         {
             return Ok(cached.clone());
         }
@@ -215,7 +261,7 @@ impl<
         let mut output = if sheet.views.is_empty() {
             GuiDrawingProjection::default()
         } else {
-            self.evaluate_drawing_projection(source, drawing)
+            self.evaluate_drawing_projection(source, drawing, skip_view)
                 .unwrap_or_else(|error| GuiDrawingProjection {
                     error: Some(error),
                     ..Default::default()
@@ -233,12 +279,15 @@ impl<
                 }
             }
         }
-        self.drawing_projections
-            .borrow_mut()
-            .0
-            .insert(drawing_id, (key, output.clone()));
+        if skip_view.is_none() {
+            self.drawing_projections
+                .borrow_mut()
+                .0
+                .insert(drawing_id, (key, output.clone()));
+        }
         Ok(output)
     }
+
     fn drawing_parts_lists(
         &self,
         source: u64,
@@ -248,23 +297,27 @@ impl<
             .map(|tables| tables.into_iter().map(|(_, table)| table).collect())
             .map_err(|cause| cause.to_string())
     }
+
     fn evaluate_drawing_projection(
         &mut self,
         source: u64,
         drawing: &DrawingDocument,
+        skip_view: Option<&str>,
     ) -> Result<GuiDrawingProjection, String> {
         self.with_drawing_part(source, |part, history, document| {
             let mut output = GuiDrawingProjection::default();
-            for definition in &drawing.sheets()[drawing.active_sheet()].views {
+            let views = &drawing.sheets()[drawing.active_sheet()].views;
+            for definition in views {
+                if skip_view == Some(definition.name.as_str()) {
+                    continue;
+                }
+                let style = definition.resolved_style(views);
                 let projection = project_evaluated_part(history, document, definition, part)?;
                 let first = output.lines.len();
-                append_curves(
-                    &mut output,
-                    &projection,
-                    definition.style,
-                    history,
-                    document,
-                )?;
+                append_curves(&mut output, &projection, style, history, document)?;
+                if matches!(style, SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE) {
+                    append_shaded(&mut output, definition, part, false)?;
+                }
                 keep_view_bounds(&mut output, first, &definition.name);
             }
             Ok(output)
@@ -292,6 +345,7 @@ impl<
         )
     }
 }
+
 fn saved_sheet_projection(
     views: &oblikovati_persistence::package::SavedDrawingViews,
     sheet: &str,
@@ -335,6 +389,30 @@ fn append_curves(
             hidden: line.hidden,
             preview: false,
         }));
+    Ok(())
+}
+
+fn append_shaded(
+    output: &mut GuiDrawingProjection,
+    view: &oblikovati_model::drawing::DrawingBaseViewDefinition,
+    part: &oblikovati_model::feature::part::PartFeatureEvaluation<
+        oblikovati_martensite::NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+    preview: bool,
+) -> Result<(), String> {
+    let triangles = sample_shaded_triangles(view, part)?;
+    output
+        .shaded_triangles
+        .extend(
+            triangles
+                .into_iter()
+                .map(|triangle| GuiDrawingShadedTriangle {
+                    points: triangle.points,
+                    shade: triangle.shade,
+                    preview,
+                }),
+        );
     Ok(())
 }
 
