@@ -5,6 +5,8 @@ use super::*;
 pub(super) mod owner_assembly_mirror;
 #[path = "owner_assembly_pattern.rs"]
 pub(super) mod owner_assembly_pattern;
+#[path = "owner_assembly_placement.rs"]
+pub(super) mod owner_assembly_placement;
 #[path = "owner_bend_part.rs"]
 pub(super) mod owner_bend_part;
 #[path = "owner_boundary_patch.rs"]
@@ -178,6 +180,7 @@ pub(super) struct CreateFeatureState {
     pub(super) view_visibility: owner_view_visibility::ViewVisibilityStore,
     pub(super) section_view: owner_section_view::SectionViewOwnerState,
     pub(super) copy_components: owner_copy_components::CopyComponentsOwnerState,
+    pub(super) assembly_placement: owner_assembly_placement::AssemblyPlacementSession,
 }
 
 impl<

@@ -198,6 +198,8 @@ mod assembly_component_copy;
 mod assembly_component_mirror;
 #[path = "../assembly/assembly-component-pattern/steps.rs"]
 mod assembly_component_pattern;
+#[path = "../assembly/assembly-component-placement/steps.rs"]
+mod assembly_component_placement;
 #[path = "../assembly/assembly-document-basics/steps.rs"]
 mod assembly_document_basics;
 #[path = "../assembly/assembly-document-creation/steps.rs"]

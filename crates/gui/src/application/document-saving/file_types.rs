@@ -124,6 +124,26 @@ impl FileTypeList {
             ],
         }
     }
+    /// Component files (parts and assemblies) offered by Place Component.
+    pub(crate) fn components() -> Self {
+        Self {
+            rows: vec![
+                (
+                    "Component Files (*.opd;*.oad)",
+                    FileFilter::Extensions(&["opd", "oad"]),
+                ),
+                (
+                    PART_FILES.label,
+                    FileFilter::Extension(PART_FILES.extension),
+                ),
+                (
+                    ASSEMBLY_FILES.label,
+                    FileFilter::Extension(ASSEMBLY_FILES.extension),
+                ),
+                (ALL_FILES, FileFilter::Everything),
+            ],
+        }
+    }
     /// Only assemblies; example: inserting a model into a presentation.
     pub(crate) fn assemblies() -> Self {
         Self {

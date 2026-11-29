@@ -65,7 +65,6 @@ fn create_unsaved_assembly(world: &mut ApplicationWorld) -> u64 {
 fn place_fixture_via_dialog(world: &mut ApplicationWorld, component: &Path, close_after: bool) {
     world.click_text("Place");
     settle(world);
-    document_opening::browse_assembly_component(world);
     document_opening::look_in(world, component.parent().expect("component parent folder"));
     document_opening::select_row(
         world,
@@ -76,23 +75,18 @@ fn place_fixture_via_dialog(world: &mut ApplicationWorld, component: &Path, clos
     );
     document_opening::choose_open(world);
     settle(world);
-    let place = world
-        .frame
-        .runs
-        .iter()
-        .filter(|run| run.text == "Place")
-        .max_by(|a, b| a.center()[1].total_cmp(&b.center()[1]))
-        .expect("expected Place confirmation button")
-        .center();
-    world.click(diagnostics::pointer_pixels(place));
+    let center = [760, 420];
+    world.click(center);
     settle(world);
     if close_after {
-        let cancel = world.run_in_window("Place Component", "Cancel").center();
-        world.click(diagnostics::pointer_pixels(cancel));
+        world.right_click(center);
+        settle(world);
+        let cancel = diagnostics::pointer_pixels(world.run("Cancel").center());
+        world.click(cancel);
         settle(world);
         assert!(
-            diagnostics::window_geometry("Place Component").is_none(),
-            "expected Place Component closed"
+            world.state().assembly_placement.is_none(),
+            "expected Place Component ended"
         );
     }
 }
@@ -184,7 +178,7 @@ fn unsaved_assembly_during_repeat_placement(world: &mut ApplicationWorld) {
     let part = fixture_path(PART_FIXTURE);
     place_fixture_via_dialog(world, &part, false);
     assert!(
-        diagnostics::window_geometry("Place Component").is_some(),
+        world.state().assembly_placement.is_some(),
         "expected Place Component to remain active"
     );
     expect_occurrence_listed_and_visible(world, 1);
@@ -257,9 +251,9 @@ fn occurrence_remains_listed_and_visible(world: &mut ApplicationWorld) {
 }
 
 #[then("Place Component remains active")]
-fn place_component_remains_active(_world: &mut ApplicationWorld) {
+fn place_component_remains_active(world: &mut ApplicationWorld) {
     assert!(
-        diagnostics::window_geometry("Place Component").is_some(),
+        world.state().assembly_placement.is_some(),
         "expected Place Component to remain active after canceling Save As"
     );
 }

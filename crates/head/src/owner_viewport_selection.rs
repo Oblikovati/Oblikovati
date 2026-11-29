@@ -451,6 +451,9 @@ impl<
         Ok(true)
     }
     fn click_assembly(&mut self, document: u64, line: [[f64; 3]; 2]) -> Result<bool, String> {
+        if let Some(changed) = self.commit_assembly_placement_click(document, line)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.commit_copy_components_placement(document, line)? {
             return Ok(changed);
         }

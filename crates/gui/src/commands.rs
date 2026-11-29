@@ -45,6 +45,7 @@ pub enum GuiShellAction {
         path: String,
         name: String,
     },
+    AssemblyPlacement(crate::GuiAssemblyPlacementAction),
     OpenAssemblyBom,
     PreviewComponent(Option<(u64, u64)>),
     PreviewComponentFile {

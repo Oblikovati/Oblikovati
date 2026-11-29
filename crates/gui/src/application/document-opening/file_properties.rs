@@ -187,13 +187,13 @@ fn parent_of(path: &str) -> String {
 }
 /// What the dialog has read from files, one file per frame so a frame stays short.
 #[derive(Default)]
-pub(super) struct FileInspections {
+pub(crate) struct FileInspections {
     files: BTreeMap<String, GuiInspectedFile>,
     asked: Option<String>,
 }
 impl FileInspections {
     /// Take the answer the owner has for what was asked; an older answer may be out of date.
-    pub(super) fn follow(&mut self, state: &GuiCommandState, browser: &mut FolderBrowser) {
+    pub(crate) fn follow(&mut self, state: &GuiCommandState, browser: &mut FolderBrowser) {
         let Some(file) = state.inspected_file.as_ref() else {
             return;
         };
@@ -204,7 +204,7 @@ impl FileInspections {
         }
     }
     /// Ask for the first file not read yet, unless an answer is still due.
-    pub(super) fn ask_next(
+    pub(crate) fn ask_next(
         &mut self,
         wanted: impl Iterator<Item = String>,
         actions: &mut Vec<GuiShellAction>,
@@ -219,10 +219,10 @@ impl FileInspections {
             self.asked = Some(path);
         }
     }
-    pub(super) fn of(&self, path: &str) -> Option<&GuiInspectedFile> {
+    pub(crate) fn of(&self, path: &str) -> Option<&GuiInspectedFile> {
         self.files.get(path)
     }
-    pub(super) fn picture_of(&self, path: &str) -> Option<&crate::GuiPreviewImage> {
+    pub(crate) fn picture_of(&self, path: &str) -> Option<&crate::GuiPreviewImage> {
         self.of(path).and_then(|file| file.picture.as_ref())
     }
 }

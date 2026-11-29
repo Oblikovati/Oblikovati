@@ -126,6 +126,29 @@ impl GuiShellAction {
                     && !path.trim().is_empty()
                     && !name.trim().is_empty()
             }
+            Self::AssemblyPlacement(action) => match action {
+                crate::GuiAssemblyPlacementAction::Start {
+                    assembly,
+                    path,
+                    source,
+                    name_stem,
+                    ..
+                } => {
+                    state.document == Some(*assembly)
+                        && !state.active_express()
+                        && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
+                        && !state.transaction_open
+                        && !name_stem.trim().is_empty()
+                        && (path.as_deref().is_some_and(|p| !p.trim().is_empty())
+                            || source.is_some())
+                }
+                crate::GuiAssemblyPlacementAction::End => true,
+                crate::GuiAssemblyPlacementAction::Rotate90 { .. }
+                | crate::GuiAssemblyPlacementAction::ToggleUseIMates
+                | crate::GuiAssemblyPlacementAction::PlaceGroundedAtOrigin => {
+                    state.assembly_placement.is_some()
+                }
+            },
             Self::OpenAssemblyBom => {
                 state.document.is_some()
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
