@@ -26,8 +26,13 @@ impl HeadWindow for ScriptedGuiWindow {
         self.native.window_action(action)
     }
 
-    fn open_directory(&mut self, path: &std::path::Path) -> Result<(), String> {
-        self.opened_directories.push(path.to_owned());
+    fn reveal_file(&mut self, path: &std::path::Path) -> Result<(), String> {
+        let directory = path
+            .parent()
+            .ok_or_else(|| format!("file {path:?} has no parent"))?;
+        self.opened_directories.push(directory.to_owned());
+        self.revealed_files.push(path.to_owned());
+        self.file_browser_open = true;
         Ok(())
     }
 
