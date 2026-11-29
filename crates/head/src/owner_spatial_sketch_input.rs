@@ -266,29 +266,7 @@ impl<
             st.candidates.clear();
             return true;
         }
-        if st.fix.show_constraints_pick {
-            st.fix.show_constraints_pick = false;
-            return true;
-        }
-        if st.fix.active {
-            st.fix.active = false;
-            return true;
-        }
-        if st.equal.active {
-            if st.equal.pending_escape_step {
-                st.equal.pending_escape_step = false;
-                return true;
-            }
-            st.equal.reset_for_sketch();
-            st.pick_cue = None;
-            return true;
-        }
-        if st.colinear.active {
-            st.colinear.reset_for_sketch();
-            return true;
-        }
-        if st.coincident.active {
-            st.coincident.reset_for_sketch();
+        if super::parallel::cancel_active_constraint_tool(st) {
             return true;
         }
         if st.bend.active {

@@ -419,6 +419,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         ) => IconGlyph::Construction,
         GuiShellAction::SpatialSketch(
             crate::GuiSpatialSketchAction::StartCoincident
+            | crate::GuiSpatialSketchAction::StartShowConstraints
             | crate::GuiSpatialSketchAction::ToggleSnapObject(_)
             | crate::GuiSpatialSketchAction::ToggleInferConstraints(_)
             | crate::GuiSpatialSketchAction::ToggleShowConstraints(_),
@@ -434,6 +435,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             crate::GuiSpatialSketchAction::StartFix
             | crate::GuiSpatialSketchAction::ApplyFixToSelected,
         ) => IconGlyph::Fix,
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallel) => {
+            IconGlyph::Parallel
+        }
         _ => return None,
     })
 }

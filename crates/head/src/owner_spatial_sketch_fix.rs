@@ -41,6 +41,7 @@ impl SpatialFixTarget {
 pub(in crate::owner) struct SpatialFixToolState {
     pub active: bool,
     pub show_constraints_pick: bool,
+    pub show_constraints_status: Option<String>,
     pub shown_entities: BTreeSet<(u64, u64)>,
 }
 
@@ -48,21 +49,25 @@ impl SpatialFixToolState {
     pub(in crate::owner) fn reset_for_sketch(&mut self) {
         self.active = false;
         self.show_constraints_pick = false;
+        self.show_constraints_status = None;
         self.shown_entities.clear();
     }
 
     pub(in crate::owner) fn reset_tool(&mut self) {
         self.active = false;
         self.show_constraints_pick = false;
+        self.show_constraints_status = None;
     }
 
     pub(in crate::owner) fn any_active(&self) -> bool {
         self.active || self.show_constraints_pick
     }
 
-    pub(in crate::owner) fn status_prompt(&self) -> Option<&'static str> {
+    pub(in crate::owner) fn status_prompt(&self) -> Option<&str> {
         if self.show_constraints_pick {
-            Some(SHOW_CONSTRAINTS_PROMPT)
+            self.show_constraints_status
+                .as_deref()
+                .or(Some(SHOW_CONSTRAINTS_PROMPT))
         } else if self.active {
             Some(FIX_SELECT_PROMPT)
         } else {
@@ -107,6 +112,7 @@ impl<
         st.coincident.reset_for_sketch();
         st.colinear.reset_for_sketch();
         st.equal.reset_for_sketch();
+        st.parallel.reset_for_sketch();
         st.fix.reset_tool();
         st.spline.clear_selection();
         st.clear_pending_input();
@@ -134,6 +140,11 @@ impl<
         if st.fix.active {
             return self
                 .pick_spatial_fix(document, sketch_id, ray, tol)
+                .map(Some);
+        }
+        if st.parallel.active {
+            return self
+                .pick_spatial_parallel(document, sketch_id, ray, tol)
                 .map(Some);
         }
         if st.equal.active {
@@ -180,15 +191,39 @@ impl<
         ray: [[f64; 3]; 2],
         tol: f64,
     ) -> Result<bool, String> {
-        let Some(target) = self.ray_pick_fix_target(document, sketch_id, ray, tol)? else {
+        let Some((target, count)) =
+            self.ray_pick_show_constraints(document, sketch_id, ray, tol)?
+        else {
             return Ok(false);
         };
         let st = &mut self.create_features.spatial_sketch.line;
         st.fix
             .shown_entities
             .insert((sketch_id.0, target.entity_id().0));
+        st.fix.show_constraints_status = Some(format!("{count} constraints"));
         select_fix_target(st, sketch_id, target);
         Ok(true)
+    }
+
+    fn ray_pick_show_constraints(
+        &self,
+        document: u64,
+        sketch_id: DocumentSketchId,
+        ray: [[f64; 3]; 2],
+        tol: f64,
+    ) -> Result<Option<(SpatialFixTarget, usize)>, String> {
+        let session = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
+            return Ok(None);
+        };
+        Ok(pick_fix_target(spatial, ray, tol).map(|target| {
+            let count = super::parallel::count_entity_constraints(spatial, target.entity_id());
+            (target, count)
+        }))
     }
 
     fn ray_pick_fix_target(

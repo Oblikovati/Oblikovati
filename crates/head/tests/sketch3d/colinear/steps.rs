@@ -2,6 +2,8 @@
 //! Canonical BDD steps for 3D Sketch -> Colinear (`sketch3d/colinear`).
 #[path = "helpers.rs"]
 mod helpers;
+#[path = "../parallel/steps.rs"]
+mod sketch3d_parallel;
 
 use super::*;
 use cucumber::{given, then, when};
@@ -299,6 +301,7 @@ fn no_command_active(world: &mut ApplicationWorld) {
     assert!(!st.active);
     assert!(!st.coincident_active);
     assert!(!st.colinear_active);
+    assert!(!st.parallel_active);
     assert!(!st.bend_active);
     assert!(st.arc_mode.is_none());
 }

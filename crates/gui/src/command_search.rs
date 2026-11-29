@@ -14,6 +14,32 @@ struct SearchableCommand {
 
 const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
+        label: "Parallel",
+        category: "3D Sketch > Constrain > Parallel",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallel),
+    },
+    SearchableCommand {
+        label: "Parallel to Line through Point",
+        category: "3D Model > Work Features > Axis > Parallel to Line through Point",
+        keywords: "",
+        action: || {
+            GuiShellAction::WorkAxis(crate::GuiWorkAxisAction::Start(
+                crate::GuiWorkAxisMode::ParallelToLineThroughPoint,
+            ))
+        },
+    },
+    SearchableCommand {
+        label: "Parallel to Line through Point",
+        category: "3D Sketch > Work Features > Axis > Parallel to Line through Point",
+        keywords: "",
+        action: || {
+            GuiShellAction::WorkAxis(crate::GuiWorkAxisAction::Start(
+                crate::GuiWorkAxisMode::ParallelToLineThroughPoint,
+            ))
+        },
+    },
+    SearchableCommand {
         label: "Fix",
         category: "3D Sketch > Constrain > Fix",
         keywords: "",

@@ -111,6 +111,7 @@ fn command_search_closes(world: &mut ApplicationWorld) {
                 || run.text.contains("3DSketch>Constrain>Colinear")
                 || run.text.contains("3DSketch>Constrain>Equal")
                 || run.text.contains("3DSketch>Constrain>Fix")
+                || run.text.contains("3DSketch>Constrain>Parallel")
         }),
         "expected Command Search popup closed"
     );
