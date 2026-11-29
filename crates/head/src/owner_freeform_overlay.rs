@@ -2,6 +2,7 @@
 //! Active Freeform overlay assembly and plane resolution helpers (#3918).
 use super::{
     cylinder_mesh::build_freeform_cylinder_preview_triangles,
+    make_uniform_mesh::build_freeform_box_knots_display_triangles,
     mesh::build_freeform_box_display_triangles, plane_mesh::build_freeform_plane_preview_triangles,
     quadball_mesh::build_freeform_quadball_preview_triangles,
     sphere_mesh::build_freeform_sphere_preview_triangles,
@@ -88,7 +89,14 @@ impl<
         let mut tris = self.active_form_distance_annotation_triangles(document, form_id);
         let has_creases = self.has_freeform_crease_overlay(document, form_id);
         let has_bridges = self.has_freeform_bridge_overlay(document, form_id);
-        if def.is_finished() && smooth && !translucent && !has_creases && !has_bridges {
+        let has_uniform = self.has_freeform_make_uniform_overlay(document, form_id);
+        if def.is_finished()
+            && smooth
+            && !translucent
+            && !has_creases
+            && !has_bridges
+            && !has_uniform
+        {
             return Ok((tris, false));
         }
         if !def.is_finished() || !smooth || translucent {
@@ -97,12 +105,22 @@ impl<
                 match primitive {
                     FreeformPrimitive::Box(spec) => {
                         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                        tris.extend(build_freeform_box_display_triangles(
-                            &plane,
-                            spec,
-                            smooth,
-                            translucent,
-                        ));
+                        if let Some(knots) = self.box_knots_for(document, form_id, idx) {
+                            tris.extend(build_freeform_box_knots_display_triangles(
+                                &plane,
+                                spec,
+                                knots,
+                                smooth,
+                                translucent,
+                            ));
+                        } else {
+                            tris.extend(build_freeform_box_display_triangles(
+                                &plane,
+                                spec,
+                                smooth,
+                                translucent,
+                            ));
+                        }
                     }
                     FreeformPrimitive::Sphere(spec) => {
                         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
@@ -144,6 +162,7 @@ impl<
         }
         self.append_freeform_crease_overlay(document, form_id, &mut tris)?;
         self.append_freeform_bridge_overlay(document, form_id, &mut tris)?;
+        self.append_freeform_make_uniform_overlay(document, form_id, &mut tris)?;
         Ok((tris, def.is_finished() && translucent))
     }
 

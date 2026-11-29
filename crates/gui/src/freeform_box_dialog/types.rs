@@ -85,6 +85,8 @@ pub enum GuiFreeformAction {
     CancelCrease,
     OpenBridge,
     Bridge(crate::GuiFreeformBridgeAction),
+    OpenMakeUniform,
+    MakeUniform(crate::GuiFreeformMakeUniformAction),
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
 }
@@ -152,8 +154,10 @@ impl GuiFreeformAction {
             | Self::OpenUncrease
             | Self::BeginCrease(_)
             | Self::OpenBridge
+            | Self::OpenMakeUniform
             | Self::Finish => doc_ready && state.authoring == GuiAuthoringContext::Freeform,
             Self::Bridge(action) => action.enabled(state),
+            Self::MakeUniform(action) => action.enabled(state),
             Self::CloseEditForm | Self::CancelCrease => true,
             Self::CommitCrease => {
                 doc_ready

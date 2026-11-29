@@ -130,6 +130,7 @@ fn dialog_closes(world: &mut ApplicationWorld) {
     assert!(super::diagnostics::window_geometry("Trim Surface").is_none());
     assert!(super::diagnostics::window_geometry("Crease").is_none());
     assert!(super::diagnostics::window_geometry("Uncrease").is_none());
+    assert!(super::diagnostics::window_geometry("Make Uniform").is_none());
 }
 #[then("the active document tab displays the saved file name")]
 fn tab_has_file_name(world: &mut ApplicationWorld) {

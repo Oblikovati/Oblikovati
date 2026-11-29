@@ -208,6 +208,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::Freeform(crate::GuiFreeformAction::OpenBridge) => {
                 self.freeform_bridge.open(state, actions)
             }
+            GuiShellAction::Freeform(crate::GuiFreeformAction::OpenMakeUniform) => {
+                self.freeform_make_uniform.open(state, actions)
+            }
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }

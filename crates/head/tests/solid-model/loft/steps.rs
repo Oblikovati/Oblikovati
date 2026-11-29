@@ -56,6 +56,8 @@ mod solid_freeform_crease_edges;
 mod solid_freeform_cylinder;
 #[path = "../freeform-face/steps.rs"]
 mod solid_freeform_face;
+#[path = "../freeform-make-uniform/steps.rs"]
+mod solid_freeform_make_uniform;
 #[path = "../freeform-plane/steps.rs"]
 mod solid_freeform_plane;
 #[path = "../freeform-quadball/steps.rs"]

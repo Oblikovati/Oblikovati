@@ -41,6 +41,7 @@ fn active_tool() -> &'static str {
         "Create iMate",
         "Punch Placement Sketch",
         "Add Distance",
+        "Make Uniform",
     ]
     .into_iter()
     .find(|tool| super::super::diagnostics::window_geometry(tool).is_some())
