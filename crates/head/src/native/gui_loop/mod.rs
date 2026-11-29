@@ -15,12 +15,12 @@ pub(super) use drawing_windows::DrawingWindows;
 // Go head/cmd/oblikovati-head/main.go uses animationTickSeconds = 1/60.
 const GUI_TICK: Duration = Duration::from_nanos(1_000_000_000 / 60);
 pub(super) struct NativeGui {
-    engine: GuiFrameEngine,
+    engine: Box<GuiFrameEngine>,
     compiler: GuiFrameCompiler,
     textures: oblikovati_gui::GuiTextureResources,
     draws: Option<GuiFrame>,
     document_area: Option<([u32; 2], Option<[u32; 4]>)>,
-    commands: Option<GuiCommandState>,
+    commands: Option<Box<GuiCommandState>>,
     notice: Option<String>,
     last_frame: Option<Duration>,
     deadline: Option<Duration>,
@@ -194,21 +194,21 @@ impl NativeGui {
     pub(super) fn require_publication(&mut self) {
         self.dirty = true;
     }
-    fn new(clipboard: Option<GuiClipboard>) -> Result<Self, String> {
-        let engine = match &clipboard {
+    fn new(clipboard: Option<GuiClipboard>) -> Result<Box<Self>, String> {
+        let engine = Box::new(match &clipboard {
             Some(clipboard) => GuiFrameEngine::with_clipboard(clipboard.clone())?,
             None => GuiFrameEngine::new()?,
-        };
+        });
         let compiler = GuiFrameCompiler::with_resources(engine.resources())?;
         Ok(Self::with_compiler(engine, compiler, clipboard))
     }
     fn with_compiler(
-        engine: GuiFrameEngine,
+        engine: Box<GuiFrameEngine>,
         compiler: GuiFrameCompiler,
         clipboard: Option<GuiClipboard>,
-    ) -> Self {
+    ) -> Box<Self> {
         let textures = engine.resources().clone();
-        Self {
+        Box::new(Self {
             engine,
             textures,
             compiler,
@@ -231,7 +231,7 @@ impl NativeGui {
             accessibility_popup_active: false,
             accessibility_focus_frames: 0,
             clipboard,
-        }
+        })
     }
     fn step_scaled(
         &mut self,
@@ -256,7 +256,7 @@ impl NativeGui {
         self.draws = Some(output.draws);
         self.document_area = Some((extent, output.document_area));
         self.parameter_changed = false;
-        self.commands = Some(commands.clone());
+        self.commands = Some(Box::new(commands.clone()));
         self.notice = notice.map(str::to_owned);
         self.last_frame = Some(now);
         self.activity = output.activity;
@@ -358,7 +358,7 @@ impl NativeGui {
                 .draws
                 .as_ref()
                 .is_none_or(|draws| draws.extent != extent)
-            || self.commands.as_ref() != Some(commands)
+            || self.commands.as_deref() != Some(commands)
             || self.notice.as_deref() != notice
             || self.wake_after(now) == Some(Duration::ZERO)
     }
