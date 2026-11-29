@@ -31,6 +31,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetDrawingViewAlignment(_)
         | GuiShellAction::PlaceComponent { .. }
         | GuiShellAction::PlaceComponentFile { .. }
+        | GuiShellAction::AssemblyPlacement(_)
         | GuiShellAction::OpenAssemblyBom
         | GuiShellAction::PreviewComponent(_)
         | GuiShellAction::PreviewComponentFile { .. }

@@ -218,6 +218,15 @@ fn selected_item_is_coincident_relation(world: &mut ApplicationWorld) {
 
 #[when("the user right-clicks in the viewport")]
 fn right_click_in_viewport(world: &mut ApplicationWorld) {
+    if world
+        .state()
+        .browser
+        .as_ref()
+        .is_some_and(|b| b.kind == oblikovati_gui::GuiBrowserKind::Assembly)
+    {
+        super::super::assembly_component_placement::right_click_in_viewport_to_end_repeat(world);
+        return;
+    }
     let pixel = project_model_pixel(world, [2.5, 2.5, 1.0]);
     wayland_right_click(world, pixel);
 }

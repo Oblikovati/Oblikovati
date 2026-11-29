@@ -7,7 +7,7 @@ use oblikovati_viewport::{ViewportEvent, ViewportInput};
 
 pub(in super::super) fn select_row(world: &mut ApplicationWorld, file: &str) {
     let name = squeezed(file);
-    let (picker, initial) = ["Open", "Choose Component File"]
+    let (picker, initial) = ["Open", "Place Component", "Choose Component File"]
         .into_iter()
         .find_map(|picker| child_scroll(picker, "##folder-listing").map(|list| (picker, list)))
         .expect("expected a visible file picker listing");

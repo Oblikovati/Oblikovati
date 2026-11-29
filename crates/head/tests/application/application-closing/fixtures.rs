@@ -247,23 +247,22 @@ fn insert_unsaved_occurrence(world: &mut ApplicationWorld) {
     let component = copy_fixture(world, PART);
     place_from_file(world, &component);
     assert_dirty(world);
-    world.expect_text("extrusion-rect-8mm.opd:1");
+    world.expect_text("extrusion-rect-8mm:1");
 }
 
 fn place_from_file(world: &mut ApplicationWorld, component: &Path) {
     world.click_text("Place");
-    document_opening::browse_assembly_component(world);
+    document_opening::settle(world);
     document_opening::look_in(world, component.parent().unwrap());
     document_opening::select_row(world, component.file_name().unwrap().to_str().unwrap());
     document_opening::choose_open(world);
-    let place = world
-        .frame
-        .runs
-        .iter()
-        .filter(|run| run.text == "Place")
-        .max_by(|a, b| a.center()[1].total_cmp(&b.center()[1]))
-        .expect("expected the Place Component confirmation");
-    world.click(diagnostics::pointer_pixels(place.center()));
+    document_opening::settle(world);
+    let center = [760, 420];
+    world.click(center);
+    document_opening::settle(world);
+    world.right_click(center);
+    document_opening::settle(world);
+    world.click_text("Cancel");
     document_opening::settle(world);
 }
 

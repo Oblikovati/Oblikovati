@@ -58,19 +58,9 @@ mod material_browser;
 mod parameter_drafts;
 mod parameter_panel;
 mod parameter_snapshot;
-pub use parameter_drafts::{
-    GuiParameterAck, GuiParameterDrafts, GuiParameterTextEdit, GuiParameterTextField,
-    GuiParameterTextTarget,
-};
-pub use parameter_panel::{
-    GuiParameterAction, GuiParameterChoiceEdit, GuiParameterCreation, GuiParameterGroupAction,
-    GuiParameterGroupEdit, GuiParameterInitialValue, GuiParameterLinkEdit,
-    GuiParameterRowOperation, GuiParameterToggleField, GuiParameterToleranceEdit,
-};
-pub use parameter_snapshot::{
-    GuiParameterEngineering, GuiParameterGroup, GuiParameterLinkParameter, GuiParameterLinkSource,
-    GuiParameterRow, GuiParameterSnapshot,
-};
+pub use parameter_drafts::*;
+pub use parameter_panel::*;
+pub use parameter_snapshot::*;
 mod parameters;
 mod ribbon;
 mod ribbon_axis_group;
@@ -450,15 +440,14 @@ pub use revolve_dialog::{
     GuiRevolvePreviewState, GuiRevolveRequest,
 };
 mod sweep_dialog;
-pub use sweep_dialog::{
-    GuiSweepAction, GuiSweepEditSeed, GuiSweepOrientation, GuiSweepOutput, GuiSweepPresetStore,
-    GuiSweepPreview, GuiSweepPreviewState, GuiSweepProfile, GuiSweepRequest,
-};
+pub use sweep_dialog::*;
 mod shell_ribbon;
 pub use face_properties::GuiFaceProperties;
+mod assembly_placement;
 mod marking_menu;
 mod marking_menu_layout;
 mod offset_plane;
+pub use assembly_placement::{GuiAssemblyPlacementAction, GuiAssemblyPlacementState};
 mod part_context_menu;
 mod work_axis_action;
 mod work_point;

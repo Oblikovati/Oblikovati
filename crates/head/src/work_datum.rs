@@ -58,6 +58,13 @@ macro_rules! datum_work_methods {
         ) -> Result<bool, String> {
             Err(format!("copy components {action:?}: expected a copy components owner"))
         }
+        /// Dispatch an Assembly Component Placement action; example: `work.assembly_placement_from_gui(action)?`.
+        fn assembly_placement_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyPlacementAction,
+        ) -> Result<bool, String> {
+            Err(format!("assembly placement {action:?}: expected an assembly placement owner"))
+        }
         /// Read 3D anchor and rotate manipulator points for the active section edit.
         fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
             None
@@ -104,6 +111,12 @@ macro_rules! datum_view_owner_methods {
         ) -> Result<bool, String> {
             self.copy_components_action_from_gui(action)
         }
+        fn assembly_placement_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyPlacementAction,
+        ) -> Result<bool, String> {
+            self.assembly_placement_action_from_gui(action)
+        }
         fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
             DesktopOwner::active_section_guide_geometry(self)
         }
@@ -147,6 +160,12 @@ macro_rules! forward_datum_work_methods {
             action: oblikovati_gui::GuiCopyComponentsAction,
         ) -> Result<bool, String> {
             self.$owner.copy_components_from_gui(action)
+        }
+        fn assembly_placement_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyPlacementAction,
+        ) -> Result<bool, String> {
+            self.$owner.assembly_placement_from_gui(action)
         }
         fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
             self.$owner.active_section_guide_geometry()

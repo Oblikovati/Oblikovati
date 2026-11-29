@@ -386,6 +386,10 @@ impl<
             move_body_pick: self.gui_move_body_pick(document, session.generation()),
             section_view: self.gui_section_view_state(document),
             copy_components: self.gui_copy_components_state(document),
+            assembly_placement: self
+                .create_features
+                .assembly_placement
+                .to_gui(Some(document)),
             selected_model_face: self
                 .chosen_model_face(document)
                 .map(|face| face.key.clone()),

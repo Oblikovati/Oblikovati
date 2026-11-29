@@ -16,8 +16,9 @@ mod file_choices;
 #[path = "file_properties.rs"]
 mod file_properties;
 use file_choices::{FileChoices, FileKind};
+pub(crate) use file_properties::FileInspections;
+use file_properties::FileProperties;
 pub use file_properties::GuiInspectedFile;
-use file_properties::{FileInspections, FileProperties};
 
 const TITLE: &str = "Open";
 const NO_PREVIEW: &str = "No preview image";

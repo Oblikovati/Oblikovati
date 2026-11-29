@@ -138,8 +138,7 @@ impl DocumentWorkspaces {
         self.detail_view.register_dockable(registry)?;
         self.section_view.register_dockable(registry)?;
         self.break_view.register_dockable(registry)?;
-        self.crop_tools.register_dockable(registry)?;
-        self.assembly_place.register_dockable(registry)
+        self.crop_tools.register_dockable(registry)
     }
     pub(crate) fn sync_before_docking(
         &mut self,
@@ -153,7 +152,7 @@ impl DocumentWorkspaces {
         self.section_view.sync_before_docking(state, actions);
         self.break_view.sync_before_docking(state);
         self.crop_tools.sync_before_docking(state);
-        self.assembly_place.sync_before_docking(state, actions);
+        self.assembly_place.sync_before_docking(state);
     }
     pub(crate) fn set_selected_drawing_view(&mut self, view: Option<&str>) {
         self.selected_drawing_view = view.map(str::to_owned);
@@ -382,6 +381,11 @@ impl DocumentWorkspaces {
         self.break_view.panel(ui, state, actions);
         self.crop_tools.panel(ui, state, actions);
         self.assembly_place.panel(ui, state, actions);
+        let menu =
+            crate::assembly_placement::context_menu::assembly_canvas_menu(ui, state, area, actions);
+        if menu.request_place {
+            self.assembly_place.request();
+        }
     }
 }
 fn active_name(state: &GuiCommandState) -> &str {
