@@ -13,6 +13,21 @@ struct SearchableCommand {
 
 const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
+        label: "Coincident",
+        category: "3D Sketch > Constrain > Coincident",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartCoincident),
+    },
+    SearchableCommand {
+        label: "Coincident",
+        category: "Route > Constrain > Coincident",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartCoincident),
+    },
+    SearchableCommand {
+        label: "Coincident",
+        category: "Sketch > Constrain > Coincident",
+        action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Coincident),
+    },
+    SearchableCommand {
         label: "Construction",
         category: "3D Sketch > Format > Construction",
         action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ToggleConstruction),

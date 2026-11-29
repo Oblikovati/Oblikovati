@@ -88,6 +88,31 @@ pub(super) fn constrain_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
+    let (pos0, size0) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos0);
+    icons.command_button(
+        ui,
+        "Coincident",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartCoincident),
+        state,
+        size0,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Coincident");
+            ui.separator();
+            ui.text("Constrains points to other geometry in 2D and 3D sketches.");
+            ui.text(
+                "In 3D sketches, constrains curve endpoints, work points, curves, and other geometry.",
+            );
+            ui.text(
+                "Successive curves placed with Line receive an automatic coincident constraint at their endpoints.",
+            );
+        });
+    }
+    let (pos1, _) = icons.appearance.cell(1);
+    let col_x = pos1[0];
     let line = state.spatial_line.as_ref();
     let snap = line.is_none_or(|l| l.snap_object);
     let infer = line.is_none_or(|l| l.infer_constraints);
@@ -96,17 +121,17 @@ pub(super) fn constrain_controls(
         (
             "Snap Object",
             GuiSpatialSketchAction::ToggleSnapObject(!snap),
-            [0.0, 0.0],
+            [col_x, 0.0],
         ),
         (
             "Infer Constraints",
             GuiSpatialSketchAction::ToggleInferConstraints(!infer),
-            [0.0, 22.0],
+            [col_x, 22.0],
         ),
         (
             "Show All Constraints",
             GuiSpatialSketchAction::ToggleShowConstraints(!show),
-            [0.0, 44.0],
+            [col_x, 44.0],
         ),
     ];
     for (label, action, pos) in items {

@@ -36,7 +36,7 @@ impl SpatialAxis {
     }
 }
 
-/// A 3D Coincident relation tying a spatial sketch point to a spatial curve (line).
+/// A 3D Coincident relation tying a spatial sketch point to a spatial curve (line) or another point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpatialSketchCoincident {
@@ -45,6 +45,48 @@ pub struct SpatialSketchCoincident {
     pub curve: SketchEntityId,
     #[serde(default, skip_serializing_if = "is_false")]
     pub hidden: bool,
+}
+
+/// A 3D Fix constraint locking a spatial sketch line or point in place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialSketchFixConstraint {
+    pub id: SketchEntityId,
+    pub entity: SketchEntityId,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hidden: bool,
+}
+
+/// Orthogonally project a 3D point onto the infinite supporting line through `line_a` and `line_b`.
+/// Example: `project_point_onto_supporting_line(pt, a, b)?`.
+pub fn project_point_onto_supporting_line(
+    point: [f64; 3],
+    line_a: [f64; 3],
+    line_b: [f64; 3],
+) -> Result<[f64; 3], String> {
+    let dir = [
+        line_b[0] - line_a[0],
+        line_b[1] - line_a[1],
+        line_b[2] - line_a[2],
+    ];
+    let len_sq = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
+    if !len_sq.is_finite() || len_sq < 1e-18 {
+        return Err("3D coincident: supporting line has degenerate length".into());
+    }
+    let rel = [
+        point[0] - line_a[0],
+        point[1] - line_a[1],
+        point[2] - line_a[2],
+    ];
+    let t = (rel[0] * dir[0] + rel[1] * dir[1] + rel[2] * dir[2]) / len_sq;
+    if !t.is_finite() {
+        return Err("3D coincident: non-finite projection parameter".into());
+    }
+    Ok([
+        line_a[0] + dir[0] * t,
+        line_a[1] + dir[1] * t,
+        line_a[2] + dir[2] * t,
+    ])
 }
 
 /// A 3D axis-alignment constraint inferred on a spatial sketch line (parallel to X, Y, or Z).
@@ -123,6 +165,7 @@ impl SpatialSketchRadiusAnnotation {
 pub(super) fn validate_constraints(
     constraints: &[SpatialSketchCoincident],
     axis_constraints: &[SpatialSketchAxisConstraint],
+    fix_constraints: &[SpatialSketchFixConstraint],
     annotations: &[SpatialSketchLengthAnnotation],
     radius_annotations: &[SpatialSketchRadiusAnnotation],
     point_ids: &BTreeSet<SketchEntityId>,
@@ -143,9 +186,12 @@ pub(super) fn validate_constraints(
                 constraint.id, constraint.point
             ));
         }
-        if !line_ids.contains(&constraint.curve) {
+        let target_is_line = line_ids.contains(&constraint.curve);
+        let target_is_other_point =
+            point_ids.contains(&constraint.curve) && constraint.curve != constraint.point;
+        if !target_is_line && !target_is_other_point {
             return Err(format!(
-                "spatial constraint {:?} curve {:?}: expected a line in the same sketch",
+                "spatial constraint {:?} target {:?}: expected a line or distinct point in the same sketch",
                 constraint.id, constraint.curve
             ));
         }
@@ -161,6 +207,20 @@ pub(super) fn validate_constraints(
             return Err(format!(
                 "spatial axis constraint {:?} line {:?}: expected a line in the same sketch",
                 axis.id, axis.line
+            ));
+        }
+    }
+    for fix in fix_constraints {
+        if fix.id.0 == 0 || !identities.insert(fix.id) {
+            return Err(format!(
+                "spatial fix constraint {:?}: expected a unique nonzero identity",
+                fix.id
+            ));
+        }
+        if !line_ids.contains(&fix.entity) && !point_ids.contains(&fix.entity) {
+            return Err(format!(
+                "spatial fix constraint {:?} entity {:?}: expected a point or line in the same sketch",
+                fix.id, fix.entity
             ));
         }
     }

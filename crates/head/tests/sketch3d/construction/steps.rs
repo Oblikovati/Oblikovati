@@ -105,11 +105,10 @@ fn search_shows_disabled_2d_construction(world: &mut ApplicationWorld) {
 fn command_search_closes(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
     assert!(
-        !world
-            .frame
-            .runs
-            .iter()
-            .any(|run| run.text.contains("3DSketch>Format>Construction")),
+        !world.frame.runs.iter().any(|run| {
+            run.text.contains("3DSketch>Format>Construction")
+                || run.text.contains("3DSketch>Constrain>Coincident")
+        }),
         "expected Command Search popup closed"
     );
 }

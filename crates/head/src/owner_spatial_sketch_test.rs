@@ -306,4 +306,72 @@ impl<
         self.part_scenes.invalidate_presentation();
         constraint_id
     }
+
+    pub(crate) fn add_spatial_free_point_for_test(
+        &mut self,
+        document: u64,
+        position: [f64; 3],
+        center_point: bool,
+    ) -> SketchEntityId {
+        let sketch_id = self
+            .active_spatial_sketch_for(document)
+            .expect("expected active 3D sketch");
+        let point_id = self
+            .files
+            .commands(document)
+            .unwrap()
+            .run("3D Point", |snapshot, ids| {
+                let current = snapshot
+                    .sketches
+                    .spatial(sketch_id)
+                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
+                    .clone();
+                let mut points = current.points().to_vec();
+                let mut centers = current.center_points().to_vec();
+                let pid = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
+                    id: pid,
+                    position,
+                });
+                if center_point {
+                    centers.push(pid);
+                }
+                let arcs = current.arcs().to_vec();
+                let updated = current.with_arcs_and_points(points, arcs, centers)?;
+                snapshot
+                    .sketches
+                    .replace_spatial(updated)
+                    .map_err(|cause| cause.to_string())?;
+                Ok::<_, String>(pid)
+            })
+            .unwrap();
+        self.part_scenes.invalidate_presentation();
+        point_id
+    }
+
+    pub(crate) fn fix_constraint_glyph_points_for_test(
+        &self,
+        document: u64,
+    ) -> Vec<(SketchEntityId, SketchEntityId, [f64; 3])> {
+        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
+            return Vec::new();
+        };
+        let Ok(session) = self.files.workspace().session(document) else {
+            return Vec::new();
+        };
+        let Some(sketch) = session.snapshot().sketches.spatial(sketch_id) else {
+            return Vec::new();
+        };
+        sketch
+            .fix_constraints()
+            .iter()
+            .filter(|c| !c.hidden)
+            .filter_map(|c| {
+                let pos = super::coincident::fix_glyph_position(sketch, c)?;
+                Some((c.id, c.entity, pos))
+            })
+            .collect()
+    }
 }

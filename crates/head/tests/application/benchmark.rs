@@ -281,6 +281,9 @@ mod sketch3d_arc;
 #[path = "../sketch3d/bend/steps.rs"]
 mod sketch3d_bend;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/coincident/steps.rs"]
+mod sketch3d_coincident;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/construction/steps.rs"]
 mod sketch3d_construction;
 #[cfg(target_os = "linux")]

@@ -95,6 +95,8 @@ pub enum GuiSpatialSketchAction {
     CloseBend,
     ToggleBendEqual(bool),
     SetBendRadiusText(String),
+    StartCoincident,
+    ApplyFixToSelected,
     DeleteSelectedEntity,
     DeleteSelectedConstraints,
     ToggleConstruction,
@@ -146,6 +148,8 @@ impl GuiSpatialSketchAction {
             | Self::CloseBend
             | Self::ToggleBendEqual(_)
             | Self::SetBendRadiusText(_)
+            | Self::StartCoincident
+            | Self::ApplyFixToSelected
             | Self::DeleteSelectedEntity
             | Self::DeleteSelectedConstraints
             | Self::ToggleConstruction

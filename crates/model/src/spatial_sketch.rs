@@ -9,8 +9,9 @@ pub use bend::{ComputedBend, compute_corner_bend, infer_line_axis};
 #[path = "spatial_sketch_constraints.rs"]
 mod constraints;
 pub use constraints::{
-    SpatialAxis, SpatialSketchAxisConstraint, SpatialSketchCoincident,
+    SpatialAxis, SpatialSketchAxisConstraint, SpatialSketchCoincident, SpatialSketchFixConstraint,
     SpatialSketchLengthAnnotation, SpatialSketchRadiusAnnotation,
+    project_point_onto_supporting_line,
 };
 #[path = "spatial_sketch_helix.rs"]
 mod helix;
@@ -66,6 +67,7 @@ pub struct SpatialSketch {
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
     axis_constraints: Vec<SpatialSketchAxisConstraint>,
+    fix_constraints: Vec<SpatialSketchFixConstraint>,
     length_annotations: Vec<SpatialSketchLengthAnnotation>,
     radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
     visible: bool,
@@ -91,6 +93,8 @@ pub struct SpatialSketchRecipe {
     pub constraints: Vec<SpatialSketchCoincident>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub axis_constraints: Vec<SpatialSketchAxisConstraint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fix_constraints: Vec<SpatialSketchFixConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub length_annotations: Vec<SpatialSketchLengthAnnotation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -239,6 +243,41 @@ impl SpatialSketch {
         radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
         visible: bool,
     ) -> Result<Self, String> {
+        Self::build_validated(
+            id,
+            name,
+            points,
+            lines,
+            arcs,
+            splines,
+            center_points,
+            helices,
+            constraints,
+            axis_constraints,
+            Vec::new(),
+            length_annotations,
+            radius_annotations,
+            visible,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn build_validated(
+        id: DocumentSketchId,
+        name: Option<String>,
+        points: Vec<SpatialSketchPoint>,
+        lines: Vec<SpatialSketchLine>,
+        arcs: Vec<SpatialSketchArc>,
+        splines: Vec<SpatialSketchControlVertexSpline>,
+        center_points: Vec<SketchEntityId>,
+        helices: Vec<SpatialSketchHelix>,
+        constraints: Vec<SpatialSketchCoincident>,
+        axis_constraints: Vec<SpatialSketchAxisConstraint>,
+        fix_constraints: Vec<SpatialSketchFixConstraint>,
+        length_annotations: Vec<SpatialSketchLengthAnnotation>,
+        radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
+        visible: bool,
+    ) -> Result<Self, String> {
         if id.0 == 0 {
             return Err(format!(
                 "spatial sketch {id:?}: expected a nonzero identity"
@@ -253,6 +292,7 @@ impl SpatialSketch {
             &helices,
             &constraints,
             &axis_constraints,
+            &fix_constraints,
             &length_annotations,
             &radius_annotations,
         )?;
@@ -267,6 +307,7 @@ impl SpatialSketch {
             helices,
             constraints,
             axis_constraints,
+            fix_constraints,
             length_annotations,
             radius_annotations,
             visible,
@@ -281,7 +322,7 @@ impl SpatialSketch {
         constraints: Vec<SpatialSketchCoincident>,
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
     ) -> Result<Self, String> {
-        Self::with_complete_spatial_geometry(
+        Self::build_validated(
             self.id,
             self.name,
             points,
@@ -292,6 +333,7 @@ impl SpatialSketch {
             self.helices,
             constraints,
             self.axis_constraints,
+            self.fix_constraints,
             length_annotations,
             self.radius_annotations,
             self.visible,
@@ -424,6 +466,9 @@ impl SpatialSketch {
     }
     pub fn axis_constraints(&self) -> &[SpatialSketchAxisConstraint] {
         &self.axis_constraints
+    }
+    pub fn fix_constraints(&self) -> &[SpatialSketchFixConstraint] {
+        &self.fix_constraints
     }
     pub fn length_annotations(&self) -> &[SpatialSketchLengthAnnotation] {
         &self.length_annotations

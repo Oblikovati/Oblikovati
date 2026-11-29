@@ -203,6 +203,16 @@ pub(crate) fn spatial_context_menu(
                 GuiSpatialSketchAction::DeleteSelectedEntity,
             ));
         }
+        if ui.menu_item("Show All Constraints") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ToggleShowConstraints(true),
+            ));
+        }
+        if ui.menu_item("Hide All Constraints") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ToggleShowConstraints(false),
+            ));
+        }
         return true;
     }
     if line.selected_bend_annotation.is_some() {
@@ -298,6 +308,11 @@ pub(crate) fn spatial_context_menu(
             ));
         }
         let _ = ui.menu_item("3D Transform");
+        if ui.menu_item("Hide All Constraints") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ToggleShowConstraints(false),
+            ));
+        }
         if let Some(poly_vis) = line.selected_point_spline_polygon_visible
             && ui
                 .menu_item_config("Polygon Visibility")

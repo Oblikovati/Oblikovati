@@ -49,7 +49,8 @@ pub(crate) fn status_bar(
             .commands
             .spatial_line
             .as_ref()
-            .and_then(|line| line.status_prompt.as_deref());
+            .and_then(|line| line.status_prompt.as_deref())
+            .or_else(|| request.commands.active_spatial_sketch.map(|_| "Ready"));
         let prompt = if home {
             command_status(request.status.as_deref(), None)
         } else {
