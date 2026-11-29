@@ -33,6 +33,7 @@ pub enum GuiSpatialLastCommand {
     Line,
     ArcThreePoint,
     ArcCenterPoint,
+    Bend,
 }
 
 /// Live UI state published by DesktopOwner for active 3D Sketch Line/Arc tools.
@@ -78,4 +79,10 @@ pub struct GuiSpatialLineState {
     pub status_prompt: Option<String>,
     pub hud_pixel: [i32; 2],
     pub length_annotations: Vec<([i32; 2], String)>,
+    pub bend_active: bool,
+    pub bend_radius_text: String,
+    pub bend_equal: bool,
+    pub selected_bend_annotation: Option<(DocumentSketchId, SketchEntityId)>,
+    pub selected_axis_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+    pub bend_annotations: Vec<([i32; 2], String, bool)>,
 }

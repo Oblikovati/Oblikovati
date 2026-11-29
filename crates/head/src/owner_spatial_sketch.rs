@@ -18,6 +18,8 @@ use std::collections::BTreeMap;
 
 #[path = "owner_spatial_sketch_arc.rs"]
 pub(in crate::owner) mod arc;
+#[path = "owner_spatial_sketch_bend.rs"]
+pub(in crate::owner) mod bend;
 #[path = "owner_spatial_sketch_input.rs"]
 pub(in crate::owner) mod input;
 #[path = "owner_spatial_sketch_line.rs"]

@@ -22,13 +22,17 @@ pub(crate) fn draw_overlays(
         return;
     };
     draw_coincident_error(ui, line, actions);
+    super::bend_ui::draw_bend_palette(ui, line, area, actions);
     if line.dynamic_input_visible || line.dynamic_dimension_visible || line.dynamic_angle_visible {
         draw_dynamic_hud(ui, line, area);
     }
     if !line.candidates.is_empty() {
         draw_candidate_list(ui, line, area, actions);
     }
-    if line.pick_cue.is_some() || !line.length_annotations.is_empty() {
+    if line.pick_cue.is_some()
+        || !line.length_annotations.is_empty()
+        || !line.bend_annotations.is_empty()
+    {
         draw_pick_cue_and_annotations(ui, line, area);
     }
 }
@@ -142,6 +146,15 @@ fn draw_pick_cue_and_annotations(ui: &Ui, line: &GuiSpatialLineState, area: Work
                 crate::widget_abi::push_style_color(ui, StyleColor::Text, [0.2, 0.85, 0.3, 1.]);
             ui.text(text);
         }
+        for (_, text, selected) in &line.bend_annotations {
+            let rgba = if *selected {
+                [0.20, 0.55, 1.0, 1.0]
+            } else {
+                [0.2, 0.85, 0.3, 1.0]
+            };
+            let _color = crate::widget_abi::push_style_color(ui, StyleColor::Text, rgba);
+            ui.text(text);
+        }
     });
 }
 
@@ -179,10 +192,24 @@ pub(crate) fn spatial_context_menu(
     if state.active_spatial_sketch.is_none() {
         return false;
     }
-    if line.selected_constraint.is_some() {
+    if line.selected_constraint.is_some() || line.selected_axis_constraint.is_some() {
         if ui.menu_item("Hide") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::HideSelectedConstraint,
+            ));
+        }
+        if ui.menu_item("Delete") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::DeleteSelectedEntity,
+            ));
+        }
+        return true;
+    }
+    if line.selected_bend_annotation.is_some() {
+        let _ = ui.menu_item("Dimension Properties");
+        if ui.menu_item("Delete") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::DeleteSelectedEntity,
             ));
         }
         return true;
@@ -196,6 +223,11 @@ pub(crate) fn spatial_context_menu(
         {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleSelectedArcConstruction,
+            ));
+        }
+        if ui.menu_item("Delete") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::DeleteSelectedEntity,
             ));
         }
         if ui
@@ -239,6 +271,12 @@ pub(crate) fn spatial_context_menu(
         return false;
     }
     draw_repeat_action(ui, line, actions);
+    let _ = ui.menu_item("Construction");
+    if ui.menu_item("Delete") {
+        actions.push(GuiShellAction::SpatialSketch(
+            GuiSpatialSketchAction::DeleteSelectedEntity,
+        ));
+    }
     draw_selected_line_menu(ui, actions);
     true
 }
@@ -264,6 +302,13 @@ fn draw_repeat_action(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<Gui
             if ui.menu_item("Repeat Center Arc") {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::RepeatArcCenterPoint,
+                ));
+            }
+        }
+        GuiSpatialLastCommand::Bend => {
+            if ui.menu_item("Repeat Bend") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    GuiSpatialSketchAction::StartBend,
                 ));
             }
         }

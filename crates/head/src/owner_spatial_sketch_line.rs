@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Line authoring state, GUI snapshot, and actions.
 use super::arc::SpatialArcToolState;
+use super::bend::SpatialBendToolState;
 use super::overlay::plane_basis;
 use super::pick::{parse_leading_number, resolve_line_pick};
 use super::*;
@@ -30,6 +31,7 @@ pub(in crate::owner) struct SpatialCandidateEntry {
 pub(in crate::owner) struct SpatialLineToolState {
     pub active: bool,
     pub arc: SpatialArcToolState,
+    pub bend: SpatialBendToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
     pub plane_index: u8,
@@ -59,6 +61,7 @@ impl Default for SpatialLineToolState {
         Self {
             active: false,
             arc: SpatialArcToolState::default(),
+            bend: SpatialBendToolState::default(),
             first_point: None,
             triad_origin: [0.0, 0.0, 0.0],
             plane_index: 0,
@@ -89,6 +92,7 @@ impl SpatialLineToolState {
     pub(in crate::owner) fn reset_for_sketch(&mut self) {
         self.active = false;
         self.arc.reset_for_sketch();
+        self.bend.reset_for_sketch();
         self.clear_pending_input();
         self.selected_line = None;
         self.reposition_preview = false;
@@ -100,7 +104,7 @@ impl SpatialLineToolState {
     }
 
     pub(in crate::owner) fn tool_active(&self) -> bool {
-        self.active || self.arc.mode.is_some()
+        self.active || self.arc.mode.is_some() || self.bend.active
     }
 
     pub(in crate::owner) fn clear_pending_input(&mut self) {
@@ -198,6 +202,18 @@ impl<
             .arc
             .selected_arc
             .is_some_and(|(sid, aid)| st.arc.curvature_arcs.contains(&(sid.0, aid.0)));
+        let bend_annotations = spatial_snap
+            .map(|sketch| {
+                sketch
+                    .radius_annotations()
+                    .iter()
+                    .map(|ann| {
+                        let sel = st.bend.selected_annotation == Some((sketch_id, ann.id));
+                        ([0, 0], ann.display_label(), sel)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         Some(GuiSpatialLineState {
             active: st.active,
             arc_mode: st.arc.mode,
@@ -246,6 +262,12 @@ impl<
             status_prompt,
             hud_pixel: st.hud_pixel,
             length_annotations: annotations,
+            bend_active: st.bend.active,
+            bend_radius_text: st.bend.radius_text.clone(),
+            bend_equal: st.bend.equal,
+            selected_bend_annotation: st.bend.selected_annotation,
+            selected_axis_constraint: st.bend.selected_axis_constraint,
+            bend_annotations,
         })
     }
 
@@ -264,6 +286,8 @@ impl<
                 st.arc.mode = None;
                 st.arc.points.clear();
                 st.arc.clear_selection();
+                st.bend.active = false;
+                st.bend.clear_selection();
                 st.clear_pending_input();
                 st.selected_line = None;
                 st.reposition_preview = false;
@@ -276,12 +300,28 @@ impl<
             }
             GuiSpatialSketchAction::StartArcThreePoint
             | GuiSpatialSketchAction::RepeatArcThreePoint => {
+                st.bend.active = false;
                 Ok(self.start_spatial_arc(GuiSpatialArcMode::ThreePoint))
             }
             GuiSpatialSketchAction::StartArcCenterPoint
             | GuiSpatialSketchAction::RepeatArcCenterPoint => {
+                st.bend.active = false;
                 Ok(self.start_spatial_arc(GuiSpatialArcMode::CenterPoint))
             }
+            GuiSpatialSketchAction::StartBend => Ok(self.start_spatial_bend()),
+            GuiSpatialSketchAction::CloseBend => Ok(self.close_spatial_bend()),
+            GuiSpatialSketchAction::ToggleBendEqual(enabled) => {
+                st.bend.equal = enabled;
+                Ok(true)
+            }
+            GuiSpatialSketchAction::SetBendRadiusText(text) => {
+                st.bend.radius_text = text;
+                Ok(true)
+            }
+            GuiSpatialSketchAction::DeleteSelectedEntity => {
+                self.delete_selected_spatial_entity(document)
+            }
+            GuiSpatialSketchAction::DeleteSelectedConstraints => Ok(true),
             GuiSpatialSketchAction::ToggleSelectedArcConstruction => {
                 self.toggle_selected_arc_construction(document)
             }
@@ -303,6 +343,7 @@ impl<
                 st.active = false;
                 st.arc.mode = None;
                 st.arc.points.clear();
+                st.bend.active = false;
                 st.clear_pending_input();
                 st.coincident_error = false;
                 st.candidates.clear();
@@ -345,6 +386,7 @@ impl<
                 st.reposition_preview = false;
                 st.selected_constraint = None;
                 st.arc.clear_selection();
+                st.bend.clear_selection();
                 st.candidates.clear();
                 Ok(true)
             }
@@ -361,55 +403,6 @@ impl<
         }
     }
 
-    fn apply_spatial_candidate(
-        &mut self,
-        document: u64,
-        sketch_id: DocumentSketchId,
-        index: usize,
-    ) -> Result<bool, String> {
-        let Some(entry) = self
-            .create_features
-            .spatial_sketch
-            .line
-            .candidates
-            .get(index)
-            .cloned()
-        else {
-            return Ok(false);
-        };
-        self.create_features.spatial_sketch.line.candidates.clear();
-        if !self.create_features.spatial_sketch.line.tool_active() {
-            let st = &mut self.create_features.spatial_sketch.line;
-            st.selected_line = None;
-            st.reposition_preview = false;
-            st.selected_constraint = None;
-            st.arc.clear_selection();
-            if let Some(cid) = entry.constraint_id {
-                st.selected_constraint = Some((entry.sketch_id, cid));
-            } else if let Some(pid) = entry.point_id {
-                st.arc.selected_point = Some((entry.sketch_id, pid));
-            } else if let Some(aid) = entry.arc_id {
-                st.arc.selected_arc = Some((entry.sketch_id, aid));
-            } else if let Some(lid) = entry.line_id {
-                st.selected_line = Some((entry.sketch_id, lid));
-            }
-            return Ok(true);
-        }
-        let existing_pt = (entry.sketch_id == sketch_id)
-            .then_some(entry.point_id)
-            .flatten();
-        if self.create_features.spatial_sketch.line.arc.mode.is_some() {
-            return self.place_spatial_arc_point(
-                document,
-                sketch_id,
-                entry.position,
-                existing_pt,
-                None,
-            );
-        }
-        self.place_spatial_line_point(document, sketch_id, entry.position, existing_pt, None, None)
-    }
-
     pub(in crate::owner) fn pick_spatial_line_viewport(
         &mut self,
         document: u64,
@@ -420,6 +413,11 @@ impl<
             return Ok(None);
         };
         let tol = tolerance.unwrap_or(0.35).max(0.25);
+        if self.create_features.spatial_sketch.line.bend.active {
+            return self
+                .pick_spatial_bend_corner(document, sketch_id, ray, tol)
+                .map(Some);
+        }
         if !self.create_features.spatial_sketch.line.tool_active() {
             return self.pick_spatial_ready_mode(document, sketch_id, ray, tol);
         }

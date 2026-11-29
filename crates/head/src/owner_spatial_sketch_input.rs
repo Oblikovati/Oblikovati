@@ -10,8 +10,8 @@ use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
     spatial_sketch::{
-        SpatialSketchCoincident, SpatialSketchLengthAnnotation, SpatialSketchLine,
-        SpatialSketchPoint,
+        SpatialSketch, SpatialSketchAxisConstraint, SpatialSketchCoincident,
+        SpatialSketchLengthAnnotation, SpatialSketchLine, SpatialSketchPoint, infer_line_axis,
     },
 };
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey};
@@ -82,6 +82,7 @@ impl<
         end: ([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>),
         length_annotation_mm: Option<f64>,
     ) -> Result<SketchEntityId, String> {
+        let infer_axis = self.create_features.spatial_sketch.line.infer_constraints;
         let end_point_id = self
             .files
             .commands(document)
@@ -95,6 +96,7 @@ impl<
                 let mut points = current.points().to_vec();
                 let mut lines = current.lines().to_vec();
                 let mut constraints = current.constraints().to_vec();
+                let mut axis_constraints = current.axis_constraints().to_vec();
                 let mut annotations = current.length_annotations().to_vec();
 
                 let p1_id = match start.1 {
@@ -147,14 +149,37 @@ impl<
                         });
                     }
                 }
+                if infer_axis && let Some(axis) = infer_line_axis(start.0, end.0) {
+                    let aid = ids
+                        .allocate_sketch_entity()
+                        .map_err(|cause| cause.to_string())?;
+                    axis_constraints.push(SpatialSketchAxisConstraint {
+                        id: aid,
+                        line: line_id,
+                        axis,
+                        hidden: false,
+                    });
+                }
                 if let Some(value_mm) = length_annotation_mm {
                     annotations.push(SpatialSketchLengthAnnotation {
                         line: line_id,
                         value_mm,
                     });
                 }
-                let updated =
-                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
+                let updated = SpatialSketch::with_all_geometry(
+                    current.id(),
+                    current.name().map(str::to_owned),
+                    points,
+                    lines,
+                    current.arcs().to_vec(),
+                    current.center_points().to_vec(),
+                    current.helices().to_vec(),
+                    constraints,
+                    axis_constraints,
+                    annotations,
+                    current.radius_annotations().to_vec(),
+                    current.visible(),
+                )?;
                 snapshot
                     .sketches
                     .replace_spatial(updated)
@@ -227,6 +252,11 @@ impl<
             st.candidates.clear();
             return true;
         }
+        if st.bend.active {
+            st.bend.active = false;
+            st.bend.placed_in_session = 0;
+            return true;
+        }
         if st.arc.mode.is_some() {
             if st.arc.points.is_empty() && st.pick_cue.is_some() {
                 st.pick_cue = None;
@@ -245,6 +275,7 @@ impl<
         if st.reposition_preview {
             st.reposition_preview = false;
             st.selected_line = None;
+            st.bend.selected_annotation = None;
             return true;
         }
         false
@@ -271,6 +302,7 @@ impl<
             st.reposition_preview = false;
             st.selected_constraint = None;
             st.arc.clear_selection();
+            st.bend.clear_selection();
             st.candidates.clear();
             return Ok(true);
         }

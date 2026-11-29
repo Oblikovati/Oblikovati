@@ -134,4 +134,78 @@ impl<
     ) {
         self.spatial_sketch_command(action).unwrap();
     }
+
+    pub(crate) fn rename_active_spatial_sketch_for_test(&mut self, document: u64, name: &str) {
+        let sketch_id = self
+            .active_spatial_sketch_for(document)
+            .expect("expected active spatial sketch");
+        let new_name = name.to_owned();
+        self.files
+            .commands(document)
+            .unwrap()
+            .run("Rename 3D Sketch", |snapshot, _| {
+                let current = snapshot
+                    .sketches
+                    .spatial(sketch_id)
+                    .ok_or("active spatial sketch missing")?
+                    .clone();
+                snapshot
+                    .sketches
+                    .replace_spatial(current.with_name(Some(new_name.clone())))
+                    .map_err(|cause| cause.to_string())
+            })
+            .unwrap();
+    }
+
+    pub(crate) fn bend_annotation_points_for_test(
+        &self,
+        document: u64,
+    ) -> Vec<(SketchEntityId, [f64; 3], [f64; 3], String)> {
+        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
+            return Vec::new();
+        };
+        let Ok(session) = self.files.workspace().session(document) else {
+            return Vec::new();
+        };
+        let Some(sketch) = session.snapshot().sketches.spatial(sketch_id) else {
+            return Vec::new();
+        };
+        sketch
+            .radius_annotations()
+            .iter()
+            .filter_map(|ann| {
+                let (mid, text) = super::bend::bend_leader_segment(sketch, ann)?;
+                let leader_mid = [
+                    mid[0] + (text[0] - mid[0]) * 0.6,
+                    mid[1] + (text[1] - mid[1]) * 0.6,
+                    mid[2] + (text[2] - mid[2]) * 0.6,
+                ];
+                Some((ann.id, leader_mid, text, ann.display_label()))
+            })
+            .collect()
+    }
+
+    pub(crate) fn axis_constraint_glyph_points_for_test(
+        &self,
+        document: u64,
+    ) -> Vec<(SketchEntityId, SketchEntityId, [f64; 3])> {
+        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
+            return Vec::new();
+        };
+        let Ok(session) = self.files.workspace().session(document) else {
+            return Vec::new();
+        };
+        let Some(sketch) = session.snapshot().sketches.spatial(sketch_id) else {
+            return Vec::new();
+        };
+        sketch
+            .axis_constraints()
+            .iter()
+            .filter(|c| !c.hidden)
+            .filter_map(|c| {
+                let pos = super::bend::axis_glyph_position(sketch, c)?;
+                Some((c.id, c.line, pos))
+            })
+            .collect()
+    }
 }

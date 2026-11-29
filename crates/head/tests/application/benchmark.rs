@@ -274,6 +274,9 @@ mod sketch;
 #[path = "../sketch3d/arc/steps.rs"]
 mod sketch3d_arc;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/bend/steps.rs"]
+mod sketch3d_bend;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/line/steps.rs"]
 mod sketch3d_line;
 #[path = "../solid-model/extrusion/steps.rs"]

@@ -91,6 +91,12 @@ pub enum GuiSpatialSketchAction {
     StartArcCenterPoint,
     RepeatArcThreePoint,
     RepeatArcCenterPoint,
+    StartBend,
+    CloseBend,
+    ToggleBendEqual(bool),
+    SetBendRadiusText(String),
+    DeleteSelectedEntity,
+    DeleteSelectedConstraints,
     ToggleSelectedArcConstruction,
     ToggleSelectedArcCurvature,
     ToggleSelectedPointCenterPoint,
@@ -133,6 +139,12 @@ impl GuiSpatialSketchAction {
             | Self::StartArcCenterPoint
             | Self::RepeatArcThreePoint
             | Self::RepeatArcCenterPoint
+            | Self::StartBend
+            | Self::CloseBend
+            | Self::ToggleBendEqual(_)
+            | Self::SetBendRadiusText(_)
+            | Self::DeleteSelectedEntity
+            | Self::DeleteSelectedConstraints
             | Self::ToggleSelectedArcConstruction
             | Self::ToggleSelectedArcCurvature
             | Self::ToggleSelectedPointCenterPoint
