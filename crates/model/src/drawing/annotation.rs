@@ -193,6 +193,10 @@ pub enum DrawingAnnotationDefinition {
     },
     #[serde(rename = "generalDimension")]
     Dimension(Box<super::DrawingDimensionDefinition>),
+    #[serde(rename = "ordinateOrigin")]
+    OrdinateOrigin(Box<super::DrawingOrdinateOrigin>),
+    #[serde(rename = "ordinateDimension")]
+    OrdinateDimension(Box<super::DrawingOrdinateDimension>),
 }
 impl DrawingAnnotationDefinition {
     /// Define a parts list without inventing BOM rows; example: `DrawingAnnotationDefinition::parts_list("Parts", [40., 200.])?`.
@@ -221,6 +225,8 @@ impl DrawingAnnotationDefinition {
             | Self::FeatureControlFrame { name, .. }
             | Self::Centerlines { name, .. } => name,
             Self::Dimension(dim) => &dim.name,
+            Self::OrdinateOrigin(origin) => &origin.name,
+            Self::OrdinateDimension(dim) => &dim.name,
         }
     }
     /// Check whether a definition requires a model, as a parts list does.
@@ -315,6 +321,8 @@ impl DrawingAnnotationDefinition {
                 material_removal.as_deref(),
             ),
             Self::Dimension(dim) => (dim.text_position_mm, dim.anchor_start_mm, None, None),
+            Self::OrdinateOrigin(origin) => (origin.origin_mm, [0., 0.], None, None),
+            Self::OrdinateDimension(dim) => (dim.text_position_mm, dim.target_mm, None, None),
         };
         validate_recipe_defaults(characteristic, material_removal)?;
         if point
@@ -363,6 +371,20 @@ impl DrawingAnnotationDefinition {
                 if !dim.model_value_mm.is_finite() || dim.model_value_mm < 0.0 {
                     return Err(DrawingError(format!(
                         "dimension {:?} model value {}: expected finite non-negative mm",
+                        dim.name, dim.model_value_mm
+                    )));
+                }
+                Ok(())
+            }
+            Self::OrdinateOrigin(origin) => {
+                require_label("ordinate origin view name", &origin.view_name)
+            }
+            Self::OrdinateDimension(dim) => {
+                require_label("ordinate dimension view name", &dim.view_name)?;
+                require_label("ordinate origin name", &dim.origin_name)?;
+                if !dim.model_value_mm.is_finite() || dim.model_value_mm < 0.0 {
+                    return Err(DrawingError(format!(
+                        "ordinate dimension {:?} model value {}: expected finite non-negative mm",
                         dim.name, dim.model_value_mm
                     )));
                 }

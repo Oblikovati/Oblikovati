@@ -40,6 +40,17 @@ pub(crate) fn handle_sheet_input(
     ) {
         return true;
     }
+    if super::ordinate_overlay::handle_ordinate_sheet_input(
+        ui,
+        state,
+        drawing,
+        projection,
+        geom,
+        &mut tool.ordinate,
+        actions,
+    ) {
+        return true;
+    }
     if !ui.io().want_capture_keyboard
         && !tool.is_active()
         && ui.is_key_pressed(imgui::Key::D)
@@ -157,6 +168,15 @@ pub(crate) fn draw_overlay(
             list,
             drawing,
             &tool.baseline,
+            minimum,
+            maximum,
+            dimensions,
+        );
+        super::ordinate_overlay::draw_ordinate_overlay(
+            ui,
+            list,
+            drawing,
+            &tool.ordinate,
             minimum,
             maximum,
             dimensions,

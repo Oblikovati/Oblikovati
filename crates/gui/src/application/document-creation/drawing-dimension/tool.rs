@@ -3,6 +3,7 @@
 use super::baseline_tool::BaselineDimensionTool;
 use super::edit_dialog::{EditDimensionDialog, EditDimensionOutcome, EditDimensionTab};
 use super::format_text_dialog::DimensionFormatTextDialog;
+use super::ordinate_tool::OrdinateDimensionTool;
 pub(crate) use super::palettes::{ArrowheadEnd, ChangeArrowheadPalette, MoveDimensionNoticeDialog};
 use super::pick::{
     DimensionTypeChoice, PickedDrawingEdge, PickedEdgeGeometry, StraightEdgeOrientation,
@@ -58,6 +59,7 @@ pub(crate) struct GeneralDimensionTool {
     pub(crate) arrowhead_palette: ChangeArrowheadPalette,
     pub(crate) move_notice: MoveDimensionNoticeDialog,
     pub(crate) baseline: BaselineDimensionTool,
+    pub(crate) ordinate: OrdinateDimensionTool,
     pending_active_menu: bool,
     pending_placed_menu: Option<String>,
     redraw_frames: u8,
@@ -81,6 +83,7 @@ impl Default for GeneralDimensionTool {
             arrowhead_palette: ChangeArrowheadPalette::default(),
             move_notice: MoveDimensionNoticeDialog::default(),
             baseline: BaselineDimensionTool::default(),
+            ordinate: OrdinateDimensionTool::default(),
             pending_active_menu: false,
             pending_placed_menu: None,
             redraw_frames: 0,
@@ -104,6 +107,7 @@ impl GeneralDimensionTool {
     pub(crate) fn needs_frame(&self) -> bool {
         self.is_active()
             || self.baseline.needs_frame()
+            || self.ordinate.needs_frame()
             || self.edit_dialog.is_open()
             || self.format_text.is_open()
             || self.style_editor.is_open()
@@ -114,6 +118,9 @@ impl GeneralDimensionTool {
 
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
         if let Some(prompt) = self.baseline.status_prompt() {
+            return Some(prompt);
+        }
+        if let Some(prompt) = self.ordinate.status_prompt() {
             return Some(prompt);
         }
         match &self.stage {
@@ -134,6 +141,7 @@ impl GeneralDimensionTool {
             return;
         };
         self.baseline.cancel();
+        self.ordinate.cancel();
         self.document = Some(doc_id);
         self.stage = GeneralDimensionStage::SelectGeometry;
         self.selected_edges.clear();
@@ -155,6 +163,12 @@ impl GeneralDimensionTool {
         self.baseline.start_set(state);
     }
 
+    pub(crate) fn start_ordinate(&mut self, state: &GuiCommandState) {
+        self.cancel();
+        self.selected_dimension = None;
+        self.ordinate.start(state);
+    }
+
     pub(crate) fn cancel(&mut self) {
         if self.is_active() {
             self.redraw_frames = 2;
@@ -165,6 +179,7 @@ impl GeneralDimensionTool {
         self.pending_active_menu = false;
         self.pending_placed_menu = None;
         self.baseline.cancel();
+        self.ordinate.cancel();
     }
 
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
@@ -174,6 +189,7 @@ impl GeneralDimensionTool {
             self.selected_dimension = None;
         }
         self.baseline.sync_before_docking(state);
+        self.ordinate.sync_before_docking(state);
         self.edit_dialog.sync_before_docking(state);
         self.format_text.sync_before_docking(state);
         self.style_editor.sync_before_docking(state);
@@ -384,6 +400,8 @@ impl GeneralDimensionTool {
         self.arrowhead_palette.draw(ui, actions);
         self.move_notice.draw(ui);
         self.baseline.draw_context_menu(ui);
+        self.ordinate
+            .draw_context_menus(ui, state, &mut self.style_editor, actions);
         super::menus::draw_context_menus(self, ui, state, actions);
     }
 

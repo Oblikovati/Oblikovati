@@ -109,6 +109,7 @@ glyph_catalog! {
     DrawingCrop => "point-cloud-crop",
     DrawingSheet => "sheet-add",
     DrawingBaseline => "drawing-dimension-set",
+    DrawingOrdinate => "drawing-ordinate-dimension",
     DrawingSurface => "drawing-surface-texture",
     DrawingWeld => "weld-symbol",
     FillVoids => "fill-surface",

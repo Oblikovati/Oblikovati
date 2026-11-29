@@ -53,7 +53,9 @@ impl GuiTemplateSheet {
                     | DrawingAnnotationDefinition::FeatureControlFrame { .. }
                     | DrawingAnnotationDefinition::Centerlines { .. }
                     | DrawingAnnotationDefinition::RevisionCloud { .. }
-                    | DrawingAnnotationDefinition::Dimension(_) => None,
+                    | DrawingAnnotationDefinition::Dimension(_)
+                    | DrawingAnnotationDefinition::OrdinateOrigin(_)
+                    | DrawingAnnotationDefinition::OrdinateDimension(_) => None,
                 })
                 .collect(),
         })
