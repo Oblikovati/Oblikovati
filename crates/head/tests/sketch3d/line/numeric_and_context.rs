@@ -147,7 +147,6 @@ fn reposition_status_prompt(world: &mut ApplicationWorld) {
 }
 
 #[then("the segment returns to its unselected purple appearance")]
-#[then("the segment remains at its original position")]
 fn segment_unselected_purple(world: &mut ApplicationWorld) {
     let st = spatial_line_state(world);
     assert!(st.selected_line.is_none());

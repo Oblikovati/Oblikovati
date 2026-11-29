@@ -145,8 +145,25 @@ pub(super) fn constrain_controls(
             ui.text("Constrains selected 3D sketch lines to equal length or arcs to equal radius.");
         });
     }
-    let (pos3, _) = icons.appearance.cell(3);
-    let col_x = pos3[0];
+    let (pos3, size3) = icons.appearance.cell(3);
+    icons.cursor(ui, origin, pos3);
+    icons.command_button(
+        ui,
+        "Fix",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartFix),
+        state,
+        size3,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Fix");
+            ui.separator();
+            ui.text("Constrains 3D sketch points, lines, or arcs to a fixed position in space.");
+        });
+    }
+    let (pos4, _) = icons.appearance.cell(4);
+    let col_x = pos4[0];
     let line = state.spatial_line.as_ref();
     let snap = line.is_none_or(|l| l.snap_object);
     let infer = line.is_none_or(|l| l.infer_constraints);

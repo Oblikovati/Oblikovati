@@ -14,6 +14,18 @@ struct SearchableCommand {
 
 const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
+        label: "Fix",
+        category: "3D Sketch > Constrain > Fix",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartFix),
+    },
+    SearchableCommand {
+        label: "Fix",
+        category: "Sketch > Constrain > Fix",
+        keywords: "",
+        action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Fix),
+    },
+    SearchableCommand {
         label: "Equal",
         category: "3D Sketch > Constrain > Equal",
         keywords: "",

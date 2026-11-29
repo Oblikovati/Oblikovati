@@ -427,9 +427,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             crate::GuiSpatialSketchAction::StartEqual
             | crate::GuiSpatialSketchAction::StartEqualFromSearch,
         ) => IconGlyph::Equal,
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ApplyFixToSelected) => {
-            IconGlyph::Fix
-        }
+        GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::StartFix
+            | crate::GuiSpatialSketchAction::ApplyFixToSelected,
+        ) => IconGlyph::Fix,
         _ => return None,
     })
 }

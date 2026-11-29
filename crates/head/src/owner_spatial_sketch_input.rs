@@ -15,7 +15,9 @@ use oblikovati_model::{
         SpatialSketchLengthAnnotation, SpatialSketchLine, SpatialSketchPoint, infer_line_axis,
     },
 };
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey};
+use oblikovati_viewport::{
+    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
+};
 
 impl<
     O: TransactionObserver,
@@ -223,6 +225,16 @@ impl<
                         }
                     }
                 }
+                ViewportInput::Button {
+                    button: ViewportButton::Left,
+                    pressed: true,
+                    position,
+                    ..
+                } => {
+                    changed |= self.handle_spatial_ready_button_press(
+                        document, sketch_id, *position, window,
+                    )?;
+                }
                 ViewportInput::Key {
                     key: ViewportKey::Cancel,
                     pressed: true,
@@ -252,6 +264,14 @@ impl<
         }
         if !st.candidates.is_empty() {
             st.candidates.clear();
+            return true;
+        }
+        if st.fix.show_constraints_pick {
+            st.fix.show_constraints_pick = false;
+            return true;
+        }
+        if st.fix.active {
+            st.fix.active = false;
             return true;
         }
         if st.equal.active {

@@ -148,15 +148,8 @@ fn append_saved_spatial_lines(
                 || axis_selected
                 || colinear_first
                 || equal_first;
-            let color = if selected
-                && !(line.construction && state.spline.construction_just_enabled && !axis_selected)
-            {
-                LINE_SELECTED_BLUE
-            } else if line.construction {
-                super::spline::CONSTRUCTION_CYAN
-            } else {
-                LINE_PURPLE
-            };
+            let color =
+                super::fix::spatial_line_color(sketch, line, state, selected, axis_selected);
             let width = if selected { 2.6 } else { 2.0 };
             if line.construction {
                 super::spline::append_dashed_segment(axes, a, b, color, width, selected);
@@ -176,16 +169,7 @@ fn append_saved_spatial_lines(
             let selected = state.arc.selected_arc == Some(key)
                 || state.equal.is_first_arc(sketch.id(), arc.id);
             let hovered = !selected && state.arc.hovered_arc == Some(key);
-            let color = if selected && !(arc.construction && state.spline.construction_just_enabled)
-            {
-                LINE_SELECTED_BLUE
-            } else if hovered {
-                MARKER_GREEN
-            } else if arc.construction {
-                super::spline::CONSTRUCTION_CYAN
-            } else {
-                LINE_PURPLE
-            };
+            let color = super::fix::spatial_arc_color(sketch, arc, state, selected, hovered);
             let width = if selected {
                 2.6
             } else if hovered {
