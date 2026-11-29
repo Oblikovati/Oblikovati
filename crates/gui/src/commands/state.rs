@@ -387,6 +387,12 @@ pub struct GuiCommandState {
     pub freeform_convert_preview: Option<crate::GuiFreeformConvertPreviewState>,
     /// Latest planar face pick routed to the active Convert to Freeform dialog.
     pub freeform_convert_pick: Option<crate::GuiFreeformConvertPick>,
+    /// True while the Freeform Insert Edge dialog is open for edge picking.
+    pub freeform_insert_edge_active: bool,
+    /// Generation-scoped preview snapshot for the active Freeform Insert Edge draft.
+    pub freeform_insert_edge_preview: Option<crate::GuiFreeformInsertEdgePreviewState>,
+    /// Latest edge pick routed to the active Freeform Insert Edge dialog.
+    pub freeform_insert_edge_pick: Option<crate::GuiFreeformInsertEdgePick>,
 }
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).

@@ -214,6 +214,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::Freeform(crate::GuiFreeformAction::OpenMergeEdges) => {
                 self.freeform_merge_edges.open(state)
             }
+            GuiShellAction::Freeform(crate::GuiFreeformAction::InsertEdge(
+                crate::GuiFreeformInsertEdgeAction::Open,
+            )) => self.freeform_insert_edge.open(state, actions),
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }

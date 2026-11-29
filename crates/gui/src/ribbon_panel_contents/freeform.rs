@@ -10,16 +10,25 @@ pub(super) fn freeform_edit_controls(
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let (position, size) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, position);
-    icons.command_button(
-        ui,
-        "Edit Form",
-        GuiShellAction::Freeform(GuiFreeformAction::OpenEditForm),
-        state,
-        size,
-        actions,
-    );
+    for (index, (label, action)) in [
+        (
+            "Edit Form",
+            GuiShellAction::Freeform(GuiFreeformAction::OpenEditForm),
+        ),
+        (
+            "Insert Edge",
+            GuiShellAction::Freeform(GuiFreeformAction::InsertEdge(
+                crate::GuiFreeformInsertEdgeAction::Open,
+            )),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (position, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, position);
+        icons.command_button(ui, label, action, state, size, actions);
+    }
 }
 
 pub(super) fn freeform_tools_controls(

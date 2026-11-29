@@ -89,6 +89,7 @@ pub enum GuiFreeformAction {
     Finish,
     AddDistance(crate::GuiFreeformAddDistanceAction),
     Convert(crate::GuiFreeformConvertAction),
+    InsertEdge(crate::GuiFreeformInsertEdgeAction),
 }
 
 impl GuiFreeformBoxAction {
@@ -176,6 +177,7 @@ impl GuiFreeformAction {
                 }
             }
             Self::Convert(action) => action.enabled(state),
+            Self::InsertEdge(action) => action.enabled(state),
         }
     }
 }

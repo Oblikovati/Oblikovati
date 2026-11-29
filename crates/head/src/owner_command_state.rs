@@ -371,6 +371,11 @@ impl<
             freeform_convert_active: self.create_features.freeform.convert.active,
             freeform_convert_preview: self.gui_freeform_convert_preview(document, doc_gen),
             freeform_convert_pick: self.gui_freeform_convert_pick(document, doc_gen),
+            freeform_insert_edge_active: self.create_features.freeform.insert_edge.active,
+            freeform_insert_edge_preview: self
+                .gui_freeform_insert_edge_preview(document, session.generation()),
+            freeform_insert_edge_pick: self
+                .gui_freeform_insert_edge_pick(document, session.generation()),
             fillet_v2_preview: self.gui_fillet_v2_preview(document, session.generation()),
             fillet_v2_pick: self.gui_fillet_v2_pick(document, session.generation()),
             chamfer_v2_preview: self.gui_chamfer_v2_preview(document, session.generation()),
