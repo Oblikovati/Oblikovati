@@ -77,6 +77,7 @@ fn ready_without_point_pair(world: &mut ApplicationWorld) {
     world.expect_ready();
     assert_eq!(world.edited_geometry().geometric_constraints().count(), 0);
     world.expect_no_annotation("H");
+    world.expect_no_annotation("V");
 }
 
 // horizontal-04

@@ -432,9 +432,7 @@ impl<
         Ok(())
     }
     pub(super) fn set_constraints_shown(&mut self, shown: bool) -> Result<(), String> {
-        if !shown {
-            self.sketch_memory.recent_constraints.clear();
-        }
+        self.sketch_memory.recent_constraints.clear();
         let edit = self
             .active_sketch_edit()
             .ok_or_else(|| format!("constraints shown {shown}: expected an edited sketch"))?;
@@ -464,12 +462,18 @@ impl<
         if !show_all && recent.is_empty() {
             return Vec::new();
         }
-        relation_marks(sketch.geometry())
+        let mut marks: Vec<_> = relation_marks(sketch.geometry())
             .into_iter()
             .filter(|m| {
                 !sketch.hidden_constraint_glyphs().contains(&m.id)
                     && (show_all || recent.contains(&(edit.sketch, m.id)))
             })
+            .collect();
+        if show_all {
+            marks.extend(relation_marks::origin_projection_marks(&sketch));
+        }
+        marks
+            .into_iter()
             .map(|m| HeadConstraintMark {
                 sketch: edit.sketch,
                 constraint: m.id,

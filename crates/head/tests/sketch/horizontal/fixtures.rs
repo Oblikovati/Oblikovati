@@ -12,6 +12,7 @@ use std::{cell::RefCell, path::PathBuf};
 struct HorizontalScratch {
     saved_path: Option<PathBuf>,
     last_geometry: Option<oblikovati_model::sketch::Sketch2D>,
+    pre_escape_status: Option<String>,
 }
 
 thread_local! {
@@ -42,6 +43,10 @@ pub(super) fn last_geometry() -> oblikovati_model::sketch::Sketch2D {
             .clone()
             .expect("expected undone geometry")
     })
+}
+
+pub(super) fn pre_escape_status() -> Option<String> {
+    SCRATCH.with(|cell| cell.borrow().pre_escape_status.clone())
 }
 
 pub(super) fn copy_fixture(world: &mut ApplicationWorld, relative: &str) -> PathBuf {
@@ -470,6 +475,8 @@ fn horizontal_select_reopened_upper(world: &mut ApplicationWorld) {
 fn cancel_and_escape(world: &mut ApplicationWorld) {
     let cancel = world.run_in_window("Create Constraint", "Cancel").center();
     synthetic_click(world, diagnostics::pointer_pixels(cancel));
+    let status = world.window_text("##status-bar");
+    SCRATCH.with(|cell| cell.borrow_mut().pre_escape_status = Some(status));
     world.escape();
     world.pump(Vec::new());
 }
