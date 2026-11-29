@@ -371,6 +371,15 @@ fn detect_geometric_conflict(
             }
         }
     }
+    if kind == GEO_CONSTRAINT_COINCIDENT
+        && let [a, b] = *refs
+    {
+        if point_is_fixed(geometry, SketchEntityId(a))
+            && point_is_fixed(geometry, SketchEntityId(b))
+        {
+            return Some(GeometricConflict::FixedOrReference);
+        }
+    }
     if kind == GEO_CONSTRAINT_TANGENT
         && let [a, b] = *refs
     {

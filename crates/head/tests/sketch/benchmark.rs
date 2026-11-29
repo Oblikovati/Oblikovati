@@ -13,10 +13,16 @@ mod circle_center_point;
 mod circle_tangent;
 #[path = "coincident/context.rs"]
 mod coincident_context;
+#[path = "coincident/fixtures.rs"]
+mod coincident_fixtures;
+#[path = "coincident/junction.rs"]
+mod coincident_junction;
 #[path = "coincident/move_relation.rs"]
 mod coincident_move_relation;
 #[path = "coincident/multi_move.rs"]
 mod coincident_multi_move;
+#[path = "coincident/overlap.rs"]
+mod coincident_overlap;
 #[path = "coincident/points.rs"]
 mod coincident_points;
 #[path = "coincident/segments.rs"]

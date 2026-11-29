@@ -230,7 +230,12 @@ fn pair_range(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<SketchDistan
         | [
             MeasurePick::Curve(curve),
             MeasurePick::Point(point) | MeasurePick::Middle(point),
-        ] => sketch_point_curve_distance_range(sketch, point, curve),
+        ] => {
+            if let Some(line_range) = point_to_line_range(sketch, point, curve) {
+                return Ok(line_range);
+            }
+            sketch_point_curve_distance_range(sketch, point, curve)
+        }
         [
             MeasurePick::Point(first) | MeasurePick::Middle(first),
             MeasurePick::Point(second) | MeasurePick::Middle(second),
@@ -252,6 +257,37 @@ fn pair_range(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<SketchDistan
         }
     };
     range.map_err(|cause| cause.to_string())
+}
+fn point_to_line_range(
+    sketch: &Sketch2D,
+    point: [f64; 2],
+    curve: SketchEntityId,
+) -> Option<SketchDistanceRange> {
+    let line = sketch.line(curve).ok()?;
+    let a = sketch.point(line.endpoints[0]).ok()?.position;
+    let b = sketch.point(line.endpoints[1]).ok()?.position;
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let len_sq = dx * dx + dy * dy;
+    if len_sq <= f64::EPSILON {
+        return None;
+    }
+    let t = ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / len_sq;
+    let foot = [a[0] + t * dx, a[1] + t * dy];
+    let min_dist = (point[0] - foot[0]).hypot(point[1] - foot[1]);
+    let da = (point[0] - a[0]).hypot(point[1] - a[1]);
+    let db = (point[0] - b[0]).hypot(point[1] - b[1]);
+    let (max_dist, far) = if da >= db { (da, a) } else { (db, b) };
+    Some(SketchDistanceRange {
+        minimum: oblikovati_martensite::planar_curve::sketch::SketchDistanceWitness {
+            distance: min_dist,
+            points: [point, foot],
+        },
+        maximum: oblikovati_martensite::planar_curve::sketch::SketchDistanceWitness {
+            distance: max_dist,
+            points: [point, far],
+        },
+    })
 }
 fn conic_pair_center_distance(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Option<f64> {
     let [MeasurePick::Curve(first), MeasurePick::Curve(second)] = picks else {
