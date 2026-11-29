@@ -10,6 +10,8 @@ use oblikovati_api::types::{DOCUMENT_DRAWING, DOCUMENT_PRESENTATION};
 use std::rc::Rc;
 #[path = "assembly_place_dialog.rs"]
 mod assembly_place_dialog;
+#[path = "auxiliary_view_dialog.rs"]
+mod auxiliary_view_dialog;
 #[path = "base_view_dialog.rs"]
 mod base_view_dialog;
 #[path = "base_view_modals.rs"]
@@ -64,6 +66,7 @@ impl WorkspaceArea {
 pub(crate) struct DocumentWorkspaces {
     insert: InsertDialog,
     base_view: base_view_dialog::BaseViewDialog,
+    auxiliary_view: auxiliary_view_dialog::AuxiliaryViewDialog,
     sheet_interaction: drawing_sheet_interaction::DrawingSheetInteraction,
     assembly_place: assembly_place_dialog::AssemblyPlaceDialog,
     expecting_presentation: bool,
@@ -74,6 +77,7 @@ impl Default for DocumentWorkspaces {
         Self {
             insert: InsertDialog::new(),
             base_view: Default::default(),
+            auxiliary_view: Default::default(),
             sheet_interaction: Default::default(),
             assembly_place: Default::default(),
             expecting_presentation: false,
@@ -87,6 +91,7 @@ impl DocumentWorkspaces {
         registry: &mut crate::dockable_lifecycle::DockRegistry,
     ) -> Result<(), String> {
         self.base_view.register_dockable(registry)?;
+        self.auxiliary_view.register_dockable(registry)?;
         self.assembly_place.register_dockable(registry)
     }
     pub(crate) fn sync_before_docking(
@@ -95,6 +100,7 @@ impl DocumentWorkspaces {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.base_view.sync_before_docking(state, actions);
+        self.auxiliary_view.sync_before_docking(state, actions);
         self.assembly_place.sync_before_docking(state, actions);
     }
     pub(crate) fn request_assembly_place(&mut self) {
@@ -102,6 +108,12 @@ impl DocumentWorkspaces {
     }
     pub(crate) fn request_base_view(&mut self) {
         self.base_view.request();
+    }
+    pub(crate) fn request_auxiliary_view(&mut self, state: &GuiCommandState) {
+        self.auxiliary_view.request(state);
+    }
+    pub(crate) fn status_prompt(&self) -> Option<&'static str> {
+        self.auxiliary_view.status_prompt()
     }
     pub(crate) fn take_selected_drawing_view(&mut self) -> Option<String> {
         self.sheet_interaction.take_selected_view()
@@ -125,6 +137,7 @@ impl DocumentWorkspaces {
         self.expecting_presentation
             || self.insert.opening
             || self.base_view.needs_frame()
+            || self.auxiliary_view.needs_frame()
             || self.assembly_place.needs_frame()
     }
     /// Draw the active document's surroundings; example: `workspaces.panel(ui, &state, area)`.
@@ -145,14 +158,21 @@ impl DocumentWorkspaces {
         match state.document_type {
             Some(DOCUMENT_DRAWING) if !detached => {
                 draw_active_sheet(ui, state, area);
-                self.sheet_interaction
-                    .handle(ui, state, area, &mut self.base_view);
+                self.sheet_interaction.handle(
+                    ui,
+                    state,
+                    area,
+                    &mut self.base_view,
+                    &mut self.auxiliary_view,
+                    actions,
+                );
             }
             Some(DOCUMENT_PRESENTATION) => presentation_panels(ui, area),
             _ => {}
         }
         self.insert.panel(ui);
         self.base_view.panel(ui, state, actions);
+        self.auxiliary_view.panel(ui, state, actions);
         self.assembly_place.panel(ui, state, actions);
     }
 }

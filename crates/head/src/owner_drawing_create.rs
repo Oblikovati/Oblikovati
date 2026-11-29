@@ -13,6 +13,8 @@ use oblikovati_model::drawing::{
     ProjectedDirection, projected_orientation,
 };
 use std::path::Path;
+#[path = "owner_drawing_auxiliary.rs"]
+pub(super) mod auxiliary;
 
 impl<
     O: TransactionObserver,
@@ -41,7 +43,14 @@ impl<
             .drawing
             .clone()
             .ok_or("active drawing: expected drawing content")?;
-        let views = build_requested_views(&drawing_snapshot, request)?;
+        let mut views = build_requested_views(&drawing_snapshot, request)?;
+        if !drawing_snapshot.model_reference().is_empty()
+            && drawing_snapshot.model_reference() != reference
+        {
+            for view in &mut views {
+                view.model_reference = Some(reference.clone());
+            }
+        }
         self.with_drawing_part(source, |part, history, document| {
             for view in &views {
                 project_evaluated_part(history, document, view, part)?;
@@ -56,9 +65,11 @@ impl<
                     .drawing
                     .as_mut()
                     .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                drawing
-                    .set_model_reference(&reference)
-                    .map_err(|cause| cause.to_string())?;
+                if drawing.model_reference().is_empty() {
+                    drawing
+                        .set_model_reference(&reference)
+                        .map_err(|cause| cause.to_string())?;
+                }
                 let sheet = drawing.active_sheet();
                 for view in &views {
                     drawing
@@ -102,6 +113,7 @@ impl<
                             name: next_name,
                             orientation: Some(orientation),
                             scale: Some(request.scale),
+                            scale_from_base: request.scale_from_base,
                             style: Some(style),
                             show_label: Some(request.show_label),
                             label_text: request.label_text.as_deref(),
@@ -118,28 +130,25 @@ impl<
         request: &oblikovati_gui::GuiBaseViewRequest,
     ) -> Result<(u64, String, bool), String> {
         self.require_editable_drawing(request.drawing)?;
-        if request.editing_view.is_some() {
-            let reference = self
+        if let Some(editing_name) = request.editing_view.as_deref() {
+            let session = self
                 .files
                 .workspace()
                 .session(request.drawing)
-                .map_err(|cause| cause.to_string())?
+                .map_err(|cause| cause.to_string())?;
+            let drawing = session
                 .snapshot()
                 .drawing
                 .as_ref()
-                .ok_or("active drawing: expected drawing content")?
-                .model_reference()
+                .ok_or("active drawing: expected drawing content")?;
+            let views = &drawing.sheets()[drawing.active_sheet()].views;
+            let reference = views
+                .iter()
+                .find(|v| v.name == editing_name)
+                .map(|v| v.resolved_model_reference(views, drawing.model_reference()))
+                .unwrap_or_else(|| drawing.model_reference())
                 .to_owned();
-            let source = self
-                .files
-                .drawing_reference(request.drawing, &reference)
-                .or(self
-                    .files
-                    .resolve_parameter_source(&reference)
-                    .map_err(|cause| cause.to_string())?)
-                .ok_or_else(|| {
-                    format!("drawing model {reference:?}: expected an open or attached part")
-                })?;
+            let source = self.resolve_attached_drawing_source(request.drawing, &reference)?;
             return Ok((source, reference, false));
         }
         if let Some(path) = request
@@ -218,7 +227,7 @@ impl<
         Ok(reference)
     }
 
-    fn require_editable_drawing(&self, drawing: u64) -> Result<(), String> {
+    pub(super) fn require_editable_drawing(&self, drawing: u64) -> Result<(), String> {
         if self
             .files
             .deferred_drawing_views(drawing)
@@ -250,30 +259,9 @@ impl<
 
     fn check_drawing_reference_compatibility(
         &self,
-        drawing_id: u64,
-        reference: &str,
+        _drawing_id: u64,
+        _reference: &str,
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(drawing_id)
-            .map_err(|cause| cause.to_string())?;
-        let drawing = session
-            .snapshot()
-            .drawing
-            .as_ref()
-            .ok_or("active drawing: expected drawing content")?;
-        if drawing.model_reference() != reference
-            && drawing
-                .sheets()
-                .iter()
-                .any(|sheet| !sheet.views.is_empty() || !sheet.annotations.is_empty())
-        {
-            return Err(format!(
-                "drawing source {reference:?}: expected the existing model reference {:?}",
-                drawing.model_reference()
-            ));
-        }
         Ok(())
     }
 }

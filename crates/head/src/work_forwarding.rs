@@ -54,18 +54,7 @@ macro_rules! forward_owner_view_work {
         ) -> Result<bool, String> {
             self.$owner.set_document_units_from_gui(document, request)
         }
-        fn base_view_preview_from_gui(
-            &mut self,
-            request: Option<&oblikovati_gui::GuiBaseViewRequest>,
-        ) -> Result<bool, String> {
-            self.$owner.base_view_preview_from_gui(request)
-        }
-        fn base_view_from_gui(
-            &mut self,
-            request: &oblikovati_gui::GuiBaseViewRequest,
-        ) -> Result<bool, String> {
-            self.$owner.base_view_from_gui(request)
-        }
+        crate::work_drawing::forward_drawing_work!($owner);
         fn place_component_from_gui(
             &mut self,
             assembly: u64,

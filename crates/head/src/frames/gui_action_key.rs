@@ -19,11 +19,13 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetUiScale(_)
         | GuiShellAction::SetDocumentUnits { .. }
         | GuiShellAction::CreateDrawingBaseView(_)
+        | GuiShellAction::CreateDrawingAuxiliaryView(_)
         | GuiShellAction::PlaceComponent { .. }
         | GuiShellAction::PlaceComponentFile { .. }
         | GuiShellAction::PreviewComponent(_)
         | GuiShellAction::PreviewComponentFile { .. }
         | GuiShellAction::PreviewDrawingBaseView(_)
+        | GuiShellAction::PreviewDrawingAuxiliaryView(_)
         | GuiShellAction::SetSketchOptions(_)
         | GuiShellAction::SetDocumentSketchSettings { .. }
         | GuiShellAction::SetSketchIsolation(_)

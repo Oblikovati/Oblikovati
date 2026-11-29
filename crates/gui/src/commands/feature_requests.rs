@@ -16,10 +16,27 @@ pub struct GuiBaseViewRequest {
     pub orientation: String,
     pub style: String,
     pub scale: f64,
+    pub scale_from_base: Option<bool>,
     pub center: [f64; 2],
     pub show_label: bool,
     pub label_text: Option<String>,
     pub projected: Vec<GuiProjectedViewRequest>,
+}
+/// One auxiliary drawing view derived from a parent view and a linear model edge.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GuiAuxiliaryViewRequest {
+    pub drawing: u64,
+    pub parent_view: String,
+    pub name: String,
+    pub edge_start: [f64; 2],
+    pub edge_end: [f64; 2],
+    pub edge_dir: [f64; 2],
+    pub edge_midpoint: [f64; 2],
+    pub center: [f64; 2],
+    pub scale: f64,
+    pub scale_from_base: bool,
+    pub style: String,
+    pub show_label: bool,
 }
 /// Transient profile preview request owned by the current document.
 #[derive(Clone, Debug, PartialEq)]
@@ -114,6 +131,14 @@ pub struct GuiExtrudeEditRequest {
     pub taper: Option<String>,
 }
 
+/// Sheet-space alignment guide shown while placing an auxiliary view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GuiAuxiliaryGuide {
+    pub edge_start: [f64; 2],
+    pub edge_end: [f64; 2],
+    pub anchor: [f64; 2],
+    pub preview_center: [f64; 2],
+}
 /// Sheet-space display geometry and any model-resolution failure.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiDrawingProjection {
@@ -122,6 +147,7 @@ pub struct GuiDrawingProjection {
     pub view_bounds_mm: std::collections::BTreeMap<String, [[f64; 2]; 2]>,
     pub preview_bounds_mm: Option<[[f64; 2]; 2]>,
     pub preview_scale: Option<f64>,
+    pub auxiliary_guide: Option<GuiAuxiliaryGuide>,
     pub parts_lists: Vec<oblikovati_model::drawing::DrawingPartsListPresentation>,
     pub error: Option<String>,
 }
@@ -131,6 +157,7 @@ pub struct GuiDrawingLine {
     pub points: Vec<[f64; 2]>,
     pub hidden: bool,
     pub preview: bool,
+    pub view_name: Option<String>,
 }
 /// One projected shaded triangle in sheet millimetres.
 #[derive(Clone, Debug, PartialEq)]

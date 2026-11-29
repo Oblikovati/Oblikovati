@@ -93,6 +93,7 @@ glyph_catalog! {
     SheetUnfold => "sheet-metal-unfold",
     DrawingBase => "drawing-base-view",
     DrawingProjected => "drawing-projected-view",
+    DrawingAuxiliary => "drawing-auxiliary-view",
     DrawingBreak => "drawing-break-view",
     DrawingCrop => "point-cloud-crop",
     DrawingSheet => "sheet-add",

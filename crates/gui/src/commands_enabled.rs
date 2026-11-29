@@ -109,7 +109,7 @@ impl GuiShellAction {
                     && state.document_units.is_some()
                     && !state.transaction_open
             }
-            Self::PreviewDrawingBaseView(None) => true,
+            Self::PreviewDrawingBaseView(None) | Self::PreviewDrawingAuxiliaryView(None) => true,
             Self::PlaceComponent { assembly, request } => {
                 state.document == Some(*assembly)
                     && !state.active_express()
@@ -151,6 +151,22 @@ impl GuiShellAction {
                     && state.documents.iter().any(|row| {
                         row.id == *source && matches!(row.type_.as_str(), "part" | "assembly")
                     })
+            }
+            Self::PreviewDrawingAuxiliaryView(Some(request)) => {
+                Self::CreateDrawingAuxiliaryView(request.clone()).enabled(state)
+            }
+            Self::CreateDrawingAuxiliaryView(request) => {
+                let edge_ok = request.edge_dir.iter().all(|v| v.is_finite())
+                    && request.edge_dir[0].hypot(request.edge_dir[1]) > 1e-9;
+                state.document == Some(request.drawing)
+                    && !state.drawing_updates_deferred
+                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
+                    && !state.transaction_open
+                    && !request.parent_view.trim().is_empty()
+                    && edge_ok
+                    && request.scale.is_finite()
+                    && request.scale > 0.
+                    && request.center.iter().all(|value| value.is_finite())
             }
             Self::PreviewDrawingBaseView(Some(request)) => {
                 Self::CreateDrawingBaseView(request.clone()).enabled(state)

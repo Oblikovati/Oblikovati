@@ -2,8 +2,8 @@
 use super::{DrawingError, spelling, validation::require_label};
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
-    BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DRAFTING_ANSI, DRAWING_VIEW_BASE,
-    DRAWING_VIEW_PROJECTED, DraftingStandard, DrawingViewStyle, DrawingViewType,
+    BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DRAFTING_ANSI, DRAWING_VIEW_AUXILIARY,
+    DRAWING_VIEW_BASE, DRAWING_VIEW_PROJECTED, DraftingStandard, DrawingViewStyle, DrawingViewType,
     FROM_BASE_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
 };
 use serde::{Deserialize, Serialize};
@@ -108,12 +108,84 @@ fn format_ratio_number(value: f64) -> String {
     }
 }
 
+/// Orthonormal 3D viewing frame for an auxiliary view derived from a parent edge.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuxiliaryProjectionFrame {
+    pub normal: [f64; 3],
+    pub x_direction: [f64; 3],
+}
+
+/// Derive a 3D auxiliary projection frame perpendicular to a 2D straight edge on the parent view.
+pub fn auxiliary_frame_from_parent_edge(
+    parent_orientation: BaseViewOrientation,
+    edge_dir_sheet: [f64; 2],
+    side: f64,
+) -> Result<AuxiliaryProjectionFrame, DrawingError> {
+    let edge_len = edge_dir_sheet[0].hypot(edge_dir_sheet[1]);
+    if !edge_len.is_finite() || edge_len <= 1e-9 || !side.is_finite() {
+        return Err(DrawingError(format!(
+            "auxiliary edge direction {edge_dir_sheet:?}: expected a non-zero finite direction"
+        )));
+    }
+    let [dx, dy] = [edge_dir_sheet[0] / edge_len, edge_dir_sheet[1] / edge_len];
+    let (z_raw, x_raw) = match parent_orientation {
+        BASE_VIEW_FRONT => ([0., -1., 0.], [-1., 0., 0.]),
+        BASE_VIEW_BACK => ([0., 1., 0.], [1., 0., 0.]),
+        BASE_VIEW_TOP => ([0., 0., 1.], [-1., 0., 0.]),
+        BASE_VIEW_BOTTOM => ([0., 0., -1.], [-1., 0., 0.]),
+        BASE_VIEW_RIGHT => ([1., 0., 0.], [0., -1., 0.]),
+        BASE_VIEW_LEFT => ([-1., 0., 0.], [0., 1., 0.]),
+        BASE_VIEW_ISO => ([1., -1., 1.], [-1., -1., 0.]),
+        _ => {
+            return Err(DrawingError(format!(
+                "parent orientation {parent_orientation:?}: expected a standard base orientation"
+            )));
+        }
+    };
+    let z = normalize3(z_raw);
+    let x = normalize3(x_raw);
+    let up = normalize3(cross3(x, z));
+    let hinge = normalize3([
+        dx * x[0] + dy * up[0],
+        dx * x[1] + dy * up[1],
+        dx * x[2] + dy * up[2],
+    ]);
+    let sign = if side < 0. { -1. } else { 1. };
+    let normal = normalize3([
+        sign * (-dy * x[0] + dx * up[0]),
+        sign * (-dy * x[1] + dx * up[1]),
+        sign * (-dy * x[2] + dx * up[2]),
+    ]);
+    Ok(AuxiliaryProjectionFrame {
+        normal,
+        x_direction: hinge,
+    })
+}
+
+fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+fn normalize3(v: [f64; 3]) -> [f64; 3] {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if len <= 1e-12 {
+        [0., 0., 1.]
+    } else {
+        [v[0] / len, v[1] / len, v[2] / len]
+    }
+}
+
 /// Editable fields for updating an existing base view definition.
 #[derive(Default)]
 pub struct DrawingBaseViewEdit<'a> {
     pub name: Option<&'a str>,
     pub orientation: Option<BaseViewOrientation>,
     pub scale: Option<f64>,
+    pub scale_from_base: Option<bool>,
     pub style: Option<DrawingViewStyle>,
     pub show_label: Option<bool>,
     pub label_text: Option<&'a str>,
@@ -162,6 +234,12 @@ pub struct DrawingBaseViewDefinition {
     label_y_mm: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_view: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub independent_scale: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_reference: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auxiliary_frame: Option<AuxiliaryProjectionFrame>,
 }
 impl DrawingBaseViewDefinition {
     /// Define a base view without inventing its projection; example: `DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1., [100.,100.])?`.
@@ -187,6 +265,9 @@ impl DrawingBaseViewDefinition {
             label_x_mm: 0.,
             label_y_mm: 0.,
             parent_view: None,
+            independent_scale: false,
+            model_reference: None,
+            auxiliary_frame: None,
         };
         view.validate()?;
         Ok(view)
@@ -206,6 +287,47 @@ impl DrawingBaseViewDefinition {
         view.hide_label = true;
         view.validate()?;
         Ok(view)
+    }
+    /// Define an auxiliary child view projected normal to a straight edge of its parent view.
+    pub fn new_auxiliary(
+        name: &str,
+        parent_view: &str,
+        parent_orientation: BaseViewOrientation,
+        frame: AuxiliaryProjectionFrame,
+        scale: f64,
+        center: [f64; 2],
+    ) -> Result<Self, DrawingError> {
+        let mut view = Self::new(name, parent_orientation, scale, center)?;
+        view.kind = DRAWING_VIEW_AUXILIARY;
+        view.style = FROM_BASE_VIEW_STYLE;
+        view.parent_view = Some(parent_view.into());
+        view.auxiliary_frame = Some(frame);
+        view.validate()?;
+        Ok(view)
+    }
+    /// Whether this child view inherits its scale from its parent view.
+    pub fn scale_from_base(&self) -> bool {
+        self.parent_view.is_some() && !self.independent_scale
+    }
+    /// Resolve the model reference for this view, falling back to its parent or the drawing default.
+    pub fn resolved_model_reference<'a>(
+        &'a self,
+        views: &'a [Self],
+        default_reference: &'a str,
+    ) -> &'a str {
+        if let Some(reference) = self.model_reference.as_deref()
+            && !reference.is_empty()
+        {
+            return reference;
+        }
+        if let Some(parent_name) = self.parent_view.as_deref()
+            && let Some(parent) = views.iter().find(|candidate| candidate.name == parent_name)
+            && let Some(reference) = parent.model_reference.as_deref()
+            && !reference.is_empty()
+        {
+            return reference;
+        }
+        default_reference
     }
     /// Resolve `FROM_BASE_VIEW_STYLE` against the sheet's views.
     pub fn resolved_style(&self, views: &[Self]) -> DrawingViewStyle {
@@ -276,12 +398,14 @@ impl DrawingBaseViewDefinition {
         Ok(())
     }
     fn require_view_options(&self) -> Result<(), DrawingError> {
-        if !matches!(self.kind, DRAWING_VIEW_BASE | DRAWING_VIEW_PROJECTED)
-            || spelling::base_orientation::name(&self.orientation).is_none()
+        if !matches!(
+            self.kind,
+            DRAWING_VIEW_BASE | DRAWING_VIEW_PROJECTED | DRAWING_VIEW_AUXILIARY
+        ) || spelling::base_orientation::name(&self.orientation).is_none()
             || spelling::view_style::name(&self.style).is_none()
         {
             return Err(DrawingError(format!(
-                "view {:?}, kind {:?}, orientation {:?}, style {:?}: expected a base or projected view with canonical orientation and style",
+                "view {:?}, kind {:?}, orientation {:?}, style {:?}: expected a base, projected, or auxiliary view with canonical orientation and style",
                 self.name, self.kind, self.orientation, self.style
             )));
         }

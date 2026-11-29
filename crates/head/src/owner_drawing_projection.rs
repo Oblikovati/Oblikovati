@@ -2,14 +2,14 @@
 //! Drawing display state follows the current drawing and referenced part generations.
 use super::*;
 use oblikovati_api::types::{SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE};
-use oblikovati_drawing::{project_evaluated_part, sample_shaded_triangles};
-use oblikovati_gui::{GuiDrawingLine, GuiDrawingProjection, GuiDrawingShadedTriangle};
+use oblikovati_drawing::project_evaluated_part;
+use oblikovati_gui::{GuiDrawingLine, GuiDrawingProjection};
 use oblikovati_model::drawing::{
     DrawingAnnotationDefinition, DrawingDocument, drawing_view_bounds,
 };
 use std::collections::BTreeMap;
 
-type ProjectionKey = (u64, u64, u64);
+type ProjectionKey = (u64, Vec<(u64, u64)>);
 #[derive(Default)]
 pub(super) struct DrawingProjectionCache(BTreeMap<u64, (ProjectionKey, GuiDrawingProjection)>);
 pub(super) struct DrawingViewPreview {
@@ -71,6 +71,7 @@ impl<
                 .extend(preview.projection.shaded_triangles.clone());
             output.preview_bounds_mm = preview.projection.preview_bounds_mm;
             output.preview_scale = preview.projection.preview_scale;
+            output.auxiliary_guide = preview.projection.auxiliary_guide;
         }
         self.drawing_projections
             .borrow_mut()
@@ -123,12 +124,19 @@ impl<
                 let effective_style = view.resolved_style(&views);
                 let projected = project_evaluated_part(history, document, view, part)?;
                 let first = output.lines.len();
-                append_curves(&mut output, &projected, effective_style, history, document)?;
+                append_curves(
+                    &mut output,
+                    &projected,
+                    effective_style,
+                    history,
+                    document,
+                    None,
+                )?;
                 if matches!(
                     effective_style,
                     SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE
                 ) {
-                    append_shaded(&mut output, view, part, true)?;
+                    super::drawing_create::auxiliary::append_shaded(&mut output, view, part, true)?;
                 }
                 if index == 0 {
                     let points = output.lines[first..]
@@ -143,23 +151,39 @@ impl<
         for line in &mut projection.lines {
             line.preview = true;
         }
+        self.install_drawing_preview(
+            request.drawing,
+            source,
+            request.editing_view.clone(),
+            projection,
+        )?;
+        Ok(true)
+    }
+
+    pub(super) fn install_drawing_preview(
+        &mut self,
+        drawing_id: u64,
+        source: u64,
+        editing_view: Option<String>,
+        projection: GuiDrawingProjection,
+    ) -> Result<(), String> {
         let workspace = self.files.workspace();
         let drawing = workspace
-            .session(request.drawing)
+            .session(drawing_id)
             .map_err(|cause| cause.to_string())?;
         let source_session = workspace
             .session(source)
             .map_err(|cause| cause.to_string())?;
         self.drawing_view_preview = Some(DrawingViewPreview {
-            drawing: request.drawing,
+            drawing: drawing_id,
             drawing_generation: drawing.generation(),
             source,
             source_generation: source_session.generation(),
-            editing_view: request.editing_view.clone(),
+            editing_view,
             focus: workspace.focus_identity(),
             projection,
         });
-        Ok(true)
+        Ok(())
     }
 
     fn drawing_projection(
@@ -215,38 +239,26 @@ impl<
         drawing: &DrawingDocument,
         skip_view: Option<&str>,
     ) -> Result<GuiDrawingProjection, String> {
-        let name = drawing.model_reference();
-        let source = match self.files.drawing_reference(drawing_id, name) {
-            Some(source) => Some(source),
-            None => self
-                .files
-                .resolve_parameter_source(name)
-                .map_err(|cause| cause.to_string())?,
+        let sheet = &drawing.sheets()[drawing.active_sheet()];
+        let default_source = self.resolve_part_source(drawing_id, drawing.model_reference())?;
+        let mut source_generations = BTreeMap::new();
+        source_generations.insert(default_source, self.source_generation(default_source)?);
+        let mut view_sources = Vec::with_capacity(sheet.views.len());
+        for view in &sheet.views {
+            let reference = view.resolved_model_reference(&sheet.views, drawing.model_reference());
+            let source = if reference == drawing.model_reference() {
+                default_source
+            } else {
+                self.resolve_part_source(drawing_id, reference)?
+            };
+            if let std::collections::btree_map::Entry::Vacant(slot) =
+                source_generations.entry(source)
+            {
+                slot.insert(self.source_generation(source)?);
+            }
+            view_sources.push(source);
         }
-        .ok_or_else(|| {
-            self.files
-                .drawing_reference_error(drawing_id, name)
-                .map(str::to_owned)
-                .unwrap_or_else(|| {
-                    format!("drawing model {name:?}: expected an open part document")
-                })
-        })?;
-        if self
-            .files
-            .document_type(source)
-            .map_err(|cause| cause.to_string())?
-            != oblikovati_api::types::DOCUMENT_PART
-        {
-            return Err(format!(
-                "drawing model {name:?}: expected a part; assembly drawing views are unavailable"
-            ));
-        }
-        let session = self
-            .files
-            .workspace()
-            .session(source)
-            .map_err(|cause| cause.to_string())?;
-        let key = (generation, source, session.generation());
+        let key: ProjectionKey = (generation, source_generations.into_iter().collect());
         if skip_view.is_none()
             && let Some((_, cached)) = self
                 .drawing_projections
@@ -257,11 +269,10 @@ impl<
         {
             return Ok(cached.clone());
         }
-        let sheet = &drawing.sheets()[drawing.active_sheet()];
         let mut output = if sheet.views.is_empty() {
             GuiDrawingProjection::default()
         } else {
-            self.evaluate_drawing_projection(source, drawing, skip_view)
+            self.evaluate_drawing_projection(&view_sources, drawing, skip_view)
                 .unwrap_or_else(|error| GuiDrawingProjection {
                     error: Some(error),
                     ..Default::default()
@@ -272,7 +283,7 @@ impl<
             .iter()
             .any(DrawingAnnotationDefinition::requires_model)
         {
-            match self.drawing_parts_lists(source, drawing) {
+            match self.drawing_parts_lists(default_source, drawing) {
                 Ok(tables) => output.parts_lists = tables,
                 Err(error) => {
                     output.error.get_or_insert(error);
@@ -288,6 +299,39 @@ impl<
         Ok(output)
     }
 
+    fn resolve_part_source(&self, drawing_id: u64, name: &str) -> Result<u64, String> {
+        let source = self
+            .resolve_attached_drawing_source(drawing_id, name)
+            .map_err(|_| {
+                self.files
+                    .drawing_reference_error(drawing_id, name)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| {
+                        format!("drawing model {name:?}: expected an open part document")
+                    })
+            })?;
+        if self
+            .files
+            .document_type(source)
+            .map_err(|e| e.to_string())?
+            != oblikovati_api::types::DOCUMENT_PART
+        {
+            return Err(format!(
+                "drawing model {name:?}: expected a part; assembly drawing views are unavailable"
+            ));
+        }
+        Ok(source)
+    }
+
+    fn source_generation(&self, source: u64) -> Result<u64, String> {
+        Ok(self
+            .files
+            .workspace()
+            .session(source)
+            .map_err(|cause| cause.to_string())?
+            .generation())
+    }
+
     fn drawing_parts_lists(
         &self,
         source: u64,
@@ -300,28 +344,41 @@ impl<
 
     fn evaluate_drawing_projection(
         &mut self,
-        source: u64,
+        view_sources: &[u64],
         drawing: &DrawingDocument,
         skip_view: Option<&str>,
     ) -> Result<GuiDrawingProjection, String> {
-        self.with_drawing_part(source, |part, history, document| {
-            let mut output = GuiDrawingProjection::default();
-            let views = &drawing.sheets()[drawing.active_sheet()].views;
-            for definition in views {
-                if skip_view == Some(definition.name.as_str()) {
-                    continue;
-                }
-                let style = definition.resolved_style(views);
+        let mut output = GuiDrawingProjection::default();
+        let views = &drawing.sheets()[drawing.active_sheet()].views;
+        for (definition, &source) in views.iter().zip(view_sources.iter()) {
+            if skip_view == Some(definition.name.as_str()) {
+                continue;
+            }
+            let style = definition.resolved_style(views);
+            self.with_drawing_part(source, |part, history, document| {
                 let projection = project_evaluated_part(history, document, definition, part)?;
                 let first = output.lines.len();
-                append_curves(&mut output, &projection, style, history, document)?;
+                append_curves(
+                    &mut output,
+                    &projection,
+                    style,
+                    history,
+                    document,
+                    Some(&definition.name),
+                )?;
                 if matches!(style, SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE) {
-                    append_shaded(&mut output, definition, part, false)?;
+                    super::drawing_create::auxiliary::append_shaded(
+                        &mut output,
+                        definition,
+                        part,
+                        false,
+                    )?;
                 }
                 keep_view_bounds(&mut output, first, &definition.name);
-            }
-            Ok(output)
-        })
+                Ok(())
+            })?;
+        }
+        Ok(output)
     }
 
     pub(super) fn with_drawing_part<T>(
@@ -359,6 +416,7 @@ fn saved_sheet_projection(
                 points: line.points.clone(),
                 hidden: line.hidden,
                 preview: false,
+                view_name: Some(view.view.clone()),
             }));
         keep_view_bounds(&mut projection, first, &view.view);
     }
@@ -380,6 +438,7 @@ fn append_curves(
     style: oblikovati_api::types::DrawingViewStyle,
     history: &oblikovati_model::history::DocumentEditHistory,
     document: oblikovati_model::identity::DocumentGuid,
+    view_name: Option<&str>,
 ) -> Result<(), String> {
     let lines = oblikovati_drawing::sample_projection(view, style, history, document)?;
     output
@@ -388,31 +447,8 @@ fn append_curves(
             points: line.points,
             hidden: line.hidden,
             preview: false,
+            view_name: view_name.map(str::to_owned),
         }));
-    Ok(())
-}
-
-fn append_shaded(
-    output: &mut GuiDrawingProjection,
-    view: &oblikovati_model::drawing::DrawingBaseViewDefinition,
-    part: &oblikovati_model::feature::part::PartFeatureEvaluation<
-        oblikovati_martensite::NamedSolid,
-        oblikovati_martensite::EvaluationFailure,
-    >,
-    preview: bool,
-) -> Result<(), String> {
-    let triangles = sample_shaded_triangles(view, part)?;
-    output
-        .shaded_triangles
-        .extend(
-            triangles
-                .into_iter()
-                .map(|triangle| GuiDrawingShadedTriangle {
-                    points: triangle.points,
-                    shade: triangle.shade,
-                    preview,
-                }),
-        );
     Ok(())
 }
 

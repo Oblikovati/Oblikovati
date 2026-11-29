@@ -137,7 +137,15 @@ fn base_projection(
             view.scale
         ));
     }
-    let frame = standard_frame(view.orientation, body_bounds_center(shapes)?)?;
+    let origin = body_bounds_center(shapes)?;
+    let frame = match view.auxiliary_frame {
+        Some(aux) => DrawingProjectionFrame {
+            origin,
+            normal: aux.normal,
+            x_direction: aux.x_direction,
+        },
+        None => standard_frame(view.orientation, origin)?,
+    };
     let rotation = sheet_rotation(view.rotation_deg)?;
     Ok(DrawingBaseProjection {
         curves: project(frame)?,

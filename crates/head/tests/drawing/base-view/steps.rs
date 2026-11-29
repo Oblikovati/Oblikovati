@@ -6,7 +6,7 @@ use oblikovati_api::types::DRAWING_VIEW_PROJECTED;
 use oblikovati_gui::{GuiDocumentTemplate, GuiTemplateKind, GuiTemplateUnits};
 
 mod edit_steps;
-mod helpers;
+pub(super) mod helpers;
 use helpers::*;
 
 #[given("a disposable copy of `fixtures/cad/blank-drawing.odd` is open on its drawing sheet")]
