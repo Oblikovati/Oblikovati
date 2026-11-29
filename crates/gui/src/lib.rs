@@ -81,6 +81,7 @@ mod selection_filter;
 pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind};
 mod freeform_add_distance_dialog;
 mod freeform_box_dialog;
+mod freeform_convert_dialog;
 mod freeform_cylinder_dialog;
 mod freeform_edit_form_dialog;
 mod freeform_exports;

@@ -50,6 +50,8 @@ mod solid_freeform_add_distance;
 mod solid_freeform_box;
 #[path = "../freeform-bridge/steps.rs"]
 mod solid_freeform_bridge;
+#[path = "../freeform-convert/steps.rs"]
+mod solid_freeform_convert;
 #[path = "../freeform-crease-edges/steps.rs"]
 mod solid_freeform_crease_edges;
 #[path = "../freeform-cylinder/steps.rs"]

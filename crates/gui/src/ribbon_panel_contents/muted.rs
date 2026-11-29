@@ -274,6 +274,12 @@ pub(super) fn part_freeform_controls(
             "Face",
             crate::GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open),
         ),
+        (
+            "Convert",
+            crate::GuiShellAction::Freeform(crate::GuiFreeformAction::Convert(
+                crate::GuiFreeformConvertAction::Open,
+            )),
+        ),
     ]
     .into_iter()
     .enumerate()

@@ -12,6 +12,10 @@ pub use crate::freeform_box_dialog::{
 pub use crate::freeform_bridge_dialog::{
     GuiFreeformBridgeAction, GuiFreeformBridgeSide, GuiFreeformBridgeState,
 };
+pub use crate::freeform_convert_dialog::{
+    GuiFreeformConvertAction, GuiFreeformConvertPick, GuiFreeformConvertPreview,
+    GuiFreeformConvertPreviewState, GuiFreeformConvertRequest, GuiFreeformConvertSpacing,
+};
 pub use crate::freeform_cylinder_dialog::{
     GuiFreeformCylinderAction, GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget,
     GuiFreeformCylinderPreview, GuiFreeformCylinderPreviewState, GuiFreeformCylinderRequest,

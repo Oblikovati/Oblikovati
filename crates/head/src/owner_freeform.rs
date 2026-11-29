@@ -7,6 +7,8 @@ pub(super) mod add_distance;
 pub(super) mod bridge;
 #[path = "owner_freeform_bridge_mesh.rs"]
 pub(super) mod bridge_mesh;
+#[path = "owner_freeform_convert.rs"]
+pub(super) mod convert;
 #[path = "owner_freeform_crease.rs"]
 pub(super) mod crease;
 #[path = "owner_freeform_crease_mesh.rs"]
@@ -105,6 +107,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) crease: crease::FreeformCreaseOwnerState,
     pub(in crate::owner) thicken: thicken::FreeformThickenOwnerState,
     pub(in crate::owner) bridge: bridge::FreeformBridgeOwnerState,
+    pub(in crate::owner) convert: convert::FreeformConvertOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -127,6 +130,7 @@ impl FreeformOwnerState {
         self.crease.clear_draft();
         self.thicken.clear();
         self.bridge.clear_draft();
+        self.convert.clear_draft();
     }
 }
 
@@ -277,6 +281,7 @@ impl<
             GuiFreeformAction::Bridge(action) => self.freeform_bridge_command(action),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
+            GuiFreeformAction::Convert(action) => self.freeform_convert_command(action),
         }
     }
 
