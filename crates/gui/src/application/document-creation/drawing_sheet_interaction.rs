@@ -234,6 +234,13 @@ impl DrawingSheetInteraction {
                 (pointer, minimum, maximum, dimensions),
                 &mut crop_tools.break_out,
                 &mut crop_tools.drawing_sketch,
+            ) || super::drawing_slice_overlay::handle_sheet_input(
+                ui,
+                state,
+                drawing,
+                state.drawing_projections.get(&id),
+                (pointer, minimum, maximum, dimensions),
+                &mut crop_tools.slice_view,
             ))
         {
         } else if !over_ui && inside_sheet && auxiliary_view.is_active() {

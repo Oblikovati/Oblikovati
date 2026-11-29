@@ -5,6 +5,8 @@ mod browser_blocks;
 mod browser_drawing_break_out;
 #[path = "browser_drawing_crop.rs"]
 mod browser_drawing_crop;
+#[path = "browser_drawing_slice.rs"]
+mod browser_drawing_slice;
 #[path = "browser_inline_edit.rs"]
 pub(crate) mod browser_inline_edit;
 #[path = "browser_model_state.rs"]

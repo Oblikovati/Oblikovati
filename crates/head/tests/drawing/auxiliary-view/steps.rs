@@ -244,7 +244,8 @@ fn verify_aux_form_closes(_world: &mut ApplicationWorld) {
     assert!(
         window_geometry("Auxiliary View").is_none()
             && window_geometry("Detail View").is_none()
-            && window_geometry("Break Out").is_none(),
-        "expected Auxiliary View / Detail View / Break Out form closed"
+            && window_geometry("Break Out").is_none()
+            && window_geometry("Slice").is_none(),
+        "expected Auxiliary View / Detail View / Break Out / Slice form closed"
     );
 }

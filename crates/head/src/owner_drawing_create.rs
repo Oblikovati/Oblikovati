@@ -11,6 +11,8 @@ pub(super) mod drawing_crop;
 pub(super) mod drawing_detail;
 #[path = "owner_drawing_section.rs"]
 pub(super) mod drawing_section;
+#[path = "owner_drawing_slice.rs"]
+pub(super) mod drawing_slice;
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
     BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DOCUMENT_DRAWING, DOCUMENT_PART,

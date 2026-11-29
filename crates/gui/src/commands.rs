@@ -35,6 +35,7 @@ pub enum GuiShellAction {
     DrawingSection(GuiDrawingSectionAction),
     DrawingBreak(GuiDrawingBreakAction),
     DrawingBreakOut(GuiDrawingBreakOutAction),
+    DrawingSlice(GuiDrawingSliceAction),
     DrawingCrop(GuiDrawingCropAction),
     SetDrawingViewAlignment(GuiDrawingViewAlignmentRequest),
     PlaceComponent {
@@ -447,7 +448,6 @@ pub enum GuiShellAction {
     PreviewExtrude(Option<GuiExtrudePreview>),
     /// Accept a certified extrusion draft and its optional new body name.
     CommitExtrudeDraft(Box<GuiExtrudePreview>, Option<String>, bool),
-    /// Ask the document owner to validate the current extrusion expression.
     ValidateExtrudeDistance {
         document: u64,
         distance: String,
@@ -463,7 +463,6 @@ pub enum GuiShellAction {
     SetSelectionMode(GuiSelectionMode),
     OpenSelectionFilter,
     OpenHistoryBrowser,
-    /// Move a document's transaction cursor.
     JumpHistoryTo {
         document: u64,
         position: i64,

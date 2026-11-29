@@ -62,6 +62,10 @@ pub(crate) struct BrowserView {
     pub edit_drawing_break_out: Option<(String, String)>,
     /// Set when Repeat Break Out is chosen from a Break Out browser entry context menu.
     pub repeat_drawing_break_out: bool,
+    /// The drawing `(view_name, slice_name)` chosen for Edit Slice in the browser menu.
+    pub edit_drawing_slice: Option<(String, String)>,
+    /// Set when Repeat Slice is chosen from a Slice browser entry context menu.
+    pub repeat_drawing_slice: bool,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
     /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
@@ -232,6 +236,8 @@ impl BrowserView {
         self.feature_expansion.is_some()
             || self.edit_drawing_break_out.is_some()
             || self.repeat_drawing_break_out
+            || self.edit_drawing_slice.is_some()
+            || self.repeat_drawing_slice
             || self.body_properties.needs_frame()
             || self.find.needs_frame()
             || self.geometry.needs_frame()

@@ -26,6 +26,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::DrawingSection(_)
         | GuiShellAction::DrawingBreak(_)
         | GuiShellAction::DrawingBreakOut(_)
+        | GuiShellAction::DrawingSlice(_)
         | GuiShellAction::DrawingCrop(_)
         | GuiShellAction::SetDrawingViewAlignment(_)
         | GuiShellAction::PlaceComponent { .. }

@@ -8,6 +8,9 @@ pub use self::drawing_break::GuiDrawingBreakAction;
 #[path = "drawing_break_out.rs"]
 pub mod drawing_break_out;
 pub use self::drawing_break_out::GuiDrawingBreakOutAction;
+#[path = "drawing_slice.rs"]
+pub mod drawing_slice;
+pub use self::drawing_slice::GuiDrawingSliceAction;
 #[path = "drawing_crop.rs"]
 pub mod drawing_crop;
 pub use self::drawing_crop::GuiDrawingCropAction;
@@ -18,11 +21,12 @@ pub use super::feature_requests::{
     GuiAuxiliaryGuide, GuiAuxiliaryViewRequest, GuiBaseViewRequest, GuiDetailPropertiesEditRequest,
     GuiDetailViewRequest, GuiDrawingBreakBoundary, GuiDrawingBreakOutBoundary,
     GuiDrawingCropBoundary, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection,
-    GuiDrawingShadedTriangle, GuiDrawingViewAlignmentMode, GuiDrawingViewAlignmentRequest,
-    GuiExtrudeDistanceValidation, GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit,
-    GuiExtrudeProfileHover, GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest,
-    GuiFilletRequest, GuiLayoutComponent, GuiMoveBodyRequest, GuiProjectedViewRequest,
-    GuiProjectedViewsCreateRequest, GuiShellFeatureRequest,
+    GuiDrawingShadedTriangle, GuiDrawingSliceLine, GuiDrawingViewAlignmentMode,
+    GuiDrawingViewAlignmentRequest, GuiExtrudeDistanceValidation, GuiExtrudeEditRequest,
+    GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover, GuiExtrudeProfilePick,
+    GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest, GuiLayoutComponent,
+    GuiMoveBodyRequest, GuiProjectedViewRequest, GuiProjectedViewsCreateRequest,
+    GuiShellFeatureRequest,
 };
 pub use super::line_style::GuiSketchLineStyle;
 pub use super::misc::{GuiOffsetPlaneBase, GuiOffsetPlaneValidation, GuiSelectionMode};
