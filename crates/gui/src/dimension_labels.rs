@@ -24,6 +24,7 @@ pub struct GuiDimensionLabel {
     pub witnesses: Option<[[i32; 2]; 2]>,
     pub unit: Option<String>,
     pub text: String,
+    pub basic_box: bool,
     pub role: GuiDimensionLabelRole,
     /// A driving dimension opens its value editor on a double-click.
     pub edit: Option<crate::GuiDimensionEdit>,
@@ -89,6 +90,15 @@ pub(crate) fn draw_dimension_labels(
         .rounding(2.)
         .filled(true)
         .build();
+        if label.basic_box {
+            draw.add_rect(
+                [top_left[0] - 3., top_left[1] - 3.],
+                [lower[0] + 1., lower[1] + 1.],
+                color,
+            )
+            .thickness(1.5)
+            .build();
+        }
         crate::widget_abi::background_literal_text(ui, top_left, color, &label.text);
         if let Some(unit) = label.unit.as_deref() {
             let prefix = if unit == "°" { "" } else { " " };

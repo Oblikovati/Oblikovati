@@ -4,9 +4,10 @@ use crate::{
     GuiParameterAck, GuiParameterDrafts, GuiParameterRow, GuiParameterSnapshot,
     GuiParameterTextEdit, GuiParameterTextField, GuiParameterTextTarget,
 };
-use imgui::{Condition, TableColumnFlags, TableColumnSetup, TableFlags, Ui};
+use imgui::{Condition, Ui};
 mod control_identity;
 mod create;
+mod export_xml;
 mod group;
 mod group_manager;
 mod linked_tables;
@@ -91,6 +92,11 @@ pub enum GuiParameterAction {
         parameter: u64,
         field: GuiParameterToggleField,
         value: bool,
+    },
+    ExportXml {
+        document: u64,
+        filename: String,
+        key_only: bool,
     },
 }
 /// A document-level change to immutable-keyed parameter groups.
@@ -190,6 +196,7 @@ pub(crate) struct ParameterPanel {
     group: group::ParameterGroupEditor,
     group_manager: group_manager::ParameterGroupManager,
     link_picker: linked_tables::LinkPicker,
+    export_xml: export_xml::ParameterExportXml,
 }
 impl DockableWindow for ParameterPanel {}
 impl ParameterPanel {
@@ -217,6 +224,7 @@ impl ParameterPanel {
             group: Default::default(),
             group_manager: Default::default(),
             link_picker: Default::default(),
+            export_xml: Default::default(),
         })
     }
     pub(crate) fn replace_snapshot(
@@ -290,7 +298,8 @@ impl ParameterPanel {
             }
             GuiParameterAction::Toggle { .. }
             | GuiParameterAction::Row { .. }
-            | GuiParameterAction::DeleteLinkedTable { .. } => self.issue = result.err(),
+            | GuiParameterAction::DeleteLinkedTable { .. }
+            | GuiParameterAction::ExportXml { .. } => self.issue = result.err(),
         }
     }
     pub(crate) fn draw(&mut self, ui: &Ui) -> Vec<GuiParameterAction> {
@@ -300,7 +309,7 @@ impl ParameterPanel {
             return actions;
         }
         let mut open = self.open.is_open();
-        crate::widget_abi::window_size(ui, [1020., 480.], Condition::FirstUseEver);
+        crate::widget_abi::window_size(ui, [1020., 560.], Condition::FirstUseEver);
         Self::dockable_window(ui, "Parameters", &mut open)
             .build(|| self.draw_body(ui, &mut actions));
         if !open {
@@ -390,20 +399,44 @@ impl ParameterPanel {
             ui.text("Open a part or assembly to edit parameters.");
             return;
         };
+        if crate::widget_abi::button(ui, "Export to XML...", [0.; 2]) {
+            self.export_xml
+                .request(snapshot.document, "Part1-params.xml".into());
+        }
+        self.export_xml.draw(ui, actions);
+        ui.same_line();
+        if crate::widget_abi::button(ui, "Done", [0.; 2]) {
+            self.open.set_open(false);
+        }
         let filter = self.search.trim().to_lowercase();
-        draw_parameter_section(
+        export_xml::draw_parameter_section(
             ui,
             "Model Parameters",
-            false,
+            "model",
             snapshot,
             &filter,
             &mut self.drafts,
             actions,
         );
-        draw_parameter_section(
+        if snapshot
+            .rows
+            .iter()
+            .any(|r| r.detail.parameter_info.kind == "reference")
+        {
+            export_xml::draw_parameter_section(
+                ui,
+                "Reference Parameters",
+                "reference",
+                snapshot,
+                &filter,
+                &mut self.drafts,
+                actions,
+            );
+        }
+        export_xml::draw_parameter_section(
             ui,
             "User Parameters",
-            true,
+            "user",
             snapshot,
             &filter,
             &mut self.drafts,
@@ -415,70 +448,9 @@ impl ParameterPanel {
         if let Some(issue) = &self.issue {
             ui.text_wrapped(issue.replace('\0', "\\0"));
         }
-        if crate::widget_abi::button(ui, "Done", [0.; 2]) {
-            self.open.set_open(false);
-        }
     }
 }
-fn draw_parameter_section(
-    ui: &Ui,
-    title: &str,
-    user: bool,
-    snapshot: &GuiParameterSnapshot,
-    filter: &str,
-    drafts: &mut GuiParameterDrafts,
-    actions: &mut Vec<GuiParameterAction>,
-) {
-    ui.separator();
-    ui.text(title);
-    let rows: Vec<_> = snapshot
-        .rows
-        .iter()
-        .filter(|row| parameter_matches(row, user, filter))
-        .collect();
-    if rows.is_empty() {
-        ui.text("(none)");
-        return;
-    }
-    let height = ui.frame_height_with_spacing() * (rows.len().min(8) + 1) as f32;
-    let flags =
-        TableFlags::BORDERS | TableFlags::ROW_BG | TableFlags::SCROLL_Y | TableFlags::RESIZABLE;
-    let Some(_table) =
-        crate::widget_abi::begin_table_with_sizing(ui, title, 10, flags, [0., height], 0.)
-    else {
-        return;
-    };
-    configure_parameter_columns(ui);
-    for row in rows {
-        rows::draw_parameter_row(ui, snapshot.document, row, drafts, actions);
-    }
-}
-fn configure_parameter_columns(ui: &Ui) {
-    for column in [
-        "Name",
-        "Consumed By",
-        "Unit",
-        "Equation",
-        "Nominal Value",
-        "Model Value",
-        "Tolerance",
-        "Key",
-        "Export",
-        "Comment",
-    ] {
-        if column == "Equation" {
-            // #4126: give expressions more space while keeping columns resizable.
-            let mut setup = TableColumnSetup::new(column);
-            setup.flags = TableColumnFlags::WIDTH_STRETCH;
-            setup.init_width_or_weight = 1.5;
-            ui.table_setup_column_with(setup);
-        } else {
-            ui.table_setup_column(column);
-        }
-    }
-    ui.table_setup_scroll_freeze(0, 1);
-    ui.table_headers_row();
-}
+#[cfg(test)]
 fn parameter_matches(row: &GuiParameterRow, user: bool, filter: &str) -> bool {
     let information = &row.detail.parameter_info;
     if (information.kind == "user") != user {

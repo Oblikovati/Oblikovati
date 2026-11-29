@@ -68,7 +68,7 @@ fn dimension_choice_action(
 }
 const TITLE: &str = "Edit Dimension";
 const DRIVEN_TITLE: &str = "Driven Dimension";
-const SIZE: [f32; 2] = [240., 110.];
+const SIZE: [f32; 2] = [260., 120.];
 const REFUSAL_SIZE: [f32; 2] = [440., 200.];
 const INVALID_TEXT: [f32; 4] = [0.95, 0.2, 0.2, 1.];
 
@@ -167,10 +167,7 @@ impl GuiDimensionValueEditor {
         Self::dockable_window(ui, title, &mut window_open)
             .focused(focus_window)
             .build(|| {
-                ui.text(&edit.name);
-                if !self.unplaced {
-                    ui.same_line();
-                }
+                ui.text(format!("Edit Dimension : {}", edit.name));
                 if self.unplaced {
                     if let Some(refusal) = state
                         .dimension_draft

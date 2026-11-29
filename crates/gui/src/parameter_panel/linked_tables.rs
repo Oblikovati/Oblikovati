@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use imgui::TableFlags;
 use oblikovati_api::wire::DerivedParameterTableInfo;
 #[derive(Default)]
 pub(super) struct LinkPicker {

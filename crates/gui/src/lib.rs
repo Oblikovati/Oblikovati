@@ -121,29 +121,27 @@ pub use application::viewport_orientation::{
     GuiCubeFace, GuiNavigationMode, GuiOrientCommand, GuiOrientationLayout, GuiViewAxes,
     GuiViewCommand, GuiViewProjection, GuiViewStep,
 };
-pub use application::workspace_layout::body_properties::{GuiAppearanceChoice, GuiBodyPhysical};
-pub use application::workspace_layout::browser_origin::GuiOriginAxis;
-pub use sketch::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
-pub use sketch::constraint_glyphs::{
-    GuiConstraintCandidate, GuiConstraintGlyph, GuiConstraintHover,
+pub use application::workspace_layout::{
+    body_properties::{GuiAppearanceChoice, GuiBodyPhysical},
+    browser_origin::GuiOriginAxis,
+    object_visibility::GuiOverlayCategory,
 };
-pub use sketch::curvature::{GuiCurvatureAction, GuiCurvatureSettings, GuiCurvatureSliders};
-pub use sketch::dimension_edit::{GuiDimensionEdit, GuiDimensionValue};
-pub use sketch::inspect::{
-    GuiInspectAction, GuiMeasurePanel, GuiSketchCandidate, GuiSketchContext, GuiSketchRelation,
-    GuiSketchRepeat, GuiSketchSelectionContext,
+pub use sketch::{
+    constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState},
+    constraint_glyphs::{GuiConstraintCandidate, GuiConstraintGlyph, GuiConstraintHover},
+    curvature::{GuiCurvatureAction, GuiCurvatureSettings, GuiCurvatureSliders},
+    dimension_edit::{GuiDimensionEdit, GuiDimensionValue},
+    dimension_properties::{
+        GuiDimensionPropertiesEdit, GuiDimensionPropertiesSnapshot, GuiDocumentDimensionSettings,
+    },
+    inspect::*,
+    line::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField},
+    move_tool::{GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus},
+    precise_input::{GuiPreciseMode, GuiPrecisePoint, GuiPreciseTarget, GuiTriadCommand},
+    region_properties::GuiRegionPanel,
+    text::*,
+    trim::GuiSketchTrimAction,
 };
-pub use sketch::line::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField};
-pub use sketch::move_tool::{GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus};
-pub use sketch::precise_input::{
-    GuiPreciseMode, GuiPrecisePoint, GuiPreciseTarget, GuiTriadCommand,
-};
-pub use sketch::region_properties::GuiRegionPanel;
-pub use sketch::text::{
-    GuiSketchTextAction, GuiSketchTextDraft, GuiSketchTextEditorFields, GuiSketchTextFieldSources,
-    GuiSketchTextFormatting, GuiSketchTextPresetId,
-};
-pub use sketch::trim::GuiSketchTrimAction;
 mod sketch_flyouts;
 mod sketch_formats;
 mod sketch_tools;
@@ -466,7 +464,6 @@ pub use dimensions::{
 pub use work_axis_action::{GuiWorkAxisAction, GuiWorkAxisDisplay, GuiWorkAxisMode};
 mod dimension_labels;
 pub use application::view_visibility::*;
-pub use application::workspace_layout::object_visibility::GuiOverlayCategory;
 pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
 mod clear_appearance;
 mod constraint_settings_ui;

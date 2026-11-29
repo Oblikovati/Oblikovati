@@ -377,6 +377,7 @@ impl GuiFrameEngine {
         );
         self.dimension_value_editor
             .panel(ui, request, &dimension_positions, &mut selected);
+        self.dimension_properties.panel(ui, request, &mut selected);
         external_panels::draw(
             &self.external_docks,
             ui,

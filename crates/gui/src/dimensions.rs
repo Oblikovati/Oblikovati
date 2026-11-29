@@ -23,12 +23,16 @@ pub struct GuiDimensionTypeMenu {
 pub const DUPLICATE_DIMENSION_REFUSAL: &str = "Sketch dimension already exists";
 
 /// UI intent for one owner draft; example: `GuiDimensionAction::Start`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum GuiDimensionAction {
     Start,
     SetOrientation(String),
     SetType(String),
     ToggleSelectedDriven,
+    OpenProperties,
+    CloseProperties,
+    ApplyProperties(crate::GuiDimensionPropertiesEdit),
+    ApplyDocumentSettings(crate::GuiDocumentDimensionSettings),
     Apply {
         id: u64,
         expression: String,

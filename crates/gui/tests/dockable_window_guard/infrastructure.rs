@@ -321,4 +321,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("sketch/spline.rs", "TENSION_WINDOW"),
     ("sketch/spline.rs", "COMPLETION_WINDOW"),
     ("sketch/spline.rs", "modal:ERROR_MODAL"),
+    // Dimension Properties failure modal and Parameters Export to XML modals.
+    ("sketch/dimension-properties/mod.rs", "modal:FAILURE_MODAL"),
+    ("parameter_panel/export_xml.rs", "modal:EXPORT_TITLE"),
+    ("parameter_panel/export_xml.rs", "modal:OPTIONS_TITLE"),
 ];

@@ -109,6 +109,8 @@ pub struct GuiCommandState {
     pub parameters: Vec<oblikovati_api::wire::ParameterInfo>,
     /// Typed document metadata for the iProperties editor.
     pub document_properties: Vec<oblikovati_api::wire::PropertyInfo>,
+    /// Open sketch Dimension Properties dialog target, if any.
+    pub dimension_properties: Option<crate::GuiDimensionPropertiesSnapshot>,
     /// Component occurrence tree projected for the Assembly Bill of Materials window.
     pub assembly_bom_components: Vec<oblikovati_model::assembly_bom::BomSourceComponent>,
     /// The active part model-state property table.
