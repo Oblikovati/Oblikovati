@@ -369,6 +369,12 @@ pub struct GuiCommandState {
     pub freeform_add_distance_pick: Option<crate::GuiFreeformAddDistancePick>,
     /// Visible distance annotations attached to the active Freeform editing session.
     pub freeform_distance_annotations: Vec<crate::GuiFreeformDistanceAnnotation>,
+    /// True while the Freeform Insert Edge dialog is open for edge picking.
+    pub freeform_insert_edge_active: bool,
+    /// Generation-scoped preview snapshot for the active Freeform Insert Edge draft.
+    pub freeform_insert_edge_preview: Option<crate::GuiFreeformInsertEdgePreviewState>,
+    /// Latest edge pick routed to the active Freeform Insert Edge dialog.
+    pub freeform_insert_edge_pick: Option<crate::GuiFreeformInsertEdgePick>,
 }
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).

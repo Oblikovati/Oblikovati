@@ -52,6 +52,8 @@ mod solid_freeform_box;
 mod solid_freeform_cylinder;
 #[path = "../freeform-face/steps.rs"]
 mod solid_freeform_face;
+#[path = "../freeform-insert-edge/steps.rs"]
+mod solid_freeform_insert_edge;
 #[path = "../freeform-plane/steps.rs"]
 mod solid_freeform_plane;
 #[path = "../freeform-quadball/steps.rs"]

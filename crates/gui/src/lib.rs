@@ -85,6 +85,7 @@ mod freeform_cylinder_dialog;
 mod freeform_edit_form_dialog;
 mod freeform_exports;
 mod freeform_face_dialog;
+mod freeform_insert_edge_dialog;
 mod freeform_plane_dialog;
 mod freeform_quadball_dialog;
 mod freeform_sphere_dialog;

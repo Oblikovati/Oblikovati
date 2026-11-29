@@ -55,6 +55,7 @@ impl<
         let smooth = !self.create_features.freeform.faceted_display;
         let translucent = self.create_features.freeform.translucent;
         let mut tris = self.active_form_distance_annotation_triangles(document, form_id);
+        tris.extend(self.active_form_inserted_edge_triangles(document, form_id));
         if def.is_finished() && smooth && !translucent {
             return Ok((tris, false));
         }

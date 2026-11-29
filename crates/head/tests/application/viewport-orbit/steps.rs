@@ -269,6 +269,7 @@ fn click_ok(world: &mut ApplicationWorld) {
         "Box",
         "Simplify",
         "Plane",
+        "Insert Edge",
     ] {
         if diagnostics::window_geometry(window).is_some() {
             let button = world.run_in_window(window, "OK").center();

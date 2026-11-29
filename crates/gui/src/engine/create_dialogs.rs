@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bundled dockable dialogs for Part Create features to keep GuiFrameEngine modular.
+#[path = "freeform_dialogs.rs"]
+mod freeform_dialogs;
 use crate::{GuiCommandState, GuiShellAction, icons::GuiRibbonIcons};
 
 #[derive(Default)]
@@ -39,18 +41,9 @@ pub(super) struct CreateFeatureDialogs {
         crate::sketch_driven_pattern_dialog::SketchDrivenPatternDialog,
     pub(super) copy_object: crate::copy_object_dialog::CopyObjectDialog,
     pub(super) bend_part: crate::bend_part_dialog::BendPartDialog,
-    pub(super) freeform_box: crate::freeform_box_dialog::FreeformBoxDialog,
     pub(super) repair_bodies: crate::repair_bodies_dialog::RepairBodiesDialog,
     pub(super) ipart: crate::ipart_dialog::IpartDialog,
-    pub(super) freeform_sphere: crate::freeform_sphere_dialog::FreeformSphereDialog,
-    pub(super) freeform_cylinder: crate::freeform_cylinder_dialog::FreeformCylinderDialog,
-    pub(super) freeform_torus: crate::freeform_torus_dialog::FreeformTorusDialog,
-    pub(super) freeform_quadball: crate::freeform_quadball_dialog::FreeformQuadballDialog,
-    pub(super) freeform_plane: crate::freeform_plane_dialog::FreeformPlaneDialog,
-    pub(super) freeform_face: crate::freeform_face_dialog::FreeformFaceDialog,
-    pub(super) freeform_edit_form: crate::freeform_edit_form_dialog::FreeformEditFormDialog,
-    pub(super) freeform_add_distance:
-        crate::freeform_add_distance_dialog::FreeformAddDistanceDialog,
+    freeform: freeform_dialogs::FreeformDialogs,
 }
 
 impl CreateFeatureDialogs {
@@ -90,17 +83,9 @@ impl CreateFeatureDialogs {
         self.sketch_driven_pattern.register_dockable(registry)?;
         self.copy_object.register_dockable(registry)?;
         self.bend_part.register_dockable(registry)?;
-        self.freeform_box.register_dockable(registry)?;
         self.repair_bodies.register_dockable(registry)?;
         self.ipart.register_dockable(registry)?;
-        self.freeform_sphere.register_dockable(registry)?;
-        self.freeform_cylinder.register_dockable(registry)?;
-        self.freeform_torus.register_dockable(registry)?;
-        self.freeform_quadball.register_dockable(registry)?;
-        self.freeform_plane.register_dockable(registry)?;
-        self.freeform_face.register_dockable(registry)?;
-        self.freeform_edit_form.register_dockable(registry)?;
-        self.freeform_add_distance.register_dockable(registry)?;
+        self.freeform.register_dockables(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -150,7 +135,7 @@ impl CreateFeatureDialogs {
         self.work_plane
             .status_prompt()
             .or_else(|| self.unwrap.status_prompt())
-            .or_else(|| self.freeform_face.status_prompt())
+            .or_else(|| self.freeform.face.status_prompt())
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| {
                 state
@@ -334,31 +319,6 @@ impl CreateFeatureDialogs {
             GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::OpenEdit(f)) => {
                 self.surface_trim.open(state, Some(f), actions)
             }
-            GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => {
-                self.freeform_sphere.close(actions);
-                self.freeform_box.open(state, actions)
-            }
-            GuiShellAction::FreeformCylinder(crate::GuiFreeformCylinderAction::Open) => {
-                self.freeform_cylinder.open(state, actions)
-            }
-            GuiShellAction::FreeformTorus(crate::GuiFreeformTorusAction::Open) => {
-                self.freeform_torus.open(state, actions)
-            }
-            GuiShellAction::FreeformQuadball(crate::GuiFreeformQuadballAction::Open) => {
-                self.freeform_quadball.open(state, actions)
-            }
-            GuiShellAction::FreeformPlane(crate::GuiFreeformPlaneAction::Open) => {
-                self.freeform_plane.open(state, actions)
-            }
-            GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open) => {
-                self.freeform_face.open(state)
-            }
-            GuiShellAction::Freeform(crate::GuiFreeformAction::OpenEditForm) => {
-                self.freeform_edit_form.open(state, actions)
-            }
-            GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance(
-                crate::GuiFreeformAddDistanceAction::Open,
-            )) => self.freeform_add_distance.open(state, actions),
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }
@@ -374,14 +334,12 @@ impl CreateFeatureDialogs {
             GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open) => {
                 self.extract_ifeature.open(state, actions)
             }
-            GuiShellAction::FreeformSphere(crate::GuiFreeformSphereAction::Open) => {
-                self.freeform_box.close(actions);
-                self.freeform_sphere.open(state, actions)
-            }
             GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open) => {
                 self.insert_ifeature.open(state, actions)
             }
-            _ => {}
+            other => {
+                let _ = self.freeform.open(state, &other, actions);
+            }
         }
     }
 
@@ -418,17 +376,9 @@ impl CreateFeatureDialogs {
         self.sketch_driven_pattern.close(actions);
         self.copy_object.close(actions);
         self.bend_part.close(actions);
-        self.freeform_box.close(actions);
         self.repair_bodies.close(actions);
         self.ipart.close();
-        self.freeform_sphere.close(actions);
-        self.freeform_cylinder.close(actions);
-        self.freeform_torus.close(actions);
-        self.freeform_quadball.close(actions);
-        self.freeform_plane.close(actions);
-        self.freeform_face.close(actions);
-        self.freeform_edit_form.close(actions);
-        self.freeform_add_distance.close(actions);
+        self.freeform.close_all(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -480,17 +430,8 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, ctx, selected);
         self.copy_object.panel(ui, commands, ctx, selected);
         self.bend_part.panel(ui, commands, ctx, selected);
-        self.freeform_box.panel(ui, commands, ctx, selected);
         self.repair_bodies.panel(ui, commands, area, selected);
         self.ipart.panel(ui, commands, area, selected);
-        self.freeform_sphere.panel(ui, commands, ctx, selected);
-        self.freeform_cylinder.panel(ui, commands, ctx, selected);
-        self.freeform_torus.panel(ui, commands, ctx, selected);
-        self.freeform_quadball.panel(ui, commands, ctx, selected);
-        self.freeform_plane.panel(ui, commands, ctx, selected);
-        self.freeform_face.panel(ui, commands, ctx, selected);
-        self.freeform_edit_form.panel(ui, commands, ctx, selected);
-        self.freeform_add_distance
-            .panel(ui, commands, ctx, selected);
+        self.freeform.draw(ui, commands, ctx, selected);
     }
 }

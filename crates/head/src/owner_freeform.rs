@@ -7,6 +7,8 @@ pub(super) mod add_distance;
 pub(super) mod cylinder;
 #[path = "owner_freeform_cylinder_mesh.rs"]
 pub(super) mod cylinder_mesh;
+#[path = "owner_freeform_insert_edge.rs"]
+pub(super) mod insert_edge;
 #[path = "owner_freeform_mesh.rs"]
 pub(super) mod mesh;
 #[path = "owner_freeform_overlay.rs"]
@@ -90,6 +92,7 @@ pub(in crate::owner) struct FreeformOwnerState {
     pub(in crate::owner) quadball_preview: Option<quadball::FreeformQuadballPreview>,
     pub(in crate::owner) plane: plane::FreeformPlaneOwnerState,
     pub(in crate::owner) add_distance: add_distance::FreeformAddDistanceOwnerState,
+    pub(in crate::owner) insert_edge: insert_edge::FreeformInsertEdgeOwnerState,
 }
 
 impl FreeformOwnerState {
@@ -109,6 +112,7 @@ impl FreeformOwnerState {
         self.plane.picked_plane = None;
         self.plane.preview = None;
         self.add_distance.clear_draft();
+        self.insert_edge.clear_draft();
     }
 }
 
@@ -251,6 +255,7 @@ impl<
             GuiFreeformAction::OpenEditForm | GuiFreeformAction::CloseEditForm => Ok(false),
             GuiFreeformAction::Finish => self.finish_active_freeform(),
             GuiFreeformAction::AddDistance(action) => self.freeform_add_distance_command(action),
+            GuiFreeformAction::InsertEdge(action) => self.freeform_insert_edge_command(action),
         }
     }
 
