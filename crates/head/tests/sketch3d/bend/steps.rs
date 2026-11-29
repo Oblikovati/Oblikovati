@@ -64,6 +64,8 @@ fn no_command_active(world: &mut ApplicationWorld) {
                 && !st.coincident_active
                 && !st.colinear_active
                 && !st.equal_active
+                && !st.fix_active
+                && !st.show_constraints_pick
         );
     }
 }

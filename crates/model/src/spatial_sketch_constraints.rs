@@ -47,7 +47,7 @@ pub struct SpatialSketchCoincident {
     pub hidden: bool,
 }
 
-/// A 3D Fix constraint locking a spatial sketch line or point in place.
+/// A 3D Fix constraint locking a spatial sketch point, line, or arc in place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpatialSketchFixConstraint {
@@ -289,9 +289,12 @@ pub(super) fn validate_constraints(
                 fix.id
             ));
         }
-        if !line_ids.contains(&fix.entity) && !point_ids.contains(&fix.entity) {
+        if !line_ids.contains(&fix.entity)
+            && !point_ids.contains(&fix.entity)
+            && !arc_ids.contains(&fix.entity)
+        {
             return Err(format!(
-                "spatial fix constraint {:?} entity {:?}: expected a point or line in the same sketch",
+                "spatial fix constraint {:?} entity {:?}: expected a point, line, or arc in the same sketch",
                 fix.id, fix.entity
             ));
         }

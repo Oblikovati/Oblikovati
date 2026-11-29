@@ -99,7 +99,10 @@ pub enum GuiSpatialSketchAction {
     StartColinear,
     StartEqual,
     StartEqualFromSearch,
+    StartFix,
+    StartShowConstraints,
     ApplyFixToSelected,
+    RemoveFixFromSelected,
     DeleteSelectedEntity,
     DeleteSelectedConstraints,
     ToggleConstruction,
@@ -155,7 +158,10 @@ impl GuiSpatialSketchAction {
             | Self::StartColinear
             | Self::StartEqual
             | Self::StartEqualFromSearch
+            | Self::StartFix
+            | Self::StartShowConstraints
             | Self::ApplyFixToSelected
+            | Self::RemoveFixFromSelected
             | Self::DeleteSelectedEntity
             | Self::DeleteSelectedConstraints
             | Self::ToggleConstruction

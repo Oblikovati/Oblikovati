@@ -204,6 +204,12 @@ impl SpatialSketch {
         &self.fix_constraints
     }
 
+    /// Return whether `entity` (point, line, or arc) has an active 3D Fix constraint.
+    /// Example: `sketch.is_entity_fixed(line.id)`.
+    pub fn is_entity_fixed(&self, entity: SketchEntityId) -> bool {
+        self.fix_constraints.iter().any(|fix| fix.entity == entity)
+    }
+
     pub fn colinear_constraints(&self) -> &[SpatialSketchColinearConstraint] {
         &self.colinear_constraints
     }

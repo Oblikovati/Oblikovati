@@ -468,3 +468,5 @@ mod coincident_tests;
 mod colinear_tests;
 #[path = "spatial_sketch_equal/tests.rs"]
 mod equal_tests;
+#[path = "spatial_sketch_fix/tests.rs"]
+mod fix_tests;

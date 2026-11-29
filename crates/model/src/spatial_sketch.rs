@@ -367,7 +367,7 @@ impl SpatialSketch {
         arcs: Vec<SpatialSketchArc>,
         center_points: Vec<SketchEntityId>,
     ) -> Result<Self, String> {
-        Self::with_complete_spatial_geometry(
+        Self::build_validated(
             self.id,
             self.name,
             points,
@@ -378,6 +378,9 @@ impl SpatialSketch {
             self.helices,
             self.constraints,
             self.axis_constraints,
+            self.fix_constraints,
+            self.colinear_constraints,
+            self.equal_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,

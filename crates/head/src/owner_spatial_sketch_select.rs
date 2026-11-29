@@ -185,7 +185,7 @@ impl<
                     .line_endpoints(line)
                     .is_some_and(|(a, b)| super::owner_sweep::ray_hits_segment(ray, [a, b], tol))
             })
-            .map(|l| l.id);
+            .map(|l| (l.id, spatial.is_entity_fixed(l.id)));
         let st = &mut self.create_features.spatial_sketch.line;
         st.selected_line = None;
         st.reposition_preview = false;
@@ -221,9 +221,9 @@ impl<
             st.pick_cue = None;
             return Ok(Some(true));
         }
-        if let Some(lid) = hit_line {
+        if let Some((lid, fixed)) = hit_line {
             st.selected_line = Some((sketch_id, lid));
-            st.reposition_preview = true;
+            st.reposition_preview = !fixed;
             st.pick_cue = None;
             return Ok(Some(true));
         }

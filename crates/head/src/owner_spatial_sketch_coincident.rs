@@ -77,6 +77,7 @@ impl<
         st.coincident.first = None;
         st.colinear.reset_for_sketch();
         st.equal.reset_for_sketch();
+        st.fix.reset_tool();
         true
     }
 
@@ -305,31 +306,6 @@ fn pick_coincident_target(
     None
 }
 
-const POINT_PURPLE: Rgba = Rgba {
-    r: 0.68,
-    g: 0.32,
-    b: 0.92,
-    a: 1.0,
-};
-const POINT_SELECTED_BLUE: Rgba = Rgba {
-    r: 0.20,
-    g: 0.55,
-    b: 1.0,
-    a: 1.0,
-};
-const POINT_HOVER_GREEN: Rgba = Rgba {
-    r: 0.15,
-    g: 0.85,
-    b: 0.25,
-    a: 1.0,
-};
-const FIX_GLYPH_GOLD: Rgba = Rgba {
-    r: 0.95,
-    g: 0.82,
-    b: 0.20,
-    a: 1.0,
-};
-
 pub(in crate::owner) fn append_free_points_and_fix_glyphs(
     axes: &mut Vec<ViewportDatumAxis>,
     sketch: &SpatialSketch,
@@ -355,27 +331,13 @@ pub(in crate::owner) fn append_free_points_and_fix_glyphs(
         let pkey = (sketch.id(), pt.id);
         let selected = state.arc.selected_point == Some(pkey);
         let hovered = !selected && state.arc.hovered_point == Some(pkey);
-        let color = if selected {
-            POINT_SELECTED_BLUE
-        } else if hovered {
-            POINT_HOVER_GREEN
-        } else {
-            POINT_PURPLE
-        };
+        let color = super::fix::spatial_free_point_color(sketch, pt.id, selected, hovered);
         push_cross(axes, pt.position, 0.16, color, selected);
     }
-    if state.show_constraints && active_spatial == Some(sketch.id()) {
-        for fix in sketch.fix_constraints() {
-            if fix.hidden {
-                continue;
-            }
-            if let Some(pos) = fix_glyph_position(sketch, fix) {
-                push_cross(axes, pos, 0.24, FIX_GLYPH_GOLD, false);
-            }
-        }
-    }
+    super::fix::append_fix_lock_glyphs(axes, sketch, state, active_spatial);
 }
 
+#[cfg(all(test, target_os = "linux"))]
 pub(in crate::owner) fn fix_glyph_position(
     sketch: &SpatialSketch,
     fix: &SpatialSketchFixConstraint,

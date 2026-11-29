@@ -254,7 +254,7 @@ pub(crate) fn spatial_context_menu(
                 GuiSpatialSketchAction::OpenSelectOther,
             ));
         }
-        draw_selected_line_menu(ui, actions);
+        draw_selected_line_menu(ui, line, actions);
         return true;
     }
     if line.selected_spline.is_some() {
@@ -293,7 +293,7 @@ pub(crate) fn spatial_context_menu(
                 GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility,
             ));
         }
-        draw_selected_line_menu(ui, actions);
+        draw_selected_line_menu(ui, line, actions);
         return true;
     }
     if line.selected_point.is_some() {
@@ -328,7 +328,7 @@ pub(crate) fn spatial_context_menu(
                 GuiSpatialSketchAction::OpenSelectOther,
             ));
         }
-        draw_selected_line_menu(ui, actions);
+        draw_selected_line_menu(ui, line, actions);
         return true;
     }
     if line.selected_line.is_none() {
@@ -349,7 +349,7 @@ pub(crate) fn spatial_context_menu(
             GuiSpatialSketchAction::DeleteSelectedEntity,
         ));
     }
-    draw_selected_line_menu(ui, actions);
+    draw_selected_line_menu(ui, line, actions);
     true
 }
 
@@ -388,11 +388,21 @@ fn draw_repeat_action(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<Gui
     }
 }
 
-fn draw_selected_line_menu(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+fn draw_selected_line_menu(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<GuiShellAction>) {
+    if line.selected_entity_fixed && ui.menu_item("Remove Fix Constraints") {
+        actions.push(GuiShellAction::SpatialSketch(
+            GuiSpatialSketchAction::RemoveFixFromSelected,
+        ));
+    }
     let items = [
         ("Copy", None),
         ("Edit 3D Sketch", None),
-        ("Delete Constraints", None),
+        (
+            "Delete Constraints",
+            Some(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::DeleteSelectedConstraints,
+            )),
+        ),
         (
             "Show All Constraints",
             Some(GuiShellAction::SpatialSketch(
@@ -402,7 +412,7 @@ fn draw_selected_line_menu(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
         (
             "Show Constraints",
             Some(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleShowConstraints(true),
+                GuiSpatialSketchAction::StartShowConstraints,
             )),
         ),
         ("Properties", None),

@@ -5,6 +5,7 @@ use super::bend::SpatialBendToolState;
 use super::coincident::SpatialCoincidentToolState;
 use super::colinear::{SpatialColinearToolState, active_spatial_status_prompt};
 use super::equal::SpatialEqualToolState;
+use super::fix::{SpatialFixToolState, fix_gui_fields};
 use super::pick::resolve_line_pick;
 use super::spline::{SpatialSplineToolState, spline_gui_fields};
 use super::*;
@@ -38,6 +39,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub coincident: SpatialCoincidentToolState,
     pub colinear: SpatialColinearToolState,
     pub equal: SpatialEqualToolState,
+    pub fix: SpatialFixToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
@@ -72,6 +74,7 @@ impl Default for SpatialLineToolState {
             coincident: SpatialCoincidentToolState::default(),
             colinear: SpatialColinearToolState::default(),
             equal: SpatialEqualToolState::default(),
+            fix: SpatialFixToolState::default(),
             spline: SpatialSplineToolState::default(),
             first_point: None,
             triad_origin: [0.0, 0.0, 0.0],
@@ -107,6 +110,7 @@ impl SpatialLineToolState {
         self.coincident.reset_for_sketch();
         self.colinear.reset_for_sketch();
         self.equal.reset_for_sketch();
+        self.fix.reset_for_sketch();
         self.spline.reset_for_sketch();
         self.clear_pending_input();
         self.selected_line = None;
@@ -125,6 +129,7 @@ impl SpatialLineToolState {
             || self.coincident.active
             || self.colinear.active
             || self.equal.active
+            || self.fix.any_active()
     }
 
     pub(in crate::owner) fn clear_pending_input(&mut self) {
@@ -189,6 +194,8 @@ impl<
             .selected_arc
             .is_some_and(|(sid, aid)| st.arc.curvature_arcs.contains(&(sid.0, aid.0)));
         let spline_fields = spline_gui_fields(st, spatial_snap);
+        let (selected_entity_fixed, visible_fix_glyphs) =
+            fix_gui_fields(sketch_id, st, spatial_snap);
         Some(GuiSpatialLineState {
             active: st.active,
             arc_mode: st.arc.mode,
@@ -253,6 +260,10 @@ impl<
             colinear_has_first: st.colinear.first_line.is_some(),
             equal_active: st.equal.active,
             equal_has_first: st.equal.first_entity.is_some(),
+            fix_active: st.fix.active,
+            show_constraints_pick: st.fix.show_constraints_pick,
+            selected_entity_fixed,
+            visible_fix_glyphs,
             selected_bend_annotation: st.bend.selected_annotation,
             selected_axis_constraint: st.bend.selected_axis_constraint,
             bend_annotations,
@@ -279,6 +290,7 @@ impl<
                 st.coincident.reset_for_sketch();
                 st.colinear.reset_for_sketch();
                 st.equal.reset_for_sketch();
+                st.fix.reset_tool();
                 st.clear_pending_input();
                 st.selected_line = None;
                 st.reposition_preview = false;
@@ -313,8 +325,15 @@ impl<
             GuiSpatialSketchAction::StartColinear => Ok(self.start_spatial_colinear()),
             GuiSpatialSketchAction::StartEqual => Ok(self.start_spatial_equal(false)),
             GuiSpatialSketchAction::StartEqualFromSearch => Ok(self.start_spatial_equal(true)),
+            GuiSpatialSketchAction::StartFix => Ok(self.start_spatial_fix()),
+            GuiSpatialSketchAction::StartShowConstraints => {
+                Ok(self.start_spatial_show_constraints())
+            }
             GuiSpatialSketchAction::ApplyFixToSelected => {
                 self.apply_spatial_fix_to_selected(document)
+            }
+            GuiSpatialSketchAction::RemoveFixFromSelected => {
+                self.remove_spatial_fix_from_selected(document)
             }
             GuiSpatialSketchAction::DeleteSelectedEntity => {
                 self.delete_selected_spatial_entity(document)
@@ -352,6 +371,7 @@ impl<
                 st.coincident.reset_for_sketch();
                 st.colinear.reset_for_sketch();
                 st.equal.reset_for_sketch();
+                st.fix.reset_tool();
                 st.clear_pending_input();
                 st.coincident_error = false;
                 st.candidates.clear();
@@ -422,25 +442,8 @@ impl<
             return Ok(None);
         };
         let tol = tolerance.unwrap_or(0.35).max(0.25);
-        if self.create_features.spatial_sketch.line.equal.active {
-            return self
-                .pick_spatial_equal(document, sketch_id, ray, tol)
-                .map(Some);
-        }
-        if self.create_features.spatial_sketch.line.colinear.active {
-            return self
-                .pick_spatial_colinear(document, sketch_id, ray, tol)
-                .map(Some);
-        }
-        if self.create_features.spatial_sketch.line.coincident.active {
-            return self
-                .pick_spatial_coincident(document, sketch_id, ray, tol)
-                .map(Some);
-        }
-        if self.create_features.spatial_sketch.line.bend.active {
-            return self
-                .pick_spatial_bend_corner(document, sketch_id, ray, tol)
-                .map(Some);
+        if let Some(handled) = self.pick_spatial_constraint_tool(document, sketch_id, ray, tol)? {
+            return Ok(Some(handled));
         }
         if !self.create_features.spatial_sketch.line.tool_active() {
             return self.pick_spatial_ready_mode(document, sketch_id, ray, tol);
