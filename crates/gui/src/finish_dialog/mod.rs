@@ -176,9 +176,10 @@ impl FinishDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
+        let valid_context = state.authoring == GuiAuthoringContext::Part
+            || (state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
+                && !state.active_express());
+        if self.document.is_some() && (self.document != state.document || !valid_context) {
             self.close(actions);
             return;
         }
@@ -332,5 +333,49 @@ impl FinishDialog {
                 None => actions.push(GuiShellAction::Finish(GuiFinishAction::Clear)),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oblikovati_api::{types::DOCUMENT_ASSEMBLY, wire::DocumentInfo};
+
+    fn assembly_state(document: u64, express: bool) -> GuiCommandState {
+        GuiCommandState {
+            document: Some(document),
+            document_type: Some(DOCUMENT_ASSEMBLY),
+            authoring: GuiAuthoringContext::OtherDocument,
+            documents: vec![DocumentInfo {
+                id: document,
+                name: "Assembly1.oad".into(),
+                express,
+                ..DocumentInfo::default()
+            }],
+            ..GuiCommandState::default()
+        }
+    }
+
+    #[test]
+    fn finish_dialog_stays_open_for_full_assembly_and_closes_for_express() {
+        let mut dialog = FinishDialog::default();
+        let mut actions = Vec::new();
+        let full = assembly_state(7, false);
+        dialog.open(&full, None, &mut actions);
+        assert_eq!(dialog.document, Some(7));
+        assert_eq!(actions, vec![GuiShellAction::Finish(GuiFinishAction::Open)]);
+
+        actions.clear();
+        dialog.synchronize(&full, &mut actions);
+        assert_eq!(dialog.document, Some(7));
+        assert!(actions.is_empty());
+
+        let express = assembly_state(7, true);
+        dialog.synchronize(&express, &mut actions);
+        assert_eq!(dialog.document, None);
+        assert_eq!(
+            actions,
+            vec![GuiShellAction::Finish(GuiFinishAction::Clear)]
+        );
     }
 }
