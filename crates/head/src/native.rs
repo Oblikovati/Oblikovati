@@ -56,7 +56,7 @@ pub struct NativeHeadWindow {
     saved_views: std::collections::BTreeMap<u64, SavedWindowView>,
     wire_camera_stamp: Option<saved_view::WireCameraStamp>,
     command_notice: Option<crate::DesktopCommandNotice>,
-    gui: Option<gui_loop::NativeGui>,
+    gui: Option<Box<gui_loop::NativeGui>>,
     #[cfg(target_os = "linux")]
     accessibility: crate::accessibility::unix::UnixFrameAccessibility,
     #[cfg(target_os = "windows")]

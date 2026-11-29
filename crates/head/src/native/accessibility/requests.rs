@@ -6,7 +6,7 @@ use oblikovati_gui::GuiClosePrompt;
 
 pub(super) struct RequestContext<'a> {
     pub view: &'a mut oblikovati_viewport::Viewport,
-    pub gui: &'a mut Option<super::super::gui_loop::NativeGui>,
+    pub gui: &'a mut Option<Box<super::super::gui_loop::NativeGui>>,
     pub notice: &'a mut Option<DesktopCommandNotice>,
     pub update: &'a mut HeadGuiUpdate,
     pub popup: bool,
