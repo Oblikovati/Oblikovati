@@ -190,6 +190,13 @@ fn chord_action(id: &str) -> Option<oblikovati_gui::GuiShellAction> {
             oblikovati_gui::GuiRevolveAction::Open,
         ));
     }
+    if id == "Assemble.FreeMove" {
+        return Some(oblikovati_gui::GuiShellAction::AssemblyPlacement(
+            oblikovati_gui::GuiAssemblyPlacementAction::FreeMove(
+                oblikovati_gui::GuiAssemblyFreeMoveAction::Start,
+            ),
+        ));
+    }
     sketch_action(id)
 }
 fn shortcut(

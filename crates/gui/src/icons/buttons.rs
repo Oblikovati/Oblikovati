@@ -217,6 +217,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::NewDocumentWindow => IconGlyph::NewWindow,
         GuiShellAction::DeleteSketchSelection => IconGlyph::Delete,
         GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start) => IconGlyph::Move,
+        GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(_)) => {
+            IconGlyph::FreeMove
+        }
         GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start) => IconGlyph::Trim,
         GuiShellAction::ChooseSketchPlane => IconGlyph::CreateSketch,
         GuiShellAction::FinishSketch => IconGlyph::FinishSketch,

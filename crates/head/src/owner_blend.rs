@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview and commit blends from exact desktop edge selections (#4045, #4046).
 use super::*;
+#[path = "owner_assembly_free_move.rs"]
+pub(super) mod owner_assembly_free_move;
 #[path = "owner_assembly_mirror.rs"]
 pub(super) mod owner_assembly_mirror;
 #[path = "owner_assembly_pattern.rs"]
@@ -181,6 +183,7 @@ pub(super) struct CreateFeatureState {
     pub(super) section_view: owner_section_view::SectionViewOwnerState,
     pub(super) copy_components: owner_copy_components::CopyComponentsOwnerState,
     pub(super) assembly_placement: owner_assembly_placement::AssemblyPlacementSession,
+    pub(super) assembly_free_move: owner_assembly_free_move::AssemblyFreeMoveSession,
 }
 
 impl<

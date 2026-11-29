@@ -15,7 +15,7 @@ pub(super) fn draw(
 ) -> bool {
     match panel {
         RibbonPanel::Component => component(ui, origin, state, owners, actions),
-        RibbonPanel::AssemblePosition => assemble_position(ui, origin, owners),
+        RibbonPanel::AssemblePosition => assemble_position(ui, origin, state, owners, actions),
         RibbonPanel::AssembleRelationships => {
             assemble_relationships(ui, origin, state, owners, actions)
         }
@@ -90,23 +90,38 @@ fn component(
 fn assemble_position(
     ui: &Ui,
     origin: [f32; 2],
+    state: &GuiCommandState,
     owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
 ) {
     let icons = owners.icons;
-    for (index, (label, glyph)) in [
-        ("Free Move", Glyph::Move),
-        ("Free Rotate", Glyph::MoveBodies),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let (position, size) = icons.appearance.cell(index);
-        icons.cursor(ui, origin, position);
-        let disabled = ui.begin_disabled(true);
-        icons.button(ui, label, glyph, size);
-        unavailable_tooltip(ui);
-        drop(disabled);
+    let (position, size) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, position);
+    let action = GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(
+        crate::GuiAssemblyFreeMoveAction::Start,
+    ));
+    let active = state.assembly_free_move.is_some();
+    let _highlight = active.then(|| {
+        ui.push_style_color(
+            imgui::StyleColor::Button,
+            ui.style_color(imgui::StyleColor::ButtonActive),
+        )
+    });
+    let disabled = ui.begin_disabled(owners.home_active || !action.enabled(state));
+    if icons.button(ui, "Free Move", Glyph::FreeMove, size) {
+        actions.push(action);
     }
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip_text(crate::assembly_free_move::FREE_MOVE_TOOLTIP);
+    }
+    drop(disabled);
+
+    let (position, size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, position);
+    let disabled = ui.begin_disabled(true);
+    icons.button(ui, "Free Rotate", Glyph::MoveBodies, size);
+    unavailable_tooltip(ui);
+    drop(disabled);
 }
 fn assemble_relationships(
     ui: &Ui,

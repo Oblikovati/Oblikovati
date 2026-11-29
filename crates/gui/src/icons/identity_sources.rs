@@ -13,6 +13,9 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::PlaceComponent => {
             include_str!("../../assets/identity/cmd-asm-assembly-component-placement-32.svg")
         }
+        IconGlyph::FreeMove => {
+            include_str!("../../assets/identity/cmd-asm-assembly-free-move-32.svg")
+        }
         IconGlyph::Derive => include_str!("../../assets/identity/cmd-model-derive-32.svg"),
         IconGlyph::Feature => {
             include_str!("../../assets/identity/cmd-model-content-center-feature-32.svg")

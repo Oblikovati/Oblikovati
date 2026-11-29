@@ -390,6 +390,10 @@ impl<
                 .create_features
                 .assembly_placement
                 .to_gui(Some(document)),
+            assembly_free_move: self
+                .create_features
+                .assembly_free_move
+                .to_gui(Some(document)),
             selected_model_face: self
                 .chosen_model_face(document)
                 .map(|face| face.key.clone()),

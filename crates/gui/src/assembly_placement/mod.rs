@@ -32,4 +32,32 @@ pub enum GuiAssemblyPlacementAction {
     PlaceGroundedAtOrigin,
     /// End the active repeat placement command and return command status to Ready.
     End,
+    /// Control interactive assembly Free Move.
+    FreeMove(crate::GuiAssemblyFreeMoveAction),
+}
+
+impl GuiAssemblyPlacementAction {
+    pub(crate) fn enabled(&self, state: &crate::GuiCommandState) -> bool {
+        match self {
+            Self::Start {
+                assembly,
+                path,
+                source,
+                name_stem,
+                ..
+            } => {
+                state.document == Some(*assembly)
+                    && !state.active_express()
+                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
+                    && !state.transaction_open
+                    && !name_stem.trim().is_empty()
+                    && (path.as_deref().is_some_and(|p| !p.trim().is_empty()) || source.is_some())
+            }
+            Self::End => true,
+            Self::Rotate90 { .. } | Self::ToggleUseIMates | Self::PlaceGroundedAtOrigin => {
+                state.assembly_placement.is_some()
+            }
+            Self::FreeMove(action) => action.enabled(state),
+        }
+    }
 }

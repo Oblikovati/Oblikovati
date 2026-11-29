@@ -127,6 +127,9 @@ impl<
                 self.command_notice = Some(DesktopCommandNotice::Ready);
                 Ok(true)
             }
+            GuiAssemblyPlacementAction::FreeMove(free_move) => {
+                self.assembly_free_move_action_from_gui(free_move)
+            }
         }
     }
 

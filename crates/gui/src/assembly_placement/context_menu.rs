@@ -152,7 +152,16 @@ fn draw_neutral_assembly_menu(
     }
     let _ = ui.menu_item("Pattern Component");
     let _ = ui.menu_item("Free Rotate");
-    let _ = ui.menu_item("Free Move");
+    let free_move = GuiShellAction::AssemblyPlacement(GuiAssemblyPlacementAction::FreeMove(
+        crate::GuiAssemblyFreeMoveAction::Start,
+    ));
+    if ui
+        .menu_item_config("Free Move")
+        .enabled(free_move.enabled(state))
+        .build()
+    {
+        actions.push(free_move);
+    }
     let _ = ui.menu_item("Create Component");
     ui.separator();
     if ui.menu_item("Home View") {

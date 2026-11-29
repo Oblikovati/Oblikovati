@@ -443,10 +443,14 @@ mod sweep_dialog;
 pub use sweep_dialog::*;
 mod shell_ribbon;
 pub use face_properties::GuiFaceProperties;
+mod assembly_free_move;
 mod assembly_placement;
 mod marking_menu;
 mod marking_menu_layout;
 mod offset_plane;
+pub use assembly_free_move::{
+    FREE_MOVE_PROMPT, GuiAssemblyFreeMoveAction, GuiAssemblyFreeMoveState,
+};
 pub use assembly_placement::{GuiAssemblyPlacementAction, GuiAssemblyPlacementState};
 mod part_context_menu;
 mod work_axis_action;
