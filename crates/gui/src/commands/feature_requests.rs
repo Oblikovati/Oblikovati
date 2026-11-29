@@ -19,7 +19,37 @@ pub struct GuiBaseViewRequest {
     pub center: [f64; 2],
     pub show_label: bool,
     pub label_text: Option<String>,
+    pub scale_from_base: Option<bool>,
     pub projected: Vec<GuiProjectedViewRequest>,
+}
+/// A detail drawing view derived from a fenced region of a parent view.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiDetailViewRequest {
+    pub drawing: u64,
+    pub parent_view: String,
+    pub identifier: String,
+    pub scale: f64,
+    pub style: String,
+    pub fence_shape: oblikovati_model::drawing::DetailFenceShape,
+    pub cutout_shape: oblikovati_model::drawing::DetailCutoutShape,
+    pub fence_center_mm: [f64; 2],
+    pub fence_extents_mm: [f64; 2],
+    pub center: [f64; 2],
+    pub attach_fence: bool,
+    pub full_boundary: bool,
+    pub connection_line: bool,
+    pub scale_from_base: bool,
+}
+/// Updated fence and cutout properties for an existing drawing detail view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiDetailPropertiesEditRequest {
+    pub drawing: u64,
+    pub view_name: String,
+    pub fence_shape: oblikovati_model::drawing::DetailFenceShape,
+    pub cutout_shape: oblikovati_model::drawing::DetailCutoutShape,
+    pub attach_fence: bool,
+    pub full_boundary: bool,
+    pub connection_line: bool,
 }
 /// Transient profile preview request owned by the current document.
 #[derive(Clone, Debug, PartialEq)]

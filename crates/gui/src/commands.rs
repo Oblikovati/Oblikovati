@@ -28,6 +28,8 @@ pub enum GuiShellAction {
         request: oblikovati_api::wire::SetDocumentUnitsArgs,
     },
     CreateDrawingBaseView(Box<GuiBaseViewRequest>),
+    CreateDrawingDetailView(Box<GuiDetailViewRequest>),
+    EditDrawingDetailProperties(GuiDetailPropertiesEditRequest),
     PlaceComponent {
         assembly: u64,
         request: oblikovati_api::wire::PlaceOccurrenceArgs,

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One GUI action groups drawing model-reference, base-view, projected-view, and edit calls.
 use super::*;
+#[path = "owner_drawing_detail.rs"]
+pub(super) mod drawing_detail;
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
     BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DOCUMENT_DRAWING, DOCUMENT_PART,
@@ -41,7 +43,14 @@ impl<
             .drawing
             .clone()
             .ok_or("active drawing: expected drawing content")?;
-        let views = build_requested_views(&drawing_snapshot, request)?;
+        let mut views = build_requested_views(&drawing_snapshot, request)?;
+        let existing_reference = drawing_snapshot.model_reference().to_owned();
+        let secondary_source = !existing_reference.is_empty() && existing_reference != reference;
+        if secondary_source {
+            for view in &mut views {
+                view.source_model = Some(reference.clone());
+            }
+        }
         self.with_drawing_part(source, |part, history, document| {
             for view in &views {
                 project_evaluated_part(history, document, view, part)?;
@@ -56,9 +65,11 @@ impl<
                     .drawing
                     .as_mut()
                     .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                drawing
-                    .set_model_reference(&reference)
-                    .map_err(|cause| cause.to_string())?;
+                if drawing.model_reference().is_empty() {
+                    drawing
+                        .set_model_reference(&reference)
+                        .map_err(|cause| cause.to_string())?;
+                }
                 let sheet = drawing.active_sheet();
                 for view in &views {
                     drawing
@@ -68,7 +79,7 @@ impl<
                 Ok::<_, String>(())
             })
             .map_err(|cause| cause.to_string())?;
-        if transient {
+        if transient && !secondary_source {
             self.files
                 .attach_drawing_reference(request.drawing, reference, source, true)
                 .map_err(|cause| cause.to_string())?;
@@ -105,6 +116,7 @@ impl<
                             style: Some(style),
                             show_label: Some(request.show_label),
                             label_text: request.label_text.as_deref(),
+                            scale_from_base: request.scale_from_base,
                         },
                     )
                     .map_err(|cause| cause.to_string())
@@ -218,7 +230,7 @@ impl<
         Ok(reference)
     }
 
-    fn require_editable_drawing(&self, drawing: u64) -> Result<(), String> {
+    pub(super) fn require_editable_drawing(&self, drawing: u64) -> Result<(), String> {
         if self
             .files
             .deferred_drawing_views(drawing)
@@ -250,30 +262,9 @@ impl<
 
     fn check_drawing_reference_compatibility(
         &self,
-        drawing_id: u64,
-        reference: &str,
+        _drawing_id: u64,
+        _reference: &str,
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(drawing_id)
-            .map_err(|cause| cause.to_string())?;
-        let drawing = session
-            .snapshot()
-            .drawing
-            .as_ref()
-            .ok_or("active drawing: expected drawing content")?;
-        if drawing.model_reference() != reference
-            && drawing
-                .sheets()
-                .iter()
-                .any(|sheet| !sheet.views.is_empty() || !sheet.annotations.is_empty())
-        {
-            return Err(format!(
-                "drawing source {reference:?}: expected the existing model reference {:?}",
-                drawing.model_reference()
-            ));
-        }
         Ok(())
     }
 }

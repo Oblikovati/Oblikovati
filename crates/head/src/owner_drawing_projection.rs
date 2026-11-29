@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing display state follows the current drawing and referenced part generations.
 use super::*;
-use oblikovati_api::types::{SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE};
+use oblikovati_api::types::{
+    DRAWING_VIEW_DETAIL, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
+};
 use oblikovati_drawing::{project_evaluated_part, sample_shaded_triangles};
 use oblikovati_gui::{GuiDrawingLine, GuiDrawingProjection, GuiDrawingShadedTriangle};
 use oblikovati_model::drawing::{
@@ -247,7 +249,10 @@ impl<
             .session(source)
             .map_err(|cause| cause.to_string())?;
         let key = (generation, source, session.generation());
+        let sheet = &drawing.sheets()[drawing.active_sheet()];
+        let has_secondary = sheet.views.iter().any(|v| v.source_model.is_some());
         if skip_view.is_none()
+            && !has_secondary
             && let Some((_, cached)) = self
                 .drawing_projections
                 .borrow()
@@ -257,11 +262,10 @@ impl<
         {
             return Ok(cached.clone());
         }
-        let sheet = &drawing.sheets()[drawing.active_sheet()];
         let mut output = if sheet.views.is_empty() {
             GuiDrawingProjection::default()
         } else {
-            self.evaluate_drawing_projection(source, drawing, skip_view)
+            self.evaluate_drawing_projection(drawing_id, source, drawing, skip_view)
                 .unwrap_or_else(|error| GuiDrawingProjection {
                     error: Some(error),
                     ..Default::default()
@@ -300,28 +304,61 @@ impl<
 
     fn evaluate_drawing_projection(
         &mut self,
-        source: u64,
+        drawing_id: u64,
+        default_source: u64,
         drawing: &DrawingDocument,
         skip_view: Option<&str>,
     ) -> Result<GuiDrawingProjection, String> {
-        self.with_drawing_part(source, |part, history, document| {
-            let mut output = GuiDrawingProjection::default();
-            let views = &drawing.sheets()[drawing.active_sheet()].views;
-            for definition in views {
-                if skip_view == Some(definition.name.as_str()) {
-                    continue;
-                }
-                let style = definition.resolved_style(views);
-                let projection = project_evaluated_part(history, document, definition, part)?;
-                let first = output.lines.len();
-                append_curves(&mut output, &projection, style, history, document)?;
-                if matches!(style, SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE) {
-                    append_shaded(&mut output, definition, part, false)?;
-                }
-                keep_view_bounds(&mut output, first, &definition.name);
+        let mut output = GuiDrawingProjection::default();
+        let views = drawing.sheets()[drawing.active_sheet()].views.clone();
+        for definition in &views {
+            if skip_view == Some(definition.name.as_str()) {
+                continue;
             }
-            Ok(output)
-        })
+            let view_source = match definition.source_model.as_deref() {
+                Some(reference) => self
+                    .files
+                    .drawing_reference(drawing_id, reference)
+                    .or(self
+                        .files
+                        .resolve_parameter_source(reference)
+                        .map_err(|cause| cause.to_string())?)
+                    .unwrap_or(default_source),
+                None => default_source,
+            };
+            let style = definition.resolved_style(&views);
+            let parent_scale = definition
+                .parent_view
+                .as_deref()
+                .and_then(|parent| views.iter().find(|v| v.name == parent))
+                .map_or(definition.scale, |parent| parent.scale);
+            self.with_drawing_part(view_source, |part, history, document| {
+                if definition.kind == DRAWING_VIEW_DETAIL
+                    && let Some(spec) = definition.detail.as_ref()
+                {
+                    super::drawing_create::drawing_detail::append_detail_projection(
+                        &mut output,
+                        definition,
+                        spec,
+                        parent_scale,
+                        style,
+                        part,
+                        history,
+                        document,
+                    )?;
+                } else {
+                    let projection = project_evaluated_part(history, document, definition, part)?;
+                    let first = output.lines.len();
+                    append_curves(&mut output, &projection, style, history, document)?;
+                    if matches!(style, SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE) {
+                        append_shaded(&mut output, definition, part, false)?;
+                    }
+                    keep_view_bounds(&mut output, first, &definition.name);
+                }
+                Ok(())
+            })?;
+        }
+        Ok(output)
     }
 
     pub(super) fn with_drawing_part<T>(

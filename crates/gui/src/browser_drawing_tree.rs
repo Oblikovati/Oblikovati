@@ -50,12 +50,12 @@ fn sheet_branch(sheet: &DrawingSheetRecipe, reference: &str) -> DrawingBranch {
     (sheet.name.clone(), rows)
 }
 
-/// Return projected child view names nested under one parent base view on a sheet.
+/// Return child view entries `(internal_name, display_label, is_detail)` nested under a parent view.
 pub(crate) fn projected_children(
     drawing: Option<&DrawingDocument>,
     branch: usize,
     row_label: &str,
-) -> Vec<String> {
+) -> Vec<(String, String, bool)> {
     if branch == 0 {
         return Vec::new();
     }
@@ -67,7 +67,14 @@ pub(crate) fn projected_children(
         .views
         .iter()
         .filter(|view| view.parent_view.as_deref() == Some(parent_name))
-        .map(|view| view.name.clone())
+        .map(|view| {
+            let is_detail = view.kind == oblikovati_api::types::DRAWING_VIEW_DETAIL;
+            (
+                view.name.clone(),
+                view.display_identifier().to_owned(),
+                is_detail,
+            )
+        })
         .collect()
 }
 
@@ -89,14 +96,14 @@ pub(crate) fn drawing_row_glyph(name: &str) -> crate::icons::IconGlyph {
     }
 }
 
-/// Render a parent base view row with its nested projected children underneath.
+/// Render a parent base view row with its nested projected/detail children underneath.
 pub(crate) fn nested_view_row(
     ui: &imgui::Ui,
     expansion: Option<bool>,
     selected: bool,
     (branch, row): (usize, usize),
     name: &str,
-    children: &[String],
+    children: &[(String, String, bool)],
     view: &mut crate::application::workspace_layout::browser_view::BrowserView,
 ) -> bool {
     let node = ui
@@ -116,25 +123,29 @@ pub(crate) fn nested_view_row(
     );
     let clicked = ui.is_item_clicked() && !ui.is_item_toggled_open();
     if token.is_some() {
-        for (child_idx, child_name) in children.iter().enumerate() {
-            let child_selected = view.selected_drawing_view.as_deref() == Some(child_name.as_str());
+        for (child_idx, (internal_name, display_label, is_detail)) in children.iter().enumerate() {
+            let child_selected =
+                view.selected_drawing_view.as_deref() == Some(internal_name.as_str());
             if ui
                 .selectable_config(format!(
-                    "     {child_name}###draw-child-{branch}-{row}-{child_idx}"
+                    "     {display_label}###draw-child-{branch}-{row}-{child_idx}"
                 ))
                 .selected(child_selected)
                 .build()
             {
                 view.selected_row = None;
-                view.selected_drawing_view = Some(child_name.clone());
+                view.selected_drawing_view = Some(internal_name.clone());
+            }
+            if ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
+                view.edit_drawing_view = Some(internal_name.clone());
             }
             let min = ui.item_rect_min();
-            super::browser_art::prefix(
-                ui,
-                view,
-                crate::icons::IconGlyph::DrawingProjected,
-                [min[0] + 2., min[1]],
-            );
+            let glyph = if *is_detail {
+                crate::icons::IconGlyph::DrawingDetail
+            } else {
+                crate::icons::IconGlyph::DrawingProjected
+            };
+            super::browser_art::prefix(ui, view, glyph, [min[0] + 2., min[1]]);
         }
     }
     clicked

@@ -102,18 +102,7 @@ impl<
             .map_err(|cause| cause.to_string())?;
         Ok(true)
     }
-    fn base_view_preview_from_gui(
-        &mut self,
-        request: Option<&oblikovati_gui::GuiBaseViewRequest>,
-    ) -> Result<bool, String> {
-        self.set_drawing_view_preview(request)
-    }
-    fn base_view_from_gui(
-        &mut self,
-        request: &oblikovati_gui::GuiBaseViewRequest,
-    ) -> Result<bool, String> {
-        self.create_drawing_base_view(request)
-    }
+    crate::work_drawing::owner_drawing_work_methods!();
     fn place_component_from_gui(
         &mut self,
         assembly: u64,

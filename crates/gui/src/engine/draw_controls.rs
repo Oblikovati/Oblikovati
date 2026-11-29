@@ -102,7 +102,8 @@ impl GuiFrameEngine {
                     .or_else(|| self.create_dialogs.status_prompt(&request.commands))
                     .or_else(|| self.offset_plane.status_prompt())
                     .or_else(|| self.direct_edit_dialog.status_prompt())
-                    .or_else(|| self.blend_dialog.status_prompt()),
+                    .or_else(|| self.blend_dialog.status_prompt())
+                    .or_else(|| self.workspaces.status_prompt()),
             ),
         );
         self.workspace
@@ -224,6 +225,10 @@ impl GuiFrameEngine {
             self.orientation.set_suspended(true);
         }
         let detached = self.document_tabs.is_detached(request.commands.document);
+        if let Some(view) = self.workspace.view.edit_drawing_view.take() {
+            self.workspaces
+                .open_edit_drawing_view(&request.commands, &view);
+        }
         self.workspaces
             .panel(ui, &request.commands, area, detached, &mut selected);
         if let Some(view) = self.workspaces.take_selected_drawing_view() {

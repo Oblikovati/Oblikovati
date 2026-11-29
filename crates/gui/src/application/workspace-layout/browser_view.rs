@@ -44,6 +44,8 @@ pub(crate) struct BrowserView {
     pub selected_row: Option<(usize, usize)>,
     /// The drawing view name selected from the sheet or browser.
     pub selected_drawing_view: Option<String>,
+    /// The drawing view name double-clicked in the browser to open its editor.
+    pub edit_drawing_view: Option<String>,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
     pub(super) picked_plane_reference: Option<String>,

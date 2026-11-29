@@ -37,7 +37,7 @@ impl BaseViewDialog {
         ui.same_line();
         if crate::widget_abi::button(ui, "Edit View Label", [0., 0.]) {
             self.modals
-                .request_format_text(self.label_format.as_deref());
+                .request_format_text(self.label_format.as_deref(), self.editing_is_detail);
         }
         edited |= self.scale_control(ui);
         ui.text("Style");
@@ -114,6 +114,16 @@ impl BaseViewDialog {
 
     fn scale_control(&mut self, ui: &Ui) -> bool {
         let mut changed = false;
+        if self.editing_is_detail && ui.checkbox("Scale from Base", &mut self.scale_from_base) {
+            if self.scale_from_base
+                && let Some(parent_scale) = self.parent_scale
+            {
+                self.scale = parent_scale;
+                self.scale_text = oblikovati_model::drawing::format_scale(parent_scale);
+            }
+            changed = true;
+        }
+        let scale_disabled = ui.begin_disabled(self.editing_is_detail && self.scale_from_base);
         ui.set_next_item_width(140.);
         if let Some(_combo) = ui.begin_combo("Scale", &self.scale_text) {
             for (label, value) in SCALE_PRESETS {
@@ -128,6 +138,7 @@ impl BaseViewDialog {
                 }
             }
         }
+        drop(scale_disabled);
         changed
     }
 }

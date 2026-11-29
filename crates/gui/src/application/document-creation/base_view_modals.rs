@@ -17,7 +17,9 @@ const FONTS: [&str; 3] = ["ISOPEUR", "Arial", "Tahoma"];
 const SIZES: [&str; 4] = ["2.5 mm", "3.5 mm", "5.0 mm", "7.0 mm"];
 const JUSTIFICATIONS: [&str; 3] = ["Left", "Center", "Right"];
 const PROPERTY_TYPES: [&str; 2] = ["View Properties", "Sheet Properties"];
-const VIEW_PROPERTIES: [&str; 2] = ["VIEW", "SCALE"];
+const PROPERTY_SOURCES: [&str; 2] = ["Active View", "Parent Sheet"];
+const VIEW_PROPERTIES: [&str; 3] = ["VIEW", "SCALE", "PARENT SHEET"];
+const PRECISIONS: [&str; 3] = ["0", "0.1", "0.12"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum UnsavedWarningDecision {
@@ -49,7 +51,9 @@ pub(super) struct BaseViewModals {
     format_italic: bool,
     format_underline: bool,
     format_prop_type: usize,
+    format_prop_source: usize,
     format_prop_name: usize,
+    format_precision: usize,
     format_draft: String,
 }
 
@@ -73,7 +77,9 @@ impl Default for BaseViewModals {
             format_italic: false,
             format_underline: false,
             format_prop_type: 0,
+            format_prop_source: 0,
             format_prop_name: 0,
+            format_precision: 0,
             format_draft: "<VIEW>\nSCALE <SCALE>".into(),
         }
     }
@@ -103,10 +109,15 @@ impl BaseViewModals {
         self.open_dependent_warning = true;
     }
 
-    pub(super) fn request_format_text(&mut self, existing: Option<&str>) {
+    pub(super) fn request_format_text(&mut self, existing: Option<&str>, is_detail: bool) {
+        let default_template = if is_detail {
+            "DETAIL <VIEW> (<PARENT SHEET>)\nSCALE <SCALE>"
+        } else {
+            "<VIEW>\nSCALE <SCALE>"
+        };
         self.format_draft = existing
             .filter(|text| !text.is_empty())
-            .unwrap_or("<VIEW>\nSCALE <SCALE>")
+            .unwrap_or(default_template)
             .to_owned();
         self.open_format_text = true;
     }
@@ -229,11 +240,16 @@ impl BaseViewModals {
         );
         ui.separator();
         ui.text("Properties");
-        ui.set_next_item_width(150.);
+        ui.set_next_item_width(140.);
         ui.combo_simple_string("Type", &mut self.format_prop_type, &PROPERTY_TYPES);
         ui.same_line();
-        ui.set_next_item_width(110.);
+        ui.set_next_item_width(130.);
+        ui.combo_simple_string("Source", &mut self.format_prop_source, &PROPERTY_SOURCES);
+        ui.set_next_item_width(140.);
         ui.combo_simple_string("Property", &mut self.format_prop_name, &VIEW_PROPERTIES);
+        ui.same_line();
+        ui.set_next_item_width(80.);
+        ui.combo_simple_string("Precision", &mut self.format_precision, &PRECISIONS);
         ui.same_line();
         if crate::widget_abi::button(ui, "Add Parameter", [0., 0.]) {
             let token = VIEW_PROPERTIES[self.format_prop_name];

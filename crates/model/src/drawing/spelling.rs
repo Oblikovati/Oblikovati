@@ -45,7 +45,8 @@ recipe_spelling!(drafting_standard, DraftingStandard, { DRAFTING_ISO => "ISO", D
 
 recipe_spelling!(view_kind, DrawingViewType, {
     DRAWING_VIEW_BASE => "base",
-    DRAWING_VIEW_PROJECTED => "projected"
+    DRAWING_VIEW_PROJECTED => "projected",
+    DRAWING_VIEW_DETAIL => "detail"
 });
 
 recipe_spelling!(title_block_location, TitleBlockLocation, {

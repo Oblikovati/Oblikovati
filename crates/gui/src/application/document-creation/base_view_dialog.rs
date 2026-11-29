@@ -5,7 +5,7 @@ use super::base_view_tabs::{next_view_name, orientation_index, preferred_source,
 use crate::dockable_window::DockableWindow;
 use crate::{GuiBaseViewRequest, GuiCommandState, GuiProjectedViewRequest, GuiShellAction};
 use imgui::{Key, Ui};
-use oblikovati_api::types::DRAWING_VIEW_PROJECTED;
+use oblikovati_api::types::{DRAWING_VIEW_DETAIL, DRAWING_VIEW_PROJECTED};
 use oblikovati_model::drawing::format_scale;
 
 pub(super) const ORIENTATIONS: [(&str, &str); 7] = [
@@ -38,6 +38,9 @@ pub(super) struct BaseViewDialog {
     drawing: Option<u64>,
     dock_state: crate::dockable_lifecycle::DockableState,
     pub(super) editing_view: Option<String>,
+    pub(super) editing_is_detail: bool,
+    pub(super) parent_scale: Option<f64>,
+    pub(super) scale_from_base: bool,
     original_orientation: usize,
     pub(super) source: Option<u64>,
     pub(super) source_path: Option<String>,
@@ -123,10 +126,21 @@ impl BaseViewDialog {
         self.reset_defaults(state);
         self.set_document(Some(drawing_id));
         self.editing_view = Some(view.name.clone());
+        self.editing_is_detail = view.kind == DRAWING_VIEW_DETAIL;
+        self.parent_scale = view
+            .parent_view
+            .as_deref()
+            .and_then(|parent| sheet.views.iter().find(|v| v.name == parent))
+            .map(|parent| parent.scale);
+        self.scale_from_base = view
+            .detail
+            .as_ref()
+            .is_some_and(|spec| spec.scale_from_base);
         self.source = preferred_source(state);
-        self.source_path =
-            (!drawing.model_reference().is_empty()).then(|| drawing.model_reference().to_owned());
-        self.view_name = view.name.clone();
+        self.source_path = view.source_model.clone().or_else(|| {
+            (!drawing.model_reference().is_empty()).then(|| drawing.model_reference().to_owned())
+        });
+        self.view_name = view.display_identifier().to_owned();
         self.orientation = orientation_index(view.orientation);
         self.original_orientation = self.orientation;
         self.style = style_index(view.style);
@@ -136,7 +150,7 @@ impl BaseViewDialog {
         self.show_label = view.show_label();
         self.label_format = None;
         self.projected.clear();
-        self.preview_dirty = true;
+        self.preview_dirty = !self.editing_is_detail;
     }
     pub(super) fn sync_before_docking(
         &mut self,
@@ -172,7 +186,7 @@ impl BaseViewDialog {
         self.sync_before_docking(state, actions);
         self.handle_unsaved_modal(ui, actions);
         let Some(drawing) = self.drawing else { return };
-        crate::widget_abi::fit_dialog(ui, "Drawing View", [20., 180.], [400., 360.]);
+        crate::widget_abi::fit_dialog(ui, "Drawing View", [20., 180.], [400., 410.]);
         let mut open = true;
         let mut edited = false;
         Self::dockable_window(ui, "Drawing View", &mut open).build(|| {
@@ -204,10 +218,14 @@ impl BaseViewDialog {
         if let Some(Some(formatted)) = self.modals.draw_format_text(ui) {
             self.label_format = Some(formatted);
         }
-        if edited {
+        if edited && !self.editing_is_detail {
             self.preview_dirty = true;
         }
-        if self.drawing.is_some() && self.preview_dirty && self.has_saved_source() {
+        if self.drawing.is_some()
+            && self.preview_dirty
+            && !self.editing_is_detail
+            && self.has_saved_source()
+        {
             if let Some(request) = self.build_request(drawing)
                 && GuiShellAction::PreviewDrawingBaseView(Some(Box::new(request.clone())))
                     .dispatchable(state)
@@ -273,6 +291,9 @@ impl BaseViewDialog {
     }
     fn reset_defaults(&mut self, state: &GuiCommandState) {
         self.editing_view = None;
+        self.editing_is_detail = false;
+        self.parent_scale = None;
+        self.scale_from_base = false;
         self.source = None;
         self.source_path = None;
         self.unsaved_source_id = None;
@@ -328,7 +349,9 @@ impl BaseViewDialog {
         }
         ui.same_line();
         if crate::widget_abi::button(ui, "Cancel", [80., 0.])
-            || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape))
+            || (!self.modals.needs_frame()
+                && ui.is_window_focused()
+                && ui.is_key_pressed_no_repeat(Key::Escape))
         {
             self.close_and_clear(actions);
         }
@@ -400,6 +423,7 @@ impl BaseViewDialog {
             center: self.center,
             show_label: self.show_label,
             label_text: self.label_format.clone(),
+            scale_from_base: self.editing_is_detail.then_some(self.scale_from_base),
             projected: self.projected.clone(),
         })
     }

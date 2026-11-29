@@ -90,6 +90,13 @@ fn drawing_views(
     icons.button(ui, "Projected View", Glyph::DrawingProjected, size);
     unavailable_tooltip(ui);
     drop(disabled);
+    let (position, size) = icons.appearance.cell(2);
+    icons.cursor(ui, origin, position);
+    let disabled = ui.begin_disabled(state.transaction_open || state.drawing_updates_deferred);
+    if icons.button(ui, "Detail", Glyph::DrawingDetail, size) {
+        owners.workspaces.request_detail_view();
+    }
+    drop(disabled);
 }
 fn unavailable(
     ui: &Ui,

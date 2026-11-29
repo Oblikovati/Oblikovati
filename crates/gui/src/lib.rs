@@ -158,7 +158,8 @@ pub use application::ribbon_customization::GuiRibbonSettingsStore;
 mod extrude_handle;
 mod ucs_tool;
 pub use commands::{
-    GuiAuthoringContext, GuiBaseViewRequest, GuiBrowserChoice, GuiCommandState, GuiDocumentStorage,
+    GuiAuthoringContext, GuiBaseViewRequest, GuiBrowserChoice, GuiCommandState,
+    GuiDetailPropertiesEditRequest, GuiDetailViewRequest, GuiDocumentStorage,
     GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection, GuiDrawingShadedTriangle,
     GuiExtrudeDistanceValidation, GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit,
     GuiExtrudeProfileHover, GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest,

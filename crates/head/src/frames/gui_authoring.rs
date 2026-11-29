@@ -46,6 +46,10 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.set_document_units_from_gui(*document, request)
         }
         GuiShellAction::CreateDrawingBaseView(request) => owner.base_view_from_gui(request),
+        GuiShellAction::CreateDrawingDetailView(request) => owner.detail_view_from_gui(request),
+        GuiShellAction::EditDrawingDetailProperties(request) => {
+            owner.edit_detail_properties_from_gui(request)
+        }
         GuiShellAction::PlaceComponent { assembly, request } => {
             owner.place_component_from_gui(*assembly, request)
         }

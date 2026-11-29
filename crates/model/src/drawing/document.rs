@@ -281,24 +281,39 @@ impl DrawingDocument {
         let old_orientation = updated.orientation;
         let base_center = [updated.center_x_mm, updated.center_y_mm];
         if let Some(next_name) = edit.name
-            && next_name != old_name
+            && !next_name.trim().is_empty()
         {
-            if target
-                .views
-                .iter()
-                .any(|candidate| candidate.name == next_name)
-            {
-                return Err(DrawingError(format!(
-                    "view {next_name:?}: expected a unique name within sheet {sheet}"
-                )));
+            if let Some(detail) = updated.detail.as_mut() {
+                detail.identifier = next_name.trim().into();
+            } else if next_name != old_name {
+                if target
+                    .views
+                    .iter()
+                    .any(|candidate| candidate.name == next_name)
+                {
+                    return Err(DrawingError(format!(
+                        "view {next_name:?}: expected a unique name within sheet {sheet}"
+                    )));
+                }
+                updated.name = next_name.into();
             }
-            updated.name = next_name.into();
         }
         if let Some(orientation) = edit.orientation {
             updated.orientation = orientation;
         }
         if let Some(scale) = edit.scale {
             updated.scale = scale;
+        }
+        if let Some(linked) = edit.scale_from_base
+            && let Some(detail) = updated.detail.as_mut()
+        {
+            detail.scale_from_base = linked;
+            if linked
+                && let Some(parent_name) = updated.parent_view.as_deref()
+                && let Some(parent) = target.views.iter().find(|v| v.name == parent_name)
+            {
+                updated.scale = parent.scale;
+            }
         }
         if let Some(style) = edit.style {
             updated.style = style;
@@ -320,16 +335,58 @@ impl DrawingDocument {
                 continue;
             }
             child.parent_view = Some(new_name.clone());
-            child.scale = new_scale;
-            if new_orientation != old_orientation {
-                let direction = super::ProjectedDirection::from_offset(
-                    base_center,
-                    [child.center_x_mm, child.center_y_mm],
-                );
-                child.orientation =
-                    super::projected_orientation(new_orientation, direction, standard);
+            if let Some(detail) = child.detail.as_ref() {
+                if detail.scale_from_base {
+                    child.scale = new_scale;
+                }
+                if new_orientation != old_orientation {
+                    child.orientation = new_orientation;
+                }
+            } else {
+                child.scale = new_scale;
+                if new_orientation != old_orientation {
+                    let direction = super::ProjectedDirection::from_offset(
+                        base_center,
+                        [child.center_x_mm, child.center_y_mm],
+                    );
+                    child.orientation =
+                        super::projected_orientation(new_orientation, direction, standard);
+                }
             }
         }
+        Ok(())
+    }
+    /// Update fence/cutout properties of an existing detail view on one sheet.
+    pub fn edit_detail_properties(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        edit: super::DrawingDetailPropertiesEdit,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        let Some(existing) = target.views[index].detail.clone() else {
+            return Err(DrawingError(format!(
+                "drawing view {name:?}: expected a detail view"
+            )));
+        };
+        let mut next = existing;
+        if let Some(shape) = edit.fence_shape {
+            next.fence_shape = shape;
+        }
+        if let Some(cutout) = edit.cutout_shape {
+            next.cutout_shape = cutout;
+        }
+        if let Some(attach) = edit.attach_fence {
+            next.attach_fence = attach;
+        }
+        if let Some(full) = edit.full_boundary {
+            next.full_boundary = full;
+        }
+        if let Some(conn) = edit.connection_line {
+            next.connection_line = conn;
+        }
+        target.views[index].detail = Some(next.normalized()?);
         Ok(())
     }
     /// Append an authored annotation; example: `drawing.add_annotation_definition(0, annotation)?`.

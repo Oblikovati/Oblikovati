@@ -5,16 +5,18 @@ use oblikovati_model::drawing::{
     CENTERLINE_OVERSHOOT_MM, DrawingAnnotationDefinition, DrawingBaseViewDefinition,
 };
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn draw(
     ui: &imgui::Ui,
     list: &imgui::DrawListMut<'_>,
     views: &[DrawingBaseViewDefinition],
     annotations: &[DrawingAnnotationDefinition],
     projection: Option<&GuiDrawingProjection>,
+    clip: [[f32; 2]; 2],
     [minimum, maximum]: [[f32; 2]; 2],
     dimensions: [f64; 2],
 ) {
-    list.with_clip_rect_intersect(minimum, maximum, || {
+    list.with_clip_rect_intersect(clip[0], clip[1], || {
         for view in views {
             let label = view.label();
             if label.is_empty() {
@@ -28,7 +30,8 @@ pub(super) fn draw(
                     .map(|bounds| label_bottom(bounds[0][1], &view.name, annotations))
                     .unwrap_or(view.center_y_mm);
                 let [x, y] = screen_point([view.center_x_mm, bottom], minimum, maximum, dimensions);
-                [x - width * 0.5, y + 4.]
+                let max_x = (clip[1][0] - width - 4.).max(clip[0][0] + 4.);
+                [(x - width * 0.5).clamp(clip[0][0] + 4., max_x), y + 4.]
             } else {
                 let [x, y] = screen_point(position, minimum, maximum, dimensions);
                 [x - width * 0.5, y - height * 0.5]

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{DrawingError, spelling, validation::require_label};
+use super::{DrawingDetailSpec, DrawingError, spelling, validation::require_label};
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
     BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DRAFTING_ANSI, DRAWING_VIEW_BASE,
-    DRAWING_VIEW_PROJECTED, DraftingStandard, DrawingViewStyle, DrawingViewType,
-    FROM_BASE_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
+    DRAWING_VIEW_DETAIL, DRAWING_VIEW_PROJECTED, DraftingStandard, DrawingViewStyle,
+    DrawingViewType, FROM_BASE_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
 };
 use serde::{Deserialize, Serialize};
 
@@ -117,6 +117,7 @@ pub struct DrawingBaseViewEdit<'a> {
     pub style: Option<DrawingViewStyle>,
     pub show_label: Option<bool>,
     pub label_text: Option<&'a str>,
+    pub scale_from_base: Option<bool>,
 }
 
 /// Changes to a view caption. Omitted fields retain their authored values.
@@ -162,6 +163,10 @@ pub struct DrawingBaseViewDefinition {
     label_y_mm: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_view: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<DrawingDetailSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_model: Option<String>,
 }
 impl DrawingBaseViewDefinition {
     /// Define a base view without inventing its projection; example: `DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1., [100.,100.])?`.
@@ -187,6 +192,8 @@ impl DrawingBaseViewDefinition {
             label_x_mm: 0.,
             label_y_mm: 0.,
             parent_view: None,
+            detail: None,
+            source_model: None,
         };
         view.validate()?;
         Ok(view)
@@ -206,6 +213,34 @@ impl DrawingBaseViewDefinition {
         view.hide_label = true;
         view.validate()?;
         Ok(view)
+    }
+    /// Define a detail child view derived from a fenced region of a parent view.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_detail(
+        name: &str,
+        parent_view: &str,
+        orientation: BaseViewOrientation,
+        scale: f64,
+        style: DrawingViewStyle,
+        center: [f64; 2],
+        detail: DrawingDetailSpec,
+        source_model: Option<String>,
+    ) -> Result<Self, DrawingError> {
+        let mut view = Self::new(name, orientation, scale, center)?;
+        view.kind = DRAWING_VIEW_DETAIL;
+        view.style = style;
+        view.parent_view = Some(parent_view.into());
+        view.detail = Some(detail.normalized()?);
+        view.source_model = source_model;
+        view.hide_label = false;
+        view.validate()?;
+        Ok(view)
+    }
+    /// User-visible identifier (detail callout letter for detail views, view name otherwise).
+    pub fn display_identifier(&self) -> &str {
+        self.detail
+            .as_ref()
+            .map_or(self.name.as_str(), |spec| spec.identifier.as_str())
     }
     /// Resolve `FROM_BASE_VIEW_STYLE` against the sheet's views.
     pub fn resolved_style(&self, views: &[Self]) -> DrawingViewStyle {
@@ -234,9 +269,14 @@ impl DrawingBaseViewDefinition {
             return self.label_text.clone();
         }
         let scale = || scale_note(self.scale);
+        let title = if self.kind == DRAWING_VIEW_DETAIL {
+            format!("DETAIL {}", self.display_identifier())
+        } else {
+            self.name.clone()
+        };
         match (self.show_name(), self.show_scale()) {
-            (true, true) => format!("{}  SCALE {}", self.name, scale()),
-            (true, false) => self.name.clone(),
+            (true, true) => format!("{title}  SCALE {}", scale()),
+            (true, false) => title,
             (false, true) => format!("SCALE {}", scale()),
             (false, false) => String::new(),
         }
@@ -276,14 +316,25 @@ impl DrawingBaseViewDefinition {
         Ok(())
     }
     fn require_view_options(&self) -> Result<(), DrawingError> {
-        if !matches!(self.kind, DRAWING_VIEW_BASE | DRAWING_VIEW_PROJECTED)
-            || spelling::base_orientation::name(&self.orientation).is_none()
+        if !matches!(
+            self.kind,
+            DRAWING_VIEW_BASE | DRAWING_VIEW_PROJECTED | DRAWING_VIEW_DETAIL
+        ) || spelling::base_orientation::name(&self.orientation).is_none()
             || spelling::view_style::name(&self.style).is_none()
         {
             return Err(DrawingError(format!(
-                "view {:?}, kind {:?}, orientation {:?}, style {:?}: expected a base or projected view with canonical orientation and style",
+                "view {:?}, kind {:?}, orientation {:?}, style {:?}: expected a base, projected, or detail view with canonical orientation and style",
                 self.name, self.kind, self.orientation, self.style
             )));
+        }
+        if self.kind == DRAWING_VIEW_DETAIL {
+            let Some(detail) = self.detail.as_ref() else {
+                return Err(DrawingError(format!(
+                    "detail view {:?}: expected detail fence specification",
+                    self.name
+                )));
+            };
+            detail.validate()?;
         }
         Ok(())
     }

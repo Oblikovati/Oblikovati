@@ -96,7 +96,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:WARNING",
     ),
     (
-        "application/document-creation/workspaces.rs",
+        "application/document-creation/insert_dialog.rs",
         "modal:INSERT",
     ),
     (
