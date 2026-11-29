@@ -16,8 +16,7 @@ impl Sketch2D {
             | PlanarConstraint::PointOnCircularCurve { curve, .. }
             | PlanarConstraint::LineTangent { curve, .. }
             | PlanarConstraint::TangentDistance { curve, .. } => vec![*curve],
-            PlanarConstraint::Concentric { curves }
-            | PlanarConstraint::EqualRadius { curves }
+            PlanarConstraint::EqualRadius { curves }
             | PlanarConstraint::CircularTangent { curves, .. } => curves.to_vec(),
             _ => Vec::new(),
         };
