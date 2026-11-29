@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What a drawing or a presentation shows around the viewport once it is created.
 use crate::{GuiCommandState, GuiShellAction};
-use imgui::{Condition, Ui};
+use imgui::Ui;
 use oblikovati_api::types::{DOCUMENT_DRAWING, DOCUMENT_PRESENTATION};
 #[path = "assembly_place_dialog.rs"]
 mod assembly_place_dialog;
@@ -35,10 +35,12 @@ mod drawing_sheet_interaction;
 mod drawing_view_labels;
 #[path = "insert_dialog.rs"]
 mod insert_dialog;
-#[path = "section_view_dialog.rs"]
-mod section_view_dialog;
+#[path = "presentation_panels.rs"]
+mod presentation_panels;
 #[path = "projected_view_tool.rs"]
 mod projected_view_tool;
+#[path = "section_view_dialog.rs"]
+mod section_view_dialog;
 use insert_dialog::InsertDialog;
 
 /// An A3 landscape sheet: the built-in drawing template's only format.
@@ -47,8 +49,6 @@ const SHEET_RATIO: f32 = 420. / 297.;
 const SHEET_MARGIN: f32 = 12.;
 pub(super) const SHEET_COLOR: [f32; 4] = [248. / 255., 249. / 255., 251. / 255., 1.];
 pub(super) const LINE_COLOR: [f32; 4] = [0.1, 0.1, 0.12, 1.];
-const SNAPSHOT_WIDTH: f32 = 220.;
-const STORYBOARD_HEIGHT: f32 = 128.;
 
 /// The screen area around the viewport that a workspace may use.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -246,7 +246,7 @@ impl DocumentWorkspaces {
                     actions,
                 );
             }
-            Some(DOCUMENT_PRESENTATION) => presentation_panels(ui, area),
+            Some(DOCUMENT_PRESENTATION) => presentation_panels::draw(ui, area),
             _ => {}
         }
         self.insert.panel(ui);
@@ -268,7 +268,12 @@ fn active_name(state: &GuiCommandState) -> &str {
 
 #[derive(Default)]
 struct SheetOverlays<'a> {
-    detail_fence: Option<([f64; 2], [f64; 2], oblikovati_model::drawing::DetailFenceShape, &'a str)>,
+    detail_fence: Option<(
+        [f64; 2],
+        [f64; 2],
+        oblikovati_model::drawing::DetailFenceShape,
+        &'a str,
+    )>,
     section_line: Option<drawing_section_overlay::SectionLinePreview<'a>>,
     selected_view: Option<&'a str>,
 }
@@ -282,11 +287,21 @@ fn draw_active_sheet_with_preview(
     area: WorkspaceArea,
     overlays: SheetOverlays<'_>,
 ) -> bool {
-    let Some(id) = state.document else { return false };
-    let Some(drawing) = state.drawing_documents.get(&id) else { return false };
+    let Some(id) = state.document else {
+        return false;
+    };
+    let Some(drawing) = state.drawing_documents.get(&id) else {
+        return false;
+    };
     sheet_on_list(
-        ui, &ui.get_background_draw_list(), active_name(state), area,
-        drawing, state.drawing_projections.get(&id), sheet_color(ui), overlays,
+        ui,
+        &ui.get_background_draw_list(),
+        active_name(state),
+        area,
+        drawing,
+        state.drawing_projections.get(&id),
+        sheet_color(ui),
+        overlays,
     );
     true
 }
@@ -326,8 +341,14 @@ pub(crate) fn draw_sheet_in_window(
     };
     if height > 0. {
         sheet_on_list(
-            ui, &ui.get_window_draw_list(), name, area, drawing, projection,
-            sheet_color(ui), SheetOverlays::default(),
+            ui,
+            &ui.get_window_draw_list(),
+            name,
+            area,
+            drawing,
+            projection,
+            sheet_color(ui),
+            SheetOverlays::default(),
         );
     }
     ui.dummy([0., height]);
@@ -453,33 +474,6 @@ fn sheet_on_list(
         zoned,
         [border_minimum, border_maximum],
     );
-}
-fn presentation_panels(ui: &Ui, area: WorkspaceArea) {
-    let snapshot_x = area.right - SNAPSHOT_WIDTH;
-    fixed_panel(
-        ui,
-        "Snapshot Views",
-        [snapshot_x, area.top],
-        [SNAPSHOT_WIDTH, area.bottom - area.top],
-        "No snapshots",
-    );
-    fixed_panel(
-        ui,
-        "Storyboard",
-        [area.left, area.bottom - STORYBOARD_HEIGHT],
-        [snapshot_x - area.left - 8., STORYBOARD_HEIGHT],
-        "Storyboard1: no actions",
-    );
-}
-fn fixed_panel(ui: &Ui, title: &str, position: [f32; 2], size: [f32; 2], empty: &str) {
-    crate::widget_abi::window_geometry(ui, position, size, Condition::Always);
-    ui.window(title)
-        // `flags` replaces the flags set so far, so it comes first.
-        .flags(imgui::WindowFlags::NO_DOCKING | imgui::WindowFlags::NO_FOCUS_ON_APPEARING)
-        .movable(false)
-        .resizable(false)
-        .collapsible(false)
-        .build(|| ui.text_disabled(empty));
 }
 #[cfg(test)]
 use drawing_view_labels::{sheet_inner_bounds, title_bounds};

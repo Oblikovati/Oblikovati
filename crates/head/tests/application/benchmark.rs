@@ -291,7 +291,6 @@ mod viewport_zoom;
 mod wireframe_ribbon;
 #[path = "workspace-layout/steps.rs"]
 mod workspace_layout;
-
 /// Unoptimized Cucumber futures hold every step on the stack, so the suite outgrows a test
 /// thread's default as scenarios arrive. The window and its GUI context live on this one thread.
 const SCENARIO_STACK_BYTES: usize = 256 * 1024 * 1024;
@@ -468,9 +467,15 @@ fn verify_scenario_source(root: &std::path::Path) -> Result<(), String> {
 fn feature_root(area: &str) -> PathBuf {
     let root = scenario_root();
     verify_scenario_source(&root).unwrap_or_else(|error| panic!("{error}"));
-    assert!(root.is_absolute(), "scenario root {root:?}: expected absolute");
+    assert!(
+        root.is_absolute(),
+        "scenario root {root:?}: expected absolute"
+    );
     let features = root.join("features").join(area);
-    assert!(features.is_dir(), "scenario root {root:?}: expected features/{area}");
+    assert!(
+        features.is_dir(),
+        "scenario root {root:?}: expected features/{area}"
+    );
     let Some(feature) = std::env::var_os("OBK_BDD_FEATURE") else {
         return features;
     };
@@ -480,7 +485,10 @@ fn feature_root(area: &str) -> PathBuf {
         "BDD feature {feature:?}: expected a folder name"
     );
     let selected = features.join(feature);
-    assert!(selected.is_dir(), "BDD feature {feature:?}: expected feature folder");
+    assert!(
+        selected.is_dir(),
+        "BDD feature {feature:?}: expected feature folder"
+    );
     selected
 }
 #[test]

@@ -393,7 +393,12 @@ impl SectionViewDialog {
         let parent_view = self.parent_view.clone()?;
         let line_points_mm: Vec<[f64; 2]> = sheet_points_mm
             .into_iter()
-            .map(|p| [p[0] - self.parent_center_mm[0], p[1] - self.parent_center_mm[1]])
+            .map(|p| {
+                [
+                    p[0] - self.parent_center_mm[0],
+                    p[1] - self.parent_center_mm[1],
+                ]
+            })
             .collect();
         let depth_distance_mm =
             parse_positive_mm(&self.depth_text).unwrap_or(DEFAULT_SECTION_DEPTH_MM);

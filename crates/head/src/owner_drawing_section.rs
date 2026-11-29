@@ -59,7 +59,8 @@ impl<
             .section
             .as_ref()
             .ok_or("section view: expected section specification")?;
-        let style = section.resolved_style(&drawing_snapshot.sheets()[drawing_snapshot.active_sheet()].views);
+        let style = section
+            .resolved_style(&drawing_snapshot.sheets()[drawing_snapshot.active_sheet()].views);
         self.with_drawing_part(source, |part, history, document| {
             project_evaluated_part(history, document, &section, part)?;
             project_section_view(&section, parent_scale, spec, style, part)?;
@@ -294,24 +295,25 @@ pub(crate) fn append_section_projection(
             view_name: (!preview).then(|| definition.name.clone()),
         }));
     if matches!(style, SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE) {
-        output.shaded_triangles.extend(
-            projected
-                .shaded_triangles
-                .into_iter()
-                .map(|triangle| GuiDrawingShadedTriangle {
+        output
+            .shaded_triangles
+            .extend(projected.shaded_triangles.into_iter().map(|triangle| {
+                GuiDrawingShadedTriangle {
                     points: triangle.points,
                     shade: triangle.shade,
                     preview,
                     view_name: (!preview).then(|| definition.name.clone()),
-                }),
-        );
+                }
+            }));
     }
     if !preview {
         let points = output.lines[first..]
             .iter()
             .flat_map(|line| line.points.iter().copied());
         if let Some(bounds) = drawing_view_bounds(points) {
-            output.view_bounds_mm.insert(definition.name.clone(), bounds);
+            output
+                .view_bounds_mm
+                .insert(definition.name.clone(), bounds);
         }
     }
     Ok(())

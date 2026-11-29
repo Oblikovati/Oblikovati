@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Post-placement section-view BDD step definitions (reverse, line visibility, properties, arrowhead, sketch, finite depth).
-use super::helpers::*;
 use super::super::*;
+use super::helpers::*;
 use cucumber::{given, then, when};
 use oblikovati_model::drawing::{SectionArrowheadStyle, SectionDepthMode};
 

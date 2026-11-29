@@ -377,13 +377,26 @@ impl<
                     && let Some(spec) = definition.detail.as_ref()
                 {
                     super::drawing_create::drawing_detail::append_detail_projection(
-                        &mut output, definition, spec, parent_scale, style, part, history, document,
+                        &mut output,
+                        definition,
+                        spec,
+                        parent_scale,
+                        style,
+                        part,
+                        history,
+                        document,
                     )?;
                 } else if definition.kind == DRAWING_VIEW_SECTION
                     && let Some(spec) = definition.section.as_ref()
                 {
                     super::drawing_create::drawing_section::append_section_projection(
-                        &mut output, definition, spec, parent_scale, style, part, false,
+                        &mut output,
+                        definition,
+                        spec,
+                        parent_scale,
+                        style,
+                        part,
+                        false,
                     )?;
                 } else {
                     let projection = project_evaluated_part(history, document, definition, part)?;
@@ -453,7 +466,6 @@ fn saved_sheet_projection(
     }
     projection
 }
-
 fn keep_view_bounds(projection: &mut GuiDrawingProjection, first: usize, name: &str) {
     let points = projection.lines[first..]
         .iter()
@@ -462,7 +474,6 @@ fn keep_view_bounds(projection: &mut GuiDrawingProjection, first: usize, name: &
         projection.view_bounds_mm.insert(name.to_owned(), bounds);
     }
 }
-
 fn append_curves(
     output: &mut GuiDrawingProjection,
     view: &oblikovati_martensite::DrawingBaseProjection,
@@ -482,7 +493,6 @@ fn append_curves(
         }));
     Ok(())
 }
-
 #[cfg(test)]
 #[path = "owner_drawing_projection_tests.rs"]
 mod saved_sheet_tests;

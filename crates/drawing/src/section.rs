@@ -294,11 +294,7 @@ fn intersect_triangle_plane(
         return None;
     }
     let a = pts[0];
-    let b = pts
-        .iter()
-        .copied()
-        .skip(1)
-        .find(|p| dist3(a, *p) > 1e-5)?;
+    let b = pts.iter().copied().skip(1).find(|p| dist3(a, *p) > 1e-5)?;
     Some([a, b])
 }
 

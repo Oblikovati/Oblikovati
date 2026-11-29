@@ -85,7 +85,11 @@ pub(crate) fn projected_children(
             } else {
                 0
             };
-            entries.push((view.name.clone(), view.display_identifier().to_owned(), kind));
+            entries.push((
+                view.name.clone(),
+                view.display_identifier().to_owned(),
+                kind,
+            ));
         }
     }
     entries

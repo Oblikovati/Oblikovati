@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{DrawingDetailSpec, DrawingError, DrawingSectionSpec, spelling, validation::require_label};
+use super::{
+    DrawingDetailSpec, DrawingError, DrawingSectionSpec, spelling, validation::require_label,
+};
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
     BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DRAFTING_ANSI, DRAWING_VIEW_AUXILIARY,

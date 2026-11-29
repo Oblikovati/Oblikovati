@@ -8,7 +8,11 @@ mod helpers;
 use helpers::*;
 
 pub(in super::super) fn click_dialog_if_open(world: &mut ApplicationWorld, label: &str) -> bool {
-    for title in ["Edit Section Properties", "Section View", "Change Arrowhead"] {
+    for title in [
+        "Edit Section Properties",
+        "Section View",
+        "Change Arrowhead",
+    ] {
         if window_geometry(title).is_some() {
             click_label_in_window(world, title, label);
             world.pump(Vec::new());

@@ -159,10 +159,7 @@ impl DrawingSectionSpec {
     }
 
     /// Apply partial property updates to this section specification.
-    pub fn apply_edit(
-        &mut self,
-        edit: DrawingSectionPropertiesEdit,
-    ) -> Result<(), DrawingError> {
+    pub fn apply_edit(&mut self, edit: DrawingSectionPropertiesEdit) -> Result<(), DrawingError> {
         if let Some(reversed) = edit.reversed {
             self.reversed = reversed;
         }

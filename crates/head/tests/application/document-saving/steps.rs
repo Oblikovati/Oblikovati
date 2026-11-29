@@ -25,7 +25,6 @@ const SUBFOLDER: &str = "src/";
 /// A folder inside `src`: the list shows folders whatever its file type filter.
 const NESTED_FOLDER: &str = "application/";
 const VIEWPORT_CENTRE: [usize; 2] = [700, 450];
-
 fn modified_part(world: &mut ApplicationWorld) -> u64 {
     let id = world.add_part();
     world.add_finished_sketch();
@@ -413,7 +412,9 @@ fn prompt_cancel(world: &mut ApplicationWorld) {
     if super::assembly_component_mirror::click_dialog_if_open(world, "Cancel")
         || super::assembly_component_pattern::click_dialog_if_open(world, "Cancel")
         || super::drawing_section_view::click_dialog_if_open(world, "Cancel")
-    { return; }
+    {
+        return;
+    }
     world.click_text("Cancel");
 }
 #[then("the part remains active")]

@@ -10,7 +10,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "application/document-creation/assembly_place_dialog.rs",
         "modal:FILE_CHOOSER",
     ),
-    ("application/document-creation/workspaces.rs", "title"),
+    (
+        "application/document-creation/presentation_panels.rs",
+        "title",
+    ),
     (
         "application/document-tabs/mod.rs",
         "##document-list-control",

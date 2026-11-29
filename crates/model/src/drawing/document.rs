@@ -402,11 +402,13 @@ impl DrawingDocument {
         let index = view_index(target, name)?;
         let parent_orientation = target.views[index].orientation;
         let Some(mut next) = target.views[index].section.clone() else {
-            return Err(DrawingError(format!("drawing view {name:?}: expected a section view")));
+            return Err(DrawingError(format!(
+                "drawing view {name:?}: expected a section view"
+            )));
         };
         next.apply_edit(edit)?;
-        target.views[index].auxiliary_frame =
-            Some(super::section_frame_from_cutting_line(parent_orientation, &next)?);
+        let frame = super::section_frame_from_cutting_line(parent_orientation, &next)?;
+        target.views[index].auxiliary_frame = Some(frame);
         target.views[index].section = Some(next);
         Ok(())
     }
@@ -477,7 +479,6 @@ impl DrawingDocument {
         })
     }
 }
-
 fn view_index(sheet: &DrawingSheetRecipe, name: &str) -> Result<usize, DrawingError> {
     sheet
         .views
@@ -490,10 +491,8 @@ fn view_index(sheet: &DrawingSheetRecipe, name: &str) -> Result<usize, DrawingEr
             ))
         })
 }
-
-#[path = "projected.rs"]
-mod projected;
-
 #[cfg(test)]
 #[path = "auxiliary_tests.rs"]
 mod auxiliary_tests;
+#[path = "projected.rs"]
+mod projected;
