@@ -326,6 +326,9 @@ fn drawing_details(world: &mut ApplicationWorld) {
 #[when("I choose Options")]
 #[when("the user chooses Options")]
 fn choose_options(world: &mut ApplicationWorld) {
+    if super::drawing_general_dimension::click_options_if_style_editor_open(world) {
+        return;
+    }
     choose_pane(world, "Options");
 }
 #[then("the drawing options include Load in Defer Mode and Skip all unresolved files")]

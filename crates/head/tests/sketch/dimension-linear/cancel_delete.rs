@@ -379,6 +379,14 @@ fn editor_closes_dimension_remains(world: &mut ApplicationWorld) {
 
 #[given("General Dimension is active")]
 fn general_dimension_active(world: &mut ApplicationWorld) {
+    let state = world.state();
+    if state
+        .document
+        .is_some_and(|id| state.drawing_documents.contains_key(&id))
+    {
+        super::super::drawing_general_dimension::verify_active_in_drawing(world);
+        return;
+    }
     world.key(ViewportPhysicalKey::D, false);
     world.pump(Vec::new());
     assert!(world.state().dimension_tool_active);

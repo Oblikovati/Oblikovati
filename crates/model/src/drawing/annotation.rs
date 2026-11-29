@@ -191,6 +191,8 @@ pub enum DrawingAnnotationDefinition {
         )]
         material_removal: Option<String>,
     },
+    #[serde(rename = "generalDimension")]
+    Dimension(Box<super::DrawingDimensionDefinition>),
 }
 impl DrawingAnnotationDefinition {
     /// Define a parts list without inventing BOM rows; example: `DrawingAnnotationDefinition::parts_list("Parts", [40., 200.])?`.
@@ -218,6 +220,7 @@ impl DrawingAnnotationDefinition {
             | Self::SurfaceTexture { name, .. }
             | Self::FeatureControlFrame { name, .. }
             | Self::Centerlines { name, .. } => name,
+            Self::Dimension(dim) => &dim.name,
         }
     }
     /// Check whether a definition requires a model, as a parts list does.
@@ -311,6 +314,7 @@ impl DrawingAnnotationDefinition {
                 characteristic.as_deref(),
                 material_removal.as_deref(),
             ),
+            Self::Dimension(dim) => (dim.text_position_mm, dim.anchor_start_mm, None, None),
         };
         validate_recipe_defaults(characteristic, material_removal)?;
         if point
@@ -353,6 +357,16 @@ impl DrawingAnnotationDefinition {
                 ..
             } => {
                 super::revision_cloud::validate_cloud([*x_mm, *y_mm], [*width_mm, *height_mm], tag)
+            }
+            Self::Dimension(dim) => {
+                require_label("dimension view name", &dim.view_name)?;
+                if !dim.model_value_mm.is_finite() || dim.model_value_mm < 0.0 {
+                    return Err(DrawingError(format!(
+                        "dimension {:?} model value {}: expected finite non-negative mm",
+                        dim.name, dim.model_value_mm
+                    )));
+                }
+                Ok(())
             }
         }
     }

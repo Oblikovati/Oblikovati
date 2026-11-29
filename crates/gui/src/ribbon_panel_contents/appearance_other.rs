@@ -31,6 +31,9 @@ pub(super) fn draw(
             drawing_panels::drawing_modify(ui, origin, state, owners, actions)
         }
         RibbonPanel::DrawingSketch => drawing_panels::drawing_sketch(ui, state, owners),
+        RibbonPanel::AnnotateDimension => {
+            drawing_panels::annotate_dimension(ui, origin, state, owners, actions)
+        }
         RibbonPanel::PresentationModel => {
             let size = owners.icons.appearance.single_cell();
             if owners
@@ -274,10 +277,6 @@ fn unavailable(
             ("Flat Pattern", Some(Glyph::SheetUnfold)),
         ],
         RibbonPanel::DrawingSheets => &[("New Sheet", Some(Glyph::DrawingSheet))],
-        RibbonPanel::AnnotateDimension => &[
-            ("General", Some(Glyph::Dimension)),
-            ("Baseline", Some(Glyph::DrawingBaseline)),
-        ],
         RibbonPanel::AnnotateText => &[("Leader", Some(Glyph::Annotation))],
         RibbonPanel::AnnotateSymbols => &[
             ("Surface", Some(Glyph::DrawingSurface)),

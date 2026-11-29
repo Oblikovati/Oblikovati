@@ -24,6 +24,7 @@ impl DrawingDocument {
                 active_sheet: 0,
                 sheets: vec![DrawingSheetRecipe::a3_landscape("Sheet:1")],
                 sheet_formats: Vec::new(),
+                dimension_styles: Vec::new(),
             },
         }
     }
@@ -36,6 +37,9 @@ impl DrawingDocument {
     /// Read the complete immutable recipe; example: `drawing.recipe()` before persistence.
     pub fn recipe(&self) -> &DrawingRecipe {
         &self.recipe
+    }
+    pub(super) fn recipe_mut(&mut self) -> &mut DrawingRecipe {
+        &mut self.recipe
     }
     /// Read the active built-in preset. Example: `drawing.standard_style().visible_line_mm`.
     pub fn standard_style(&self) -> &'static DrawingStandardPreset {

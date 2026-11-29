@@ -17,6 +17,9 @@ pub use self::drawing_overlay::GuiDrawingOverlayAction;
 #[path = "drawing_crop.rs"]
 pub mod drawing_crop;
 pub use self::drawing_crop::GuiDrawingCropAction;
+#[path = "drawing_dimension.rs"]
+pub mod drawing_dimension;
+pub use self::drawing_dimension::GuiDrawingDimensionAction;
 pub use super::drawing_section::{
     GuiDrawingSectionAction, GuiDrawingSectionPropertiesEditRequest, GuiDrawingSectionViewRequest,
 };

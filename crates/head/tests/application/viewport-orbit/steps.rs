@@ -456,11 +456,10 @@ fn orientation_returned(world: &mut ApplicationWorld) {
 /// Scenarios of several dialogs share these words: whichever is up must still be.
 #[then("the dialog remains open")]
 fn dialog_open(world: &mut ApplicationWorld) {
-    assert!(
-        world.shows("Incremental View Rotate") || world.shows("Look in"),
-        "expected a dialog on screen in {:?}",
-        world.text()
-    );
+    let ok = world.shows("Incremental View Rotate")
+        || world.shows("Look in")
+        || super::drawing_general_dimension::edit_dim_open();
+    assert!(ok, "expected a dialog on screen in {:?}", world.text());
 }
 #[then("the dialog closes and the status area displays Ready")]
 fn dialog_closed_ready(world: &mut ApplicationWorld) {

@@ -324,6 +324,7 @@ fn annotation_details<'a>(
                 .map_or(0, |note| note.leader_segments_mm.len());
             ("drawingNote", text, curves, 0)
         }
+        DrawingAnnotationDefinition::Dimension(dim) => ("generalDimension", &dim.name, 3, 0),
     }
 }
 

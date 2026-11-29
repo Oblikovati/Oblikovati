@@ -143,6 +143,9 @@ pub(super) fn location_known(world: &mut ApplicationWorld) {
 #[when("I choose Open")]
 #[when("the user chooses Open")]
 fn press_open(world: &mut ApplicationWorld) {
+    if super::super::drawing_general_dimension::choose_open_if_arrowhead_open(world) {
+        return;
+    }
     choose_open(world);
 }
 #[then("the Open dialog closes")]
