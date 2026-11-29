@@ -124,7 +124,7 @@ fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
 fn entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
     action(id).map(crate::marking_menu::MarkingEntry::command)
 }
-pub(crate) const COMMANDS: [(&str, &str); 23] = [
+pub(crate) const COMMANDS: [(&str, &str); 24] = [
     ("Sketch.Line", "Line"),
     ("Sketch.Spline.Interpolation", "Spline Interpolation"),
     ("Sketch.Circle", "Circle"),
@@ -146,6 +146,7 @@ pub(crate) const COMMANDS: [(&str, &str); 23] = [
     ("Sketch.Equal", "Equal"),
     ("Sketch.Concentric", "Concentric"),
     ("Sketch.Tangent", "Tangent"),
+    ("Sketch.Symmetric", "Symmetric"),
     ("Sketch.Dimension", "Dimension"),
     ("Sketch.Finish", "Finish Sketch"),
 ];
@@ -231,6 +232,10 @@ pub(crate) fn action(id: &str) -> Option<(&'static str, GuiShellAction)> {
         "Sketch.Tangent" => (
             "Tangent",
             GuiShellAction::ConstrainSketch(GuiSketchConstraint::Tangent),
+        ),
+        "Sketch.Symmetric" => (
+            "Symmetric",
+            GuiShellAction::ConstrainSketch(GuiSketchConstraint::Symmetric),
         ),
         "Sketch.Dimension" => (
             "Dimension",

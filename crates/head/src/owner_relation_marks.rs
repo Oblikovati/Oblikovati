@@ -43,6 +43,9 @@ fn relation_marks_for(
     relation: &PlanarConstraint,
 ) -> Vec<RelationMark> {
     match relation {
+        PlanarConstraint::Symmetric { elements, axis } => {
+            extra::symmetric_marks(geometry, id, *elements, *axis)
+        }
         PlanarConstraint::Concentric { curves } => curves
             .iter()
             .enumerate()
@@ -464,35 +467,9 @@ fn line_middle(geometry: &Sketch2D, line: SketchEntityId) -> Option<[f64; 2]> {
     line_fraction(geometry, line, 0.5)
 }
 
-pub(super) fn cancels_pick(event: oblikovati_viewport::ViewportEvent) -> bool {
-    use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey};
-    matches!(
-        event,
-        ViewportEvent::Input(
-            ViewportInput::PhysicalKey {
-                key: ViewportPhysicalKey::Escape,
-                pressed: true,
-                ..
-            } | ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true,
-            }
-        )
-    )
-}
-
-pub(super) fn left_press(event: oblikovati_viewport::ViewportEvent) -> Option<[i32; 2]> {
-    use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
-    match event {
-        ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            ..
-        }) => Some(position),
-        _ => None,
-    }
-}
+#[path = "owner_relation_marks_extra.rs"]
+mod extra;
+pub(super) use self::extra::{cancels_pick, left_press};
 
 #[cfg(test)]
 #[path = "owner_relation_marks_tests.rs"]

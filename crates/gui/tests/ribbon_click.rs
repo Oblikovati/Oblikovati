@@ -223,6 +223,7 @@ fn geometric_tools_dispatch_at_both_scales_and_refuse_open_transactions() {
             Equal,
             Concentric,
             Tangent,
+            Symmetric,
         ] {
             expect_caption(
                 &mut engine,

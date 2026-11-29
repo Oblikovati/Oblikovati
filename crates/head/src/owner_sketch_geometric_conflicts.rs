@@ -8,7 +8,7 @@ use oblikovati_model::sketch::{
     LineRelation, PlanarConstraint, Sketch2D, SketchAxisOperand, SketchEntityId,
 };
 
-pub(super) enum GeometricConflict {
+pub(in super::super) enum GeometricConflict {
     FixedOrReference,
     AlreadyExists,
     OverConstrained,
@@ -24,6 +24,9 @@ pub(super) fn detect_geometric_conflict(
     let [request] = requests else {
         return None;
     };
+    if let Some(conflict) = super::super::symmetric::detect_symmetric_conflict(geometry, request) {
+        return Some(conflict);
+    }
     let refs = request.entities.as_deref()?;
     let kind = GeometricConstraintKind(request.kind.clone().into());
     if kind == GEO_CONSTRAINT_HORIZONTAL || kind == GEO_CONSTRAINT_VERTICAL {

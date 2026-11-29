@@ -33,6 +33,9 @@ pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> b
         GuiSketchConstraint::Tangent => {
             matches!(operands::category(kind), Some(Line | Circular | Elliptical))
         }
+        GuiSketchConstraint::Symmetric => {
+            matches!(operands::category(kind), Some(Point | Line | Circular))
+        }
         GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
             matches!(operands::category(kind), Some(Point | Line | Elliptical))
         }
@@ -44,7 +47,8 @@ pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> b
         ),
     }
 }
-pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'static str {
+pub(crate) fn prompt_for(choice: GuiSketchConstraint, pick_count: usize) -> &'static str {
+    let has_pick = pick_count > 0;
     match choice {
         GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical if has_pick => {
             "Select second point. Escape cancels."
@@ -72,6 +76,11 @@ pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'stati
         GuiSketchConstraint::Concentric => "Select first arc, circle, or ellipse. Escape cancels.",
         GuiSketchConstraint::Tangent if has_pick => "Select second curve. Escape cancels.",
         GuiSketchConstraint::Tangent => "Select first curve. Escape cancels.",
+        GuiSketchConstraint::Symmetric => match pick_count {
+            0 => "Select first sketch element. Escape cancels.",
+            1 => "Select second sketch element. Escape cancels.",
+            _ => "Select symmetry line. Escape cancels.",
+        },
         GuiSketchConstraint::Fix => "Select a curve or point to fix. Escape cancels.",
         GuiSketchConstraint::Coincident if has_pick => {
             "Select second curve or point. Escape cancels."
@@ -80,8 +89,8 @@ pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'stati
     }
 }
 impl SketchGeometricState {
-    pub(crate) fn prompt(&self, has_pick: bool) -> &'static str {
-        prompt_for(self.choice, has_pick)
+    pub(crate) fn prompt(&self, pick_count: usize) -> &'static str {
+        prompt_for(self.choice, pick_count)
     }
     pub(crate) fn request(
         &self,
@@ -153,6 +162,7 @@ impl SketchGeometricState {
             GuiSketchConstraint::Equal | GuiSketchConstraint::Tangent => {
                 curve_relation_recipe(self.choice, &lines, &circular, &elliptical)
             }
+            GuiSketchConstraint::Symmetric => symmetric_recipe(&operands),
             GuiSketchConstraint::Fix | GuiSketchConstraint::Parallel => None,
         };
         Ok(recipe
@@ -352,4 +362,24 @@ fn curve_relation_recipe(
         GuiSketchConstraint::Tangent => pair_recipe(GEO_CONSTRAINT_TANGENT, circular),
         _ => None,
     }
+}
+fn symmetric_recipe(
+    operands: &[operands::SketchOperand],
+) -> Option<(GeometricConstraintKind, Vec<u64>)> {
+    let [first, second, axis, ..] = operands else {
+        return None;
+    };
+    if axis.category != Line {
+        return None;
+    }
+    let valid = matches!(
+        (first.category, second.category),
+        (Point, Point) | (Line, Line) | (Circular, Circular) | (Point, Line) | (Line, Point)
+    );
+    valid.then(|| {
+        (
+            GEO_CONSTRAINT_SYMMETRY,
+            vec![first.id.0, second.id.0, axis.id.0],
+        )
+    })
 }

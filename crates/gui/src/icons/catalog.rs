@@ -41,6 +41,7 @@ glyph_catalog! {
     Horizontal => "horizontal",
     Vertical => "vertical",
     Tangent => "tangent",
+    Symmetric => "symmetric",
     Concentric => "concentric",
     Equal => "equal",
     Fix => "fix",

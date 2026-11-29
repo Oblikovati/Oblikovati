@@ -3,10 +3,10 @@
 use super::*;
 
 use crate::GuiSketchConstraint::{
-    Coincident, Collinear, Concentric, Equal, Fix, Horizontal, Parallel, Perpendicular, Tangent,
-    Vertical,
+    Coincident, Collinear, Concentric, Equal, Fix, Horizontal, Parallel, Perpendicular, Symmetric,
+    Tangent, Vertical,
 };
-pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 10] = [
+pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 11] = [
     (Horizontal, [0.0, 0.0]),
     (Vertical, [0.0, 22.0]),
     (Coincident, [0.0, 44.0]),
@@ -17,6 +17,7 @@ pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 1
     (Equal, [348.0, 0.0]),
     (Concentric, [348.0, 22.0]),
     (Tangent, [348.0, 44.0]),
+    (Symmetric, [464.0, 0.0]),
 ];
 pub(super) fn sketch_constraint_controls(
     ui: &Ui,

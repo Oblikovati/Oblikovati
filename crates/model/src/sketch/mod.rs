@@ -93,6 +93,7 @@ mod shared_contact;
 mod solve;
 mod source;
 mod spline;
+mod symmetric_residual;
 pub use entity_delete::{SketchDeletionSelection, SketchEntityDeletion};
 pub use spline::{
     SketchOffsetSpline2D, SketchSpline2D, SketchSplineHandle2D, SketchSplineHandleMode,

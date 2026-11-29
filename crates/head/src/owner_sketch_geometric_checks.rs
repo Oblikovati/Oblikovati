@@ -2,7 +2,8 @@
 //! Conflict detection, preselected spline-handle alignment, and ellipse axis preview for geometric constraints.
 #[path = "owner_sketch_geometric_conflicts.rs"]
 mod conflicts;
-use self::conflicts::{GeometricConflict, detect_geometric_conflict, preferred_geometric_relation};
+pub(super) use self::conflicts::GeometricConflict;
+use self::conflicts::{detect_geometric_conflict, preferred_geometric_relation};
 use super::super::*;
 use crate::{HeadSketchEdit, sketch_geometric::SketchGeometricState};
 use oblikovati_api::wire::AddConstraintArgs;
@@ -134,7 +135,7 @@ impl<
         Ok(true)
     }
 
-    fn handle_geometric_conflict(&mut self, conflict: GeometricConflict) -> bool {
+    pub(super) fn handle_geometric_conflict(&mut self, conflict: GeometricConflict) -> bool {
         match conflict {
             GeometricConflict::FixedOrReference => {
                 self.sketch_memory.constraint_dialog = Some(GuiConstraintDialogState {
@@ -201,7 +202,7 @@ impl<
                 message: format!(
                     "{}: {}",
                     choice.label(),
-                    crate::sketch_geometric::prompt_for(choice, false)
+                    crate::sketch_geometric::prompt_for(choice, 0)
                 ),
             });
         }

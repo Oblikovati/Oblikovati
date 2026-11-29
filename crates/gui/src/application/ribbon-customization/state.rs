@@ -71,6 +71,7 @@ impl Command {
                 GuiSketchConstraint::Equal => "constraint-equal",
                 GuiSketchConstraint::Concentric => "constraint-concentric",
                 GuiSketchConstraint::Tangent => "constraint-tangent",
+                GuiSketchConstraint::Symmetric => "constraint-symmetric",
             },
         }
     }

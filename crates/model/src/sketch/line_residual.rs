@@ -1,9 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{LineRelation, residual::point};
+use super::{
+    LineRelation, Sketch2D, SketchEntityId, SketchError,
+    residual::{PlanarEquation, point},
+};
 use oblikovati_solve::{
     ad::{DualNumber, DualVector},
     residual::ResidualError,
 };
+
+pub(super) fn line_equation(
+    sketch: &Sketch2D,
+    lines: [SketchEntityId; 2],
+    relation: LineRelation,
+) -> Result<PlanarEquation, SketchError> {
+    let first = sketch.line(lines[0])?.endpoints;
+    let second = sketch.line(lines[1])?.endpoints;
+    // #3837: identity supplies incidence exactly; never normalize its cancelled AD row.
+    let shared_endpoints = first
+        .iter()
+        .filter(|endpoint| second.contains(endpoint))
+        .count();
+    Ok(PlanarEquation::Lines {
+        relation,
+        shared_endpoints,
+    })
+}
 
 pub(super) fn point_on_line(variables: &[DualNumber]) -> Result<Vec<DualNumber>, ResidualError> {
     Ok(vec![signed_offset(variables, 2, 0)?])
