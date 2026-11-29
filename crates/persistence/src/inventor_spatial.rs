@@ -241,7 +241,11 @@ pub fn project_inventor_point_and_line_sketch(
             mapped_point(&mapping, line.endpoints[1])?,
         ];
         let id = reserve_node(&mut mapping, line.node, ids)?;
-        lines.push(oblikovati_model::spatial_sketch::SpatialSketchLine { id, endpoints });
+        lines.push(oblikovati_model::spatial_sketch::SpatialSketchLine {
+            id,
+            endpoints,
+            construction: false,
+        });
     }
     SpatialSketch::new(id, source.name.clone(), points, lines)
 }

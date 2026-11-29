@@ -96,7 +96,20 @@ fn removed_segment_reappears(world: &mut ApplicationWorld) {
 
 #[when("the user clicks the segment")]
 fn click_the_segment(world: &mut ApplicationWorld) {
-    click_model_point(world, [0.0, 0.0, 0.0]);
+    let sketch = active_spatial_sketch(world);
+    let target = sketch
+        .lines()
+        .first()
+        .and_then(|line| sketch.line_endpoints(line))
+        .map(|(a, b)| {
+            [
+                (a[0] + b[0]) * 0.5,
+                (a[1] + b[1]) * 0.5,
+                (a[2] + b[2]) * 0.5,
+            ]
+        })
+        .unwrap_or([0.0, 0.0, 0.0]);
+    click_model_point(world, target);
 }
 
 #[then("the segment is highlighted blue")]

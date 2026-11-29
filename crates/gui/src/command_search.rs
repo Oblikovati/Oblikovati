@@ -13,6 +13,30 @@ struct SearchableCommand {
 
 const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
+        label: "Construction",
+        category: "3D Sketch > Format > Construction",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ToggleConstruction),
+    },
+    SearchableCommand {
+        label: "Construction Surfaces",
+        category: "View > Visibility > Object Visibility > Construction Surfaces",
+        action: || {
+            GuiShellAction::SetOverlayVisibility(
+                crate::GuiOverlayCategory::ConstructionSurfaces,
+                true,
+            )
+        },
+    },
+    SearchableCommand {
+        label: "Construction",
+        category: "Sketch > Format > Construction",
+        action: || {
+            GuiShellAction::ToggleSketchFormat(
+                oblikovati_model::sketch::SketchCurveFormat::Construction,
+            )
+        },
+    },
+    SearchableCommand {
         label: "Extract iFeature",
         category: "Manage > Author",
         action: || GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open),
@@ -150,28 +174,42 @@ impl CommandSearch {
             .hint("Type a command name...")
             .enter_returns_true(true)
             .build();
+        if ui.is_key_pressed_no_repeat(Key::Escape) {
+            ui.close_current_popup();
+            return;
+        }
         ui.separator();
         let needle = self.query.trim().to_ascii_lowercase();
         let mut first_action = None;
-        let mut count = 0usize;
+        let mut enabled_matches = Vec::new();
+        let mut disabled_matches = Vec::new();
         for entry in COMMANDS {
-            let action = (entry.action)();
-            if !action.enabled(state) {
-                continue;
-            }
             if !needle.is_empty() && !entry.label.to_ascii_lowercase().contains(&needle) {
                 continue;
             }
-            count += 1;
+            let action = (entry.action)();
+            if action.enabled(state) {
+                enabled_matches.push((entry, action));
+            } else if !needle.is_empty() {
+                disabled_matches.push(entry);
+            }
+        }
+        let count = enabled_matches.len() + disabled_matches.len();
+        for (idx, (entry, action)) in enabled_matches.into_iter().enumerate() {
             if first_action.is_none() {
                 first_action = Some(action.clone());
             }
-            let row = format!("{}  ({})##cmd-search", entry.label, entry.category);
+            let row = format!("{}  ({})##cmd-search-e-{idx}", entry.label, entry.category);
             if ui.selectable(&row) {
                 actions.push(action);
                 ui.close_current_popup();
                 return;
             }
+        }
+        for (idx, entry) in disabled_matches.into_iter().enumerate() {
+            let _disabled = ui.begin_disabled(true);
+            let row = format!("{}  ({})##cmd-search-d-{idx}", entry.label, entry.category);
+            let _ = ui.selectable(&row);
         }
         if count == 0 {
             ui.text_disabled("No matching commands");

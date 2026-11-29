@@ -21,6 +21,7 @@ fn spatial_sketches_and_shared_reservations_survive_save_and_reopen() {
         vec![SpatialSketchLine {
             id: SketchEntityId(22),
             endpoints: [SketchEntityId(20), SketchEntityId(21)],
+            construction: false,
         }],
     )
     .unwrap();

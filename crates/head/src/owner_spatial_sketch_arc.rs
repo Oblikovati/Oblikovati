@@ -324,40 +324,6 @@ impl<
         Ok(name)
     }
 
-    pub(in crate::owner) fn toggle_selected_arc_construction(
-        &mut self,
-        document: u64,
-    ) -> Result<bool, String> {
-        let Some((sketch_id, arc_id)) = self.create_features.spatial_sketch.line.arc.selected_arc
-        else {
-            return Ok(false);
-        };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Construction", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let points = current.points().to_vec();
-                let mut arcs = current.arcs().to_vec();
-                let center_points = current.center_points().to_vec();
-                if let Some(slot) = arcs.iter_mut().find(|a| a.id == arc_id) {
-                    slot.construction = !slot.construction;
-                }
-                let updated = current.with_arcs_and_points(points, arcs, center_points)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(true)
-    }
-
     pub(in crate::owner) fn toggle_selected_arc_curvature(&mut self) -> bool {
         let arc = &mut self.create_features.spatial_sketch.line.arc;
         let Some((sketch_id, arc_id)) = arc.selected_arc else {

@@ -15,6 +15,7 @@ fn line(id: u64, first: u64, second: u64) -> SpatialSketchLine {
     SpatialSketchLine {
         id: SketchEntityId(id),
         endpoints: [SketchEntityId(first), SketchEntityId(second)],
+        construction: false,
     }
 }
 
@@ -391,4 +392,72 @@ fn corner_bend_geometry_radius_annotations_and_axis_constraints_round_trip() {
     assert!(sketch.same_recipe(&restored));
     assert_eq!(restored.axis_constraints().len(), 1);
     assert_eq!(restored.radius_annotations().len(), 2);
+}
+
+#[test]
+fn line_construction_and_control_vertex_spline_round_trip_and_sample() {
+    use oblikovati_model::spatial_sketch::SpatialSketchControlVertexSpline;
+
+    let pts = vec![
+        point(1, [-4.0, -2.0, 0.0]),
+        point(2, [-1.0, -2.0, 0.0]),
+        point(3, [0.0, 2.0, 0.0]),
+        point(4, [1.5, 4.5, 0.0]),
+        point(5, [3.5, 4.5, 0.0]),
+        point(6, [5.0, 2.0, 0.0]),
+    ];
+    let mut ln = line(10, 1, 2);
+    ln.construction = true;
+    let spline = SpatialSketchControlVertexSpline {
+        id: SketchEntityId(20),
+        control_vertices: vec![
+            SketchEntityId(3),
+            SketchEntityId(4),
+            SketchEntityId(5),
+            SketchEntityId(6),
+        ],
+        construction: true,
+        polygon_visible: true,
+    };
+    let sketch = SpatialSketch::with_complete_spatial_geometry(
+        DocumentSketchId(7),
+        Some("3D Sketch1".into()),
+        pts,
+        vec![ln],
+        vec![],
+        vec![spline.clone()],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        true,
+    )
+    .unwrap();
+    assert!(sketch.line(SketchEntityId(10)).unwrap().construction);
+    let stored = sketch.spline(SketchEntityId(20)).unwrap();
+    assert!(stored.construction);
+    assert!(stored.polygon_visible);
+    assert_eq!(
+        stored.interior_control_vertices(),
+        &[SketchEntityId(4), SketchEntityId(5)]
+    );
+    let positions = sketch.spline_control_positions(stored).unwrap();
+    let samples = stored.sample_points(&positions, 24);
+    assert_eq!(samples.len(), 25);
+    assert!((samples[0][0] - 0.0).abs() < 1e-9 && (samples[0][1] - 2.0).abs() < 1e-9);
+    assert!((samples[24][0] - 5.0).abs() < 1e-9 && (samples[24][1] - 2.0).abs() < 1e-9);
+    // Interior control vertex [1.5, 4.5, 0.0] is distinct from the sampled B-spline curve.
+    let min_dist_to_cv = samples
+        .iter()
+        .map(|p| ((p[0] - 1.5).powi(2) + (p[1] - 4.5).powi(2) + p[2].powi(2)).sqrt())
+        .fold(f64::INFINITY, f64::min);
+    assert!(
+        min_dist_to_cv > 0.3,
+        "expected interior CV distinct from curve, got {min_dist_to_cv}"
+    );
+    let restored = SpatialSketch::from_recipe(&sketch.recipe()).unwrap();
+    assert!(sketch.same_recipe(&restored));
+    assert_eq!(restored.splines(), &[spline]);
 }

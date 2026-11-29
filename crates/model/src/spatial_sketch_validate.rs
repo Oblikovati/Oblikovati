@@ -3,9 +3,10 @@
 use std::collections::BTreeSet;
 
 use super::{
-    SpatialSketchArc, SpatialSketchAxisConstraint, SpatialSketchCoincident, SpatialSketchHelix,
-    SpatialSketchLengthAnnotation, SpatialSketchLine, SpatialSketchPoint,
-    SpatialSketchRadiusAnnotation, constraints,
+    SpatialSketch, SpatialSketchArc, SpatialSketchAxisConstraint, SpatialSketchCoincident,
+    SpatialSketchControlVertexSpline, SpatialSketchHelix, SpatialSketchLengthAnnotation,
+    SpatialSketchLine, SpatialSketchPoint, SpatialSketchRadiusAnnotation, SpatialSketchRecipe,
+    constraints,
 };
 use crate::sketch::SketchEntityId;
 
@@ -14,6 +15,7 @@ pub(super) fn validate_geometry(
     points: &[SpatialSketchPoint],
     lines: &[SpatialSketchLine],
     arcs: &[SpatialSketchArc],
+    splines: &[SpatialSketchControlVertexSpline],
     center_points: &[SketchEntityId],
     helices: &[SpatialSketchHelix],
     constraints_list: &[SpatialSketchCoincident],
@@ -50,6 +52,10 @@ pub(super) fn validate_geometry(
         validate_identity(&mut identities, arc.id)?;
         arc.validate(&point_ids)?;
         arc_ids.insert(arc.id);
+    }
+    for spline in splines {
+        validate_identity(&mut identities, spline.id)?;
+        spline.validate(&point_ids)?;
     }
     for helix in helices {
         validate_identity(&mut identities, helix.id)?;
@@ -92,4 +98,89 @@ fn validate_line_endpoints(
         }
     }
     Ok(())
+}
+
+impl SpatialSketch {
+    /// Compare authored coordinates by their exact bits; example: `first.same_recipe(&second)`.
+    pub fn same_recipe(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.name == other.name
+            && self.visible == other.visible
+            && self.lines == other.lines
+            && self.splines == other.splines
+            && self.center_points == other.center_points
+            && self.arcs.len() == other.arcs.len()
+            && self
+                .arcs
+                .iter()
+                .zip(&other.arcs)
+                .all(|(a, b)| a.same_recipe(b))
+            && self.constraints == other.constraints
+            && self.axis_constraints == other.axis_constraints
+            && self.length_annotations.len() == other.length_annotations.len()
+            && self
+                .length_annotations
+                .iter()
+                .zip(&other.length_annotations)
+                .all(|(a, b)| a.same_recipe(b))
+            && self.radius_annotations.len() == other.radius_annotations.len()
+            && self
+                .radius_annotations
+                .iter()
+                .zip(&other.radius_annotations)
+                .all(|(a, b)| a.same_recipe(b))
+            && self.helices.len() == other.helices.len()
+            && self
+                .helices
+                .iter()
+                .zip(&other.helices)
+                .all(|(a, b)| a.same_recipe(b))
+            && self.points.len() == other.points.len()
+            && self.points.iter().zip(&other.points).all(|(left, right)| {
+                left.id == right.id
+                    && left
+                        .position
+                        .iter()
+                        .zip(right.position)
+                        .all(|(a, b)| a.to_bits() == b.to_bits())
+            })
+    }
+
+    /// Capture validated geometry; example: `sketch.recipe()`.
+    pub fn recipe(&self) -> SpatialSketchRecipe {
+        SpatialSketchRecipe {
+            id: self.id,
+            name: self.name.clone(),
+            points: self.points.clone(),
+            lines: self.lines.clone(),
+            arcs: self.arcs.clone(),
+            splines: self.splines.clone(),
+            center_points: self.center_points.clone(),
+            helices: self.helices.clone(),
+            constraints: self.constraints.clone(),
+            axis_constraints: self.axis_constraints.clone(),
+            length_annotations: self.length_annotations.clone(),
+            radius_annotations: self.radius_annotations.clone(),
+            visible: self.visible,
+        }
+    }
+
+    /// Validate saved geometry; example: `SpatialSketch::from_recipe(&recipe)?`.
+    pub fn from_recipe(recipe: &SpatialSketchRecipe) -> Result<Self, String> {
+        Self::with_complete_spatial_geometry(
+            recipe.id,
+            recipe.name.clone(),
+            recipe.points.clone(),
+            recipe.lines.clone(),
+            recipe.arcs.clone(),
+            recipe.splines.clone(),
+            recipe.center_points.clone(),
+            recipe.helices.clone(),
+            recipe.constraints.clone(),
+            recipe.axis_constraints.clone(),
+            recipe.length_annotations.clone(),
+            recipe.radius_annotations.clone(),
+            recipe.visible,
+        )
+    }
 }

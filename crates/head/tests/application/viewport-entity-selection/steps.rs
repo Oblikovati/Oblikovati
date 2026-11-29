@@ -18,6 +18,19 @@ fn part_modeling_workspace(world: &mut ApplicationWorld) {
 
 #[given("no command or modal dialog is active")]
 fn viewport_ready(world: &mut ApplicationWorld) {
+    #[cfg(target_os = "linux")]
+    if world
+        .state()
+        .spatial_line
+        .as_ref()
+        .is_some_and(|s| s.active || s.arc_mode.is_some() || s.bend_active)
+    {
+        world
+            .app()
+            .owner
+            .dispatch_spatial_action_for_test(oblikovati_gui::GuiSpatialSketchAction::CancelLine);
+        world.pump(Vec::new());
+    }
     world.expect_ready();
     assert!(!world.state().transaction_open);
 }

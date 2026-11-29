@@ -95,6 +95,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             oblikovati_gui::GuiOverlayCategory::UserWorkPlanes => {
                 owner.set_work_plane_overlays(*visible)
             }
+            oblikovati_gui::GuiOverlayCategory::ConstructionSurfaces => false,
         }),
         GuiShellAction::ViewVisibility(action) => owner.view_visibility_from_gui(*action),
         GuiShellAction::SectionView(action) => owner.section_view_from_gui(action.clone()),

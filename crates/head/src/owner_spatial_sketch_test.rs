@@ -208,4 +208,102 @@ impl<
             })
             .collect()
     }
+
+    pub(crate) fn add_spatial_control_vertex_spline_for_test(
+        &mut self,
+        document: u64,
+        positions: &[[f64; 3]],
+        construction: bool,
+    ) -> SketchEntityId {
+        let sketch_id = self
+            .active_spatial_sketch_for(document)
+            .expect("expected active 3D sketch");
+        let spline_id = self
+            .files
+            .commands(document)
+            .unwrap()
+            .run("Control Vertex Spline", |snapshot, ids| {
+                let current = snapshot
+                    .sketches
+                    .spatial(sketch_id)
+                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
+                    .clone();
+                let mut points = current.points().to_vec();
+                let mut splines = current.splines().to_vec();
+                let mut control_vertices = Vec::with_capacity(positions.len());
+                for &pos in positions {
+                    let pt_id = ids
+                        .allocate_sketch_entity()
+                        .map_err(|cause| cause.to_string())?;
+                    points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
+                        id: pt_id,
+                        position: pos,
+                    });
+                    control_vertices.push(pt_id);
+                }
+                let spline_id = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                splines.push(
+                    oblikovati_model::spatial_sketch::SpatialSketchControlVertexSpline {
+                        id: spline_id,
+                        control_vertices,
+                        construction,
+                        polygon_visible: true,
+                    },
+                );
+                let updated = current.with_splines_and_points(points, splines)?;
+                snapshot
+                    .sketches
+                    .replace_spatial(updated)
+                    .map_err(|cause| cause.to_string())?;
+                Ok::<_, String>(spline_id)
+            })
+            .unwrap();
+        self.part_scenes.invalidate_presentation();
+        spline_id
+    }
+
+    pub(crate) fn add_spatial_axis_constraint_for_test(
+        &mut self,
+        document: u64,
+        line_id: SketchEntityId,
+        axis: oblikovati_model::spatial_sketch::SpatialAxis,
+    ) -> SketchEntityId {
+        let sketch_id = self
+            .active_spatial_sketch_for(document)
+            .expect("expected active 3D sketch");
+        let constraint_id = self
+            .files
+            .commands(document)
+            .unwrap()
+            .run("Parallel to Axis", |snapshot, ids| {
+                let current = snapshot
+                    .sketches
+                    .spatial(sketch_id)
+                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
+                    .clone();
+                let mut axes = current.axis_constraints().to_vec();
+                let cid = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                axes.push(
+                    oblikovati_model::spatial_sketch::SpatialSketchAxisConstraint {
+                        id: cid,
+                        line: line_id,
+                        axis,
+                        hidden: false,
+                    },
+                );
+                let updated = current.with_axis_constraints(axes)?;
+                snapshot
+                    .sketches
+                    .replace_spatial(updated)
+                    .map_err(|cause| cause.to_string())?;
+                Ok::<_, String>(cid)
+            })
+            .unwrap();
+        self.part_scenes.invalidate_presentation();
+        constraint_id
+    }
 }

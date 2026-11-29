@@ -95,6 +95,7 @@ pub(crate) enum RibbonPanel {
     RepairExit,
     Sketch3DDraw,
     Sketch3DConstrain,
+    Sketch3DFormat,
     Sketch3DExit,
 }
 impl RibbonPanel {
@@ -185,6 +186,7 @@ impl RibbonPanel {
             Self::RepairExit => "Exit",
             Self::Sketch3DDraw => "Draw",
             Self::Sketch3DConstrain => "Constrain",
+            Self::Sketch3DFormat => "Format",
             Self::Sketch3DExit => "Exit",
         }
     }
@@ -293,7 +295,8 @@ impl RibbonPanel {
             | Self::RepairTools
             | Self::RepairModify
             | Self::Sketch3DDraw
-            | Self::Sketch3DConstrain => {
+            | Self::Sketch3DConstrain
+            | Self::Sketch3DFormat => {
                 return None;
             }
         })
@@ -436,7 +439,12 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             }
             panels
         }
-        RibbonTab::Sketch3D => vec![Sketch3DDraw, Sketch3DConstrain, Sketch3DExit],
+        RibbonTab::Sketch3D => vec![
+            Sketch3DDraw,
+            Sketch3DConstrain,
+            Sketch3DFormat,
+            Sketch3DExit,
+        ],
         RibbonTab::Repair => vec![RepairTools, RepairModify, RepairExit],
         RibbonTab::Inspect => vec![ToolMeasure, InspectAnalysis],
         RibbonTab::Manage if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) => {

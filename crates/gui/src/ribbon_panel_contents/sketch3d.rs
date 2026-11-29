@@ -121,3 +121,22 @@ pub(super) fn constrain_controls(
         );
     }
 }
+
+pub(super) fn format_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pos0, size0) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos0);
+    icons.command_button(
+        ui,
+        "Construction",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::ToggleConstruction),
+        state,
+        size0,
+        actions,
+    );
+}
