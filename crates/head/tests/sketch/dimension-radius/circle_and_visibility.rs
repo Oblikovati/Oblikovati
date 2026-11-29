@@ -189,6 +189,11 @@ fn open_visibility_candidate_fixture(world: &mut ApplicationWorld) {
 fn glyphs_hidden_and_ready(world: &mut ApplicationWorld) {
     world.key(ViewportPhysicalKey::F9, false);
     world.pump(Vec::new());
+    if world.state().active_spatial_sketch.is_some() {
+        let st = world.state().spatial_line.expect("spatial sketch state");
+        assert!(!st.show_constraints && !st.active && st.arc_mode.is_none());
+        return;
+    }
     assert!(world.app().owner.sketch_constraint_marks().is_empty());
     world.expect_ready();
 }
@@ -242,6 +247,17 @@ fn glyphs_are_shown(world: &mut ApplicationWorld) {
 
 #[then("no sketch object is selected")]
 fn no_sketch_object_selected(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_some() {
+        let st = world.state().spatial_line.expect("spatial sketch state");
+        assert!(
+            st.selected_line.is_none()
+                && st.selected_arc.is_none()
+                && st.selected_point.is_none()
+                && st.selected_constraint.is_none(),
+            "expected empty 3D sketch selection after F8/F9, got {st:?}"
+        );
+        return;
+    }
     let picks = selected_sketch_picks(world);
     assert!(
         picks.is_empty(),

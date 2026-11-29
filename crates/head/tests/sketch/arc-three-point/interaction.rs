@@ -231,6 +231,22 @@ fn arc_center_unselected(world: &mut ApplicationWorld) {
 
 #[then("the arc remains in place")]
 fn arc_remains_in_place(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_some() {
+        #[cfg(target_os = "linux")]
+        {
+            let doc = world.state().document.expect("active document");
+            let sketch = world
+                .app()
+                .owner
+                .active_spatial_sketch_snapshot_for_test(doc)
+                .expect("active 3D sketch");
+            assert!(
+                !sketch.arcs().is_empty(),
+                "expected 3D arc to remain in place"
+            );
+        }
+        return;
+    }
     let after = world.edited_geometry();
     let before = &world.observed_sketch.as_ref().unwrap().geometry;
     assert_eq!(after.arcs(), before.arcs());

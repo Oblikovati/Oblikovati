@@ -391,6 +391,12 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::Annotation
         }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartLine) => IconGlyph::Line,
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartArcThreePoint) => {
+            IconGlyph::Arc
+        }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartArcCenterPoint) => {
+            IconGlyph::CenterPointArc
+        }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenHelicalCurve) => {
             IconGlyph::Coil
         }

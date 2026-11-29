@@ -131,6 +131,11 @@ fn press_ctrl_r(world: &mut ApplicationWorld) {
 
 #[when("the user clicks a first point in the viewport")]
 fn click_first_point(world: &mut ApplicationWorld) {
+    if spatial_line_state(world).arc_mode.is_some() {
+        click_model_point(world, [1.0, 0.0, 0.0]);
+        assert_eq!(spatial_line_state(world).arc_stage, 1);
+        return;
+    }
     click_model_point(world, [-2.0, 0.0, 0.0]);
     assert!(spatial_line_state(world).first_point.is_some());
 }
@@ -151,7 +156,8 @@ fn click_third_point(world: &mut ApplicationWorld) {
 #[then("translucent plane markers appear around the triad")]
 #[then("the 3D coordinate triad and translucent plane markers appear in the viewport")]
 fn triad_and_planes_visible(world: &mut ApplicationWorld) {
-    assert!(spatial_line_state(world).active);
+    let st = spatial_line_state(world);
+    assert!(st.active || st.arc_mode.is_some());
     let overlay = world.app().owner.datum_overlay_for_test();
     assert!(overlay.axes.len() >= 3, "expected 3D coordinate triad axes");
     assert!(
