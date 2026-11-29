@@ -145,6 +145,7 @@ fn type_slash(world: &mut ApplicationWorld) {
 
 #[then("the incomplete expression is displayed red")]
 fn incomplete_slash_red(world: &mut ApplicationWorld) {
+    world.pump(Vec::new());
     let run = world.run_in_window("Edit Dimension", "/").clone();
     let [red, green, blue] = run.color;
     assert!(

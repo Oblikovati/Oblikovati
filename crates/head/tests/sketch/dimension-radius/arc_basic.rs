@@ -47,9 +47,11 @@ fn annotation_4_and_arc_shrinks(world: &mut ApplicationWorld) {
 
 #[when("Measure selects the arc")]
 fn measure_selects_arc(world: &mut ApplicationWorld) {
-    if world.state().dimension_tool_active {
-        world.escape();
-        world.pump(Vec::new());
+    for _ in 0..3 {
+        if world.state().dimension_tool_active {
+            world.escape();
+            world.pump(Vec::new());
+        }
     }
     world.key(ViewportPhysicalKey::M, false);
     world.pump(Vec::new());

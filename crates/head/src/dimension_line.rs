@@ -28,9 +28,8 @@ pub(in crate::owner) fn distance_line(
             })
         }
         PlanarConstraint::Offset { point, line, .. } => offset_line(geometry, *point, *line, label),
-        PlanarConstraint::Radius { curve, .. } | PlanarConstraint::Diameter { curve, .. } => {
-            radial_line(geometry, *curve, label)
-        }
+        PlanarConstraint::Radius { curve, .. } => radial_line(geometry, *curve, label),
+        PlanarConstraint::Diameter { curve, .. } => diameter_line(geometry, *curve, label),
         _ => None,
     }
 }
@@ -56,6 +55,41 @@ fn offset_line(
     Some(MeasurementLine {
         line: aligned_line(p, foot, label)?,
         witnesses: Some([p, foot]),
+    })
+}
+pub(in crate::owner) fn diameter_line(
+    geometry: &Sketch2D,
+    curve: oblikovati_model::sketch::SketchEntityId,
+    label: [f64; 2],
+) -> Option<MeasurementLine> {
+    let (center, radius) = if let Ok(arc) = geometry.arc(curve) {
+        let c = geometry.point(arc.center).ok()?.position;
+        let s = geometry.point(arc.start).ok()?.position;
+        (c, (s[0] - c[0]).hypot(s[1] - c[1]))
+    } else {
+        let circle = geometry.circle(curve).ok()?;
+        (geometry.point(circle.center).ok()?.position, circle.radius)
+    };
+    if !radius.is_finite() || radius <= 0. {
+        return None;
+    }
+    let dx = label[0] - center[0];
+    let dy = label[1] - center[1];
+    let dist = dx.hypot(dy);
+    let (ux, uy) = if dist > 1e-9 {
+        (dx / dist, dy / dist)
+    } else {
+        (1., 0.)
+    };
+    let opposite = [center[0] - radius * ux, center[1] - radius * uy];
+    let far = if dist >= radius {
+        label
+    } else {
+        [center[0] + radius * ux, center[1] + radius * uy]
+    };
+    Some(MeasurementLine {
+        line: [opposite, far],
+        witnesses: None,
     })
 }
 pub(in crate::owner) fn radial_line(

@@ -19,11 +19,13 @@ pub(crate) fn duplicate_linear_dimension(geometry: &Sketch2D, request: &AddDimen
     {
         let target = SketchEntityId(curve);
         return geometry.constraints().iter().any(|row| {
-            matches!(
-                row.relation,
-                PlanarConstraint::Radius { curve, .. } | PlanarConstraint::Diameter { curve, .. }
-                    if curve == target
-            )
+            !geometry.dimension_is_reference(row.id).unwrap_or(false)
+                && matches!(
+                    row.relation,
+                    PlanarConstraint::Radius { curve, .. }
+                        | PlanarConstraint::Diameter { curve, .. }
+                        if curve == target
+                )
         });
     }
     let Some([first, second]) = request

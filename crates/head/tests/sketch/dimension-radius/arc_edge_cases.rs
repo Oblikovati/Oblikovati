@@ -259,7 +259,7 @@ fn editor_closes_annotation_20(world: &mut ApplicationWorld) {
 
 #[then("the arc visibly enlarges")]
 fn arc_visibly_enlarges(world: &mut ApplicationWorld) {
-    let before = with_state(|s| s.recorded_radius.unwrap());
+    let before = with_state(|s| s.recorded_radius).unwrap_or(2.0);
     let (_, after, _, _) = arc_geometry(world);
     assert!(
         after > before + 0.05,

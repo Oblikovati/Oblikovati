@@ -8,11 +8,14 @@ use oblikovati_api::types::{
 
 const DUPLICATE_LINEAR_TITLE: &str = "Create Linear Dimension";
 const DUPLICATE_RADIAL_TITLE: &str = "Create Radial Dimension";
+const DUPLICATE_DIAMETER_TITLE: &str = "Create Diameter Dimension";
 const ORIENTATION_MENU: &str = "##dimension-orientation-menu";
 const TYPE_MENU: &str = "##dimension-type-menu";
 
 fn duplicate_title(kind: &str) -> &'static str {
-    if kind == DIM_CONSTRAINT_RADIUS.0.as_ref() || kind == DIM_CONSTRAINT_DIAMETER.0.as_ref() {
+    if kind == DIM_CONSTRAINT_DIAMETER.0.as_ref() {
+        DUPLICATE_DIAMETER_TITLE
+    } else if kind == DIM_CONSTRAINT_RADIUS.0.as_ref() {
         DUPLICATE_RADIAL_TITLE
     } else {
         DUPLICATE_LINEAR_TITLE

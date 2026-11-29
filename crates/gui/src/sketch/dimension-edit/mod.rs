@@ -181,19 +181,26 @@ impl GuiDimensionValueEditor {
                     }
                     ui.checkbox("Reference (driven)", &mut self.reference);
                 }
-                if std::mem::take(&mut self.focus) {
+                let refocus = std::mem::take(&mut self.focus);
+                if refocus {
                     ui.set_keyboard_focus_here();
                 }
                 let invalid = !edit.driven && !expression_syntax_valid(&self.text);
                 let red =
                     invalid.then(|| ui.push_style_color(imgui::StyleColor::Text, INVALID_TEXT));
-                let entered = ui
+                let _changed = ui
                     .input_text("##dimension-value", &mut self.text)
                     .read_only(edit.driven)
                     .auto_select_all(true)
-                    .enter_returns_true(true)
                     .build();
                 drop(red);
+                let entered = !self.warning_active
+                    && (ui.is_item_active() || ui.is_item_deactivated())
+                    && (ui.is_key_pressed_no_repeat(Key::Enter)
+                        || ui.is_key_pressed_no_repeat(Key::KeypadEnter));
+                if refocus && !ui.is_item_active() {
+                    self.focus = true;
+                }
                 let disabled = ui.begin_disabled(edit.driven || state.transaction_open);
                 let confirmed = crate::widget_abi::button(ui, "OK", [0.; 2]);
                 drop(disabled);
@@ -385,10 +392,11 @@ impl GuiDimensionValueEditor {
         }
         match hit {
             overlap::DimensionHit::One(edit) => {
+                let mouse = ui.io().mouse_pos;
                 self.text.clone_from(&edit.expression);
                 self.set_edit(Some(edit));
                 self.focus = true;
-                self.position = ui.io().mouse_pos;
+                self.position = [mouse[0] + 16., mouse[1] + 16.];
             }
             overlap::DimensionHit::Multiple(choices) => {
                 self.overlap_chooser

@@ -147,8 +147,8 @@ impl<
         position: [f64; 2],
     ) -> Result<(Option<PreviewSegment>, String), String> {
         use oblikovati_api::types::{DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_RADIUS};
-        let is_radial = request.kind == DIM_CONSTRAINT_RADIUS.0.as_ref()
-            || request.kind == DIM_CONSTRAINT_DIAMETER.0.as_ref();
+        let is_diameter = request.kind == DIM_CONSTRAINT_DIAMETER.0.as_ref();
+        let is_radial = request.kind == DIM_CONSTRAINT_RADIUS.0.as_ref() || is_diameter;
         if !is_radial {
             return Ok((None, format!("{} = {}", request.kind, request.expression)));
         }
@@ -168,11 +168,16 @@ impl<
             .as_deref()
             .and_then(|ids| <[u64; 1]>::try_from(ids).ok())
             .and_then(|[curve]| {
-                super::dimension_annotations::dimension_line::radial_line(
-                    geometry,
-                    oblikovati_model::sketch::SketchEntityId(curve),
-                    position,
-                )
+                let id = oblikovati_model::sketch::SketchEntityId(curve);
+                if is_diameter {
+                    super::dimension_annotations::dimension_line::diameter_line(
+                        geometry, id, position,
+                    )
+                } else {
+                    super::dimension_annotations::dimension_line::radial_line(
+                        geometry, id, position,
+                    )
+                }
             })
             .map(|shape| shape.line);
         let input = crate::sketch_dimension::dimension_measurement_input(
