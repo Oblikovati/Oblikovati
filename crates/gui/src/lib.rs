@@ -229,6 +229,7 @@ pub use fillet_panel::{
     GuiFilletV2PreviewState, GuiFilletV2Request, GuiFilletVariablePoint,
 };
 mod assembly_mirror_dialog;
+mod assembly_pattern_dialog;
 mod circular_pattern_dialog;
 mod combine_dialog;
 mod delete_face_dialog;
@@ -294,16 +295,6 @@ mod export_objects_dialog;
 mod extract_ifeature_dialog;
 mod imate_dialog;
 mod insert_ifeature_dialog;
-pub use assembly_mirror_dialog::*;
-pub use export_objects_dialog::{
-    GuiExportObjectCategory, GuiExportObjectItem, GuiExportObjectsAction, GuiExportObjectsSort,
-    GuiExportObjectsState,
-};
-pub use extract_ifeature_dialog::{
-    GuiExtractFeatureNode, GuiExtractFeatureParameter, GuiExtractIFeatureAction,
-    GuiExtractIFeatureMode, GuiExtractIFeaturePick, GuiExtractIFeatureSaveRequest,
-    GuiExtractIFeatureState, GuiExtractPositionGeometry, GuiExtractSizeParameter,
-};
 pub use hole_dialog::{
     GuiHoleAction, GuiHoleEditSeed, GuiHolePick, GuiHolePreview, GuiHolePreviewState,
     GuiHoleRequest, GuiHoleSeatKind, GuiHoleTermination,
@@ -377,6 +368,7 @@ pub use thread_dialog::{
     GuiThreadAction, GuiThreadEditSeed, GuiThreadPick, GuiThreadPreview, GuiThreadPreviewState,
     GuiThreadRequest,
 };
+pub use {assembly_mirror_dialog::*, assembly_pattern_dialog::*};
 mod loft_dialog;
 mod move_body_dialog;
 pub use move_body_dialog::types::{

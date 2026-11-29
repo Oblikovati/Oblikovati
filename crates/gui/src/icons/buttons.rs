@@ -243,7 +243,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::BoundaryPatch(crate::GuiBoundaryPatchAction::Open) => {
             IconGlyph::BoundaryPatch
         }
-        GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::Open) => {
+        GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::Open)
+        | GuiShellAction::AssemblyPattern(crate::GuiAssemblyPatternAction::Open) => {
             IconGlyph::RectangularPattern
         }
         GuiShellAction::ContentCenterFeature(crate::GuiContentCenterAction::Open) => {

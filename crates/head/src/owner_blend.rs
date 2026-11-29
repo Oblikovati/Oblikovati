@@ -3,6 +3,8 @@
 use super::*;
 #[path = "owner_assembly_mirror.rs"]
 pub(super) mod owner_assembly_mirror;
+#[path = "owner_assembly_pattern.rs"]
+pub(super) mod owner_assembly_pattern;
 #[path = "owner_bend_part.rs"]
 pub(super) mod owner_bend_part;
 #[path = "owner_boundary_patch.rs"]
@@ -155,6 +157,7 @@ pub(super) struct CreateFeatureState {
     pub(super) boundary_patch: owner_boundary_patch::BoundaryPatchOwnerState,
     pub(super) mirror: owner_mirror::MirrorOwnerState,
     pub(super) assembly_mirror: owner_assembly_mirror::AssemblyMirrorOwnerState,
+    pub(super) assembly_pattern: owner_assembly_pattern::AssemblyPatternOwnerState,
     pub(super) move_body: owner_move_body::MoveBodyOwnerState,
     pub(super) fit_mesh_face: owner_fit_mesh_face::FitMeshFaceOwnerState,
     pub(super) simplify: owner_simplify::SimplifyOwnerState,

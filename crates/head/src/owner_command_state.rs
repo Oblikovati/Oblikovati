@@ -147,7 +147,7 @@ impl<
             template_size_issue,
             template_materials,
             prompts: self.prompt_frequencies,
-            browser: Some(self.gui_browser_snapshot(document)?),
+            browser: Some(self.gui_browser_snapshot_with_patterns(document)?),
             selected_face_appearances: self
                 .current_face_appearance_picks(document)
                 .iter()
@@ -296,6 +296,10 @@ impl<
             mirror_preview: self.gui_mirror_preview(document, session.generation()),
             mirror_pick: self.gui_mirror_pick(document, session.generation()),
             assembly_mirror_pick: self.gui_assembly_mirror_pick(document, doc_gen),
+            assembly_pattern_active: self.create_features.assembly_pattern.active,
+            assembly_pattern_pick: self.gui_assembly_pattern_pick(document, doc_gen),
+            assembly_pattern_origin_pick: self.create_features.assembly_pattern.origin_pick,
+            assembly_pattern_preview: self.gui_assembly_pattern_preview(),
             has_mesh_bodies: self.part_has_mesh_bodies(document),
             fit_mesh_face_preview: self.gui_fit_mesh_face_preview(document, session.generation()),
             fit_mesh_face_pick: self.gui_fit_mesh_face_pick(document, session.generation()),

@@ -48,6 +48,8 @@ pub(crate) struct BrowserView {
     pub edit_drawing_view: Option<String>,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
+    /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
+    pub extra_origin_highlights: Vec<usize>,
     pub(super) picked_plane_reference: Option<String>,
     pub(super) picked_axis_reference:
         Option<oblikovati_model::feature::work_axis::WorkAxisReference>,

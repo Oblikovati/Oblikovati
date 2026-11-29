@@ -101,3 +101,12 @@ pub use crate::work_point::{
     GuiGroundedPointState, GuiWorkPointAction, GuiWorkPointMarker, GuiWorkPointMode,
     GuiWorkPointState,
 };
+pub use crate::export_objects_dialog::{
+    GuiExportObjectCategory, GuiExportObjectItem, GuiExportObjectsAction, GuiExportObjectsSort,
+    GuiExportObjectsState,
+};
+pub use crate::extract_ifeature_dialog::{
+    GuiExtractFeatureNode, GuiExtractFeatureParameter, GuiExtractIFeatureAction,
+    GuiExtractIFeatureMode, GuiExtractIFeaturePick, GuiExtractIFeatureSaveRequest,
+    GuiExtractIFeatureState, GuiExtractPositionGeometry, GuiExtractSizeParameter,
+};

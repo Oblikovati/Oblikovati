@@ -45,5 +45,11 @@ macro_rules! model_state_table_work_methods {
         ) -> Result<bool, String> {
             self.assembly_mirror_command(action)
         }
+        fn assembly_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyPatternAction,
+        ) -> Result<bool, String> {
+            self.assembly_pattern_command(action)
+        }
     };
 }

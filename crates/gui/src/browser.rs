@@ -29,6 +29,8 @@ use crate::application::workspace_layout::{
 use sketch_rows::sketch_row;
 #[path = "browser_art.rs"]
 pub(crate) mod browser_art;
+#[path = "browser_assembly_patterns.rs"]
+mod browser_assembly_patterns;
 #[path = "browser_direct_edit.rs"]
 mod browser_direct_edit;
 #[path = "browser_finish.rs"]
@@ -145,6 +147,13 @@ impl BrowserTree<'_> {
         }
         if self.browser.kind == GuiBrowserKind::Assembly {
             self.occurrences(&self.browser.occurrences, actions);
+            browser_assembly_patterns::draw_component_patterns(
+                self.ui,
+                self.state,
+                self.browser,
+                &self.browser.component_patterns,
+                actions,
+            );
         }
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);

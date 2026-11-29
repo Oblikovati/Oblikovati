@@ -142,6 +142,8 @@ pub struct GuiModelBrowser {
     pub chamfer_edits: std::collections::BTreeMap<FeatureId, GuiFilletEditSeed>,
     /// Placed components in assembly order, including their reference status.
     pub occurrences: Vec<GuiBrowserOccurrence>,
+    /// Assembly component pattern nodes listed beneath root occurrences.
+    pub component_patterns: Vec<crate::GuiBrowserComponentPattern>,
     /// Top-level assembly relationships listed under the Relationships folder.
     pub assembly_relationships: Vec<String>,
     /// The selected occurrence path, scoped to the current document generations.

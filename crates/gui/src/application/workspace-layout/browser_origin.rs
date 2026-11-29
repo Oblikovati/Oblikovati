@@ -57,7 +57,8 @@ pub(crate) fn origin_row(
     crate::browser::browser_art::prefix(ui, view, glyph, ui.cursor_screen_pos());
     ui.dummy([16., ui.text_line_height()]);
     ui.same_line_with_spacing(0., 4.);
-    let selected = view.selected_origin_row == Some(row);
+    let selected =
+        view.selected_origin_row == Some(row) || view.extra_origin_highlights.contains(&row);
     if ui.selectable_config(label).selected(selected).build() {
         choose_origin_row(state, view, row, actions);
         let picked_plane = origin_plane_at_row(row);
@@ -92,6 +93,7 @@ pub(crate) fn origin_row(
             }
         }
         forward_origin_pick_to_circular_pattern(picked_axis, row, actions);
+        crate::assembly_pattern_dialog::forward_origin_pick(state, picked_axis, row, actions);
         if state.freeform_box_active
             && let Some(plane) = picked_plane
         {
@@ -382,6 +384,9 @@ pub(crate) fn draw_selected_origin(
         draw_origin_row(ui, request, row, MUTED_FILL, MUTED_LINE, view);
     }
     if let Some(row) = selected {
+        draw_origin_row(ui, request, row, PLANE_FILL, ACCENT, view);
+    }
+    for &row in &view.extra_origin_highlights {
         draw_origin_row(ui, request, row, PLANE_FILL, ACCENT, view);
     }
     crate::work_point::overlay::draw_viewport_overlays(ui, request);
