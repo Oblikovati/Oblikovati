@@ -2,10 +2,15 @@
 //! Owned drawing recipes; geometry projection and referenced-document resolution are injected by the host.
 mod annotation;
 mod border;
+mod break_out;
 mod break_view;
 mod centerlines;
 mod crop_view;
 pub use border::border_zone_label;
+pub use break_out::{
+    DEFAULT_BREAK_OUT_DEPTH_MM, DrawingBreakOutDepthMode, DrawingBreakOutEdit, DrawingBreakOutSpec,
+    next_break_out_name,
+};
 pub use break_view::{
     DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS, DrawingBreakEdit,
     DrawingBreakOrientation, DrawingBreakSpec, DrawingBreakStyle, next_break_name,

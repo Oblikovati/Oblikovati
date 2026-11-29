@@ -58,6 +58,10 @@ pub(crate) struct BrowserView {
     pub highlighted_drawing_crop: Option<String>,
     /// Set when Repeat Crop is chosen from a Crop browser entry context menu.
     pub repeat_drawing_crop: bool,
+    /// The drawing `(view_name, break_out_name)` chosen for Edit Break Out in the browser menu.
+    pub edit_drawing_break_out: Option<(String, String)>,
+    /// Set when Repeat Break Out is chosen from a Break Out browser entry context menu.
+    pub repeat_drawing_break_out: bool,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
     /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
@@ -226,6 +230,8 @@ impl BrowserView {
     /// A frame must follow so a dialog opens without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {
         self.feature_expansion.is_some()
+            || self.edit_drawing_break_out.is_some()
+            || self.repeat_drawing_break_out
             || self.body_properties.needs_frame()
             || self.find.needs_frame()
             || self.geometry.needs_frame()

@@ -36,6 +36,16 @@ pub(super) enum DrawingSketchStage {
     },
 }
 
+/// Outcome reported when a drawing view-sketch session ends.
+pub(super) enum DrawingSketchOutcome {
+    Finished {
+        view_name: String,
+        sketch_name: Option<String>,
+        entities: Vec<DrawingViewSketchEntity>,
+    },
+    Cancelled,
+}
+
 /// Sheet-space preview data for rendering the active view sketch on the drawing sheet.
 pub(super) struct DrawingSketchOverlay<'a> {
     pub view_center_mm: [f64; 2],
@@ -247,7 +257,7 @@ impl DrawingSketchTool {
         ui: &Ui,
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
-    ) {
+    ) -> Option<DrawingSketchOutcome> {
         let DrawingSketchStage::Editing {
             view_name,
             sketch_name,
@@ -256,7 +266,7 @@ impl DrawingSketchTool {
             anchor_mm,
         } = &mut self.stage
         else {
-            return;
+            return None;
         };
         let mut finish_requested = false;
         let mut cancel_requested = false;
@@ -306,9 +316,14 @@ impl DrawingSketchTool {
         });
         if !opened || cancel_requested {
             self.cancel();
-            return;
+            return Some(DrawingSketchOutcome::Cancelled);
         }
         if finish_requested {
+            let outcome = DrawingSketchOutcome::Finished {
+                view_name: view_name.clone(),
+                sketch_name: sketch_name.clone(),
+                entities: entities.clone(),
+            };
             if let Some(doc_id) = state.document {
                 actions.push(GuiShellAction::DrawingCrop(
                     GuiDrawingCropAction::SaveSketch(GuiDrawingViewSketchSaveRequest {
@@ -320,7 +335,9 @@ impl DrawingSketchTool {
                 ));
             }
             self.cancel();
+            return Some(outcome);
         }
+        None
     }
 }
 

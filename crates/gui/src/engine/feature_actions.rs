@@ -38,7 +38,21 @@ pub(super) fn sync_drawing_browser_requests(
     }
     if std::mem::take(&mut view.repeat_drawing_crop) {
         workspaces.crop_tools.drawing_sketch.cancel();
+        workspaces.crop_tools.break_out.cancel();
         workspaces.crop_tools.crop_view.repeat(state);
+    }
+    if let Some((view_name, break_out_name)) = view.edit_drawing_break_out.take() {
+        workspaces.crop_tools.crop_view.cancel();
+        workspaces.crop_tools.drawing_sketch.cancel();
+        workspaces
+            .crop_tools
+            .break_out
+            .open_edit(state, &view_name, &break_out_name);
+    }
+    if std::mem::take(&mut view.repeat_drawing_break_out) {
+        workspaces.crop_tools.crop_view.cancel();
+        workspaces.crop_tools.drawing_sketch.cancel();
+        workspaces.crop_tools.break_out.repeat(state);
     }
 }
 

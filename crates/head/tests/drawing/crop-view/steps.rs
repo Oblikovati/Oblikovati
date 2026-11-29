@@ -249,12 +249,14 @@ fn given_view_has_open_sketch(world: &mut ApplicationWorld) {
 #[when("I select that sketch in the drawing browser")]
 #[when("I select the sketch in the drawing browser")]
 fn when_select_view_sketch_in_browser(world: &mut ApplicationWorld) {
-    let proj = projected_view(world);
-    let sketch = proj
-        .sketches
-        .last()
-        .expect("expected view-owned sketch on projected view");
-    click_browser_entry(world, &sketch.name);
+    let (_, drawing) = active_drawing(world);
+    let sketch_name = drawing.sheets()[drawing.active_sheet()]
+        .views
+        .iter()
+        .rev()
+        .find_map(|v| v.sketches.last().map(|s| s.name.clone()))
+        .expect("expected view-owned sketch on a drawing view");
+    click_browser_entry(world, &sketch_name);
 }
 
 #[when("I start Crop")]

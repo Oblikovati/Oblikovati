@@ -200,6 +200,13 @@ pub struct GuiDrawingBreakBoundary {
     pub orientation: oblikovati_model::drawing::DrawingBreakOrientation,
     pub polylines: Vec<Vec<[f64; 2]>>,
 }
+/// Sheet-space closed polyline describing a view's authored Break Out boundary.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiDrawingBreakOutBoundary {
+    pub view_name: String,
+    pub break_out_name: String,
+    pub polyline: Vec<[f64; 2]>,
+}
 /// Sheet-space closed polyline describing a view's authored crop boundary.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiDrawingCropBoundary {
@@ -215,6 +222,7 @@ pub struct GuiDrawingProjection {
     pub shaded_triangles: Vec<GuiDrawingShadedTriangle>,
     pub view_bounds_mm: std::collections::BTreeMap<String, [[f64; 2]; 2]>,
     pub break_boundaries: Vec<GuiDrawingBreakBoundary>,
+    pub break_out_boundaries: Vec<GuiDrawingBreakOutBoundary>,
     pub crop_boundaries: Vec<GuiDrawingCropBoundary>,
     pub preview_bounds_mm: Option<[[f64; 2]; 2]>,
     pub staged_preview_bounds_mm: Vec<[[f64; 2]; 2]>,

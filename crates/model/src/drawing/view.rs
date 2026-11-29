@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    DrawingBreakSpec, DrawingCropSpec, DrawingDetailSpec, DrawingError, DrawingSectionSpec,
-    DrawingViewSketchSpec, crop_view, spelling, validation::require_label,
+    DrawingBreakOutSpec, DrawingBreakSpec, DrawingCropSpec, DrawingDetailSpec, DrawingError,
+    DrawingSectionSpec, DrawingViewSketchSpec, break_out, crop_view, spelling,
+    validation::require_label,
 };
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
@@ -198,6 +199,8 @@ pub struct DrawingBaseViewDefinition {
     pub alignment_callout: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub breaks: Vec<DrawingBreakSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub break_outs: Vec<DrawingBreakOutSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crop: Option<DrawingCropSpec>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -236,6 +239,7 @@ impl DrawingBaseViewDefinition {
             alignment_broken: false,
             alignment_callout: None,
             breaks: Vec::new(),
+            break_outs: Vec::new(),
             crop: None,
             sketches: Vec::new(),
         };
@@ -479,6 +483,7 @@ impl DrawingBaseViewDefinition {
         for brk in &self.breaks {
             brk.validate()?;
         }
+        break_out::validate_break_outs(&self.break_outs)?;
         crop_view::validate_crop_and_sketches(self.crop.as_ref(), &self.sketches)
     }
 }

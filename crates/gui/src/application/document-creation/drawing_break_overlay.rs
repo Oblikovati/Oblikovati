@@ -141,6 +141,7 @@ pub(super) struct SheetOverlays<'a> {
     pub(super) section_line: Option<super::drawing_section_overlay::SectionLinePreview<'a>>,
     pub(super) break_guide: Option<BreakGuidePreview<'a>>,
     pub(super) highlighted_break: Option<(&'a str, &'a str)>,
+    pub(super) break_out_preview: Option<super::break_out_dialog::BreakOutPreviewOverlay<'a>>,
     pub(super) crop_rect: Option<super::crop_view_tool::CropRectPreview>,
     pub(super) highlighted_crop: Option<&'a str>,
     pub(super) sketch_overlay: Option<super::drawing_sketch_tool::DrawingSketchOverlay<'a>>,
@@ -270,6 +271,13 @@ pub(super) fn draw_sheet_overlays(
             overlays.crop_rect,
             overlays.highlighted_crop,
             overlays.sketch_overlay,
+            bounds,
+            dimensions,
+        );
+        super::drawing_break_out_overlay::draw(
+            list,
+            projection,
+            overlays.break_out_preview,
             bounds,
             dimensions,
         );

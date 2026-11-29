@@ -3,6 +3,8 @@
 use super::*;
 #[path = "owner_drawing_break.rs"]
 pub(super) mod drawing_break;
+#[path = "owner_drawing_break_out.rs"]
+pub(super) mod drawing_break_out;
 #[path = "owner_drawing_crop.rs"]
 pub(super) mod drawing_crop;
 #[path = "owner_drawing_detail.rs"]
