@@ -344,6 +344,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::FinishRepair) => {
             IconGlyph::FinishSketch
         }
+        GuiShellAction::Finish(crate::GuiFinishAction::Open) => IconGlyph::Finish,
         GuiShellAction::Simplify(crate::GuiSimplifyAction::Open) => IconGlyph::Simplify,
         GuiShellAction::ExportObjects(crate::GuiExportObjectsAction::Open) => {
             IconGlyph::ExportObjects

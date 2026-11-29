@@ -95,8 +95,12 @@ impl GuiFinishAction {
         let part_open = state.document.is_some()
             && state.authoring == GuiAuthoringContext::Part
             && !state.transaction_open;
+        let assembly_open = state.document.is_some()
+            && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
+            && !state.active_express()
+            && !state.transaction_open;
         match self {
-            Self::Open => part_open && state.fillet_available,
+            Self::Open => (part_open && state.fillet_available) || assembly_open,
             Self::OpenEdit(feature) => {
                 part_open
                     && state
@@ -120,5 +124,29 @@ impl GuiFinishAction {
                     })
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oblikovati_api::wire::DocumentInfo;
+
+    #[test]
+    fn finish_open_is_disabled_in_express_assembly_and_enabled_in_full_assembly() {
+        let mut state = GuiCommandState {
+            document: Some(7),
+            document_type: Some(oblikovati_api::types::DOCUMENT_ASSEMBLY),
+            documents: vec![DocumentInfo {
+                id: 7,
+                name: "Assembly1.oad".into(),
+                express: true,
+                ..DocumentInfo::default()
+            }],
+            ..GuiCommandState::default()
+        };
+        assert!(!GuiFinishAction::Open.enabled(&state));
+        state.documents[0].express = false;
+        assert!(GuiFinishAction::Open.enabled(&state));
     }
 }
