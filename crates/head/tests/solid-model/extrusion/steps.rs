@@ -208,6 +208,7 @@ fn cancel_extrusion(world: &mut ApplicationWorld) {
         return;
     }
     for window in [
+        "Create Constraint",
         "Replace Face",
         "Simplify",
         "Match Edge",

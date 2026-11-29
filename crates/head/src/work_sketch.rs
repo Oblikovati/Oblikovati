@@ -201,6 +201,26 @@ pub trait HeadSketchWork {
             "sketch glyph {glyph:?}, context {token}: expected an active sketch owner"
         ))
     }
+    /// Delete one glyph's constraint from a current context; example: `work.delete_context_constraint_glyph(token, id)?`.
+    fn delete_context_constraint_glyph(
+        &mut self,
+        token: u64,
+        glyph: oblikovati_model::sketch::SketchConstraintId,
+    ) -> Result<bool, String> {
+        Err(format!(
+            "sketch glyph {glyph:?}, context {token}: expected an active sketch owner"
+        ))
+    }
+    /// Dismiss the Create Constraint warning modal; example: `work.dismiss_constraint_dialog()?`.
+    fn dismiss_constraint_dialog(&mut self) -> Result<bool, String> {
+        Ok(false)
+    }
+    /// Major-axis endpoints of a hovered ellipse during alignment; example: `work.sketch_ellipse_axis_preview()`.
+    fn sketch_ellipse_axis_preview(
+        &self,
+    ) -> Option<(oblikovati_model::sketch::SketchPlane, [[f64; 2]; 2])> {
+        None
+    }
     /// Show or hide every glyph from a current context; example: `work.set_context_constraint_glyphs(token, true)?`.
     fn set_context_constraint_glyphs(&mut self, token: u64, shown: bool) -> Result<bool, String> {
         Err(format!(

@@ -9,13 +9,15 @@ pub(crate) struct SketchGeometricState {
     pub generation: u64,
     pub choice: GuiSketchConstraint,
     pub midpoint_lines: BTreeSet<SketchEntityId>,
+    pub shift_held: bool,
+    pub hovered_ellipse: Option<SketchEntityId>,
 }
 
 use crate::sketch_operands as operands;
 use oblikovati_api::{types::*, wire::AddConstraintArgs};
 use oblikovati_model::sketch::Sketch2D;
 use oblikovati_session::selection::SketchPick;
-use operands::OperandCategory::{Circular, Line, Point};
+use operands::OperandCategory::{Circular, Elliptical, Line, Point};
 
 pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> bool {
     match choice {
@@ -26,32 +28,41 @@ pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> b
         GuiSketchConstraint::Equal | GuiSketchConstraint::Tangent => {
             matches!(operands::category(kind), Some(Line | Circular))
         }
+        GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
+            matches!(operands::category(kind), Some(Point | Line | Elliptical))
+        }
         _ => matches!(
             (choice, operands::category(kind)),
             (_, Some(Point | Line)) | (GuiSketchConstraint::Coincident, Some(Circular))
         ),
     }
 }
+pub(crate) fn prompt_for(choice: GuiSketchConstraint, has_pick: bool) -> &'static str {
+    match choice {
+        GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical if has_pick => {
+            "Select second point. Escape cancels."
+        }
+        GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
+            "Select a line or two points (hold Shift to switch modes). Escape cancels."
+        }
+        GuiSketchConstraint::Parallel
+        | GuiSketchConstraint::Perpendicular
+        | GuiSketchConstraint::Collinear => "Select two lines. Escape cancels.",
+        GuiSketchConstraint::Equal => "Select two lines, or two circles/arcs. Escape cancels.",
+        GuiSketchConstraint::Concentric => "Select two circles or arcs. Escape cancels.",
+        GuiSketchConstraint::Tangent => {
+            "Select a line and circle/arc, or two circles/arcs. Escape cancels."
+        }
+        GuiSketchConstraint::Fix => "Select a point or line to fix. Escape cancels.",
+        GuiSketchConstraint::Coincident if has_pick => {
+            "Select second curve or point. Escape cancels."
+        }
+        GuiSketchConstraint::Coincident => "Select first curve or point. Escape cancels.",
+    }
+}
 impl SketchGeometricState {
     pub(crate) fn prompt(&self, has_pick: bool) -> &'static str {
-        match self.choice {
-            GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
-                "Select a line or two points. Escape cancels."
-            }
-            GuiSketchConstraint::Parallel
-            | GuiSketchConstraint::Perpendicular
-            | GuiSketchConstraint::Collinear => "Select two lines. Escape cancels.",
-            GuiSketchConstraint::Equal => "Select two lines, or two circles/arcs. Escape cancels.",
-            GuiSketchConstraint::Concentric => "Select two circles or arcs. Escape cancels.",
-            GuiSketchConstraint::Tangent => {
-                "Select a line and circle/arc, or two circles/arcs. Escape cancels."
-            }
-            GuiSketchConstraint::Fix => "Select a point or line to fix. Escape cancels.",
-            GuiSketchConstraint::Coincident if has_pick => {
-                "Select second curve or point. Escape cancels."
-            }
-            GuiSketchConstraint::Coincident => "Select first curve or point. Escape cancels.",
-        }
+        prompt_for(self.choice, has_pick)
     }
     pub(crate) fn request(
         &self,
@@ -63,8 +74,27 @@ impl SketchGeometricState {
         let points = operands::ids(&operands, Point);
         let lines = operands::ids(&operands, Line);
         let circular = operands::ids(&operands, Circular);
+        let elliptical = operands::ids(&operands, Elliptical);
         if self.choice == GuiSketchConstraint::Fix {
             return fixed_point_requests(sketch, &points, &lines, index);
+        }
+        if matches!(
+            self.choice,
+            GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical
+        ) && let Some(ellipse) = elliptical.first()
+        {
+            let kind = if self.choice == GuiSketchConstraint::Horizontal {
+                GEO_CONSTRAINT_HORIZONTAL
+            } else {
+                GEO_CONSTRAINT_VERTICAL
+            };
+            return Ok(vec![AddConstraintArgs {
+                sketch_index: index,
+                kind: kind.0.to_string(),
+                entities: Some(vec![ellipse.0]),
+                use_ellipse_major_axis: Some(std::boxed::Box::new(true)),
+                ..Default::default()
+            }]);
         }
         let recipe = match self.choice {
             GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
@@ -99,7 +129,10 @@ impl SketchGeometricState {
             GuiSketchConstraint::Vertical => GEO_CONSTRAINT_VERTICAL,
             _ => return None,
         };
-        if let Some(line) = lines.first() {
+        if let Some(line) = lines
+            .iter()
+            .find(|line| !self.midpoint_lines.contains(line))
+        {
             return Some((kind, vec![line.0]));
         }
         let [first, second, ..] = points else {

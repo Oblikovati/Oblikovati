@@ -123,6 +123,7 @@ pub use application::viewport_orientation::{
 };
 pub use application::workspace_layout::body_properties::{GuiAppearanceChoice, GuiBodyPhysical};
 pub use application::workspace_layout::browser_origin::GuiOriginAxis;
+pub use sketch::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
 pub use sketch::constraint_glyphs::{
     GuiConstraintCandidate, GuiConstraintGlyph, GuiConstraintHover,
 };

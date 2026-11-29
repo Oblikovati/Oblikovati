@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch commands, one folder per scenario feature under `features/sketch/`.
 pub(crate) mod command_alias;
+pub(crate) mod constraint_dialog;
 pub(crate) mod constraint_glyphs;
 pub(crate) mod create_block;
 pub(crate) mod curvature;
@@ -30,6 +31,7 @@ pub(crate) fn draw_viewport_overlays(
     crate::sketch_pick_cue::draw_sketch_pick_cue(ui, request);
     crate::sketch_pick_cue::draw_model_pick_cue(ui, request);
     axes::draw(ui, request);
+    constraint_dialog::draw_tool_aids(ui, request);
     crate::dimension_labels::draw_dimension_labels(ui, request, dimension_positions);
     constraint_glyphs::draw_constraint_glyphs(ui, request)
 }

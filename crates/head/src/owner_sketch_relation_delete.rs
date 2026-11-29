@@ -108,6 +108,20 @@ impl<
         self.sketch_memory.context = None;
         Ok(true)
     }
+    pub(super) fn delete_sketch_context_glyph(
+        &mut self,
+        token: u64,
+        glyph: oblikovati_model::sketch::SketchConstraintId,
+    ) -> Result<bool, String> {
+        self.require_glyph_context(token, Some(glyph))?;
+        let request = self.context_relation_request(glyph.0)?;
+        oblikovati_api::client::Client::new(self.document_host())
+            .constrain()
+            .delete(&request)
+            .map_err(|error| error.to_string())?;
+        self.sketch_memory.context = None;
+        Ok(true)
+    }
     pub(super) fn set_sketch_context_glyphs(
         &mut self,
         token: u64,

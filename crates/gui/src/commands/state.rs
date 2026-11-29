@@ -256,6 +256,9 @@ pub struct GuiCommandState {
     pub sketch_hud: Option<crate::GuiSketchHud>,
     /// Projected by the frame, which owns the camera.
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
+    pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
+    pub active_sketch_constraint: Option<crate::GuiSketchConstraint>,
+    pub sketch_ellipse_axis_preview: Option<[[i32; 2]; 2]>,
     /// A running command that accepts typed points; the frame adds the triad's pixels.
     pub precise_target: Option<crate::GuiPreciseTarget>,
     /// New points are center points.

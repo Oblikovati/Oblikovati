@@ -46,6 +46,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::ToggleCenterPointFormat
         | GuiShellAction::SetCenterPoint { .. }
         | GuiShellAction::DeleteSketchRelation(_)
+        | GuiShellAction::DismissConstraintDialog
+        | GuiShellAction::DeleteContextConstraintGlyph { .. }
         | GuiShellAction::SelectSketchContextCandidate { .. }
         | GuiShellAction::SelectSketchContextDimension { .. }
         | GuiShellAction::DismissSketchContext { .. }

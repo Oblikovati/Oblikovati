@@ -55,6 +55,15 @@ mod explode_block_history;
 pub(super) mod fixtures;
 #[path = "fixtures_midpoint.rs"]
 mod fixtures_midpoint;
+#[cfg(target_os = "linux")]
+#[path = "horizontal/fixtures.rs"]
+mod horizontal_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "horizontal/points.rs"]
+mod horizontal_points;
+#[cfg(target_os = "linux")]
+#[path = "horizontal/targets.rs"]
+mod horizontal_targets;
 #[path = "line/steps.rs"]
 mod line;
 #[path = "line-midpoint/native.rs"]
@@ -119,6 +128,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "circle-center-point",
     "circle-tangent",
     "dimension-expression",
+    "horizontal",
     "line",
     "point",
     "precise-input",

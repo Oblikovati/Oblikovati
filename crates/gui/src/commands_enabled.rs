@@ -32,9 +32,10 @@ impl GuiShellAction {
                 .and_then(|storage| storage.path.as_deref())
                 .is_some_and(|path| std::path::Path::new(path).is_absolute()),
             Self::SketchCurvature(action) => action.enabled(state),
-            Self::DismissSketchContext { .. } => true,
+            Self::DismissSketchContext { .. } | Self::DismissConstraintDialog => true,
             Self::SelectContextConstraintGlyph { token, glyph }
-            | Self::HideContextConstraintGlyph { token, glyph } => {
+            | Self::HideContextConstraintGlyph { token, glyph }
+            | Self::DeleteContextConstraintGlyph { token, glyph } => {
                 sketch_enabled::glyph_context(state, *token, Some(*glyph))
             }
             Self::SetContextConstraintGlyphs { token, .. } => {

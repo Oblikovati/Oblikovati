@@ -129,6 +129,21 @@ impl<
     pub(super) fn ready_hover_feedback(
         &self,
     ) -> Option<oblikovati_viewport::ViewportSketchFeedback> {
+        if let Some(context) = self.sketch_memory.context.as_ref()
+            && let Some(glyph) = context.glyph
+            && let Some(mark) = self
+                .sketch_constraint_marks()
+                .into_iter()
+                .find(|mark| mark.sketch == context.sketch && mark.constraint == glyph)
+            && !mark.related.is_empty()
+        {
+            return Some(oblikovati_viewport::ViewportSketchFeedback::Entities(
+                oblikovati_viewport::ViewportSketchHover {
+                    sketch: context.sketch,
+                    entities: mark.related,
+                },
+            ));
+        }
         let cue = self.sketch_pick_cue.as_ref()?;
         if cue.source != CueSource::Hover || self.gui_sketch_pick_cue().is_none() {
             return None;
