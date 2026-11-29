@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Insert iFeature placement wizard and Open file picker (#3918).
+mod catalog;
 mod modals;
 pub mod types;
 
@@ -10,11 +11,11 @@ use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use modals::{InsertOpenModal, LoadedIFeature, OpenOutcome, PlacementErrorModal};
-use std::path::{Path, PathBuf};
 pub use types::{
     GuiInsertIFeatureAction, GuiInsertIFeatureCompletionMode, GuiInsertIFeatureError,
-    GuiInsertIFeatureFacePick, GuiInsertIFeaturePlacementRequest, GuiInsertIFeaturePositionRow,
-    GuiInsertIFeatureSizeRow, GuiInsertIFeatureState, GuiInsertIFeatureStep,
+    GuiInsertIFeatureErrorKind, GuiInsertIFeatureFacePick, GuiInsertIFeaturePlacementRequest,
+    GuiInsertIFeaturePositionRow, GuiInsertIFeatureSizeRow, GuiInsertIFeatureState,
+    GuiInsertIFeatureStep,
 };
 
 const DIALOG_TITLE: &str = "Insert iFeature";
@@ -58,7 +59,7 @@ impl InsertIFeatureDialog {
         let Some(document) = state.document else {
             return;
         };
-        let initial_dir = resolve_initial_catalog_dir(state, document);
+        let initial_dir = catalog::resolve_initial_catalog_dir(state, document);
         self.document = Some(document);
         self.step = GuiInsertIFeatureStep::SelectFile;
         self.loaded = None;
@@ -81,6 +82,43 @@ impl InsertIFeatureDialog {
             .map_or(0, |err| err.sequence);
         actions.push(GuiShellAction::InsertIFeature(
             GuiInsertIFeatureAction::Open,
+        ));
+    }
+
+    pub(crate) fn open_catalog(
+        &mut self,
+        state: &GuiCommandState,
+        name: &str,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let Some(document) = state.document else {
+            return;
+        };
+        let Some(loaded) = catalog::load_catalog_ifeature(name) else {
+            return;
+        };
+        self.document = Some(document);
+        self.size_parameters = loaded.size_parameters.clone();
+        self.loaded = Some(loaded);
+        self.step = GuiInsertIFeatureStep::Position;
+        self.face_key = None;
+        self.face_label = None;
+        self.completion_mode = GuiInsertIFeatureCompletionMode::DoNotActivateSketchEdit;
+        self.last_synced = None;
+        self.last_preview = None;
+        self.picker.close();
+        self.error_modal.close();
+        self.dock.set_open(true);
+        self.consumed_pick_seq = state
+            .insert_ifeature_pick
+            .as_ref()
+            .map_or(0, |p| p.sequence);
+        self.consumed_error_seq = state
+            .insert_ifeature_error
+            .as_ref()
+            .map_or(0, |e| e.sequence);
+        actions.push(GuiShellAction::InsertIFeature(
+            GuiInsertIFeatureAction::OpenCatalog(name.to_owned()),
         ));
     }
 
@@ -129,8 +167,11 @@ impl InsertIFeatureDialog {
             && err.sequence > self.consumed_error_seq
         {
             self.consumed_error_seq = err.sequence;
-            self.error_modal
-                .request(err.headline.clone(), err.cause.clone());
+            self.error_modal.request(
+                err.headline.clone(),
+                err.cause.clone(),
+                err.kind.dismiss_label(),
+            );
         }
     }
 
@@ -250,6 +291,7 @@ impl InsertIFeatureDialog {
         let mut open = true;
         let mut should_close = false;
         let mut size_changed = false;
+        let mut refresh_clicked = false;
         let mut finish_clicked = false;
         Self::dockable_window(ui, DIALOG_TITLE, &mut open).build(|| {
             crate::theme::floating_property_shadow(ui);
@@ -274,7 +316,9 @@ impl InsertIFeatureDialog {
                         self.draw_position_page(ui);
                     }
                     GuiInsertIFeatureStep::Size => {
-                        size_changed = self.draw_size_page(ui);
+                        let (changed, refreshed) = self.draw_size_page(ui);
+                        size_changed = changed;
+                        refresh_clicked = refreshed;
                     }
                     GuiInsertIFeatureStep::PrecisePos => {
                         self.draw_precise_pos_page(ui);
@@ -292,6 +336,11 @@ impl InsertIFeatureDialog {
         });
         if size_changed {
             self.emit_preview_if_ready(state, actions);
+        }
+        if refresh_clicked && let Some(request) = self.placement_request(state) {
+            actions.push(GuiShellAction::InsertIFeature(
+                GuiInsertIFeatureAction::Refresh(Box::new(request)),
+            ));
         }
         if finish_clicked && let Some(request) = self.placement_request(state) {
             actions.push(GuiShellAction::InsertIFeature(
@@ -353,7 +402,7 @@ impl InsertIFeatureDialog {
         }
     }
 
-    fn draw_size_page(&mut self, ui: &Ui) -> bool {
+    fn draw_size_page(&mut self, ui: &Ui) -> (bool, bool) {
         ui.text("Size");
         ui.text_disabled("Review or edit size parameters for this iFeature.");
         ui.dummy([0., 4.]);
@@ -370,7 +419,9 @@ impl InsertIFeatureDialog {
             ui.same_line();
             ui.text_disabled(&row.limit);
         }
-        changed
+        ui.dummy([0., 8.]);
+        let refreshed = crate::theme::secondary_button(ui, "Refresh", [84., 28.]);
+        (changed, refreshed)
     }
 
     fn draw_precise_pos_page(&mut self, ui: &Ui) {
@@ -434,19 +485,4 @@ impl InsertIFeatureDialog {
         let cancelled = crate::theme::secondary_button(ui, "Cancel", [80., 28.]);
         (cancelled, finished)
     }
-}
-
-fn resolve_initial_catalog_dir(state: &GuiCommandState, document: u64) -> Option<PathBuf> {
-    if let Ok(env_dir) = std::env::var("OBK_IFEATURE_DIR") {
-        let path = PathBuf::from(env_dir);
-        if path.is_dir() {
-            return Some(path);
-        }
-    }
-    state
-        .document_storage
-        .get(&document)
-        .and_then(|storage| storage.path.as_deref())
-        .and_then(|path| Path::new(path).parent())
-        .map(Path::to_path_buf)
 }

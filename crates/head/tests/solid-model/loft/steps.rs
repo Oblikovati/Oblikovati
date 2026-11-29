@@ -98,6 +98,8 @@ mod solid_freeform_torus;
 mod solid_freeform_weld_vertices;
 #[path = "../hole/steps.rs"]
 mod solid_hole;
+#[path = "../ifeature_boss_round/steps.rs"]
+mod solid_ifeature_boss_round;
 #[path = "../imate/steps.rs"]
 mod solid_imate;
 #[path = "../import/steps.rs"]

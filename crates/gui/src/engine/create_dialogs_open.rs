@@ -263,6 +263,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open) => {
                 self.insert_ifeature.open(state, actions)
             }
+            GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::OpenCatalog(name)) => {
+                self.insert_ifeature.open_catalog(state, &name, actions)
+            }
             _ => {}
         }
     }

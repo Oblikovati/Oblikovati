@@ -298,8 +298,9 @@ pub use imate_dialog::{
 };
 pub use insert_ifeature_dialog::{
     GuiInsertIFeatureAction, GuiInsertIFeatureCompletionMode, GuiInsertIFeatureError,
-    GuiInsertIFeatureFacePick, GuiInsertIFeaturePlacementRequest, GuiInsertIFeaturePositionRow,
-    GuiInsertIFeatureSizeRow, GuiInsertIFeatureState, GuiInsertIFeatureStep,
+    GuiInsertIFeatureErrorKind, GuiInsertIFeatureFacePick, GuiInsertIFeaturePlacementRequest,
+    GuiInsertIFeaturePositionRow, GuiInsertIFeatureSizeRow, GuiInsertIFeatureState,
+    GuiInsertIFeatureStep,
 };
 pub use mark_dialog::{
     GuiMarkAction, GuiMarkEditSeed, GuiMarkEligibility, GuiMarkFacePick, GuiMarkGeometrySet,

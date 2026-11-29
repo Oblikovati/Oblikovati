@@ -23,6 +23,15 @@ const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open),
     },
     SearchableCommand {
+        label: "Boss_round",
+        category: "3D Model > Manage > Insert > Catalog",
+        action: || {
+            GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::OpenCatalog(
+                "Boss_round".to_owned(),
+            ))
+        },
+    },
+    SearchableCommand {
         label: "iMate",
         category: "Manage > Author",
         action: || GuiShellAction::IMate(crate::GuiIMateAction::Open),
