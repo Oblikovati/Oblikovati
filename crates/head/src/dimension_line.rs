@@ -58,7 +58,7 @@ fn offset_line(
         witnesses: Some([p, foot]),
     })
 }
-fn radial_line(
+pub(in crate::owner) fn radial_line(
     geometry: &Sketch2D,
     curve: oblikovati_model::sketch::SketchEntityId,
     label: [f64; 2],

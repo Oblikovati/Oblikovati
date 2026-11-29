@@ -35,6 +35,8 @@ impl<
             GuiDimensionAction::SetOrientation(orientation) => {
                 self.set_dimension_orientation(orientation)
             }
+            GuiDimensionAction::SetType(kind) => self.set_dimension_type(kind),
+            GuiDimensionAction::ToggleSelectedDriven => self.toggle_selected_dimension_driven(),
             GuiDimensionAction::Apply {
                 id,
                 expression,
@@ -62,6 +64,7 @@ impl<
             placed: None,
             cursor: None,
             orientation_override: None,
+            curve_kind_override: None,
             hovered_midpoint: None,
             picked_midpoint: None,
             proposal: None,
@@ -244,6 +247,7 @@ impl<
                 let _ = self.clear_geometric_picks(tool.edit);
                 self.sketch_pick_cue = None;
                 tool.orientation_override = None;
+                tool.curve_kind_override = None;
                 self.dimension_prompt(false);
                 self.sketch_tool = Some(SketchToolState::Dimension(tool));
                 return true;

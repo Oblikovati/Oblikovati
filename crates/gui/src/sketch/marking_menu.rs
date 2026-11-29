@@ -110,7 +110,10 @@ fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
         "Sketch.Selection.Finish" => {
             MarkingEntry::command(("Finish 2D Sketch", GuiShellAction::FinishSketch))
         }
-        "Sketch.Selection.DrivenDimension" => MarkingEntry::disabled("Driven Dimension"),
+        "Sketch.Selection.DrivenDimension" => MarkingEntry::command((
+            "Driven Dimension",
+            GuiShellAction::Dimension(GuiDimensionAction::ToggleSelectedDriven),
+        )),
         "Sketch.Selection.DimensionProperties" => MarkingEntry::disabled("Dimension Properties"),
         "Sketch.Selection.Delete" => {
             MarkingEntry::command(("Delete", GuiShellAction::DeleteSketchSelection))

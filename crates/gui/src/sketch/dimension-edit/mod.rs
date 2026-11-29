@@ -45,7 +45,7 @@ pub(crate) struct GuiDimensionValueEditor {
     choice_open: bool,
     choice_id: Option<u64>,
     duplicate_open: bool,
-    duplicate_id: Option<u64>,
+    duplicate_id: Option<(u64, &'static str)>,
     overlap_chooser: overlap::DimensionChooser,
 }
 fn dimension_choice_action(
@@ -128,6 +128,7 @@ impl GuiDimensionValueEditor {
             actions.push(action);
         }
         linear_menus::orientation_menu(ui, &request.commands, actions);
+        linear_menus::dimension_type_menu(ui, &request.commands, actions);
         self.closed_this_frame = false;
         self.choice_open = false;
         self.duplicate_open = false;
