@@ -44,6 +44,8 @@ mod constraint_settings_relax;
 mod construction;
 #[path = "dimension-diameter/steps.rs"]
 mod dimension_diameter;
+#[path = "dimension-edit/steps.rs"]
+mod dimension_edit;
 #[path = "dimension-expression/steps.rs"]
 mod dimension_expression;
 #[cfg(target_os = "linux")]
@@ -160,6 +162,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "circle-tangent",
     "construction",
     "dimension-diameter",
+    "dimension-edit",
     "dimension-expression",
     "dimension-linear",
     "dimension-radius",
