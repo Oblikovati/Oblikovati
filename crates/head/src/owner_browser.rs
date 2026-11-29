@@ -52,6 +52,7 @@ impl<
             });
         browser.selected_sketches = self.selected_browser_sketches(document);
         (browser.bodies, browser.surface_bodies) = self.gui_browser_bodies(document);
+        browser.analyses = self.gui_browser_analyses(document);
         if matches!(
             browser.kind,
             oblikovati_gui::GuiBrowserKind::Part | oblikovati_gui::GuiBrowserKind::SheetMetal

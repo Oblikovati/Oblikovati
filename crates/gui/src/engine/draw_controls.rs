@@ -25,6 +25,7 @@ impl GuiFrameEngine {
         crate::application::workspace_layout::browser_feature::draw_feature_edges(ui, request);
         crate::repair_bodies_dialog::overlay::draw_repair_normal_arrow(ui, request);
         self.workspace.draw_selected_origin(ui, request);
+        crate::application::view_visibility::draw_cog_triad(ui, request);
         crate::ucs_tool::draw_ucs_triads(ui, request, &mut selected);
         self.document_files.home_in_front = self.home.active;
         let home_was_active = self.home.active;
@@ -194,6 +195,9 @@ impl GuiFrameEngine {
         });
         self.model_state_table
             .panel(ui, &request.commands, &mut selected);
+        self.workspace
+            .view_visibility
+            .draw(ui, &request.commands, &mut selected);
         super::work_plane::sync_offset_plane(
             &request.commands,
             &mut self.workspace,

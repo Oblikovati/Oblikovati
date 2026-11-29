@@ -118,6 +118,12 @@ impl BrowserTree<'_> {
         self.representations(view, actions);
         self.bodies(view, actions);
         self.surface_bodies(view, actions);
+        crate::application::view_visibility::browser_analysis_folder(
+            self.ui,
+            &self.browser.analyses,
+            self.expansion,
+            actions,
+        );
         browser_finish::finishes_folder(
             self.ui,
             self.state,

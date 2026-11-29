@@ -79,6 +79,12 @@ macro_rules! desktop_part_view_work {
         ) -> Result<bool, String> {
             self.jump_history_action_with_window(document, position, window)
         }
+        fn view_visibility_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiViewVisibilityAction,
+        ) -> Result<bool, String> {
+            self.view_visibility_command(action)
+        }
         fn process_live_window_inputs(
             &mut self,
             inputs: &[oblikovati_viewport::ViewportEvent],

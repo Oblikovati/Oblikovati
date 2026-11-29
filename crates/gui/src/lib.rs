@@ -461,6 +461,7 @@ pub use dimensions::{GuiDimensionAction, GuiDimensionDraft};
 pub use work_axis_action::{GuiWorkAxisAction, GuiWorkAxisDisplay, GuiWorkAxisMode};
 
 mod dimension_labels;
+pub use application::view_visibility::*;
 pub use application::workspace_layout::object_visibility::GuiOverlayCategory;
 pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
 

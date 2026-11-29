@@ -318,6 +318,7 @@ pub struct GuiCommandState {
     pub recent_documents: Vec<crate::GuiRecentDocument>,
     pub measure: Option<crate::GuiMeasurePanel>,
     pub face_properties: Option<crate::GuiFaceProperties>,
+    pub view_visibility: crate::GuiViewVisibilityState,
     pub region_properties: Option<crate::GuiRegionPanel>,
     pub sketch_delete_available: bool,
     pub sketch_format_available: bool,

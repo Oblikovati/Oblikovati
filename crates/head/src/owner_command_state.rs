@@ -465,6 +465,7 @@ impl<
             active_window: Some(self.active_view_slot()),
             measure: self.gui_measure_panel(),
             face_properties: self.gui_face_properties(),
+            view_visibility: self.gui_view_visibility_state(document),
             region_properties: self.gui_region_panel(),
             sketch_hud: self.gui_sketch_hud(),
             precise_target: self.gui_precise_target(),

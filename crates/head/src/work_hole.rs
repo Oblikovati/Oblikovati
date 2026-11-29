@@ -53,6 +53,7 @@ macro_rules! for_each_part_gui_work_method {
             (fillet_v2_from_gui, GuiFilletV2Action, "fillet"),
             (chamfer_v2_from_gui, GuiChamferV2Action, "chamfer"),
             (shell_v2_from_gui, GuiShellV2Action, "shell"),
+            (view_visibility_from_gui, GuiViewVisibilityAction, "view visibility"),
         }
     };
 }
