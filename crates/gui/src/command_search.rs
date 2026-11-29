@@ -14,6 +14,26 @@ struct SearchableCommand {
 
 const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
+        label: "Equal",
+        category: "3D Sketch > Constrain > Equal",
+        keywords: "",
+        action: || {
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartEqualFromSearch)
+        },
+    },
+    SearchableCommand {
+        label: "Equal",
+        category: "Sketch > Constrain > Equal",
+        keywords: "",
+        action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Equal),
+    },
+    SearchableCommand {
+        label: "Mirror",
+        category: "3D Model > Pattern > Mirror",
+        keywords: "equal",
+        action: || GuiShellAction::Mirror(crate::GuiMirrorAction::Open),
+    },
+    SearchableCommand {
         label: "Colinear",
         category: "3D Sketch > Constrain > Colinear",
         keywords: "collinear",
@@ -241,44 +261,78 @@ impl CommandSearch {
         ui.separator();
         let needle = self.query.trim().to_ascii_lowercase();
         let mut first_action = None;
-        let mut enabled_matches = Vec::new();
-        let mut disabled_matches = Vec::new();
+        let mut label_enabled = Vec::new();
+        let mut label_disabled = Vec::new();
+        let mut kw_enabled = Vec::new();
+        let mut kw_disabled = Vec::new();
         for entry in COMMANDS {
-            if !needle.is_empty()
-                && !entry.label.to_ascii_lowercase().contains(&needle)
-                && !entry.keywords.to_ascii_lowercase().contains(&needle)
-            {
+            let label_hit = needle.is_empty() || entry.label.to_ascii_lowercase().contains(&needle);
+            let kw_hit = !label_hit && entry.keywords.to_ascii_lowercase().contains(&needle);
+            if !label_hit && !kw_hit {
                 continue;
             }
             let action = (entry.action)();
-            if action.enabled(state) {
-                enabled_matches.push((entry, action));
-            } else if !needle.is_empty() {
-                disabled_matches.push(entry);
+            match (label_hit, action.enabled(state)) {
+                (true, true) => label_enabled.push((entry, action)),
+                (true, false) if !needle.is_empty() => label_disabled.push(entry),
+                (false, true) => kw_enabled.push((entry, action)),
+                (false, false) if !needle.is_empty() => kw_disabled.push(entry),
+                _ => {}
             }
         }
-        let count = enabled_matches.len() + disabled_matches.len();
-        for (idx, (entry, action)) in enabled_matches.into_iter().enumerate() {
-            if first_action.is_none() {
-                first_action = Some(action.clone());
-            }
-            let row = format!("{}  ({})##cmd-search-e-{idx}", entry.label, entry.category);
-            if ui.selectable(&row) {
-                actions.push(action);
-                ui.close_current_popup();
-                return;
-            }
+        let count =
+            label_enabled.len() + label_disabled.len() + kw_enabled.len() + kw_disabled.len();
+        let mut row_idx = 0usize;
+        if draw_enabled_matches(ui, label_enabled, &mut row_idx, &mut first_action, actions) {
+            return;
         }
-        for (idx, entry) in disabled_matches.into_iter().enumerate() {
-            let _disabled = ui.begin_disabled(true);
-            let row = format!("{}  ({})##cmd-search-d-{idx}", entry.label, entry.category);
-            let _ = ui.selectable(&row);
+        draw_disabled_matches(ui, label_disabled, &mut row_idx);
+        if draw_enabled_matches(ui, kw_enabled, &mut row_idx, &mut first_action, actions) {
+            return;
         }
+        draw_disabled_matches(ui, kw_disabled, &mut row_idx);
         if count == 0 {
             ui.text_disabled("No matching commands");
         } else if entered && let Some(action) = first_action {
             actions.push(action);
             ui.close_current_popup();
         }
+    }
+}
+
+fn draw_enabled_matches(
+    ui: &Ui,
+    list: Vec<(&SearchableCommand, GuiShellAction)>,
+    row_idx: &mut usize,
+    first_action: &mut Option<GuiShellAction>,
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    for (entry, action) in list {
+        if first_action.is_none() {
+            *first_action = Some(action.clone());
+        }
+        let row = format!(
+            "{}  ({})##cmd-search-e-{}",
+            entry.label, entry.category, *row_idx
+        );
+        *row_idx += 1;
+        if ui.selectable(&row) {
+            actions.push(action);
+            ui.close_current_popup();
+            return true;
+        }
+    }
+    false
+}
+
+fn draw_disabled_matches(ui: &Ui, list: Vec<&SearchableCommand>, row_idx: &mut usize) {
+    for entry in list {
+        let _disabled = ui.begin_disabled(true);
+        let row = format!(
+            "{}  ({})##cmd-search-d-{}",
+            entry.label, entry.category, *row_idx
+        );
+        *row_idx += 1;
+        let _ = ui.selectable(&row);
     }
 }

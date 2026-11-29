@@ -128,8 +128,25 @@ pub(super) fn constrain_controls(
             ui.text("Causes two 3D sketch lines to lie along the same line.");
         });
     }
-    let (pos2, _) = icons.appearance.cell(2);
-    let col_x = pos2[0];
+    let (pos2, size2) = icons.appearance.cell(2);
+    icons.cursor(ui, origin, pos2);
+    icons.command_button(
+        ui,
+        "Equal",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartEqual),
+        state,
+        size2,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Equal");
+            ui.separator();
+            ui.text("Constrains selected 3D sketch lines to equal length or arcs to equal radius.");
+        });
+    }
+    let (pos3, _) = icons.appearance.cell(3);
+    let col_x = pos3[0];
     let line = state.spatial_line.as_ref();
     let snap = line.is_none_or(|l| l.snap_object);
     let infer = line.is_none_or(|l| l.infer_constraints);

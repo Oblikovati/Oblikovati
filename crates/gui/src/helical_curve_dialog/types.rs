@@ -97,6 +97,8 @@ pub enum GuiSpatialSketchAction {
     SetBendRadiusText(String),
     StartCoincident,
     StartColinear,
+    StartEqual,
+    StartEqualFromSearch,
     ApplyFixToSelected,
     DeleteSelectedEntity,
     DeleteSelectedConstraints,
@@ -151,6 +153,8 @@ impl GuiSpatialSketchAction {
             | Self::SetBendRadiusText(_)
             | Self::StartCoincident
             | Self::StartColinear
+            | Self::StartEqual
+            | Self::StartEqualFromSearch
             | Self::ApplyFixToSelected
             | Self::DeleteSelectedEntity
             | Self::DeleteSelectedConstraints

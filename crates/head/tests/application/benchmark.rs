@@ -302,6 +302,9 @@ mod sketch3d_colinear;
 #[path = "../sketch3d/construction/steps.rs"]
 mod sketch3d_construction;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/equal/steps.rs"]
+mod sketch3d_equal;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/line/steps.rs"]
 mod sketch3d_line;
 #[path = "../solid-model/extrusion/steps.rs"]

@@ -38,7 +38,9 @@ impl SpatialColinearToolState {
 }
 
 pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) -> Option<String> {
-    if let Some(prompt) = st.colinear.status_prompt() {
+    if let Some(prompt) = st.equal.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.colinear.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.coincident.status_prompt() {
         Some(prompt.to_owned())
@@ -71,6 +73,7 @@ impl<
         st.bend.active = false;
         st.bend.clear_selection();
         st.coincident.reset_for_sketch();
+        st.equal.reset_for_sketch();
         st.spline.clear_selection();
         st.clear_pending_input();
         st.selected_line = None;

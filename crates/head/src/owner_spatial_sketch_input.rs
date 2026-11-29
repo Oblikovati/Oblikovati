@@ -254,6 +254,15 @@ impl<
             st.candidates.clear();
             return true;
         }
+        if st.equal.active {
+            if st.equal.pending_escape_step {
+                st.equal.pending_escape_step = false;
+                return true;
+            }
+            st.equal.reset_for_sketch();
+            st.pick_cue = None;
+            return true;
+        }
         if st.colinear.active {
             st.colinear.reset_for_sketch();
             return true;

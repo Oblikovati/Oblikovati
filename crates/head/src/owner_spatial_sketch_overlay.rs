@@ -143,9 +143,11 @@ fn append_saved_spatial_lines(
                 .and_then(|(_, cid)| sketch.axis_constraints().iter().find(|c| c.id == cid))
                 .is_some_and(|c| c.line == line.id);
             let colinear_first = state.colinear.first_line == Some((sketch.id(), line.id));
+            let equal_first = state.equal.is_first_line(sketch.id(), line.id);
             let selected = state.selected_line == Some((sketch.id(), line.id))
                 || axis_selected
-                || colinear_first;
+                || colinear_first
+                || equal_first;
             let color = if selected
                 && !(line.construction && state.spline.construction_just_enabled && !axis_selected)
             {
@@ -171,7 +173,8 @@ fn append_saved_spatial_lines(
                 continue;
             };
             let key = (sketch.id(), arc.id);
-            let selected = state.arc.selected_arc == Some(key);
+            let selected = state.arc.selected_arc == Some(key)
+                || state.equal.is_first_arc(sketch.id(), arc.id);
             let hovered = !selected && state.arc.hovered_arc == Some(key);
             let color = if selected && !(arc.construction && state.spline.construction_just_enabled)
             {

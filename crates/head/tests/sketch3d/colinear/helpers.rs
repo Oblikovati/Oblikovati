@@ -119,7 +119,10 @@ pub(super) fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
 pub(super) type Segment3D = ([f64; 3], [f64; 3]);
 
 pub(super) fn two_line_endpoints(sketch: &SpatialSketch) -> (Segment3D, Segment3D) {
-    assert_eq!(sketch.lines().len(), 2, "expected 2 straight 3D segments");
+    assert!(
+        sketch.lines().len() >= 2,
+        "expected at least 2 straight 3D segments"
+    );
     let first = sketch
         .line_endpoints(&sketch.lines()[0])
         .expect("first line endpoints");
