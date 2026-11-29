@@ -55,10 +55,28 @@ pub(super) fn draw_controls(
     icons.cursor(ui, origin, pos2);
     icons.command_button(
         ui,
+        "Bend",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartBend),
+        state,
+        size2,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Bend");
+            ui.separator();
+            ui.text("Places tangent corner fillets on 3D lines.");
+            ui.text("Equal constrains radii of successively placed bends of the same radius.");
+        });
+    }
+    let (pos3, size3) = icons.appearance.cell(3);
+    icons.cursor(ui, origin, pos3);
+    icons.command_button(
+        ui,
         "Helical Curve",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenHelicalCurve),
         state,
-        size2,
+        size3,
         actions,
     );
 }

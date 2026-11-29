@@ -301,3 +301,94 @@ fn three_point_and_center_point_spatial_arcs_validate_and_round_trip() {
     let restored = SpatialSketch::from_recipe(&sketch.recipe()).unwrap();
     assert!(sketch.same_recipe(&restored));
 }
+
+#[test]
+fn corner_bend_geometry_radius_annotations_and_axis_constraints_round_trip() {
+    use oblikovati_model::spatial_sketch::{
+        SpatialAxis, SpatialSketchArc, SpatialSketchAxisConstraint, SpatialSketchRadiusAnnotation,
+        compute_corner_bend, infer_line_axis,
+    };
+    assert_eq!(
+        infer_line_axis([3., 0., 0.], [6., 0., 0.]),
+        Some(SpatialAxis::X)
+    );
+    assert_eq!(
+        infer_line_axis([6., 0., 0.], [6., 3., 0.]),
+        Some(SpatialAxis::Y)
+    );
+    assert_eq!(
+        infer_line_axis([0., 0., 0.], [0., 0., 4.]),
+        Some(SpatialAxis::Z)
+    );
+    assert_eq!(infer_line_axis([0., 0., 0.], [1., 1., 0.]), None);
+
+    let bend = compute_corner_bend([6., 0., 0.], [3., 0., 0.], [6., 3., 0.], 0.5).unwrap();
+    assert!((bend.tangent_a[0] - 5.5).abs() < 1e-9 && bend.tangent_a[1].abs() < 1e-9);
+    assert!((bend.tangent_b[0] - 6.0).abs() < 1e-9 && (bend.tangent_b[1] - 0.5).abs() < 1e-9);
+    assert!((bend.center[0] - 5.5).abs() < 1e-9 && (bend.center[1] - 0.5).abs() < 1e-9);
+    assert!((bend.sweep_radians - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+    assert!(compute_corner_bend([6., 0., 0.], [3., 0., 0.], [9., 0., 0.], 0.5).is_err());
+    assert!(compute_corner_bend([6., 0., 0.], [3., 0., 0.], [6., 3., 0.], 4.0).is_err());
+
+    let pts = vec![
+        point(1, [3., 0., 0.]),
+        point(2, bend.tangent_a),
+        point(3, bend.tangent_b),
+        point(4, [6., 3., 0.]),
+        point(5, bend.center),
+    ];
+    let lines = vec![line(10, 1, 2), line(11, 3, 4)];
+    let arc = SpatialSketchArc {
+        id: SketchEntityId(12),
+        center: SketchEntityId(5),
+        start: SketchEntityId(2),
+        end: SketchEntityId(3),
+        normal: bend.normal,
+        radius: 0.5,
+        sweep_radians: bend.sweep_radians,
+        construction: false,
+    };
+    let axis = vec![SpatialSketchAxisConstraint {
+        id: SketchEntityId(20),
+        line: SketchEntityId(10),
+        axis: SpatialAxis::X,
+        hidden: false,
+    }];
+    let rad = vec![
+        SpatialSketchRadiusAnnotation {
+            id: SketchEntityId(30),
+            arc: SketchEntityId(12),
+            radius_mm: 5.0,
+            equal_linked: false,
+            text_position: bend.text_position,
+        },
+        SpatialSketchRadiusAnnotation {
+            id: SketchEntityId(31),
+            arc: SketchEntityId(12),
+            radius_mm: 5.0,
+            equal_linked: true,
+            text_position: bend.text_position,
+        },
+    ];
+    assert_eq!(rad[0].display_label(), "5");
+    assert_eq!(rad[1].display_label(), "fx:5");
+    let sketch = SpatialSketch::with_all_geometry(
+        DocumentSketchId(2),
+        Some("BendCorners".into()),
+        pts,
+        lines,
+        vec![arc],
+        vec![],
+        vec![],
+        vec![],
+        axis,
+        vec![],
+        rad,
+        true,
+    )
+    .unwrap();
+    let restored = SpatialSketch::from_recipe(&sketch.recipe()).unwrap();
+    assert!(sketch.same_recipe(&restored));
+    assert_eq!(restored.axis_constraints().len(), 1);
+    assert_eq!(restored.radius_annotations().len(), 2);
+}

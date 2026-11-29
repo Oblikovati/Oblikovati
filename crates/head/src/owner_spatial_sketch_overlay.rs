@@ -104,7 +104,7 @@ pub(in crate::owner) fn append_spatial_line_overlays(
     if active_spatial.is_some() {
         append_visible_planar_sketches(axes, snapshot, plane_resolver);
     }
-    if active_spatial.is_none() || !state.tool_active() {
+    if active_spatial.is_none() || !(state.active || state.arc.mode.is_some()) {
         return;
     }
     append_triad_and_planes(axes, planes, state);
@@ -136,7 +136,13 @@ fn append_saved_spatial_lines(
             let Some((a, b)) = sketch.line_endpoints(line) else {
                 continue;
             };
-            let selected = state.selected_line == Some((sketch.id(), line.id));
+            let axis_selected = state
+                .bend
+                .selected_axis_constraint
+                .filter(|(sid, _)| *sid == sketch.id())
+                .and_then(|(_, cid)| sketch.axis_constraints().iter().find(|c| c.id == cid))
+                .is_some_and(|c| c.line == line.id);
+            let selected = state.selected_line == Some((sketch.id(), line.id)) || axis_selected;
             let color = if selected {
                 LINE_SELECTED_BLUE
             } else {
@@ -150,7 +156,7 @@ fn append_saved_spatial_lines(
                 if selected { 2.6 } else { 2.0 },
                 selected,
             );
-            if selected && state.reposition_preview {
+            if state.selected_line == Some((sketch.id(), line.id)) && state.reposition_preview {
                 push_cross_marker(axes, a, 0.22, MARKER_GREEN);
                 push_cross_marker(axes, b, 0.22, MARKER_GREEN);
             }
@@ -213,6 +219,18 @@ fn append_saved_spatial_lines(
                 push_cross_marker_selected(axes, pos, 0.14, pt_color, pt_sel);
             }
         }
+        for ann in sketch.radius_annotations() {
+            let Some((mid, text_pos)) = super::bend::bend_leader_segment(sketch, ann) else {
+                continue;
+            };
+            let sel = state.bend.selected_annotation == Some((sketch.id(), ann.id));
+            let color = if sel {
+                LINE_SELECTED_BLUE
+            } else {
+                MARKER_GREEN
+            };
+            push_segment(axes, mid, text_pos, color, if sel { 2.4 } else { 1.8 }, sel);
+        }
         if state.show_constraints && active_spatial == Some(sketch.id()) {
             for constraint in sketch.constraints() {
                 if constraint.hidden {
@@ -220,6 +238,40 @@ fn append_saved_spatial_lines(
                 }
                 if let Some(pt) = sketch.point(constraint.point) {
                     push_cross_marker(axes, pt.position, 0.28, CONSTRAINT_GOLD);
+                }
+            }
+            for axis in sketch.axis_constraints() {
+                if axis.hidden {
+                    continue;
+                }
+                let sel = state.bend.selected_axis_constraint == Some((sketch.id(), axis.id));
+                let glyph_color = if sel {
+                    LINE_SELECTED_BLUE
+                } else {
+                    CONSTRAINT_GOLD
+                };
+                if let Some(pos) = super::bend::axis_glyph_position(sketch, axis) {
+                    push_cross_marker_selected(axes, pos, 0.24, glyph_color, sel);
+                }
+                if sel
+                    && let Some(line) = sketch.line(axis.line)
+                    && let Some((a, b)) = sketch.line_endpoints(line)
+                {
+                    let dir = axis.axis.unit();
+                    let mid = [
+                        (a[0] + b[0]) * 0.5,
+                        (a[1] + b[1]) * 0.5,
+                        (a[2] + b[2]) * 0.5,
+                    ];
+                    let ext = 4.0;
+                    push_segment(
+                        axes,
+                        add(mid, scale(dir, -ext)),
+                        add(mid, scale(dir, ext)),
+                        LINE_SELECTED_BLUE,
+                        2.0,
+                        true,
+                    );
                 }
             }
         }
