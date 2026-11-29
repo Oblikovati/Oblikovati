@@ -202,6 +202,8 @@ mod assembly_component_pattern;
 mod assembly_document_basics;
 #[path = "../assembly/assembly-document-creation/steps.rs"]
 mod assembly_document_creation;
+#[path = "../assembly/assembly-document-loading/steps.rs"]
+mod assembly_document_loading;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;

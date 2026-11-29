@@ -45,6 +45,7 @@ pub(crate) enum RibbonPanel {
     AssembleManage,
     AssemblyPattern,
     AssembleWorkFeatures,
+    AssembleAppearance,
     AssembleSimplification,
     SheetMetalTools,
     DrawingViews,
@@ -127,7 +128,7 @@ impl RibbonPanel {
             Self::ToolTutorials => "Tutorials",
             Self::ToolTeamWeb => "Team Web",
             Self::Navigate => "Navigate",
-            Self::Appearance => "Appearance",
+            Self::Appearance | Self::AssembleAppearance => "Appearance",
             Self::Visibility => "Visibility",
             Self::InspectAnalysis => "Analysis",
             Self::Windows => "Windows",
@@ -247,6 +248,7 @@ impl RibbonPanel {
             | Self::AssembleManage
             | Self::AssemblyPattern
             | Self::AssembleWorkFeatures
+            | Self::AssembleAppearance
             | Self::AssembleSimplification
             | Self::SheetMetalTools
             | Self::DrawingViews
@@ -397,6 +399,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             AssemblyPattern,
             AssembleManage,
             AssembleWorkFeatures,
+            AssembleAppearance,
             AssembleSimplification,
         ],
         RibbonTab::PlaceViews => vec![DrawingViews, DrawingModify, DrawingSketch, DrawingSheets],
@@ -474,26 +477,5 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn assemble_tab_exposes_all_expected_command_groups() {
-        let labels: Vec<&str> = panels_for(RibbonTab::Assemble, &GuiCommandState::default())
-            .into_iter()
-            .map(RibbonPanel::label)
-            .collect();
-        assert_eq!(
-            labels,
-            vec![
-                "Component",
-                "Position",
-                "Relationships",
-                "Pattern",
-                "Manage",
-                "Work Features",
-                "Simplification",
-            ]
-        );
-    }
-}
+#[path = "ribbon_panel_catalog_tests.rs"]
+mod tests;

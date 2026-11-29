@@ -20,7 +20,10 @@ pub(super) fn draw(
         RibbonPanel::AssembleManage => assemble_manage(ui, origin, state, owners, actions),
         RibbonPanel::AssemblyPattern => assembly_pattern(ui, origin, state, owners, actions),
         RibbonPanel::AssembleWorkFeatures => assemble_work_features(ui, origin, owners),
-        RibbonPanel::AssembleSimplification => assemble_simplification(ui, origin, owners),
+        RibbonPanel::AssembleAppearance => assemble_appearance(ui, origin, state, owners, actions),
+        RibbonPanel::AssembleSimplification => {
+            assemble_simplification(ui, origin, state, owners, actions)
+        }
         RibbonPanel::DrawingViews => drawing_views(ui, origin, state, owners),
         RibbonPanel::DrawingModify => drawing_modify(ui, origin, state, owners, actions),
         RibbonPanel::DrawingSketch => drawing_sketch(ui, state, owners),
@@ -160,18 +163,43 @@ fn assemble_work_features(
         drop(disabled);
     }
 }
-fn assemble_simplification(
+fn assemble_appearance(
     ui: &Ui,
     origin: [f32; 2],
+    state: &GuiCommandState,
     owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
 ) {
     let icons = owners.icons;
     let size = icons.appearance.single_cell();
     icons.cursor(ui, origin, [0., 0.]);
-    let disabled = ui.begin_disabled(true);
-    icons.button(ui, "Simplify", Glyph::Simplify, size);
-    unavailable_tooltip(ui);
-    drop(disabled);
+    icons.command_button(
+        ui,
+        "Finish",
+        GuiShellAction::Finish(crate::GuiFinishAction::Open),
+        state,
+        size,
+        actions,
+    );
+}
+fn assemble_simplification(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let icons = owners.icons;
+    let size = icons.appearance.single_cell();
+    icons.cursor(ui, origin, [0., 0.]);
+    icons.command_button(
+        ui,
+        "Simplify",
+        GuiShellAction::Simplify(crate::GuiSimplifyAction::Open),
+        state,
+        size,
+        actions,
+    );
 }
 fn assemble_manage(
     ui: &Ui,
