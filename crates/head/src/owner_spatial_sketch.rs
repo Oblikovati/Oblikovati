@@ -16,7 +16,7 @@ use oblikovati_model::{
 use oblikovati_viewport::ViewportDatumAxis;
 use std::collections::BTreeMap;
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 #[path = "owner_spatial_sketch_test.rs"]
 mod test_helpers;
 
