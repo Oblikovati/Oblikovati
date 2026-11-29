@@ -279,10 +279,17 @@ impl DrawingDocument {
             })?;
         sketch.entities = entities;
         let updated_boundary = sketch.closed_crop_boundary();
-        if let (Some(crop), Some(boundary)) = (view.crop.as_mut(), updated_boundary)
-            && crop.source_sketch.as_deref() == Some(sketch_name)
-        {
-            crop.boundary = boundary;
+        if let Some(boundary) = updated_boundary {
+            if let Some(crop) = view.crop.as_mut()
+                && crop.source_sketch.as_deref() == Some(sketch_name)
+            {
+                crop.boundary = boundary.clone();
+            }
+            super::break_out::sync_break_outs_from_sketch(
+                &mut view.break_outs,
+                sketch_name,
+                &boundary,
+            );
         }
         Ok(())
     }

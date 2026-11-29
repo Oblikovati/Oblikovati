@@ -21,17 +21,17 @@ pub(crate) fn find_branch_view<'a>(
     sheet.views.iter().find(|v| v.name == raw)
 }
 
-/// Whether `view_name` has a crop or any view-owned sketches to nest under its browser row.
+/// Whether `view_name` has a crop, break-outs, or any view-owned sketches to nest under its row.
 pub(crate) fn view_has_crop_or_sketches(
     drawing: Option<&DrawingDocument>,
     branch: usize,
     view_name: &str,
 ) -> bool {
     find_branch_view(drawing, branch, view_name)
-        .is_some_and(|v| v.crop.is_some() || !v.sketches.is_empty())
+        .is_some_and(|v| v.crop.is_some() || !v.break_outs.is_empty() || !v.sketches.is_empty())
 }
 
-/// Draw unconsumed view-owned sketches and any Crop entry (with its nested source sketch)
+/// Draw unconsumed view-owned sketches, Break Out entries, and any Crop entry
 /// beneath a drawing view row.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_view_crop_and_sketches(
@@ -48,9 +48,14 @@ pub(crate) fn draw_view_crop_and_sketches(
     let Some(def) = find_branch_view(drawing, branch, view_name) else {
         return;
     };
-    let consumed_sketch = def.crop.as_ref().and_then(|c| c.source_sketch.as_deref());
+    let crop_sketch = def.crop.as_ref().and_then(|c| c.source_sketch.as_deref());
     for (s_idx, sketch) in def.sketches.iter().enumerate() {
-        if consumed_sketch == Some(sketch.name.as_str()) {
+        let consumed = crop_sketch == Some(sketch.name.as_str())
+            || def
+                .break_outs
+                .iter()
+                .any(|b| b.source_sketch == sketch.name);
+        if consumed {
             continue;
         }
         draw_sketch_row(
@@ -61,6 +66,16 @@ pub(crate) fn draw_view_crop_and_sketches(
             view,
         );
     }
+    super::browser_drawing_break_out::draw_view_break_outs(
+        ui,
+        drawing_id,
+        &def.name,
+        &def.break_outs,
+        expansion,
+        id_prefix,
+        view,
+        actions,
+    );
     if let Some(crop) = &def.crop {
         draw_crop_entry(
             ui,
@@ -77,7 +92,7 @@ pub(crate) fn draw_view_crop_and_sketches(
     }
 }
 
-fn draw_sketch_row(
+pub(super) fn draw_sketch_row(
     ui: &imgui::Ui,
     view_name: &str,
     sketch_name: &str,

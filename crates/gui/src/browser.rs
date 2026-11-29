@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[path = "browser_blocks.rs"]
 mod browser_blocks;
+#[path = "browser_drawing_break_out.rs"]
+mod browser_drawing_break_out;
 #[path = "browser_drawing_crop.rs"]
 mod browser_drawing_crop;
 #[path = "browser_inline_edit.rs"]

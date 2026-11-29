@@ -13,6 +13,8 @@ mod base_view_dialog;
 mod base_view_modals;
 #[path = "base_view_tabs.rs"]
 mod base_view_tabs;
+#[path = "break_out_dialog.rs"]
+mod break_out_dialog;
 #[path = "break_view_dialog.rs"]
 mod break_view_dialog;
 #[path = "crop_view_tool.rs"]
@@ -21,6 +23,8 @@ mod crop_view_tool;
 mod detail_view_dialog;
 #[path = "drawing_border_zones.rs"]
 mod drawing_border_zones;
+#[path = "drawing_break_out_overlay.rs"]
+mod drawing_break_out_overlay;
 #[path = "drawing_break_overlay.rs"]
 mod drawing_break_overlay;
 #[path = "drawing_crop_overlay.rs"]
@@ -209,6 +213,7 @@ impl DocumentWorkspaces {
     ) {
         self.detail_view.cancel();
         self.break_view.cancel();
+        self.crop_tools.break_out.cancel();
         self.crop_tools.drawing_sketch.cancel();
         let sketch = self
             .crop_tools
@@ -216,6 +221,18 @@ impl DocumentWorkspaces {
             .as_ref()
             .map(|(v, s)| (v.as_str(), s.as_str()));
         self.crop_tools.crop_view.start(state, sketch, actions);
+    }
+    pub(crate) fn request_break_out(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.break_view.cancel();
+        self.crop_tools.crop_view.cancel();
+        self.crop_tools.drawing_sketch.cancel();
+        let sketch = self
+            .crop_tools
+            .selected_sketch
+            .as_ref()
+            .map(|(v, s)| (v.as_str(), s.as_str()));
+        self.crop_tools.break_out.start(state, sketch);
     }
     pub(crate) fn request_drawing_sketch(&mut self, state: &GuiCommandState) {
         self.detail_view.cancel();
@@ -305,11 +322,20 @@ impl DocumentWorkspaces {
                             .drawing_sketch
                             .overlay(&doc.sheets()[doc.active_sheet()].views)
                     });
+                let break_out_preview = state
+                    .document
+                    .and_then(|id| state.drawing_documents.get(&id))
+                    .and_then(|doc| {
+                        self.crop_tools
+                            .break_out
+                            .preview_overlay(&doc.sheets()[doc.active_sheet()].views)
+                    });
                 let overlays = SheetOverlays {
                     detail_fence: self.detail_view.preview_fence(),
                     section_line: self.section_view.preview_line(),
                     break_guide: self.break_view.preview_guide(),
                     highlighted_break: highlighted,
+                    break_out_preview,
                     crop_rect: self.crop_tools.crop_view.preview_rect(),
                     highlighted_crop: self.crop_tools.highlighted_crop.as_deref(),
                     sketch_overlay,

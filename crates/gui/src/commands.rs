@@ -34,6 +34,7 @@ pub enum GuiShellAction {
     EditDrawingDetailProperties(GuiDetailPropertiesEditRequest),
     DrawingSection(GuiDrawingSectionAction),
     DrawingBreak(GuiDrawingBreakAction),
+    DrawingBreakOut(GuiDrawingBreakOutAction),
     DrawingCrop(GuiDrawingCropAction),
     SetDrawingViewAlignment(GuiDrawingViewAlignmentRequest),
     PlaceComponent {

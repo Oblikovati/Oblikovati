@@ -327,6 +327,7 @@ fn cancel_fillet_edit(world: &mut ApplicationWorld) {
         "Combine",
         "Draft",
         "Drawing View",
+        "Break Out",
         "Section View Toolbar##section-view-toolbar",
     ] {
         if super::super::super::diagnostics::window_geometry(window).is_some() {

@@ -217,7 +217,7 @@ impl DrawingSheetInteraction {
             }
         } else if !over_ui
             && inside_area
-            && super::drawing_crop_overlay::handle_sheet_input(
+            && (super::drawing_crop_overlay::handle_sheet_input(
                 ui,
                 state,
                 drawing,
@@ -226,7 +226,15 @@ impl DrawingSheetInteraction {
                 &mut crop_tools.crop_view,
                 &mut crop_tools.drawing_sketch,
                 actions,
-            )
+            ) || super::drawing_break_out_overlay::handle_sheet_input(
+                ui,
+                state,
+                drawing,
+                state.drawing_projections.get(&id),
+                (pointer, minimum, maximum, dimensions),
+                &mut crop_tools.break_out,
+                &mut crop_tools.drawing_sketch,
+            ))
         {
         } else if !over_ui && inside_sheet && auxiliary_view.is_active() {
             handle_auxiliary_sheet_input(

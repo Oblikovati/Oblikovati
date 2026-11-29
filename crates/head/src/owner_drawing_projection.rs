@@ -430,6 +430,10 @@ impl<
                         first,
                         first_shaded,
                     );
+                    super::drawing_create::drawing_break_out::append_break_out_boundaries(
+                        &mut output,
+                        definition,
+                    );
                     keep_view_bounds(&mut output, first, &definition.name);
                 }
                 Ok(())

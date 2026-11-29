@@ -101,6 +101,7 @@ glyph_catalog! {
     DrawingSection => "drawing-section-view",
     DrawingDetail => "drawing-detail-view",
     DrawingBreak => "drawing-break-view",
+    DrawingBreakOut => "drawing-breakout-view",
     DrawingCrop => "point-cloud-crop",
     DrawingSheet => "sheet-add",
     DrawingBaseline => "drawing-dimension-set",
