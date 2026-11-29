@@ -13,6 +13,7 @@ pub(super) fn draw(
 ) -> bool {
     match panel {
         RibbonPanel::Component => component(ui, origin, state, owners, actions),
+        RibbonPanel::AssemblyPattern => assembly_pattern(ui, origin, state, owners, actions),
         RibbonPanel::DrawingViews => drawing_views(ui, origin, state, owners),
         RibbonPanel::PresentationModel => {
             let size = owners.icons.appearance.single_cell();
@@ -68,6 +69,23 @@ fn component(
     let disabled = ui.begin_disabled(true);
     icons.button(ui, "Create", Glyph::NewAssembly, size);
     unavailable_tooltip(ui);
+    drop(disabled);
+}
+fn assembly_pattern(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let icons = owners.icons;
+    let (position, size) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, position);
+    let action = GuiShellAction::CopyComponents(crate::GuiCopyComponentsAction::Open);
+    let disabled = ui.begin_disabled(owners.home_active || !action.enabled(state));
+    if icons.button(ui, "Copy", Glyph::Copy, size) {
+        actions.push(action);
+    }
     drop(disabled);
 }
 fn drawing_views(

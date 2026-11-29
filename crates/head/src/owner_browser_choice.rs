@@ -21,8 +21,8 @@ impl<
             CopyModelState, CopyPartView, CreateModelState, DatumVisible, LockPartView, Nothing,
             Occurrence, PartViewAnnotationScale, PartViewAutosave, PartViewBodyVisibility,
             PublishPartView, RenameModelState, RenamePartView, RestorePartViewCamera, Root,
-            SavePartViewCamera, SetOccurrenceSuppressed, ShowFeatureDimensions,
-            SketchDimensionsShown, ToggleModelStateEditScope,
+            SavePartViewCamera, SetOccurrenceGrounded, SetOccurrenceSuppressed,
+            ShowFeatureDimensions, SketchDimensionsShown, ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
         if let Body { key, feature, .. } = choice
@@ -51,6 +51,12 @@ impl<
                 "document {document}: expected a named face before extending the selection"
             ));
         }
+        if let SetOccurrenceGrounded { path, grounded } = choice {
+            self.document_host()
+                .set_occurrence_grounded(document, path, *grounded)
+                .map_err(|cause| cause.to_string())?;
+            return Ok(true);
+        }
         if let SetOccurrenceSuppressed { path, suppressed } = choice {
             self.document_host()
                 .set_occurrence_suppressed(document, path, *suppressed)
@@ -62,6 +68,9 @@ impl<
             return Ok(true);
         }
         if let Occurrence(path) = choice {
+            if let Some(changed) = self.copy_components_select_occurrence(document, path)? {
+                return Ok(changed);
+            }
             let browser = self.gui_browser_snapshot(document)?;
             if !super::model_browser::occurrences::contains_occurrence(&browser.occurrences, path) {
                 return Err(format!(
@@ -245,6 +254,7 @@ impl<
             | ShowFeatureDimensions(_)
             | SketchDimensionsShown { .. }
             | DatumVisible { .. }
+            | SetOccurrenceGrounded { .. }
             | SetOccurrenceSuppressed { .. }
             | Occurrence(_) => {}
             Nothing => {

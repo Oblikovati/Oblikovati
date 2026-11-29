@@ -12,15 +12,26 @@ pub(in super::super) fn contains_occurrence(
         .any(|row| row.path == path || contains_occurrence(&row.children, path))
 }
 
-pub(super) fn browser_occurrences<
+pub(super) fn populate_browser_occurrences<
     O: TransactionObserver,
     W: WorkspaceObserver,
     F: DocumentFiles,
 >(
     files: &FileWorkspace<O, W, F>,
     document: u64,
-) -> Result<Vec<GuiBrowserOccurrence>, String> {
-    occurrence_rows(files, document, &[])
+    browser: &mut oblikovati_gui::GuiModelBrowser,
+) -> Result<(), String> {
+    browser.occurrences = occurrence_rows(files, document, &[])?;
+    let mut rels = Vec::new();
+    for occ in &browser.occurrences {
+        for rel in &occ.relationships {
+            if !rels.contains(rel) {
+                rels.push(rel.clone());
+            }
+        }
+    }
+    browser.assembly_relationships = rels;
+    Ok(())
 }
 
 fn occurrence_rows<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
@@ -88,9 +99,15 @@ fn occurrence_row<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
         name: occurrence.name.clone(),
         component: occurrence.component.clone(),
         suppressed: occurrence.suppressed,
+        grounded: occurrence.grounded,
         virtual_: occurrence.virtual_,
         deferred,
         error,
+        relationships: occurrence
+            .relationships
+            .iter()
+            .map(|rel| rel.name.clone())
+            .collect(),
         children,
     })
 }

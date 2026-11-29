@@ -44,7 +44,7 @@ impl<
         populate_browser(&mut browser, snapshot, &Client::new(query))?;
         populate_blend_edit_seeds(&mut browser, snapshot, session.generation());
         self.populate_browser_edit_seeds(document, session, snapshot, &mut browser)?;
-        browser.occurrences = occurrences::browser_occurrences(&self.files, document)?;
+        occurrences::populate_browser_occurrences(&self.files, document, &mut browser)?;
         browser.selected_occurrence =
             self.selected_occurrence.as_ref().and_then(|(owner, path)| {
                 (*owner == document && occurrences::contains_occurrence(&browser.occurrences, path))

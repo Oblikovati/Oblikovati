@@ -188,6 +188,8 @@ mod appearance_browser_scenarios;
 mod appearance_editor_scenarios;
 #[path = "application-closing/steps.rs"]
 mod application_closing;
+#[path = "../assembly/assembly-component-copy/steps.rs"]
+mod assembly_component_copy;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;

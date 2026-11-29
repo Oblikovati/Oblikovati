@@ -41,6 +41,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) circular_pattern: crate::circular_pattern_dialog::CircularPatternDialog,
     pub(super) sketch_driven_pattern:
         crate::sketch_driven_pattern_dialog::SketchDrivenPatternDialog,
+    pub(super) copy_components: crate::copy_components_dialog::CopyComponentsDialog,
     pub(super) copy_object: crate::copy_object_dialog::CopyObjectDialog,
     pub(super) bend_part: crate::bend_part_dialog::BendPartDialog,
     pub(super) freeform_box: crate::freeform_box_dialog::FreeformBoxDialog,
@@ -112,6 +113,7 @@ impl CreateFeatureDialogs {
         self.rectangular_pattern.register_dockable(registry)?;
         self.circular_pattern.register_dockable(registry)?;
         self.sketch_driven_pattern.register_dockable(registry)?;
+        self.copy_components.register_dockable(registry)?;
         self.copy_object.register_dockable(registry)?;
         self.bend_part.register_dockable(registry)?;
         self.freeform_box.register_dockable(registry)?;
@@ -178,6 +180,7 @@ impl CreateFeatureDialogs {
         self.rectangular_pattern.synchronize(state, actions);
         self.circular_pattern.synchronize(state, actions);
         self.sketch_driven_pattern.synchronize(state, actions);
+        self.copy_components.synchronize(state);
         self.copy_object.synchronize(state, actions);
         self.bend_part.synchronize(state, actions);
         self.repair_bodies.synchronize(state, actions);
@@ -264,6 +267,7 @@ impl CreateFeatureDialogs {
         self.rectangular_pattern.close(actions);
         self.circular_pattern.close(actions);
         self.sketch_driven_pattern.close(actions);
+        self.copy_components.close(actions);
         self.copy_object.close(actions);
         self.bend_part.close(actions);
         self.freeform_box.close(actions);
@@ -343,6 +347,7 @@ impl CreateFeatureDialogs {
         self.circular_pattern.panel(ui, commands, ctx, selected);
         self.sketch_driven_pattern
             .panel(ui, commands, ctx, selected);
+        self.copy_components.panel(ui, commands, selected);
         self.copy_object.panel(ui, commands, ctx, selected);
         self.bend_part.panel(ui, commands, ctx, selected);
         self.freeform_box.panel(ui, commands, ctx, selected);

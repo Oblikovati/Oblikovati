@@ -79,6 +79,7 @@ pub(crate) struct DesktopPartScenes {
     scene_failure: Option<(u64, u64, String)>,
     presentation_invalidated: bool,
     occurrence_selection: Option<oblikovati_gui::GuiOccurrencePath>,
+    occurrence_highlights: std::collections::BTreeMap<oblikovati_gui::GuiOccurrencePath, [f32; 4]>,
     face_selection: Option<face_display::FaceSelection>,
     face_mesh_cache: Option<face_display::FaceMeshCache>,
     #[cfg(test)]
@@ -282,7 +283,7 @@ impl DesktopPartScenes {
         }
         render_part_scene(evaluated, (document, session.generation()), style)
     }
-    fn empty(&mut self) -> HeadSceneUpdate {
+    pub(crate) fn empty(&mut self) -> HeadSceneUpdate {
         self.active_replay = None;
         self.face_mesh_cache = None;
         HeadSceneUpdate {
@@ -384,6 +385,15 @@ impl DesktopPartScenes {
     ) {
         if self.occurrence_selection != selected {
             self.occurrence_selection = selected;
+            self.invalidate_presentation();
+        }
+    }
+    pub(crate) fn set_occurrence_highlights(
+        &mut self,
+        highlights: std::collections::BTreeMap<oblikovati_gui::GuiOccurrencePath, [f32; 4]>,
+    ) {
+        if self.occurrence_highlights != highlights {
+            self.occurrence_highlights = highlights;
             self.invalidate_presentation();
         }
     }

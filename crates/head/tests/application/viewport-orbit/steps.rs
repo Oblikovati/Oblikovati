@@ -255,6 +255,20 @@ fn click_ok(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if diagnostics::window_geometry("Copy Components").is_some() {
+        let button = world.run_in_window("Copy Components", "OK").center();
+        let pixel = diagnostics::pointer_pixels(button);
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+            oblikovati_viewport::ViewportInput::Motion {
+                position: pixel,
+                modifiers: Default::default(),
+            },
+        )]);
+        world.click(pixel);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     if diagnostics::window_geometry("Derived Part").is_some() {
         let button = world.run_in_window("Derived Part", "OK").center();
         world.click(diagnostics::pointer_pixels(button));

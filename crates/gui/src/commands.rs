@@ -304,6 +304,7 @@ pub enum GuiShellAction {
     WorkAxis(crate::GuiWorkAxisAction),
     WorkPlane(crate::GuiWorkPlaneAction),
     FitMeshFace(crate::GuiFitMeshFaceAction),
+    CopyComponents(crate::GuiCopyComponentsAction),
     CopyObject(crate::GuiCopyObjectAction),
     BendPart(crate::GuiBendPartAction),
     FreeformBox(crate::GuiFreeformBoxAction),

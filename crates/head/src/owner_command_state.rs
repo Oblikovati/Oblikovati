@@ -399,6 +399,7 @@ impl<
             move_body_preview: self.gui_move_body_preview(document, session.generation()),
             move_body_pick: self.gui_move_body_pick(document, session.generation()),
             section_view: self.gui_section_view_state(document),
+            copy_components: self.gui_copy_components_state(document),
             selected_model_face: self
                 .chosen_model_face(document)
                 .map(|face| face.key.clone()),
@@ -478,18 +479,12 @@ impl<
             curvature_settings: self.gui_curvature_settings(),
             repeat_command: self.sketch_memory.repeat_command,
             line_command: self.gui_line_command_menu(),
-            work_plane_pick: wp
-                .last_pick
-                .clone()
-                .filter(|pick| pick.document == document),
-            content_center_catalog: oblikovati_gui::GuiContentCenterCatalog::default(),
+            work_plane_pick: wp.last_pick.clone().filter(|p| p.document == document),
+            content_center_catalog: Default::default(),
             work_plane_preview_active: wp.preview.is_some_and(|(doc, _)| doc == document),
             active_spatial_sketch: self.active_spatial_sketch_for(document),
             helical_curve_preview: self.gui_helical_curve_preview(document),
-            helical_curve_pick: sp
-                .last_pick
-                .clone()
-                .filter(|pick| pick.document == document),
+            helical_curve_pick: sp.last_pick.clone().filter(|p| p.document == document),
             context_helix: sp
                 .context_helix
                 .filter(|(doc, _, _)| *doc == document)

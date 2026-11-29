@@ -119,6 +119,22 @@ impl DesktopPartScenes {
         component: u64,
         placement: &oblikovati_api::types::Matrix,
     ) -> Result<ViewportScene, String> {
+        self.component_preview_tinted(files, component, placement, [1., 0.65, 0.1, 1.])
+    }
+
+    /// Build a transient component presentation with an explicit tint color.
+    /// Example: `scenes.component_preview_tinted(files, source, &placement, [0.22, 0.24, 0.27, 1.])?`.
+    pub(crate) fn component_preview_tinted<
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &mut self,
+        files: &mut FileWorkspace<O, W, F>,
+        component: u64,
+        placement: &oblikovati_api::types::Matrix,
+        tint: [f32; 4],
+    ) -> Result<ViewportScene, String> {
         let nested = files
             .workspace()
             .session(component)
@@ -142,7 +158,7 @@ impl DesktopPartScenes {
         }
         let mut scene = result.scene.placed(placement)?;
         for triangle in &mut scene.triangles {
-            triangle.color = [1., 0.65, 0.1, 1.];
+            triangle.color = tint;
         }
         Ok(scene)
     }
@@ -301,6 +317,16 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
     fn select(&self, scene: &mut Self::Output) {
         for triangle in &mut scene.scene.triangles {
             triangle.color = CHOSEN_BODY_COLOR;
+        }
+    }
+    fn style_occurrence(&self, path: &[(u64, u64, usize)], scene: &mut Self::Output) {
+        if self.mode != AssemblyViewMode::Live {
+            return;
+        }
+        if let Some(&color) = self.scenes.occurrence_highlights.get(path) {
+            for triangle in &mut scene.scene.triangles {
+                triangle.color = color;
+            }
         }
     }
     fn append(&self, result: &mut Self::Output, scene: Self::Output) {

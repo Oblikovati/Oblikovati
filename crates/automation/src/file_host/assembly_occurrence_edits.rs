@@ -18,6 +18,90 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
             .map_err(|_| busy("set_occurrence_suppressed"))?;
         set_suppressed(context.files, root, path, suppressed)
     }
+
+    /// Set grounded state on a top-level occurrence of the identified assembly.
+    /// Example: `host.set_occurrence_grounded(root, &path, true)?;`.
+    pub fn set_occurrence_grounded(
+        &self,
+        root: u64,
+        path: &[(u64, u64, usize)],
+        grounded: bool,
+    ) -> Result<(), Error> {
+        let mut context = self
+            .context
+            .try_borrow_mut()
+            .map_err(|_| busy("set_occurrence_grounded"))?;
+        set_grounded(context.files, root, path, grounded)
+    }
+
+    /// Attach a Flush relationship between the assembly and a top-level occurrence origin plane.
+    /// Example: `host.add_occurrence_flush_relationship(root, &path, "XY Plane", 0.0)?;`.
+    pub fn add_occurrence_flush_relationship(
+        &self,
+        root: u64,
+        path: &[(u64, u64, usize)],
+        plane: &str,
+        offset: f64,
+    ) -> Result<String, Error> {
+        let mut context = self
+            .context
+            .try_borrow_mut()
+            .map_err(|_| busy("add_occurrence_flush_relationship"))?;
+        add_flush_relationship(context.files, root, path, plane, offset)
+    }
+}
+
+fn set_grounded<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    root: u64,
+    path: &[(u64, u64, usize)],
+    grounded: bool,
+) -> Result<(), Error> {
+    let (owner, ordinal, row) = validate_occurrence_path(files, root, path)?;
+    if row.grounded == grounded {
+        return Ok(());
+    }
+    let mut candidate = row.clone();
+    candidate.grounded = grounded;
+    let label = if grounded {
+        "Ground Component"
+    } else {
+        "Unground Component"
+    };
+    commit_occurrence(files, owner, ordinal, candidate, label)
+}
+
+fn add_flush_relationship<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    root: u64,
+    path: &[(u64, u64, usize)],
+    plane: &str,
+    offset: f64,
+) -> Result<String, Error> {
+    let (owner, ordinal, row) = validate_occurrence_path(files, root, path)?;
+    let existing_count = files
+        .workspace()
+        .session(owner)
+        .map_err(|cause| Error(cause.to_string()))?
+        .snapshot()
+        .assembly
+        .iter()
+        .flatten()
+        .flat_map(|item| item.relationships.iter())
+        .filter(|rel| rel.kind == oblikovati_model::assembly::AssemblyRelationshipKind::Flush)
+        .count();
+    let name = format!("Flush:{}", existing_count + 1);
+    let mut candidate = row.clone();
+    candidate
+        .relationships
+        .push(oblikovati_model::assembly::AssemblyRelationshipRecipe {
+            name: name.clone(),
+            kind: oblikovati_model::assembly::AssemblyRelationshipKind::Flush,
+            plane: plane.into(),
+            offset,
+        });
+    commit_occurrence(files, owner, ordinal, candidate, "Add Flush Constraint")?;
+    Ok(name)
 }
 
 fn set_suppressed<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(

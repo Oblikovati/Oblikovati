@@ -35,6 +35,8 @@ mod browser_direct_edit;
 pub(crate) mod browser_finish;
 #[path = "browser_import.rs"]
 pub(crate) mod browser_import;
+#[path = "browser_occurrences.rs"]
+mod browser_occurrences;
 #[path = "browser_ucs.rs"]
 pub(crate) mod browser_ucs;
 /// Draw the browser tree, or the rows a search leaves; example: inside the Model window.
@@ -158,96 +160,22 @@ impl BrowserTree<'_> {
             self.ui.text_disabled("View: Primary");
             self.ui.text_disabled("Position: Primary");
         }
-        if let Some(_rels) = self.branch("Relationships", false) {
-            self.ui.text_disabled("(none)");
+        if let Some(_rels) = self.branch(
+            "Relationships",
+            !self.browser.assembly_relationships.is_empty(),
+        ) {
+            if self.browser.assembly_relationships.is_empty() {
+                self.ui.text_disabled("(none)");
+            } else {
+                for name in &self.browser.assembly_relationships {
+                    self.ui.text(name);
+                }
+            }
         }
         self.modeling("End of Assembly", view, actions);
     }
     fn occurrences(&self, rows: &[GuiBrowserOccurrence], actions: &mut Vec<GuiShellAction>) {
-        for (index, row) in rows.iter().enumerate() {
-            let _id = self.ui.push_id(format!("occurrence-{index}"));
-            let _muted = row.suppressed.then(|| {
-                self.ui.push_style_color(
-                    StyleColor::Text,
-                    self.ui.style_color(StyleColor::TextDisabled),
-                )
-            });
-            if row.children.is_empty() {
-                self.occurrence_label(row, actions);
-            } else {
-                self.occurrence_branch(row, actions);
-            }
-        }
-    }
-    fn occurrence_label(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
-        let selected = self.browser.selected_occurrence.as_ref() == Some(&row.path);
-        if self
-            .ui
-            .selectable_config(&row.name)
-            .selected(selected)
-            .build()
-        {
-            self.select_occurrence(row, actions);
-        }
-        self.occurrence_menu(row, actions);
-        if row.deferred {
-            self.ui.same_line();
-            self.ui.text_disabled("[Express]");
-        }
-        if let Some(error) = &row.error {
-            self.ui.same_line();
-            self.ui.text_colored([1., 0.35, 0.25, 1.], "[unresolved]");
-            if self.ui.is_item_hovered() {
-                self.ui.tooltip_text(error);
-            }
-        }
-    }
-    fn occurrence_branch(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
-        let selected = self.browser.selected_occurrence.as_ref() == Some(&row.path);
-        let token = self
-            .ui
-            .tree_node_config(&row.name)
-            .open_on_arrow(true)
-            .default_open(true)
-            .selected(selected)
-            .push();
-        if self.ui.is_item_clicked() && !self.ui.is_item_toggled_open() {
-            self.select_occurrence(row, actions);
-        }
-        self.occurrence_menu(row, actions);
-        if let Some(_node) = token {
-            self.occurrences(&row.children, actions);
-        }
-    }
-    fn select_occurrence(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
-        actions.push(GuiShellAction::BrowserChoice {
-            document: self.state.document.unwrap_or(0),
-            choice: crate::GuiBrowserChoice::Occurrence(row.path.clone()),
-        });
-    }
-    fn occurrence_menu(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
-        let Some(_menu) = self.ui.begin_popup_context_item() else {
-            return;
-        };
-        let label = if row.suppressed {
-            "Unsuppress"
-        } else {
-            "Suppress"
-        };
-        if self
-            .ui
-            .menu_item_config(label)
-            .enabled(row.path.len() == 1 && !self.state.transaction_open)
-            .build()
-        {
-            actions.push(GuiShellAction::BrowserChoice {
-                document: self.state.document.unwrap_or(0),
-                choice: crate::GuiBrowserChoice::SetOccurrenceSuppressed {
-                    path: row.path.clone(),
-                    suppressed: !row.suppressed,
-                },
-            });
-        }
+        browser_occurrences::draw_occurrences(self.ui, self.state, self.browser, rows, actions);
     }
     fn drawing(&self, view: &mut BrowserView) {
         let drawing = self

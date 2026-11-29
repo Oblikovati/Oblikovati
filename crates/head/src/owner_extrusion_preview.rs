@@ -366,6 +366,10 @@ impl<
                     .map(|_| path.clone())
             });
         self.part_scenes.set_occurrence_selection(selected);
+        let highlights = current
+            .map(|(doc, _)| self.copy_components_occurrence_highlights(doc))
+            .unwrap_or_default();
+        self.part_scenes.set_occurrence_highlights(highlights);
         let selected_faces = current
             .and_then(|(document, generation)| self.active_face_selection(document, generation));
         self.part_scenes.set_selected_faces(selected_faces);
@@ -393,6 +397,12 @@ impl<
                 .scene
                 .triangles
                 .extend(preview.scene.triangles.iter().copied());
+        }
+        if let Some(preview) = &self.create_features.copy_components.placement_preview {
+            update
+                .scene
+                .triangles
+                .extend(preview.triangles.iter().copied());
         }
         if let Some((document, _)) = current {
             self.append_finished_freeform_bridges(document, &mut update.scene.triangles)?;
