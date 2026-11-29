@@ -87,7 +87,8 @@ impl<
         let translucent = self.create_features.freeform.translucent;
         let mut tris = self.active_form_distance_annotation_triangles(document, form_id);
         let has_creases = self.has_freeform_crease_overlay(document, form_id);
-        if def.is_finished() && smooth && !translucent && !has_creases {
+        let has_bridges = self.has_freeform_bridge_overlay(document, form_id);
+        if def.is_finished() && smooth && !translucent && !has_creases && !has_bridges {
             return Ok((tris, false));
         }
         if !def.is_finished() || !smooth || translucent {
@@ -142,6 +143,7 @@ impl<
             }
         }
         self.append_freeform_crease_overlay(document, form_id, &mut tris)?;
+        self.append_freeform_bridge_overlay(document, form_id, &mut tris)?;
         Ok((tris, def.is_finished() && translucent))
     }
 

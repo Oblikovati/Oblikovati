@@ -298,6 +298,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::FreeformThicken(crate::GuiFreeformThickenAction::Open) => {
             IconGlyph::FreeformThicken
         }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenBridge) => IconGlyph::FreeformBridge,
         GuiShellAction::Freeform(crate::GuiFreeformAction::Finish) => IconGlyph::FinishSketch,
         GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance(
             crate::GuiFreeformAddDistanceAction::Open,

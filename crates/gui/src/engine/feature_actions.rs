@@ -194,6 +194,7 @@ enum Draft {
     FreeformAddDistance,
     FreeformCrease,
     FreeformThicken,
+    FreeformBridge,
     MoveBody,
 }
 
@@ -357,6 +358,7 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::FreeformThicken(crate::GuiFreeformThickenAction::Open) => {
             Draft::FreeformThicken
         }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenBridge) => Draft::FreeformBridge,
         _ => return None,
     })
 }

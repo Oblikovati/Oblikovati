@@ -205,6 +205,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::Freeform(crate::GuiFreeformAction::OpenUncrease) => self
                 .freeform_crease
                 .open(state, crate::GuiFreeformCreaseMode::Uncrease, actions),
+            GuiShellAction::Freeform(crate::GuiFreeformAction::OpenBridge) => {
+                self.freeform_bridge.open(state, actions)
+            }
             GuiShellAction::IMate(crate::GuiIMateAction::Open) => {
                 self.imate.open(state, None, actions)
             }

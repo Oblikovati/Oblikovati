@@ -244,7 +244,7 @@ pub(crate) fn draw_panel_content(
                 owners.icons,
                 actions,
             );
-            let (position, size) = owners.icons.appearance.cell(1);
+            let (position, size) = owners.icons.appearance.cell(2);
             owners.icons.cursor(ui, origin, position);
             owners.icons.command_button(
                 ui,

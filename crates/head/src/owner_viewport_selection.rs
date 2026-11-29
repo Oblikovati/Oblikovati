@@ -144,6 +144,9 @@ impl<
         if let Some(changed) = self.pick_freeform_crease_geometry(document, line)? {
             return Ok(changed);
         }
+        if let Some(changed) = self.pick_freeform_bridge_geometry(document, line)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_freeform_box_geometry(document, line)? {
             return Ok(changed);
         }

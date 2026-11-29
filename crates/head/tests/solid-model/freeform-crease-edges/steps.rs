@@ -210,11 +210,12 @@ fn then_edge_highlighted_and_ok_enabled(world: &mut ApplicationWorld) {
 
 #[then("the dialog closes and the form remains in Freeform")]
 fn then_dialog_closes_and_remains_in_freeform(world: &mut ApplicationWorld) {
-    assert!(
-        super::super::diagnostics::window_geometry(CREASE_WINDOW).is_none()
-            && super::super::diagnostics::window_geometry("Thicken").is_none(),
-        "expected Crease/Thicken dialog closed"
-    );
+    for title in [CREASE_WINDOW, UNCREASE_WINDOW, "Thicken", "Bridge"] {
+        assert!(
+            super::super::diagnostics::window_geometry(title).is_none(),
+            "expected {title} dialog closed"
+        );
+    }
     assert_eq!(
         world.state().authoring,
         GuiAuthoringContext::Freeform,

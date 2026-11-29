@@ -32,6 +32,16 @@ pub(crate) fn draw(
         ui.open_popup(POPUP_ID);
     }
     draw_variants_popup(ui, state, icons, actions);
+    let (bridge_pos, bridge_size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, bridge_pos);
+    icons.command_button(
+        ui,
+        "Bridge",
+        GuiShellAction::Freeform(GuiFreeformAction::OpenBridge),
+        state,
+        bridge_size,
+        actions,
+    );
 }
 
 fn draw_variants_popup(

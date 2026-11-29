@@ -381,6 +381,9 @@ impl<
                 .triangles
                 .extend(preview.scene.triangles.iter().copied());
         }
+        if let Some((document, _)) = current {
+            self.append_finished_freeform_bridges(document, &mut update.scene.triangles)?;
+        }
         Ok(Some(update))
     }
     pub(super) fn preview_extrusion_from_gui(

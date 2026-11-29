@@ -57,6 +57,7 @@ pub(super) struct CreateFeatureDialogs {
         crate::freeform_add_distance_dialog::FreeformAddDistanceDialog,
     pub(super) freeform_crease: crate::freeform_crease_dialog::FreeformCreaseDialog,
     pub(super) freeform_thicken: crate::freeform_thicken_dialog::FreeformThickenDialog,
+    pub(super) freeform_bridge: crate::freeform_bridge_dialog::FreeformBridgeDialog,
 }
 
 impl CreateFeatureDialogs {
@@ -110,6 +111,7 @@ impl CreateFeatureDialogs {
         self.freeform_add_distance.register_dockable(registry)?;
         self.freeform_crease.register_dockable(registry)?;
         self.freeform_thicken.register_dockable(registry)?;
+        self.freeform_bridge.register_dockable(registry)?;
         self.loft.register_dockable(registry)
     }
 
@@ -162,6 +164,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.unwrap.status_prompt())
             .or_else(|| self.freeform_face.status_prompt())
             .or_else(|| self.freeform_crease.status_prompt())
+            .or_else(|| self.freeform_bridge.status_prompt())
             .or_else(|| state.ucs.status_prompt())
             .or_else(|| {
                 state
@@ -231,6 +234,7 @@ impl CreateFeatureDialogs {
         self.freeform_add_distance.close(actions);
         self.freeform_crease.close(actions);
         self.freeform_thicken.close(actions);
+        self.freeform_bridge.close(actions);
     }
     pub(super) fn draw(
         &mut self,
@@ -297,5 +301,6 @@ impl CreateFeatureDialogs {
             .panel(ui, commands, ctx, selected);
         self.freeform_crease.panel(ui, commands, ctx, selected);
         self.freeform_thicken.panel(ui, commands, ctx, selected);
+        self.freeform_bridge.panel(ui, commands, ctx, selected);
     }
 }
