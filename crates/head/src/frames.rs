@@ -233,6 +233,11 @@ fn process_frame_inputs(
                 action @ (oblikovati_gui::GuiShellAction::OpenExtrude
                 | oblikovati_gui::GuiShellAction::Revolve(
                     oblikovati_gui::GuiRevolveAction::Open,
+                )
+                | oblikovati_gui::GuiShellAction::AssemblyPlacement(
+                    oblikovati_gui::GuiAssemblyPlacementAction::FreeMove(
+                        oblikovati_gui::GuiAssemblyFreeMoveAction::Start,
+                    ),
                 )),
             ) if !action.dispatchable(&owner.gui_command_state()?) => None,
             other => other,

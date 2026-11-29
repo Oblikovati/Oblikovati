@@ -220,6 +220,7 @@ pub struct GuiCommandState {
     pub sketch_driven_pattern_pick: Option<crate::GuiSketchDrivenPatternPick>,
     pub copy_components: Option<crate::GuiCopyComponentsState>,
     pub assembly_placement: Option<crate::GuiAssemblyPlacementState>,
+    pub assembly_free_move: Option<crate::GuiAssemblyFreeMoveState>,
     pub copy_object_preview: Option<crate::GuiCopyObjectPreviewState>,
     pub copy_object_pick: Option<crate::GuiCopyObjectPick>,
     pub bend_part_preview: Option<crate::GuiBendPartPreviewState>,
