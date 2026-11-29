@@ -74,6 +74,11 @@ pub enum GuiBrowserChoice {
         path: crate::GuiOccurrencePath,
         suppressed: bool,
     },
+    /// Change the grounded state of an assembly-owned occurrence.
+    SetOccurrenceGrounded {
+        path: crate::GuiOccurrencePath,
+        grounded: bool,
+    },
     Body {
         key: String,
         feature: oblikovati_model::feature::FeatureId,

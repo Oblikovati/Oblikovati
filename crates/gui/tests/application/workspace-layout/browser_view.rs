@@ -55,9 +55,11 @@ fn occurrence_search_keeps_nested_ancestors() {
         name: name.into(),
         component: String::new(),
         suppressed: false,
+        grounded: false,
         virtual_: false,
         deferred: false,
         error: None,
+        relationships: Vec::new(),
         children,
     };
     let tree = GuiModelBrowser {

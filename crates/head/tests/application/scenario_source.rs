@@ -109,6 +109,7 @@ mod tests {
         assert_eq!(selected_area(Some("assembly")).unwrap(), "assembly");
         assert_eq!(selected_area(Some("solid-model")).unwrap(), "solid-model");
         assert_eq!(selected_area(Some("drawing")).unwrap(), "drawing");
+        assert_eq!(selected_area(Some("assembly")).unwrap(), "assembly");
         assert!(
             selected_area(Some("sketch"))
                 .unwrap_err()

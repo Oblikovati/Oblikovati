@@ -4,6 +4,9 @@ pub use crate::application::section_view::types::{
     GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction, GuiSectionViewMode,
     GuiSectionViewSession, GuiSectionViewState,
 };
+pub use crate::copy_components_dialog::{
+    GuiCopyComponentsAction, GuiCopyComponentsRow, GuiCopyComponentsStage, GuiCopyComponentsState,
+};
 pub use crate::freeform_add_distance_dialog::{
     GuiFreeformAddDistanceAction, GuiFreeformAddDistancePick, GuiFreeformAddDistancePickTarget,
     GuiFreeformAddDistancePreview, GuiFreeformAddDistancePreviewState,

@@ -3,6 +3,21 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// Supported assembly relationship kinds listed in the model browser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AssemblyRelationshipKind {
+    Flush,
+}
+
+/// One transient/authored assembly relationship attached to an occurrence.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AssemblyRelationshipRecipe {
+    pub name: String,
+    pub kind: AssemblyRelationshipKind,
+    pub plane: String,
+    pub offset: f64,
+}
+
 /// One Go-compatible occurrence recipe; example: `AssemblyOccurrenceRecipe::default()`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
@@ -10,6 +25,9 @@ pub struct AssemblyOccurrenceRecipe {
     /// Session identity; it is assigned on open and is not stored in Go packages.
     #[serde(skip)]
     pub session_id: u64,
+    /// Assembly relationships attached to this occurrence; not yet stored in Go packages.
+    #[serde(skip)]
+    pub relationships: Vec<AssemblyRelationshipRecipe>,
     pub name: String,
     pub component: String,
     pub transform: Vec<f64>,

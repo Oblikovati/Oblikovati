@@ -51,6 +51,13 @@ macro_rules! datum_work_methods {
         ) -> Result<bool, String> {
             Err(format!("section view {action:?}: expected a datum owner"))
         }
+        /// Dispatch an Assembly Copy Components action; example: `work.copy_components_from_gui(action)?`.
+        fn copy_components_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiCopyComponentsAction,
+        ) -> Result<bool, String> {
+            Err(format!("copy components {action:?}: expected a copy components owner"))
+        }
         /// Read 3D anchor and rotate manipulator points for the active section edit.
         fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
             None
@@ -91,9 +98,60 @@ macro_rules! datum_view_owner_methods {
         ) -> Result<bool, String> {
             self.section_view_action_from_gui(action)
         }
+        fn copy_components_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiCopyComponentsAction,
+        ) -> Result<bool, String> {
+            self.copy_components_action_from_gui(action)
+        }
         fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
             DesktopOwner::active_section_guide_geometry(self)
         }
     };
 }
+
+macro_rules! forward_datum_work_methods {
+    ($owner:ident) => {
+        fn datum_planes(&mut self) -> Result<$crate::HeadDatumPlaneUpdate, String> {
+            self.$owner.datum_planes()
+        }
+        fn work_axis_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiWorkAxisAction,
+        ) -> Result<bool, String> {
+            self.$owner.work_axis_from_gui(action)
+        }
+        fn work_axis_displays(
+            &self,
+            bounds: Option<[[f64; 3]; 2]>,
+        ) -> Vec<$crate::HeadWorkAxisSegment> {
+            self.$owner.work_axis_displays(bounds)
+        }
+        fn set_work_plane_overlays(&mut self, visible: bool) -> bool {
+            self.$owner.set_work_plane_overlays(visible)
+        }
+        fn work_point_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiWorkPointAction,
+        ) -> Result<bool, String> {
+            self.$owner.work_point_from_gui(action)
+        }
+        fn section_view_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSectionViewAction,
+        ) -> Result<bool, String> {
+            self.$owner.section_view_from_gui(action)
+        }
+        fn copy_components_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiCopyComponentsAction,
+        ) -> Result<bool, String> {
+            self.$owner.copy_components_from_gui(action)
+        }
+        fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
+            self.$owner.active_section_guide_geometry()
+        }
+    };
+}
 pub(crate) use datum_view_owner_methods;
+pub(crate) use forward_datum_work_methods;

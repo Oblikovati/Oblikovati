@@ -142,6 +142,8 @@ pub struct GuiModelBrowser {
     pub chamfer_edits: std::collections::BTreeMap<FeatureId, GuiFilletEditSeed>,
     /// Placed components in assembly order, including their reference status.
     pub occurrences: Vec<GuiBrowserOccurrence>,
+    /// Top-level assembly relationships listed under the Relationships folder.
+    pub assembly_relationships: Vec<String>,
     /// The selected occurrence path, scoped to the current document generations.
     pub selected_occurrence: Option<GuiOccurrencePath>,
     pub selected_sketches: Vec<DocumentSketchId>,
@@ -193,9 +195,11 @@ pub struct GuiBrowserOccurrence {
     pub name: String,
     pub component: String,
     pub suppressed: bool,
+    pub grounded: bool,
     pub virtual_: bool,
     pub deferred: bool,
     pub error: Option<String>,
+    pub relationships: Vec<String>,
     pub children: Vec<GuiBrowserOccurrence>,
 }
 /// Pattern identity, authored settings and spacing source text for the browser editor.

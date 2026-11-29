@@ -15,6 +15,10 @@ pub(super) mod owner_circular_pattern;
 pub(super) mod owner_coil;
 #[path = "owner_combine.rs"]
 pub(super) mod owner_combine;
+#[path = "owner_copy_components.rs"]
+pub(super) mod owner_copy_components;
+#[path = "owner_copy_components_place.rs"]
+pub(super) mod owner_copy_components_place;
 #[path = "owner_copy_object.rs"]
 pub(super) mod owner_copy_object;
 #[path = "owner_decal.rs"]
@@ -170,6 +174,7 @@ pub(super) struct CreateFeatureState {
     pub(super) work_plane: owner_work_plane::WorkPlaneOwnerState,
     pub(super) view_visibility: owner_view_visibility::ViewVisibilityStore,
     pub(super) section_view: owner_section_view::SectionViewOwnerState,
+    pub(super) copy_components: owner_copy_components::CopyComponentsOwnerState,
 }
 
 impl<

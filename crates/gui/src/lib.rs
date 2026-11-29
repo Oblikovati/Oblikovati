@@ -191,6 +191,7 @@ pub use bend_part_dialog::{
     GuiBendPartPickMode, GuiBendPartPreview, GuiBendPartPreviewState, GuiBendPartRequest,
 };
 mod blend_dialog;
+mod copy_components_dialog;
 mod copy_object_dialog;
 pub use copy_object_dialog::{
     GuiCopyObjectAction, GuiCopyObjectEditSeed, GuiCopyObjectPick, GuiCopyObjectPickMode,

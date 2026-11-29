@@ -445,6 +445,9 @@ impl<
         Ok(true)
     }
     fn click_assembly(&mut self, document: u64, line: [[f64; 3]; 2]) -> Result<bool, String> {
+        if let Some(changed) = self.commit_copy_components_placement(document, line)? {
+            return Ok(changed);
+        }
         let picked = self
             .part_scenes
             .occurrence_on_line(&mut self.files, document, line);

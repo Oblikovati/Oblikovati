@@ -100,6 +100,11 @@ fn select_layout2_in_browser(world: &mut ApplicationWorld) {
 
 #[then("the occurrence appears beneath the assembly in the dialog hierarchy")]
 fn occurrence_in_dialog_hierarchy(world: &mut ApplicationWorld) {
+    if let Some(copy) = world.state().copy_components {
+        assert_eq!(copy.rows.len(), 1);
+        assert_eq!(copy.rows[0].occurrence_name, "Component:1");
+        return;
+    }
     let texts = dialog_texts(world);
     assert!(
         texts.iter().any(|t| t == "LayoutComponent:2"),
@@ -181,12 +186,20 @@ fn component_output_has_mir_suffix(world: &mut ApplicationWorld) {
 
 #[then("Create New Assembly is unchecked")]
 fn create_new_assembly_unchecked(world: &mut ApplicationWorld) {
-    assert!(!checkbox_is_checked(world, "Create New Assembly"));
+    if let Some(copy) = world.state().copy_components {
+        assert!(!copy.create_new_assembly);
+    } else {
+        assert!(!checkbox_is_checked(world, "Create New Assembly"));
+    }
 }
 
 #[when("the user checks Create New Assembly")]
 fn check_create_new_assembly(world: &mut ApplicationWorld) {
-    click_dialog_control(world, "Create New Assembly");
+    if world.state().copy_components.is_some() {
+        super::assembly_component_copy::setup::click_copy_control(world, "CreateNewAssembly");
+    } else {
+        click_dialog_control(world, "Create New Assembly");
+    }
 }
 
 #[then("the assembly output row has a _MIR suffix and status New File")]
@@ -203,7 +216,11 @@ fn assembly_output_has_mir_suffix(world: &mut ApplicationWorld) {
 
 #[when("the user chooses Return to Selection")]
 fn choose_return_to_selection(world: &mut ApplicationWorld) {
-    click_dialog_control(world, "Return to Selection");
+    if world.state().copy_components.is_some() {
+        super::assembly_component_copy::setup::click_copy_control(world, "ReturntoSelection");
+    } else {
+        click_dialog_control(world, "Return to Selection");
+    }
 }
 
 #[then("the Status stage shows the selected component and mirror plane")]
@@ -231,10 +248,14 @@ fn expand_additional_options(world: &mut ApplicationWorld) {
 
 #[then("Reuse Standard Content and Factory Parts is checked")]
 fn reuse_standard_content_checked(world: &mut ApplicationWorld) {
-    assert!(checkbox_is_checked(
-        world,
-        "Reuse Standard Content and Factory Parts"
-    ));
+    if let Some(copy) = world.state().copy_components {
+        assert!(copy.additional_options_expanded && copy.reuse_standard_content);
+    } else {
+        assert!(checkbox_is_checked(
+            world,
+            "Reuse Standard Content and Factory Parts"
+        ));
+    }
 }
 
 #[then("the Mirrored, Reused, and Standard Content preview options are checked")]

@@ -110,6 +110,14 @@ fn assembly_pattern(
         size,
         actions,
     );
+    let (position, size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, position);
+    let action = GuiShellAction::CopyComponents(crate::GuiCopyComponentsAction::Open);
+    let disabled = ui.begin_disabled(owners.home_active || !action.enabled(state));
+    if icons.button(ui, "Copy", Glyph::Copy, size) {
+        actions.push(action);
+    }
+    drop(disabled);
 }
 fn drawing_views(
     ui: &Ui,

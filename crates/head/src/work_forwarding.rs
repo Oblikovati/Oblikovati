@@ -446,39 +446,7 @@ macro_rules! forward_owner_view_work {
         fn select_block_geometry_from_gui(&mut self, active: bool) -> Result<bool, String> {
             self.$owner.select_block_geometry_from_gui(active)
         }
-        fn datum_planes(&mut self) -> Result<$crate::HeadDatumPlaneUpdate, String> {
-            self.$owner.datum_planes()
-        }
-        fn work_axis_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiWorkAxisAction,
-        ) -> Result<bool, String> {
-            self.$owner.work_axis_from_gui(action)
-        }
-        fn work_axis_displays(
-            &self,
-            bounds: Option<[[f64; 3]; 2]>,
-        ) -> Vec<$crate::HeadWorkAxisSegment> {
-            self.$owner.work_axis_displays(bounds)
-        }
-        fn set_work_plane_overlays(&mut self, visible: bool) -> bool {
-            self.$owner.set_work_plane_overlays(visible)
-        }
-        fn work_point_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiWorkPointAction,
-        ) -> Result<bool, String> {
-            self.$owner.work_point_from_gui(action)
-        }
-        fn section_view_from_gui(
-            &mut self,
-            action: oblikovati_gui::GuiSectionViewAction,
-        ) -> Result<bool, String> {
-            self.$owner.section_view_from_gui(action)
-        }
-        fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
-            self.$owner.active_section_guide_geometry()
-        }
+        $crate::work_datum::forward_datum_work_methods!($owner);
         fn take_scene(&mut self) -> Result<Option<$crate::HeadSceneUpdate>, String> {
             self.$owner.take_scene()
         }
