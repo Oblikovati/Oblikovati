@@ -4,11 +4,21 @@ use crate::{
     document_sketch::DocumentSketchId,
     quantity::Dimension,
     sketch::{
-        SketchCopyError, SketchEntityId, SketchError, SketchRectangularPattern,
-        SketchRectangularPatternDefinition,
+        SketchCircularPattern, SketchCircularPatternDefinition, SketchCopyError, SketchEntityId,
+        SketchError, SketchRectangularPattern, SketchRectangularPatternDefinition,
     },
 };
 use std::collections::BTreeSet;
+
+/// Circular pattern inputs before its angle expression is evaluated.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SketchCircularPatternRequest {
+    pub seed: Vec<SketchEntityId>,
+    pub center: [f64; 2],
+    pub count: u32,
+    pub angle: String,
+    pub suppressed: BTreeSet<u32>,
+}
 
 /// Rectangular pattern inputs before their spacing expressions receive owned parameter IDs.
 #[derive(Clone, Debug, PartialEq)]
@@ -123,5 +133,55 @@ impl DocumentSnapshot {
                 )))
             })?;
         Ok(id)
+    }
+    /// Create a circular sketch pattern atomically.
+    pub fn create_circular_pattern_from_expressions(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: SketchCircularPatternRequest,
+        reservations: &mut RecipeReservations<'_>,
+    ) -> Result<SketchCircularPattern, SketchCopyError> {
+        self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
+        let angle = self
+            .parameters
+            .evaluate_expression(&request.angle)
+            .map_err(|cause| {
+                SketchCopyError::Sketch(SketchError::Definition(format!(
+                    "circular pattern angle {:?}: expected a valid angle expression: {cause}",
+                    request.angle
+                )))
+            })?;
+        if angle.dimension != Dimension::Angle {
+            return Err(SketchCopyError::Sketch(SketchError::Definition(format!(
+                "circular pattern angle {:?}: expected an angle expression",
+                request.angle
+            ))));
+        }
+        let mut candidate = self.clone();
+        let mut geometry = candidate
+            .sketches
+            .get(sketch)
+            .map_err(SketchCopyError::Sketch)?
+            .geometry()
+            .clone();
+        let pattern_id = reservations
+            .allocate_sketch_entity()
+            .map_err(SketchCopyError::Identity)?;
+        let definition = SketchCircularPatternDefinition {
+            seed: request.seed,
+            center: request.center,
+            count: request.count,
+            sweep_radians: angle.value,
+            suppressed: request.suppressed,
+        };
+        let pattern = geometry.add_circular_pattern(pattern_id, definition, &mut || {
+            reservations.allocate_sketch_entity()
+        })?;
+        candidate
+            .sketches
+            .replace_geometry(sketch, geometry)
+            .map_err(SketchCopyError::Sketch)?;
+        *self = candidate;
+        Ok(pattern)
     }
 }

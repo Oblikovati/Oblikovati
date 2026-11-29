@@ -31,6 +31,29 @@ pub(super) fn sketch_row(
     sketch_context_menu(ui, state, row, view, action, actions);
     block_instances(ui, state, row.id, actions);
     rectangular_patterns(ui, state, row.id, actions);
+    circular_patterns(ui, state, row.id);
+}
+fn circular_patterns(ui: &Ui, state: &GuiCommandState, sketch: DocumentSketchId) {
+    let Some(browser) = &state.browser else {
+        return;
+    };
+    ui.indent();
+    for row in browser
+        .circular_patterns
+        .iter()
+        .filter(|row| row.sketch == sketch)
+    {
+        let _id = ui.push_id(format!("circular-pattern-{}", row.pattern.id.0));
+        let position = ui.cursor_screen_pos();
+        let _ = crate::widget_abi::selectable(ui, "##circular-pattern", false, true);
+        crate::widget_abi::literal_text(
+            ui,
+            position,
+            ui.style_color(StyleColor::Text),
+            &format!("Circular Pattern{}", row.ordinal),
+        );
+    }
+    ui.unindent();
 }
 fn rectangular_patterns(
     ui: &Ui,

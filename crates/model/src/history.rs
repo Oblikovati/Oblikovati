@@ -46,7 +46,9 @@ mod sketch_dimension_edit;
 pub use sketch_dimension_edit::SketchDimensionEdit;
 mod sketch_copy;
 mod sketch_pattern_expressions;
-pub use sketch_pattern_expressions::SketchRectangularPatternRequest;
+pub use sketch_pattern_expressions::{
+    SketchCircularPatternRequest, SketchRectangularPatternRequest,
+};
 mod sketch_corner;
 mod sketch_line;
 mod sketch_point;

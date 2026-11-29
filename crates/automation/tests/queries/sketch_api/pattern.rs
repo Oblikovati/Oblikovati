@@ -111,7 +111,7 @@ fn invalid_pattern_requests_are_atomic_and_do_not_publish_parameters() {
     invalid.spacing2 = "bad_name".into();
     assert!(call(&mut files, &mut source, &invalid).is_err());
     invalid = request();
-    invalid.kind = "circular".into();
+    invalid.kind = "radial".into();
     assert!(call(&mut files, &mut source, &invalid).is_err());
     let session = files.workspace().session(document).unwrap();
     assert!(before.same_evaluated_state(&session.snapshot().sketches));

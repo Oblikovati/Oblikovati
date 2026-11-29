@@ -19,7 +19,11 @@ mod circle;
 mod circle_residual;
 mod circular_compile;
 mod circular_frame;
+mod circular_pattern;
 mod circular_projection;
+pub use circular_pattern::{
+    SketchCircularPattern, SketchCircularPatternDefinition, SketchCircularPatternMember,
+};
 mod compile;
 mod constraint;
 mod construction;
@@ -165,6 +169,7 @@ pub struct Sketch2D {
     pattern_point_links: Vec<SketchPatternPointLink>,
     pattern_offsets: Vec<SketchPatternOffset>,
     rectangular_patterns: Vec<SketchRectangularPattern>,
+    circular_patterns: Vec<SketchCircularPattern>,
     pattern_radius_links: Vec<SketchPatternRadiusLink>,
     reference_dimensions: std::collections::BTreeSet<SketchConstraintId>,
     dimension_drive_limits: std::collections::BTreeMap<SketchConstraintId, SketchDimensionLimits>,

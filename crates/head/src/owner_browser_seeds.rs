@@ -65,6 +65,23 @@ impl<
             owner_blend::owner_rectangular_pattern::edit_seeds(snapshot);
         browser.split_edits =
             owner_blend::owner_split::edit_seeds(snapshot, current_eval, history, name);
+        browser.circular_patterns = browser_circular_patterns(snapshot);
         Ok(())
     }
+}
+
+fn browser_circular_patterns(
+    snapshot: &oblikovati_model::history::DocumentSnapshot,
+) -> Vec<oblikovati_gui::GuiBrowserCircularPattern> {
+    let mut rows = Vec::new();
+    for sketch in snapshot.sketches.sketches() {
+        for (index, pattern) in sketch.geometry().circular_patterns().iter().enumerate() {
+            rows.push(oblikovati_gui::GuiBrowserCircularPattern {
+                sketch: sketch.id(),
+                ordinal: index + 1,
+                pattern: pattern.clone(),
+            });
+        }
+    }
+    rows
 }

@@ -104,6 +104,8 @@ mod move_reset;
 mod new_sketch;
 #[path = "new-sketch/face.rs"]
 mod new_sketch_face;
+#[path = "new-sketch/fixtures.rs"]
+mod new_sketch_fixtures;
 #[path = "new-sketch/startup_preference.rs"]
 mod new_sketch_startup_preference;
 #[path = "new-sketch/view_preference.rs"]

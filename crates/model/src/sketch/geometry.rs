@@ -94,6 +94,10 @@ impl Sketch2D {
                 .rectangular_patterns
                 .iter()
                 .any(|pattern| pattern.id == id)
+            || self
+                .circular_patterns
+                .iter()
+                .any(|pattern| pattern.id == id)
             || self.points.iter().any(|point| point.id == id)
             || self.lines.iter().any(|line| line.id == id)
             || self.circles.iter().any(|circle| circle.id == id)
