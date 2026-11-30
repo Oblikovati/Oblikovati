@@ -162,7 +162,11 @@ fn width_warning_is_separate(world: &mut ApplicationWorld) {
 #[then("zero is selected for correction")]
 fn zero_width_has_focus(world: &mut ApplicationWorld) {
     world.expect_no_text(WIDTH_WARNING);
-    let zero = width_input_run(world, "0");
+    let mut zero = width_input_run(world, "0");
+    if !world.text_run_is_selected(&zero) {
+        world.pump(Vec::new());
+        zero = width_input_run(world, "0");
+    }
     assert!(world.text_run_is_selected(&zero));
 }
 

@@ -7,6 +7,8 @@ use std::ops::Range;
 pub(super) enum TextFaceFlag {
     Bold,
     Italic,
+    Underline,
+    StrikeThrough,
 }
 
 impl TextFaceFlag {
@@ -14,6 +16,8 @@ impl TextFaceFlag {
         match self {
             Self::Bold => "Bold",
             Self::Italic => "Italic",
+            Self::Underline => "Underline",
+            Self::StrikeThrough => "Strike-through",
         }
     }
 
@@ -21,6 +25,8 @@ impl TextFaceFlag {
         match self {
             Self::Bold => run.bold,
             Self::Italic => run.italic,
+            Self::Underline => run.underline,
+            Self::StrikeThrough => run.strike_through,
         }
     }
 
@@ -28,6 +34,8 @@ impl TextFaceFlag {
         match self {
             Self::Bold => run.bold = value,
             Self::Italic => run.italic = value,
+            Self::Underline => run.underline = value,
+            Self::StrikeThrough => run.strike_through = value,
         }
     }
 }

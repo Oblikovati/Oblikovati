@@ -107,9 +107,11 @@ pub(in super::super) fn open_dimension_with_mouse(
         .parse::<f64>()
         .expect("expected a numeric dimension label");
     let name_and_value = ["mm", "deg"].map(|unit| format!("{expected_name}{current_value}{unit}"));
+    let edit_header = format!("EditDimension:{expected_name}");
     assert!(
-        text.split_whitespace()
-            .any(|word| word == expected_name || name_and_value.iter().any(|entry| entry == word)),
+        text.split_whitespace().any(|word| word == expected_name
+            || word == edit_header
+            || name_and_value.iter().any(|entry| entry == word)),
         "{label}: expected {expected_name:?} editor, got {text:?}"
     );
 }

@@ -394,6 +394,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "stretch",
     "symmetric",
     "tangent",
+    "text",
     "trim",
     "vertical",
 ];
