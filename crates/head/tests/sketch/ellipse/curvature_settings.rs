@@ -79,6 +79,9 @@ fn slider_labels(world: &mut ApplicationWorld) {
 #[then("OK and Apply are initially disabled")]
 #[then("OK and Apply are disabled")]
 fn buttons_disabled(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_ok_apply_disabled(world) {
+        return;
+    }
     for button in ["Apply", "OK"] {
         assert!(
             world.run(button).alpha < u8::MAX,
@@ -134,6 +137,9 @@ fn expect_denser(world: &mut ApplicationWorld) {
 #[then("OK and Apply become enabled")]
 #[then("OK and Apply are enabled")]
 fn buttons_enabled(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_ok_apply_enabled(world) {
+        return;
+    }
     for button in ["Apply", "OK"] {
         assert_eq!(
             world.run(button).alpha,

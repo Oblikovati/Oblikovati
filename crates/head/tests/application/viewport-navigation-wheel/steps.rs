@@ -364,6 +364,9 @@ fn field_extra_large(world: &mut ApplicationWorld) {
 }
 #[then("OK is enabled")]
 fn ok_enabled(world: &mut ApplicationWorld) {
+    if super::assembly_joint_dialog::handle_ok_enabled(world) {
+        return;
+    }
     assert!(world.run_is_enabled("OK"), "expected OK enabled");
 }
 #[then("the mini wheel size field displays Normal")]

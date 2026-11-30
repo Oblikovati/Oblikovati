@@ -5,6 +5,7 @@ mod controls;
 mod drive_dialog;
 mod types;
 
+pub use crate::assembly_joint_dialog::*;
 pub use types::{
     GuiAssemblyConstraintAction, GuiAssemblyConstraintMode, GuiAssemblyConstraintState,
     GuiConflictChoice, GuiConflictDialogSnapshot, GuiConflictKind, GuiConstraintDialogSnapshot,

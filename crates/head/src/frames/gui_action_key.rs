@@ -216,6 +216,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::BoundaryPatch(_)
         | GuiShellAction::Mirror(_)
         | GuiShellAction::AssemblyConstraint(_)
+        | GuiShellAction::AssemblyJoint(_)
         | GuiShellAction::AssemblyMirror(_)
         | GuiShellAction::AssemblyPattern(_)
         | GuiShellAction::FitMeshFace(_)

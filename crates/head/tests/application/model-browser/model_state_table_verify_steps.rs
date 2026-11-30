@@ -47,6 +47,9 @@ fn equation_is_yellow(world: &mut ApplicationWorld) {
 }
 #[then("OK remains enabled")]
 fn ok_is_enabled(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_ok_enabled(world) {
+        return;
+    }
     assert!(world.run_is_enabled("OK"));
 }
 #[when("the user selects Verify")]

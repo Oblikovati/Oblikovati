@@ -248,7 +248,9 @@ fn click_cancel(world: &mut ApplicationWorld) {
 #[when("the user clicks OK")]
 #[when("the user chooses OK")]
 fn click_ok(world: &mut ApplicationWorld) {
-    if super::assembly_constraint_dialog::handle_ok(world) {
+    if super::assembly_constraint_dialog::handle_ok(world)
+        || super::assembly_joint_dialog::handle_ok(world)
+    {
         return;
     }
     #[cfg(target_os = "linux")]

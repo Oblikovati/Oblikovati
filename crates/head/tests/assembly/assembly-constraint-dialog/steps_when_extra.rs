@@ -298,6 +298,9 @@ fn when_check_suppress_ok(world: &mut ApplicationWorld) {
 #[when("the user clears Suppress and chooses OK")]
 #[when("the user clears Suppress and confirms the edit")]
 fn when_clear_suppress_ok(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_clear_suppress_confirm(world) {
+        return;
+    }
     dispatch(world, GuiAssemblyConstraintAction::SetSuppress(false));
     dispatch(world, GuiAssemblyConstraintAction::Accept);
 }

@@ -9,6 +9,9 @@ use oblikovati_model::assembly::AssemblyRelationshipKind;
 #[when("the user chooses Apply")]
 #[when("the user chooses Apply with the first Assembly type and first solution")]
 fn when_apply(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_apply(world) {
+        return;
+    }
     dispatch(world, GuiAssemblyConstraintAction::Apply);
 }
 
@@ -18,6 +21,9 @@ fn when_apply(world: &mut ApplicationWorld) {
 #[when("confirms the edit")]
 #[when("the user confirms the edit without clearing Suppress")]
 fn when_accept(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_confirm_edit(world) {
+        return;
+    }
     dispatch(world, GuiAssemblyConstraintAction::Accept);
 }
 
@@ -31,6 +37,9 @@ fn when_close_dialog(world: &mut ApplicationWorld) {
 #[when("the user chooses Edit the relationship")]
 #[when("the user chooses Edit the relationships")]
 fn when_conflict_edit(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_edit_relationship(world) {
+        return;
+    }
     dispatch(
         world,
         GuiAssemblyConstraintAction::ConflictChoice(GuiConflictChoice::Edit),
@@ -39,6 +48,9 @@ fn when_conflict_edit(world: &mut ApplicationWorld) {
 
 #[when("the user chooses Cancel the operation")]
 fn when_conflict_cancel(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_cancel_operation(world) {
+        return;
+    }
     dispatch(
         world,
         GuiAssemblyConstraintAction::ConflictChoice(GuiConflictChoice::Cancel),
@@ -47,6 +59,9 @@ fn when_conflict_cancel(world: &mut ApplicationWorld) {
 
 #[when("the user chooses Undo this change to suppression status")]
 fn when_conflict_undo_suppression(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_undo_suppression(world) {
+        return;
+    }
     dispatch(
         world,
         GuiAssemblyConstraintAction::ConflictChoice(GuiConflictChoice::UndoSuppression),
@@ -152,6 +167,9 @@ fn when_drive_go_end(world: &mut ApplicationWorld) {
 #[when("plays forward")]
 #[when("plays forward until Position is 40 degrees")]
 fn when_drive_play_forward(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_play_forward(world) {
+        return;
+    }
     dispatch(world, GuiAssemblyConstraintAction::DrivePlayForward);
 }
 
@@ -233,6 +251,9 @@ fn when_drive_accept_and_reopen(world: &mut ApplicationWorld) {
 
 #[when("the user cancels Drive")]
 fn when_drive_cancel(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_cancel_drive(world) {
+        return;
+    }
     dispatch(world, GuiAssemblyConstraintAction::DriveCancel);
 }
 

@@ -62,6 +62,8 @@ pub struct GuiRelationshipEntry {
     pub suppressed: bool,
     pub visible: bool,
     pub lock_rotation: bool,
+    pub locked: bool,
+    pub protected: bool,
     pub inconsistent: bool,
     pub has_limits: bool,
     pub occurrences: Vec<String>,

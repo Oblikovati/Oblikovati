@@ -24,15 +24,37 @@ pub enum AssemblyRelationshipKind {
     Transitional,
     Rigid,
     Rotational,
+    Slider,
+    Cylindrical,
+    Planar,
+    Ball,
 }
 
 impl AssemblyRelationshipKind {
+    /// Whether this relationship kind represents an Assembly Joint.
+    pub fn is_joint(self) -> bool {
+        matches!(
+            self,
+            Self::Rigid
+                | Self::Rotational
+                | Self::Slider
+                | Self::Cylindrical
+                | Self::Planar
+                | Self::Ball
+        )
+    }
+
     /// Dialog tab and type index corresponding to this relationship kind.
     pub fn dialog_tab_and_type(self) -> (AssemblyConstraintTab, u8) {
         match self {
-            Self::Mate | Self::Flush | Self::Rigid | Self::Rotational => {
-                (AssemblyConstraintTab::Assembly, 0)
-            }
+            Self::Mate
+            | Self::Flush
+            | Self::Rigid
+            | Self::Rotational
+            | Self::Slider
+            | Self::Cylindrical
+            | Self::Planar
+            | Self::Ball => (AssemblyConstraintTab::Assembly, 0),
             Self::Angle => (AssemblyConstraintTab::Assembly, 1),
             Self::Tangent => (AssemblyConstraintTab::Assembly, 2),
             Self::Insert => (AssemblyConstraintTab::Assembly, 3),
@@ -51,9 +73,14 @@ impl AssemblyRelationshipKind {
             }
             Self::Angle => AssemblyConstraintUnit::Degrees,
             Self::Rotation => AssemblyConstraintUnit::Unitless,
-            Self::Symmetry | Self::Transitional | Self::Rigid | Self::Rotational => {
-                AssemblyConstraintUnit::None
-            }
+            Self::Symmetry
+            | Self::Transitional
+            | Self::Rigid
+            | Self::Rotational
+            | Self::Slider
+            | Self::Cylindrical
+            | Self::Planar
+            | Self::Ball => AssemblyConstraintUnit::None,
         }
     }
 
@@ -71,6 +98,10 @@ impl AssemblyRelationshipKind {
             Self::Transitional => "Transitional",
             Self::Rigid => "Rigid",
             Self::Rotational => "Rotational",
+            Self::Slider => "Slider",
+            Self::Cylindrical => "Cylindrical",
+            Self::Planar => "Planar",
+            Self::Ball => "Ball",
         }
     }
 }
@@ -104,6 +135,8 @@ pub struct AssemblyRelationshipRecipe {
     pub limits: AssemblyRelationshipLimits,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drive_history: Option<AssemblyDriveSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joint: Option<crate::assembly_joint::AssemblyJointRecipe>,
 }
 
 fn is_zero_u64(v: &u64) -> bool {
@@ -118,6 +151,9 @@ impl AssemblyRelationshipRecipe {
     /// Browser display label including value or `+/-` limit marker when applicable.
     /// Example: `recipe.browser_label()`.
     pub fn browser_label(&self) -> String {
+        if self.kind.is_joint() {
+            return crate::assembly_joint::format_joint_browser_label(self);
+        }
         if self.limits.any_enabled() {
             return format!("{} (+/-)", self.name);
         }

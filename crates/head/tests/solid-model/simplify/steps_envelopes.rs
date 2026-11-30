@@ -161,7 +161,9 @@ fn envelopes_displays_select_bodies(world: &mut ApplicationWorld) {
 
 #[when("the user confirms the edit")]
 fn confirm_simplify_edit(world: &mut ApplicationWorld) {
-    if super::super::super::assembly_constraint_dialog::handle_confirm_edit(world) {
+    if super::super::super::assembly_constraint_dialog::handle_confirm_edit(world)
+        || super::super::super::assembly_joint_dialog::handle_confirm_edit(world)
+    {
         return;
     }
     click_simplify_control(world, "OK");

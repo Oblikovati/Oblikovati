@@ -13,6 +13,8 @@ pub(super) mod owner_assembly_constraint_ops;
 pub(super) mod owner_assembly_constraint_view;
 #[path = "owner_assembly_free_move.rs"]
 pub(super) mod owner_assembly_free_move;
+#[path = "owner_assembly_joint/mod.rs"]
+pub(super) mod owner_assembly_joint;
 #[path = "owner_assembly_mirror.rs"]
 pub(super) mod owner_assembly_mirror;
 #[path = "owner_assembly_pattern.rs"]
@@ -171,6 +173,7 @@ pub(super) struct CreateFeatureState {
     pub(super) boundary_patch: owner_boundary_patch::BoundaryPatchOwnerState,
     pub(super) mirror: owner_mirror::MirrorOwnerState,
     pub(super) assembly_constraint: owner_assembly_constraint::AssemblyConstraintOwnerState,
+    pub(super) assembly_joint: owner_assembly_joint::AssemblyJointOwnerState,
     pub(super) assembly_mirror: owner_assembly_mirror::AssemblyMirrorOwnerState,
     pub(super) assembly_pattern: owner_assembly_pattern::AssemblyPatternOwnerState,
     pub(super) move_body: owner_move_body::MoveBodyOwnerState,

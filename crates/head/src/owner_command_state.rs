@@ -302,6 +302,7 @@ impl<
             mirror_preview: self.gui_mirror_preview(document, session.generation()),
             mirror_pick: self.gui_mirror_pick(document, session.generation()),
             assembly_constraint: self.gui_assembly_constraint_state(document),
+            assembly_joint: self.gui_assembly_joint_state(document),
             assembly_mirror_pick: self.gui_assembly_mirror_pick(document, doc_gen),
             assembly_pattern_active: self.create_features.assembly_pattern.active,
             assembly_pattern_pick: self.gui_assembly_pattern_pick(document, doc_gen),

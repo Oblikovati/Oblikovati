@@ -64,6 +64,9 @@ fn then_dialog_closes(world: &mut ApplicationWorld) {
 #[then("the editor closes and the assembly returns to Ready")]
 #[then("the editor closes without a solver warning and the assembly returns to Ready")]
 fn then_dialog_closes_ready(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_editor_closes_ready(world) {
+        return;
+    }
     let ac = ac_state(world);
     assert!(ac.dialog.is_none());
     assert!(ac.conflict.is_none());
@@ -152,6 +155,9 @@ fn then_single_type_tab(world: &mut ApplicationWorld) {
 #[then("OK and Apply remain disabled")]
 #[then("OK and Apply are disabled until more geometry is selected")]
 fn then_ok_apply_disabled(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_ok_apply_disabled(world) {
+        return;
+    }
     let d = dialog_snap(world);
     assert!(!d.ok_enabled);
     assert!(!d.apply_enabled);

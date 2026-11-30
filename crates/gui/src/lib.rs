@@ -225,6 +225,7 @@ pub use fillet_panel::{
     GuiFilletV2PreviewState, GuiFilletV2Request, GuiFilletVariablePoint,
 };
 mod assembly_constraint_dialog;
+mod assembly_joint_dialog;
 mod assembly_mirror_dialog;
 mod assembly_pattern_dialog;
 mod browser_assembly_relationships;

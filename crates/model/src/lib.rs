@@ -8,6 +8,7 @@ pub mod assembly;
 pub mod assembly_bom;
 pub mod assembly_constraint;
 pub mod assembly_copy;
+pub mod assembly_joint;
 pub mod assembly_mirror;
 pub mod assembly_pattern;
 pub mod assets;
