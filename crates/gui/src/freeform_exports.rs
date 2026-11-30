@@ -106,7 +106,7 @@ pub use crate::helical_curve_dialog::line_types::{
     GuiSpatialIncludeGeometryState, GuiSpatialIntersectionSelector, GuiSpatialIntersectionState,
     GuiSpatialLastCommand, GuiSpatialLineState, GuiSpatialMirrorPickMode, GuiSpatialMirrorState,
     GuiSpatialPointState, GuiSpatialProjectOutputMode, GuiSpatialProjectPickMode,
-    GuiSpatialProjectToSurfaceState,
+    GuiSpatialProjectToSurfaceState, GuiSpatialSplineState,
 };
 pub use crate::helical_curve_dialog::silhouette_types::{
     GuiSpatialSilhouettePickMode, GuiSpatialSilhouetteState,

@@ -23,6 +23,12 @@ const LINE_SELECTED_BLUE: Rgba = Rgba {
     b: 0.98,
     a: 1.0,
 };
+const HOVER_GREEN: Rgba = Rgba {
+    r: 0.15,
+    g: 0.85,
+    b: 0.25,
+    a: 1.0,
+};
 const ON_FACE_RED: Rgba = Rgba {
     r: 0.92,
     g: 0.18,
@@ -87,7 +93,7 @@ pub(in crate::owner) fn visible_axis_glyphs(
         .collect();
     if st.show_constraints && filter {
         for h in &st.spline.active_handles {
-            if h.sketch_id == sketch_id && h.axis_constraint.is_some() {
+            if h.sketch_id == sketch_id && h.axis_constraint.is_some() && !h.hidden_constraint {
                 out.push((sketch_id, h.endpoint_id));
             }
         }
@@ -148,10 +154,13 @@ pub(in crate::owner) fn append_coincident_axis_and_on_face_glyphs(
             continue;
         }
         let sel = state.bend.selected_axis_constraint == Some((sketch.id(), axis.id));
+        let hov = !sel && state.spline.hovered_axis_constraint == Some((sketch.id(), axis.id));
         let active_pick = state.fix.show_constraints_pick
             && state.selected_line == Some((sketch.id(), axis.line));
         let glyph_color = if sel {
             LINE_SELECTED_BLUE
+        } else if hov {
+            HOVER_GREEN
         } else if active_pick {
             ON_FACE_RED
         } else {
@@ -160,7 +169,7 @@ pub(in crate::owner) fn append_coincident_axis_and_on_face_glyphs(
         if let Some(pos) = super::super::bend::axis_glyph_position(sketch, axis) {
             push_cross(axes, pos, 0.24, glyph_color, sel || active_pick);
         }
-        if sel
+        if (sel || hov)
             && let Some(line) = sketch.line(axis.line)
             && let Some((a, b)) = sketch.line_endpoints(line)
         {
@@ -181,12 +190,13 @@ pub(in crate::owner) fn append_coincident_axis_and_on_face_glyphs(
                 mid[1] + dir[1] * ext,
                 mid[2] + dir[2] * ext,
             ];
-            push_seg(axes, p0, p1, LINE_SELECTED_BLUE, 2.0, true);
+            let ref_color = if sel { LINE_SELECTED_BLUE } else { HOVER_GREEN };
+            push_seg(axes, p0, p1, ref_color, 2.0, sel);
         }
     }
     if state.show_constraints && applied.parallel {
         for h in &state.spline.active_handles {
-            if h.sketch_id != sketch.id() || h.axis_constraint.is_none() {
+            if h.sketch_id != sketch.id() || h.axis_constraint.is_none() || h.hidden_constraint {
                 continue;
             }
             if let Some(ep) = sketch.point(h.endpoint_id).map(|p| p.position) {
@@ -195,7 +205,17 @@ pub(in crate::owner) fn append_coincident_axis_and_on_face_glyphs(
                     ep[1] + h.dir[1] * (h.len * 0.5),
                     ep[2] + h.dir[2] * (h.len * 0.5),
                 ];
-                push_cross(axes, pos, 0.24, CONSTRAINT_GOLD, false);
+                let key = (sketch.id(), h.endpoint_id);
+                let sel = state.spline.selected_handle_constraint == Some(key);
+                let hov = !sel && state.spline.hovered_handle_constraint == Some(key);
+                let color = if sel {
+                    LINE_SELECTED_BLUE
+                } else if hov {
+                    HOVER_GREEN
+                } else {
+                    CONSTRAINT_GOLD
+                };
+                push_cross(axes, pos, 0.24, color, sel);
             }
         }
     }

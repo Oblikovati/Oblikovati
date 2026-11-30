@@ -4,10 +4,7 @@ use super::bend::{ray_hits_axis_constraint, ray_hits_bend_annotation};
 use super::pick::{point_distance_to_segment, ray_distance_to_point};
 use super::spline::ray_hits_spline;
 use super::*;
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    spatial_sketch::{SpatialSketch, SpatialSketchArc},
-};
+use oblikovati_model::document_sketch::DocumentSketchId;
 
 impl<
     O: TransactionObserver,
@@ -43,10 +40,15 @@ impl<
             st.arc.clear_selection();
             st.bend.clear_selection();
             st.equation_curve.clear_selection();
+            st.spline.clear_selection();
             if let Some(cid) = entry.constraint_id {
                 st.selected_constraint = Some((entry.sketch_id, cid));
             } else if let Some(pid) = entry.point_id {
                 st.arc.selected_point = Some((entry.sketch_id, pid));
+            } else if let Some(spid) = entry.spline_id {
+                st.spline.selected_spline = Some((entry.sketch_id, spid));
+            } else if let Some((spid, seg_idx)) = entry.spline_polygon_segment {
+                st.spline.selected_polygon_segment = Some((entry.sketch_id, spid, seg_idx));
             } else if let Some(aid) = entry.arc_id {
                 st.arc.selected_arc = Some((entry.sketch_id, aid));
             } else if let Some(eid) = entry.equation_curve_id {
@@ -76,6 +78,18 @@ impl<
         document: u64,
     ) -> Result<bool, String> {
         let st = &self.create_features.spatial_sketch.line;
+        if let Some((sketch_id, endpoint_id)) = st.spline.selected_handle_constraint {
+            let st_mut = &mut self.create_features.spatial_sketch.line.spline;
+            if let Some(h) = st_mut
+                .active_handles
+                .iter_mut()
+                .find(|h| h.sketch_id == sketch_id && h.endpoint_id == endpoint_id)
+            {
+                h.hidden_constraint = true;
+            }
+            st_mut.selected_handle_constraint = None;
+            return Ok(true);
+        }
         if let Some((sketch_id, axis_id)) = st.bend.selected_axis_constraint {
             self.files
                 .commands(document)
@@ -166,10 +180,34 @@ impl<
                 .map(|axis| axis.id)
         });
         let hit_axis = hit_axis.flatten();
+        let hit_handle_constraint = super::spline::ops::ray_hits_handle_constraint_glyph(
+            ray,
+            spatial,
+            &self
+                .create_features
+                .spatial_sketch
+                .line
+                .spline
+                .active_handles,
+            show_constraints,
+            tol,
+        );
+        let hit_handle = super::spline::ops::ray_hits_spline_handle(
+            ray,
+            spatial,
+            &self
+                .create_features
+                .spatial_sketch
+                .line
+                .spline
+                .active_handles,
+            tol,
+        );
         let point_tol = tol.min(0.28);
         let hit_point = spatial
             .points()
             .iter()
+            .filter(|pt| !spatial.is_hidden_spline_interior_vertex(pt.id))
             .find(|pt| ray_distance_to_point(ray, pt.position) <= point_tol)
             .map(|pt| (pt.id, pt.position));
         let hit_arc = spatial
@@ -180,6 +218,10 @@ impl<
             .splines()
             .iter()
             .find_map(|sp| ray_hits_spline(ray, spatial, sp, tol).map(|pos| (sp.id, pos)));
+        let hit_polygon_seg = spatial.splines().iter().find_map(|sp| {
+            super::spline::ops::ray_hits_spline_polygon_segment(ray, spatial, sp, tol)
+                .map(|(seg_idx, _)| (sp.id, seg_idx))
+        });
         let hit_curve_on_face = spatial.curves_on_face().iter().find_map(|c| {
             super::line::curve_on_face::ray_hits_curve_on_face(ray, spatial, c, tol)
                 .map(|pos| (c.id, pos))
@@ -222,10 +264,20 @@ impl<
             st.pick_cue = None;
             return Ok(Some(true));
         }
+        if let Some(handle_key) = hit_handle_constraint {
+            st.spline.selected_handle_constraint = Some(handle_key);
+            st.pick_cue = None;
+            return Ok(Some(true));
+        }
         if let Some((pid, pos)) = hit_point {
             st.arc.selected_point = Some((sketch_id, pid));
             st.arc.last_pick_pos = Some(pos);
             st.pick_cue = Some(format!("1. Point ({sketch_name})"));
+            return Ok(Some(true));
+        }
+        if let Some(handle_key) = hit_handle {
+            st.spline.selected_handle = Some(handle_key);
+            st.pick_cue = None;
             return Ok(Some(true));
         }
         if let Some((aid, pos)) = hit_arc {
@@ -236,6 +288,11 @@ impl<
         }
         if let Some((spid, _)) = hit_spline {
             st.spline.selected_spline = Some((sketch_id, spid));
+            st.pick_cue = None;
+            return Ok(Some(true));
+        }
+        if let Some((spid, seg_idx)) = hit_polygon_seg {
+            st.spline.selected_polygon_segment = Some((sketch_id, spid, seg_idx));
             st.pick_cue = None;
             return Ok(Some(true));
         }
@@ -299,16 +356,39 @@ impl<
                     .map(|axis| axis.id)
             })
             .flatten();
+        let handles = &self
+            .create_features
+            .spatial_sketch
+            .line
+            .spline
+            .active_handles;
+        let hit_handle_constraint = super::spline::ops::ray_hits_handle_constraint_glyph(
+            ray,
+            spatial,
+            handles,
+            show_constraints,
+            tol,
+        );
+        let hit_handle = super::spline::ops::ray_hits_spline_handle(ray, spatial, handles, tol);
         let point_tol = tol.min(0.28);
         let hit_point = spatial
             .points()
             .iter()
+            .filter(|pt| !spatial.is_hidden_spline_interior_vertex(pt.id))
             .find(|pt| ray_distance_to_point(ray, pt.position) <= point_tol)
             .map(|pt| (pt.id, pt.position));
         let hit_arc = spatial
             .arcs()
             .iter()
             .find_map(|arc| ray_hits_arc(ray, spatial, arc, tol).map(|pos| (arc.id, pos)));
+        let hit_spline = spatial
+            .splines()
+            .iter()
+            .find_map(|sp| ray_hits_spline(ray, spatial, sp, tol).map(|pos| (sp.id, pos)));
+        let hit_polygon_seg = spatial.splines().iter().find_map(|sp| {
+            super::spline::ops::ray_hits_spline_polygon_segment(ray, spatial, sp, tol)
+                .map(|(seg_idx, _)| (sp.id, seg_idx))
+        });
         let hit_included_curve = spatial.included_curves().iter().find_map(|c| {
             super::line::include_geometry::ray_hits_included_curve(ray, spatial, c, tol)
                 .map(|pos| (c.id, pos))
@@ -330,12 +410,16 @@ impl<
                 .arcs()
                 .iter()
                 .any(|arc| point_distance_to_arc(pt_pos, spatial, arc) <= tol);
+            let on_spline = spatial
+                .splines()
+                .iter()
+                .any(|sp| super::spline::ops::point_distance_to_spline(pt_pos, spatial, sp) <= tol);
             let on_line = spatial.lines().iter().any(|line| {
                 spatial
                     .line_endpoints(line)
                     .is_some_and(|(a, b)| point_distance_to_segment(pt_pos, a, b) <= tol)
             });
-            (on_arc || on_line).then_some(pt_pos)
+            (on_arc || on_spline || on_line).then_some(pt_pos)
         });
         let st = &mut self.create_features.spatial_sketch.line;
         st.arc.context_overlap_pos = overlap_pos;
@@ -344,50 +428,54 @@ impl<
             st.selected_constraint = None;
             st.arc.clear_selection();
             st.bend.clear_selection();
+            st.spline.clear_selection();
             st.bend.selected_annotation = Some((sketch_id, ann_id));
             st.reposition_preview = is_text;
             return Ok(true);
         }
-        if let Some(axis_id) = hit_axis {
-            st.selected_line = None;
-            st.selected_constraint = None;
-            st.reposition_preview = false;
-            st.arc.clear_selection();
-            st.bend.clear_selection();
-            st.bend.selected_axis_constraint = Some((sketch_id, axis_id));
-            return Ok(true);
-        }
-        let has_selection = st.selected_line.is_some()
-            || st.selected_constraint.is_some()
-            || st.arc.selected_arc.is_some()
-            || st.arc.selected_point.is_some()
-            || st.spline.selected_spline.is_some()
-            || st.include_geometry.selected_curve.is_some()
-            || st.equation_curve.selected_curve.is_some()
-            || st.bend.selected_annotation.is_some()
-            || st.bend.selected_axis_constraint.is_some();
-        if has_selection {
+        if st.has_ready_selection() {
             st.spline.construction_just_enabled = false;
-            st.arc.hovered_arc = None;
-            st.arc.hovered_point = None;
-            if let Some((aid, _)) = hit_arc
-                && hit_point.is_none()
-                && st.arc.selected_arc != Some((sketch_id, aid))
+            (st.arc.hovered_arc, st.arc.hovered_point) = (None, None);
+            st.spline.clear_hover();
+            if let Some(id) =
+                hit_axis.filter(|id| st.bend.selected_axis_constraint != Some((sketch_id, *id)))
             {
-                st.arc.hovered_arc = Some((sketch_id, aid));
-            } else if let Some((pid, _)) = hit_point
-                && st.arc.selected_point != Some((sketch_id, pid))
+                st.spline.hovered_axis_constraint = Some((sketch_id, id));
+            } else if let Some(k) =
+                hit_handle_constraint.filter(|k| st.spline.selected_handle_constraint != Some(*k))
             {
-                st.arc.hovered_point = Some((sketch_id, pid));
+                st.spline.hovered_handle_constraint = Some(k);
+            } else if let Some((id, _)) = hit_spline.filter(|(id, _)| {
+                hit_point.is_none() && st.spline.selected_spline != Some((sketch_id, *id))
+            }) {
+                st.spline.hovered_spline = Some((sketch_id, id));
+            } else if let Some((id, _)) = hit_arc.filter(|(id, _)| {
+                hit_point.is_none() && st.arc.selected_arc != Some((sketch_id, *id))
+            }) {
+                st.arc.hovered_arc = Some((sketch_id, id));
+            } else if let Some((id, _)) =
+                hit_point.filter(|(id, _)| st.arc.selected_point != Some((sketch_id, *id)))
+            {
+                st.arc.hovered_point = Some((sketch_id, id));
             }
             return Ok(true);
         }
-        if let Some((pid, pos)) = hit_point {
+        if let Some(axis_id) = hit_axis {
+            st.bend.selected_axis_constraint = Some((sketch_id, axis_id));
+        } else if let Some(hkey) = hit_handle_constraint {
+            st.spline.selected_handle_constraint = Some(hkey);
+        } else if let Some((pid, pos)) = hit_point {
             st.arc.selected_point = Some((sketch_id, pid));
             st.arc.last_pick_pos = Some(pos);
+        } else if let Some(hkey) = hit_handle {
+            st.spline.selected_handle = Some(hkey);
         } else if let Some((aid, pos)) = hit_arc {
             st.arc.selected_arc = Some((sketch_id, aid));
             st.arc.last_pick_pos = Some(pos);
+        } else if let Some((spid, _)) = hit_spline {
+            st.spline.selected_spline = Some((sketch_id, spid));
+        } else if let Some((spid, seg_idx)) = hit_polygon_seg {
+            st.spline.selected_polygon_segment = Some((sketch_id, spid, seg_idx));
         } else if let Some((cid, _)) = hit_included_curve {
             st.include_geometry.selected_curve = Some((sketch_id, cid));
         } else if let Some((eid, pos)) = hit_equation_curve {
@@ -398,82 +486,6 @@ impl<
         }
         Ok(true)
     }
-
-    pub(in crate::owner) fn open_spatial_candidate_list_near(
-        &mut self,
-        document: u64,
-        target: [f64; 3],
-        tolerance: f64,
-    ) -> Result<bool, String> {
-        let Some(active_id) = self.active_spatial_sketch_for(document) else {
-            return Ok(false);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let eval = self.part_scenes.current(session).ok();
-        let planes =
-            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
-        let snapshot = session.snapshot();
-        let tool_active = self.create_features.spatial_sketch.line.tool_active();
-        let show_constraints = self.create_features.spatial_sketch.line.show_constraints;
-        let last_ray = self.create_features.spatial_sketch.line.last_pick_ray;
-        let mut entries = super::pick::collect_candidates_near(
-            snapshot,
-            planes,
-            active_id,
-            target,
-            tolerance,
-            tool_active,
-            show_constraints,
-        );
-        if !tool_active && let Some(ray) = last_ray {
-            super::pick::append_ray_cross_sketch_candidates(
-                snapshot,
-                planes,
-                active_id,
-                ray,
-                tolerance,
-                &mut entries,
-            );
-        }
-        self.create_features.spatial_sketch.line.candidates = entries;
-        Ok(true)
-    }
 }
 
-pub(in crate::owner) fn ray_hits_arc(
-    ray: [[f64; 3]; 2],
-    sketch: &SpatialSketch,
-    arc: &SpatialSketchArc,
-    tol: f64,
-) -> Option<[f64; 3]> {
-    let (center, start, _) = sketch.arc_points(arc)?;
-    let pts = arc.sample_points(center, start, 24);
-    for seg in pts.windows(2) {
-        if super::owner_sweep::ray_hits_segment(ray, [seg[0], seg[1]], tol) {
-            return Some([
-                (seg[0][0] + seg[1][0]) * 0.5,
-                (seg[0][1] + seg[1][1]) * 0.5,
-                (seg[0][2] + seg[1][2]) * 0.5,
-            ]);
-        }
-    }
-    None
-}
-
-pub(in crate::owner) fn point_distance_to_arc(
-    p: [f64; 3],
-    sketch: &SpatialSketch,
-    arc: &SpatialSketchArc,
-) -> f64 {
-    let Some((center, start, _)) = sketch.arc_points(arc) else {
-        return f64::INFINITY;
-    };
-    let pts = arc.sample_points(center, start, 24);
-    pts.windows(2)
-        .map(|seg| point_distance_to_segment(p, seg[0], seg[1]))
-        .fold(f64::INFINITY, f64::min)
-}
+pub(in crate::owner) use super::pick::{point_distance_to_arc, ray_hits_arc};

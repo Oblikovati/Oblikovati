@@ -155,6 +155,7 @@ impl<
         Some(GuiSpatialLineState {
             active: st.active,
             point: st.point.gui_state(),
+            spline: spline_fields.spline_state,
             curve_on_face: st.curve_on_face.gui_state(),
             include_geometry: st.include_geometry.gui_state(spatial_snap),
             intersection_curve: st.intersection_curve.gui_state(),
@@ -281,6 +282,9 @@ impl<
             return res;
         }
         if let Some(res) = self.dispatch_spatial_equation_curve_action(document, &action) {
+            return res;
+        }
+        if let Some(res) = self.dispatch_spatial_spline_action(document, sketch_id, &action) {
             return res;
         }
         if let Some(res) = self.dispatch_spatial_constraint_action(action.clone()) {

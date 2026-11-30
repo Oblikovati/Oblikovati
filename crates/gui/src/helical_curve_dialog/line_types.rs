@@ -138,6 +138,8 @@ pub enum GuiSpatialLastCommand {
     Mirror,
     Transform,
     IncludeGeometry,
+    ControlVertexSpline,
+    InterpolationSpline,
 }
 
 /// Active selection target inside the 3D Sketch Mirror palette.
@@ -273,11 +275,30 @@ pub struct GuiSpatialProjectToSurfaceState {
     pub can_apply: bool,
 }
 
+/// Live UI state for interactive 3D Sketch Spline authoring and handle/polygon selection.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialSplineState {
+    pub active: bool,
+    pub interpolation: bool,
+    pub point_count: usize,
+    pub can_complete: bool,
+    pub dynamic_dimension_visible: bool,
+    pub dynamic_dimension_text: String,
+    pub selected_spline_is_interpolation: bool,
+    pub selected_polygon_segment: Option<(DocumentSketchId, SketchEntityId, usize)>,
+    pub selected_handle: Option<(DocumentSketchId, SketchEntityId)>,
+    pub selected_handle_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_spline: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_axis_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_handle_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+}
+
 /// Live UI state published by DesktopOwner for active 3D Sketch Line/Arc tools.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSpatialLineState {
     pub active: bool,
     pub point: GuiSpatialPointState,
+    pub spline: GuiSpatialSplineState,
     pub curve_on_face: GuiSpatialCurveOnFaceState,
     pub include_geometry: GuiSpatialIncludeGeometryState,
     pub intersection_curve: GuiSpatialIntersectionState,

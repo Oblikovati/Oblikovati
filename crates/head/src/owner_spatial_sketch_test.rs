@@ -250,6 +250,7 @@ impl<
                         control_vertices,
                         construction,
                         polygon_visible: true,
+                        kind: Default::default(),
                     },
                 );
                 let updated = current.with_splines_and_points(points, splines)?;

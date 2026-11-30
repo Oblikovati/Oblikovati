@@ -114,6 +114,12 @@ pub enum GuiSpatialSketchAction {
     StartArcCenterPoint,
     RepeatArcThreePoint,
     RepeatArcCenterPoint,
+    StartSpline,
+    StartInterpolationSpline,
+    RepeatControlVertexSpline,
+    CompleteSpline,
+    ConvertSelectedSpline,
+    InsertSplineVertex,
     StartBend,
     CloseBend,
     ToggleBendEqual(bool),
@@ -293,6 +299,12 @@ impl GuiSpatialSketchAction {
             | Self::StartArcCenterPoint
             | Self::RepeatArcThreePoint
             | Self::RepeatArcCenterPoint
+            | Self::StartSpline
+            | Self::StartInterpolationSpline
+            | Self::RepeatControlVertexSpline
+            | Self::CompleteSpline
+            | Self::ConvertSelectedSpline
+            | Self::InsertSplineVertex
             | Self::StartBend
             | Self::CloseBend
             | Self::ToggleBendEqual(_)

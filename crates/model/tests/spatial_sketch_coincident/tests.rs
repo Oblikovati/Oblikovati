@@ -24,6 +24,7 @@ fn point_to_point_coincident_and_fix_constraints_validate_and_round_trip() {
         point: SketchEntityId(1),
         curve: SketchEntityId(2),
         hidden: false,
+        external_sketch: None,
     }];
     let fix = vec![SpatialSketchFixConstraint {
         id: SketchEntityId(21),
@@ -61,6 +62,7 @@ fn point_to_point_coincident_and_fix_constraints_validate_and_round_trip() {
             point: SketchEntityId(1),
             curve: SketchEntityId(1),
             hidden: false,
+            external_sketch: None,
         }],
         vec![],
         true,

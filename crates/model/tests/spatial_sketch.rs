@@ -199,6 +199,7 @@ fn coincident_constraints_and_length_annotations_validate_and_round_trip() {
         point: SketchEntityId(3),
         curve: SketchEntityId(10),
         hidden: false,
+        external_sketch: None,
     }];
     let annotations = vec![SpatialSketchLengthAnnotation {
         line: SketchEntityId(10),
@@ -230,6 +231,7 @@ fn coincident_constraints_and_length_annotations_validate_and_round_trip() {
             point: SketchEntityId(99),
             curve: SketchEntityId(10),
             hidden: false,
+            external_sketch: None,
         }],
         vec![],
     );
@@ -432,6 +434,7 @@ fn line_construction_and_control_vertex_spline_round_trip_and_sample() {
         ],
         construction: true,
         polygon_visible: true,
+        kind: Default::default(),
     };
     let sketch = SpatialSketch::with_complete_spatial_geometry(
         DocumentSketchId(7),

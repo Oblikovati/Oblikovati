@@ -94,6 +94,17 @@ fn click_separated_handle_line(world: &mut ApplicationWorld) {
 #[then("the handle is the only selected object and the rest of the spline remains unselected")]
 #[then("the handle remains selected and highlighted")]
 fn handle_is_sole_selection(world: &mut ApplicationWorld) {
+    if let Some(st) = world.state().spatial_line.as_ref() {
+        assert!(
+            st.spline.selected_handle.is_some(),
+            "expected spatial spline handle selected"
+        );
+        assert!(
+            st.selected_spline.is_none() && st.spline.selected_handle_constraint.is_none(),
+            "expected spline and handle constraint unselected"
+        );
+        return;
+    }
     assert!(matches!(
         sole_selected_target(world),
         Some(SketchPickTarget::SplineHandle { .. })
@@ -145,6 +156,10 @@ fn handle_initially_selected(world: &mut ApplicationWorld) {
     regex = r"^the (spline handle|Parallel constraint|spline curve|Horizontal constraint) is the only selected object$"
 )]
 fn given_sole_selected(world: &mut ApplicationWorld, name: String) {
+    if world.state().active_spatial_sketch.is_some() {
+        super::super::sketch3d_spline::select_spatial_named_object(world, &name);
+        return;
+    }
     select_named_object(world, &name);
 }
 
@@ -152,6 +167,10 @@ fn given_sole_selected(world: &mut ApplicationWorld, name: String) {
     regex = r"^the user clicks the (spline body|handle line|Horizontal glyph) without a modifier$"
 )]
 fn click_target_without_modifier(world: &mut ApplicationWorld, target: String) {
+    if world.state().active_spatial_sketch.is_some() {
+        super::super::sketch3d_spline::click_spatial_target_no_modifier(world, &target);
+        return;
+    }
     let spline = first_spline(world);
     let px = match target.as_str() {
         "spline body" => spline_curve_pixel(world, &spline),
@@ -171,6 +190,10 @@ fn click_target_without_modifier(world: &mut ApplicationWorld, target: String) {
     regex = r"^the user right-clicks the (Parallel glyph|spline handle line|handle line|spline body|Horizontal glyph)$"
 )]
 fn right_click_named_target(world: &mut ApplicationWorld, target: String) {
+    if world.state().active_spatial_sketch.is_some() {
+        super::super::sketch3d_spline::right_click_spatial_target(world, &target);
+        return;
+    }
     let spline = first_spline(world);
     let px = match target.as_str() {
         "Parallel glyph" => {
@@ -281,6 +304,18 @@ fn activate_oblique_handle_and_horizontal(world: &mut ApplicationWorld) {
 
 #[given("geometric constraint glyphs are shown and no sketch command is active")]
 fn glyphs_shown_and_ready(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_some() {
+        world.app().owner.dispatch_spatial_action_for_test(
+            oblikovati_gui::GuiSpatialSketchAction::ToggleShowConstraints(true),
+        );
+        world.pump(Vec::new());
+        let st = world
+            .state()
+            .spatial_line
+            .expect("expected 3D sketch state");
+        assert!(st.show_constraints && !st.active && !st.spline.active);
+        return;
+    }
     syn_f8(world);
     assert!(world.state().sketch_at_ready);
 }

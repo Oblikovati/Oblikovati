@@ -30,6 +30,7 @@ fn spline(id: u64, verts: &[u64]) -> SpatialSketchControlVertexSpline {
         control_vertices: verts.iter().map(|&v| SketchEntityId(v)).collect(),
         construction: false,
         polygon_visible: true,
+        kind: Default::default(),
     }
 }
 

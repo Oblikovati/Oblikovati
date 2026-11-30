@@ -198,6 +198,15 @@ pub(super) fn draw_controls(
             ui.text("Faces in the pull direction are ignored.");
         });
     }
+    icons.cursor(ui, origin, [col3_x, pos4[1] + 22.0]);
+    icons.command_button(
+        ui,
+        "Spline",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartSpline),
+        state,
+        compact_size,
+        actions,
+    );
 }
 
 pub(super) fn modify_controls(

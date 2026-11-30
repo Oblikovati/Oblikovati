@@ -34,8 +34,11 @@ pub(crate) fn draw_overlays(
     super::transform_ui::draw_transform_toolbar(ui, line, area, actions);
     super::constraint_visibility_ui::draw_constraint_visibility_dialog(ui, line, actions);
     super::dimension_ui::draw_dimension_overlays(ui, line, area, actions);
+    super::spline_ui::draw_spline_completion_control(ui, line, area, actions);
     let point_hud = line.point.active && line.point.coords_visible && line.dynamic_input_enabled;
+    let spline_hud = line.spline.active && line.spline.dynamic_dimension_visible;
     if point_hud
+        || spline_hud
         || line.dynamic_input_visible
         || line.dynamic_dimension_visible
         || line.dynamic_angle_visible
@@ -97,6 +100,15 @@ fn draw_dynamic_hud(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
     win.build(|| {
         if point_hud {
             super::point_ui::draw_point_coord_fields(ui, line);
+            return;
+        }
+        if line.spline.active && line.spline.dynamic_dimension_visible {
+            let display = if line.spline.dynamic_dimension_text.is_empty() {
+                "0.000 mm".to_owned()
+            } else {
+                line.spline.dynamic_dimension_text.clone()
+            };
+            ui.text(&display);
             return;
         }
         if line.dynamic_dimension_visible {
@@ -291,43 +303,7 @@ pub(crate) fn spatial_context_menu(
         draw_selected_line_menu(ui, line, actions);
         return true;
     }
-    if line.selected_spline.is_some() {
-        draw_repeat_action(ui, line, actions);
-        if ui
-            .menu_item_config("Construction")
-            .selected(line.selected_spline_construction)
-            .build()
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleConstruction,
-            ));
-        }
-        if ui
-            .menu_item_config("Display Curvature")
-            .selected(line.selected_spline_curvature)
-            .build()
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleSelectedSplineCurvature,
-            ));
-        }
-        if ui.menu_item("Delete") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::DeleteSelectedEntity,
-            ));
-        }
-        let _ = ui.menu_item("Convert to Interpolation");
-        let _ = ui.menu_item("Insert Vertex");
-        if ui
-            .menu_item_config("Polygon Visibility")
-            .selected(line.selected_spline_polygon_visible)
-            .build()
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility,
-            ));
-        }
-        draw_selected_line_menu(ui, line, actions);
+    if super::spline_ui::draw_spline_context_menu(ui, line, actions, draw_selected_line_menu) {
         return true;
     }
     if super::equation_curve_ui::draw_equation_curve_context_menu(ui, line, actions) {

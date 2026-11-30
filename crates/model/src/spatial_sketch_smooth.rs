@@ -262,6 +262,7 @@ mod tests {
             control_vertices: vec![SketchEntityId(2), SketchEntityId(3), SketchEntityId(4)],
             construction: false,
             polygon_visible: true,
+            kind: Default::default(),
         }];
         let sketch = SpatialSketch::with_complete_spatial_geometry(
             DocumentSketchId(1),

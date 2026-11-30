@@ -62,6 +62,7 @@ impl SpatialLineToolState {
     pub(in crate::owner) fn tool_active(&self) -> bool {
         self.active
             || self.point.active
+            || self.spline.active
             || self.curve_on_face.active
             || self.include_geometry.active
             || self.intersection_curve.active
@@ -382,6 +383,9 @@ impl<
                 triad_origin,
             )
         };
+        if self.create_features.spatial_sketch.line.spline.active {
+            return Ok(Some(self.place_spatial_spline_point(&resolved)));
+        }
         if self.create_features.spatial_sketch.line.arc.mode.is_some() {
             return self
                 .place_spatial_arc_point(

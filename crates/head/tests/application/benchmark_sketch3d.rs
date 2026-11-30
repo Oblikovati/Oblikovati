@@ -87,6 +87,9 @@ mod sketch3d_silhouette_curve;
 #[path = "../sketch3d/smooth_g2/steps.rs"]
 mod sketch3d_smooth_g2;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/spline/steps.rs"]
+mod sketch3d_spline;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/split/steps.rs"]
 mod sketch3d_split;
 #[cfg(target_os = "linux")]
