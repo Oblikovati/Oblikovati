@@ -164,6 +164,10 @@ pub(super) fn modify(
             GuiShellAction::SketchExtend(crate::GuiSketchExtendAction::Start),
         ),
         (
+            "Split",
+            GuiShellAction::SketchSplit(crate::GuiSketchSplitAction::Start),
+        ),
+        (
             "Offset",
             GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start),
         ),

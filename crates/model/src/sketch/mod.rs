@@ -288,5 +288,7 @@ pub use parameter_bound::{ConditionalParameterBound, conditional_parameter_bound
 mod extend;
 mod projected_center;
 pub use extend::SketchExtendEdit;
+mod split;
+pub use split::{SketchSplitEdit, SketchSplitReport};
 mod trim;
 pub use trim::{SketchTrimEdit, SketchTrimReport};

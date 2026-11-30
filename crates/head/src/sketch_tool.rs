@@ -16,6 +16,7 @@ pub(crate) enum SketchToolState {
     Stretch(Box<crate::owner::sketch_interaction::sketch_stretch::SketchStretchState>),
     Trim(Box<crate::owner::sketch_interaction::sketch_trim::SketchTrimState>),
     Extend(Box<crate::owner::sketch_interaction::sketch_extend::SketchExtendState>),
+    Split(Box<crate::owner::sketch_interaction::sketch_split::SketchSplitState>),
     Offset(Box<crate::owner::sketch_interaction::sketch_offset::SketchOffsetState>),
     Mirror(Box<crate::owner::sketch_interaction::sketch_mirror::SketchMirrorState>),
     Placement(Box<SketchPlacementState>),
@@ -37,6 +38,7 @@ impl SketchToolState {
             Self::Stretch(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Trim(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Extend(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::Split(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Offset(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Mirror(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Placement(tool) => (tool.document, tool.sketch, tool.generation),
@@ -64,6 +66,7 @@ impl SketchToolState {
             Self::Stretch(_) => "Stretch",
             Self::Trim(_) => "Trim",
             Self::Extend(_) => "Extend",
+            Self::Split(_) => "Split",
             Self::Offset(_) => "Offset",
             Self::Mirror(_) => "Mirror",
             Self::Placement(tool) => tool.tool.name(),
@@ -105,6 +108,7 @@ impl SketchToolState {
         match self {
             Self::Trim(t) => Some(t.edit),
             Self::Extend(t) => Some(t.edit),
+            Self::Split(t) => Some(t.edit),
             Self::BridgeCurve(t) => Some(t.edit),
             _ => None,
         }
@@ -119,6 +123,7 @@ impl SketchToolState {
                 | Self::Stretch(_)
                 | Self::Trim(_)
                 | Self::Extend(_)
+                | Self::Split(_)
                 | Self::Offset(_)
                 | Self::Mirror(_)
         )
@@ -137,6 +142,7 @@ impl SketchToolState {
             Self::Scale(tool) => Some((tool.edit, tool.generation, &tool.preview)),
             Self::Stretch(tool) => Some((tool.edit, tool.generation, &tool.preview)),
             Self::Extend(tool) => Some((tool.edit, tool.generation, &tool.preview)),
+            Self::Split(tool) => Some((tool.edit, tool.generation, &tool.preview)),
             Self::Offset(tool) => Some((tool.edit, tool.generation, &tool.preview)),
             _ => None,
         }

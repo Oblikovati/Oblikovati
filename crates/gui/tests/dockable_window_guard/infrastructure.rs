@@ -345,6 +345,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "assembly_bom_dialog/export_modals.rs",
         "modal:BOM_EXPORT_OPTIONS_TITLE",
     ),
+    (
+        "assembly_placement/occurrence_menu.rs",
+        "SELECT_OTHER_WINDOW",
+    ),
     // 3D Sketch Line transient error modal and viewport overlays.
     ("helical_curve_dialog/bend_ui.rs", "BEND_PALETTE_WINDOW"),
     (

@@ -20,6 +20,7 @@ pub enum GuiSketchRepeat {
     Stretch,
     Trim,
     Extend,
+    Split,
     Offset,
     Placement(crate::GuiSketchTool),
     Constraint(crate::GuiSketchConstraint),
@@ -183,6 +184,10 @@ fn repeat_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction
         GuiSketchRepeat::Extend => (
             "Extend",
             GuiShellAction::SketchExtend(crate::GuiSketchExtendAction::Start),
+        ),
+        GuiSketchRepeat::Split => (
+            "Split",
+            GuiShellAction::SketchSplit(crate::GuiSketchSplitAction::Start),
         ),
         GuiSketchRepeat::Offset => (
             "Offset",

@@ -310,6 +310,9 @@ fn line_pair_angle(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<Option<
     if let Some([a, b]) = shared_vertex_rays(sketch, first, second) {
         let cross = a[0] * b[1] - a[1] * b[0];
         let dot = a[0] * b[0] + a[1] * b[1];
+        if cross.abs() <= 1e-9 * dot.abs().max(1.0) {
+            return Ok(Some(0.0));
+        }
         return Ok(Some(cross.abs().atan2(dot)));
     }
     let directions = [first, second].map(|curve| line_direction(sketch, curve));

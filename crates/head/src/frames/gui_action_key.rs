@@ -145,6 +145,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SketchChamfer(_)
         | GuiShellAction::SketchTrim(_)
         | GuiShellAction::SketchExtend(_)
+        | GuiShellAction::SketchSplit(_)
         | GuiShellAction::SketchOffset(_)
         | GuiShellAction::SketchMirror(_)
         | GuiShellAction::SketchCurvature(_)

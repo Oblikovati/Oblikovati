@@ -64,7 +64,7 @@ fn current_plane_changes_placement_without_editing_local_geometry() {
 fn assert_analytic_scalar(actual: f64, expected: f64) {
     assert!(
         (actual - expected).abs() < expected * 1e-9,
-        "analytic scalar {actual}, expected {expected}"
+        "analytic scalar mismatch (expected {expected})"
     );
 }
 #[path = "sketch_prism/certified.rs"]

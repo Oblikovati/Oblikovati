@@ -110,5 +110,7 @@ mod picking;
 pub use picking::{SketchEntityPickWitness, SketchPickQuery, nearest_sketch_entity_candidate};
 mod extend;
 pub use extend::{default_extend_options, plan_sketch_extend};
+mod split;
+pub use split::{SketchSplitPlan, default_split_options, plan_sketch_split};
 mod trim;
 pub use trim::{default_trim_options, plan_sketch_trim};

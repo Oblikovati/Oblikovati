@@ -92,6 +92,7 @@ pub enum GuiShellAction {
     SketchChamfer(crate::GuiSketchChamferAction),
     SketchTrim(crate::GuiSketchTrimAction),
     SketchExtend(crate::GuiSketchExtendAction),
+    SketchSplit(crate::GuiSketchSplitAction),
     SketchOffset(crate::GuiSketchOffsetAction),
     SketchCurvature(crate::GuiCurvatureAction),
     SketchSpline(crate::GuiSplineAction),

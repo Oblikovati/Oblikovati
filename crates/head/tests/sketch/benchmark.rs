@@ -253,6 +253,8 @@ mod sketch_preferences_hud;
 mod sketch_visibility;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
+#[path = "split/steps.rs"]
+mod split;
 #[path = "stretch/core_steps.rs"]
 mod stretch_core_steps;
 #[path = "stretch/detached_steps.rs"]
@@ -359,6 +361,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rotate",
     "scale",
     "spline-interpolation",
+    "split",
     "stretch",
     "symmetric",
     "tangent",
