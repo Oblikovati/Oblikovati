@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Helpers for 3D Sketch Tangent canonical BDD scenarios (`sketch3d/tangent`).
-use super::super::super::*;
+use super::super::*;
 use oblikovati_gui::GuiSpatialLineState;
 use oblikovati_model::spatial_sketch::SpatialSketch;
 use oblikovati_viewport::{

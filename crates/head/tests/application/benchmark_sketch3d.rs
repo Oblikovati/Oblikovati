@@ -66,6 +66,9 @@ mod sketch3d_smooth_g2;
 #[path = "../sketch3d/split/steps.rs"]
 mod sketch3d_split;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/tangent/steps.rs"]
+mod sketch3d_tangent;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/transform_3d/steps.rs"]
 mod sketch3d_transform_3d;
 #[cfg(target_os = "linux")]
