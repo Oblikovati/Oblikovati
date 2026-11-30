@@ -36,7 +36,15 @@ pub(super) fn apply(hwnd: HWND, dpi: u32) {
         };
         // SAFETY: `bytes` is a static PNG stream; the call copies it into a new icon.
         let icon = unsafe {
-            CreateIconFromResourceEx(bytes.as_ptr(), length, 1, 0x0003_0000, size, size, LR_DEFAULTCOLOR)
+            CreateIconFromResourceEx(
+                bytes.as_ptr(),
+                length,
+                1,
+                0x0003_0000,
+                size,
+                size,
+                LR_DEFAULTCOLOR,
+            )
         };
         if !icon.is_null() {
             // SAFETY: `hwnd` is the live window created by the caller.
