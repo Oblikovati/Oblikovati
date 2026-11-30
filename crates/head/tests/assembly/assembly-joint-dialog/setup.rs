@@ -118,7 +118,7 @@ pub(super) fn stage_and_open_rigid_separated(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-pub(super) fn occurrence_names(world: &mut ApplicationWorld) -> (String, String) {
+pub(in super::super) fn occurrence_names(world: &mut ApplicationWorld) -> (String, String) {
     let state = world.state();
     let occs = &state
         .browser
@@ -156,7 +156,7 @@ pub(in super::super) fn create_joint_movable_to_grounded(
     dispatch(world, GuiAssemblyJointAction::Accept);
 }
 
-pub(super) fn create_rigid_corner_joint(world: &mut ApplicationWorld) {
+pub(in super::super) fn create_rigid_corner_joint(world: &mut ApplicationWorld) {
     let (grounded, movable) = occurrence_names(world);
     dispatch(world, GuiAssemblyJointAction::OpenPlace);
     dispatch(

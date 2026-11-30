@@ -192,7 +192,7 @@ fn then_confirmation_prompt_state(world: &mut ApplicationWorld, step: &cucumber:
 }
 
 #[then(
-    regex = r#"^(?:a (?:solver )?warning says (?:that )?the (?:assembly cannot be solved|new relationship conflicts).*|a solve conflict dialog reports that the assembly cannot be solved|(?:the warning|it) offers Edit the relationship, .*|the warning closes and Place Joint remains open with Type (?:Rotational and its preview|Planar)|the warning closes and the Ball joint remains in the browser|the conflict dialog closes and the joint remains in the browser)$"#
+    regex = r#"^(?:a (?:solver )?warning says (?:that )?the (?:assembly cannot be solved|new relationship conflicts).*|a solve conflict dialog reports that the assembly cannot be solved|(?:it offers Edit the relationship, .*|the warning offers Edit the relationship, (?:Cancel the operation, Accept the relationship, and Diagnose the relationship|Undo this operation, Continue and Diagnose the relationship))|the warning closes and Place Joint remains open with Type (?:Rotational and its preview|Planar)|the warning closes and the Ball joint remains in the browser|the conflict dialog closes and the joint remains in the browser)$"#
 )]
 fn then_conflict_dialog_state(world: &mut ApplicationWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
@@ -203,6 +203,15 @@ fn then_conflict_dialog_state(world: &mut ApplicationWorld, step: &cucumber::ghe
         } else if s.contains("Type Planar") {
             assert_eq!(dialog_snap(world).joint_type, AssemblyJointType::Planar);
         }
+        return;
+    }
+    if aj_state(world).conflict.is_none()
+        && let Some(c) = super::super::assembly_constraint_dialog::ac_state(world).conflict
+    {
+        assert!(
+            !c.message.is_empty(),
+            "expected solver conflict message on constraint warning"
+        );
         return;
     }
     let c = conflict_snap(world);
