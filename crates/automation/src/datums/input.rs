@@ -69,6 +69,23 @@ fn line(request: &CreateWorkAxisArgs) -> Result<WorkGeometryDefinition, Error> {
         .map(WorkGeometryDefinition::Axis)
         .map_err(api_error)
 }
+pub(super) fn position(
+    values: Option<&[f64]>,
+    snapshot: &DocumentSnapshot,
+    label: &str,
+) -> Result<[f64; 3], Error> {
+    let components = coordinates(values, label)?;
+    let units = snapshot.parameters.units();
+    let converted = components.map(|value| {
+        units
+            .from_preferred(value, oblikovati_model::quantity::Dimension::Length)
+            .value
+    });
+    if converted.iter().any(|value| !value.is_finite()) {
+        return Err(coordinate_error(label, values.unwrap_or_default()));
+    }
+    Ok(converted)
+}
 pub(super) fn coordinates(values: Option<&[f64]>, label: &str) -> Result<[f64; 3], Error> {
     let values = values.unwrap_or_default();
     let components = <[f64; 3]>::try_from(values).map_err(|_| coordinate_error(label, values))?;

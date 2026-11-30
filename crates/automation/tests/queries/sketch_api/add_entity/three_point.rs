@@ -52,7 +52,7 @@ fn request(kind: &str) -> AddSketchEntityArgs {
         construction: true,
         ccw: false,
         radius: "ignored".into(),
-        ..literal_input(kind, &[[2.0, 0.0], [0.0, 2.0], [-2.0, 0.0]])
+        ..literal_input(kind, &[[20.0, 0.0], [0.0, 20.0], [-20.0, 0.0]])
     }
 }
 pub(super) fn call(

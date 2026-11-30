@@ -36,7 +36,7 @@ fn grouped_redefine_abort_restores_formula_and_reference() {
     assert_source(&files, document, id, "width / 2");
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 0.5])
+        Some(vec![0.0, 0.0, 5.0])
     );
 }
 
@@ -56,7 +56,7 @@ fn vetoed_redefine_keeps_the_last_committed_source_and_geometry() {
     assert_source(&files, document, scalar_id(&files, document), "width / 2");
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 0.5])
+        Some(vec![0.0, 0.0, 5.0])
     );
     assert_eq!(owner_revision(&files, document).1, before.1);
 }
@@ -77,6 +77,6 @@ fn copied_offset_keeps_formula_identity_and_current_driver_dependencies() {
     assert_eq!(plane_rows(&files, true)[3].ref_, created.ref_);
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 4.0])
+        Some(vec![0.0, 0.0, 40.0])
     );
 }

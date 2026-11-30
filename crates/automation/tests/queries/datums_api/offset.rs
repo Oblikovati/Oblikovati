@@ -84,7 +84,7 @@ fn created_offset_keeps_its_live_formula_and_owned_model_parameter() {
     edit_driver(&mut files, document, "8 cm");
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 4.0])
+        Some(vec![0.0, 0.0, 40.0])
     );
     let parameters = &files
         .workspace()
@@ -103,13 +103,13 @@ fn redefine_preserves_scalar_identity_and_applies_reference_with_formula() {
     let args = revision(3, "width * 2", WORK_REF_YZ_PLANE);
     let reply = redefine(&mut files, &mut source, &args).unwrap();
     assert_eq!(reply.plane.ref_, created.ref_);
-    assert_eq!(reply.plane.origin, Some(vec![2.0, 0.0, 0.0]));
+    assert_eq!(reply.plane.origin, Some(vec![20.0, 0.0, 0.0]));
     assert_eq!(scalar_id(&files, document), id);
     assert_source(&files, document, id, "width * 2");
     files.commands(document).unwrap().undo().unwrap();
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 0.5])
+        Some(vec![0.0, 0.0, 5.0])
     );
     files.commands(document).unwrap().redo().unwrap();
     assert_source(&files, document, id, "width * 2");
@@ -127,11 +127,11 @@ fn bare_input_keeps_original_physical_units_after_preference_change_and_reopen()
     assert_source(&files, document, id, "10");
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 1.0])
+        Some(vec![0.0, 0.0, 1.0 / 2.54])
     );
     let args = revision(3, "2", WORK_REF_XY_PLANE);
     let reply = redefine(&mut files, &mut source, &args).unwrap();
-    assert_eq!(reply.plane.origin, Some(vec![0.0, 0.0, 5.08]));
+    assert_eq!(reply.plane.origin, Some(vec![0.0, 0.0, 2.0]));
 }
 fn change_units(files: &mut DiscoveryWorkspace, document: u64) {
     files
@@ -157,7 +157,7 @@ fn external_driver_failure_has_local_health_without_stale_plane_coordinates() {
     edit_driver(&mut files, document, "6 cm");
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 3.0])
+        Some(vec![0.0, 0.0, 30.0])
     );
 }
 
@@ -177,7 +177,7 @@ fn legacy_unowned_driver_is_not_changed_by_first_scalar_edit() {
     assert_ne!(scalar_id(&files, document), 1);
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 1.0])
+        Some(vec![0.0, 0.0, 10.0])
     );
 }
 
@@ -216,7 +216,7 @@ fn legacy_constant_is_promoted_to_a_live_owned_expression() {
     make_constant(&mut files, document);
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 3.0])
+        Some(vec![0.0, 0.0, 30.0])
     );
     let args = revision(3, "width / 2", WORK_REF_XY_PLANE);
     redefine(&mut files, &mut source, &args).unwrap();
@@ -224,7 +224,7 @@ fn legacy_constant_is_promoted_to_a_live_owned_expression() {
     edit_driver(&mut files, document, "8 cm");
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 4.0])
+        Some(vec![0.0, 0.0, 40.0])
     );
 }
 fn make_constant(files: &mut DiscoveryWorkspace, document: u64) {
@@ -254,6 +254,6 @@ fn offset_on_xz_origin_has_the_analytic_normal_and_distance() {
         .unwrap();
     let row = &plane_rows(&files, true)[3];
     assert!(row.healthy);
-    assert_eq!(row.origin, Some(vec![0.0, -3.0, 0.0]));
+    assert_eq!(row.origin, Some(vec![0.0, -30.0, 0.0]));
     assert_eq!(row.normal, Some(vec![0.0, -1.0, 0.0]));
 }

@@ -76,7 +76,7 @@ fn repick_only_and_empty_edits_keep_the_owned_scalar() {
     let mut args = revision(3, "unused", WORK_REF_YZ_PLANE);
     args.scalars = None;
     let reply = redefine(&mut files, &mut source, &args).unwrap();
-    assert_eq!(reply.plane.origin, Some(vec![0.5, 0.0, 0.0]));
+    assert_eq!(reply.plane.origin, Some(vec![5.0, 0.0, 0.0]));
     assert_eq!(scalar_id(&files, document), id);
     assert_source(&files, document, id, "width / 2");
     args.repick = None;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 fn input() -> AddSketchEntityArgs {
-    let mut input = literal_input("ellipse", &[[1.0, 2.0]]);
+    let mut input = literal_input("ellipse", &[[10.0, 20.0]]);
     input.axis = Some(vec![3.0, 4.0]);
     input.major_radius = "30 mm".into();
     input.minor_radius = "10 mm".into();

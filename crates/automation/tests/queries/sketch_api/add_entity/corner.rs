@@ -10,10 +10,15 @@ fn create_corner(
     let first = add_call(
         files,
         source,
-        &literal_input("line", &[[-5., 0.], [0., 0.]]),
+        &literal_input("line", &[[-50., 0.], [0., 0.]]),
     )
     .unwrap();
-    let next = add_call(files, source, &literal_input("line", &[[0., 0.], [0., 5.]])).unwrap();
+    let next = add_call(
+        files,
+        source,
+        &literal_input("line", &[[0., 0.], [0., 50.]]),
+    )
+    .unwrap();
     let request = AddSketchEntityArgs {
         kind: kind.into(),
         entity_refs: Some(vec![first.entity_id, next.entity_id]),
@@ -182,13 +187,13 @@ fn oversized_fillet_and_chamfer_edits_leave_fixed_sources_unchanged() {
         let first = add_call(
             &mut files,
             &mut source,
-            &literal_input("line", &[[-5., 0.], [0., 0.]]),
+            &literal_input("line", &[[-50., 0.], [0., 0.]]),
         )
         .unwrap();
         let next = add_call(
             &mut files,
             &mut source,
-            &literal_input("line", &[[0., 0.], [0., 5.]]),
+            &literal_input("line", &[[0., 0.], [0., 50.]]),
         )
         .unwrap();
         for point in [
@@ -293,13 +298,13 @@ fn fixed_inferred_source_lines_accept_a_corner_without_new_redundant_dimensions(
         let first = add_call(
             &mut files,
             &mut source,
-            &literal_input("line", &[[-5., 0.], [0., 0.]]),
+            &literal_input("line", &[[-50., 0.], [0., 0.]]),
         )
         .unwrap();
         let next = add_call(
             &mut files,
             &mut source,
-            &literal_input("line", &[[0., 0.], [0., 5.]]),
+            &literal_input("line", &[[0., 0.], [0., 50.]]),
         )
         .unwrap();
         for point in [
@@ -341,13 +346,13 @@ fn invalid_corner_creation_preserves_both_lines_and_history() {
         let first = add_call(
             &mut files,
             &mut source,
-            &literal_input("line", &[[-5., 0.], [0., 0.]]),
+            &literal_input("line", &[[-50., 0.], [0., 0.]]),
         )
         .unwrap();
         let second = add_call(
             &mut files,
             &mut source,
-            &literal_input("line", &[[0., 0.], [0., 5.]]),
+            &literal_input("line", &[[0., 0.], [0., 50.]]),
         )
         .unwrap();
         let before = rows(&files);
@@ -384,8 +389,8 @@ fn fillet_keeps_its_tangent_branch_for_line_order_and_endpoint_directions() {
                         priority: "none".into(),
                     })
                     .unwrap();
-                let mut a = [[-5., 0.], [0., 0.]];
-                let mut b = [[0., 0.], [0., 5.]];
+                let mut a = [[-50., 0.], [0., 0.]];
+                let mut b = [[0., 0.], [0., 50.]];
                 if reverse_first {
                     a.reverse();
                 }
@@ -425,13 +430,13 @@ fn explicit_associative_corner_method_uses_the_same_driving_path() {
     let first = add_call(
         &mut files,
         &mut source,
-        &literal_input("line", &[[-5., 0.], [0., 0.]]),
+        &literal_input("line", &[[-50., 0.], [0., 0.]]),
     )
     .unwrap();
     let second = add_call(
         &mut files,
         &mut source,
-        &literal_input("line", &[[0., 0.], [0., 5.]]),
+        &literal_input("line", &[[0., 0.], [0., 50.]]),
     )
     .unwrap();
     let request = AddSketchEntityArgs {
