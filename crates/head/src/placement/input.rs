@@ -413,12 +413,7 @@ impl SketchPlacementState {
             if place {
                 let point = self.typed_stage_point(self.arc_start_at_radius(point));
                 self.accept_stage_point(point)?;
-                if self.tool == crate::SketchPlacementTool::MidpointLine {
-                    self.midpoint_vertex = self
-                        .cursor_vertex
-                        .filter(|(at, _)| *at == point)
-                        .map(|(_, id)| id);
-                }
+                self.capture_anchor_vertex(point);
             }
             return Ok(None);
         }

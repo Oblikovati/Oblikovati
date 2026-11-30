@@ -22,6 +22,7 @@ pub enum GuiSketchTool {
     SplineInterpolation,
     BridgeCurve,
     Polygon,
+    SlotCenterToCenter,
 }
 pub(crate) const SECONDARY_SKETCH_TOOLS: [GuiSketchTool; 6] = [
     GuiSketchTool::Circle,
@@ -41,6 +42,7 @@ impl GuiSketchTool {
             Self::ThreePointArc => "Three Point Arc",
             Self::TangentArc => "Tangent Arc",
             Self::SplineInterpolation => "Spline Interpolation",
+            Self::SlotCenterToCenter => "Center to Center Slot",
             other => other.label(),
         }
     }
@@ -67,6 +69,7 @@ impl GuiSketchTool {
             Self::SplineInterpolation => "Spline",
             Self::BridgeCurve => "Bridge Curve",
             Self::Polygon => "Polygon",
+            Self::SlotCenterToCenter => "Slot",
         }
     }
 }
