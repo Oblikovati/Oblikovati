@@ -117,7 +117,7 @@ impl<
     }
 }
 
-fn pick_trim_line(
+pub(in crate::owner) fn pick_trim_line(
     spatial: &SpatialSketch,
     ray: [[f64; 3]; 2],
     tol: f64,

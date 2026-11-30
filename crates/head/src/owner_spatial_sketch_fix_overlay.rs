@@ -55,7 +55,9 @@ pub(in crate::owner) fn spatial_line_color(
     selected: bool,
     axis_selected: bool,
 ) -> Rgba {
-    if super::perpendicular::is_line_highlighted_green_by_perpendicular(sketch, line.id, state) {
+    if super::perpendicular::is_line_highlighted_green_by_perpendicular(sketch, line.id, state)
+        || state.extend.is_highlighted_line(sketch.id(), line.id)
+    {
         return HOVER_GREEN;
     }
     if selected && !(line.construction && state.spline.construction_just_enabled && !axis_selected)

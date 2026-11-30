@@ -26,6 +26,8 @@ pub(in crate::owner) mod coincident;
 pub(in crate::owner) mod colinear;
 #[path = "owner_spatial_sketch_equal.rs"]
 pub(in crate::owner) mod equal;
+#[path = "owner_spatial_sketch_extend.rs"]
+pub(in crate::owner) mod extend;
 #[path = "owner_spatial_sketch_fix.rs"]
 pub(in crate::owner) mod fix;
 #[path = "owner_spatial_sketch_input.rs"]

@@ -99,6 +99,7 @@ pub enum GuiSpatialSketchAction {
     ToggleBendEqual(bool),
     SetBendRadiusText(String),
     StartTrim,
+    StartExtend,
     StartCoincident,
     StartColinear,
     StartEqual,
@@ -166,6 +167,7 @@ impl GuiSpatialSketchAction {
             | Self::ToggleBendEqual(_)
             | Self::SetBendRadiusText(_)
             | Self::StartTrim
+            | Self::StartExtend
             | Self::StartCoincident
             | Self::StartColinear
             | Self::StartEqual

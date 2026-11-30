@@ -48,6 +48,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub perpendicular: SpatialPerpendicularToolState,
     pub tangent: SpatialTangentToolState,
     pub trim: super::trim::SpatialTrimToolState,
+    pub extend: super::extend::SpatialExtendToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
@@ -104,6 +105,7 @@ impl SpatialLineToolState {
             || self.perpendicular.active
             || self.tangent.active
             || self.trim.active
+            || self.extend.active
             || self.fix.any_active()
     }
 
@@ -231,6 +233,7 @@ impl<
             bend_radius_text: st.bend.radius_text.clone(),
             bend_equal: st.bend.equal,
             trim_active: st.trim.active,
+            extend_active: st.extend.active,
             coincident_active: st.coincident.active,
             coincident_has_first: st.coincident.first.is_some(),
             colinear_active: st.colinear.active,

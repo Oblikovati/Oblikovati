@@ -324,6 +324,9 @@ mod sketch3d_construction;
 #[path = "../sketch3d/equal/steps.rs"]
 mod sketch3d_equal;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/extend/steps.rs"]
+mod sketch3d_extend;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/fix/steps.rs"]
 mod sketch3d_fix;
 #[cfg(target_os = "linux")]

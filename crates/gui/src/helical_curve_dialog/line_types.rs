@@ -103,6 +103,7 @@ pub struct GuiSpatialLineState {
     pub bend_radius_text: String,
     pub bend_equal: bool,
     pub trim_active: bool,
+    pub extend_active: bool,
     pub coincident_active: bool,
     pub coincident_has_first: bool,
     pub colinear_active: bool,
