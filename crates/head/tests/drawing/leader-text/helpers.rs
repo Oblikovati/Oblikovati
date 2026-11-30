@@ -99,8 +99,14 @@ pub(super) fn double_click_pixels(world: &mut ApplicationWorld, pos: [i32; 2]) {
 }
 
 pub(super) fn click_format_text_body_and_type(world: &mut ApplicationWorld, text: &str) {
-    let (pos, size) = window_geometry(FORMAT_TEXT_WIN).expect("Format Text window open");
-    let body_center = pointer_pixels([pos[0] + size[0] * 0.5, pos[1] + size[1] * 0.62]);
+    let (pos, size, y_frac) = if let Some((pos, size)) = window_geometry(FORMAT_TEXT_WIN) {
+        (pos, size, 0.62)
+    } else {
+        let (pos, size) = window_geometry("Format Text###drawing-text-note-format-text")
+            .expect("Format Text window open");
+        (pos, size, 0.68)
+    };
+    let body_center = pointer_pixels([pos[0] + size[0] * 0.5, pos[1] + size[1] * y_frac]);
     click_wayland(world, body_center);
     world.pump(Vec::new());
     type_text(world, text);

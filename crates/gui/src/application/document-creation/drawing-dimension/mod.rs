@@ -22,6 +22,8 @@ pub(crate) mod overlay;
 mod palettes;
 pub(crate) mod pick;
 pub(crate) mod style_editor;
+#[path = "../drawing-text-note/mod.rs"]
+pub(crate) mod text_note;
 pub(crate) mod tool;
 
 pub(crate) use overlay::{draw_overlay, handle_sheet_input};

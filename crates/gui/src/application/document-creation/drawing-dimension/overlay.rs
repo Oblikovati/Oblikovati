@@ -51,6 +51,10 @@ pub(crate) fn handle_sheet_input(
     ) {
         return true;
     }
+    if super::text_note::handle_sheet_input(ui, state, drawing, geom, &mut tool.text_note, actions)
+    {
+        return true;
+    }
     if super::leader_text::handle_sheet_input(
         ui,
         state,
@@ -343,6 +347,14 @@ pub(crate) fn draw_overlay(
             list,
             drawing,
             &tool.general_table,
+            [minimum, maximum],
+            dimensions,
+        );
+        super::text_note::draw_overlay(
+            ui,
+            list,
+            drawing,
+            &tool.text_note,
             [minimum, maximum],
             dimensions,
         );

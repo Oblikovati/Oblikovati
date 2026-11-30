@@ -323,7 +323,7 @@ fn given_modify_neg15_conflict_canceled(world: &mut ApplicationWorld) {
 }
 
 #[given(
-    regex = r#"^(?:the user (?:configures|enables (?:both|its|Angular)|disables|sets|clears Protect,) .+|angular Current is 0 degrees with enabled Start 0 degrees and End minus 30 degrees|both Angular limits and Angular Current are 0 degrees)$"#
+    regex = r#"^(?:the user (?:configures|enables (?:both|its|Angular)|disables|sets (?:Drive|Angular|Linear|angular|linear|the joint|its)|clears Protect,) .+|angular Current is 0 degrees with enabled Start 0 degrees and End minus 30 degrees|both Angular limits and Angular Current are 0 degrees)$"#
 )]
 fn given_configure_joint_limits_and_flags(
     world: &mut ApplicationWorld,

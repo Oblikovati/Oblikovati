@@ -19,6 +19,8 @@ pub(super) mod drawing_overlay;
 pub(super) mod drawing_section;
 #[path = "owner_drawing_slice.rs"]
 pub(super) mod drawing_slice;
+#[path = "owner_drawing_text_note.rs"]
+pub(super) mod drawing_text_note;
 use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
     BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DOCUMENT_DRAWING, DOCUMENT_PART,
