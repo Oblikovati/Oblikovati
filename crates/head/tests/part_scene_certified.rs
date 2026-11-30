@@ -96,7 +96,8 @@ fn measure_named_face_selection_scene_cost() {
         std::hint::black_box(body.body_triangles(DISPLAY_MESH).unwrap());
         let baseline = start.elapsed();
         let start = Instant::now();
-        let cache = face_display::FaceMeshCache::build((1, 1), &evaluated, &history, document);
+        let cache =
+            face_display::FaceMeshCache::build((1, 1), Some(1), &evaluated, &history, document);
         let build = start.elapsed();
         let start = Instant::now();
         let scene = face_display::selected_face_scene(&evaluated, &cache, &selection, |_| {
@@ -146,7 +147,7 @@ fn named_display_mesh_preserves_unselected_part_triangles() {
         .unwrap();
     let color = [0.2, 0.3, 0.4, 1.];
     let ordinary = render_part_scene(&evaluated, (1, 1), |_| Ok(Some(color))).unwrap();
-    let cache = face_display::FaceMeshCache::build((1, 1), &evaluated, &history, document);
+    let cache = face_display::FaceMeshCache::build((1, 1), Some(1), &evaluated, &history, document);
     let selection = (1, 1, Vec::new(), [0, 200, 160]);
     let named =
         face_display::selected_face_scene(&evaluated, &cache, &selection, |_| Ok(Some(color)))

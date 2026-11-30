@@ -25,6 +25,7 @@ mod reference_extent;
 #[cfg(target_os = "linux")]
 mod resume_existing_profile;
 #[cfg(target_os = "linux")]
+mod sketch_edit_latency;
 mod tangent_arc_loop;
 #[cfg(target_os = "linux")]
 mod taper;

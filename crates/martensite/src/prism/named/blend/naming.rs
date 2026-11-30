@@ -14,7 +14,7 @@ pub struct BlendNamedTopology {
     live: Vec<Vec<u8>>,
     deleted: Vec<Vec<u8>>,
     splits: SplitTopologyNames,
-    pub(super) bindings: ExactReferenceBindings<Shape>,
+    pub(in crate::prism::named) bindings: ExactReferenceBindings<Shape>,
     active_body: Vec<u8>,
     primary_body: Vec<u8>,
     shape: Shape,

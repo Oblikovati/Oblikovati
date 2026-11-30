@@ -77,6 +77,17 @@ impl BodyLineageIndex {
             .get(&source)
             .is_some_and(|outputs| outputs.grouped)
     }
+    pub(super) fn carry_forward_delta(&mut self, before: &Self, after: &Self) {
+        for (producer, outputs) in &after.owners {
+            let changed = before
+                .owners
+                .get(producer)
+                .is_none_or(|prev| prev.grouped != outputs.grouped || prev.slots != outputs.slots);
+            if changed {
+                self.owners.insert(*producer, outputs.clone());
+            }
+        }
+    }
     pub(super) fn candidates(&self, source: FeatureId) -> impl Iterator<Item = BodySlot> + '_ {
         self.owners
             .get(&source)

@@ -17,14 +17,74 @@ impl<O: TransactionObserver> DocumentSession<O> {
         policy: Option<PrismResolutionPolicy>,
         attempts: &mut u64,
     ) -> Result<(), String> {
+        if self.recompute_owned_incremental(document, policy, attempts)? {
+            return Ok(());
+        }
         if self.snapshot().requires_named_part_replay() {
             *attempts = attempts.saturating_add(1);
-            let completed = self.recompute_owned_sketches(document, policy)?;
-            if self.adopt_owned_sketches(policy, completed)? {
+            let mut evaluator = CertifiedNamedSolidEvaluator::with_optional_policy(
+                self.history(),
+                document,
+                policy,
+            )
+            .with_derived_sources(&self.derived_sources);
+            let completed = self
+                .prepare_part_evaluation()
+                .recompute_sketches_with_checkpoints(&mut evaluator, self.sketch_solve_options())
+                .map_err(|error| error.to_string())?;
+            if self.adopt_owned_sketch_checkpoints(policy, completed)? {
                 return Ok(());
             }
         }
         self.recompute_owned_full_part(document, policy, attempts)
+    }
+
+    fn recompute_owned_incremental(
+        &mut self,
+        document: DocumentGuid,
+        policy: Option<PrismResolutionPolicy>,
+        attempts: &mut u64,
+    ) -> Result<bool, String> {
+        let Some(previous) = self
+            .owned_checkpoint_slot(policy)
+            .and_then(|slot| slot.previous_checkpoints(self))
+        else {
+            return Ok(false);
+        };
+        let previous =
+            previous.try_map_bodies(|_, body| body.rebind_scope(self.history(), document))?;
+        let options = self
+            .snapshot()
+            .requires_named_part_replay()
+            .then(|| self.sketch_solve_options());
+        let scope = self.history.evaluation_scope();
+        let mut evaluator =
+            CertifiedNamedSolidEvaluator::with_optional_policy(self.history(), document, policy)
+                .with_derived_sources(&self.derived_sources);
+        let replayed = previous
+            .replay_incremental(self.snapshot(), &mut evaluator, options, || {
+                scope.is_superseded()
+            })
+            .map_err(|error| error.to_string())?;
+        if replayed.evaluated_features > 0 {
+            *attempts = attempts.saturating_add(1);
+        }
+        if options.is_some()
+            && !self
+                .snapshot()
+                .sketches
+                .same_evaluated_state(&replayed.sketches)
+        {
+            self.recompute_sketches(self.sketch_solve_options(), || false)
+                .map_err(|error| error.to_string())?;
+            return Ok(false);
+        }
+        self.install_incremental_named_replay(
+            policy,
+            replayed.checkpoints,
+            replayed.evaluated_features,
+        );
+        Ok(true)
     }
 
     pub(crate) fn inspect_owned_sketch_datums(
@@ -62,8 +122,8 @@ impl<O: TransactionObserver> DocumentSession<O> {
         *attempts = attempts.saturating_add(1);
         let completed = self
             .prepare_part_evaluation()
-            .evaluate(&mut evaluator)
+            .evaluate_checkpoints(&mut evaluator)
             .map_err(|error| error.to_string())?;
-        self.adopt_owned_part(policy, completed)
+        self.adopt_owned_full_checkpoints(policy, completed)
     }
 }

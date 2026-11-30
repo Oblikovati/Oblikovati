@@ -79,12 +79,14 @@ pub(crate) fn render_part_scene(
 
 pub(super) struct FaceMeshCache {
     pub source: (u64, u64),
+    pub body_revision: Option<u64>,
     pub bodies: Vec<(FeatureId, NamedFaces)>,
 }
 
 impl FaceMeshCache {
     pub fn build(
         source: (u64, u64),
+        body_revision: Option<u64>,
         evaluation: &oblikovati_model::feature::part::PartFeatureEvaluation<
             NamedSolid,
             oblikovati_martensite::EvaluationFailure,
@@ -101,7 +103,11 @@ impl FaceMeshCache {
                 )
             })
             .collect();
-        Self { source, bodies }
+        Self {
+            source,
+            body_revision,
+            bodies,
+        }
     }
 }
 
@@ -250,12 +256,16 @@ impl DesktopPartScenes {
         active: bool,
     ) -> Result<(), String> {
         let source = (document, session.generation());
-        if self
-            .face_mesh_cache
-            .as_ref()
-            .is_some_and(|cache| cache.source != source)
-        {
-            self.face_mesh_cache = None;
+        let body_revision = session.owned_part_body_revision(self.resolution);
+        if let Some(cache) = self.face_mesh_cache.as_mut() {
+            if cache.source.0 == document
+                && body_revision.is_some()
+                && cache.body_revision == body_revision
+            {
+                cache.source = source;
+            } else if cache.source != source {
+                self.face_mesh_cache = None;
+            }
         }
         if mode != AssemblyViewMode::Live || !active {
             return Ok(());
@@ -267,7 +277,13 @@ impl DesktopPartScenes {
         {
             return Ok(());
         }
-        let cache = FaceMeshCache::build(source, self.current(session)?, session.history(), guid);
+        let cache = FaceMeshCache::build(
+            source,
+            body_revision,
+            self.current(session)?,
+            session.history(),
+            guid,
+        );
         self.face_mesh_cache = Some(cache);
         #[cfg(test)]
         {
@@ -291,6 +307,7 @@ mod tests {
         };
         let cache = FaceMeshCache {
             source: (1, 2),
+            body_revision: Some(1),
             bodies: vec![(feature, Ok(vec![face(1)])), (feature, Ok(vec![face(2)]))],
         };
         let selection = (1, 2, vec![(feature, vec![2])], [0, 200, 160]);

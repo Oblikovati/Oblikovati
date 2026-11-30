@@ -1,15 +1,36 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 #[test]
-fn accepted_timeout_does_not_cancel_the_later_owner_mutation() {
+fn accepted_timeout_cancels_queued_request_before_execution() {
     let (mut owner, caller, awake) = timed_fixture(1, Duration::from_millis(30));
     let worker = start_call(caller, "late", b"accepted");
     wait_awake(&awake);
     let error = worker.join().unwrap().unwrap_err().to_string();
-    assert!(error.contains("accepted request may still execute"));
+    assert!(error.contains("request was cancelled before execution"));
     let host = RecordingCaller::default();
-    assert_eq!(owner.drain(0, &host).unwrap(), 1);
-    assert_eq!(host.requests.borrow()[0].1, b"accepted");
+    assert_eq!(owner.drain(0, &host).unwrap(), 0);
+    assert!(host.requests.borrow().is_empty());
+}
+struct SlowCaller(Duration);
+impl Caller for SlowCaller {
+    fn call(&self, _: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
+        std::thread::sleep(self.0);
+        Ok(request.to_vec())
+    }
+}
+#[test]
+fn in_flight_request_completes_instead_of_diverging_from_caller() {
+    let (mut owner, caller, awake) = timed_fixture(1, Duration::from_millis(30));
+    let worker = start_call(caller, "slow", b"committed");
+    wait_awake(&awake);
+    // Start executing on owner before the caller's 30 ms deadline; execution takes 80 ms.
+    assert_eq!(
+        owner
+            .drain(1, &SlowCaller(Duration::from_millis(80)))
+            .unwrap(),
+        1
+    );
+    assert_eq!(worker.join().unwrap().unwrap(), b"committed");
 }
 #[test]
 fn zero_deadline_refuses_before_admission_and_wakeup() {
@@ -35,19 +56,20 @@ fn verify_full_queue_timeout(capacity: usize) {
     let first = start_call(caller.clone(), "first", b"one");
     wait_awake(&awake);
     let second = start_call(caller, "blocked", b"two");
+    let second_err = second.join().unwrap().unwrap_err().to_string();
     assert!(
-        second
-            .join()
-            .unwrap()
-            .unwrap_err()
-            .to_string()
-            .contains("request was not accepted")
+        second_err.contains("request was not accepted")
+            || second_err.contains("request was cancelled before execution"),
+        "unexpected second error: {second_err}"
     );
-    assert!(first.join().unwrap().is_err());
-    assert!(awake.try_recv().is_err());
+    let first_err = first.join().unwrap().unwrap_err().to_string();
+    assert!(
+        first_err.contains("request was cancelled before execution"),
+        "unexpected first error: {first_err}"
+    );
     let host = RecordingCaller::default();
-    assert_eq!(owner.drain(0, &host).unwrap(), 1);
-    assert_eq!(host.requests.borrow().len(), 1);
+    assert_eq!(owner.drain(0, &host).unwrap(), 0);
+    assert!(host.requests.borrow().is_empty());
 }
 #[test]
 fn close_is_idempotent_releases_queued_and_capacity_waiters_and_refuses_future_calls() {

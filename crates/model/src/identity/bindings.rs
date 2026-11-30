@@ -162,6 +162,27 @@ impl<Entity> ExactReferenceBindings<Entity> {
             entries,
         })
     }
+    /// Rebind exact references to a newer generation of the same owning history without copying entries (#4210).
+    pub fn rebind_scope(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<Self, String> {
+        if self.document != document {
+            return Err(format!(
+                "reference document {}: expected {document}",
+                self.document
+            ));
+        }
+        if !self.scope.belongs_to(history) {
+            return Err("reference evaluation owner: expected its owning history".into());
+        }
+        Ok(Self {
+            document: self.document,
+            scope: history.evaluation_scope(),
+            entries: Arc::clone(&self.entries),
+        })
+    }
     /// Admit names and entities together; duplicate names refuse the entire index.
     /// Example: `ExactReferenceBindings::from_entries(document, job.scope().clone(), entries)?`.
     pub fn from_entries(
