@@ -27,11 +27,22 @@ impl<W: DispatchWakeup> OwnerDispatch<W> {
     }
     fn take_request(&self) -> Result<Option<QueuedRequest>, Error> {
         let mut status = self.shared.lock("owner drain")?;
-        let request = status.requests.pop_front();
-        if request.is_some() {
+        while let Some(request) = status.requests.pop_front() {
             self.shared.capacity_available.notify_one();
+            if request
+                .state
+                .compare_exchange(
+                    STATE_QUEUED,
+                    STATE_RUNNING,
+                    Ordering::AcqRel,
+                    Ordering::Acquire,
+                )
+                .is_ok()
+            {
+                return Ok(Some(request));
+            }
         }
-        Ok(request)
+        Ok(None)
     }
     /// Stop admission and release all undrained waiters; repeated close is harmless.
     /// Example: `owner.close()` after the add-in deactivation phase.

@@ -11,6 +11,7 @@ mod comparison;
 mod construction;
 mod corner_component;
 mod curve_format;
+mod diff;
 mod dimension_placement;
 mod dimension_settings;
 mod entity_format;

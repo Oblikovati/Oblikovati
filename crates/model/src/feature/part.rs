@@ -28,10 +28,12 @@ mod repair_bodies_evaluation;
 
 mod direct_edit_evaluation;
 mod hole_evaluation;
+mod incremental;
 mod mark_evaluation;
 mod mirror_evaluation;
 mod move_body_evaluation;
 pub use checkpoints::{CheckpointedPart, PartReplayCheckpoints};
+pub use incremental::IncrementalPartReplay;
 mod delete;
 mod error;
 pub use delete::DeleteBodyDefinition;
