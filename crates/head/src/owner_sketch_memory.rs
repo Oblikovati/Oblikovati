@@ -122,3 +122,20 @@ pub struct HeadConstraintMark {
     pub text: String,
     pub related: Vec<SketchEntityId>,
 }
+
+/// Entity IDs whose constraints should show when "Show constraints for selected objects" is active.
+pub(in crate::owner) fn selected_constraint_entities(
+    picks: &[oblikovati_session::selection::SketchPick],
+    enabled: bool,
+) -> Vec<SketchEntityId> {
+    if !enabled {
+        return Vec::new();
+    }
+    picks
+        .iter()
+        .filter_map(|pick| match pick.target() {
+            oblikovati_session::selection::SketchPickTarget::Entity(id) => Some(id),
+            _ => None,
+        })
+        .collect()
+}
