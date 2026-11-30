@@ -45,7 +45,10 @@ fn a_timed_out_typed_edit_is_cancelled_before_the_owner_later_drains() {
     assert_cancelled_timeout(worker);
     assert_eq!(circle_radius(&workspace, document, sketch), 1.0);
     let before = workspace.session(document).unwrap().undo_labels().len();
-    assert_eq!(owner.drain(1, &SessionHost::new(&mut workspace)).unwrap(), 0);
+    assert_eq!(
+        owner.drain(1, &SessionHost::new(&mut workspace)).unwrap(),
+        0
+    );
     assert_eq!(circle_radius(&workspace, document, sketch), 1.0);
     assert_eq!(
         workspace.session(document).unwrap().undo_labels().len(),
