@@ -41,6 +41,7 @@ pub const BROWSER_METHODS: [&str; 3] = [
 
 pub(super) struct FileHostExtState {
     pub(super) sketch_ext: crate::sketches::ext_state::SketchExtState,
+    pub(super) w3a: crate::w3a::Wave3aState,
     sub_types: Vec<DocumentSubTypeInfo>,
     browser_panes: Vec<BrowserPaneSpec>,
     replaced_refs: BTreeMap<(String, String), String>,
@@ -51,6 +52,7 @@ impl Default for FileHostExtState {
     fn default() -> Self {
         Self {
             sketch_ext: Default::default(),
+            w3a: Default::default(),
             sub_types: documents_ext::default_sub_types(),
             browser_panes: Vec::new(),
             replaced_refs: BTreeMap::new(),
@@ -156,7 +158,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 decode(method, request)
                     .and_then(|req| browser_panes::delete_pane(&mut self.ext.browser_panes, req)),
             ),
-            _ => None,
+            _ => self.ext.w3a.dispatch(self.files, method, request),
         }
     }
 }
