@@ -25,6 +25,8 @@ mod reference_extent;
 #[cfg(target_os = "linux")]
 mod resume_existing_profile;
 #[cfg(target_os = "linux")]
+mod tangent_arc_loop;
+#[cfg(target_os = "linux")]
 mod taper;
 #[cfg(target_os = "linux")]
 mod viewport_chamfer;

@@ -23,6 +23,7 @@ pub use bridge_curve::{
 };
 mod center_point;
 mod centerline;
+mod coincident_snap;
 mod curve_format;
 pub use curve_format::{SketchCurveFormat, SketchCurveFormatChange};
 mod circle;

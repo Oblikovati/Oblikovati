@@ -105,6 +105,7 @@ impl Sketch2D {
         }
         let mut candidate = self.clone();
         candidate.apply_point_candidates(&values[..point_count]);
+        candidate.snap_coincident_points();
         candidate.apply_circle_candidates(&values[point_count..ellipse_start])?;
         candidate.apply_ellipse_values(&values[ellipse_start..offset_start])?;
         candidate.apply_offset_values(&values[offset_start..])?;
