@@ -45,10 +45,15 @@ pub(super) fn copied_prism(
     shape: &Shape,
     lineage: &[(PrismFaceRole, Shape)],
 ) -> Result<(Shape, Vec<(PrismFaceRole, Shape)>), EvaluationFailure> {
-    let (shape, faces, _) = copied_prism_entities(shape, lineage, &[])?;
+    let (shape, faces, _, _) = copied_prism_entities(shape, lineage, &[])?;
     Ok((shape, faces))
 }
-type PrismCopy = (Shape, Vec<(PrismFaceRole, Shape)>, Vec<Shape>);
+type PrismCopy = (
+    Shape,
+    Vec<(PrismFaceRole, Shape)>,
+    Vec<Shape>,
+    PrismProbeReport,
+);
 fn copied_prism_entities(
     shape: &Shape,
     lineage: &[(PrismFaceRole, Shape)],
@@ -69,8 +74,8 @@ fn copied_prism_entities(
         .map(|(index, source)| copied_subentity(&mut copier, index, source))
         .collect::<Result<Vec<_>, _>>()?;
     crate::checked_shape::require_geometry(&copied, "copied prism")?;
-    report::checked_report(&copied, &faces)?;
-    Ok((copied, faces, subentities))
+    let report = report::checked_report(&copied, &faces)?;
+    Ok((copied, faces, subentities, report))
 }
 fn copied_subentity(
     copier: &mut martensite_tktopalgo::brep_builder_api::BRepBuilderAPICopy,
@@ -125,8 +130,7 @@ pub(super) fn capture_prism(
     shape: &Shape,
     lineage: &[(PrismFaceRole, Shape)],
 ) -> Result<PrismProbeSnapshot, EvaluationFailure> {
-    let (shape, faces) = copied_prism(shape, lineage)?;
-    let report = report::checked_report(&shape, &faces)?;
+    let (shape, faces, _, report) = copied_prism_entities(shape, lineage, &[])?;
     Ok(PrismProbeSnapshot {
         shape,
         faces,
@@ -139,9 +143,8 @@ pub(super) fn capture_prism_with_subentities(
     lineage: &[(PrismFaceRole, Shape)],
     subentities: &[Shape],
 ) -> Result<(PrismProbeSnapshot, Vec<Shape>), EvaluationFailure> {
-    let (shape, faces, copied) = copied_prism_entities(shape, lineage, subentities)?;
+    let (shape, faces, copied, report) = copied_prism_entities(shape, lineage, subentities)?;
     verify_subentities(&shape, &copied)?;
-    let report = report::checked_report(&shape, &faces)?;
     Ok((
         PrismProbeSnapshot {
             shape,
@@ -150,6 +153,24 @@ pub(super) fn capture_prism_with_subentities(
             owner: PhantomData,
         },
         copied,
+    ))
+}
+/// Retain a freshly constructed, already-validated prism without deep-copying its BRep.
+pub(super) fn capture_certified_prism_with_subentities(
+    shape: Shape,
+    faces: Vec<(PrismFaceRole, Shape)>,
+    subentities: Vec<Shape>,
+) -> Result<(PrismProbeSnapshot, Vec<Shape>), EvaluationFailure> {
+    verify_subentities(&shape, &subentities)?;
+    let report = report::checked_report(&shape, &faces)?;
+    Ok((
+        PrismProbeSnapshot {
+            shape,
+            faces,
+            report,
+            owner: PhantomData,
+        },
+        subentities,
     ))
 }
 fn verify_subentities(shape: &Shape, subentities: &[Shape]) -> Result<(), EvaluationFailure> {
