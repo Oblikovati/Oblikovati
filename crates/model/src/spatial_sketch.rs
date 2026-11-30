@@ -32,6 +32,9 @@ pub use curve_on_face::{
 #[path = "spatial_sketch_include.rs"]
 mod include;
 pub use include::SpatialSketchIncludedCurve;
+#[path = "spatial_sketch_intersection.rs"]
+mod intersection;
+pub use intersection::{SpatialSketchIntersectionCurve, intersect_planar_face_with_plane};
 #[path = "spatial_sketch_on_face.rs"]
 mod on_face;
 pub use on_face::{SpatialSketchOnFaceConstraint, project_point_onto_plane};
@@ -124,6 +127,7 @@ pub struct SpatialSketch {
     splines: Vec<SpatialSketchControlVertexSpline>,
     curves_on_face: Vec<SpatialSketchCurveOnFace>,
     included_curves: Vec<SpatialSketchIncludedCurve>,
+    intersection_curves: Vec<SpatialSketchIntersectionCurve>,
     center_points: Vec<SketchEntityId>,
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
@@ -158,6 +162,8 @@ pub struct SpatialSketchRecipe {
     pub curves_on_face: Vec<SpatialSketchCurveOnFace>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub included_curves: Vec<SpatialSketchIncludedCurve>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub intersection_curves: Vec<SpatialSketchIntersectionCurve>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub center_points: Vec<SketchEntityId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -409,6 +415,7 @@ impl SpatialSketch {
             splines,
             curves_on_face: Vec::new(),
             included_curves: Vec::new(),
+            intersection_curves: Vec::new(),
             center_points,
             helices,
             constraints,
@@ -480,20 +487,5 @@ impl SpatialSketch {
     }
     pub fn axis_constraints(&self) -> &[SpatialSketchAxisConstraint] {
         &self.axis_constraints
-    }
-    pub fn length_annotations(&self) -> &[SpatialSketchLengthAnnotation] {
-        &self.length_annotations
-    }
-    pub fn radius_annotations(&self) -> &[SpatialSketchRadiusAnnotation] {
-        &self.radius_annotations
-    }
-    pub fn radius_annotation(&self, id: SketchEntityId) -> Option<&SpatialSketchRadiusAnnotation> {
-        self.radius_annotations.iter().find(|ann| ann.id == id)
-    }
-    pub fn helix(&self, id: SketchEntityId) -> Option<&SpatialSketchHelix> {
-        self.helices.iter().find(|helix| helix.id == id)
-    }
-    pub fn visible(&self) -> bool {
-        self.visible
     }
 }

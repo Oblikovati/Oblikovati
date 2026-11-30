@@ -137,6 +137,9 @@ fn reports_create_delface_feature_failed(world: &mut ApplicationWorld) {
 
 #[when("the user clicks Edit")]
 fn user_clicks_edit(world: &mut ApplicationWorld) {
+    if super::super::sketch3d_intersection_curve::handle_error_edit(world) {
+        return;
+    }
     click_modal_control(world, "Edit");
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types and actions for 3D Sketch and Helical Curve authoring (#3918).
-use super::line_types::GuiSpatialMirrorPickMode;
+use super::line_types::{GuiSpatialIntersectionSelector, GuiSpatialMirrorPickMode};
 use super::transform_types::{GuiSpatialTransformMode, GuiSpatialTransformSpace};
 use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
@@ -161,6 +161,13 @@ pub enum GuiSpatialSketchAction {
         sketch: DocumentSketchId,
         curve: SketchEntityId,
     },
+    StartIntersectionCurve,
+    SetIntersectionSelector(GuiSpatialIntersectionSelector),
+    PickIntersectionOriginPlane(GuiOriginPlaneKind),
+    ConfirmIntersectionCurve,
+    CancelIntersectionCurve,
+    EditIntersectionCurveError,
+    CancelIntersectionCurveError,
     StartShowConstraints,
     OpenConstraintVisibilityDialog,
     ToggleConstraintVisibilityFilter(GuiSpatialConstraintFilter),
@@ -283,6 +290,13 @@ impl GuiSpatialSketchAction {
             | Self::RepeatIncludeGeometry
             | Self::BreakIncludedCurveLink { .. }
             | Self::OpenIncludedCurveProperties { .. }
+            | Self::StartIntersectionCurve
+            | Self::SetIntersectionSelector(_)
+            | Self::PickIntersectionOriginPlane(_)
+            | Self::ConfirmIntersectionCurve
+            | Self::CancelIntersectionCurve
+            | Self::EditIntersectionCurveError
+            | Self::CancelIntersectionCurveError
             | Self::StartShowConstraints
             | Self::OpenConstraintVisibilityDialog
             | Self::ToggleConstraintVisibilityFilter(_)

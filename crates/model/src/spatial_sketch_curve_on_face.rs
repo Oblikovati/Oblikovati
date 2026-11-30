@@ -182,6 +182,7 @@ impl SpatialSketch {
         let smooth = self.smooth_constraints;
         let dimensions = self.dimensions;
         let included_curves = self.included_curves;
+        let intersection_curves = self.intersection_curves;
         let mut built = Self::build_validated(
             self.id,
             self.name,
@@ -208,7 +209,27 @@ impl SpatialSketch {
         built.set_validated_dimensions(dimensions)?;
         built.set_validated_curves_on_face(curves_on_face)?;
         built.set_validated_included_curves(included_curves)?;
+        built.set_validated_intersection_curves(intersection_curves)?;
         Ok(built)
+    }
+
+    pub fn length_annotations(&self) -> &[super::SpatialSketchLengthAnnotation] {
+        &self.length_annotations
+    }
+    pub fn radius_annotations(&self) -> &[super::SpatialSketchRadiusAnnotation] {
+        &self.radius_annotations
+    }
+    pub fn radius_annotation(
+        &self,
+        id: SketchEntityId,
+    ) -> Option<&super::SpatialSketchRadiusAnnotation> {
+        self.radius_annotations.iter().find(|ann| ann.id == id)
+    }
+    pub fn helix(&self, id: SketchEntityId) -> Option<&super::SpatialSketchHelix> {
+        self.helices.iter().find(|helix| helix.id == id)
+    }
+    pub fn visible(&self) -> bool {
+        self.visible
     }
 
     pub(super) fn set_validated_curves_on_face(

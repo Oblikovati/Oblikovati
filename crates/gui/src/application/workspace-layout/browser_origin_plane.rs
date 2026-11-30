@@ -7,7 +7,7 @@ pub(super) fn forward_origin_plane_picks(
     plane: GuiOriginPlaneKind,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let routes: [(bool, GuiShellAction); 12] = [
+    let routes: [(bool, GuiShellAction); 13] = [
         (
             state.freeform_box_active,
             GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::PickOriginPlane(plane)),
@@ -69,6 +69,15 @@ pub(super) fn forward_origin_plane_picks(
             GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::PickMirrorOriginPlane(
                 plane,
             )),
+        ),
+        (
+            state
+                .spatial_line
+                .as_ref()
+                .is_some_and(|l| l.intersection_curve.active && !l.intersection_curve.error_open),
+            GuiShellAction::SpatialSketch(
+                crate::GuiSpatialSketchAction::PickIntersectionOriginPlane(plane),
+            ),
         ),
     ];
     for (active, action) in routes {

@@ -4,6 +4,8 @@
 pub(in crate::owner) mod curve_on_face;
 #[path = "owner_spatial_sketch_include.rs"]
 pub(in crate::owner) mod include_geometry;
+#[path = "owner_spatial_sketch_intersection.rs"]
+pub(in crate::owner) mod intersection;
 #[path = "owner_spatial_sketch_on_face.rs"]
 pub(in crate::owner) mod on_face;
 #[path = "owner_spatial_sketch_smooth.rs"]
@@ -43,6 +45,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub point: super::point::SpatialPointToolState,
     pub curve_on_face: curve_on_face::SpatialCurveOnFaceToolState,
     pub include_geometry: include_geometry::SpatialIncludeGeometryToolState,
+    pub intersection_curve: intersection::SpatialIntersectionToolState,
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
     pub coincident: SpatialCoincidentToolState,
@@ -145,6 +148,7 @@ impl<
             point: st.point.gui_state(),
             curve_on_face: st.curve_on_face.gui_state(),
             include_geometry: st.include_geometry.gui_state(spatial_snap),
+            intersection_curve: st.intersection_curve.gui_state(),
             arc_mode: st.arc.mode,
             arc_stage: st.arc.points.len() as u8,
             first_point: st.first_point.map(|(p, _, _)| p),
@@ -256,6 +260,9 @@ impl<
             return Ok(false);
         };
         if let Some(res) = self.dispatch_spatial_curve_on_face_action(document, &action) {
+            return res;
+        }
+        if let Some(res) = self.dispatch_spatial_intersection_action(document, &action) {
             return res;
         }
         if let Some(res) = self.dispatch_spatial_constraint_action(action.clone()) {
@@ -433,6 +440,9 @@ impl<
         }
         if let Some(res) = self.pick_spatial_draw_tool(document, sketch_id, ray, tol) {
             return res.map(Some);
+        }
+        if let Some(handled) = self.pick_spatial_face_draw_tool(document, sketch_id, ray)? {
+            return Ok(Some(handled));
         }
         if self.create_features.spatial_sketch.line.point.active {
             return self

@@ -136,6 +136,25 @@ pub(super) fn draw_controls(
             ui.text("Similar to Project Geometry in a 2D sketch.");
         });
     }
+    let (pos7, size7) = icons.appearance.cell(7);
+    icons.cursor(ui, origin, pos7);
+    icons.command_button(
+        ui,
+        "Intersection Curve",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartIntersectionCurve),
+        state,
+        size7,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Intersection Curve");
+            ui.separator();
+            ui.text(
+                "Creates a 3D sketch curve at the intersection of two faces, surfaces, or planes.",
+            );
+        });
+    }
 }
 
 pub(super) fn modify_controls(

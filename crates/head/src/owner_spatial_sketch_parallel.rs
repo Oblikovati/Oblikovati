@@ -72,6 +72,7 @@ pub(in crate::owner) fn reset_constraint_tools(st: &mut SpatialLineToolState) {
     st.on_face.reset_for_sketch();
     st.curve_on_face.reset_for_sketch();
     st.include_geometry.reset_for_sketch();
+    st.intersection_curve.reset_for_sketch();
     st.trim.reset_for_sketch();
     st.extend.reset_for_sketch();
     st.split.reset_for_sketch();
@@ -164,7 +165,9 @@ pub(in crate::owner) fn cancel_active_constraint_tool(st: &mut SpatialLineToolSt
         st.coincident.reset_for_sketch();
         return true;
     }
-    st.curve_on_face.cancel_on_escape() || st.include_geometry.cancel_on_escape(&mut st.pick_cue)
+    st.curve_on_face.cancel_on_escape()
+        || st.include_geometry.cancel_on_escape(&mut st.pick_cue)
+        || st.intersection_curve.cancel_on_escape()
 }
 
 impl<
@@ -476,15 +479,11 @@ fn parallel_glyph_position(
 }
 
 fn push_double_slash_glyph(axes: &mut Vec<ViewportDatumAxis>, center: [f64; 3], color: Rgba) {
-    let [x, y, z] = center;
-    let dx = 0.08;
-    let dy = 0.14;
-    let gap = 0.09;
-    let segments = [
+    let ([x, y, z], dx, dy, gap) = (center, 0.08, 0.14, 0.09);
+    for (a, b) in [
         ([x - gap - dx, y - dy, z], [x - gap + dx, y + dy, z]),
         ([x + gap - dx, y - dy, z], [x + gap + dx, y + dy, z]),
-    ];
-    for (a, b) in segments {
+    ] {
         let item = ViewportDatumAxis {
             endpoints: [a, b],
             color: color.clone(),

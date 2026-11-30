@@ -5,6 +5,7 @@ pub(crate) mod constraint_visibility_ui;
 pub(crate) mod curve_on_face_ui;
 pub(crate) mod dimension_ui;
 pub(crate) mod include_geometry_ui;
+pub(crate) mod intersection_curve_ui;
 pub mod line_types;
 pub(crate) mod line_ui;
 pub(crate) mod mirror_ui;
