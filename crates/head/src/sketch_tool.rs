@@ -6,6 +6,7 @@ use oblikovati_model::document_sketch::DocumentSketchId;
 pub(crate) enum SketchToolState {
     Fillet(Box<crate::owner::sketch_fillet::SketchFilletState>),
     Chamfer(Box<crate::owner::sketch_fillet::sketch_chamfer::SketchChamferState>),
+    Polygon(Box<crate::owner::sketch_tools_gui::sketch_polygon::SketchPolygonState>),
     BridgeCurve(Box<crate::owner::sketch_tools_gui::bridge_curve::SketchBridgeCurveState>),
     Text(Box<crate::owner::sketch_text::SketchTextTool>),
     Block(Box<crate::owner::block_placement::SketchBlockPlacement>),
@@ -45,6 +46,7 @@ impl SketchToolState {
             Self::Text(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Fillet(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Chamfer(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::Polygon(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::BridgeCurve(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Geometric(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Dimension(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
@@ -72,6 +74,7 @@ impl SketchToolState {
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",
             Self::Chamfer(_) => "Chamfer",
+            Self::Polygon(_) => "Polygon",
             Self::BridgeCurve(_) => "Bridge Curve",
             Self::Text(_) => "Text",
             Self::Geometric(tool) => tool.choice.label(),
@@ -144,6 +147,7 @@ impl SketchToolState {
             Self::Extend(tool) => Some((tool.edit, tool.generation, &tool.preview)),
             Self::Split(tool) => Some((tool.edit, tool.generation, &tool.preview)),
             Self::Offset(tool) => Some((tool.edit, tool.generation, &tool.preview)),
+            Self::Polygon(tool) => Some((tool.edit, tool.generation, &tool.preview)),
             _ => None,
         }
     }

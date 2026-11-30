@@ -75,6 +75,9 @@ impl<
     pub(in crate::owner) fn transform_precise_target(
         &self,
     ) -> Option<(HeadSketchEdit, Option<[f64; 2]>)> {
+        if let Some(SketchToolState::Polygon(tool)) = self.sketch_tool.as_ref() {
+            return Some((tool.edit, tool.cursor));
+        }
         self.move_precise_target()
             .or_else(|| self.copy_precise_target())
             .or_else(|| self.rotate_precise_target())

@@ -123,9 +123,30 @@ pub(super) fn sketch_create_controls(
         ui,
         "Project Geometry",
         crate::icons::IconGlyph::ProjectGeometry,
-        [150., icons.appearance.command_height()],
+        [150., 20.],
     );
     drop(disabled);
+    icons.cursor(ui, origin, [472., 22.]);
+    icons.command_button(
+        ui,
+        "Polygon",
+        GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Polygon),
+        state,
+        [108., 20.],
+        actions,
+    );
+    if ui.is_item_hovered() {
+        ui.tooltip_text("Create a regular polygon (3 to 120 sides).");
+        if state
+            .sketch_polygon
+            .as_ref()
+            .is_some_and(|p| p.dialog_visible && !p.has_center)
+        {
+            actions.push(GuiShellAction::SketchPolygon(
+                crate::GuiSketchPolygonAction::NoteRibbonTooltip,
+            ));
+        }
+    }
 }
 pub(super) fn draw_start_sketch_split(
     ui: &Ui,

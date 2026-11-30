@@ -306,6 +306,7 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::ThreePointArc | GuiSketchTool::TangentArc => IconGlyph::Arc,
         GuiSketchTool::Point => IconGlyph::Point,
         GuiSketchTool::Ellipse => IconGlyph::Ellipse,
+        GuiSketchTool::Polygon => IconGlyph::Polygon,
         GuiSketchTool::SplineInterpolation => IconGlyph::SplineInterpolation,
         GuiSketchTool::BridgeCurve => IconGlyph::BridgeCurve,
         GuiSketchTool::Fillet => IconGlyph::SketchFillet,

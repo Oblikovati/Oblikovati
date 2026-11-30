@@ -466,12 +466,10 @@ pub struct GuiCommandState {
     pub freeform_symmetry_pick: Option<crate::GuiFreeformSymmetryPick>,
     /// Live state for the active Freeform Flatten dialog (#3918).
     pub freeform_flatten: Option<crate::GuiFreeformFlattenState>,
-    /// True while the Freeform Mirror dialog is open for body/plane picking.
     pub freeform_mirror_active: bool,
-    /// Generation-scoped preview snapshot for the active Freeform Mirror draft.
     pub freeform_mirror_preview: Option<crate::GuiFreeformMirrorPreviewState>,
-    /// Latest body or plane pick routed to the active Freeform Mirror dialog.
     pub freeform_mirror_pick: Option<crate::GuiFreeformMirrorPick>,
+    pub sketch_polygon: Option<crate::GuiSketchPolygonStatus>,
     /// Latest browser occurrence pick routed to the active Assembly Mirror Components dialog.
     pub assembly_constraint: Option<crate::GuiAssemblyConstraintState>,
     pub assembly_in_place: Option<crate::GuiAssemblyInPlaceState>,

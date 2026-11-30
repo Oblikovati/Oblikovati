@@ -222,6 +222,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_chamfer_from_gui(action)
         }
+        fn sketch_polygon_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchPolygonAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_polygon_from_gui(action)
+        }
         fn sketch_trim_from_gui(
             &mut self,
             action: oblikovati_gui::GuiSketchTrimAction,

@@ -127,7 +127,7 @@ fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
 fn entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
     action(id).map(crate::marking_menu::MarkingEntry::command)
 }
-pub(crate) const COMMANDS: [(&str, &str); 24] = [
+pub(crate) const COMMANDS: [(&str, &str); 25] = [
     ("Sketch.Line", "Line"),
     ("Sketch.Spline.Interpolation", "Spline Interpolation"),
     ("Sketch.Circle", "Circle"),
@@ -139,6 +139,7 @@ pub(crate) const COMMANDS: [(&str, &str); 24] = [
     ("Sketch.Circle.ThreePoint", "Three Point Circle"),
     ("Sketch.Point", "Point"),
     ("Sketch.Ellipse", "Ellipse"),
+    ("Sketch.Polygon", "Polygon"),
     ("Sketch.Horizontal", "Horizontal"),
     ("Sketch.Vertical", "Vertical"),
     ("Sketch.Coincident", "Coincident"),
@@ -195,6 +196,10 @@ pub(crate) fn action(id: &str) -> Option<(&'static str, GuiShellAction)> {
         "Sketch.Ellipse" => (
             "Ellipse",
             GuiShellAction::PlaceSketchTool(GuiSketchTool::Ellipse),
+        ),
+        "Sketch.Polygon" => (
+            "Polygon",
+            GuiShellAction::PlaceSketchTool(GuiSketchTool::Polygon),
         ),
         "Sketch.Horizontal" => (
             "Horizontal",

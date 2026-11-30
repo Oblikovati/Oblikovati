@@ -98,21 +98,18 @@ impl GuiFrameEngine {
         if !self.ribbon.tips.active() && !self.ribbon.tips.consumed {
             self.command_alias.panel(ui, &request.commands, &keys.typed);
         }
-        self.workspace.draw_status(
-            ui,
-            request,
-            home_was_active,
-            (
-                self.command_alias.text(),
-                self.extrude_dialog
-                    .status_prompt(&request.commands)
-                    .or_else(|| self.create_dialogs.status_prompt(&request.commands))
-                    .or_else(|| self.offset_plane.status_prompt())
-                    .or_else(|| self.direct_edit_dialog.status_prompt())
-                    .or_else(|| self.blend_dialog.status_prompt())
-                    .or_else(|| self.workspaces.status_prompt()),
-            ),
-        );
+        let status_prompt = self
+            .extrude_dialog
+            .status_prompt(&request.commands)
+            .or_else(|| self.create_dialogs.status_prompt(&request.commands))
+            .or_else(|| self.offset_plane.status_prompt())
+            .or_else(|| self.direct_edit_dialog.status_prompt())
+            .or_else(|| self.blend_dialog.status_prompt())
+            .or_else(|| self.workspaces.status_prompt())
+            .or_else(|| self.parameter_editor.status_prompt());
+        let status_args = (self.command_alias.text(), status_prompt);
+        self.workspace
+            .draw_status(ui, request, home_was_active, status_args);
         self.workspace
             .sync_before_docking(&request.commands, home_was_active);
         self.dock_lifecycle.reconcile_native_tabs(ui)?;

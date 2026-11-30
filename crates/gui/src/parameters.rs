@@ -86,6 +86,9 @@ impl GuiParameterEditor {
     pub(crate) fn is_open(&self) -> bool {
         self.panel.is_open()
     }
+    pub(crate) fn status_prompt(&self) -> Option<&'static str> {
+        self.panel.status_prompt()
+    }
     pub(crate) fn needs_snapshot(&self) -> bool {
         self.panel.needs_snapshot()
     }

@@ -29,6 +29,7 @@ glyph_catalog! {
     Arc => "arc",
     Point => "point",
     Ellipse => "ellipse",
+    Polygon => "polygon",
     SplineInterpolation => "spline",
     BridgeCurve => "bridge-curve",
     Dimension => "dimension",
