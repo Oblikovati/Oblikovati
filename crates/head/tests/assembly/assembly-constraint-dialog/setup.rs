@@ -10,9 +10,12 @@ use oblikovati_model::assembly_constraint::{AssemblyConstraintRef, AssemblyConst
 use std::fs;
 use std::path::PathBuf;
 
-pub(super) const PLACE_TITLE: &str = "Place Constraint";
+pub(in super::super) const PLACE_TITLE: &str = "Place Constraint";
 
-pub(super) fn dispatch(world: &mut ApplicationWorld, action: GuiAssemblyConstraintAction) {
+pub(in super::super) fn dispatch(
+    world: &mut ApplicationWorld,
+    action: GuiAssemblyConstraintAction,
+) {
     let _ = world
         .app()
         .owner
@@ -22,7 +25,7 @@ pub(super) fn dispatch(world: &mut ApplicationWorld, action: GuiAssemblyConstrai
     world.pump(Vec::new());
 }
 
-pub(super) fn ac_state(world: &mut ApplicationWorld) -> GuiAssemblyConstraintState {
+pub(in super::super) fn ac_state(world: &mut ApplicationWorld) -> GuiAssemblyConstraintState {
     world
         .state()
         .assembly_constraint
@@ -68,7 +71,7 @@ pub(super) fn stage_and_open_two_ungrounded(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-pub(super) fn stage_and_open_rigid_separated(world: &mut ApplicationWorld) {
+pub(in super::super) fn stage_and_open_rigid_separated(world: &mut ApplicationWorld) {
     let root = scenario_root();
     let scratch = tempfile::tempdir().expect("tempdir for rigid-assembly-separated");
     let asm_dst = scratch

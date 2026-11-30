@@ -12,7 +12,11 @@ mod steps_when_extra;
 
 use super::*;
 use oblikovati_gui::GuiAssemblyConstraintAction;
-use setup::{ac_state, dispatch, last_relationship};
+pub(super) use setup::{
+    PLACE_TITLE as PLACE_CONSTRAINT_TITLE, ac_state, dispatch as dispatch_constraint,
+    stage_and_open_rigid_separated,
+};
+use setup::{dispatch, last_relationship};
 
 pub(super) fn is_constraint_feature(world: &ApplicationWorld) -> bool {
     world.scenario_feature_path.as_ref().is_some_and(|p| {
