@@ -461,6 +461,7 @@ mod sketch3d;
 mod wire_json;
 pub(crate) use wire_json::{decode_wire_arguments as decode, encode_wire_reply as encode};
 mod assembly_api;
+mod assembly_reps_api;
 mod asset_assignments;
 mod asset_commands;
 mod assets;

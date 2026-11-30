@@ -2,15 +2,15 @@
 //! Wire-contract handlers for `assembly.*`, `assemblyConstraints.*`, and `assemblyJoints.*`.
 
 mod bom;
-mod constraints;
+pub(crate) mod constraints;
 mod constraints_health;
 mod derive;
 mod joints;
-mod math;
+pub(crate) mod math;
 mod occurrences;
 mod patterns;
 mod replication;
-mod state;
+pub(crate) mod state;
 
 use oblikovati_api::{Error, wire::*};
 use oblikovati_model::identity::GuidSource;

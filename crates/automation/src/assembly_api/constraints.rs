@@ -410,7 +410,7 @@ fn compute_health<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
     encode(&evaluate_health(rows, &state))
 }
 
-pub(super) fn validate_geom_ref(
+pub(crate) fn validate_geom_ref(
     rows: &[AssemblyOccurrenceRecipe],
     g: &ConstraintGeomRef,
     method: &str,

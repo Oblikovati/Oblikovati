@@ -17,7 +17,7 @@ pub(super) const DERIVE_META_KEY: &str = "__oblikovati_derive_meta__";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct AssemblyApiState {
+pub(crate) struct AssemblyApiState {
     pub options: StoredAssemblyOptions,
     pub end_of_features: i64,
     pub next_pattern_id: u64,
@@ -45,7 +45,7 @@ impl Default for AssemblyApiState {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredAssemblyOptions {
+pub(crate) struct StoredAssemblyOptions {
     pub part_features_initially_adaptive: bool,
     pub defer_update: bool,
     pub only_active_component_is_opaque: bool,
@@ -77,7 +77,7 @@ impl Default for StoredAssemblyOptions {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredPattern {
+pub(crate) struct StoredPattern {
     pub id: u64,
     pub name: String,
     pub kind: String,
@@ -87,7 +87,7 @@ pub(super) struct StoredPattern {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredPatternElement {
+pub(crate) struct StoredPatternElement {
     pub index: i64,
     pub occurrence_id: u64,
     pub suppressed: bool,
@@ -96,20 +96,20 @@ pub(super) struct StoredPatternElement {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredGeomRef {
+pub(crate) struct StoredGeomRef {
     pub occurrence: u64,
     pub entity: String,
 }
 
 impl StoredGeomRef {
-    pub(super) fn from_wire(r: &ConstraintGeomRef) -> Self {
+    pub(crate) fn from_wire(r: &ConstraintGeomRef) -> Self {
         Self {
             occurrence: r.occurrence,
             entity: r.entity.clone(),
         }
     }
 
-    pub(super) fn to_wire(&self) -> ConstraintGeomRef {
+    pub(crate) fn to_wire(&self) -> ConstraintGeomRef {
         ConstraintGeomRef {
             occurrence: self.occurrence,
             entity: self.entity.clone(),
@@ -119,7 +119,7 @@ impl StoredGeomRef {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredConstraintLimits {
+pub(crate) struct StoredConstraintLimits {
     pub has_min: bool,
     pub min: f64,
     pub has_max: bool,
@@ -158,7 +158,7 @@ impl StoredConstraintLimits {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredConstraint {
+pub(crate) struct StoredConstraint {
     pub id: u64,
     pub kind: String,
     pub name: String,
@@ -176,7 +176,7 @@ pub(super) struct StoredConstraint {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredJointLimits {
+pub(crate) struct StoredJointLimits {
     pub has_linear_min: bool,
     pub linear_min: f64,
     pub has_linear_max: bool,
@@ -221,7 +221,7 @@ impl StoredJointLimits {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct StoredJoint {
+pub(crate) struct StoredJoint {
     pub id: u64,
     pub kind: String,
     pub name: String,
@@ -263,7 +263,7 @@ pub(super) struct DeriveEntryMeta {
     pub max_hole_diameter: f64,
 }
 
-pub(super) fn read_state(snapshot: &DocumentSnapshot) -> Result<AssemblyApiState, Error> {
+pub(crate) fn read_state(snapshot: &DocumentSnapshot) -> Result<AssemblyApiState, Error> {
     let Some(resource) = snapshot.resources.get(ASSEMBLY_STATE_KEY) else {
         return Ok(AssemblyApiState::default());
     };
@@ -275,7 +275,7 @@ pub(super) fn read_state(snapshot: &DocumentSnapshot) -> Result<AssemblyApiState
     serde_json::from_str(json).map_err(|cause| Error(format!("decode assembly API state: {cause}")))
 }
 
-pub(super) fn write_state(
+pub(crate) fn write_state(
     snapshot: &mut DocumentSnapshot,
     state: &AssemblyApiState,
 ) -> Result<(), Error> {
@@ -321,7 +321,7 @@ pub(super) fn write_derive_meta(
     Ok(())
 }
 
-pub(super) fn active_assembly<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(crate) fn active_assembly<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &FileWorkspace<O, W, F>,
     method: &str,
 ) -> Result<u64, Error> {
