@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Check Go visibility transfer without asserting kernel precision.
+use super::*;
+use oblikovati_model::{feature::FeatureId, history::DocumentSnapshot, identity::DocumentGuid};
+use oblikovati_persistence::package::{
+    LegacyExtrusionFaceRole, LegacyPartCandidate, LegacyPartStageVerifier,
+    LegacyStagedFeatureIdentity,
+};
+use std::collections::BTreeMap;
+
+#[allow(dead_code)]
+#[path = "../../../../test-utilities/rust/selected_sketch_prism.rs"]
+mod fixture;
+
+struct FakeCapBinding;
+impl oblikovati_persistence::package::LegacyCapBindingVerifier for FakeCapBinding {
+    fn verify(&self, _: &[u8], _: LegacyExtrusionFaceRole) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+struct FakeStageVerifier;
+impl LegacyPartStageVerifier for FakeStageVerifier {
+    fn solve(&self, snapshot: &mut DocumentSnapshot) -> Result<(), String> {
+        fixture::solve_selected_sketches(snapshot);
+        Ok(())
+    }
+    fn qualify_sketch(
+        &self,
+        snapshot: &DocumentSnapshot,
+        sketch: DocumentSketchId,
+    ) -> Result<(), String> {
+        snapshot
+            .require_resolved_sketch(sketch)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+    fn verify(
+        &self,
+        _: &DocumentSnapshot,
+        _: DocumentGuid,
+        _: FeatureId,
+        _: &[u8],
+        role: LegacyExtrusionFaceRole,
+    ) -> Result<(), String> {
+        if role == LegacyExtrusionFaceRole::EndCap {
+            Ok(())
+        } else {
+            Err(format!("role {role:?}: expected end cap"))
+        }
+    }
+}
+fn cap_source(visibility: &str) -> String {
+    let source = include_str!(
+        "../../../../architecture/rust-port/receipts/2026-11-14-go-cap-plane/cube-with-cap-plane.obk"
+    )
+    .replace("\r\n", "\n");
+    source.replacen(
+        "          offset: 0.5",
+        &format!("          offset: 0.5\n          {visibility}"),
+        1,
+    )
+}
+fn identities() -> BTreeMap<u64, LegacyStagedFeatureIdentity> {
+    BTreeMap::from([
+        (
+            2,
+            LegacyStagedFeatureIdentity {
+                id: FeatureId(1),
+                name: "Extrusion1".into(),
+            },
+        ),
+        (
+            3,
+            LegacyStagedFeatureIdentity {
+                id: FeatureId(2),
+                name: "Cap plane".into(),
+            },
+        ),
+    ])
+}
+fn candidate_base(candidate: &LegacyPartCandidate) -> DocumentSnapshot {
+    let mut base = fixture::selected_sketch_document();
+    base.sketches = candidate.sketches.sketches.clone();
+    base.parameters = candidate.sketches.parameters.parameters.clone();
+    base.work_geometry = Default::default();
+    base
+}
+
+fn assert_hidden_after_recipe_roundtrip(staged: &DocumentSnapshot) {
+    assert!(!staged.work_geometry.get(FeatureId(2)).unwrap().is_visible());
+    let recipe = staged.work_geometry.work_geometry_recipe().unwrap();
+    let restored =
+        oblikovati_model::feature::FeatureSequence::from_work_geometry_recipe(&recipe).unwrap();
+    assert!(!restored.get(FeatureId(2)).unwrap().is_visible());
+}
+
+#[test]
+fn hidden_go_face_plane_is_retained_in_the_staged_recipe() {
+    let source = cap_source("visible: false");
+    let package = DocumentPackage::decode(source.as_bytes()).unwrap();
+    let original = package.clone();
+    assert!(
+        package
+            .prepare_legacy_face_offsets()
+            .unwrap_err()
+            .to_string()
+            .contains("retains visibility")
+    );
+    let candidate = package
+        .prepare_legacy_part_candidate(&GoCubeProfile)
+        .unwrap();
+    let document = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    let staged = candidate
+        .stage_part_program(
+            &candidate_base(&candidate),
+            document,
+            &identities(),
+            &FakeStageVerifier,
+        )
+        .unwrap();
+    let target = staged.work_geometry.get(FeatureId(1)).unwrap();
+    let error = candidate
+        .migrate_cap_offset(3, document, target, &FakeCapBinding)
+        .unwrap_err();
+    assert!(error.to_string().contains("retains visibility"));
+    assert_hidden_after_recipe_roundtrip(&staged);
+    assert_eq!(package, original);
+}
+#[test]
+fn malformed_visibility_does_not_change_the_source() {
+    for value in ["null", "not-a-boolean", "123"] {
+        let package =
+            DocumentPackage::decode(cap_source(&format!("visible: {value}")).as_bytes()).unwrap();
+        let before = package.clone();
+        assert!(
+            package
+                .prepare_legacy_part_candidate(&GoCubeProfile)
+                .is_err(),
+            "{value}"
+        );
+        assert_eq!(package, before);
+    }
+}

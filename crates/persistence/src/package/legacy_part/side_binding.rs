@@ -40,6 +40,16 @@ impl LegacyPartCandidate {
         target: &AuthoredFeature<PartFeatureDefinition>,
         witness: &dyn LegacySideLineageWitness,
     ) -> Result<WorkPlaneDefinition, PackageCodecError> {
+        self.require_visible_face_offset(sequence)?;
+        self.migrate_side_offset_for_stage(sequence, document, target, witness)
+    }
+    pub(in crate::package) fn migrate_side_offset_for_stage(
+        &self,
+        sequence: u64,
+        document: DocumentGuid,
+        target: &AuthoredFeature<PartFeatureDefinition>,
+        witness: &dyn LegacySideLineageWitness,
+    ) -> Result<WorkPlaneDefinition, PackageCodecError> {
         let plane = self.validated_face_offset(sequence)?;
         let face = self.migrate_side_face(&plane.face_key, document, target, witness)?;
         Ok(legacy_offset_definition(face, plane.offset))
