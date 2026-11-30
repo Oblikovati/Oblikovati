@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/arc/steps.rs"]
+mod sketch3d_arc;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/bend/steps.rs"]
+mod sketch3d_bend;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/coincident/steps.rs"]
+mod sketch3d_coincident;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/colinear/steps.rs"]
+mod sketch3d_colinear;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/construction/steps.rs"]
+mod sketch3d_construction;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/equal/steps.rs"]
+mod sketch3d_equal;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/extend/steps.rs"]
+mod sketch3d_extend;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/fix/steps.rs"]
+mod sketch3d_fix;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/line/steps.rs"]
+mod sketch3d_line;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/mirror/steps.rs"]
+mod sketch3d_mirror;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/point/steps.rs"]
+mod sketch3d_point;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/split/steps.rs"]
+mod sketch3d_split;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/trim/steps.rs"]
+mod sketch3d_trim;

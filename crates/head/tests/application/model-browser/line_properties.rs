@@ -49,10 +49,22 @@ fn apply_off(world: &mut ApplicationWorld) {
         assert!(!scale.apply_enabled, "expected Scale Apply disabled");
         return;
     }
+    if let Some(line) = world.state().spatial_line
+        && line.mirror.active
+    {
+        assert!(!line.mirror.can_apply, "expected Mirror Apply disabled");
+        return;
+    }
     assert!(!apply_enabled(world), "expected Apply disabled");
 }
 #[then("Apply is enabled")]
 fn apply_on(world: &mut ApplicationWorld) {
+    if let Some(line) = world.state().spatial_line
+        && line.mirror.active
+    {
+        assert!(line.mirror.can_apply, "expected Mirror Apply enabled");
+        return;
+    }
     assert!(apply_enabled(world), "expected Apply enabled");
 }
 #[when("I choose Dashed as the line type")]

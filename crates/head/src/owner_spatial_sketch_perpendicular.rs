@@ -87,6 +87,17 @@ impl<
             GuiSpatialSketchAction::StartTrim => self.start_spatial_trim(),
             GuiSpatialSketchAction::StartExtend => self.start_spatial_extend(),
             GuiSpatialSketchAction::StartSplit => self.start_spatial_split(),
+            GuiSpatialSketchAction::StartMirror | GuiSpatialSketchAction::RepeatMirror => {
+                self.start_spatial_mirror()
+            }
+            GuiSpatialSketchAction::SetMirrorPickMode(mode) => {
+                self.set_spatial_mirror_pick_mode(mode)
+            }
+            GuiSpatialSketchAction::PickMirrorOriginPlane(plane) => {
+                self.pick_spatial_mirror_origin_plane(plane)
+            }
+            GuiSpatialSketchAction::ApplyMirror => return Some(self.apply_spatial_mirror()),
+            GuiSpatialSketchAction::CloseMirror => self.close_spatial_mirror(),
             _ => return None,
         };
         Some(Ok(handled))

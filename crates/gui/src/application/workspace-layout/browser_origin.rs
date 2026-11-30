@@ -94,76 +94,8 @@ pub(crate) fn origin_row(
         }
         forward_origin_pick_to_circular_pattern(picked_axis, row, actions);
         crate::assembly_pattern_dialog::forward_origin_pick(state, picked_axis, row, actions);
-        if state.freeform_box_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformBox(
-                crate::GuiFreeformBoxAction::PickOriginPlane(plane),
-            ));
-        }
-        if state.freeform_sphere_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformSphere(
-                crate::GuiFreeformSphereAction::PickOriginPlane(plane),
-            ));
-        }
-        if state.freeform_cylinder_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformCylinder(
-                crate::GuiFreeformCylinderAction::PickOriginPlane(plane),
-            ));
-        }
-        if state.freeform_torus_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformTorus(
-                crate::GuiFreeformTorusAction::PickOriginPlane(plane),
-            ));
-        }
-        if state.freeform_quadball_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformQuadball(
-                crate::GuiFreeformQuadballAction::PickOriginPlane(plane),
-            ));
-        }
         if let Some(plane) = picked_plane {
-            if state.freeform_plane_active {
-                actions.push(GuiShellAction::FreeformPlane(
-                    crate::GuiFreeformPlaneAction::PickOriginPlane(plane),
-                ));
-            }
-            if state.freeform_add_distance_active {
-                actions.push(GuiShellAction::Freeform(
-                    crate::GuiFreeformAction::AddDistance(
-                        crate::GuiFreeformAddDistanceAction::PickOriginPlane(plane),
-                    ),
-                ));
-            }
-            if state.freeform_align.as_ref().is_some_and(|a| a.active) {
-                actions.push(GuiShellAction::Freeform(
-                    crate::GuiFreeformAction::AlignForm(
-                        crate::GuiFreeformAlignAction::PickOriginPlane(plane),
-                    ),
-                ));
-            }
-            if state.freeform_mirror_active {
-                actions.push(GuiShellAction::Freeform(crate::GuiFreeformAction::Mirror(
-                    crate::GuiFreeformMirrorAction::PickOriginPlane(plane),
-                )));
-            }
-            if state.freeform_flatten.as_ref().is_some_and(|f| f.active) {
-                actions.push(GuiShellAction::FreeformFlatten(
-                    crate::GuiFreeformFlattenAction::PickOriginPlane(plane),
-                ));
-            }
-            if state.section_view.awaiting_plane() {
-                actions.push(GuiShellAction::SectionView(
-                    crate::GuiSectionViewAction::PickOriginPlane(plane),
-                ));
-            }
+            super::browser_origin_plane::forward_origin_plane_picks(state, plane, actions);
         }
         if state.freeform_thicken_active
             && let Some(axis) = picked_axis

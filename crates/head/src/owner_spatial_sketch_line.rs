@@ -50,6 +50,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub trim: super::trim::SpatialTrimToolState,
     pub extend: super::extend::SpatialExtendToolState,
     pub split: super::split::SpatialSplitToolState,
+    pub mirror: super::mirror::SpatialMirrorToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
@@ -108,6 +109,7 @@ impl SpatialLineToolState {
             || self.trim.active
             || self.extend.active
             || self.split.active
+            || self.mirror.active
             || self.fix.any_active()
     }
 
@@ -237,6 +239,7 @@ impl<
             trim_active: st.trim.active,
             extend_active: st.extend.active,
             split_active: st.split.active,
+            mirror: st.mirror.gui_state(),
             coincident_active: st.coincident.active,
             coincident_has_first: st.coincident.first.is_some(),
             colinear_active: st.colinear.active,

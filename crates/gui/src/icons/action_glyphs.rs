@@ -69,7 +69,11 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::CircularPattern
         }
         GuiShellAction::Mirror(crate::GuiMirrorAction::Open)
-        | GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open) => IconGlyph::Mirror,
+        | GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open)
+        | GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::StartMirror
+            | crate::GuiSpatialSketchAction::RepeatMirror,
+        ) => IconGlyph::Mirror,
         GuiShellAction::FitMeshFace(crate::GuiFitMeshFaceAction::Open) => IconGlyph::FitMeshFace,
         GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::Open) => {
             IconGlyph::SketchDrivenPattern

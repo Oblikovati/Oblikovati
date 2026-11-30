@@ -8,6 +8,7 @@ use imgui::{Condition, Ui, WindowFlags};
 pub(crate) mod body_properties;
 pub(crate) mod browser_feature;
 pub(crate) mod browser_origin;
+mod browser_origin_plane;
 #[path = "browser_view.rs"]
 pub(crate) mod browser_view;
 pub(crate) mod document_dock_tabs;
