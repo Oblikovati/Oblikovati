@@ -240,6 +240,39 @@ pub struct GuiSpatialIntersectionState {
     pub error_open: bool,
 }
 
+/// Active selection target inside the `Project Curve to Surface` dialog.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiSpatialProjectPickMode {
+    #[default]
+    Faces,
+    Curves,
+    Direction,
+}
+
+/// Output icon choice inside the `Project Curve to Surface` dialog.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiSpatialProjectOutputMode {
+    #[default]
+    AlongVector,
+    ClosestPoint,
+    WrapToSurface,
+}
+
+/// Live UI state for the floating `Project Curve to Surface` dialog.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialProjectToSurfaceState {
+    pub active: bool,
+    pub editing: Option<SketchEntityId>,
+    pub pick_mode: GuiSpatialProjectPickMode,
+    pub output_mode: GuiSpatialProjectOutputMode,
+    pub face_selected: bool,
+    pub curve_selected: bool,
+    pub direction: Option<oblikovati_model::spatial_sketch::SpatialProjectDirection>,
+    pub direction_enabled: bool,
+    pub can_ok: bool,
+    pub can_apply: bool,
+}
+
 /// Live UI state published by DesktopOwner for active 3D Sketch Line/Arc tools.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSpatialLineState {
@@ -248,6 +281,7 @@ pub struct GuiSpatialLineState {
     pub curve_on_face: GuiSpatialCurveOnFaceState,
     pub include_geometry: GuiSpatialIncludeGeometryState,
     pub intersection_curve: GuiSpatialIntersectionState,
+    pub project_to_surface: GuiSpatialProjectToSurfaceState,
     pub arc_mode: Option<GuiSpatialArcMode>,
     pub arc_stage: u8,
     pub first_point: Option<[f64; 3]>,

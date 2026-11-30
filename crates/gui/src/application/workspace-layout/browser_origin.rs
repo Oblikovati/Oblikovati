@@ -120,6 +120,15 @@ pub(crate) fn origin_row(
                 crate::GuiSpatialSketchAction::PickTransformOriginAxis(axis),
             ));
         }
+        if let Some(axis) = picked_axis
+            && state.spatial_line.as_ref().is_some_and(|l| {
+                l.project_to_surface.active && l.project_to_surface.direction_enabled
+            })
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                crate::GuiSpatialSketchAction::PickProjectToSurfaceDirection(axis),
+            ));
+        }
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         choose_origin_row(state, view, row, actions);

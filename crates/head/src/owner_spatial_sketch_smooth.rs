@@ -46,6 +46,8 @@ impl Default for super::SpatialLineToolState {
             curve_on_face: super::curve_on_face::SpatialCurveOnFaceToolState::default(),
             include_geometry: super::include_geometry::SpatialIncludeGeometryToolState::default(),
             intersection_curve: super::intersection::SpatialIntersectionToolState::default(),
+            project_to_surface:
+                super::project_to_surface::SpatialProjectToSurfaceToolState::default(),
             arc: super::super::arc::SpatialArcToolState::default(),
             bend: super::super::bend::SpatialBendToolState::default(),
             coincident: super::super::coincident::SpatialCoincidentToolState::default(),

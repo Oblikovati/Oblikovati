@@ -64,6 +64,7 @@ impl SpatialLineToolState {
             || self.curve_on_face.active
             || self.include_geometry.active
             || self.intersection_curve.active
+            || self.project_to_surface.active
             || self.arc.mode.is_some()
             || self.bend.active
             || self.coincident.active
@@ -123,6 +124,8 @@ pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) 
     } else if let Some(prompt) = st.curve_on_face.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.include_geometry.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.project_to_surface.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.equal.status_prompt() {
         Some(prompt.to_owned())
@@ -286,6 +289,87 @@ impl<
             .map_err(|cause| cause.to_string())?;
         self.part_scenes.invalidate_presentation();
         Ok(())
+    }
+
+    pub(in crate::owner) fn pick_spatial_draw_or_surface_tool(
+        &mut self,
+        document: u64,
+        sketch_id: DocumentSketchId,
+        ray: [[f64; 3]; 2],
+        tol: f64,
+    ) -> Result<Option<bool>, String> {
+        if let Some(res) = self.pick_spatial_draw_tool(document, sketch_id, ray, tol) {
+            return res.map(Some);
+        }
+        if let Some(handled) = self.pick_spatial_face_draw_tool(document, sketch_id, ray)? {
+            return Ok(Some(handled));
+        }
+        if let Some(handled) = self.pick_spatial_surface_tool(document, sketch_id, ray, tol)? {
+            return Ok(Some(handled));
+        }
+        Ok(None)
+    }
+
+    pub(in crate::owner) fn pick_spatial_line_or_arc_point(
+        &mut self,
+        document: u64,
+        sketch_id: DocumentSketchId,
+        ray: [[f64; 3]; 2],
+        tol: f64,
+    ) -> Result<Option<bool>, String> {
+        if self.create_features.spatial_sketch.line.point.active {
+            return self
+                .place_spatial_point(document, sketch_id, ray, tol)
+                .map(Some);
+        }
+        let st = &self.create_features.spatial_sketch.line;
+        let (snap, infer, plane_index, triad_origin) = (
+            st.snap_object,
+            st.infer_constraints,
+            st.plane_index,
+            st.triad_origin,
+        );
+        let resolved = {
+            let session = self
+                .files
+                .workspace()
+                .session(document)
+                .map_err(|cause| cause.to_string())?;
+            let eval = self.part_scenes.current(session).ok();
+            let planes =
+                eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+            super::pick::resolve_line_pick(
+                session.snapshot(),
+                planes,
+                sketch_id,
+                ray,
+                tol,
+                snap,
+                infer,
+                plane_index,
+                triad_origin,
+            )
+        };
+        if self.create_features.spatial_sketch.line.arc.mode.is_some() {
+            return self
+                .place_spatial_arc_point(
+                    document,
+                    sketch_id,
+                    resolved.position,
+                    resolved.existing_point,
+                    resolved.pick_cue,
+                )
+                .map(Some);
+        }
+        self.place_spatial_line_point(
+            document,
+            sketch_id,
+            resolved.position,
+            resolved.existing_point,
+            resolved.coincident_curve,
+            resolved.pick_cue,
+        )
+        .map(Some)
     }
 }
 

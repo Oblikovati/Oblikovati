@@ -127,6 +127,7 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         "Freeform Mirror",
         "Create Line",
         "Create Spline",
+        "Project Curve to Surface",
     ] {
         if let Some((position, size)) = diagnostics::window_geometry(title) {
             let center = world

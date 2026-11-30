@@ -25,6 +25,7 @@ pub(crate) fn draw_overlays(
     super::curve_on_face_ui::draw_curve_on_face_error(ui, line, actions);
     super::include_geometry_ui::draw_plus_marker(ui, line, area);
     super::intersection_curve_ui::draw_intersection_curve_ui(ui, line, area, actions);
+    super::project_to_surface_ui::draw_project_to_surface_dialog(ui, line, area, actions);
     super::bend_ui::draw_bend_palette(ui, line, area, actions);
     super::mirror_ui::draw_mirror_palette(ui, line, area, actions);
     super::transform_ui::draw_transform_toolbar(ui, line, area, actions);

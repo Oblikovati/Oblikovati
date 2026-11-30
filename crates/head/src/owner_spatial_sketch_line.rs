@@ -8,6 +8,8 @@ pub(in crate::owner) mod include_geometry;
 pub(in crate::owner) mod intersection;
 #[path = "owner_spatial_sketch_on_face.rs"]
 pub(in crate::owner) mod on_face;
+#[path = "owner_spatial_sketch_project_to_surface.rs"]
+pub(in crate::owner) mod project_to_surface;
 #[path = "owner_spatial_sketch_smooth.rs"]
 pub(in crate::owner) mod smooth;
 #[path = "owner_spatial_sketch_transform.rs"]
@@ -23,7 +25,6 @@ use super::equal::SpatialEqualToolState;
 use super::fix::{SpatialFixToolState, fix_gui_fields};
 use super::parallel::{SpatialParallelToolState, reset_constraint_tools, visible_parallel_glyphs};
 use super::perpendicular::{SpatialPerpendicularToolState, visible_perpendicular_glyphs};
-use super::pick::resolve_line_pick;
 use super::spline::{SpatialSplineToolState, spline_gui_fields};
 use super::tangent::{SpatialTangentToolState, visible_tangent_glyphs};
 use super::*;
@@ -46,6 +47,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub curve_on_face: curve_on_face::SpatialCurveOnFaceToolState,
     pub include_geometry: include_geometry::SpatialIncludeGeometryToolState,
     pub intersection_curve: intersection::SpatialIntersectionToolState,
+    pub project_to_surface: project_to_surface::SpatialProjectToSurfaceToolState,
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
     pub coincident: SpatialCoincidentToolState,
@@ -149,6 +151,7 @@ impl<
             curve_on_face: st.curve_on_face.gui_state(),
             include_geometry: st.include_geometry.gui_state(spatial_snap),
             intersection_curve: st.intersection_curve.gui_state(),
+            project_to_surface: st.project_to_surface.gui_state(),
             arc_mode: st.arc.mode,
             arc_stage: st.arc.points.len() as u8,
             first_point: st.first_point.map(|(p, _, _)| p),
@@ -438,61 +441,11 @@ impl<
         if !self.create_features.spatial_sketch.line.tool_active() {
             return self.pick_spatial_ready_mode(document, sketch_id, ray, tol);
         }
-        if let Some(res) = self.pick_spatial_draw_tool(document, sketch_id, ray, tol) {
-            return res.map(Some);
-        }
-        if let Some(handled) = self.pick_spatial_face_draw_tool(document, sketch_id, ray)? {
+        if let Some(handled) =
+            self.pick_spatial_draw_or_surface_tool(document, sketch_id, ray, tol)?
+        {
             return Ok(Some(handled));
         }
-        if self.create_features.spatial_sketch.line.point.active {
-            return self
-                .place_spatial_point(document, sketch_id, ray, tol)
-                .map(Some);
-        }
-        let snap = self.create_features.spatial_sketch.line.snap_object;
-        let infer = self.create_features.spatial_sketch.line.infer_constraints;
-        let plane_index = self.create_features.spatial_sketch.line.plane_index;
-        let triad_origin = self.create_features.spatial_sketch.line.triad_origin;
-        let resolved = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let eval = self.part_scenes.current(session).ok();
-            let planes =
-                eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
-            resolve_line_pick(
-                session.snapshot(),
-                planes,
-                sketch_id,
-                ray,
-                tol,
-                snap,
-                infer,
-                plane_index,
-                triad_origin,
-            )
-        };
-        if self.create_features.spatial_sketch.line.arc.mode.is_some() {
-            return self
-                .place_spatial_arc_point(
-                    document,
-                    sketch_id,
-                    resolved.position,
-                    resolved.existing_point,
-                    resolved.pick_cue,
-                )
-                .map(Some);
-        }
-        self.place_spatial_line_point(
-            document,
-            sketch_id,
-            resolved.position,
-            resolved.existing_point,
-            resolved.coincident_curve,
-            resolved.pick_cue,
-        )
-        .map(Some)
+        self.pick_spatial_line_or_arc_point(document, sketch_id, ray, tol)
     }
 }

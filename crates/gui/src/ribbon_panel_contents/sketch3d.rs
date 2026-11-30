@@ -155,6 +155,23 @@ pub(super) fn draw_controls(
             );
         });
     }
+    let (pos8, size8) = icons.appearance.cell(8);
+    icons.cursor(ui, origin, pos8);
+    icons.command_button(
+        ui,
+        "Project to Surface",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartProjectToSurface),
+        state,
+        size8,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Project to Surface");
+            ui.separator();
+            ui.text("Projects 2D or 3D sketch curves onto selected model faces.");
+        });
+    }
 }
 
 pub(super) fn modify_controls(

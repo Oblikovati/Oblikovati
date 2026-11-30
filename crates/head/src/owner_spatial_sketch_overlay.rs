@@ -109,6 +109,7 @@ pub(in crate::owner) fn append_spatial_line_overlays(
         super::line::curve_on_face::append_curve_on_face_preview(axes, planes, state);
         super::line::include_geometry::append_include_geometry_preview(axes, state);
         super::line::intersection::append_intersection_curve_overlay(planes, state);
+        super::line::project_to_surface::append_project_to_surface_preview(axes, planes, state);
     }
     if active_spatial.is_none() || !(state.active || state.arc.mode.is_some() || state.point.active)
     {
@@ -165,6 +166,9 @@ fn append_saved_spatial_lines(
                 || parallel_hl
                 || perp_hl
                 || state.mirror.is_selected_line(sketch.id(), line.id)
+                || state
+                    .project_to_surface
+                    .is_selected_curve(sketch.id(), line.id)
                 || state.transform.is_selected_line(sketch.id(), line.id)
                 || state.dimension.is_selected_line(sketch.id(), line.id);
             let color =
@@ -238,6 +242,7 @@ fn append_saved_spatial_lines(
         super::line::curve_on_face::append_spatial_curves_on_face(axes, sketch, state);
         super::line::include_geometry::append_spatial_included_curves(axes, sketch, state);
         super::line::intersection::append_spatial_intersection_curves(axes, sketch);
+        super::line::project_to_surface::append_spatial_projected_curves(axes, sketch);
         super::coincident::append_free_points_and_fix_glyphs(axes, sketch, state, active_spatial);
         super::parallel::append_parallel_glyphs(axes, sketch, state, active_spatial);
         super::perpendicular::append_perpendicular_glyphs(axes, sketch, state, active_spatial);

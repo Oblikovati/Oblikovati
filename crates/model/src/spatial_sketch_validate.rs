@@ -150,6 +150,12 @@ impl SpatialSketch {
                 .zip(&other.included_curves)
                 .all(|(a, b)| a.same_recipe(b))
             && self.intersection_curves == other.intersection_curves
+            && self.projected_curves.len() == other.projected_curves.len()
+            && self
+                .projected_curves
+                .iter()
+                .zip(&other.projected_curves)
+                .all(|(a, b)| a.same_recipe(b))
             && self.center_points == other.center_points
             && self.arcs.len() == other.arcs.len()
             && self
@@ -214,6 +220,7 @@ impl SpatialSketch {
             curves_on_face: self.curves_on_face.clone(),
             included_curves: self.included_curves.clone(),
             intersection_curves: self.intersection_curves.clone(),
+            projected_curves: self.projected_curves.clone(),
             center_points: self.center_points.clone(),
             helices: self.helices.clone(),
             constraints: self.constraints.clone(),
@@ -262,6 +269,7 @@ impl SpatialSketch {
         built.set_validated_curves_on_face(recipe.curves_on_face.clone())?;
         built.set_validated_included_curves(recipe.included_curves.clone())?;
         built.set_validated_intersection_curves(recipe.intersection_curves.clone())?;
+        built.set_validated_projected_curves(recipe.projected_curves.clone())?;
         Ok(built)
     }
 

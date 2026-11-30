@@ -128,6 +128,12 @@ impl<
         document: u64,
         action: &oblikovati_gui::GuiSpatialSketchAction,
     ) -> Option<Result<bool, String>> {
+        if let Some(sketch_id) = self.active_spatial_sketch_for(document)
+            && let Some(res) =
+                self.dispatch_spatial_project_to_surface_action(document, sketch_id, action)
+        {
+            return Some(res);
+        }
         use oblikovati_gui::GuiSpatialSketchAction as A;
         match action {
             A::StartCurveOnFace => Some(Ok(self.start_spatial_curve_on_face())),
@@ -190,6 +196,27 @@ impl<
         if let Some(target) = &cof.target_face {
             cof.hover_point = Some(intersect_ray_with_plane(ray, target.origin, target.normal));
         }
+    }
+
+    pub(in crate::owner) fn pick_spatial_surface_tool(
+        &mut self,
+        document: u64,
+        sketch_id: DocumentSketchId,
+        ray: [[f64; 3]; 2],
+        tol: f64,
+    ) -> Result<Option<bool>, String> {
+        let st = &self.create_features.spatial_sketch.line;
+        if st.project_to_surface.active {
+            return self
+                .pick_spatial_project_to_surface(document, sketch_id, ray, tol)
+                .map(Some);
+        }
+        if st.curve_on_face.active {
+            return self
+                .pick_spatial_curve_on_face(document, sketch_id, ray)
+                .map(Some);
+        }
+        Ok(None)
     }
 
     pub(in crate::owner) fn pick_spatial_curve_on_face(
