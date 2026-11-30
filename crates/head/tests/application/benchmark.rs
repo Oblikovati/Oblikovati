@@ -110,6 +110,8 @@ mod common_occurrence_context_menu;
 mod common_relationship_drive;
 #[path = "../assembly/common-relationship-edit/steps.rs"]
 mod common_relationship_edit;
+#[path = "../assembly/common-relationship-other-half/steps.rs"]
+mod common_relationship_other_half;
 #[path = "../assembly/common-relationship-placement/steps.rs"]
 mod common_relationship_placement;
 #[path = "../assembly/common-relationship-suppression/steps.rs"]
