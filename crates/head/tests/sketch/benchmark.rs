@@ -121,6 +121,15 @@ mod explode_block_history;
 #[path = "extend/steps.rs"]
 mod extend;
 #[cfg(target_os = "linux")]
+#[path = "fillet/advanced_steps.rs"]
+mod fillet_advanced_steps;
+#[cfg(target_os = "linux")]
+#[path = "fillet/core_steps.rs"]
+mod fillet_core_steps;
+#[cfg(target_os = "linux")]
+#[path = "fillet/helpers.rs"]
+mod fillet_helpers;
+#[cfg(target_os = "linux")]
 #[path = "fix/fixtures.rs"]
 mod fix_fixtures;
 #[cfg(target_os = "linux")]
@@ -370,6 +379,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "ellipse",
     "equal",
     "extend",
+    "fillet",
     "fix",
     "horizontal",
     "line",

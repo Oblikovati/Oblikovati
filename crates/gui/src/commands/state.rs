@@ -1,28 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Snapshot of command availability and validation.
 use super::*;
-
-/// The current authoring workspace.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiAuthoringContext {
-    #[default]
-    NoDocument,
-    OtherDocument,
-    Part,
-    Sketch,
-    Freeform,
-    ShapeGenerator,
-}
-/// Who owns the application window frame: its minimize, maximize, and close controls and
-/// the title-bar drag and double-click gestures.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiWindowChrome {
-    /// A desktop window; the application draws and handles its own frame controls.
-    #[default]
-    Application,
-    /// A browser tab; the browser owns the window, so the application draws no frame controls.
-    Browser,
-}
+pub use methods::{GuiAuthoringContext, GuiWindowChrome};
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiCommandState {
@@ -314,6 +293,7 @@ pub struct GuiCommandState {
     pub sketch_mirror: Option<crate::GuiSketchMirrorStatus>,
     pub prompt_rows: Vec<crate::GuiPromptRow>,
     pub sketch_chamfer: Option<crate::GuiSketchChamferStatus>,
+    pub sketch_fillet: Option<crate::GuiSketchFilletStatus>,
     pub auto_dimension: Option<crate::GuiAutoDimensionStatus>,
     pub sketch_trim_active: bool,
     pub sketch_extend_active: bool,

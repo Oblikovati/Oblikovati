@@ -352,6 +352,12 @@ impl<
     fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
         self.sketch_chamfer_command(action)
     }
+    fn sketch_fillet_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchFilletAction,
+    ) -> Result<bool, String> {
+        self.sketch_fillet_command(action)
+    }
     fn sketch_polygon_from_gui(
         &mut self,
         action: oblikovati_gui::GuiSketchPolygonAction,

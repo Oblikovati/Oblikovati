@@ -419,6 +419,7 @@ impl<
             sketch_stretch: self.gui_sketch_stretch_status(),
             prompt_rows: self.gui_prompt_rows(),
             sketch_chamfer: self.gui_sketch_chamfer_status(),
+            sketch_fillet: self.gui_sketch_fillet_status(),
             sketch_polygon: self.gui_sketch_polygon_status(),
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),

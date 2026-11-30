@@ -39,6 +39,7 @@ pub(crate) struct ExternalDockWindows {
     pub sketch_stretch: ExternalDockWindow,
     pub sketch_mirror: ExternalDockWindow,
     pub sketch_chamfer: ExternalDockWindow,
+    pub sketch_fillet: ExternalDockWindow,
     pub sketch_polygon: ExternalDockWindow,
     pub polygon_size_token: std::cell::Cell<u64>,
     pub auto_dimension: ExternalDockWindow,
@@ -56,6 +57,7 @@ impl Default for ExternalDockWindows {
             sketch_stretch: ExternalDockWindow::new("Stretch"),
             sketch_mirror: ExternalDockWindow::new(crate::sketch::mirror_tool::MIRROR_WINDOW_TITLE),
             sketch_chamfer: ExternalDockWindow::new("2D Chamfer"),
+            sketch_fillet: ExternalDockWindow::new("2D Fillet"),
             sketch_polygon: ExternalDockWindow::new("Polygon"),
             polygon_size_token: std::cell::Cell::new(0),
             auto_dimension: ExternalDockWindow::new("Auto Dimension"),
@@ -78,6 +80,8 @@ impl ExternalDockWindows {
             .synchronize(state.sketch_mirror.is_some());
         self.sketch_chamfer
             .synchronize(state.sketch_chamfer.is_some());
+        self.sketch_fillet
+            .synchronize(state.sketch_fillet.is_some());
         self.sketch_polygon
             .synchronize(state.sketch_polygon.is_some());
         self.auto_dimension
@@ -114,6 +118,9 @@ impl ExternalDockWindows {
                 crate::GuiShellAction::SketchChamfer(
                     crate::GuiSketchChamferAction::Ok | crate::GuiSketchChamferAction::Cancel,
                 ) => self.sketch_chamfer.synchronize(false),
+                crate::GuiShellAction::SketchFillet(crate::GuiSketchFilletAction::Cancel) => {
+                    self.sketch_fillet.synchronize(false)
+                }
                 crate::GuiShellAction::SketchPolygon(
                     crate::GuiSketchPolygonAction::Done | crate::GuiSketchPolygonAction::Cancel,
                 ) => self.sketch_polygon.synchronize(false),
@@ -138,6 +145,7 @@ impl ExternalDockWindows {
         self.sketch_stretch.register_dockable(registry)?;
         self.sketch_mirror.register_dockable(registry)?;
         self.sketch_chamfer.register_dockable(registry)?;
+        self.sketch_fillet.register_dockable(registry)?;
         self.sketch_polygon.register_dockable(registry)?;
         self.auto_dimension.register_dockable(registry)
     }

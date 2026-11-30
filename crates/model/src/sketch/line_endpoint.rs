@@ -95,4 +95,51 @@ impl Sketch2D {
         target.endpoints[end.index()] = point;
         Ok(())
     }
+
+    /// Detach one arc endpoint onto a fresh defining point, preserving shared points and constraints.
+    /// Example: `sketch.replace_arc_endpoint(arc, SketchLineEnd::Last, [2.0, 0.1], &mut reserve)?;`.
+    pub fn replace_arc_endpoint(
+        &mut self,
+        arc: SketchEntityId,
+        end: SketchLineEnd,
+        position: [f64; 2],
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<SketchLineEndpointReport, SketchEntityEditError> {
+        let previous = self
+            .validate_arc_endpoint_replacement(arc, end, position)
+            .map_err(SketchEntityEditError::Sketch)?;
+        let created = self.reserve_edit_identities(1, reserve)?[0];
+        let mut candidate = self.clone();
+        candidate
+            .add_defining_point(created, position)
+            .map_err(SketchEntityEditError::Sketch)?;
+        candidate
+            .rewire_arc_endpoint(arc, end == SketchLineEnd::First, created)
+            .map_err(SketchEntityEditError::Sketch)?;
+        *self = candidate;
+        Ok(SketchLineEndpointReport {
+            line: arc,
+            previous,
+            created,
+        })
+    }
+
+    fn validate_arc_endpoint_replacement(
+        &self,
+        arc: SketchEntityId,
+        end: SketchLineEnd,
+        position: [f64; 2],
+    ) -> Result<SketchEntityId, SketchError> {
+        let found = self.arc(arc)?;
+        require_position(position)?;
+        let endpoints = [found.start, found.end];
+        for endpoint in endpoints {
+            if self.point(endpoint)?.position == position {
+                return Err(SketchError::Definition(format!(
+                    "arc {arc:?} replacement {position:?}: expected a position distinct from endpoint {endpoint:?}"
+                )));
+            }
+        }
+        Ok(endpoints[end.index()])
+    }
 }

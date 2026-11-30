@@ -24,6 +24,7 @@ pub(super) fn draw(
     crate::sketch::stretch_tool::panel(ui, state, precise, actions, &docks.sketch_stretch);
     crate::sketch::mirror_tool::panel(ui, state, actions, &docks.sketch_mirror);
     crate::sketch::chamfer::panel(ui, state, parameters, actions, &docks.sketch_chamfer);
+    crate::sketch::fillet::panel(ui, state, parameters, actions, &docks.sketch_fillet);
     crate::sketch::polygon::panel(
         ui,
         state,
