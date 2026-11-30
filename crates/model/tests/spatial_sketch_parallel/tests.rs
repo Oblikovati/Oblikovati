@@ -167,6 +167,11 @@ fn align_segment_parallel_to_axis_aligns_diagonal_to_x_and_planes() {
     assert!((ny[2] - 1.5).abs() < 1e-9 && (by[2] - 1.5).abs() < 1e-9);
     assert!(((by[1] - ny[1]) - orig_len).abs() < 1e-9);
 
+    let (nz, bz) = align_segment_parallel_to_axis(a, b, SpatialAxis::Z).unwrap();
+    assert!((nz[0] - 0.5).abs() < 1e-9 && (bz[0] - 0.5).abs() < 1e-9);
+    assert!((nz[1] - 1.0).abs() < 1e-9 && (bz[1] - 1.0).abs() < 1e-9);
+    assert!(((bz[2] - nz[2]) - orig_len).abs() < 1e-9);
+
     let (nxy, bxy) = align_segment_parallel_to_axis(a, b, SpatialAxis::Xy).unwrap();
     assert!((nxy[2] - bxy[2]).abs() < 1e-9);
     let (nxz, bxz) = align_segment_parallel_to_axis(a, b, SpatialAxis::Xz).unwrap();
@@ -175,6 +180,7 @@ fn align_segment_parallel_to_axis_aligns_diagonal_to_x_and_planes() {
     assert!((nyz[0] - byz[0]).abs() < 1e-9);
     assert!(align_segment_parallel_to_axis(a, a, SpatialAxis::X).is_err());
     assert!(align_segment_parallel_to_axis(a, a, SpatialAxis::Y).is_err());
+    assert!(align_segment_parallel_to_axis(a, a, SpatialAxis::Z).is_err());
 
     let points = vec![
         SpatialSketchPoint {

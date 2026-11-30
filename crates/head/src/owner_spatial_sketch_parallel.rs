@@ -2,6 +2,7 @@
 //! Interactive 3D Sketch Parallel constraint tool, Show Constraints glyph overlay, and helpers.
 #[path = "owner_spatial_sketch_parallel_axis.rs"]
 mod axis;
+pub(in crate::owner) use axis::append_spline_handle_overlays;
 
 use super::line::SpatialLineToolState;
 use super::*;
@@ -202,6 +203,10 @@ impl<
             pick_parallel_line(spatial, ray, tol)
         };
         let Some(line_id) = picked else {
+            if let Some(axis) = self.create_features.spatial_sketch.line.parallel.axis {
+                return self
+                    .pick_and_apply_spatial_spline_handle(document, sketch_id, ray, tol, axis);
+            }
             return Ok(false);
         };
         if let Some(axis) = self.create_features.spatial_sketch.line.parallel.axis {

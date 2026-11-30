@@ -79,12 +79,20 @@ pub(in crate::owner) fn visible_axis_glyphs(
         return Vec::new();
     };
     let filter = st.constraint_visibility.applied.parallel;
-    sketch
+    let mut out: Vec<_> = sketch
         .axis_constraints()
         .iter()
         .filter(|a| !a.hidden && entity_glyph_shown(sketch_id, a.line, filter, st))
         .map(|a| (sketch_id, a.id))
-        .collect()
+        .collect();
+    if st.show_constraints && filter {
+        for h in &st.spline.active_handles {
+            if h.sketch_id == sketch_id && h.axis_constraint.is_some() {
+                out.push((sketch_id, h.endpoint_id));
+            }
+        }
+    }
+    out
 }
 
 pub(in crate::owner) fn visible_on_face_glyphs(
@@ -140,13 +148,17 @@ pub(in crate::owner) fn append_coincident_axis_and_on_face_glyphs(
             continue;
         }
         let sel = state.bend.selected_axis_constraint == Some((sketch.id(), axis.id));
+        let active_pick = state.fix.show_constraints_pick
+            && state.selected_line == Some((sketch.id(), axis.line));
         let glyph_color = if sel {
             LINE_SELECTED_BLUE
+        } else if active_pick {
+            ON_FACE_RED
         } else {
             CONSTRAINT_GOLD
         };
         if let Some(pos) = super::super::bend::axis_glyph_position(sketch, axis) {
-            push_cross(axes, pos, 0.24, glyph_color, sel);
+            push_cross(axes, pos, 0.24, glyph_color, sel || active_pick);
         }
         if sel
             && let Some(line) = sketch.line(axis.line)
@@ -170,6 +182,21 @@ pub(in crate::owner) fn append_coincident_axis_and_on_face_glyphs(
                 mid[2] + dir[2] * ext,
             ];
             push_seg(axes, p0, p1, LINE_SELECTED_BLUE, 2.0, true);
+        }
+    }
+    if state.show_constraints && applied.parallel {
+        for h in &state.spline.active_handles {
+            if h.sketch_id != sketch.id() || h.axis_constraint.is_none() {
+                continue;
+            }
+            if let Some(ep) = sketch.point(h.endpoint_id).map(|p| p.position) {
+                let pos = [
+                    ep[0] + h.dir[0] * (h.len * 0.5) + 0.55,
+                    ep[1] + h.dir[1] * (h.len * 0.5),
+                    ep[2] + h.dir[2] * (h.len * 0.5),
+                ];
+                push_cross(axes, pos, 0.24, CONSTRAINT_GOLD, false);
+            }
         }
     }
     for rel in sketch.on_face_constraints() {

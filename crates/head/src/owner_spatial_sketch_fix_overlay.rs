@@ -189,3 +189,36 @@ fn push_lock_glyph(axes: &mut Vec<ViewportDatumAxis>, center: [f64; 3], color: R
         }
     }
 }
+
+pub(super) fn pick_show_constraints_target(
+    spatial: &SpatialSketch,
+    ray: [[f64; 3]; 2],
+    tol: f64,
+) -> Option<(super::SpatialFixTarget, usize)> {
+    let count = |id| super::parallel::count_entity_constraints(spatial, id);
+    let point_tol = tol.min(0.28);
+    if let Some((id, n)) = spatial.points().iter().find_map(|pt| {
+        (super::pick::ray_distance_to_point(ray, pt.position) <= point_tol)
+            .then(|| (pt.id, count(pt.id)))
+            .filter(|(_, n)| *n > 0)
+    }) {
+        return Some((super::SpatialFixTarget::Point(id), n));
+    }
+    if let Some((id, n)) = spatial.arcs().iter().find_map(|arc| {
+        super::select::ray_hits_arc(ray, spatial, arc, tol)
+            .map(|_| (arc.id, count(arc.id)))
+            .filter(|(_, n)| *n > 0)
+    }) {
+        return Some((super::SpatialFixTarget::Arc(id), n));
+    }
+    if let Some((id, n)) = spatial.lines().iter().find_map(|line| {
+        spatial
+            .line_endpoints(line)
+            .is_some_and(|(a, b)| super::owner_sweep::ray_hits_segment(ray, [a, b], tol))
+            .then(|| (line.id, count(line.id)))
+            .filter(|(_, n)| *n > 0)
+    }) {
+        return Some((super::SpatialFixTarget::Line(id), n));
+    }
+    super::pick_fix_target(spatial, ray, tol).map(|t| (t, count(t.entity_id())))
+}

@@ -156,6 +156,7 @@ pub enum GuiSpatialSketchAction {
     ToggleSelectedArcCurvature,
     ToggleSelectedSplineCurvature,
     ToggleSelectedSplinePolygonVisibility,
+    ActivateSplineHandle,
     ToggleSelectedPointCenterPoint,
     OpenSelectOther,
     ToggleOrthoMode,
@@ -245,6 +246,7 @@ impl GuiSpatialSketchAction {
             | Self::ToggleSelectedArcCurvature
             | Self::ToggleSelectedSplineCurvature
             | Self::ToggleSelectedSplinePolygonVisibility
+            | Self::ActivateSplineHandle
             | Self::ToggleSelectedPointCenterPoint
             | Self::OpenSelectOther
             | Self::ToggleOrthoMode

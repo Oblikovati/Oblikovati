@@ -241,6 +241,7 @@ impl<
             .shown_entities
             .insert((sketch_id.0, target.entity_id().0));
         st.fix.show_constraints_status = Some(format!("{count} constraints"));
+        st.pick_cue = (count > 0).then(|| format!("{count}. Constraint"));
         select_fix_target(st, sketch_id, target);
         Ok(true)
     }
@@ -260,10 +261,7 @@ impl<
         let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
             return Ok(None);
         };
-        Ok(pick_fix_target(spatial, ray, tol).map(|target| {
-            let count = super::parallel::count_entity_constraints(spatial, target.entity_id());
-            (target, count)
-        }))
+        Ok(fix_overlay::pick_show_constraints_target(spatial, ray, tol))
     }
 
     fn ray_pick_fix_target(
