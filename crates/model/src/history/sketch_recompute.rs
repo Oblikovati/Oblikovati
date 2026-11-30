@@ -120,6 +120,19 @@ impl DocumentSnapshot {
             .geometry()
             .inspect_entities(&self.parameters, &anchors, options)
     }
+    /// Compute local translation and rotation freedom indicators without solving or changing the document.
+    /// Example: `snapshot.sketch_freedom_indicators(id, Default::default())?;`.
+    pub fn sketch_freedom_indicators(
+        &self,
+        id: DocumentSketchId,
+        options: crate::sketch::SketchMovementOptions,
+    ) -> Result<Vec<crate::sketch::SketchFreedomIndicator>, SketchError> {
+        let placed = self.sketches.get(id)?;
+        let anchors = self.resolve_sketch_projected_points(id)?;
+        placed
+            .geometry()
+            .freedom_indicators(&self.parameters, &anchors, options)
+    }
 }
 
 impl DocumentSnapshot {

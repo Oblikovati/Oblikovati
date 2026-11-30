@@ -33,6 +33,7 @@ pub enum GuiInspectAction {
     OpenRegionProperties,
     CalculateRegions,
     FinishRegionProperties,
+    SetDegreesOfFreedomShown(bool),
 }
 const CANVAS_MENU: &str = "##sketch-canvas-menu";
 const MEASURE_SIZE: [f32; 2] = [300., 380.];
@@ -383,6 +384,7 @@ pub(crate) fn canvas_menu(
     relation_rows(ui, state, actions);
     select_other_row(ui, state, actions);
     isolation_rows(ui, state, actions);
+    super::freedom_glyphs::context_menu_row(ui, state, actions);
     if ui.menu_item("Measure") {
         actions.push(GuiShellAction::Inspect(GuiInspectAction::StartMeasure));
     }
@@ -406,7 +408,7 @@ fn constraint_glyph_rows(
         return false;
     };
     if context.glyph_candidates.len() > 1 {
-        glyph_chooser(ui, context, actions);
+        super::constraint_glyphs::draw_glyph_chooser(ui, context, actions);
     } else if let Some(glyph) = context.glyph {
         if ui.menu_item("Delete") {
             actions.push(GuiShellAction::DeleteContextConstraintGlyph {
@@ -434,29 +436,6 @@ fn constraint_glyph_rows(
         });
     }
     true
-}
-
-fn glyph_chooser(ui: &Ui, context: &GuiSketchContext, actions: &mut Vec<GuiShellAction>) {
-    ui.text("Select constraint");
-    let rows = context.glyph_candidates.len().min(8) as f32;
-    let height =
-        (ui.text_line_height_with_spacing() * rows + 8.).min(ui.io().display_size[1] * 0.5);
-    ui.child_window("##overlapping-constraint-glyphs")
-        .size([240., height])
-        .border(true)
-        .build(|| {
-            let count = i32::try_from(context.glyph_candidates.len()).unwrap_or(i32::MAX);
-            for index in imgui::ListClipper::new(count).begin(ui).iter() {
-                let candidate = &context.glyph_candidates[index as usize];
-                let label = format!("{} (constraint {})", candidate.text, candidate.constraint.0);
-                if ui.menu_item(&label) {
-                    actions.push(GuiShellAction::SelectContextConstraintGlyph {
-                        token: context.token,
-                        glyph: candidate.constraint,
-                    });
-                }
-            }
-        });
 }
 
 fn explode_block_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {

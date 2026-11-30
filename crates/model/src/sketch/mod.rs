@@ -75,6 +75,8 @@ mod entity_delete;
 mod entity_geometry;
 mod entity_order;
 mod error;
+mod freedom_indicators;
+pub use freedom_indicators::{FreedomIndicatorKind, SketchFreedomIndicator};
 mod geometry;
 mod point_ownership;
 pub(crate) use geometry::require_position;

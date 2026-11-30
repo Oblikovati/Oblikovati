@@ -130,6 +130,7 @@ pub use sketch::{
         GuiDimensionPropertiesEdit, GuiDimensionPropertiesSnapshot, GuiDocumentDimensionSettings,
     },
     fillet::{GuiSketchFilletAction, GuiSketchFilletStatus},
+    freedom_glyphs::GuiFreedomIndicator,
     inspect::*,
     line::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField},
     mirror_tool::{GuiSketchMirrorAction, GuiSketchMirrorStage, GuiSketchMirrorStatus},

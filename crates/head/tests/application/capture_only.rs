@@ -59,6 +59,9 @@ const UNIMPLEMENTED_UPSTREAM_FEATURES: &[&str] = &[
     // deformation or 39->40 coupled DOF transition (see slot-center-to-center/FIXTURES.md).
     "slot-center-to-center-10 Record the accepted numeric trial and its side effect",
     "slot-center-to-center-11 Undo and redo the coupled visible change",
+    // Sheet-metal Face, Flange, Flat Pattern, and Project Flat Pattern are not implemented yet;
+    // degrees-of-freedom-02a covers the shared Hide All Degrees of Freedom flow natively.
+    "degrees-of-freedom-02 Hide the displayed indicators",
 ];
 
 pub(super) fn reason(

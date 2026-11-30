@@ -21,6 +21,10 @@ impl PlacedSketch {
     pub fn constraints_shown(&self) -> bool {
         self.constraints_shown
     }
+    /// Whether freedom indicators draw while edited; example: `sketch.degrees_of_freedom_shown()`.
+    pub fn degrees_of_freedom_shown(&self) -> bool {
+        self.degrees_of_freedom_shown
+    }
 }
 impl DocumentSketches {
     /// Change one geometric glyph without changing its relation.
@@ -78,6 +82,16 @@ impl DocumentSketches {
         if shown {
             self.sketches[index].hidden_constraint_glyphs.clear();
         }
+        Ok(())
+    }
+    /// Show or hide degrees-of-freedom indicators; example: `sketches.set_degrees_of_freedom_shown(id, true)?`.
+    pub fn set_degrees_of_freedom_shown(
+        &mut self,
+        id: DocumentSketchId,
+        shown: bool,
+    ) -> Result<(), SketchError> {
+        let index = self.index(id)?;
+        self.sketches[index].degrees_of_freedom_shown = shown;
         Ok(())
     }
 }

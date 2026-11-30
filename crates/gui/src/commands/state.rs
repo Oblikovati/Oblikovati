@@ -261,6 +261,10 @@ pub struct GuiCommandState {
     pub sketch_hud: Option<crate::GuiSketchHud>,
     /// Projected by the frame, which owns the camera.
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
+    /// Whether the edited sketch currently shows degrees-of-freedom indicators.
+    pub degrees_of_freedom_shown: bool,
+    /// Projected red freedom indicators for the edited sketch.
+    pub freedom_indicators: Vec<crate::GuiFreedomIndicator>,
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
     pub active_sketch_constraint: Option<crate::GuiSketchConstraint>,
     pub active_sketch_constraint_picks: usize,

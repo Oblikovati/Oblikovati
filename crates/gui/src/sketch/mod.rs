@@ -13,6 +13,7 @@ pub(crate) mod dimension_edit;
 #[path = "dimension-properties/mod.rs"]
 pub(crate) mod dimension_properties;
 pub(crate) mod fillet;
+pub(crate) mod freedom_glyphs;
 pub(crate) mod inference_scope;
 #[path = "inspect.rs"]
 pub(crate) mod inspect;
@@ -41,6 +42,7 @@ pub(crate) fn draw_viewport_overlays(
     axes::draw(ui, request);
     constraint_dialog::draw_tool_aids(ui, request);
     crate::dimension_labels::draw_dimension_labels(ui, request, dimension_positions);
+    freedom_glyphs::draw_freedom_indicators(ui, request);
     constraint_glyphs::draw_constraint_glyphs(ui, request)
 }
 pub(crate) mod copy_tool;

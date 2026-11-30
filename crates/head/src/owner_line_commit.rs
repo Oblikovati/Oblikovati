@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+#[path = "owner_sketch_freedom.rs"]
+mod sketch_freedom;
 use crate::{HeadWindow, placement_input::SketchPlacementState};
 use oblikovati_gui::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField};
 use oblikovati_model::{
