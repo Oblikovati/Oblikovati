@@ -51,7 +51,13 @@ pub fn resolve_fit_tolerance(
     hole: &str,
     shaft: &str,
 ) -> Result<Tolerance, crate::fits::FitError> {
-    let nominal_mm = nominal * 10. * scale;
+    let raw_mm = nominal * 10. * scale;
+    let rounded_mm = raw_mm.round();
+    let nominal_mm = if (raw_mm - rounded_mm).abs() <= 1e-9 {
+        rounded_mm
+    } else {
+        raw_mm
+    };
     let governing = if hole.is_empty() { shaft } else { hole };
     let band = fit_band(nominal_mm, governing)?;
     if !hole.is_empty() && !shaft.is_empty() {
