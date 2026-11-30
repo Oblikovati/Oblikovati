@@ -6,6 +6,7 @@ pub(crate) mod constraint_visibility_ui;
 pub(crate) mod curve_on_face_ui;
 pub(crate) mod dimension_ui;
 pub mod equation_curve_ui;
+pub mod helix_ui;
 pub(crate) mod include_geometry_ui;
 pub(crate) mod insert_points_ui;
 pub(crate) mod intersection_curve_ui;
@@ -25,8 +26,11 @@ use crate::{
     GuiCommandState, GuiShellAction, application::document_creation::workspaces::WorkspaceArea,
     dockable_window::DockableWindow,
 };
+use helix_ui::{GuiHelicalCurveTableRow, GuiHelixEndCondition};
 use imgui::Ui;
-use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+use oblikovati_model::{
+    document_sketch::DocumentSketchId, sketch::SketchEntityId, spatial_sketch::SpatialSketchHelix,
+};
 use types::{
     GuiHelicalCurveDefinition, GuiHelicalCurvePreview, GuiHelicalCurveRequest,
     GuiSpatialSketchAction,
@@ -104,9 +108,22 @@ pub(crate) struct HelicalCurveDialog {
     axis_end: Option<[f64; 3]>,
     start_point: Option<[f64; 3]>,
     diameter: String,
+    height: String,
     pitch: String,
     revolutions: String,
     taper: String,
+    table_mode: bool,
+    table_rows: Vec<GuiHelicalCurveTableRow>,
+    selected_cell: Option<(usize, usize)>,
+    editing_cell: Option<(usize, usize)>,
+    seen_owner_open: bool,
+    seen_owner_cell_edit: bool,
+    start_cond: GuiHelixEndCondition,
+    start_transition: String,
+    start_flat: String,
+    end_cond: GuiHelixEndCondition,
+    end_transition: String,
+    end_flat: String,
     last_pick_seq: u64,
     attempted: Option<GuiHelicalCurveRequest>,
     submitted: bool,
@@ -143,6 +160,21 @@ impl HelicalCurveDialog {
             .map_or(0, |pick| pick.sequence);
         self.attempted = None;
         self.submitted = false;
+        self.table_mode = false;
+        self.table_rows = vec![
+            GuiHelicalCurveTableRow::default_row(),
+            GuiHelicalCurveTableRow::default_row(),
+        ];
+        self.selected_cell = None;
+        self.editing_cell = None;
+        self.seen_owner_open = false;
+        self.seen_owner_cell_edit = false;
+        self.start_cond = GuiHelixEndCondition::Natural;
+        self.start_transition = "90 deg".into();
+        self.start_flat = "90 deg".into();
+        self.end_cond = GuiHelixEndCondition::Natural;
+        self.end_transition = "90 deg".into();
+        self.end_flat = "90 deg".into();
         if let Some((s, h)) = edit
             && let Some(seed) = state
                 .browser
@@ -154,6 +186,7 @@ impl HelicalCurveDialog {
             self.axis_end = Some(seed.axis_end);
             self.start_point = Some(seed.start_point);
             self.diameter.clone_from(&seed.diameter);
+            self.height = "10 mm".into();
             self.pitch.clone_from(&seed.pitch);
             self.revolutions.clone_from(&seed.revolutions);
             self.taper.clone_from(&seed.taper);
@@ -163,8 +196,9 @@ impl HelicalCurveDialog {
             self.axis_end = None;
             self.start_point = None;
             self.diameter = "10 mm".into();
+            self.height = "10 mm".into();
             self.pitch = "10 mm".into();
-            self.revolutions = "1.000".into();
+            self.revolutions = "1.000 ul".into();
             self.taper = "0 deg".into();
         }
         self.dock.set_open(true);
@@ -190,6 +224,10 @@ impl HelicalCurveDialog {
             self.edit_helix = None;
             self.attempted = None;
             self.submitted = false;
+            self.selected_cell = None;
+            self.editing_cell = None;
+            self.seen_owner_open = false;
+            self.seen_owner_cell_edit = false;
             self.dock.set_open(false);
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ClearHelicalCurve,
@@ -209,6 +247,21 @@ impl HelicalCurveDialog {
         if self.document != state.document || state.active_spatial_sketch != self.sketch {
             self.close(actions);
             return;
+        }
+        if let Some(line) = state.spatial_line.as_ref() {
+            if line.helix.dialog_open {
+                self.seen_owner_open = true;
+            } else if self.seen_owner_open {
+                self.close(actions);
+                return;
+            }
+            if line.helix.table_cell_editing {
+                self.seen_owner_cell_edit = true;
+            } else if self.seen_owner_cell_edit && self.editing_cell.is_some() {
+                self.selected_cell = None;
+                self.editing_cell = None;
+                self.seen_owner_cell_edit = false;
+            }
         }
         if self.submitted && state.helical_curve_preview.is_none() {
             self.close(actions);
@@ -257,7 +310,7 @@ impl HelicalCurveDialog {
             return;
         };
         self.ingest_pick(state, document);
-        crate::widget_abi::fit_viewport_properties(ui, HELICAL_TITLE, area, [300., 340.]);
+        crate::widget_abi::fit_viewport_properties(ui, HELICAL_TITLE, area, [340., 440.]);
         let _border = crate::theme::property_window_border(ui);
         let mut open = true;
         Self::dockable_window(ui, HELICAL_TITLE, &mut open).build(|| {
@@ -294,29 +347,22 @@ impl HelicalCurveDialog {
         sketch: DocumentSketchId,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        crate::theme::property_label(ui, "Definition");
-        ui.text(self.definition.label());
-        let prompt = if self.axis_start.is_none() {
-            "Pick axis start point"
-        } else if self.axis_end.is_none() {
-            "Pick axis end point"
-        } else if self.start_point.is_none() {
-            "Pick helix start point"
-        } else {
-            "Axis and start point defined"
-        };
-        ui.text_disabled(prompt);
-        ui.separator();
-        draw_field(ui, "Diameter", "##helix-diameter", &mut self.diameter);
-        draw_field(ui, "Pitch", "##helix-pitch", &mut self.pitch);
-        draw_field(
-            ui,
-            "Revolutions",
-            "##helix-revolutions",
-            &mut self.revolutions,
-        );
-        draw_field(ui, "Taper", "##helix-taper", &mut self.taper);
-
+        if let Some(_tabs) = ui.tab_bar("##helix-tabs") {
+            if let Some(_shape) = ui.tab_item("Helical Shape") {
+                self.draw_shape_tab(ui, actions);
+            }
+            if let Some(_ends) = ui.tab_item("Helix Ends") {
+                helix_ui::draw_helix_ends_tab(
+                    ui,
+                    &mut self.start_cond,
+                    &mut self.start_transition,
+                    &mut self.start_flat,
+                    &mut self.end_cond,
+                    &mut self.end_transition,
+                    &mut self.end_flat,
+                );
+            }
+        }
         let request = self.current_request(document, sketch);
         if let Some(req) = &request
             && self.attempted.as_ref() != Some(req)
@@ -338,7 +384,7 @@ impl HelicalCurveDialog {
         });
         ui.separator();
         if crate::theme::property_accept(ui, ready)
-            && let Some(req) = request
+            && let Some(req) = request.clone()
         {
             self.submitted = true;
             actions.push(GuiShellAction::SpatialSketch(
@@ -346,36 +392,88 @@ impl HelicalCurveDialog {
             ));
         }
         ui.same_line();
-        if crate::widget_abi::button(ui, "Cancel", [64., 28.])
-            || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
+        let dis_apply = ui.begin_disabled(!ready);
+        if crate::widget_abi::button(ui, "Apply", [64., 28.])
+            && let Some(req) = request
         {
+            self.axis_start = None;
+            self.axis_end = None;
+            self.start_point = None;
+            self.attempted = None;
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::ApplyHelicalCurve(Box::new(req)),
+            ));
+        }
+        drop(dis_apply);
+        ui.same_line();
+        if crate::widget_abi::button(ui, "Cancel", [64., 28.]) {
             self.close(actions);
         }
     }
 
-    fn current_request(
-        &self,
-        document: u64,
-        sketch: DocumentSketchId,
-    ) -> Option<GuiHelicalCurveRequest> {
-        Some(GuiHelicalCurveRequest {
-            document,
-            sketch,
-            edit_helix: self.edit_helix,
-            axis_start: self.axis_start?,
-            axis_end: self.axis_end?,
-            start_point: self.start_point?,
-            definition: self.definition,
-            diameter: self.diameter.clone(),
-            pitch: self.pitch.clone(),
-            revolutions: self.revolutions.clone(),
-            taper: self.taper.clone(),
-        })
+    fn draw_shape_tab(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+        helix_ui::draw_type_group(
+            ui,
+            &mut self.table_mode,
+            &mut self.table_rows,
+            &mut self.editing_cell,
+            actions,
+        );
+        ui.separator();
+        if self.table_mode {
+            helix_ui::draw_parameter_table(
+                ui,
+                &mut self.table_rows,
+                &mut self.selected_cell,
+                &mut self.editing_cell,
+                actions,
+            );
+            return;
+        }
+        helix_ui::draw_definition_combo(
+            ui,
+            &mut self.definition,
+            &mut self.height,
+            &mut self.pitch,
+            &mut self.revolutions,
+            &mut self.taper,
+            actions,
+        );
+        let prompt = if self.axis_start.is_none() {
+            "Pick axis start point"
+        } else if self.axis_end.is_none() {
+            "Pick axis end point"
+        } else if self.start_point.is_none() {
+            "Pick helix start point"
+        } else {
+            "Axis and start point defined"
+        };
+        ui.text_disabled(prompt);
+        ui.separator();
+        helix_ui::draw_labeled_input(ui, "Diameter", "##helix-diameter", &mut self.diameter);
+        let height_disabled = matches!(
+            self.definition,
+            GuiHelicalCurveDefinition::PitchAndRevolution | GuiHelicalCurveDefinition::Spiral
+        );
+        let _dis_h = ui.begin_disabled(height_disabled);
+        helix_ui::draw_labeled_input(ui, "Height", "##helix-height", &mut self.height);
+        drop(_dis_h);
+        let pitch_disabled = self.definition == GuiHelicalCurveDefinition::RevolutionAndHeight;
+        let _dis_p = ui.begin_disabled(pitch_disabled);
+        helix_ui::draw_labeled_input(ui, "Pitch", "##helix-pitch", &mut self.pitch);
+        drop(_dis_p);
+        let rev_disabled = self.definition == GuiHelicalCurveDefinition::PitchAndHeight;
+        let _dis_r = ui.begin_disabled(rev_disabled);
+        helix_ui::draw_labeled_input(
+            ui,
+            "Revolutions",
+            "##helix-revolutions",
+            &mut self.revolutions,
+        );
+        drop(_dis_r);
+        let taper_disabled = self.definition == GuiHelicalCurveDefinition::Spiral;
+        let _dis_t = ui.begin_disabled(taper_disabled);
+        helix_ui::draw_labeled_input(ui, "Taper", "##helix-taper", &mut self.taper);
+        drop(_dis_t);
     }
-}
-
-fn draw_field(ui: &Ui, label: &str, id: &str, value: &mut String) {
-    crate::theme::property_label(ui, label);
-    let _width = ui.push_item_width(-1.);
-    ui.input_text(id, value).build();
 }

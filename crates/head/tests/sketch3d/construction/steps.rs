@@ -389,6 +389,8 @@ fn marking_menu_shows_construction_checked(world: &mut ApplicationWorld) {
             || st.selected_spline_construction
             || st.spline.selected_polygon_segment.is_some()
             || st.spline.selected_handle.is_some()
+            || st.helix.selected_helix_axis.is_some()
+            || st.helix.selected_helix_construction
     );
 }
 

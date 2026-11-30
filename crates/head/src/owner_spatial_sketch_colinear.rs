@@ -49,6 +49,7 @@ impl SpatialLineToolState {
         self.fix.reset_for_sketch();
         self.spline.reset_for_sketch();
         self.equation_curve.reset_for_sketch();
+        self.helix.reset_for_sketch();
         self.clear_pending_input();
         self.selected_line = None;
         self.reposition_preview = false;
@@ -118,6 +119,7 @@ impl SpatialLineToolState {
         self.bend.clear_selection();
         self.spline.clear_selection();
         self.equation_curve.clear_selection();
+        self.helix.clear_selection();
         self.tangent.canceled_spline = None;
         self.candidates.clear();
     }

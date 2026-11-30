@@ -43,6 +43,8 @@ fn build_spring_volume(diameter: f64, wire_radius: f64) -> f64 {
         pitch: 0.6,
         revolutions: 5.0,
         taper_radians: 0.0,
+        construction: false,
+        endpoints: None,
     };
     let (origin, normal) = helix.endpoint(false).unwrap();
     let plane =
@@ -131,6 +133,8 @@ fn helical_spring_sweep_meshes_with_display_mesh() {
         pitch: 0.6,
         revolutions: 1.0,
         taper_radians: 0.0,
+        construction: false,
+        endpoints: None,
     };
     let (origin, normal) = helix.endpoint(false).unwrap();
     let plane =
@@ -214,6 +218,8 @@ fn helical_spring_recomputes_when_helix_diameter_changes() {
         pitch: 0.6,
         revolutions: 5.0,
         taper_radians: 0.0,
+        construction: false,
+        endpoints: None,
     };
     let spatial = SpatialSketch::with_geometry(
         DocumentSketchId(1),

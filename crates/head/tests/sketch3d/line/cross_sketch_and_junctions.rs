@@ -363,6 +363,10 @@ fn open_junction_candidate_list(world: &mut ApplicationWorld) {
         super::super::assembly_occurrence_selection::open_assembly_candidate_list(world);
         return;
     }
+    if !spatial_line_state(world).helix.diameter_annotations.is_empty() {
+        dispatch_spatial(world, GuiSpatialSketchAction::OpenSelectOther);
+        return;
+    }
     dispatch_spatial(
         world,
         GuiSpatialSketchAction::OpenCandidatesAt([0.0, 0.0, 0.0]),

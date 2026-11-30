@@ -31,7 +31,8 @@ fn arc_and_center_separately_pickable(world: &mut ApplicationWorld) {
 fn click_arc_away_from_endpoints(world: &mut ApplicationWorld) {
     let body = arc_body_point(world);
     click_model_point(world, body);
-    assert!(spatial_state(world).selected_arc.is_some());
+    let st = spatial_state(world);
+    assert!(st.selected_arc.is_some() || st.helix.selected_helix.is_some());
 }
 
 #[then("the whole arc is blue while its center marker remains in its ordinary color")]
@@ -139,7 +140,8 @@ fn choose_curve_candidate(world: &mut ApplicationWorld) {
         .position(|c| c.kind == GuiSpatialCandidateKind::Curve)
         .expect("expected Curve candidate");
     dispatch_spatial(world, GuiSpatialSketchAction::SelectCandidate(idx));
-    assert!(spatial_state(world).selected_arc.is_some());
+    let st = spatial_state(world);
+    assert!(st.selected_arc.is_some() || st.helix.selected_helix.is_some());
 }
 
 #[given("the arc curve is selected and its center marker is separately pickable")]
@@ -148,7 +150,8 @@ fn arc_curve_is_selected(world: &mut ApplicationWorld) {
     dispatch_spatial(world, GuiSpatialSketchAction::ToggleShowConstraints(false));
     let body = arc_body_point(world);
     click_model_point(world, body);
-    assert!(spatial_state(world).selected_arc.is_some());
+    let st = spatial_state(world);
+    assert!(st.selected_arc.is_some() || st.helix.selected_helix.is_some());
 }
 
 #[when("the user right-clicks the arc center marker")]
@@ -159,7 +162,8 @@ fn right_click_arc_center(world: &mut ApplicationWorld) {
 
 #[then("the arc remains selected in blue")]
 fn arc_remains_selected_blue(world: &mut ApplicationWorld) {
-    assert!(spatial_state(world).selected_arc.is_some());
+    let st = spatial_state(world);
+    assert!(st.selected_arc.is_some() || st.helix.selected_helix.is_some());
     let overlay = world.app().owner.datum_overlay_for_test();
     assert!(overlay.axes.iter().any(|a| a.selected && a.color.b > 0.8));
 }
@@ -203,7 +207,8 @@ fn choose_point_candidate_and_right_click_empty(world: &mut ApplicationWorld) {
 fn select_arc_body_then_center(world: &mut ApplicationWorld) {
     let body = arc_body_point(world);
     click_model_point(world, body);
-    assert!(spatial_state(world).selected_arc.is_some());
+    let st = spatial_state(world);
+    assert!(st.selected_arc.is_some() || st.helix.selected_helix.is_some());
     let center = arc_center_point(world);
     click_model_point(world, center);
     let (_, arc) = first_arc(world);

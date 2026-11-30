@@ -49,6 +49,7 @@ impl Default for super::SpatialLineToolState {
             project_to_surface:
                 super::project_to_surface::SpatialProjectToSurfaceToolState::default(),
             equation_curve: super::equation_curve::SpatialEquationCurveToolState::default(),
+            helix: super::super::helix::SpatialHelixToolState::default(),
             arc: super::super::arc::SpatialArcToolState::default(),
             bend: super::super::bend::SpatialBendToolState::default(),
             coincident: super::super::coincident::SpatialCoincidentToolState::default(),
@@ -364,6 +365,7 @@ impl super::SpatialLineToolState {
             || self.spline.has_selection()
             || self.include_geometry.selected_curve.is_some()
             || self.equation_curve.selected_curve.is_some()
+            || self.helix.has_selection()
             || self.bend.selected_annotation.is_some()
             || self.bend.selected_axis_constraint.is_some()
     }

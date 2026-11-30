@@ -206,6 +206,7 @@ impl<
         };
         self.refresh_spatial_dimension_pixels(document, sketch_id, window);
         let mut changed = false;
+        let mut escaped_this_frame = false;
         for event in inputs {
             let ViewportEvent::Input(input) = event else {
                 continue;
@@ -245,7 +246,10 @@ impl<
                     key: ViewportKey::Cancel,
                     pressed: true,
                 } => {
-                    changed |= self.handle_spatial_escape();
+                    if !escaped_this_frame {
+                        escaped_this_frame = true;
+                        changed |= self.handle_spatial_escape();
+                    }
                 }
                 ViewportInput::PhysicalKey {
                     key,
@@ -253,8 +257,15 @@ impl<
                     modifiers,
                     ..
                 } => {
-                    changed |=
-                        self.handle_spatial_physical_key(document, sketch_id, *key, *modifiers)?;
+                    if *key == ViewportPhysicalKey::Escape {
+                        if !escaped_this_frame {
+                            escaped_this_frame = true;
+                            changed |= self.handle_spatial_escape();
+                        }
+                    } else {
+                        changed |= self
+                            .handle_spatial_physical_key(document, sketch_id, *key, *modifiers)?;
+                    }
                 }
                 _ => {}
             }
@@ -263,6 +274,17 @@ impl<
     }
 
     fn handle_spatial_escape(&mut self) -> bool {
+        if self.create_features.spatial_sketch.helix_dialog_open {
+            let sp = &mut self.create_features.spatial_sketch;
+            if sp.line.helix.table_cell_editing {
+                sp.line.helix.table_cell_editing = false;
+                return true;
+            }
+            sp.helix_dialog_open = false;
+            sp.preview = None;
+            sp.line.helix.pick_stage = 0;
+            return true;
+        }
         let st = &mut self.create_features.spatial_sketch.line;
         if st.coincident_error {
             st.coincident_error = false;
@@ -318,6 +340,7 @@ impl<
             st.reposition_preview = false;
             st.selected_line = None;
             st.bend.selected_annotation = None;
+            st.helix.selected_helix_diameter = None;
             return true;
         }
         if st.arc.selected_point.is_some() {
@@ -357,7 +380,9 @@ impl<
             st.bend.clear_selection();
             st.equation_curve.clear_selection();
             st.spline.clear_selection();
+            st.helix.clear_selection();
             st.candidates.clear();
+            self.create_features.spatial_sketch.context_helix = None;
             return Ok(true);
         }
         if key == ViewportPhysicalKey::R && modifiers.control && !modifiers.shift {

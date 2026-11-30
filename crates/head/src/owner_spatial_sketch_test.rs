@@ -14,13 +14,15 @@ impl<
 > DesktopOwner<O, W, F, G, R, S>
 {
     pub(crate) fn pick_helical_curve_point_for_test(&mut self, document: u64, point: [f64; 3]) {
-        self.create_features.spatial_sketch.pick_seq += 1;
-        let sequence = self.create_features.spatial_sketch.pick_seq;
-        self.create_features.spatial_sketch.last_pick = Some(GuiHelicalCurveViewportPick {
+        let sp = &mut self.create_features.spatial_sketch;
+        sp.pick_seq += 1;
+        let sequence = sp.pick_seq;
+        sp.last_pick = Some(GuiHelicalCurveViewportPick {
             sequence,
             document,
             point,
         });
+        sp.line.helix.pick_stage = (sp.line.helix.pick_stage + 1).min(3);
     }
 
     pub(crate) fn first_spatial_helix_points_for_test(
