@@ -187,10 +187,8 @@ impl<
                 .pick_spatial_tangent(document, sketch_id, ray, tol)
                 .map(Some);
         }
-        if st.on_face.active {
-            return self
-                .pick_spatial_on_face(document, sketch_id, ray, tol)
-                .map(Some);
+        if st.on_face.active || st.smooth.active {
+            return self.pick_spatial_on_face_or_smooth(document, sketch_id, ray, tol);
         }
         if st.equal.active {
             return self

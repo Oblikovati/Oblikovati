@@ -108,6 +108,7 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::Horizontal => include_str!("../../assets/identity/cmd-sketch-horizontal-32.svg"),
         IconGlyph::Vertical => include_str!("../../assets/identity/cmd-sketch-vertical-32.svg"),
         IconGlyph::Tangent => include_str!("../../assets/identity/cmd-sketch-tangent-32.svg"),
+        IconGlyph::Smooth => include_str!("../../assets/identity/cmd-sketch3d-smooth-g2-32.svg"),
         IconGlyph::Concentric => include_str!("../../assets/identity/cmd-sketch-concentric-32.svg"),
         IconGlyph::Equal => include_str!("../../assets/identity/cmd-sketch-equal-32.svg"),
         IconGlyph::Fix => include_str!("../../assets/identity/cmd-sketch-fix-32.svg"),

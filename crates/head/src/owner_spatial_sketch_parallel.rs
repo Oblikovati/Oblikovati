@@ -68,6 +68,7 @@ pub(in crate::owner) fn reset_constraint_tools(st: &mut SpatialLineToolState) {
     st.parallel.reset_for_sketch();
     st.perpendicular.reset_for_sketch();
     st.tangent.reset_for_sketch();
+    st.smooth.reset_for_sketch();
     st.on_face.reset_for_sketch();
     st.trim.reset_for_sketch();
     st.extend.reset_for_sketch();
@@ -128,6 +129,10 @@ pub(in crate::owner) fn cancel_active_constraint_tool(st: &mut SpatialLineToolSt
     }
     if st.tangent.active {
         st.tangent.cancel_escape();
+        return true;
+    }
+    if st.smooth.active {
+        st.smooth.reset_for_sketch();
         return true;
     }
     if st.on_face.active {

@@ -139,6 +139,7 @@ pub enum GuiSpatialSketchAction {
     StartPerpendicular,
     StartPerpendicularFromSearch,
     StartTangent,
+    StartSmooth,
     StartOnFace,
     StartCurveOnFace,
     StartShowConstraints,
@@ -231,6 +232,7 @@ impl GuiSpatialSketchAction {
             | Self::StartPerpendicular
             | Self::StartPerpendicularFromSearch
             | Self::StartTangent
+            | Self::StartSmooth
             | Self::StartOnFace
             | Self::StartCurveOnFace
             | Self::StartShowConstraints

@@ -48,6 +48,18 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartTangent),
     },
     SearchableCommand {
+        label: "Smooth (G2)",
+        category: "3D Sketch > Constrain > Smooth (G2)",
+        keywords: "smooth g2 curvature",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartSmooth),
+    },
+    SearchableCommand {
+        label: "Smooth (G2)",
+        category: "Sketch > Constrain > Smooth (G2)",
+        keywords: "smooth g2 curvature",
+        action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Smooth),
+    },
+    SearchableCommand {
         label: "Tangent to Surface and Parallel to Plane",
         category: "3D Sketch > Work Features > Plane > Tangent to Surface and Parallel to Plane",
         keywords: "",
