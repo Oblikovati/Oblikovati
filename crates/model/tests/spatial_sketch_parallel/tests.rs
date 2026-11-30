@@ -189,7 +189,13 @@ fn align_segment_parallel_to_axis_aligns_diagonal_to_x_and_planes() {
     assert!((dist3(nxz_fb, bxz_fb) - 2.0).abs() < 1e-9);
     assert!(align_segment_parallel_to_axis(a, a, SpatialAxis::Xz).is_err());
     let (nyz, byz) = align_segment_parallel_to_axis(a, b, SpatialAxis::Yz).unwrap();
-    assert!((nyz[0] - byz[0]).abs() < 1e-9);
+    assert!((nyz[0] - 0.5).abs() < 1e-9 && (byz[0] - 0.5).abs() < 1e-9);
+    assert!((dist3(nyz, byz) - orig_len).abs() < 1e-9);
+    let (nyz_fb, byz_fb) =
+        align_segment_parallel_to_axis([0.0, 0.0, 0.0], [2.0, 0.0, 0.0], SpatialAxis::Yz).unwrap();
+    assert!((nyz_fb[0] - 1.0).abs() < 1e-9 && (byz_fb[0] - 1.0).abs() < 1e-9);
+    assert!((dist3(nyz_fb, byz_fb) - 2.0).abs() < 1e-9);
+    assert!(align_segment_parallel_to_axis(a, a, SpatialAxis::Yz).is_err());
     assert!(align_segment_parallel_to_axis(a, a, SpatialAxis::X).is_err());
     assert!(align_segment_parallel_to_axis(a, a, SpatialAxis::Y).is_err());
     assert!(align_segment_parallel_to_axis(a, a, SpatialAxis::Z).is_err());
