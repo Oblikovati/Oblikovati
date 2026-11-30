@@ -58,6 +58,7 @@ impl CapturedBlendTopology {
             mark_overlays: self.mark_overlays,
             finish_face_colors: self.finish_face_colors,
             cached_properties: self.cached_properties,
+            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
         }
     }
 
@@ -97,6 +98,7 @@ impl CapturedBlendTopology {
             mark_overlays: self.mark_overlays,
             finish_face_colors: self.finish_face_colors,
             cached_properties: self.cached_properties,
+            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
         })
     }
 }

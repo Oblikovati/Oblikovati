@@ -22,6 +22,7 @@ pub struct BlendNamedTopology {
     mark_overlays: Vec<crate::DisplayTriangle>,
     finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
     cached_properties: Option<crate::ReleaseProbeProperties>,
+    cached_body_properties: std::sync::Arc<std::sync::OnceLock<crate::AnalyticBodyProperties>>,
 }
 
 mod capture;
@@ -29,6 +30,7 @@ mod coil;
 mod derived;
 mod direct_edit;
 mod extrusion_boolean;
+mod history_index;
 mod hole;
 mod loft;
 mod result_names;
@@ -41,6 +43,32 @@ mod sweep;
 pub(in crate::prism::named) use capture::CapturedBlendTopology;
 
 impl BlendNamedTopology {
+    pub(super) fn from_derived_bindings(
+        resolution: Option<PrismResolution>,
+        live: Vec<Vec<u8>>,
+        deleted: Vec<Vec<u8>>,
+        bindings: ExactReferenceBindings<Shape>,
+        active_body: Vec<u8>,
+        primary_body: Vec<u8>,
+        shape: Shape,
+    ) -> Self {
+        Self {
+            resolution,
+            achieved_tolerance: None,
+            live,
+            deleted,
+            splits: BTreeMap::new(),
+            bindings,
+            active_body,
+            primary_body,
+            shape,
+            thread_overlays: Vec::new(),
+            mark_overlays: Vec::new(),
+            finish_face_colors: BTreeMap::new(),
+            cached_properties: None,
+            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+        }
+    }
     pub(in crate::prism::named) fn is_surface(&self) -> bool {
         matches!(self.shape.shape_type(), Ok(ShapeEnum::Shell))
     }
@@ -85,6 +113,7 @@ impl BlendNamedTopology {
             mark_overlays: self.mark_overlays.clone(),
             finish_face_colors: self.finish_face_colors.clone(),
             cached_properties: self.cached_properties.clone(),
+            cached_body_properties: std::sync::Arc::clone(&self.cached_body_properties),
         })
     }
     pub(in crate::prism::named) fn native_edge<'a>(
@@ -140,7 +169,12 @@ impl BlendNamedTopology {
         key: &[u8],
     ) -> Result<crate::AnalyticBodyProperties, String> {
         let body = self.bindings.bind(history, document, key, 4)?;
-        crate::analytic_body::integrate_body(body)
+        if let Some(cached) = self.cached_body_properties.get() {
+            return Ok(cached.clone());
+        }
+        let properties = crate::analytic_body::integrate_body(body)?;
+        let _ = self.cached_body_properties.set(properties.clone());
+        Ok(properties)
     }
     /// Tessellate a detached copy for display; example: `named.display_triangles(options)?`.
     pub fn display_triangles(
@@ -378,6 +412,7 @@ impl BlendCandidate {
             mark_overlays: Vec::new(),
             finish_face_colors: BTreeMap::new(),
             cached_properties: None,
+            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
         })
     }
 
@@ -420,6 +455,7 @@ fn shapes(shape: &Shape, kind: ShapeEnum) -> Result<Vec<Shape>, String> {
         .collect()
 }
 
+#[cfg(test)]
 fn direct_name(
     history: &[BlendHistoryRecord],
     output: &Shape,
@@ -427,44 +463,7 @@ fn direct_name(
     document: DocumentGuid,
     feature: FeatureId,
 ) -> Result<Option<Vec<u8>>, String> {
-    let mut retained = Vec::new();
-    let mut generated = Vec::new();
-    for record in history {
-        let source_kind = ReferenceEnvelope::decode(&record.name)
-            .map_err(|cause| cause.to_string())?
-            .kind;
-        if source_kind == kind
-            && (record.source.is_same(output)
-                || record.modified.iter().any(|shape| shape.is_same(output)))
-        {
-            retained.push(record);
-        }
-        if record.generated.iter().any(|shape| shape.is_same(output)) {
-            generated.push(record.name.clone());
-        }
-    }
-    // The temporary tool has no prior owner references. A sole saved name
-    // can survive this merge, subject to uniqueness across result entities.
-    if generated.is_empty() && retained.len() > 1 {
-        let mut persistent = retained.iter().filter(|record| !record.transient);
-        if let (Some(target), None) = (persistent.next(), persistent.next()) {
-            return Ok(Some(target.name.clone()));
-        }
-    }
-    match (retained.len(), generated.is_empty()) {
-        (1, true) => Ok(retained.pop().map(|record| record.name.clone())),
-        (0, false) => {
-            DerivedReferenceName::new(document, feature.0, kind, "generated", &generated)?
-                .encode()
-                .map(Some)
-        }
-        (0, true) => Ok(None),
-        _ => Err(format!(
-            "blend result kind {kind}, retained {}, generated {}: expected one unambiguous history",
-            retained.len(),
-            generated.len()
-        )),
-    }
+    history_index::HistoryIndex::build(history)?.direct_name(output, kind, document, feature)
 }
 
 fn verify_round_trip(

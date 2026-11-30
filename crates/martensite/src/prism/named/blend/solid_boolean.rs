@@ -138,7 +138,7 @@ fn checked_boolean(
     let result = single_solid(boolean.shape(), operation)?;
     crate::checked_shape::require_geometry(&result, &format!("{operation} result"))
         .map_err(|error| error.to_string())?;
-    validate_result_faces(&result, operation)?;
+    validate_result_faces(target, &result, operation)?;
     let resolved_tools = tools
         .iter()
         .filter_map(|tool| Some((&tool.shape, tool.resolution?)));
@@ -175,14 +175,20 @@ fn checked_boolean(
     Ok((result, achieved, after))
 }
 
-fn validate_result_faces(result: &Shape, operation: &str) -> Result<(), String> {
+fn validate_result_faces(target: &Shape, result: &Shape, operation: &str) -> Result<(), String> {
     let faces = entities(result, ShapeEnum::Face)?;
     if faces.is_empty() {
         return Err(format!(
             "{operation} result faces []: expected nonempty solid boundaries"
         ));
     }
+    let mut unchanged = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(target, ShapeEnum::Face, &mut unchanged)
+        .map_err(|error| format!("map target faces: {error}"))?;
     for face in faces {
+        if unchanged.find_index(&face) > 0 {
+            continue;
+        }
         let mut properties = GProps::new();
         BRepGProp::surface_properties(&face, &mut properties, false, false)
             .map_err(|error| format!("{operation} result face: expected analytic area: {error}"))?;
