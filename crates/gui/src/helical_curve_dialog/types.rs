@@ -110,6 +110,12 @@ pub enum GuiSpatialSketchAction {
     CloseMirror,
     StartCoincident,
     StartColinear,
+    StartDimension,
+    ToggleDrivenDimension,
+    SetDimensionEditorText(String),
+    ConfirmDimensionEditor,
+    CloseDimensionEditor,
+    OpenDimensionEditor(SketchEntityId),
     StartEqual,
     StartEqualFromSearch,
     StartFix,
@@ -185,6 +191,12 @@ impl GuiSpatialSketchAction {
             | Self::CloseMirror
             | Self::StartCoincident
             | Self::StartColinear
+            | Self::StartDimension
+            | Self::ToggleDrivenDimension
+            | Self::SetDimensionEditorText(_)
+            | Self::ConfirmDimensionEditor
+            | Self::CloseDimensionEditor
+            | Self::OpenDimensionEditor(_)
             | Self::StartEqual
             | Self::StartEqualFromSearch
             | Self::StartFix

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Colinear constraint tool.
 use super::line::{LINE_STATUS_HINT, REPOSITION_STATUS_HINT, SpatialLineToolState};
+use super::parallel::reset_constraint_tools;
 use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -37,8 +38,59 @@ impl SpatialColinearToolState {
     }
 }
 
+impl SpatialLineToolState {
+    pub(in crate::owner) fn reset_for_sketch(&mut self) {
+        self.active = false;
+        self.point.reset_for_sketch();
+        self.arc.reset_for_sketch();
+        self.bend.reset_for_sketch();
+        reset_constraint_tools(self);
+        self.dimension.reset_for_sketch();
+        self.fix.reset_for_sketch();
+        self.spline.reset_for_sketch();
+        self.clear_pending_input();
+        self.selected_line = None;
+        self.reposition_preview = false;
+        self.selected_constraint = None;
+        self.pick_cue = None;
+        self.candidates.clear();
+        self.coincident_error = false;
+        self.hover_point = None;
+    }
+
+    pub(in crate::owner) fn tool_active(&self) -> bool {
+        self.active
+            || self.point.active
+            || self.arc.mode.is_some()
+            || self.bend.active
+            || self.coincident.active
+            || self.colinear.active
+            || self.dimension.active
+            || self.equal.active
+            || self.parallel.active
+            || self.perpendicular.active
+            || self.tangent.active
+            || self.trim.active
+            || self.extend.active
+            || self.split.active
+            || self.mirror.active
+            || self.fix.any_active()
+    }
+
+    pub(in crate::owner) fn clear_pending_input(&mut self) {
+        self.first_point = None;
+        self.length_text.clear();
+        self.length_locked = false;
+        self.length_tooltip = None;
+        self.second_text.clear();
+        self.second_active = false;
+    }
+}
+
 pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) -> Option<String> {
-    if let Some(prompt) = st.trim.status_prompt() {
+    if let Some(prompt) = st.dimension.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.trim.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.extend.status_prompt() {
         Some(prompt.to_owned())

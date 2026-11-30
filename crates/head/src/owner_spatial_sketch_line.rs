@@ -51,6 +51,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub extend: super::extend::SpatialExtendToolState,
     pub split: super::split::SpatialSplitToolState,
     pub mirror: super::mirror::SpatialMirrorToolState,
+    pub dimension: super::dimension::SpatialDimensionToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
     pub triad_origin: [f64; 3],
@@ -74,53 +75,6 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub last_command_was_line: bool,
     pub hover_point: Option<[f64; 3]>,
     pub hud_pixel: [i32; 2],
-}
-
-impl SpatialLineToolState {
-    pub(in crate::owner) fn reset_for_sketch(&mut self) {
-        self.active = false;
-        self.point.reset_for_sketch();
-        self.arc.reset_for_sketch();
-        self.bend.reset_for_sketch();
-        reset_constraint_tools(self);
-        self.fix.reset_for_sketch();
-        self.spline.reset_for_sketch();
-        self.clear_pending_input();
-        self.selected_line = None;
-        self.reposition_preview = false;
-        self.selected_constraint = None;
-        self.pick_cue = None;
-        self.candidates.clear();
-        self.coincident_error = false;
-        self.hover_point = None;
-    }
-
-    pub(in crate::owner) fn tool_active(&self) -> bool {
-        self.active
-            || self.point.active
-            || self.arc.mode.is_some()
-            || self.bend.active
-            || self.coincident.active
-            || self.colinear.active
-            || self.equal.active
-            || self.parallel.active
-            || self.perpendicular.active
-            || self.tangent.active
-            || self.trim.active
-            || self.extend.active
-            || self.split.active
-            || self.mirror.active
-            || self.fix.any_active()
-    }
-
-    pub(in crate::owner) fn clear_pending_input(&mut self) {
-        self.first_point = None;
-        self.length_text.clear();
-        self.length_locked = false;
-        self.length_tooltip = None;
-        self.second_text.clear();
-        self.second_active = false;
-    }
 }
 
 impl<
@@ -240,6 +194,7 @@ impl<
             extend_active: st.extend.active,
             split_active: st.split.active,
             mirror: st.mirror.gui_state(),
+            dimension: st.dimension.gui_state(sketch_id, spatial_snap),
             coincident_active: st.coincident.active,
             coincident_has_first: st.coincident.first.is_some(),
             colinear_active: st.colinear.active,

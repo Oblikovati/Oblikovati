@@ -14,6 +14,26 @@ struct SearchableCommand {
 
 const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
+        label: "Dimension",
+        category: "3D Sketch > Constrain > Dimension",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartDimension),
+    },
+    SearchableCommand {
+        label: "Driven Dimension",
+        category: "3D Sketch > Format > Driven Dimension",
+        keywords: "",
+        action: || {
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ToggleDrivenDimension)
+        },
+    },
+    SearchableCommand {
+        label: "Dimension",
+        category: "Route > Constrain > Dimension",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartDimension),
+    },
+    SearchableCommand {
         label: "Tangent",
         category: "3D Sketch > Constrain > Tangent",
         keywords: "",

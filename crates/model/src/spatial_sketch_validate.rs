@@ -162,6 +162,12 @@ impl SpatialSketch {
                 .iter()
                 .zip(&other.radius_annotations)
                 .all(|(a, b)| a.same_recipe(b))
+            && self.dimensions.len() == other.dimensions.len()
+            && self
+                .dimensions
+                .iter()
+                .zip(&other.dimensions)
+                .all(|(a, b)| a.same_recipe(b))
             && self.helices.len() == other.helices.len()
             && self
                 .helices
@@ -200,13 +206,14 @@ impl SpatialSketch {
             tangent_constraints: self.tangent_constraints.clone(),
             length_annotations: self.length_annotations.clone(),
             radius_annotations: self.radius_annotations.clone(),
+            dimensions: self.dimensions.clone(),
             visible: self.visible,
         }
     }
 
     /// Validate saved geometry; example: `SpatialSketch::from_recipe(&recipe)?`.
     pub fn from_recipe(recipe: &SpatialSketchRecipe) -> Result<Self, String> {
-        Self::build_validated(
+        let mut built = Self::build_validated(
             recipe.id,
             recipe.name.clone(),
             recipe.points.clone(),
@@ -226,7 +233,9 @@ impl SpatialSketch {
             recipe.length_annotations.clone(),
             recipe.radius_annotations.clone(),
             recipe.visible,
-        )
+        )?;
+        built.set_validated_dimensions(recipe.dimensions.clone())?;
+        Ok(built)
     }
 
     pub fn fix_constraints(&self) -> &[SpatialSketchFixConstraint] {

@@ -82,6 +82,7 @@ impl Default for SpatialLineToolState {
             extend: super::extend::SpatialExtendToolState::default(),
             split: super::split::SpatialSplitToolState::default(),
             mirror: super::mirror::SpatialMirrorToolState::default(),
+            dimension: super::dimension::SpatialDimensionToolState::default(),
             spline: super::spline::SpatialSplineToolState::default(),
             first_point: None,
             triad_origin: [0.0, 0.0, 0.0],

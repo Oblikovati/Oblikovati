@@ -159,7 +159,8 @@ fn append_saved_spatial_lines(
                 || equal_first
                 || parallel_hl
                 || perp_hl
-                || state.mirror.is_selected_line(sketch.id(), line.id);
+                || state.mirror.is_selected_line(sketch.id(), line.id)
+                || state.dimension.is_selected_line(sketch.id(), line.id);
             let color =
                 super::fix::spatial_line_color(sketch, line, state, selected, axis_selected);
             let width = if selected { 2.6 } else { 2.0 };
@@ -179,7 +180,8 @@ fn append_saved_spatial_lines(
             };
             let key = (sketch.id(), arc.id);
             let selected = state.arc.selected_arc == Some(key)
-                || state.equal.is_first_arc(sketch.id(), arc.id);
+                || state.equal.is_first_arc(sketch.id(), arc.id)
+                || state.dimension.is_selected_arc(sketch.id(), arc.id);
             let hovered = !selected && state.arc.hovered_arc == Some(key);
             let color = super::fix::spatial_arc_color(sketch, arc, state, selected, hovered);
             let width = if selected {
@@ -231,6 +233,7 @@ fn append_saved_spatial_lines(
         super::parallel::append_parallel_glyphs(axes, sketch, state, active_spatial);
         super::perpendicular::append_perpendicular_glyphs(axes, sketch, state, active_spatial);
         super::tangent::append_tangent_glyphs(axes, sketch, state, active_spatial);
+        super::dimension::append_dimension_overlays(axes, sketch, state);
         for ann in sketch.radius_annotations() {
             let Some((mid, text_pos)) = super::bend::bend_leader_segment(sketch, ann) else {
                 continue;

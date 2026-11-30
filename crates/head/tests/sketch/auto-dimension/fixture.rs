@@ -152,15 +152,6 @@ pub(super) fn press_ctrl_z(world: &mut ApplicationWorld) {
 }
 
 pub(super) fn press_escape(world: &mut ApplicationWorld) {
-    world.pump(vec![
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }),
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: false,
-        }),
-    ]);
+    world.escape();
     world.pump(Vec::new());
 }

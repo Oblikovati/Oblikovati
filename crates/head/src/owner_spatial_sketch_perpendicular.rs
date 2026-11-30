@@ -74,6 +74,20 @@ impl<
         let handled = match action {
             GuiSpatialSketchAction::StartCoincident => self.start_spatial_coincident(),
             GuiSpatialSketchAction::StartColinear => self.start_spatial_colinear(),
+            GuiSpatialSketchAction::StartDimension => self.start_spatial_dimension(),
+            GuiSpatialSketchAction::ToggleDrivenDimension => self.toggle_spatial_driven_dimension(),
+            GuiSpatialSketchAction::SetDimensionEditorText(text) => {
+                self.set_spatial_dimension_editor_text(text)
+            }
+            GuiSpatialSketchAction::ConfirmDimensionEditor => {
+                return Some(self.confirm_spatial_dimension_editor());
+            }
+            GuiSpatialSketchAction::CloseDimensionEditor => {
+                return Some(self.close_spatial_dimension_editor());
+            }
+            GuiSpatialSketchAction::OpenDimensionEditor(id) => {
+                return Some(self.open_spatial_dimension_editor(id));
+            }
             GuiSpatialSketchAction::StartEqual => self.start_spatial_equal(false),
             GuiSpatialSketchAction::StartEqualFromSearch => self.start_spatial_equal(true),
             GuiSpatialSketchAction::StartFix => self.start_spatial_fix(),

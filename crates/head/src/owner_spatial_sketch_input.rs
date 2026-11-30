@@ -206,6 +206,7 @@ impl<
         let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
             return Ok(false);
         };
+        self.refresh_spatial_dimension_pixels(document, sketch_id, window);
         let mut changed = false;
         for event in inputs {
             let ViewportEvent::Input(input) = event else {

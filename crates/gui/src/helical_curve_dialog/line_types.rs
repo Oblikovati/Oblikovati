@@ -57,6 +57,35 @@ pub struct GuiSpatialMirrorState {
     pub can_apply: bool,
 }
 
+/// One placed 3D sketch dimension annotation projected to viewport screen pixels.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiSpatialDimensionAnnotation {
+    pub id: SketchEntityId,
+    pub label: String,
+    pub driven: bool,
+    pub selected: bool,
+    pub screen_pixel: [i32; 2],
+}
+
+/// Live inline editor state for 3D Sketch Dimension (`Edit Dimension : d0` / `Driven Dimension : d0`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialDimensionEditorState {
+    pub open: bool,
+    pub title: String,
+    pub value_text: String,
+    pub driven: bool,
+    pub screen_pixel: [i32; 2],
+}
+
+/// Live UI state for 3D Sketch Dimension tool and Driven Dimension mode.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialDimensionState {
+    pub active: bool,
+    pub driven_mode: bool,
+    pub editor: GuiSpatialDimensionEditorState,
+    pub annotations: Vec<GuiSpatialDimensionAnnotation>,
+}
+
 /// Live UI state for interactive 3D Sketch Point placement and Center Point mode.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSpatialPointState {
@@ -126,6 +155,7 @@ pub struct GuiSpatialLineState {
     pub extend_active: bool,
     pub split_active: bool,
     pub mirror: GuiSpatialMirrorState,
+    pub dimension: GuiSpatialDimensionState,
     pub coincident_active: bool,
     pub coincident_has_first: bool,
     pub colinear_active: bool,

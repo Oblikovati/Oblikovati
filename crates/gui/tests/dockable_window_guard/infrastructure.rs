@@ -339,6 +339,11 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ),
     // 3D Sketch Line transient error modal and viewport overlays.
     ("helical_curve_dialog/bend_ui.rs", "BEND_PALETTE_WINDOW"),
+    (
+        "helical_curve_dialog/dimension_ui.rs",
+        "DIMENSION_LABELS_WINDOW",
+    ),
+    ("helical_curve_dialog/dimension_ui.rs", "title"),
     ("helical_curve_dialog/mirror_ui.rs", "MIRROR_PALETTE_WINDOW"),
     (
         "helical_curve_dialog/line_ui.rs",

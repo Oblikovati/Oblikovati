@@ -3,6 +3,9 @@
 use super::*;
 use crate::GuiSpatialSketchAction;
 
+#[path = "sketch3d_split_tooltip.rs"]
+mod split_tooltip;
+
 pub(super) fn draw_controls(
     ui: &Ui,
     origin: [f32; 2],
@@ -156,78 +159,11 @@ pub(super) fn modify_controls(
             ui.text(
                 "In a 3D sketch, curves split to an intersection with a face, work plane, or surface.",
             );
-            draw_split_tooltip_illustration(ui);
+            split_tooltip::draw_split_tooltip_illustration(ui);
             ui.separator();
             ui.text("Press F1 for more help");
         });
     }
-}
-
-fn draw_split_tooltip_illustration(ui: &Ui) {
-    let origin = ui.cursor_screen_pos();
-    let width = 220.0_f32;
-    let height = 64.0_f32;
-    let draw_list = ui.get_window_draw_list();
-    let p = |dx: f32, dy: f32| [origin[0] + dx, origin[1] + dy];
-    let bg = [0.96, 0.97, 0.98, 1.0];
-    let border = [0.76, 0.80, 0.85, 1.0];
-    let slate = [0.22, 0.28, 0.36, 1.0];
-    let yellow_wire = [0.92, 0.76, 0.14, 1.0];
-    let red_curve = [0.90, 0.16, 0.16, 1.0];
-    let highlight_ring = [1.0, 0.86, 0.18, 1.0];
-    draw_list
-        .add_rect(p(0.0, 0.0), p(width, height), bg)
-        .filled(true)
-        .build();
-    draw_list
-        .add_rect(p(0.0, 0.0), p(width, height), border)
-        .thickness(1.0)
-        .build();
-    // Wireframe plane/surface geometry (slate frame and yellow contour traces).
-    draw_list
-        .add_polyline(
-            vec![
-                p(52.0, 10.0),
-                p(168.0, 10.0),
-                p(188.0, 54.0),
-                p(32.0, 54.0),
-                p(52.0, 10.0),
-            ],
-            slate,
-        )
-        .thickness(1.5)
-        .build();
-    draw_list
-        .add_line(p(110.0, 10.0), p(110.0, 54.0), yellow_wire)
-        .thickness(1.8)
-        .build();
-    draw_list
-        .add_line(p(42.0, 32.0), p(178.0, 32.0), yellow_wire)
-        .thickness(1.5)
-        .build();
-    // Red 3D curve crossing the wireframe geometry at the split intersection.
-    draw_list
-        .add_line(p(18.0, 48.0), p(110.0, 32.0), red_curve)
-        .thickness(2.6)
-        .build();
-    draw_list
-        .add_line(p(110.0, 32.0), p(202.0, 16.0), red_curve)
-        .thickness(2.6)
-        .build();
-    // Highlighted split point marker at the intersection.
-    draw_list
-        .add_circle(p(110.0, 32.0), 6.0, highlight_ring)
-        .filled(true)
-        .build();
-    draw_list
-        .add_circle(p(110.0, 32.0), 6.0, slate)
-        .thickness(1.4)
-        .build();
-    draw_list
-        .add_circle(p(110.0, 32.0), 2.5, red_curve)
-        .filled(true)
-        .build();
-    ui.dummy([width, height]);
 }
 
 pub(super) fn constrain_controls(
@@ -237,7 +173,24 @@ pub(super) fn constrain_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let (pos0, size0) = icons.appearance.cell(0);
+    let (pos_dim, size_dim) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos_dim);
+    icons.command_button(
+        ui,
+        "Dimension",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartDimension),
+        state,
+        size_dim,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Dimension");
+            ui.separator();
+            ui.text("Adds length, angle, or radius dimensions to 3D sketch geometry.");
+        });
+    }
+    let (pos0, size0) = icons.appearance.cell(1);
     icons.cursor(ui, origin, pos0);
     icons.command_button(
         ui,
@@ -260,7 +213,7 @@ pub(super) fn constrain_controls(
             );
         });
     }
-    let (pos1, size1) = icons.appearance.cell(1);
+    let (pos1, size1) = icons.appearance.cell(2);
     icons.cursor(ui, origin, pos1);
     icons.command_button(
         ui,
@@ -277,7 +230,7 @@ pub(super) fn constrain_controls(
             ui.text("Causes two 3D sketch lines to lie along the same line.");
         });
     }
-    let (pos2, size2) = icons.appearance.cell(2);
+    let (pos2, size2) = icons.appearance.cell(3);
     icons.cursor(ui, origin, pos2);
     icons.command_button(
         ui,
@@ -294,7 +247,7 @@ pub(super) fn constrain_controls(
             ui.text("Constrains selected 3D sketch lines to equal length or arcs to equal radius.");
         });
     }
-    let (pos3, size3) = icons.appearance.cell(3);
+    let (pos3, size3) = icons.appearance.cell(4);
     icons.cursor(ui, origin, pos3);
     icons.command_button(
         ui,
@@ -311,7 +264,7 @@ pub(super) fn constrain_controls(
             ui.text("Constrains 3D sketch points, lines, or arcs to a fixed position in space.");
         });
     }
-    let (pos4, size4) = icons.appearance.cell(4);
+    let (pos4, size4) = icons.appearance.cell(5);
     icons.cursor(ui, origin, pos4);
     icons.command_button(
         ui,
@@ -329,7 +282,7 @@ pub(super) fn constrain_controls(
             ui.text("Select sketch geometry, axes, planes, spline handles, or model geometry.");
         });
     }
-    let (pos5, size5) = icons.appearance.cell(5);
+    let (pos5, size5) = icons.appearance.cell(6);
     icons.cursor(ui, origin, pos5);
     icons.command_button(
         ui,
@@ -346,7 +299,7 @@ pub(super) fn constrain_controls(
             ui.text("Constrains selected linear geometry to lie perpendicular.");
         });
     }
-    let (pos6, size6) = icons.appearance.cell(6);
+    let (pos6, size6) = icons.appearance.cell(7);
     icons.cursor(ui, origin, pos6);
     icons.command_button(
         ui,
@@ -363,7 +316,7 @@ pub(super) fn constrain_controls(
             ui.text("Constrains a 3D spline tangent to a connected curve.");
         });
     }
-    let (pos7, size7) = icons.appearance.cell(7);
+    let (pos7, size7) = icons.appearance.cell(8);
     icons.cursor(ui, origin, pos7);
     icons.command_button(
         ui,
@@ -373,7 +326,7 @@ pub(super) fn constrain_controls(
         size7,
         actions,
     );
-    let (pos8, _) = icons.appearance.cell(8);
+    let (pos8, _) = icons.appearance.cell(9);
     let col_x = pos8[0];
     let line = state.spatial_line.as_ref();
     let snap = line.is_none_or(|l| l.snap_object);
@@ -416,18 +369,17 @@ pub(super) fn format_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let (pos0, size0) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, pos0);
+    let row_size = [132., 20.];
+    icons.cursor(ui, origin, [0.0, 0.0]);
     icons.command_button(
         ui,
         "Construction",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::ToggleConstruction),
         state,
-        size0,
+        row_size,
         actions,
     );
-    let (pos1, size1) = icons.appearance.cell(1);
-    icons.cursor(ui, origin, pos1);
+    icons.cursor(ui, origin, [0.0, 22.0]);
     let active = state
         .spatial_line
         .as_ref()
@@ -439,9 +391,10 @@ pub(super) fn format_controls(
         "Center Point",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::ToggleCenterPointMode),
         state,
-        size1,
+        row_size,
         actions,
     );
+    drop(_highlight);
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
             ui.text("Point, Center Point");
@@ -453,6 +406,27 @@ pub(super) fn format_controls(
                 "The switch also applies to points imported from Excel, and center points serve as hole locations.",
             );
             ui.text("Selecting an existing point and reversing the switch changes that point's type.");
+        });
+    }
+    icons.cursor(ui, origin, [0.0, 44.0]);
+    let driven = state
+        .spatial_line
+        .as_ref()
+        .is_some_and(|l| l.dimension.driven_mode);
+    let _driven_hl = driven.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
+    icons.command_button(
+        ui,
+        "Driven Dimension",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::ToggleDrivenDimension),
+        state,
+        row_size,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Driven Dimension");
+            ui.separator();
+            ui.text("Toggles Driven (reference) Dimension mode for 3D sketch dimensions.");
         });
     }
 }

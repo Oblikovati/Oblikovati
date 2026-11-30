@@ -24,7 +24,11 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::FinishSketch => IconGlyph::FinishSketch,
         GuiShellAction::PlaceSketchTool(tool) => tool_glyph(*tool),
         GuiShellAction::ConstrainSketch(constraint) => constraint_glyph(*constraint),
-        GuiShellAction::Dimension(crate::GuiDimensionAction::Start) => IconGlyph::Dimension,
+        GuiShellAction::Dimension(crate::GuiDimensionAction::Start)
+        | GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::StartDimension
+            | crate::GuiSpatialSketchAction::ToggleDrivenDimension,
+        ) => IconGlyph::Dimension,
         GuiShellAction::Dimension(crate::GuiDimensionAction::AutoDimension(
             crate::GuiAutoDimensionAction::Start,
         )) => IconGlyph::AutoDimension,

@@ -372,4 +372,23 @@ impl<
             .map_err(|cause| cause.to_string())?;
         Ok(true)
     }
+
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) fn add_spatial_three_point_arc_for_test(
+        &mut self,
+        document: u64,
+        start: [f64; 3],
+        through: [f64; 3],
+        end: [f64; 3],
+    ) {
+        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
+            return;
+        };
+        self.start_spatial_arc(GuiSpatialArcMode::ThreePoint);
+        let _ = self.place_spatial_arc_point(document, sketch_id, start, None, None);
+        let _ = self.place_spatial_arc_point(document, sketch_id, end, None, None);
+        let _ = self.place_spatial_arc_point(document, sketch_id, through, None, None);
+        self.create_features.spatial_sketch.line.arc.mode = None;
+        self.create_features.spatial_sketch.line.arc.points.clear();
+    }
 }
