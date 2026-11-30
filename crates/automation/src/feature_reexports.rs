@@ -65,6 +65,9 @@ pub use super::extrusion::{
     PreparedExtrusion, commit_prepared_extrusion, evaluated_extrude_distance, prepare_extrusion,
     prepare_owned_extrusion, prepare_owned_extrusion_profiles, validate_extrude_distance,
 };
+pub use super::file_host::{
+    BROWSER_METHODS, DOCUMENTS_EXT_METHODS, FILES_METHODS, WORK_SURFACE_METHODS,
+};
 pub use super::fillet::{
     CertifiedFilletAccess, CertifiedFilletValidation, FilletAccess, FilletValidation,
     PreparedFillet, prepare_fillet,
