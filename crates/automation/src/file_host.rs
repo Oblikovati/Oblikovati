@@ -25,9 +25,11 @@ mod close;
 mod derived_links;
 mod drawing_snapshots;
 mod drawing_view;
+mod ext;
 mod selection;
 mod synchronization;
 pub use derived_links::DERIVED_COMMAND_METHODS;
+pub use ext::{BROWSER_METHODS, DOCUMENTS_EXT_METHODS, FILES_METHODS, WORK_SURFACE_METHODS};
 mod create;
 pub use create::creation_package;
 mod hot_dispatch;
@@ -113,6 +115,7 @@ struct FileContext<'a, O: TransactionObserver, W, F> {
     startup_project_origin: bool,
     transient_brep: crate::brep_host::TransientBrepStore<'a>,
     facet_cache: crate::body_queries::BodyFacetCache,
+    ext: ext::FileHostExtState,
 }
 mod builders;
 impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'a, O, W, F> {
@@ -152,6 +155,7 @@ impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHos
                 sketch_corner_construction: None,
                 transient_brep: Default::default(),
                 facet_cache: Default::default(),
+                ext: Default::default(),
             }),
         }
     }
@@ -162,6 +166,9 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
     fn call(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
         let mut context = self.context.try_borrow_mut().map_err(|_| busy(method))?;
         if let Some(reply) = context.hot_dispatch(method, request) {
+            return reply;
+        }
+        if let Some(reply) = context.ext_dispatch(method, request) {
             return reply;
         }
         if crate::marking_menu::METHODS.contains(&method) {

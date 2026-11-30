@@ -9,16 +9,19 @@ use oblikovati_model::{
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 
+mod advanced;
 mod constraints;
 mod dimensions;
 mod entities;
 mod entities_curves;
 mod lifecycle;
 mod paths;
+mod region_properties;
+mod surface_curves;
 mod transform;
 
 /// Mutating 3D-sketch commands owned by `FileHost`.
-pub const SKETCH3D_COMMAND_METHODS: [&str; 12] = [
+pub const SKETCH3D_COMMAND_METHODS: [&str; 17] = [
     METHOD_SKETCH3_D_CREATE,
     METHOD_SKETCH3_D_DELETE,
     METHOD_SKETCH3_D_EDIT,
@@ -26,6 +29,11 @@ pub const SKETCH3D_COMMAND_METHODS: [&str; 12] = [
     METHOD_SKETCH3_D_SET_PROPERTY,
     METHOD_SKETCH3_D_SOLVE,
     METHOD_SKETCH3_D_ADD_ENTITY,
+    METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
+    METHOD_SKETCH3_D_EDIT_HELIX,
+    METHOD_SKETCH3_D_INCLUDE,
+    METHOD_SKETCH3_D_INCLUDE_SKETCH,
+    METHOD_SKETCH3_D_SET_SPLINE_HANDLE,
     METHOD_SKETCH3_D_ADD_CONSTRAINT,
     METHOD_SKETCH3_D_DELETE_CONSTRAINT,
     METHOD_SKETCH3_D_ADD_DIMENSION,
@@ -34,7 +42,7 @@ pub const SKETCH3D_COMMAND_METHODS: [&str; 12] = [
 ];
 
 /// Read-only 3D-sketch queries owned by `FileQueryHost`.
-pub const SKETCH3D_QUERY_METHODS: [&str; 9] = [
+pub const SKETCH3D_QUERY_METHODS: [&str; 10] = [
     METHOD_SKETCH3_D_LIST,
     METHOD_SKETCH3_D_GET,
     METHOD_SKETCH3_D_ENTITIES,
@@ -43,6 +51,7 @@ pub const SKETCH3D_QUERY_METHODS: [&str; 9] = [
     METHOD_SKETCH3_D_CONSTRAINT_STATUS,
     METHOD_SKETCH3_D_PATHS,
     METHOD_SKETCH3_D_PROFILES,
+    METHOD_SKETCH3_D_REGION_PROPERTIES,
     METHOD_SKETCH3_D_REFERENCE_KEY,
 ];
 
@@ -62,6 +71,9 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         }
         METHOD_SKETCH3_D_PATHS => paths::paths(files, crate::decode(method, request)?),
         METHOD_SKETCH3_D_PROFILES => paths::profiles(files, crate::decode(method, request)?),
+        METHOD_SKETCH3_D_REGION_PROPERTIES => {
+            region_properties::query(files, crate::decode(method, request)?)
+        }
         METHOD_SKETCH3_D_REFERENCE_KEY => {
             lifecycle::reference_key(files, crate::decode(method, request)?)
         }
@@ -86,6 +98,17 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         }
         METHOD_SKETCH3_D_SOLVE => lifecycle::solve(files, crate::decode(method, request)?),
         METHOD_SKETCH3_D_ADD_ENTITY => entities::add(files, crate::decode(method, request)?),
+        METHOD_SKETCH3_D_ADD_SURFACE_CURVE => {
+            surface_curves::add(files, crate::decode(method, request)?)
+        }
+        METHOD_SKETCH3_D_EDIT_HELIX => advanced::edit_helix(files, crate::decode(method, request)?),
+        METHOD_SKETCH3_D_INCLUDE => advanced::include(files, crate::decode(method, request)?),
+        METHOD_SKETCH3_D_INCLUDE_SKETCH => {
+            advanced::include_sketch(files, crate::decode(method, request)?)
+        }
+        METHOD_SKETCH3_D_SET_SPLINE_HANDLE => {
+            advanced::set_spline_handle(files, crate::decode(method, request)?)
+        }
         METHOD_SKETCH3_D_ADD_CONSTRAINT => constraints::add(files, crate::decode(method, request)?),
         METHOD_SKETCH3_D_DELETE_CONSTRAINT => {
             constraints::delete(files, crate::decode(method, request)?)
