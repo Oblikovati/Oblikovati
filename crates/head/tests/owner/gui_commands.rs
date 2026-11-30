@@ -156,3 +156,5 @@ fn empty_owner_gui_state() -> GuiCommandState {
 
 #[path = "gui_commands/legacy.rs"]
 mod legacy;
+#[path = "gui_commands/part_api.rs"]
+mod part_api;

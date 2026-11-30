@@ -89,6 +89,47 @@ fn creation_uses_each_selected_plane_and_only_for_parts() {
         );
     }
 }
+
+#[test]
+fn api_startup_option_drives_later_part_creation() {
+    let mut files = DiscoveryWorkspace::new(QueryObserver::default(), DiscoveryFiles::default());
+    let mut source = QueryGuids(0);
+    let mut factory = QueryObserverFactory {
+        created: 0,
+        limit: 2,
+    };
+    let mut options = FixedPartOptions(PartApplicationOptions::default());
+    let client = Client::new(
+        FileHost::new(&mut files, &mut source, "test")
+            .with_observer_factory(&mut factory)
+            .with_part_preferences(&mut options),
+    );
+    let view = OptionGroupView {
+        group: OPTION_GROUP_PART.into(),
+        part: Some(std::boxed::Box::new(PartOptionsView {
+            chamfer_flat_corners: true,
+            startup_sketch_plane: Some(std::boxed::Box::new(
+                oblikovati_api::types::STARTUP_SKETCH_XZ,
+            )),
+            ..Default::default()
+        })),
+        ..Default::default()
+    };
+    client.options().set_part(&view).unwrap();
+    let part = client.documents().create(&create_request("part")).unwrap();
+    drop(client);
+    let sketches = &files
+        .workspace()
+        .session(part.id)
+        .unwrap()
+        .snapshot()
+        .sketches;
+    assert_eq!(sketches.sketches().len(), 1);
+    assert_eq!(
+        sketches.sketches()[0].placement(),
+        SketchPlacement::OriginPlane(WorkPlaneOrigin::XZ)
+    );
+}
 #[test]
 fn refused_startup_sketch_discards_new_document_and_restores_previous_focus() {
     let (mut files, previous, mut source) = created_files(false);
