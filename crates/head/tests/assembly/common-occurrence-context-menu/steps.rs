@@ -100,6 +100,7 @@ pub(super) fn assert_command_checked(world: &mut ApplicationWorld, command: &str
         "Visibility" => !occ.hidden,
         "Grounded" => occ.grounded,
         "Enabled" => !occ.disabled,
+        "Suppress" => occ.suppressed,
         other => panic!("unexpected occurrence menu command {other:?}"),
     };
     assert_eq!(

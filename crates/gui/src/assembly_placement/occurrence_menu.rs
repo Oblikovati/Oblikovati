@@ -111,7 +111,11 @@ pub(crate) fn draw_occurrence_viewport_menu(
                         },
                     });
                 }
-                if ui.menu_item("Suppress") {
+                if ui
+                    .menu_item_config("Suppress")
+                    .selected(occ.suppressed)
+                    .build()
+                {
                     actions.push(GuiShellAction::BrowserChoice {
                         document,
                         choice: GuiBrowserChoice::SetOccurrenceSuppressed {

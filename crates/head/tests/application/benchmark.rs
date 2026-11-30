@@ -93,6 +93,8 @@ mod assembly_occurrence_enabled;
 mod assembly_occurrence_grounding;
 #[path = "../assembly/occurrence-selection/steps.rs"]
 mod assembly_occurrence_selection;
+#[path = "../assembly/occurrence-suppression/steps.rs"]
+mod assembly_occurrence_suppression;
 #[path = "../assembly/occurrence-visibility/steps.rs"]
 mod assembly_occurrence_visibility;
 #[path = "../assembly/assembly-root-context-menu/steps.rs"]
