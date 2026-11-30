@@ -134,6 +134,11 @@ impl<
         tol: f64,
     ) -> Result<Option<bool>, String> {
         let st = &self.create_features.spatial_sketch.line;
+        if st.trim.active {
+            return self
+                .pick_spatial_trim(document, sketch_id, ray, tol)
+                .map(Some);
+        }
         if st.fix.show_constraints_pick {
             return self
                 .pick_spatial_show_constraints(document, sketch_id, ray, tol)

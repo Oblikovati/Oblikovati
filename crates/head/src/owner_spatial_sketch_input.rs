@@ -354,6 +354,14 @@ impl<
         if self.create_features.spatial_sketch.line.point.active {
             return self.handle_spatial_point_key(document, sketch_id, key, modifiers);
         }
+        if key == ViewportPhysicalKey::X
+            && !modifiers.control
+            && !modifiers.shift
+            && !modifiers.alt
+            && !self.create_features.spatial_sketch.line.active
+        {
+            return Ok(self.start_spatial_trim());
+        }
         let st = &mut self.create_features.spatial_sketch.line;
         if !(st.active && st.first_point.is_some() && st.dynamic_input_enabled) {
             return Ok(false);

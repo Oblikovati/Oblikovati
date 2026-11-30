@@ -225,7 +225,9 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::RepairTools | RibbonPanel::RepairModify => IconGlyph::RepairBodies,
         RibbonPanel::Constrain | RibbonPanel::Sketch3DConstrain => IconGlyph::Coincident,
         RibbonPanel::Layout => IconGlyph::CreateBlock,
-        RibbonPanel::Modify | RibbonPanel::PresentationModel => IconGlyph::Move,
+        RibbonPanel::Modify | RibbonPanel::Sketch3DModify | RibbonPanel::PresentationModel => {
+            IconGlyph::Move
+        }
         RibbonPanel::SketchPattern | RibbonPanel::PartPattern => IconGlyph::RectangularPattern,
         RibbonPanel::Insert => IconGlyph::InsertImage,
         RibbonPanel::ManageUpdate => IconGlyph::Update,

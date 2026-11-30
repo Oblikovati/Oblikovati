@@ -59,10 +59,15 @@ pub(in crate::owner) fn reset_constraint_tools(st: &mut SpatialLineToolState) {
     st.parallel.reset_for_sketch();
     st.perpendicular.reset_for_sketch();
     st.tangent.reset_for_sketch();
+    st.trim.reset_for_sketch();
     st.fix.reset_tool();
 }
 
 pub(in crate::owner) fn cancel_active_constraint_tool(st: &mut SpatialLineToolState) -> bool {
+    if st.trim.active {
+        st.trim.reset_for_sketch();
+        return true;
+    }
     if st.fix.show_constraints_pick {
         st.fix.show_constraints_pick = false;
         st.fix.show_constraints_status = None;

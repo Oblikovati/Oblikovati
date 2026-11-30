@@ -222,7 +222,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(_)) => {
             IconGlyph::FreeMove
         }
-        GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start) => IconGlyph::Trim,
+        GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start)
+        | GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartTrim) => {
+            IconGlyph::Trim
+        }
         GuiShellAction::ChooseSketchPlane => IconGlyph::CreateSketch,
         GuiShellAction::FinishSketch => IconGlyph::FinishSketch,
         GuiShellAction::PlaceSketchTool(tool) => tool_glyph(*tool),

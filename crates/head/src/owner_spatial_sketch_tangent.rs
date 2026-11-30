@@ -78,6 +78,7 @@ impl Default for SpatialLineToolState {
             parallel: super::parallel::SpatialParallelToolState::default(),
             perpendicular: super::perpendicular::SpatialPerpendicularToolState::default(),
             tangent: SpatialTangentToolState::default(),
+            trim: super::trim::SpatialTrimToolState::default(),
             spline: super::spline::SpatialSplineToolState::default(),
             first_point: None,
             triad_origin: [0.0, 0.0, 0.0],

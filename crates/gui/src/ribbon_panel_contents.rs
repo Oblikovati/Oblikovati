@@ -330,6 +330,9 @@ pub(crate) fn draw_panel_content(
         RibbonPanel::Sketch3DDraw => {
             sketch3d::draw_controls(ui, origin, state, owners.icons, actions)
         }
+        RibbonPanel::Sketch3DModify => {
+            sketch3d::modify_controls(ui, origin, state, owners.icons, actions)
+        }
         RibbonPanel::Sketch3DConstrain => {
             sketch3d::constrain_controls(ui, origin, state, owners.icons, actions)
         }
