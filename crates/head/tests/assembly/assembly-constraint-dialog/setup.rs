@@ -177,7 +177,7 @@ pub(super) fn movable_occurrence(world: &mut ApplicationWorld) -> String {
         .unwrap_or_else(|| "LayoutComponent:2".into())
 }
 
-pub(super) fn last_relationship(world: &mut ApplicationWorld) -> GuiRelationshipEntry {
+pub(in super::super) fn last_relationship(world: &mut ApplicationWorld) -> GuiRelationshipEntry {
     let rels = ac_state(world).relationships;
     rels.iter()
         .rfind(|r| {
@@ -245,7 +245,7 @@ pub(super) fn straight_edge(
     }
 }
 
-pub(super) fn create_origin_constraint(
+pub(in super::super) fn create_origin_constraint(
     world: &mut ApplicationWorld,
     type_index: u8,
     solution: u8,

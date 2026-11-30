@@ -129,7 +129,7 @@ pub(super) fn occurrence_names(world: &mut ApplicationWorld) -> (String, String)
     (occs[0].name.clone(), occs[1].name.clone())
 }
 
-pub(super) fn last_joint(world: &mut ApplicationWorld) -> GuiRelationshipEntry {
+pub(in super::super) fn last_joint(world: &mut ApplicationWorld) -> GuiRelationshipEntry {
     ac_state(world)
         .relationships
         .into_iter()
@@ -138,7 +138,7 @@ pub(super) fn last_joint(world: &mut ApplicationWorld) -> GuiRelationshipEntry {
         .expect("expected at least one joint relationship")
 }
 
-pub(super) fn create_joint_movable_to_grounded(
+pub(in super::super) fn create_joint_movable_to_grounded(
     world: &mut ApplicationWorld,
     joint_type: AssemblyJointType,
 ) {
