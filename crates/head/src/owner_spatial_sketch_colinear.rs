@@ -42,6 +42,8 @@ pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) 
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.extend.status_prompt() {
         Some(prompt.to_owned())
+    } else if let Some(prompt) = st.split.status_prompt() {
+        Some(prompt.to_owned())
     } else if let Some(prompt) = st.fix.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.parallel.status_prompt() {

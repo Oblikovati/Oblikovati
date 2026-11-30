@@ -40,6 +40,12 @@ pub use spline::SpatialSketchControlVertexSpline;
 #[path = "spatial_sketch_extend.rs"]
 mod extend;
 pub use extend::{SpatialLineExtendOutcome, plan_line_extend, ray_segment_intersection_3d};
+#[path = "spatial_sketch_split.rs"]
+mod split;
+pub use split::{
+    SpatialLineSplitOutcome, SpatialSplitPlane, plan_line_split, plan_line_split_with_planes,
+    segment_plane_intersection_3d,
+};
 #[path = "spatial_sketch_trim.rs"]
 mod trim;
 pub use trim::{SpatialLineTrimOutcome, plan_line_trim, segment_segment_intersection_3d};

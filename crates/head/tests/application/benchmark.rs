@@ -338,6 +338,9 @@ mod sketch3d_line;
 #[path = "../sketch3d/point/steps.rs"]
 mod sketch3d_point;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/split/steps.rs"]
+mod sketch3d_split;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/trim/steps.rs"]
 mod sketch3d_trim;
 #[path = "../solid-model/extrusion/steps.rs"]

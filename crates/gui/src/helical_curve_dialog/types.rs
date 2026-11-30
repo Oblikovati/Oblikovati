@@ -100,6 +100,7 @@ pub enum GuiSpatialSketchAction {
     SetBendRadiusText(String),
     StartTrim,
     StartExtend,
+    StartSplit,
     StartCoincident,
     StartColinear,
     StartEqual,
@@ -168,6 +169,7 @@ impl GuiSpatialSketchAction {
             | Self::SetBendRadiusText(_)
             | Self::StartTrim
             | Self::StartExtend
+            | Self::StartSplit
             | Self::StartCoincident
             | Self::StartColinear
             | Self::StartEqual

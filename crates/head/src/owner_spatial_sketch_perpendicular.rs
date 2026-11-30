@@ -86,6 +86,7 @@ impl<
             GuiSpatialSketchAction::StartShowConstraints => self.start_spatial_show_constraints(),
             GuiSpatialSketchAction::StartTrim => self.start_spatial_trim(),
             GuiSpatialSketchAction::StartExtend => self.start_spatial_extend(),
+            GuiSpatialSketchAction::StartSplit => self.start_spatial_split(),
             _ => return None,
         };
         Some(Ok(handled))

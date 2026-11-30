@@ -190,7 +190,7 @@ fn then_controls_active_and_preview(world: &mut ApplicationWorld, step: &cucumbe
 }
 
 #[then(
-    regex = r#"^(?:the tooltip says joints determine component placement and motion|the tooltip says a joint fully defines component range of motion, placement, and behavior|the tooltip says all joint types except Rigid can be animated|the tooltip contains an illustration of two components joining|the tooltip footer says "Press F1 for more help")$"#
+    regex = r#"^(?:the tooltip says joints determine component placement and motion|the tooltip says a joint fully defines component range of motion, placement, and behavior|the tooltip says all joint types except Rigid can be animated|the tooltip contains an illustration of two components joining)$"#
 )]
 fn then_ribbon_tooltip(world: &mut ApplicationWorld) {
     assert!(aj_state(world).tooltip_hovered);
