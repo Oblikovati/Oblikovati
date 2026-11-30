@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Geometric edge selector resolution (`edgesGeom`) for Fillet and Chamfer (#4217).
+use oblikovati_api::{Error, wire::featureargs::GeomEdgeSel};
+use oblikovati_model::quantity::Dimension;
+use oblikovati_persistence::file_access::DocumentFiles;
+use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
+use std::collections::BTreeSet;
+
+const EDGE_MIDPOINT_TOL_CM: f64 = 1e-2;
+const EDGE_DIR_DOT_MIN: f64 = 0.99;
+const EDGE_DISPLAY_DEFLECTION_CM: f64 = 0.02;
+
+/// Resolve geometric edge selectors (`edgesGeom`) against the current replayed part bodies
+/// into persistent edge reference keys.
+pub(crate) fn resolve_geom_edges<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    replay: &mut Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    document: u64,
+    selectors: &[GeomEdgeSel],
+    feature_label: &str,
+) -> Result<Vec<Vec<u8>>, Error> {
+    if selectors.is_empty() {
+        return Ok(Vec::new());
+    }
+    let Some(owner) = replay.as_mut() else {
+        return Err(Error(format!(
+            "{feature_label} edgesGeom: expected an active part replay owner"
+        )));
+    };
+    owner.ensure_part(files, document).map_err(Error)?;
+    let workspace = files.workspace();
+    let session = workspace
+        .session(document)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let guid = workspace
+        .identity(document)
+        .map_err(|cause| Error(cause.to_string()))?
+        .internal_name;
+    let units = session.snapshot().parameters.units();
+    let unit_name = units.preferred_name(Dimension::Length);
+    let history = session.history();
+    let current = owner.current_part(files, document).map_err(Error)?;
+
+    let mut candidates: Vec<(Vec<u8>, [f64; 3], [f64; 3])> = Vec::new();
+    for body in current.ordered_bodies() {
+        for edge_key in body.edge_reference_keys(history, guid).map_err(Error)? {
+            let Ok(segments) =
+                body.edge_display_segments(history, guid, &edge_key, EDGE_DISPLAY_DEFLECTION_CM)
+            else {
+                continue;
+            };
+            if let Some((midpoint, tangent)) = polyline_midpoint_and_tangent(&segments) {
+                candidates.push((edge_key, midpoint, tangent));
+            }
+        }
+    }
+
+    let mut resolved = Vec::with_capacity(selectors.len());
+    let mut emitted = BTreeSet::new();
+    for (index, sel) in selectors.iter().enumerate() {
+        let label = format!("{feature_label} edgesGeom[{index}]");
+        let midpoint_cm = parse_midpoint_cm(sel.midpoint.as_deref(), units, &label)?;
+        let unit_dir = parse_unit_direction(sel.direction.as_deref(), &label)?;
+
+        let mut matches: Vec<Vec<u8>> = Vec::new();
+        let mut seen = BTreeSet::new();
+        for (edge_key, edge_mid, edge_dir) in &candidates {
+            if dist3(*edge_mid, midpoint_cm) <= EDGE_MIDPOINT_TOL_CM
+                && dot3(*edge_dir, unit_dir).abs() >= EDGE_DIR_DOT_MIN
+                && seen.insert(edge_key.clone())
+            {
+                matches.push(edge_key.clone());
+            }
+        }
+
+        match matches.as_slice() {
+            [edge_key] => {
+                if emitted.insert(edge_key.clone()) {
+                    resolved.push(edge_key.clone());
+                }
+            }
+            [] => {
+                return Err(Error(format!(
+                    "{label} (midpoint {:?} {unit_name}, direction {:?}): matched no edge on current solid bodies",
+                    sel.midpoint, sel.direction
+                )));
+            }
+            _ => {
+                return Err(Error(format!(
+                    "{label} (midpoint {:?} {unit_name}, direction {:?}): matched {} edges; expected exactly one edge",
+                    sel.midpoint,
+                    sel.direction,
+                    matches.len()
+                )));
+            }
+        }
+    }
+    Ok(resolved)
+}
+
+/// Merge explicit hex `edgeRefs` and resolved geometric edge keys without duplicates.
+pub(crate) fn merge_unique_keys(explicit: Vec<Vec<u8>>, geom: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
+    let mut out = Vec::with_capacity(explicit.len() + geom.len());
+    let mut seen = BTreeSet::new();
+    for key in explicit.into_iter().chain(geom) {
+        if seen.insert(key.clone()) {
+            out.push(key);
+        }
+    }
+    out
+}
+
+fn parse_midpoint_cm(
+    raw: Option<&[f64]>,
+    units: &oblikovati_model::units::UnitsOfMeasure,
+    label: &str,
+) -> Result<[f64; 3], Error> {
+    let unit = units.preferred_name(Dimension::Length);
+    let Some(slice) = raw else {
+        return Err(Error(format!(
+            "{label}: expected midpoint [x, y, z] in {unit}"
+        )));
+    };
+    let pt = <[f64; 3]>::try_from(slice).map_err(|_| {
+        Error(format!(
+            "{label} midpoint {slice:?}: expected three finite {unit} components"
+        ))
+    })?;
+    let converted = pt.map(|value| units.from_preferred(value, Dimension::Length).value);
+    if pt
+        .iter()
+        .chain(converted.iter())
+        .any(|value| !value.is_finite())
+    {
+        return Err(Error(format!(
+            "{label} midpoint {pt:?} ({unit}): expected finite document length coordinates"
+        )));
+    }
+    Ok(converted)
+}
+
+fn parse_unit_direction(raw: Option<&[f64]>, label: &str) -> Result<[f64; 3], Error> {
+    let Some(slice) = raw else {
+        return Err(Error(format!(
+            "{label}: expected direction [dx, dy, dz] with 3 finite components"
+        )));
+    };
+    let vec = <[f64; 3]>::try_from(slice).map_err(|_| {
+        Error(format!(
+            "{label} direction {slice:?}: expected three finite components"
+        ))
+    })?;
+    if vec.iter().any(|value| !value.is_finite()) {
+        return Err(Error(format!(
+            "{label} direction {slice:?}: expected finite vector components"
+        )));
+    }
+    let norm = dot3(vec, vec).sqrt();
+    if !norm.is_finite() || norm <= 1e-9 {
+        return Err(Error(format!(
+            "{label} direction {slice:?}: expected a non-zero tangent vector"
+        )));
+    }
+    Ok([vec[0] / norm, vec[1] / norm, vec[2] / norm])
+}
+
+fn polyline_midpoint_and_tangent(segments: &[[[f64; 3]; 2]]) -> Option<([f64; 3], [f64; 3])> {
+    let mut total = 0.0;
+    for [a, b] in segments {
+        total += dist3(*a, *b);
+    }
+    if !total.is_finite() || total <= 1e-12 {
+        return None;
+    }
+    let half = total * 0.5;
+    let mut walked = 0.0;
+    for [a, b] in segments {
+        let seg_len = dist3(*a, *b);
+        if seg_len <= 1e-12 {
+            continue;
+        }
+        if walked + seg_len >= half {
+            let t = ((half - walked) / seg_len).clamp(0.0, 1.0);
+            let mid = [
+                a[0] + (b[0] - a[0]) * t,
+                a[1] + (b[1] - a[1]) * t,
+                a[2] + (b[2] - a[2]) * t,
+            ];
+            let tangent = [
+                (b[0] - a[0]) / seg_len,
+                (b[1] - a[1]) / seg_len,
+                (b[2] - a[2]) / seg_len,
+            ];
+            return Some((mid, tangent));
+        }
+        walked += seg_len;
+    }
+    let [a, b] = segments.last()?;
+    let seg_len = dist3(*a, *b);
+    if seg_len <= 1e-12 {
+        return None;
+    }
+    Some((
+        [
+            (a[0] + b[0]) * 0.5,
+            (a[1] + b[1]) * 0.5,
+            (a[2] + b[2]) * 0.5,
+        ],
+        [
+            (b[0] - a[0]) / seg_len,
+            (b[1] - a[1]) / seg_len,
+            (b[2] - a[2]) / seg_len,
+        ],
+    ))
+}
+
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    dot3(d, d).sqrt()
+}

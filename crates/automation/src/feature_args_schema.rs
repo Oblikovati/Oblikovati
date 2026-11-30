@@ -89,9 +89,7 @@ fn schema_object(entry: &KindSchema) -> Value {
                 "type": field.ty,
                 "enum": field.allowed,
             }),
-            Some(field)
-                if matches!(key, "toFaceGeom" | "fromFaceGeom") && field.ty == "object" =>
-            {
+            Some(field) if matches!(key, "toFaceGeom" | "fromFaceGeom") && field.ty == "object" => {
                 geom::face_selector_schema()
             }
             Some(field) => json!({ "type": field.ty }),
