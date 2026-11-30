@@ -140,9 +140,7 @@ impl CurvaturePresentation {
         let last = CurveKey::new(edit, SketchEntityId(u64::MAX));
         self.curves
             .range(first..=last)
-            .filter(|(key, display)| {
-                display.shown && (geometry.ellipse(key.2).is_ok() || geometry.spline(key.2).is_ok())
-            })
+            .filter(|(key, display)| display.shown && supports_curvature(geometry, key.2))
             .map(|(key, display)| {
                 let sliders = draft
                     .filter(|draft| draft.key == *key)
@@ -151,6 +149,12 @@ impl CurvaturePresentation {
             })
             .collect()
     }
+}
+
+fn supports_curvature(geometry: &Sketch2D, entity: SketchEntityId) -> bool {
+    geometry.ellipse(entity).is_ok()
+        || geometry.arc(entity).is_ok()
+        || geometry.spline(entity).is_ok()
 }
 
 fn overlay(entity: SketchEntityId, sliders: GuiCurvatureSliders) -> ViewportSketchCurvature {
@@ -177,11 +181,7 @@ impl<
         geometry: &Sketch2D,
         curve: Option<SketchEntityId>,
     ) -> Option<bool> {
-        let curve = curve.filter(|curve| {
-            geometry.ellipse(*curve).is_ok()
-                || geometry.arc(*curve).is_ok()
-                || geometry.spline(*curve).is_ok()
-        })?;
+        let curve = curve.filter(|curve| supports_curvature(geometry, *curve))?;
         Some(
             self.sketch_memory
                 .curvature
@@ -268,10 +268,7 @@ impl<
             .sketches
             .get(target.sketch)
             .map_err(|error| error.to_string())?;
-        if sketch.geometry().ellipse(entity).is_err()
-            && sketch.geometry().arc(entity).is_err()
-            && sketch.geometry().spline(entity).is_err()
-        {
+        if !supports_curvature(sketch.geometry(), entity) {
             return Ok(false);
         }
         let key = CurveKey(target.document, target.sketch.0, entity);
@@ -349,5 +346,39 @@ mod tests {
         assert!(state.draft.is_none());
         assert!(!state.curves.contains_key(&first));
         assert!(state.shown(second));
+    }
+
+    #[test]
+    fn overlays_include_enabled_arcs_matching_context_support() {
+        let mut geometry = Sketch2D::default();
+        geometry
+            .add_defining_point(SketchEntityId(1), [0., 0.])
+            .unwrap();
+        geometry
+            .add_defining_point(SketchEntityId(2), [2., 0.])
+            .unwrap();
+        geometry
+            .add_defining_point(SketchEntityId(3), [0., 2.])
+            .unwrap();
+        geometry
+            .add_arc(
+                SketchEntityId(10),
+                SketchEntityId(1),
+                [SketchEntityId(2), SketchEntityId(3)],
+                true,
+            )
+            .unwrap();
+        let edit = HeadSketchEdit {
+            document: 1,
+            sketch: oblikovati_model::document_sketch::DocumentSketchId(2),
+            plane: oblikovati_model::sketch::SketchPlane::xy(),
+            look_at_plane: false,
+        };
+        let key = CurveKey::new(edit, SketchEntityId(10));
+        let mut state = CurvaturePresentation::default();
+        state.toggle(key);
+        let overlays = state.overlays(edit, 1, &geometry);
+        assert_eq!(overlays.len(), 1);
+        assert_eq!(overlays[0].entity, SketchEntityId(10));
     }
 }
