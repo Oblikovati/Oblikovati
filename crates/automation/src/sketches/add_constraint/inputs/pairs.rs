@@ -6,6 +6,11 @@ pub(super) fn classify(
     second: &Operand,
     request: &AddConstraintArgs,
 ) -> Option<Creation> {
+    if *kind == GEO_CONSTRAINT_SMOOTH && smooth_pair(&first.kind, &second.kind) {
+        return relation(Smooth {
+            curves: [first.id, second.id],
+        });
+    }
     if *kind == GEO_CONSTRAINT_CONCENTRIC && centered(&first.kind) && centered(&second.kind) {
         return relation(Concentric {
             curves: [first.id, second.id],
@@ -32,6 +37,14 @@ pub(super) fn classify(
 }
 fn centered(kind: &SketchEntityKind) -> bool {
     circular(kind) || *kind == SKETCH_ENTITY_ELLIPSE
+}
+fn smooth_pair(a: &SketchEntityKind, b: &SketchEntityKind) -> bool {
+    let is_spline = |k: &SketchEntityKind| {
+        *k == SKETCH_ENTITY_SPLINE || *k == SKETCH_ENTITY_CONTROL_POINT_SPLINE
+    };
+    let is_curve =
+        |k: &SketchEntityKind| is_spline(k) || *k == SKETCH_ENTITY_LINE || *k == SKETCH_ENTITY_ARC;
+    (is_spline(a) || is_spline(b)) && is_curve(a) && is_curve(b)
 }
 fn ordinary_pair(
     kind: &GeometricConstraintKind,

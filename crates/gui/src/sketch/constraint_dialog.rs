@@ -12,6 +12,7 @@ pub enum GuiConstraintDialogKind {
     FixedOrReference,
     AlreadyExists,
     OverConstrained,
+    FailedToCreate,
 }
 
 /// Owner-published state for the Create Constraint modal dialog.
@@ -97,6 +98,9 @@ pub(crate) fn draw_dialog(
         GuiConstraintDialogKind::AlreadyExists => {
             ui.text("Sketch constraint already exists");
         }
+        GuiConstraintDialogKind::FailedToCreate => {
+            ui.text("Failed to create constraint");
+        }
     }
     if prompt.is_some() {
         ui.spacing();
@@ -142,7 +146,7 @@ pub(crate) fn draw_dialog(
 
 fn prompt_for_dialog(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt> {
     match kind {
-        GuiConstraintDialogKind::FixedOrReference => None,
+        GuiConstraintDialogKind::FixedOrReference | GuiConstraintDialogKind::FailedToCreate => None,
         GuiConstraintDialogKind::AlreadyExists => {
             Some(ApplicationPrompt::DuplicateSketchConstraint)
         }

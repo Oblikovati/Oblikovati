@@ -307,6 +307,7 @@ fn equation(
         PlanarConstraint::Symmetric { elements, .. } => {
             super::symmetric_residual::equation_for(sketch, elements)?
         }
+        PlanarConstraint::Smooth { curves } => super::smooth::equation_for(sketch, curves)?,
         PlanarConstraint::Distance {
             measure, parameter, ..
         } => PlanarEquation::Distance {

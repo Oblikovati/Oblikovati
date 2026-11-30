@@ -275,8 +275,16 @@ impl<
             return Ok(false);
         }
         let key = CurveKey(target.document, target.sketch.0, entity);
+        let edit = self.active_sketch_edit();
         if setup {
             self.sketch_memory.curvature.setup(key, target.generation)?;
+            if let Some(edit) = edit {
+                let _ = self.store_sketch_click(
+                    edit,
+                    Some(entity),
+                    oblikovati_session::selection::SelectionClickMode::Replace,
+                );
+            }
         } else {
             self.sketch_memory.curvature.toggle(key);
         }

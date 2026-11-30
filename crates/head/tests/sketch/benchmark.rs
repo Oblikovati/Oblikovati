@@ -251,6 +251,15 @@ mod sketch_preferences_axes;
 mod sketch_preferences_hud;
 #[path = "sketch-visibility/steps.rs"]
 mod sketch_visibility;
+#[cfg(target_os = "linux")]
+#[path = "smooth/curves_and_curvature.rs"]
+mod smooth_curves_and_curvature;
+#[cfg(target_os = "linux")]
+#[path = "smooth/helpers.rs"]
+mod smooth_helpers;
+#[cfg(target_os = "linux")]
+#[path = "smooth/splines.rs"]
+mod smooth_splines;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
 #[path = "split/steps.rs"]
@@ -360,6 +369,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-two-point",
     "rotate",
     "scale",
+    "smooth",
     "spline-interpolation",
     "split",
     "stretch",
