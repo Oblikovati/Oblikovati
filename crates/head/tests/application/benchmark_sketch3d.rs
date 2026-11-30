@@ -33,6 +33,9 @@ mod sketch3d_line;
 #[path = "../sketch3d/mirror/steps.rs"]
 mod sketch3d_mirror;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/on_face/steps.rs"]
+mod sketch3d_on_face;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/parallel_x/steps.rs"]
 mod sketch3d_parallel_x;
 #[cfg(target_os = "linux")]

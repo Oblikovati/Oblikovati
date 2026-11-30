@@ -123,6 +123,7 @@ fn command_search_closes(world: &mut ApplicationWorld) {
                 || run.text.contains("3DSketch>Constrain>XParallel")
                 || run.text.contains("3DSketch>Constrain>XYParallel")
                 || run.text.contains("3DSketch>Constrain>Tangent")
+                || run.text.contains("3DSketch>Constrain>OnFace")
         }),
         "expected Command Search popup closed"
     );

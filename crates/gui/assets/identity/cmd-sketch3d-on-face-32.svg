@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <g id="layer-body">
+    <polygon class="f-icon-surf-front s-icon-surf-top" points="16,14.8 27.5,20 16,25.2 4.5,20" fill="#F59E0B" fill-opacity="0.52" stroke="#FDE08A" stroke-width="1.25" stroke-linejoin="round"/>
+  </g>
+  <g id="layer-accent">
+    <line class="s-icon-line-active" x1="16" y1="5" x2="16" y2="19.5" stroke="#8172FA" stroke-width="2" stroke-linecap="round"/>
+    <circle class="f-accent-selection-bright s-icon-cutout" cx="16" cy="19.5" r="2.8" fill="#2DD4BF" stroke="#121317" stroke-width="0.65"/>
+  </g>
+</svg>

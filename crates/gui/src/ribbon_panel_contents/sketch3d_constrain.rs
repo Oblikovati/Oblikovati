@@ -274,4 +274,21 @@ pub(crate) fn constrain_controls(
             ui.text("Select line, arc, or spline.");
         });
     }
+    icons.cursor(ui, origin, [c5, 22.0]);
+    icons.command_button(
+        ui,
+        "On Face",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartOnFace),
+        state,
+        w5,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("On Face");
+            ui.separator();
+            ui.text("Constrains 3D sketch geometry to lie on a face or plane.");
+            ui.text("Select point, line, arc or spline, then select a plane or face.");
+        });
+    }
 }

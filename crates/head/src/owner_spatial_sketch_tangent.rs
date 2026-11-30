@@ -78,6 +78,7 @@ impl Default for SpatialLineToolState {
             parallel: super::parallel::SpatialParallelToolState::default(),
             perpendicular: super::perpendicular::SpatialPerpendicularToolState::default(),
             tangent: SpatialTangentToolState::default(),
+            on_face: super::line::on_face::SpatialOnFaceToolState::default(),
             trim: super::trim::SpatialTrimToolState::default(),
             extend: super::extend::SpatialExtendToolState::default(),
             split: super::split::SpatialSplitToolState::default(),
