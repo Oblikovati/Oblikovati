@@ -196,9 +196,11 @@ mod detail;
 pub use detail::parameter_detail;
 mod checkpoint_replay;
 pub use checkpoint_replay::edit_with_owner as edit_part_with_checkpoints;
+mod commands_list;
 mod document_sketch_settings;
 mod end_of_part;
 mod expressions;
+pub mod feature_args_schema;
 mod feature_lifecycle;
 mod model_tree;
 mod parameter_choices;
@@ -222,7 +224,9 @@ use oblikovati_session::{
 pub use transactions::TRANSACTION_METHODS;
 
 /// The exact query inventory; version compatibility alone does not imply other methods exist.
-pub const QUERY_METHODS: [&str; 41] = [
+pub const QUERY_METHODS: [&str; 43] = [
+    METHOD_FEATURES_LIST,
+    METHOD_COMMANDS_LIST,
     METHOD_PART_DESIGN_VIEWS_GET_CAMERA,
     METHOD_PART_DESIGN_VIEWS_LIST,
     METHOD_MODEL_STATES_VERIFY_TABLE,
@@ -325,6 +329,10 @@ impl<O: TransactionObserver, W: WorkspaceObserver> Caller for SessionQueryHost<'
                 sketch_inference::query_inference_preferences(self.workspace)
             }
             METHOD_RIBBON_LIST => encode(&ribbon::list(ribbon::key_for_document(None))),
+            METHOD_COMMANDS_LIST => encode(&commands_list::list(ribbon::key_for_document(None))),
+            METHOD_FEATURES_LIST => encode(&ListFeatureKindsResult {
+                kinds: Some(feature_args_schema::feature_kind_infos()),
+            }),
             METHOD_CLIENT_APPS_LIST => encode(&ListClientApplicationsResult {
                 clients: Some(self.workspace.connected_clients().entries().to_vec()),
             }),
@@ -423,9 +431,16 @@ impl<O: TransactionObserver, W: WorkspaceObserver> Caller for SessionQueryHost<'
                 decode(method, request)?,
                 true,
             )?),
-            _ => Err(Error(format!(
-                "method {method:?}: expected a supported read-only method from {QUERY_METHODS:?}"
-            ))),
+            _ => {
+                let kind = if crate::file_host_methods().iter().any(|name| name == method) {
+                    "write"
+                } else {
+                    "read"
+                };
+                Err(Error(format!(
+                    "read-only QueryHost gate rejected {kind} method {method:?}; expected a supported read-only method from {QUERY_METHODS:?}"
+                )))
+            }
         }
     }
 }
