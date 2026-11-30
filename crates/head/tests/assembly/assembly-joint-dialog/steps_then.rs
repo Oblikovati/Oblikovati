@@ -106,8 +106,13 @@ fn then_name_field(world: &mut ApplicationWorld, step: &cucumber::gherkin::Step)
     regex = r#"^(?:Suppress is unchecked|Suppress remains checked and OK is enabled|Automatic Playing is checked|Automatic Playing is unchecked)$"#
 )]
 fn then_dialog_checkboxes(world: &mut ApplicationWorld, step: &cucumber::gherkin::Step) {
-    let d = dialog_snap(world);
     let s = step.value.as_str();
+    if s.contains("Suppress is unchecked")
+        && super::super::common_relationship_suppression::handle_suppress_unchecked(world)
+    {
+        return;
+    }
+    let d = dialog_snap(world);
     if s.contains("Suppress is unchecked") {
         assert!(!d.suppress);
     } else if s.contains("Suppress remains checked") {
