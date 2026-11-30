@@ -19,6 +19,7 @@ impl WorkPlaneDefinition {
             (SurfaceTrim(first), SurfaceTrim(second)) => first == second,
             (IMate(first), IMate(second)) => first == second,
             (Shell(first), Shell(second)) => first == second,
+            (Draft(first), Draft(second)) => first == second,
             (Mirror(first), Mirror(second)) => first.same_recipe(second),
             (CircularPattern(first), CircularPattern(second)) => first.same_recipe(second),
             (RectangularPattern(first), RectangularPattern(second)) => first.same_recipe(second),
