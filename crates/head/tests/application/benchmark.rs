@@ -144,6 +144,8 @@ mod drawing_sheets;
 mod drawing_slice_view;
 #[path = "../drawing/text-note/steps.rs"]
 mod drawing_text_note;
+#[path = "../drawing/drawing-view-shared/steps.rs"]
+mod drawing_view_shared;
 mod extrude_resume_native;
 #[path = "file-menu/steps.rs"]
 mod file_menu;
