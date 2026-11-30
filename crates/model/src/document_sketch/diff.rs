@@ -61,6 +61,7 @@ fn same_placed_evaluated_state(first: &PlacedSketch, second: &PlacedSketch) -> b
         && first.name == second.name
         && first.visible == second.visible
         && first.constraints_shown == second.constraints_shown
+        && first.degrees_of_freedom_shown == second.degrees_of_freedom_shown
         && first.hidden_constraint_glyphs == second.hidden_constraint_glyphs
         && first.line_style == second.line_style
         && first.placement.same_recipe(&second.placement)

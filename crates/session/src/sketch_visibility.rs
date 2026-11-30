@@ -70,6 +70,32 @@ impl<O: TransactionObserver> DocumentSession<O> {
             snapshot.sketches.set_constraints_shown(sketch, shown)
         })
     }
+    /// Show or hide freedom indicators as one history step; repeating the state adds no step.
+    /// Example: `session.set_sketch_degrees_of_freedom_shown(id, true)?`.
+    pub fn set_sketch_degrees_of_freedom_shown(
+        &mut self,
+        sketch: DocumentSketchId,
+        shown: bool,
+    ) -> Result<(), CommandError<SketchError>> {
+        let unchanged = self
+            .snapshot()
+            .sketches
+            .get(sketch)
+            .is_ok_and(|current| current.degrees_of_freedom_shown() == shown);
+        if unchanged {
+            return Ok(());
+        }
+        let label = if shown {
+            "Show All Degrees of Freedom"
+        } else {
+            "Hide All Degrees of Freedom"
+        };
+        self.run(label, |snapshot, _| {
+            snapshot
+                .sketches
+                .set_degrees_of_freedom_shown(sketch, shown)
+        })
+    }
 }
 
 impl<O: TransactionObserver> DocumentSession<O> {

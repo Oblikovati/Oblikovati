@@ -86,6 +86,8 @@ impl<
             part_options: self.part_store.as_ref().map(|store| store.part_options()),
             // Projected by the frame, which owns the camera.
             constraint_glyphs: Vec::new(),
+            degrees_of_freedom_shown: self.gui_degrees_of_freedom_shown(),
+            freedom_indicators: self.gui_freedom_indicators(),
             constraint_dialog: self.sketch_memory.constraint_dialog,
             active_sketch_constraint: self.gui_active_sketch_constraint(),
             active_sketch_constraint_picks: self.gui_active_sketch_constraint_picks(),

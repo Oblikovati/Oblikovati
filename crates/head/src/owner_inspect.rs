@@ -122,22 +122,21 @@ impl<
     }
     /// Carry out one inspection choice; example: `owner.inspect_from_gui(StartMeasure)`.
     pub fn inspect_from_gui(&mut self, action: GuiInspectAction) -> Result<bool, String> {
+        use GuiInspectAction::*;
         match action {
-            GuiInspectAction::StartMeasure => {
-                if self.active_sketch_edit().is_some() {
-                    self.part_measure = None;
-                    self.start_measure()?;
-                } else {
-                    self.start_part_measure()?;
-                }
+            StartMeasure if self.active_sketch_edit().is_some() => {
+                self.part_measure = None;
+                self.start_measure()?;
             }
-            GuiInspectAction::OpenRegionProperties => self.open_region_properties()?,
-            GuiInspectAction::CalculateRegions => self.calculate_regions()?,
-            GuiInspectAction::FinishMeasure | GuiInspectAction::FinishRegionProperties => {
+            StartMeasure => self.start_part_measure()?,
+            OpenRegionProperties => self.open_region_properties()?,
+            CalculateRegions => self.calculate_regions()?,
+            FinishMeasure | FinishRegionProperties => {
                 self.sketch_tool = None;
                 self.part_measure = None;
                 self.command_notice = Some(DesktopCommandNotice::Ready);
             }
+            SetDegreesOfFreedomShown(s) => self.set_degrees_of_freedom_shown(s)?,
         }
         Ok(true)
     }

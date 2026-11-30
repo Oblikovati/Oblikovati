@@ -88,6 +88,8 @@ mod copy_helpers;
 mod copy_hourglass_steps;
 #[path = "copy/precise_steps.rs"]
 mod copy_precise_steps;
+#[path = "degrees-of-freedom/steps.rs"]
+mod degrees_of_freedom;
 #[path = "dimension-diameter/steps.rs"]
 mod dimension_diameter;
 #[path = "dimension-driven/steps.rs"]
@@ -394,6 +396,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "concentric",
     "construction",
     "copy",
+    "degrees-of-freedom",
     "dimension-diameter",
     "dimension-driven",
     "dimension-edit",
