@@ -195,6 +195,10 @@ fn when_user_opens_its_editor(world: &mut ApplicationWorld) {
 
 #[then("Suppress is checked")]
 fn then_suppress_is_checked(world: &mut ApplicationWorld) {
+    if diagnostics::command_popup_open() {
+        super::common_occurrence_context_menu::assert_command_checked(world, "Suppress", true);
+        return;
+    }
     if let Some(dialog) = aj_state(world).dialog {
         assert!(dialog.suppress, "expected Edit Joint Suppress checked");
         return;
@@ -203,7 +207,7 @@ fn then_suppress_is_checked(world: &mut ApplicationWorld) {
         assert!(dialog.suppress, "expected Edit Constraint Suppress checked");
         return;
     }
-    panic!("expected Edit Joint or Edit Constraint dialog to be open");
+    panic!("expected occurrence context menu, Edit Joint, or Edit Constraint dialog to be open");
 }
 
 #[when("the user clears Suppress and confirms the editor")]

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Model browser tree rendering and context menus for assembly component patterns.
+use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::{
     GuiAssemblyPatternAction, GuiBrowserComponentPattern, GuiBrowserComponentPatternElement,
     GuiCommandState, GuiModelBrowser, GuiShellAction,
@@ -11,6 +12,7 @@ pub(super) fn draw_component_patterns(
     state: &GuiCommandState,
     browser: &GuiModelBrowser,
     patterns: &[GuiBrowserComponentPattern],
+    view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
     for pattern in patterns {
@@ -28,7 +30,7 @@ pub(super) fn draw_component_patterns(
         pattern_context_menu(ui, state, pattern, actions);
         if let Some(_node) = token {
             for element in &pattern.elements {
-                draw_pattern_element(ui, state, browser, pattern.id, element, actions);
+                draw_pattern_element(ui, state, browser, pattern.id, element, view, actions);
             }
         }
     }
@@ -61,6 +63,7 @@ fn draw_pattern_element(
     browser: &GuiModelBrowser,
     pattern_id: u64,
     element: &GuiBrowserComponentPatternElement,
+    view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
     let _id = ui.push_id(format!("pattern-{pattern_id}-el-{}", element.index));
@@ -87,6 +90,7 @@ fn draw_pattern_element(
             browser,
             std::slice::from_ref(occ),
             None,
+            view,
             actions,
         );
     }

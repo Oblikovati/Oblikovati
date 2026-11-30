@@ -18,6 +18,10 @@ thread_local! {
     static BASELINE_TRIANGLES: Cell<usize> = const { Cell::new(0) };
 }
 
+pub(super) fn baseline_triangles() -> usize {
+    BASELINE_TRIANGLES.with(Cell::get)
+}
+
 fn record_baseline_triangles(world: &mut ApplicationWorld) {
     let count = world.app().window.scene_triangles.len();
     assert!(

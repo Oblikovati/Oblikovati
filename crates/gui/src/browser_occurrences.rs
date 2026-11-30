@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Model browser tree rendering and context menu for assembly occurrences.
+use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::{
     GuiAssemblyInPlaceAction, GuiBrowserOccurrence, GuiCommandState, GuiModelBrowser,
     GuiShellAction,
@@ -15,6 +16,7 @@ pub(super) fn draw_occurrences(
     browser: &GuiModelBrowser,
     rows: &[GuiBrowserOccurrence],
     expansion: Option<bool>,
+    view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
     for (index, row) in rows.iter().enumerate() {
@@ -23,9 +25,9 @@ pub(super) fn draw_occurrences(
             ui.push_style_color(StyleColor::Text, ui.style_color(StyleColor::TextDisabled))
         });
         if row.virtual_ {
-            occurrence_leaf(ui, state, browser, row, actions);
+            occurrence_leaf(ui, state, browser, row, view, actions);
         } else {
-            occurrence_branch(ui, state, browser, row, expansion, actions);
+            occurrence_branch(ui, state, browser, row, expansion, view, actions);
         }
     }
 }
@@ -40,6 +42,7 @@ fn occurrence_leaf(
     state: &GuiCommandState,
     browser: &GuiModelBrowser,
     row: &GuiBrowserOccurrence,
+    view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
     let selected = occurrence_highlighted(browser, row);
@@ -48,7 +51,7 @@ fn occurrence_leaf(
     if ui.selectable_config(&row.name).selected(selected).build() {
         select_occurrence(state, row, actions);
     }
-    occurrence_menu(ui, state, row, actions);
+    occurrence_menu(ui, state, row, view, actions);
     occurrence_badges(ui, row);
 }
 
@@ -58,6 +61,7 @@ fn occurrence_branch(
     browser: &GuiModelBrowser,
     row: &GuiBrowserOccurrence,
     expansion: Option<bool>,
+    view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
     let selected = occurrence_highlighted(browser, row);
@@ -95,7 +99,7 @@ fn occurrence_branch(
     } else if ui.is_item_clicked() && !ui.is_item_toggled_open() {
         select_occurrence(state, row, actions);
     }
-    occurrence_menu(ui, state, row, actions);
+    occurrence_menu(ui, state, row, view, actions);
     occurrence_badges(ui, row);
     if let Some(_node) = token {
         if row.children.is_empty() {
@@ -104,7 +108,7 @@ fn occurrence_branch(
             if row.component_kind == InPlaceComponentKind::Assembly {
                 draw_subassembly_folders(ui, state, row, expansion, actions);
             }
-            draw_occurrences(ui, state, browser, &row.children, expansion, actions);
+            draw_occurrences(ui, state, browser, &row.children, expansion, view, actions);
         }
         crate::browser_assembly_relationships::draw_occurrence_relationships(
             ui,
@@ -207,6 +211,7 @@ fn occurrence_menu(
     ui: &Ui,
     state: &GuiCommandState,
     row: &GuiBrowserOccurrence,
+    view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
     let Some(_menu) = ui.begin_popup_context_item() else {
@@ -214,7 +219,7 @@ fn occurrence_menu(
     };
     let top_level_ready = row.path.len() == 1 && !state.transaction_open;
     if row.virtual_ {
-        draw_virtual_occurrence_menu(ui, state, row, top_level_ready, actions);
+        draw_virtual_occurrence_menu(ui, state, row, top_level_ready, view, actions);
         return;
     }
     let _ = ui
@@ -298,19 +303,17 @@ fn occurrence_menu(
             },
         });
     }
-    let label = if row.suppressed {
-        "Unsuppress"
-    } else {
-        "Suppress"
-    };
-    if ui.menu_item_config(label).enabled(top_level_ready).build() {
-        actions.push(GuiShellAction::BrowserChoice {
-            document: state.document.unwrap_or(0),
-            choice: crate::GuiBrowserChoice::SetOccurrenceSuppressed {
-                path: row.path.clone(),
-                suppressed: !row.suppressed,
-            },
-        });
+    if ui
+        .menu_item_config("Suppress")
+        .selected(row.suppressed)
+        .enabled(top_level_ready)
+        .build()
+    {
+        view.occurrence_suppression.request(
+            state.document.unwrap_or(0),
+            row.path.clone(),
+            !row.suppressed,
+        );
     }
     ui.separator();
     if ui
@@ -346,6 +349,7 @@ fn draw_virtual_occurrence_menu(
     state: &GuiCommandState,
     row: &GuiBrowserOccurrence,
     top_level_ready: bool,
+    view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
     let _ = ui.menu_item_config("Open").enabled(false).build();
@@ -363,19 +367,17 @@ fn draw_virtual_occurrence_menu(
         .menu_item_config("Component Settings")
         .enabled(top_level_ready)
         .build();
-    let label = if row.suppressed {
-        "Unsuppress"
-    } else {
-        "Suppress"
-    };
-    if ui.menu_item_config(label).enabled(top_level_ready).build() {
-        actions.push(GuiShellAction::BrowserChoice {
-            document: state.document.unwrap_or(0),
-            choice: crate::GuiBrowserChoice::SetOccurrenceSuppressed {
-                path: row.path.clone(),
-                suppressed: !row.suppressed,
-            },
-        });
+    if ui
+        .menu_item_config("Suppress")
+        .selected(row.suppressed)
+        .enabled(top_level_ready)
+        .build()
+    {
+        view.occurrence_suppression.request(
+            state.document.unwrap_or(0),
+            row.path.clone(),
+            !row.suppressed,
+        );
     }
     if ui
         .menu_item_config("Properties")

@@ -349,6 +349,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "assembly_placement/occurrence_menu.rs",
         "SELECT_OTHER_WINDOW",
     ),
+    ("browser_occurrence_suppression.rs", "modal:TITLE"),
     // 3D Sketch Line transient error modal and viewport overlays.
     ("helical_curve_dialog/bend_ui.rs", "BEND_PALETTE_WINDOW"),
     (

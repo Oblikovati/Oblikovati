@@ -49,6 +49,8 @@ mod browser_direct_edit;
 pub(crate) mod browser_finish;
 #[path = "browser_import.rs"]
 pub(crate) mod browser_import;
+#[path = "browser_occurrence_suppression.rs"]
+pub(crate) mod browser_occurrence_suppression;
 #[path = "browser_occurrences.rs"]
 mod browser_occurrences;
 #[path = "browser_ucs.rs"]
@@ -158,12 +160,13 @@ impl BrowserTree<'_> {
             crate::shape_generator::browser::promoted_part_row(self.ui, sg);
         }
         if self.browser.kind == GuiBrowserKind::Assembly {
-            self.occurrences(&self.browser.occurrences, actions);
+            self.occurrences(&self.browser.occurrences, view, actions);
             browser_assembly_patterns::draw_component_patterns(
                 self.ui,
                 self.state,
                 self.browser,
                 &self.browser.component_patterns,
+                view,
                 actions,
             );
         }
@@ -207,13 +210,19 @@ impl BrowserTree<'_> {
         );
         self.modeling("End of Assembly", view, actions);
     }
-    fn occurrences(&self, rows: &[GuiBrowserOccurrence], actions: &mut Vec<GuiShellAction>) {
+    fn occurrences(
+        &self,
+        rows: &[GuiBrowserOccurrence],
+        view: &mut BrowserView,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         browser_occurrences::draw_occurrences(
             self.ui,
             self.state,
             self.browser,
             rows,
             self.expansion,
+            view,
             actions,
         );
     }
