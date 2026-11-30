@@ -10,6 +10,7 @@ pub(in crate::owner) struct SpatialCandidateEntry {
     pub point_id: Option<SketchEntityId>,
     pub line_id: Option<SketchEntityId>,
     pub arc_id: Option<SketchEntityId>,
+    pub equation_curve_id: Option<SketchEntityId>,
     pub constraint_id: Option<SketchEntityId>,
 }
 use super::overlay::plane_normal;
@@ -142,6 +143,7 @@ pub(in crate::owner) fn collect_candidates_near(
                             point_id: Some(pt.id),
                             line_id: Some(constraint.curve),
                             arc_id: None,
+                            equation_curve_id: None,
                             constraint_id: Some(constraint.id),
                         });
                     }
@@ -157,6 +159,7 @@ pub(in crate::owner) fn collect_candidates_near(
                         point_id: Some(pt.id),
                         line_id: None,
                         arc_id: None,
+                        equation_curve_id: None,
                         constraint_id: None,
                     });
                 }
@@ -171,6 +174,24 @@ pub(in crate::owner) fn collect_candidates_near(
                         point_id: None,
                         line_id: None,
                         arc_id: Some(arc.id),
+                        equation_curve_id: None,
+                        constraint_id: None,
+                    });
+                }
+            }
+            for curve in active.equation_curves() {
+                if super::line::equation_curve::point_distance_to_equation_curve(target, curve)
+                    <= tol
+                {
+                    entries.push(SpatialCandidateEntry {
+                        label: format!("Curve ({name})"),
+                        kind: GuiSpatialCandidateKind::Curve,
+                        position: target,
+                        sketch_id: active_id,
+                        point_id: None,
+                        line_id: None,
+                        arc_id: None,
+                        equation_curve_id: Some(curve.id),
                         constraint_id: None,
                     });
                 }
@@ -187,6 +208,36 @@ pub(in crate::owner) fn collect_candidates_near(
                         point_id: None,
                         line_id: Some(line.id),
                         arc_id: None,
+                        equation_curve_id: None,
+                        constraint_id: None,
+                    });
+                }
+            }
+        }
+        for sketch in snapshot.sketches.sketches() {
+            if !sketch.visible() {
+                continue;
+            }
+            let Ok(plane) = sketch.plane(planes) else {
+                continue;
+            };
+            let geom = sketch.geometry();
+            for line in geom.lines() {
+                if let (Ok(a), Ok(b)) =
+                    (geom.point(line.endpoints[0]), geom.point(line.endpoints[1]))
+                    && let (Ok(a3), Ok(b3)) =
+                        (plane.to_model(a.position), plane.to_model(b.position))
+                    && point_distance_to_segment(target, a3, b3) <= tol
+                {
+                    entries.push(SpatialCandidateEntry {
+                        label: format!("Curve ({})", sketch.name()),
+                        kind: GuiSpatialCandidateKind::Curve,
+                        position: target,
+                        sketch_id: sketch.id(),
+                        point_id: None,
+                        line_id: Some(line.id),
+                        arc_id: None,
+                        equation_curve_id: None,
                         constraint_id: None,
                     });
                 }
@@ -206,6 +257,7 @@ pub(in crate::owner) fn collect_candidates_near(
                     point_id: Some(pt.id),
                     line_id: None,
                     arc_id: None,
+                    equation_curve_id: None,
                     constraint_id: None,
                 });
             }
@@ -230,12 +282,79 @@ pub(in crate::owner) fn collect_candidates_near(
                     point_id: Some(pt.id),
                     line_id: None,
                     arc_id: None,
+                    equation_curve_id: None,
                     constraint_id: None,
                 });
             }
         }
     }
     entries
+}
+
+pub(in crate::owner) fn append_ray_cross_sketch_candidates(
+    snapshot: &DocumentSnapshot,
+    planes: Option<&dyn WorkPlaneResolver>,
+    active_id: DocumentSketchId,
+    ray: [[f64; 3]; 2],
+    tol: f64,
+    entries: &mut Vec<SpatialCandidateEntry>,
+) {
+    if let Some(active) = snapshot.sketches.spatial(active_id) {
+        let name = active.name().unwrap_or("3D Sketch");
+        for curve in active.equation_curves() {
+            if !entries
+                .iter()
+                .any(|e| e.equation_curve_id == Some(curve.id))
+                && let Some(pos) =
+                    super::line::equation_curve::ray_hits_equation_curve(ray, curve, tol)
+            {
+                entries.push(SpatialCandidateEntry {
+                    label: format!("Curve ({name})"),
+                    kind: GuiSpatialCandidateKind::Curve,
+                    position: pos,
+                    sketch_id: active_id,
+                    point_id: None,
+                    line_id: None,
+                    arc_id: None,
+                    equation_curve_id: Some(curve.id),
+                    constraint_id: None,
+                });
+            }
+        }
+    }
+    for sketch in snapshot.sketches.sketches() {
+        if !sketch.visible() {
+            continue;
+        }
+        let Ok(plane) = sketch.plane(planes) else {
+            continue;
+        };
+        let geom = sketch.geometry();
+        for line in geom.lines() {
+            if entries
+                .iter()
+                .any(|e| e.sketch_id == sketch.id() && e.line_id == Some(line.id))
+            {
+                continue;
+            }
+            if let (Ok(a), Ok(b)) = (geom.point(line.endpoints[0]), geom.point(line.endpoints[1]))
+                && let (Ok(a3), Ok(b3)) = (plane.to_model(a.position), plane.to_model(b.position))
+                && let Some(hit) = closest_point_on_segment_to_ray(ray, a3, b3, tol)
+            {
+                entries.push(SpatialCandidateEntry {
+                    label: format!("Curve ({})", sketch.name()),
+                    kind: GuiSpatialCandidateKind::Curve,
+                    position: hit,
+                    sketch_id: sketch.id(),
+                    point_id: None,
+                    line_id: Some(line.id),
+                    arc_id: None,
+                    equation_curve_id: None,
+                    constraint_id: None,
+                });
+            }
+        }
+    }
 }
 
 pub(in crate::owner) fn intersect_ray_with_plane(

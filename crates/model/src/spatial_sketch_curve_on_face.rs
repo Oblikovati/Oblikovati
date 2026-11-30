@@ -181,6 +181,7 @@ impl SpatialSketch {
         let on_face = self.on_face_constraints;
         let smooth = self.smooth_constraints;
         let dimensions = self.dimensions;
+        let equation_curves = self.equation_curves;
         let mut built = Self::build_validated(
             self.id,
             self.name,
@@ -206,6 +207,7 @@ impl SpatialSketch {
         built.set_validated_smooth_constraints(smooth)?;
         built.set_validated_dimensions(dimensions)?;
         built.set_validated_curves_on_face(curves_on_face)?;
+        built.set_validated_equation_curves(equation_curves)?;
         Ok(built)
     }
 

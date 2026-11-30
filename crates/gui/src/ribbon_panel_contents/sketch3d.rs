@@ -86,24 +86,24 @@ pub(super) fn draw_controls(
         size3,
         actions,
     );
-    let (pos4, size4) = icons.appearance.cell(4);
-    icons.cursor(ui, origin, pos4);
+    let (pos4, _size4) = icons.appearance.cell(4);
+    let compact_size = [108.0, 20.0];
+    icons.cursor(ui, origin, [pos4[0], pos4[1]]);
     icons.command_button(
         ui,
         "Point",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartPoint),
         state,
-        size4,
+        compact_size,
         actions,
     );
-    let (pos5, size5) = icons.appearance.cell(5);
-    icons.cursor(ui, origin, pos5);
+    icons.cursor(ui, origin, [pos4[0], pos4[1] + 22.0]);
     icons.command_button(
         ui,
         "Curve On Face",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartCurveOnFace),
         state,
-        size5,
+        compact_size,
         actions,
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
@@ -115,6 +115,15 @@ pub(super) fn draw_controls(
             ui.text("The curve is constrained to the part face.");
         });
     }
+    icons.cursor(ui, origin, [pos4[0], pos4[1] + 44.0]);
+    icons.command_button(
+        ui,
+        "Equation Curve",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartEquationCurve),
+        state,
+        compact_size,
+        actions,
+    );
 }
 
 pub(super) fn modify_controls(

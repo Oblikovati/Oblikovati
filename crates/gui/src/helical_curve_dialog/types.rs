@@ -151,6 +151,25 @@ pub enum GuiSpatialSketchAction {
     StartSmooth,
     StartOnFace,
     StartCurveOnFace,
+    StartEquationCurve,
+    EditSelectedEquationCurve,
+    SetEquationCurveCoordinateSystem(
+        oblikovati_model::spatial_sketch::SpatialEquationCoordinateSystem,
+    ),
+    SetEquationCurveExpr {
+        index: u8,
+        text: String,
+    },
+    SetEquationCurveRange {
+        is_max: bool,
+        text: String,
+    },
+    SetEquationCurveFieldFocused(bool),
+    ToggleEquationCurvePin,
+    ToggleEquationCurveAutoFade,
+    AcceptEquationCurve,
+    CancelEquationCurve,
+    ToggleSelectedEquationCurveCurvature,
     StartShowConstraints,
     OpenConstraintVisibilityDialog,
     ToggleConstraintVisibilityFilter(GuiSpatialConstraintFilter),
@@ -269,6 +288,17 @@ impl GuiSpatialSketchAction {
             | Self::StartSmooth
             | Self::StartOnFace
             | Self::StartCurveOnFace
+            | Self::StartEquationCurve
+            | Self::EditSelectedEquationCurve
+            | Self::SetEquationCurveCoordinateSystem(_)
+            | Self::SetEquationCurveExpr { .. }
+            | Self::SetEquationCurveRange { .. }
+            | Self::SetEquationCurveFieldFocused(_)
+            | Self::ToggleEquationCurvePin
+            | Self::ToggleEquationCurveAutoFade
+            | Self::AcceptEquationCurve
+            | Self::CancelEquationCurve
+            | Self::ToggleSelectedEquationCurveCurvature
             | Self::StartShowConstraints
             | Self::OpenConstraintVisibilityDialog
             | Self::ToggleConstraintVisibilityFilter(_)

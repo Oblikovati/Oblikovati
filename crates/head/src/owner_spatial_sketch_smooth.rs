@@ -44,6 +44,7 @@ impl Default for super::SpatialLineToolState {
             active: false,
             point: super::super::point::SpatialPointToolState::default(),
             curve_on_face: super::curve_on_face::SpatialCurveOnFaceToolState::default(),
+            equation_curve: super::equation_curve::SpatialEquationCurveToolState::default(),
             arc: super::super::arc::SpatialArcToolState::default(),
             bend: super::super::bend::SpatialBendToolState::default(),
             coincident: super::super::coincident::SpatialCoincidentToolState::default(),
@@ -84,6 +85,7 @@ impl Default for super::SpatialLineToolState {
             candidates: Vec::new(),
             last_command_was_line: false,
             hover_point: None,
+            last_pick_ray: None,
             hud_pixel: [420, 320],
         }
     }

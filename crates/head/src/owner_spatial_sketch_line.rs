@@ -2,6 +2,8 @@
 //! Interactive 3D Sketch Line authoring state, GUI snapshot, and actions.
 #[path = "owner_spatial_sketch_curve_on_face.rs"]
 pub(in crate::owner) mod curve_on_face;
+#[path = "owner_spatial_sketch_equation_curve.rs"]
+pub(in crate::owner) mod equation_curve;
 #[path = "owner_spatial_sketch_on_face.rs"]
 pub(in crate::owner) mod on_face;
 #[path = "owner_spatial_sketch_smooth.rs"]
@@ -40,6 +42,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub active: bool,
     pub point: super::point::SpatialPointToolState,
     pub curve_on_face: curve_on_face::SpatialCurveOnFaceToolState,
+    pub equation_curve: equation_curve::SpatialEquationCurveToolState,
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
     pub coincident: SpatialCoincidentToolState,
@@ -80,6 +83,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub candidates: Vec<SpatialCandidateEntry>,
     pub last_command_was_line: bool,
     pub hover_point: Option<[f64; 3]>,
+    pub last_pick_ray: Option<[[f64; 3]; 2]>,
     pub hud_pixel: [i32; 2],
 }
 
@@ -141,6 +145,7 @@ impl<
             active: st.active,
             point: st.point.gui_state(),
             curve_on_face: st.curve_on_face.gui_state(),
+            equation_curve: st.equation_curve.gui_state(spatial_snap),
             arc_mode: st.arc.mode,
             arc_stage: st.arc.points.len() as u8,
             first_point: st.first_point.map(|(p, _, _)| p),
@@ -254,6 +259,9 @@ impl<
         if let Some(res) = self.dispatch_spatial_curve_on_face_action(document, &action) {
             return res;
         }
+        if let Some(res) = self.dispatch_spatial_equation_curve_action(document, &action) {
+            return res;
+        }
         if let Some(res) = self.dispatch_spatial_constraint_action(action.clone()) {
             return res;
         }
@@ -343,16 +351,7 @@ impl<
                 }
             }
             GuiSpatialSketchAction::CancelLine => {
-                st.active = false;
-                st.point.active = false;
-                st.point.clear_coords();
-                st.arc.mode = None;
-                st.arc.points.clear();
-                st.bend.active = false;
-                reset_constraint_tools(st);
-                st.clear_pending_input();
-                st.coincident_error = false;
-                st.candidates.clear();
+                st.cancel_line_tool();
                 Ok(true)
             }
             GuiSpatialSketchAction::ToggleOrthoMode => {
@@ -388,14 +387,7 @@ impl<
                 Ok(true)
             }
             GuiSpatialSketchAction::ClearSelection => {
-                st.selected_line = None;
-                st.reposition_preview = false;
-                st.selected_constraint = None;
-                st.arc.clear_selection();
-                st.bend.clear_selection();
-                st.spline.clear_selection();
-                st.tangent.canceled_spline = None;
-                st.candidates.clear();
+                st.clear_all_selections();
                 Ok(true)
             }
             GuiSpatialSketchAction::SelectCandidate(index) => {
@@ -437,6 +429,15 @@ impl<
             return self
                 .pick_spatial_curve_on_face(document, sketch_id, ray)
                 .map(Some);
+        }
+        if self
+            .create_features
+            .spatial_sketch
+            .line
+            .equation_curve
+            .active
+        {
+            return Ok(Some(false));
         }
         if self.create_features.spatial_sketch.line.point.active {
             return self

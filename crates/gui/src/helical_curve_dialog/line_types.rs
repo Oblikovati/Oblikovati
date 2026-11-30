@@ -215,6 +215,7 @@ pub struct GuiSpatialLineState {
     pub active: bool,
     pub point: GuiSpatialPointState,
     pub curve_on_face: GuiSpatialCurveOnFaceState,
+    pub equation_curve: super::equation_curve_ui::GuiSpatialEquationCurveState,
     pub arc_mode: Option<GuiSpatialArcMode>,
     pub arc_stage: u8,
     pub first_point: Option<[f64; 3]>,
