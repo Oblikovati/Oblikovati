@@ -44,6 +44,9 @@ path = "tests/arguments.rs"
 [[test]]
 name = "native"
 path = "tests/native.rs"
+[[test]]
+name = "windows_subsystem"
+path = "tests/windows_subsystem.rs"
 
 [dev-dependencies]
 cucumber = { version = "=0.23.0", features = ["output-json", "output-junit"] }
