@@ -137,7 +137,8 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                             1e-6
                         };
                         let key = cache_key(session_addr, guid, history, index);
-                        let aabb = match lock_cache().get_range_box(key, false, false) {
+                        let cached = lock_cache().get_range_box(key, false, false);
+                        let aabb = match cached {
                             Some(hit) => hit,
                             None => {
                                 let computed = body.body_range_box(history, guid, false, false)?;
