@@ -244,6 +244,10 @@ fn then_viewport_preview_and_annotations(
     world: &mut ApplicationWorld,
     step: &cucumber::gherkin::Step,
 ) {
+    if super::super::assembly_in_place_component::handle_joint_catchall(world, step.value.as_str())
+    {
+        return;
+    }
     let s = step.value.as_str();
     let aj = aj_state(world);
     if s.contains("angular manipulator") || s.contains("angular joint manipulator") {

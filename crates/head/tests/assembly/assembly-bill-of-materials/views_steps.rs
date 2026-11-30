@@ -202,6 +202,9 @@ fn delimiter_displays_period(world: &mut ApplicationWorld) {
 
 #[when("I confirm the dialog")]
 fn confirm_active_bom_dialog(world: &mut ApplicationWorld) {
+    if super::super::assembly_in_place_component::handle_confirm_dialog(world) {
+        return;
+    }
     for title in [STRUCTURED_PROPS, PARTS_ONLY_PROPS, "Sort"] {
         if diagnostics::window_geometry(title).is_some() {
             click_in_window(world, title, "OK");

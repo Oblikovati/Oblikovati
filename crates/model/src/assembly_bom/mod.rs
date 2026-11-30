@@ -344,6 +344,7 @@ pub struct BomRow {
     pub stock_number: String,
     pub description: String,
     pub rev: String,
+    pub virtual_: bool,
     pub custom_values: BTreeMap<String, String>,
 }
 

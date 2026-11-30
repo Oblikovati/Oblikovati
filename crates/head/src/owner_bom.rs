@@ -47,11 +47,8 @@ fn project_occurrence<O: TransactionObserver, W: WorkspaceObserver, F: DocumentF
         } else {
             occurrence.virtual_part_number.clone()
         };
-        let bom_structure = if occurrence.virtual_structure.is_empty() {
-            default_structure(&occurrence.bom_structure)
-        } else {
-            occurrence.virtual_structure.clone()
-        };
+        let bom_structure =
+            oblikovati_model::assembly_in_place::effective_bom_structure(occurrence);
         return BomSourceComponent {
             occurrence_name: occurrence.name.clone(),
             component_path: String::new(),

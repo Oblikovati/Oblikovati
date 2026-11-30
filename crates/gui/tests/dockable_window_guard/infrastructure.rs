@@ -350,4 +350,17 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("sketch/dimension-properties/mod.rs", "modal:FAILURE_MODAL"),
     ("parameter_panel/export_xml.rs", "modal:EXPORT_TITLE"),
     ("parameter_panel/export_xml.rs", "modal:OPTIONS_TITLE"),
+    // Create In-Place Component transient empty-name alert, Open Template browser, and Save As.
+    (
+        "assembly_in_place_dialog/subdialogs.rs",
+        "modal:EMPTY_NAME_MODAL_TITLE",
+    ),
+    (
+        "assembly_in_place_dialog/subdialogs.rs",
+        "modal:OPEN_TEMPLATE_MODAL_TITLE",
+    ),
+    (
+        "assembly_in_place_dialog/subdialogs.rs",
+        "modal:SAVE_AS_MODAL_TITLE",
+    ),
 ];

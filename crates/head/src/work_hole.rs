@@ -34,6 +34,7 @@ macro_rules! for_each_part_gui_work_method {
             (mirror_from_gui, GuiMirrorAction, "mirror"),
             (assembly_constraint_from_gui, GuiAssemblyConstraintAction, "assembly constraint"),
             (assembly_joint_from_gui, GuiAssemblyJointAction, "assembly joint"),
+            (assembly_in_place_from_gui, GuiAssemblyInPlaceAction, "assembly in-place"),
             (assembly_mirror_from_gui, GuiAssemblyMirrorAction, "assembly mirror"),
             (assembly_pattern_from_gui, GuiAssemblyPatternAction, "assembly pattern"),
             (fit_mesh_face_from_gui, GuiFitMeshFaceAction, "fit mesh face"),

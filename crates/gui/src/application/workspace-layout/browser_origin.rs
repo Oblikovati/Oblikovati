@@ -94,33 +94,33 @@ pub(crate) fn origin_row(
         }
         forward_origin_pick_to_circular_pattern(picked_axis, row, actions);
         crate::assembly_pattern_dialog::forward_origin_pick(state, picked_axis, row, actions);
-        if state.freeform_box_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformBox(
-                crate::GuiFreeformBoxAction::PickOriginPlane(plane),
-            ));
-        }
-        if state.freeform_sphere_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformSphere(
-                crate::GuiFreeformSphereAction::PickOriginPlane(plane),
-            ));
-        }
-        if state.freeform_cylinder_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformCylinder(
-                crate::GuiFreeformCylinderAction::PickOriginPlane(plane),
-            ));
-        }
-        if state.freeform_torus_active
-            && let Some(plane) = picked_plane
-        {
-            actions.push(GuiShellAction::FreeformTorus(
-                crate::GuiFreeformTorusAction::PickOriginPlane(plane),
-            ));
+        crate::assembly_in_place_dialog::forward_origin_pick(
+            state,
+            picked_plane.is_some(),
+            label,
+            actions,
+        );
+        if let Some(plane) = picked_plane {
+            if state.freeform_box_active {
+                actions.push(GuiShellAction::FreeformBox(
+                    crate::GuiFreeformBoxAction::PickOriginPlane(plane),
+                ));
+            }
+            if state.freeform_sphere_active {
+                actions.push(GuiShellAction::FreeformSphere(
+                    crate::GuiFreeformSphereAction::PickOriginPlane(plane),
+                ));
+            }
+            if state.freeform_cylinder_active {
+                actions.push(GuiShellAction::FreeformCylinder(
+                    crate::GuiFreeformCylinderAction::PickOriginPlane(plane),
+                ));
+            }
+            if state.freeform_torus_active {
+                actions.push(GuiShellAction::FreeformTorus(
+                    crate::GuiFreeformTorusAction::PickOriginPlane(plane),
+                ));
+            }
         }
         if state.freeform_quadball_active
             && let Some(plane) = picked_plane

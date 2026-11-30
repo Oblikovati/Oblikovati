@@ -47,6 +47,7 @@ pub(crate) enum RibbonPanel {
     AssembleWorkFeatures,
     AssembleAppearance,
     AssembleSimplification,
+    InPlaceReturn,
     SheetMetalTools,
     DrawingViews,
     DrawingModify,
@@ -142,6 +143,7 @@ impl RibbonPanel {
             Self::AssemblyPattern => "Pattern",
             Self::AssembleWorkFeatures => "Work Features",
             Self::AssembleSimplification => "Simplification",
+            Self::InPlaceReturn => "Return",
             Self::SheetMetalTools => "Sheet Metal",
             Self::PartPrimitives => "Primitives",
             Self::DrawingViews | Self::PartCreate => "Create",
@@ -214,6 +216,10 @@ impl RibbonPanel {
             Self::AnalysisExit => (
                 "Finish Analysis",
                 GuiShellAction::ShapeGenerator(crate::GuiShapeGeneratorAction::FinishAnalysis),
+            ),
+            Self::InPlaceReturn => (
+                "Return",
+                GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::ReturnToParent),
             ),
             Self::Modify => ("Delete", GuiShellAction::DeleteSketchSelection),
             Self::Navigate => ("Home", GuiShellAction::Home),
@@ -299,37 +305,62 @@ fn floating_groups(panel: RibbonPanel) -> impl Iterator<Item = RibbonPanel> {
     entries.into_iter().flatten()
 }
 
+fn in_place_editing(state: &GuiCommandState) -> bool {
+    state
+        .assembly_in_place
+        .as_ref()
+        .is_some_and(|s| s.editing_occurrence.is_some())
+}
+
 /// Every panel a tab offers, hidden ones included.
 pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonPanel> {
     use RibbonPanel::*;
     let mut panels = match tab {
         RibbonTab::GetStarted => vec![Launch],
-        RibbonTab::Model => vec![
-            Sketch,
-            PartPrimitives,
-            PartCreate,
-            PartModify,
-            PartExplore,
-            PartWorkFeatures,
-            PartPattern,
-            PartFreeform,
-            PartSurface,
-            PartSimplification,
-            Parameters,
-            PartSimulation,
-            PartPrint,
-        ],
-        RibbonTab::SheetMetal => vec![SheetMetalTools, Sketch],
-        RibbonTab::Assemble => vec![
-            Component,
-            AssemblePosition,
-            AssembleRelationships,
-            AssemblyPattern,
-            AssembleManage,
-            AssembleWorkFeatures,
-            AssembleAppearance,
-            AssembleSimplification,
-        ],
+        RibbonTab::Model => {
+            let mut list = vec![
+                Sketch,
+                PartPrimitives,
+                PartCreate,
+                PartModify,
+                PartExplore,
+                PartWorkFeatures,
+                PartPattern,
+                PartFreeform,
+                PartSurface,
+                PartSimplification,
+                Parameters,
+                PartSimulation,
+                PartPrint,
+            ];
+            if in_place_editing(state) {
+                list.insert(1, InPlaceReturn);
+            }
+            list
+        }
+        RibbonTab::SheetMetal => {
+            let mut list = vec![Sketch, SheetMetalTools];
+            if in_place_editing(state) {
+                list.insert(1, InPlaceReturn);
+            }
+            list
+        }
+        RibbonTab::Assemble => {
+            let mut list = vec![
+                Component,
+                AssemblePosition,
+                AssembleRelationships,
+                AssemblyPattern,
+                AssembleManage,
+                AssembleWorkFeatures,
+                AssembleAppearance,
+                AssembleSimplification,
+            ];
+            if in_place_editing(state) {
+                list.insert(1, InPlaceReturn);
+            }
+            list
+        }
         RibbonTab::PlaceViews => vec![DrawingViews, DrawingModify, DrawingSketch, DrawingSheets],
         RibbonTab::Annotate
             if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) =>

@@ -365,25 +365,25 @@ fn select_as_part(world: &mut ApplicationWorld) {
 }
 #[when("I choose OK")]
 fn choose_ok(world: &mut ApplicationWorld) {
-    world.click_text("OK");
-    world.pump(Vec::new());
+    if !super::assembly_in_place_component::handle_ok(world) {
+        world.click_text("OK");
+        world.pump(Vec::new());
+    }
     world.pump(Vec::new());
 }
 #[then("the solid is displayed with the Black appearance")]
 fn solid_black(world: &mut ApplicationWorld) {
-    let pixel = body_face_pixel(world);
+    let px = body_face_pixel(world);
     assert!(
-        (0..3).all(|channel| pixel[channel].abs_diff(BLACK_COLOR[channel]) <= 10),
-        "expected the sampled face to show Black, found {pixel:?}"
+        (0..3).all(|c| px[c].abs_diff(BLACK_COLOR[c]) <= 10),
+        "expected Black, found {px:?}"
     );
 }
 #[then("the solid is displayed with the part appearance")]
 fn solid_part(world: &mut ApplicationWorld) {
-    let pixel = body_face_pixel(world);
-    assert!(
-        super::solid_visibility::neutral_fixture_hue(&pixel),
-        "expected the sampled face to show the part appearance, found {pixel:?}"
-    );
+    assert!(super::solid_visibility::neutral_fixture_hue(
+        &body_face_pixel(world)
+    ));
 }
 fn body_face_pixel(world: &mut ApplicationWorld) -> [u8; 4] {
     let point = world.observed_view.expect("expected the sampled body face");

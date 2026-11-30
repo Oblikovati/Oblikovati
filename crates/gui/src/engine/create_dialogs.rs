@@ -51,6 +51,9 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_box: crate::freeform_box_dialog::FreeformBoxDialog,
     pub(super) repair_bodies: crate::repair_bodies_dialog::RepairBodiesDialog,
     pub(super) assembly_bom: crate::assembly_bom_dialog::AssemblyBomDialog,
+    pub(super) assembly_in_place: crate::assembly_in_place_dialog::AssemblyInPlaceDialog,
+    pub(super) occurrence_properties:
+        crate::assembly_in_place_dialog::properties_dialog::OccurrencePropertiesDialog,
     pub(super) ipart: crate::ipart_dialog::IpartDialog,
     pub(super) freeform_sphere: crate::freeform_sphere_dialog::FreeformSphereDialog,
     pub(super) freeform_cylinder: crate::freeform_cylinder_dialog::FreeformCylinderDialog,
@@ -128,6 +131,8 @@ impl CreateFeatureDialogs {
         self.freeform_box.register_dockable(registry)?;
         self.repair_bodies.register_dockable(registry)?;
         self.assembly_bom.register_dockable(registry)?;
+        self.assembly_in_place.register_dockable(registry)?;
+        self.occurrence_properties.register_dockable(registry)?;
         self.ipart.register_dockable(registry)?;
         self.freeform_sphere.register_dockable(registry)?;
         self.freeform_cylinder.register_dockable(registry)?;
@@ -289,6 +294,8 @@ impl CreateFeatureDialogs {
         self.freeform_box.close(actions);
         self.repair_bodies.close(actions);
         self.assembly_bom.close();
+        self.assembly_in_place.close();
+        self.occurrence_properties.close();
         self.ipart.close();
         self.freeform_sphere.close(actions);
         self.freeform_cylinder.close(actions);
@@ -374,6 +381,9 @@ impl CreateFeatureDialogs {
         self.freeform_box.panel(ui, commands, ctx, selected);
         self.repair_bodies.panel(ui, commands, area, selected);
         self.assembly_bom.panel(ui, commands, area, selected);
+        self.assembly_in_place.panel(ui, commands, area, selected);
+        self.occurrence_properties
+            .panel(ui, commands, area, selected);
         self.ipart.panel(ui, commands, area, selected);
         self.freeform_sphere.panel(ui, commands, ctx, selected);
         self.freeform_cylinder.panel(ui, commands, ctx, selected);
