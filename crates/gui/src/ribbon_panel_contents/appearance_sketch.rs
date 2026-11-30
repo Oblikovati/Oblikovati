@@ -146,6 +146,10 @@ pub(super) fn modify(
             "Rotate",
             GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start),
         ),
+        (
+            "Scale",
+            GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start),
+        ),
         ("Delete", GuiShellAction::DeleteSketchSelection),
         (
             "Trim",

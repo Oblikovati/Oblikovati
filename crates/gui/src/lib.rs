@@ -136,6 +136,10 @@ pub use sketch::{
         GuiSketchRotateAction, GuiSketchRotateDimPolicy, GuiSketchRotateGeomPolicy,
         GuiSketchRotateStage, GuiSketchRotateStatus,
     },
+    scale_tool::{
+        GuiScalePromptFrequency, GuiSketchScaleAction, GuiSketchScaleDimPolicy,
+        GuiSketchScaleGeomPolicy, GuiSketchScaleStage, GuiSketchScaleStatus,
+    },
     text::*,
     trim::GuiSketchTrimAction,
 };
@@ -466,6 +470,8 @@ mod context_parallel_tests;
 mod detached_drawing;
 mod icons;
 mod part_options_ui;
+mod prompts_options_ui;
+pub use prompts_options_ui::{GuiPromptId, GuiPromptMode, GuiPromptRow};
 mod popup_press;
 mod sketch_delete;
 mod sketch_options_hud;

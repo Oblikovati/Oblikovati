@@ -66,6 +66,8 @@ impl GuiShellAction {
             Self::SketchMove(action) => sketch_enabled::sketch_move(state, *action),
             Self::SketchCopy(action) => sketch_enabled::sketch_copy(state, *action),
             Self::SketchRotate(action) => sketch_enabled::sketch_rotate(state, action),
+            Self::SketchScale(action) => sketch_enabled::sketch_scale(state, action),
+            Self::SetPromptMode { .. } => true,
             Self::SketchChamfer(_) => state.sketch_chamfer.is_some(),
             Self::PlaceSketchBlock(name) => {
                 state.authoring == GuiAuthoringContext::Sketch

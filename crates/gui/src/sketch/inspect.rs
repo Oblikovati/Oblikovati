@@ -16,6 +16,7 @@ pub enum GuiSketchRepeat {
     Move,
     Copy,
     Rotate,
+    Scale,
     Trim,
     Placement(crate::GuiSketchTool),
     Constraint(crate::GuiSketchConstraint),
@@ -161,6 +162,10 @@ fn repeat_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction
         GuiSketchRepeat::Rotate => (
             "Rotate",
             GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start),
+        ),
+        GuiSketchRepeat::Scale => (
+            "Scale",
+            GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start),
         ),
         GuiSketchRepeat::Trim => (
             "Trim",

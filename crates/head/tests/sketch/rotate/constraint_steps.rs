@@ -156,6 +156,10 @@ fn enter_4_5_and_apply(world: &mut ApplicationWorld) {
 
 #[when("both policies are restored to Prompt and Done is clicked")]
 fn policies_restored_prompt_done(world: &mut ApplicationWorld) {
+    if world.state().sketch_scale.is_some() {
+        super::scale_helpers::restore_scale_prompt_and_done(world);
+        return;
+    }
     h::set_rotate_policies(
         world,
         GuiSketchRotateDimPolicy::Prompt,

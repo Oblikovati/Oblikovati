@@ -45,6 +45,10 @@ fn type_default(world: &mut ApplicationWorld) {
 }
 #[then("Apply is disabled")]
 fn apply_off(world: &mut ApplicationWorld) {
+    if let Some(scale) = world.state().sketch_scale {
+        assert!(!scale.apply_enabled, "expected Scale Apply disabled");
+        return;
+    }
     assert!(!apply_enabled(world), "expected Apply disabled");
 }
 #[then("Apply is enabled")]

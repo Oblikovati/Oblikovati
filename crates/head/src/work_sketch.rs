@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch editing services called by the desktop frame loop.
 use oblikovati_gui::{
-    GuiSketchChamferAction, GuiSketchCopyAction, GuiSketchMoveAction, GuiSketchRotateAction,
-    GuiSketchTrimAction,
+    GuiCurvatureAction, GuiDimensionAction, GuiPromptId, GuiPromptMode, GuiSketchChamferAction,
+    GuiSketchConstraint, GuiSketchCopyAction, GuiSketchMoveAction, GuiSketchRotateAction,
+    GuiSketchScaleAction, GuiSketchTextAction, GuiSketchTool, GuiSketchTrimAction, GuiSplineAction,
 };
 /// Route sketch editing to its owner; example: `work.edit_sketch_from_gui(true)?`.
 pub trait HeadSketchWork {
@@ -380,6 +381,22 @@ pub trait HeadSketchWork {
             "sketch rotate {action:?}: expected an active sketch owner"
         ))
     }
+    /// Start or finish the sketch Scale tool; example: `work.sketch_scale_from_gui(action)?`.
+    fn sketch_scale_from_gui(&mut self, action: GuiSketchScaleAction) -> Result<bool, String> {
+        Err(format!(
+            "sketch scale {action:?}: expected an active sketch owner"
+        ))
+    }
+    /// Update an Application Options prompt mode; example: `work.set_prompt_mode_from_gui(id, mode)?`.
+    fn set_prompt_mode_from_gui(
+        &mut self,
+        id: GuiPromptId,
+        mode: GuiPromptMode,
+    ) -> Result<bool, String> {
+        Err(format!(
+            "prompt mode {id:?} {mode:?}: expected an active owner"
+        ))
+    }
     /// Update or finish the 2D Sketch Chamfer tool; example: `work.sketch_chamfer_from_gui(action)?`.
     fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
         Err(format!(
@@ -393,19 +410,13 @@ pub trait HeadSketchWork {
         ))
     }
     /// Apply a curve display intent. Example: `work.sketch_curvature_from_gui(action)?`.
-    fn sketch_curvature_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiCurvatureAction,
-    ) -> Result<bool, String> {
+    fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         Err(format!(
             "sketch curvature {action:?}: expected an active sketch owner"
         ))
     }
     /// Apply a spline editing or placement intent.
-    fn sketch_spline_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSplineAction,
-    ) -> Result<bool, String> {
+    fn sketch_spline_from_gui(&mut self, action: GuiSplineAction) -> Result<bool, String> {
         Err(format!(
             "sketch spline {action:?}: expected an active sketch owner"
         ))
@@ -419,10 +430,7 @@ pub trait HeadSketchWork {
         Ok(false)
     }
     /// Update the text tool draft, for example `work.sketch_text_from_gui(action)?`.
-    fn sketch_text_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchTextAction,
-    ) -> Result<bool, String> {
+    fn sketch_text_from_gui(&mut self, action: GuiSketchTextAction) -> Result<bool, String> {
         Err(format!(
             "sketch text {action:?}: expected an active sketch owner"
         ))
@@ -432,10 +440,7 @@ pub trait HeadSketchWork {
         Err("Delete Sketch Selection: expected a document editor owner".into())
     }
     /// Activate a supported placement engine; example: `work.place_sketch_tool_from_gui(GuiSketchTool::Circle)?`.
-    fn place_sketch_tool_from_gui(
-        &mut self,
-        tool: oblikovati_gui::GuiSketchTool,
-    ) -> Result<bool, String> {
+    fn place_sketch_tool_from_gui(&mut self, tool: GuiSketchTool) -> Result<bool, String> {
         Err(format!("{tool:?}: expected an owner with an active sketch"))
     }
     /// Read authored and preview labels without changing history; example: `work.sketch_dimension_annotations()?` before projection.
@@ -443,20 +448,14 @@ pub trait HeadSketchWork {
         Ok(Default::default())
     }
     /// Route a dimension intent to its checked owner draft; example: `work.dimension_tool_from_gui(&GuiDimensionAction::Start)?`.
-    fn dimension_tool_from_gui(
-        &mut self,
-        action: &oblikovati_gui::GuiDimensionAction,
-    ) -> Result<bool, String> {
+    fn dimension_tool_from_gui(&mut self, action: &GuiDimensionAction) -> Result<bool, String> {
         Err(format!(
             "dimension action {action:?}: expected an owner with an active sketch"
         ))
     }
     /// Start a checked geometric constraint tool on the active sketch.
     /// Example: `work.constrain_sketch_from_gui(GuiSketchConstraint::Horizontal)?;`.
-    fn constrain_sketch_from_gui(
-        &mut self,
-        choice: oblikovati_gui::GuiSketchConstraint,
-    ) -> Result<bool, String> {
+    fn constrain_sketch_from_gui(&mut self, choice: GuiSketchConstraint) -> Result<bool, String> {
         Err(format!(
             "constraint {choice:?}: expected an owner with an active sketch"
         ))

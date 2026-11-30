@@ -78,6 +78,7 @@ impl<
         self.move_precise_target()
             .or_else(|| self.copy_precise_target())
             .or_else(|| self.rotate_precise_target())
+            .or_else(|| self.scale_precise_target())
     }
 
     pub(in crate::owner) fn precise_transform_point(
@@ -97,6 +98,10 @@ impl<
             SketchToolState::Rotate(mut t) => {
                 let r = self.precise_rotate_point(&mut t, point);
                 (SketchToolState::Rotate(t), r)
+            }
+            SketchToolState::Scale(mut t) => {
+                let r = self.precise_scale_point(&mut t, point);
+                (SketchToolState::Scale(t), r)
             }
             other => (
                 other,

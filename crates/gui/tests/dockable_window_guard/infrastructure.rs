@@ -197,6 +197,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // Transient confirmations; the Rotate tool itself remains dockable (#4207).
     ("sketch/rotate_tool.rs", "modal:REJECTION_POPUP"),
     ("sketch/rotate_tool.rs", "modal:CONSTRAINT_REMOVAL_POPUP"),
+    // Transient confirmations; the Scale tool itself remains dockable (#4207).
+    ("sketch/scale_tool.rs", "modal:DIM_RELAX_POPUP"),
+    ("sketch/scale_tool.rs", "modal:GEOM_REMOVE_POPUP"),
+    ("sketch/scale_tool.rs", "modal:REJECTION_POPUP"),
     // Cut rejection blocks acceptance while the owning Sweep tool remains dockable (#3917).
     ("sweep_output.rs", "modal:EDIT_WARNING"),
     // The failed edit and intermediate section prompts keep their draft in the dockable Loft.

@@ -20,6 +20,7 @@ pub(super) fn draw(
         actions,
         &docks.sketch_rotate,
     );
+    crate::sketch::scale_tool::panel(ui, state, precise, parameters, actions, &docks.sketch_scale);
     crate::sketch::chamfer::panel(ui, state, parameters, actions, &docks.sketch_chamfer);
     crate::sketch::auto_dimension::panel(ui, state, actions, &docks.auto_dimension);
     crate::sketch::inspect::measure_panel(ui, state, actions, &docks.measure);

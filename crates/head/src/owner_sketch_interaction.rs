@@ -4,6 +4,8 @@ use super::*;
 pub(crate) mod sketch_copy;
 #[path = "owner_sketch_rotate.rs"]
 pub(crate) mod sketch_rotate;
+#[path = "owner_sketch_scale.rs"]
+pub(crate) mod sketch_scale;
 #[path = "owner_sketch_trim.rs"]
 pub(crate) mod sketch_trim;
 use crate::{HeadWindow, placement_input::SketchPlacementState, sketch_tool::SketchToolState};
@@ -63,6 +65,7 @@ impl<
             Some(SketchToolState::Move(tool)) => tool.edit,
             Some(SketchToolState::Copy(tool)) => tool.edit,
             Some(SketchToolState::Rotate(tool)) => tool.edit,
+            Some(SketchToolState::Scale(tool)) => tool.edit,
             Some(SketchToolState::Trim(tool)) => tool.edit,
             _ => return Ok(()),
         };
@@ -135,6 +138,7 @@ impl<
             Some(SketchToolState::Move(tool)) => self.process_sketch_move(tool, event, window),
             Some(SketchToolState::Copy(tool)) => self.process_sketch_copy(tool, event, window),
             Some(SketchToolState::Rotate(tool)) => self.process_sketch_rotate(tool, event, window),
+            Some(SketchToolState::Scale(tool)) => self.process_sketch_scale(tool, event, window),
             Some(SketchToolState::Trim(tool)) => self.process_sketch_trim(tool, event, window),
             Some(SketchToolState::Placement(tool)) => {
                 self.process_placement_event(tool, event, window)

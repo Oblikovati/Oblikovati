@@ -219,6 +219,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start) => IconGlyph::Move,
         GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Start) => IconGlyph::Copy,
         GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start) => IconGlyph::Rotate,
+        GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start) => IconGlyph::Scale,
         GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(_)) => {
             IconGlyph::FreeMove
         }
@@ -403,59 +404,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::ShapeGenerator(crate::GuiShapeGeneratorAction::OpenReport) => {
             IconGlyph::Annotation
         }
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartLine) => IconGlyph::Line,
-        GuiShellAction::SpatialSketch(
-            crate::GuiSpatialSketchAction::StartPoint | crate::GuiSpatialSketchAction::RepeatPoint,
-        ) => IconGlyph::Point,
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ToggleCenterPointMode) => {
-            IconGlyph::CenterPoint
-        }
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartArcThreePoint) => {
-            IconGlyph::Arc
-        }
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartArcCenterPoint) => {
-            IconGlyph::CenterPointArc
-        }
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartBend) => {
-            IconGlyph::SketchFillet
-        }
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenHelicalCurve) => {
-            IconGlyph::Coil
-        }
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Finish) => {
-            IconGlyph::FinishSketch
-        }
-        GuiShellAction::SpatialSketch(
-            crate::GuiSpatialSketchAction::ToggleConstruction
-            | crate::GuiSpatialSketchAction::ToggleSelectedArcConstruction,
-        ) => IconGlyph::Construction,
-        GuiShellAction::SpatialSketch(
-            crate::GuiSpatialSketchAction::StartCoincident
-            | crate::GuiSpatialSketchAction::StartShowConstraints
-            | crate::GuiSpatialSketchAction::ToggleSnapObject(_)
-            | crate::GuiSpatialSketchAction::ToggleInferConstraints(_)
-            | crate::GuiSpatialSketchAction::ToggleShowConstraints(_),
-        ) => IconGlyph::Coincident,
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartColinear) => {
-            IconGlyph::Collinear
-        }
-        GuiShellAction::SpatialSketch(
-            crate::GuiSpatialSketchAction::StartEqual
-            | crate::GuiSpatialSketchAction::StartEqualFromSearch,
-        ) => IconGlyph::Equal,
-        GuiShellAction::SpatialSketch(
-            crate::GuiSpatialSketchAction::StartFix
-            | crate::GuiSpatialSketchAction::ApplyFixToSelected,
-        ) => IconGlyph::Fix,
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallel) => {
-            IconGlyph::Parallel
-        }
-        GuiShellAction::SpatialSketch(
-            crate::GuiSpatialSketchAction::StartPerpendicular
-            | crate::GuiSpatialSketchAction::StartPerpendicularFromSearch,
-        ) => IconGlyph::Perpendicular,
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartTangent) => {
-            IconGlyph::Tangent
+        GuiShellAction::SpatialSketch(action) => {
+            return super::spatial_sketch_buttons::spatial_sketch_glyph(action);
         }
         _ => return None,
     })

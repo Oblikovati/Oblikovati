@@ -306,7 +306,7 @@ fn done(world: &mut ApplicationWorld) {
         assert!(diagnostics::window_geometry("Parameters").is_none());
         return;
     }
-    for title in ["Copy", "Rotate"] {
+    for title in ["Copy", "Rotate", "Scale"] {
         if diagnostics::window_geometry(title).is_some() {
             let done = world.run_in_window(title, "Done").center();
             world.click(diagnostics::pointer_pixels(done));

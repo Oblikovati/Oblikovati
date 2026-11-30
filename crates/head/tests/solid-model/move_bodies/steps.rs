@@ -92,12 +92,14 @@ fn open_select_and_enter_10mm_x(world: &mut ApplicationWorld) {
 
 #[when("Apply is clicked")]
 fn click_apply(world: &mut ApplicationWorld) {
-    if super::super::diagnostics::window_geometry("Rotate").is_some() {
-        let pos = super::super::diagnostics::pointer_pixels(
-            world.run_in_window("Rotate", "Apply").center(),
-        );
-        world.click(pos);
-        return;
+    for title in ["Rotate", "Scale"] {
+        if super::super::diagnostics::window_geometry(title).is_some() {
+            let pos = super::super::diagnostics::pointer_pixels(
+                world.run_in_window(title, "Apply").center(),
+            );
+            world.click(pos);
+            return;
+        }
     }
     if super::super::diagnostics::window_geometry("Dimension Properties").is_some() {
         let pos = super::super::diagnostics::pointer_pixels(

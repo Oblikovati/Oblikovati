@@ -85,6 +85,9 @@ impl Sketch2D {
         if let SketchSelectionTransform::Similarity { scale, .. } = transform {
             self.scale_selected_curves(&selected, scale.abs())?;
         }
+        if let SketchSelectionTransform::Scale { factor, .. } = transform {
+            self.scale_selected_curves(&selected, factor)?;
+        }
         if matches!(transform, SketchSelectionTransform::Reflect { .. }) {
             self.reverse_selected_arcs(&selected);
         }
