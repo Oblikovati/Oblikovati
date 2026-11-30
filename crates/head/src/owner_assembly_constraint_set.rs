@@ -138,7 +138,7 @@ impl<
         Ok(true)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "linux"))]
     pub(crate) fn assembly_occurrence_transform(
         &self,
         document: u64,
