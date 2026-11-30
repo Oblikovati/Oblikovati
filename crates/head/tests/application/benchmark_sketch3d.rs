@@ -45,6 +45,9 @@ mod sketch3d_parallel_xz_plane;
 #[path = "../sketch3d/parallel_y/steps.rs"]
 mod sketch3d_parallel_y;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/parallel_yz_plane/steps.rs"]
+mod sketch3d_parallel_yz_plane;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/parallel_z/steps.rs"]
 mod sketch3d_parallel_z;
 #[cfg(target_os = "linux")]
