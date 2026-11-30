@@ -2,11 +2,13 @@
 //! Geometry snapping, coordinate synthesis, and arrangement for drawing Ordinate Dimension.
 use super::pick::{PickedDrawingEdge, PickedEdgeGeometry, classify_line};
 use crate::GuiDrawingProjection;
-use oblikovati_model::drawing::{DrawingOrdinateAxis, DrawingOrdinateDimension};
+use oblikovati_model::drawing::{
+    DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateSetOptions,
+};
 
 pub(crate) const MIN_ORDINATE_LABEL_SPACING_MM: f64 = 6.0;
 const CORNER_SNAP_TOL_MM: f64 = 12.0;
-const COORD_DEDUP_TOL_MM: f64 = 0.05;
+pub(super) const COORD_DEDUP_TOL_MM: f64 = 0.05;
 
 /// Persistent placement metadata while adding extra ordinate points after initial placement.
 #[derive(Clone, Debug, PartialEq)]
@@ -17,9 +19,11 @@ pub(crate) struct OrdinatePlacementState {
     pub axis: DrawingOrdinateAxis,
     pub label_coord_mm: f64,
     pub placed_coords: Vec<f64>,
+    pub ordinate_set_id: Option<String>,
+    pub set_options: DrawingOrdinateSetOptions,
 }
 
-/// Snap a sheet click to the nearest projected straight-edge corner in `view_name` when close.
+/// Snap a sheet click to the nearest projected straight-edge endpoint or midpoint in `view_name`.
 pub(crate) fn snap_origin_corner_mm(
     click_mm: [f64; 2],
     projection: Option<&GuiDrawingProjection>,
@@ -37,7 +41,11 @@ pub(crate) fn snap_origin_corner_mm(
             start_mm, end_mm, ..
         }) = classify_line(line)
         {
-            for pt in [start_mm, end_mm] {
+            let mid_mm = [
+                0.5 * (start_mm[0] + end_mm[0]),
+                0.5 * (start_mm[1] + end_mm[1]),
+            ];
+            for pt in [start_mm, end_mm, mid_mm] {
                 let d = (pt[0] - click_mm[0]).hypot(pt[1] - click_mm[1]);
                 if d <= CORNER_SNAP_TOL_MM && best.is_none_or(|(bd, _)| d < bd) {
                     best = Some((d, pt));
@@ -117,6 +125,8 @@ pub(crate) fn compute_ordinate_dimensions(
         axis,
         label_coord_mm,
         placed_coords,
+        ordinate_set_id: None,
+        set_options: DrawingOrdinateSetOptions::default(),
     };
     Some((state, dims))
 }
@@ -139,12 +149,13 @@ pub(crate) fn build_additional_ordinate_dimension(
     })?;
     let coord = primary_coord(target, placement.axis);
     let origin_coord = primary_coord(placement.origin_mm, placement.axis);
-    let value_mm = (coord - origin_coord).abs() / scale;
+    let signed_delta = (coord - origin_coord) / scale;
+    let value_mm = signed_delta.abs();
     let text_pos = match placement.axis {
         DrawingOrdinateAxis::Vertical => [placement.label_coord_mm, coord],
         DrawingOrdinateAxis::Horizontal => [coord, placement.label_coord_mm],
     };
-    Some(DrawingOrdinateDimension::new(
+    let mut dim = DrawingOrdinateDimension::new(
         name,
         &placement.view_name,
         &placement.origin_name,
@@ -152,7 +163,13 @@ pub(crate) fn build_additional_ordinate_dimension(
         target,
         text_pos,
         value_mm,
-    ))
+    );
+    dim.ordinate_set_id = placement.ordinate_set_id.clone();
+    dim.set_options = placement.set_options;
+    if placement.ordinate_set_id.is_some() {
+        dim.signed_delta_mm = Some(signed_delta);
+    }
+    Some(dim)
 }
 
 /// Arrange ordinate labels along their axis so adjacent labels keep readable spacing.
@@ -186,7 +203,7 @@ pub(crate) fn arrange_ordinate_dimensions(
     out
 }
 
-fn choose_ordinate_axis(
+pub(super) fn choose_ordinate_axis(
     origin_mm: [f64; 2],
     edges: &[PickedDrawingEdge],
     click_mm: [f64; 2],
@@ -210,7 +227,10 @@ fn choose_ordinate_axis(
     }
 }
 
-fn collect_unique_targets(edges: &[PickedDrawingEdge], axis: DrawingOrdinateAxis) -> Vec<[f64; 2]> {
+pub(super) fn collect_unique_targets(
+    edges: &[PickedDrawingEdge],
+    axis: DrawingOrdinateAxis,
+) -> Vec<[f64; 2]> {
     let mut unique: Vec<[f64; 2]> = Vec::new();
     for edge in edges {
         for pt in edge_targets(edge, axis) {
@@ -226,7 +246,7 @@ fn collect_unique_targets(edges: &[PickedDrawingEdge], axis: DrawingOrdinateAxis
     unique
 }
 
-fn edge_targets(edge: &PickedDrawingEdge, axis: DrawingOrdinateAxis) -> Vec<[f64; 2]> {
+pub(super) fn edge_targets(edge: &PickedDrawingEdge, axis: DrawingOrdinateAxis) -> Vec<[f64; 2]> {
     match edge.geometry {
         PickedEdgeGeometry::Circular {
             center_mm,
@@ -250,7 +270,7 @@ fn edge_targets(edge: &PickedDrawingEdge, axis: DrawingOrdinateAxis) -> Vec<[f64
     }
 }
 
-fn primary_coord(pt: [f64; 2], axis: DrawingOrdinateAxis) -> f64 {
+pub(super) fn primary_coord(pt: [f64; 2], axis: DrawingOrdinateAxis) -> f64 {
     match axis {
         DrawingOrdinateAxis::Vertical => pt[1],
         DrawingOrdinateAxis::Horizontal => pt[0],

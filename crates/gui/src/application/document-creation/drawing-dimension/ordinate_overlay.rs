@@ -3,6 +3,9 @@
 use super::super::drawing_lines::screen_point;
 use super::super::drawing_sheet_hit_test::{hit_test_view, screen_to_sheet_mm};
 use super::ordinate_geometry::snap_origin_corner_mm;
+use super::ordinate_set_overlay::{
+    draw_continuous_running_set, draw_ordinate_member_grips, hit_test_ordinate_origin,
+};
 use super::ordinate_tool::{OrdinateDimensionStage, OrdinateDimensionTool};
 use super::pick::hit_test_drawing_edge;
 use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
@@ -50,8 +53,27 @@ pub(super) fn handle_ordinate_sheet_input(
                     }
                 }
                 OrdinateDimensionStage::SelectOrigin { view_name } => {
-                    let snapped = snap_origin_corner_mm(sheet_mm, projection, &view_name);
-                    tool.handle_origin_pick(snapped);
+                    if tool.set_mode
+                        && let Some(origin) =
+                            hit_test_ordinate_origin(pointer, drawing, minimum, maximum, dimensions)
+                    {
+                        tool.handle_existing_origin_pick(&origin);
+                    } else if !view_name.is_empty() {
+                        let snapped = snap_origin_corner_mm(sheet_mm, projection, &view_name);
+                        tool.handle_origin_pick(snapped);
+                    } else if let Some(proj) = projection
+                        && let Some(hit_view) = hit_test_view(
+                            pointer, drawing, proj, minimum, maximum, dimensions, false,
+                        )
+                    {
+                        let snapped = snap_origin_corner_mm(sheet_mm, projection, &hit_view);
+                        tool.stage = OrdinateDimensionStage::SelectGeometry {
+                            view_name: hit_view,
+                            origin_mm: snapped,
+                        };
+                        tool.selected_edges.clear();
+                        tool.mark_redraw();
+                    }
                 }
                 OrdinateDimensionStage::SelectGeometry { view_name, .. } => {
                     if let Some(proj) = projection
@@ -128,21 +150,55 @@ pub(super) fn draw_ordinate_overlay(
         }
     }
 
-    // Draw persisted ordinate dimensions (highlighting only the hovered/selected ordinate).
-    for ord in drawing.ordinate_dimensions_on_sheet(active) {
-        let selected = tool.selected_ordinate.as_deref() == Some(ord.name.as_str());
-        let hovered = !selected && tool.hovered_ordinate.as_deref() == Some(ord.name.as_str());
-        let color = if selected {
-            ORD_SELECTED
-        } else if hovered {
-            ORD_HOVERED
-        } else {
-            ORD_INK
-        };
+    // Draw persisted ordinate dimensions, grouping ordinate sets for highlight/grips/continuous-running.
+    let sheet_ords = drawing.ordinate_dimensions_on_sheet(active);
+    let selected_set_id = tool.selected_ordinate.as_deref().and_then(|sel| {
+        sheet_ords
+            .iter()
+            .find(|d| d.name == sel)
+            .and_then(|d| d.ordinate_set_id.as_deref())
+    });
+    let hovered_set_id = tool.hovered_ordinate.as_deref().and_then(|hov| {
+        sheet_ords
+            .iter()
+            .find(|d| d.name == hov)
+            .and_then(|d| d.ordinate_set_id.as_deref())
+    });
+    let mut drawn_running_sets: Vec<&str> = Vec::new();
+    for ord in &sheet_ords {
+        if let Some(set_id) = ord.ordinate_set_id.as_deref()
+            && ord.set_options.continuous_running
+        {
+            if drawn_running_sets.contains(&set_id) {
+                continue;
+            }
+            drawn_running_sets.push(set_id);
+            let members: Vec<&DrawingOrdinateDimension> = sheet_ords
+                .iter()
+                .copied()
+                .filter(|d| d.ordinate_set_id.as_deref() == Some(set_id))
+                .collect();
+            let selected = selected_set_id == Some(set_id);
+            let hovered = !selected && hovered_set_id == Some(set_id);
+            let color = ordinate_color(selected, hovered);
+            draw_continuous_running_set(
+                ui, list, drawing, &members, color, selected, minimum, maximum, dimensions,
+            );
+            continue;
+        }
+        let selected = tool.selected_ordinate.as_deref() == Some(ord.name.as_str())
+            || (selected_set_id.is_some() && ord.ordinate_set_id.as_deref() == selected_set_id);
+        let hovered = !selected
+            && (tool.hovered_ordinate.as_deref() == Some(ord.name.as_str())
+                || (hovered_set_id.is_some() && ord.ordinate_set_id.as_deref() == hovered_set_id));
+        let color = ordinate_color(selected, hovered);
         let ord_style = drawing.resolve_dimension_style(ord.style_name.as_deref());
         draw_ordinate_dimension(
             ui, list, ord, &ord_style, color, minimum, maximum, dimensions,
         );
+        if selected && ord.ordinate_set_id.is_some() {
+            draw_ordinate_member_grips(list, ord, ORD_SELECTED, minimum, maximum, dimensions);
+        }
     }
 
     if !tool.is_active() {
@@ -325,6 +381,16 @@ fn draw_ordinate_dimension(
     }
 }
 
+fn ordinate_color(selected: bool, hovered: bool) -> [f32; 4] {
+    if selected {
+        ORD_SELECTED
+    } else if hovered {
+        ORD_HOVERED
+    } else {
+        ORD_INK
+    }
+}
+
 fn hit_test_placed_ordinate(
     pointer: [f32; 2],
     drawing: &DrawingDocument,
@@ -334,7 +400,11 @@ fn hit_test_placed_ordinate(
 ) -> Option<String> {
     let active = drawing.active_sheet();
     let mut best: Option<(f32, String)> = None;
-    for ord in drawing.ordinate_dimensions_on_sheet(active) {
+    for ord in drawing
+        .ordinate_dimensions_on_sheet(active)
+        .into_iter()
+        .rev()
+    {
         let target_px = screen_point(ord.target_mm, minimum, maximum, dimensions);
         let text_px = screen_point(ord.text_position_mm, minimum, maximum, dimensions);
         let d_text = (pointer[0] - text_px[0]).hypot(pointer[1] - text_px[1]);

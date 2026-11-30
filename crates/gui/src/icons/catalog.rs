@@ -111,6 +111,7 @@ glyph_catalog! {
     DrawingSheet => "sheet-add",
     DrawingBaseline => "drawing-dimension-set",
     DrawingOrdinate => "drawing-ordinate-dimension",
+    DrawingOrdinateSet => "drawing-ordinate-dimension-set",
     DrawingSurface => "drawing-surface-texture",
     DrawingWeld => "weld-symbol",
     FillVoids => "fill-surface",

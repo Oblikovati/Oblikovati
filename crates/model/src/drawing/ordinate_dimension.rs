@@ -37,6 +37,40 @@ impl DrawingOrdinateOrigin {
     }
 }
 
+/// Display and sign options shared by members of a drawing ordinate dimension set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DrawingOrdinateSetOptions {
+    #[serde(default = "default_true")]
+    pub allow_broken_leaders: bool,
+    #[serde(default = "default_true")]
+    pub positive_both_directions: bool,
+    #[serde(default)]
+    pub reverse_direction: bool,
+    #[serde(default)]
+    pub continuous_running: bool,
+    #[serde(default = "default_true")]
+    pub align_members: bool,
+    #[serde(default)]
+    pub show_direction: bool,
+    #[serde(default = "default_true")]
+    pub use_origin_indicator: bool,
+}
+
+impl Default for DrawingOrdinateSetOptions {
+    fn default() -> Self {
+        Self {
+            allow_broken_leaders: true,
+            positive_both_directions: true,
+            reverse_direction: false,
+            continuous_running: false,
+            align_members: true,
+            show_direction: false,
+            use_origin_indicator: true,
+        }
+    }
+}
+
 /// Persisted drawing ordinate dimension referencing a view origin.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -55,6 +89,12 @@ pub struct DrawingOrdinateDimension {
     pub style_name: Option<String>,
     #[serde(default = "default_text_template")]
     pub text_template: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ordinate_set_id: Option<String>,
+    #[serde(default, skip_serializing_if = "is_default_set_options")]
+    pub set_options: DrawingOrdinateSetOptions,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signed_delta_mm: Option<f64>,
 }
 
 impl DrawingOrdinateDimension {
@@ -80,6 +120,9 @@ impl DrawingOrdinateDimension {
             precision: None,
             style_name: None,
             text_template: default_text_template(),
+            ordinate_set_id: None,
+            set_options: DrawingOrdinateSetOptions::default(),
+            signed_delta_mm: None,
         }
     }
 
@@ -88,10 +131,31 @@ impl DrawingOrdinateDimension {
         self.precision.unwrap_or(style.linear_precision).min(8) as usize
     }
 
+    /// Resolve the displayed signed millimeter value honoring `positive_both_directions` and `reverse_direction`.
+    pub fn display_value_mm(&self) -> f64 {
+        if self.model_value_mm.abs() < 1e-6 {
+            return 0.0;
+        }
+        if self.set_options.positive_both_directions {
+            return self.model_value_mm;
+        }
+        let raw = self.signed_delta_mm.unwrap_or(self.model_value_mm);
+        let effective = if self.set_options.reverse_direction {
+            -raw
+        } else {
+            raw
+        };
+        if effective < 0.0 {
+            -self.model_value_mm
+        } else {
+            self.model_value_mm
+        }
+    }
+
     /// Format the ordinate coordinate label using the resolved dimension style.
     pub fn format(&self, style: &DrawingDimensionStyle) -> String {
         let prec = self.effective_precision(style);
-        let value = style.linear_unit.from_mm(self.model_value_mm);
+        let value = style.linear_unit.from_mm(self.display_value_mm());
         let suffix = if style.unit_string {
             format!(" {}", style.linear_unit.suffix())
         } else {
@@ -148,6 +212,23 @@ impl DrawingDocument {
     /// Generate the next unique ordinate dimension name on a sheet.
     pub fn next_ordinate_dimension_name(&self, sheet_index: usize) -> String {
         next_unique_annotation_name(self, sheet_index, "Ord")
+    }
+
+    /// Generate the next unique ordinate dimension set identifier on a sheet.
+    pub fn next_ordinate_set_id(&self, sheet_index: usize) -> String {
+        let existing: Vec<&str> = self
+            .ordinate_dimensions_on_sheet(sheet_index)
+            .into_iter()
+            .filter_map(|d| d.ordinate_set_id.as_deref())
+            .collect();
+        let mut n = 1usize;
+        loop {
+            let candidate = format!("OrdSet{n}");
+            if !existing.contains(&candidate.as_str()) {
+                return candidate;
+            }
+            n += 1;
+        }
     }
 
     /// Append a new ordinate origin indicator to a sheet.
@@ -283,6 +364,10 @@ fn sheet_mut(
     })
 }
 
+fn is_default_set_options(opts: &DrawingOrdinateSetOptions) -> bool {
+    *opts == DrawingOrdinateSetOptions::default()
+}
+
 fn default_true() -> bool {
     true
 }
@@ -349,5 +434,50 @@ mod tests {
         dim.precision = Some(3);
         dim.text_template = "<<>> TYP".into();
         assert_eq!(dim.format(&style), "12.500 TYP");
+    }
+
+    #[test]
+    fn ordinate_set_signed_formatting_and_direction_reversal() {
+        let style = DrawingDimensionStyle::for_standard(DRAFTING_ISO);
+        let mut neg_side = DrawingOrdinateDimension::new(
+            "Ord1",
+            "VIEW1",
+            "OrdOrigin1",
+            DrawingOrdinateAxis::Vertical,
+            [100.0, 105.0],
+            [180.0, 105.0],
+            15.0,
+        );
+        neg_side.ordinate_set_id = Some("OrdSet1".into());
+        neg_side.signed_delta_mm = Some(-15.0);
+
+        let mut origin_zero = DrawingOrdinateDimension::new(
+            "Ord2",
+            "VIEW1",
+            "OrdOrigin1",
+            DrawingOrdinateAxis::Vertical,
+            [100.0, 120.0],
+            [180.0, 120.0],
+            0.0,
+        );
+        origin_zero.ordinate_set_id = Some("OrdSet1".into());
+        origin_zero.signed_delta_mm = Some(0.0);
+
+        // Positive Both Directions enabled: nonzero stays positive even when reversed.
+        neg_side.set_options.reverse_direction = true;
+        assert_eq!(neg_side.format(&style), "15.00");
+        assert_eq!(origin_zero.format(&style), "0.00");
+
+        // Turning off Positive Both Directions shows opposite signs while keeping zero unsigned.
+        neg_side.set_options.positive_both_directions = false;
+        origin_zero.set_options.positive_both_directions = false;
+        origin_zero.set_options.reverse_direction = true;
+        assert_eq!(neg_side.format(&style), "15.00");
+        assert_eq!(origin_zero.format(&style), "0.00");
+
+        // Reversing direction again flips the sign of nonzero members without altering magnitude or zero.
+        neg_side.set_options.reverse_direction = false;
+        assert_eq!(neg_side.format(&style), "-15.00");
+        assert_eq!(origin_zero.format(&style), "0.00");
     }
 }
