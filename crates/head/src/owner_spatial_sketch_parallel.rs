@@ -2,7 +2,7 @@
 //! Interactive 3D Sketch Parallel constraint tool, Show Constraints glyph overlay, and helpers.
 #[path = "owner_spatial_sketch_parallel_axis.rs"]
 mod axis;
-pub(in crate::owner) use axis::append_spline_handle_overlays;
+pub(in crate::owner) use axis::{append_parallel_plane_overlay, append_spline_handle_overlays};
 
 use super::line::SpatialLineToolState;
 use super::*;
@@ -38,6 +38,7 @@ pub(in crate::owner) struct SpatialParallelToolState {
     pub active: bool,
     pub first_line: Option<(DocumentSketchId, SketchEntityId)>,
     pub axis: Option<SpatialAxis>,
+    pub highlighted_plane: Option<oblikovati_gui::GuiOriginPlaneKind>,
 }
 
 impl SpatialParallelToolState {
@@ -45,6 +46,7 @@ impl SpatialParallelToolState {
         self.active = false;
         self.first_line = None;
         self.axis = None;
+        self.highlighted_plane = None;
     }
 
     pub(in crate::owner) fn status_prompt(&self) -> Option<&'static str> {

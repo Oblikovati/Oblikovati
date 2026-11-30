@@ -163,6 +163,9 @@ pub(super) fn assert_mirror_closed(world: &mut ApplicationWorld) {
 
 pub(super) fn assert_plane_selected(world: &mut ApplicationWorld, expected: GuiOriginPlaneKind) {
     let st = spatial_state(world);
+    if st.parallel_active && st.parallel_highlighted_plane == Some(expected) {
+        return;
+    }
     assert_eq!(
         st.mirror.selected_plane,
         Some(expected),

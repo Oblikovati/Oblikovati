@@ -428,6 +428,22 @@ impl CreateFeatureDialogs {
         extra.extend(
             crate::browser_assembly_relationships::highlighted_origin_rows(&request.commands),
         );
+        if let Some(plane) = request
+            .commands
+            .spatial_line
+            .as_ref()
+            .and_then(|s| s.parallel_highlighted_plane)
+        {
+            let row = match plane {
+                crate::GuiOriginPlaneKind::Yz => 0,
+                crate::GuiOriginPlaneKind::Xz => 1,
+                crate::GuiOriginPlaneKind::Xy => 2,
+            };
+            view.open_branch(
+                crate::application::workspace_layout::browser_view::BrowserBranch::Origin,
+            );
+            extra.push(row);
+        }
         view.extra_origin_highlights = extra;
         if self.assembly_pattern.is_open() {
             crate::assembly_pattern_dialog::draw_viewport_overlay(ui, request);
