@@ -12,6 +12,7 @@ pub(crate) mod curvature;
 pub(crate) mod dimension_edit;
 #[path = "dimension-properties/mod.rs"]
 pub(crate) mod dimension_properties;
+pub(crate) mod fillet;
 pub(crate) mod inference_scope;
 #[path = "inspect.rs"]
 pub(crate) mod inspect;

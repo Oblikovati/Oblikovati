@@ -143,6 +143,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SketchStretch(_)
         | GuiShellAction::SetPromptMode { .. }
         | GuiShellAction::SketchChamfer(_)
+        | GuiShellAction::SketchFillet(_)
         | GuiShellAction::SketchPolygon(_)
         | GuiShellAction::SketchTrim(_)
         | GuiShellAction::SketchExtend(_)

@@ -314,6 +314,7 @@ pub struct GuiCommandState {
     pub sketch_mirror: Option<crate::GuiSketchMirrorStatus>,
     pub prompt_rows: Vec<crate::GuiPromptRow>,
     pub sketch_chamfer: Option<crate::GuiSketchChamferStatus>,
+    pub sketch_fillet: Option<crate::GuiSketchFilletStatus>,
     pub auto_dimension: Option<crate::GuiAutoDimensionStatus>,
     pub sketch_trim_active: bool,
     pub sketch_extend_active: bool,

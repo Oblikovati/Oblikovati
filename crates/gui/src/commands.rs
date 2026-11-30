@@ -90,6 +90,7 @@ pub enum GuiShellAction {
         mode: crate::GuiPromptMode,
     },
     SketchChamfer(crate::GuiSketchChamferAction),
+    SketchFillet(crate::GuiSketchFilletAction),
     SketchPolygon(crate::GuiSketchPolygonAction),
     SketchTrim(crate::GuiSketchTrimAction),
     SketchExtend(crate::GuiSketchExtendAction),

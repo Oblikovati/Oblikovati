@@ -51,6 +51,7 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub selection_priority: oblikovati_gui::GuiSketchSelectionPriority,
     pub selection_priority_menu: u64,
     pub chamfer: crate::owner::sketch_fillet::sketch_chamfer::SketchChamferSession,
+    pub fillet: crate::owner::sketch_fillet::SketchFilletSession,
     pub polygon: crate::owner::sketch_tools_gui::sketch_polygon::SketchPolygonSession,
 }
 
@@ -98,6 +99,7 @@ impl Default for SketchCommandMemory {
             selection_priority: oblikovati_gui::GuiSketchSelectionPriority::Sketch,
             selection_priority_menu: 0,
             chamfer: Default::default(),
+            fillet: Default::default(),
             polygon: Default::default(),
         }
     }

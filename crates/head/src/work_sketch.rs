@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch editing services called by the desktop frame loop.
-use oblikovati_gui::{
-    GuiCurvatureAction, GuiDimensionAction, GuiPromptId, GuiPromptMode, GuiSketchChamferAction,
-    GuiSketchConstraint, GuiSketchCopyAction, GuiSketchExtendAction, GuiSketchMirrorAction,
-    GuiSketchMoveAction, GuiSketchOffsetAction, GuiSketchPolygonAction, GuiSketchRotateAction,
-    GuiSketchScaleAction, GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTextAction,
-    GuiSketchTool, GuiSketchTrimAction, GuiSplineAction,
-};
+use oblikovati_gui::*;
 /// Route sketch editing to its owner; example: `work.edit_sketch_from_gui(true)?`.
 pub trait HeadSketchWork {
     /// Change the active sketch's surrounding model display; example: `work.set_sketch_isolation_from_gui(true)?`.
@@ -402,6 +396,10 @@ pub trait HeadSketchWork {
     /// Update or finish the 2D Sketch Chamfer tool; example: `work.sketch_chamfer_from_gui(action)?`.
     fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch chamfer {action:?}"))
+    }
+    /// Update or finish the 2D Sketch Fillet tool; example: `work.sketch_fillet_from_gui(action)?`.
+    fn sketch_fillet_from_gui(&mut self, action: GuiSketchFilletAction) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch fillet {action:?}"))
     }
     /// Update or finish the 2D Sketch Polygon tool; example: `work.sketch_polygon_from_gui(action)?`.
     fn sketch_polygon_from_gui(&mut self, action: GuiSketchPolygonAction) -> Result<bool, String> {

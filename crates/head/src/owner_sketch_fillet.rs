@@ -1,22 +1,56 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Two-line sketch fillets use the same corner command as the public host.
+//! Interactive 2D Sketch Fillet tool state, session memory, and dialog actions.
+#[path = "owner_sketch_fillet_commit.rs"]
+mod commit;
 #[path = "owner_sketch_chamfer.rs"]
 pub(crate) mod sketch_chamfer;
+
 use super::sketch_picking::{SketchPickFilter, ordinary_click};
 use super::*;
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
-use oblikovati_api::{client::Client, wire::AddSketchEntityArgs};
+use commit::evaluate_length_positive;
+use oblikovati_gui::{GuiSketchFilletAction, GuiSketchFilletStatus};
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 use oblikovati_session::selection::SelectionClickMode;
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey};
 
-// Match the Go command's 0.5 cm initial radius until the radius editor is present.
-const DEFAULT_RADIUS: &str = "5 mm";
+/// Session-retained 2D Sketch Fillet settings and recent radius history.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::owner) struct SketchFilletSession {
+    pub radius: String,
+    pub independent_radii: bool,
+    pub recent_radii: Vec<String>,
+}
 
+impl Default for SketchFilletSession {
+    fn default() -> Self {
+        Self {
+            radius: "2.000 mm".into(),
+            independent_radii: false,
+            recent_radii: Vec::new(),
+        }
+    }
+}
+
+impl SketchFilletSession {
+    pub(super) fn record_radius(&mut self, entry: &str) {
+        let trimmed = entry.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        self.recent_radii.retain(|existing| existing != trimmed);
+        self.recent_radii.insert(0, trimmed.to_string());
+        self.recent_radii.truncate(8);
+    }
+}
+
+/// Active 2D Sketch Fillet invocation state.
 pub(crate) struct SketchFilletState {
     pub(crate) edit: HeadSketchEdit,
     pub(crate) generation: u64,
-    pub(super) first: Option<SketchEntityId>,
+    pub(super) first: Option<(SketchEntityId, [f64; 2])>,
+    pub(super) invocation_first_arc: Option<SketchEntityId>,
+    pub(super) focus_radius_select_all: bool,
 }
 
 impl<
@@ -28,7 +62,7 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
-    /// Enter the selected sketch and wait for a line; for example, from the Part Sketch ribbon.
+    /// Enter the 2D Sketch Fillet tool on the selected sketch.
     pub(super) fn start_sketch_fillet(
         &mut self,
         document: u64,
@@ -42,9 +76,70 @@ impl<
             edit,
             generation,
             first: None,
+            invocation_first_arc: None,
+            focus_radius_select_all: true,
         })));
         self.sketch_fillet_prompt(false);
         Ok(())
+    }
+
+    /// Snapshot the active 2D Sketch Fillet dialog state for the GUI.
+    pub(in crate::owner) fn gui_sketch_fillet_status(&self) -> Option<GuiSketchFilletStatus> {
+        let SketchToolState::Fillet(tool) = self.sketch_tool.as_ref()? else {
+            return None;
+        };
+        let cfg = &self.sketch_memory.fillet;
+        let radius_invalid = self
+            .files
+            .workspace()
+            .session(tool.edit.document)
+            .ok()
+            .map(|session| evaluate_length_positive(session.snapshot(), &cfg.radius).is_none())
+            .unwrap_or(false);
+        Some(GuiSketchFilletStatus {
+            radius: cfg.radius.clone(),
+            radius_invalid,
+            independent_radii: cfg.independent_radii,
+            recent_radii: cfg.recent_radii.clone(),
+            focus_radius_select_all: tool.focus_radius_select_all,
+        })
+    }
+
+    /// Handle a GUI action from the 2D Sketch Fillet dialog.
+    pub(in crate::owner) fn sketch_fillet_command(
+        &mut self,
+        action: GuiSketchFilletAction,
+    ) -> Result<bool, String> {
+        match action {
+            GuiSketchFilletAction::SetRadius(value) => {
+                self.sketch_memory.fillet.radius = value;
+                if let Some(SketchToolState::Fillet(tool)) = self.sketch_tool.as_mut() {
+                    tool.focus_radius_select_all = false;
+                }
+                Ok(true)
+            }
+            GuiSketchFilletAction::SetIndependentRadii(value) => {
+                self.sketch_memory.fillet.independent_radii = value;
+                Ok(true)
+            }
+            GuiSketchFilletAction::SelectRecentRadius(value) => {
+                self.sketch_memory.fillet.radius = value;
+                Ok(true)
+            }
+            GuiSketchFilletAction::ClearFocusSelectAll => {
+                if let Some(SketchToolState::Fillet(tool)) = self.sketch_tool.as_mut() {
+                    tool.focus_radius_select_all = false;
+                }
+                Ok(false)
+            }
+            GuiSketchFilletAction::Cancel => {
+                if let Some(SketchToolState::Fillet(tool)) = self.sketch_tool.take() {
+                    self.cancel_sketch_fillet(tool.edit);
+                    return Ok(true);
+                }
+                Ok(false)
+            }
+        }
     }
 
     pub(super) fn process_sketch_fillet(
@@ -62,7 +157,7 @@ impl<
         ) {
             return self.cancel_sketch_fillet(tool.edit);
         }
-        let outcome = self.pick_sketch_fillet_line(&mut tool, event, window);
+        let outcome = self.pick_sketch_fillet(&mut tool, event, window);
         self.sketch_tool = Some(SketchToolState::Fillet(tool));
         outcome.unwrap_or_else(|cause| {
             self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
@@ -78,7 +173,7 @@ impl<
         true
     }
 
-    fn pick_sketch_fillet_line(
+    fn pick_sketch_fillet(
         &mut self,
         tool: &mut SketchFilletState,
         event: ViewportEvent,
@@ -87,67 +182,37 @@ impl<
         let Some((pixel, _)) = ordinary_click(event).filter(|_| !window.navigation_active()) else {
             return Ok(false);
         };
+        if tool.first.is_none()
+            && let Some(hit) =
+                self.resolve_sketch_hit(tool.edit, pixel, window, SketchPickFilter::Any)?
+            && let Some(corner_lines) = self.sketch_fillet_corner_at_point(tool.edit, hit.entity)?
+        {
+            return self.commit_sketch_fillet_lines(tool, corner_lines);
+        }
         let Some(hit) =
-            self.resolve_sketch_hit(tool.edit, pixel, window, SketchPickFilter::Lines)?
+            self.resolve_sketch_hit(tool.edit, pixel, window, SketchPickFilter::Curves)?
         else {
             return Ok(false);
         };
-        if tool.first == Some(hit.entity) {
+        if !self.sketch_fillet_curve_supported(tool.edit, hit.entity)? {
             return Ok(false);
         }
-        self.accept_sketch_fillet_line(tool, hit.entity)?;
-        Ok(true)
-    }
-
-    fn accept_sketch_fillet_line(
-        &mut self,
-        tool: &mut SketchFilletState,
-        line: SketchEntityId,
-    ) -> Result<(), String> {
-        let Some(first) = tool.first.take() else {
-            self.store_sketch_click(tool.edit, Some(line), SelectionClickMode::Replace)?;
-            tool.first = Some(line);
+        if tool.first.is_some_and(|(id, _)| id == hit.entity) {
+            return Ok(false);
+        }
+        let Some((first_id, first_pt)) = tool.first.take() else {
+            self.store_sketch_click(tool.edit, Some(hit.entity), SelectionClickMode::Replace)?;
+            tool.first = Some((hit.entity, hit.position));
             self.sketch_fillet_prompt(true);
-            return Ok(());
+            return Ok(true);
         };
         self.clear_geometric_picks(tool.edit)?;
-        self.commit_sketch_fillet(tool.edit, [first, line])?;
-        tool.generation = self.capture_sketch_tool_context()?.1;
-        self.sketch_fillet_prompt(false);
-        Ok(())
+        self.commit_sketch_fillet_pair(tool, (first_id, first_pt), (hit.entity, hit.position))
     }
 
-    fn commit_sketch_fillet(
-        &mut self,
-        edit: HeadSketchEdit,
-        lines: [SketchEntityId; 2],
-    ) -> Result<(), String> {
-        let request = AddSketchEntityArgs {
-            sketch_index: self.fillet_sketch_index(edit)?,
-            kind: "fillet".into(),
-            entity_refs: Some(lines.into_iter().map(|line| line.0).collect()),
-            radius: DEFAULT_RADIUS.into(),
-            construction: self.sketch_formats.construction,
-            ..Default::default()
-        };
-        Client::new(self.document_host())
-            .sketch()
-            .add_entity(&request)
-            .map(|_| ())
-            .map_err(|cause| cause.to_string())
-    }
-
-    fn fillet_sketch_index(&self, edit: HeadSketchEdit) -> Result<i64, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        crate::sketch_geometric::wire_sketch_index(&session.snapshot().sketches, edit.sketch)
-    }
-
-    fn sketch_fillet_prompt(&mut self, has_first: bool) {
+    pub(super) fn sketch_fillet_prompt(&mut self, has_first: bool) {
         let next = if has_first { "second" } else { "first" };
-        self.placement_notice(format!("Fillet {DEFAULT_RADIUS}: Select {next} line"));
+        let radius = self.sketch_memory.fillet.radius.clone();
+        self.placement_notice(format!("Fillet {radius}: Select {next} curve or corner"));
     }
 }

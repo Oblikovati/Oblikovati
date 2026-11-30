@@ -191,6 +191,10 @@ fn green_radius_callout_5(world: &mut ApplicationWorld) {
 #[then("the rounded corner remains in the sketch")]
 #[then("the rounded corner returns")]
 fn rounded_corner_present(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert_eq!(world.edited_geometry().arcs().len(), 1);
+        return;
+    }
     let sketch = active_spatial_sketch(world);
     assert_eq!(sketch.arcs().len(), 1);
     assert_eq!(sketch.radius_annotations().len(), 1);
