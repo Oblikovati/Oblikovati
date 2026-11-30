@@ -175,6 +175,7 @@ impl<
             increment_steps_text: "10".into(),
             repetition_mode: DriveRepetitionMode::StartEnd,
             repetition_value_text: "1".into(),
+            avi_rate_text: "10".into(),
         }
     }
 

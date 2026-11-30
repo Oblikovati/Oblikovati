@@ -54,6 +54,7 @@ impl JointDriveDialog {
 }
 
 fn draw_drive_body(ui: &Ui, drive: &GuiJointDriveSnapshot, actions: &mut Vec<GuiShellAction>) {
+    ui.text(&drive.relationship_name);
     if drive.available_parameters.len() > 1 {
         if let Some(_c) = ui.begin_combo("Parameter", drive.selected_parameter.label()) {
             for &param in &drive.available_parameters {
@@ -136,6 +137,7 @@ fn draw_drive_body(ui: &Ui, drive: &GuiJointDriveSnapshot, actions: &mut Vec<Gui
                 GuiAssemblyJointAction::DriveSetRepetitionMode(DriveRepetitionMode::StartEndStart),
             );
         }
+        ui.text(format!("AVI rate: {}", drive.avi_rate_text));
     }
     ui.separator();
     if ui.button("OK") {

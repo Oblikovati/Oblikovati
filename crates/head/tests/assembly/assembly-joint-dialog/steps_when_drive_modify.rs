@@ -43,6 +43,9 @@ fn when_select_linear_drive_param(world: &mut ApplicationWorld) {
 
 #[when("the user expands the Drive window")]
 fn when_expand_drive(world: &mut ApplicationWorld) {
+    if super::super::common_relationship_drive::handle_expand_drive(world) {
+        return;
+    }
     dispatch(world, GuiAssemblyJointAction::DriveSetExpanded(true));
 }
 

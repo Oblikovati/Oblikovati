@@ -113,6 +113,7 @@ pub struct GuiJointDriveSnapshot {
     pub increment_steps_text: String,
     pub repetition_mode: DriveRepetitionMode,
     pub repetition_value_text: String,
+    pub avi_rate_text: String,
     pub ok_enabled: bool,
 }
 

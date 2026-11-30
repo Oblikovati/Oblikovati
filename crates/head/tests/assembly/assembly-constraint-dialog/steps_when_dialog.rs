@@ -251,7 +251,9 @@ fn when_drive_accept_and_reopen(world: &mut ApplicationWorld) {
 
 #[when("the user cancels Drive")]
 fn when_drive_cancel(world: &mut ApplicationWorld) {
-    if super::super::assembly_joint_dialog::handle_cancel_drive(world) {
+    if super::super::common_relationship_drive::handle_cancel_drive(world)
+        || super::super::assembly_joint_dialog::handle_cancel_drive(world)
+    {
         return;
     }
     dispatch(world, GuiAssemblyConstraintAction::DriveCancel);
