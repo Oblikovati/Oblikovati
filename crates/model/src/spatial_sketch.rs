@@ -67,6 +67,9 @@ pub use split::{
 #[path = "spatial_sketch_trim.rs"]
 mod trim;
 pub use trim::{SpatialLineTrimOutcome, plan_line_trim, segment_segment_intersection_3d};
+#[path = "spatial_sketch_transform.rs"]
+mod transform;
+pub use transform::{SpatialTransformFrame, SpatialTransformSpec, transform_point_3d};
 #[path = "spatial_sketch_validate.rs"]
 mod validate;
 

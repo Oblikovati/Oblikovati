@@ -212,6 +212,10 @@ impl<
             let ViewportEvent::Input(input) = event else {
                 continue;
             };
+            if self.handle_spatial_transform_input(input, window) {
+                changed = true;
+                continue;
+            }
             match input {
                 ViewportInput::Motion { position, .. } => {
                     let st = &mut self.create_features.spatial_sketch.line;
@@ -270,6 +274,7 @@ impl<
             return true;
         }
         if super::parallel::cancel_active_constraint_tool(st) {
+            self.part_scenes.invalidate_presentation();
             return true;
         }
         if st.bend.active {

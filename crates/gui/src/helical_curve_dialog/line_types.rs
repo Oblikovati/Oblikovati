@@ -136,6 +136,7 @@ pub enum GuiSpatialLastCommand {
     Bend,
     Point,
     Mirror,
+    Transform,
 }
 
 /// Active selection target inside the 3D Sketch Mirror palette.
@@ -253,6 +254,7 @@ pub struct GuiSpatialLineState {
     pub trim_active: bool,
     pub extend_active: bool,
     pub split_active: bool,
+    pub transform: super::transform_types::GuiSpatialTransformState,
     pub mirror: GuiSpatialMirrorState,
     pub dimension: GuiSpatialDimensionState,
     pub coincident_active: bool,

@@ -105,6 +105,7 @@ pub(in crate::owner) fn append_spatial_line_overlays(
         append_visible_planar_sketches(axes, snapshot, plane_resolver);
         super::mirror::append_mirror_plane_overlay(planes, state);
         super::parallel::append_parallel_plane_overlay(planes, state);
+        super::line::transform::append_transform_gizmo_overlay(axes, planes, state);
     }
     if active_spatial.is_none() || !(state.active || state.arc.mode.is_some() || state.point.active)
     {
@@ -161,6 +162,7 @@ fn append_saved_spatial_lines(
                 || parallel_hl
                 || perp_hl
                 || state.mirror.is_selected_line(sketch.id(), line.id)
+                || state.transform.is_selected_line(sketch.id(), line.id)
                 || state.dimension.is_selected_line(sketch.id(), line.id);
             let color =
                 super::fix::spatial_line_color(sketch, line, state, selected, axis_selected);

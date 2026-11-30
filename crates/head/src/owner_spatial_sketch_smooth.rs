@@ -57,6 +57,7 @@ impl Default for super::SpatialLineToolState {
             trim: super::super::trim::SpatialTrimToolState::default(),
             extend: super::super::extend::SpatialExtendToolState::default(),
             split: super::super::split::SpatialSplitToolState::default(),
+            transform: super::transform::SpatialTransformToolState::default(),
             mirror: super::super::mirror::SpatialMirrorToolState::default(),
             dimension: super::super::dimension::SpatialDimensionToolState::default(),
             spline: super::super::spline::SpatialSplineToolState::default(),

@@ -157,6 +157,11 @@ impl<
                 .pick_spatial_split(document, sketch_id, ray, tol)
                 .map(Some);
         }
+        if st.transform.active {
+            return self
+                .pick_spatial_transform(document, sketch_id, ray, tol)
+                .map(Some);
+        }
         if st.mirror.active {
             return self
                 .pick_spatial_mirror(document, sketch_id, ray, tol)
