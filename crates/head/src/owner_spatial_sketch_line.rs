@@ -4,6 +4,8 @@
 pub(in crate::owner) mod on_face;
 #[path = "owner_spatial_sketch_smooth.rs"]
 pub(in crate::owner) mod smooth;
+#[path = "owner_spatial_sketch_transform.rs"]
+pub(in crate::owner) mod transform;
 #[path = "owner_spatial_sketch_visibility.rs"]
 pub(in crate::owner) mod visibility;
 
@@ -59,6 +61,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub trim: super::trim::SpatialTrimToolState,
     pub extend: super::extend::SpatialExtendToolState,
     pub split: super::split::SpatialSplitToolState,
+    pub transform: transform::SpatialTransformToolState,
     pub mirror: super::mirror::SpatialMirrorToolState,
     pub dimension: super::dimension::SpatialDimensionToolState,
     pub spline: SpatialSplineToolState,
@@ -203,6 +206,7 @@ impl<
             trim_active: st.trim.active,
             extend_active: st.extend.active,
             split_active: st.split.active,
+            transform: st.transform.gui_state(),
             mirror: st.mirror.gui_state(),
             dimension: st.dimension.gui_state(sketch_id, spatial_snap),
             coincident_active: st.coincident.active,

@@ -104,6 +104,10 @@ pub use crate::helical_curve_dialog::line_types::{
     GuiSpatialDimensionEditorState, GuiSpatialDimensionState, GuiSpatialLastCommand,
     GuiSpatialLineState, GuiSpatialMirrorPickMode, GuiSpatialMirrorState, GuiSpatialPointState,
 };
+pub use crate::helical_curve_dialog::transform_types::{
+    GuiSpatialTransformInlineInput, GuiSpatialTransformMode, GuiSpatialTransformPickMode,
+    GuiSpatialTransformSpace, GuiSpatialTransformState,
+};
 pub use crate::helical_curve_dialog::types::{
     GuiHelicalCurveDefinition, GuiHelicalCurveEditSeed, GuiHelicalCurvePreview,
     GuiHelicalCurvePreviewState, GuiHelicalCurveRequest, GuiHelicalCurveViewportPick,

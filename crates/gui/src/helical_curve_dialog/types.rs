@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types and actions for 3D Sketch and Helical Curve authoring (#3918).
 use super::line_types::GuiSpatialMirrorPickMode;
+use super::transform_types::{GuiSpatialTransformMode, GuiSpatialTransformSpace};
 use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 
@@ -117,6 +118,14 @@ pub enum GuiSpatialSketchAction {
     StartTrim,
     StartExtend,
     StartSplit,
+    StartTransform,
+    RepeatTransform,
+    SetTransformMode(GuiSpatialTransformMode),
+    SetTransformSpace(GuiSpatialTransformSpace),
+    StartTransformLocate,
+    StartTransformOrient,
+    PickTransformOriginAxis(oblikovati_model::feature::work_axis::WorkAxisReference),
+    CancelTransform,
     StartMirror,
     RepeatMirror,
     SetMirrorPickMode(GuiSpatialMirrorPickMode),
@@ -210,6 +219,14 @@ impl GuiSpatialSketchAction {
             | Self::StartTrim
             | Self::StartExtend
             | Self::StartSplit
+            | Self::StartTransform
+            | Self::RepeatTransform
+            | Self::SetTransformMode(_)
+            | Self::SetTransformSpace(_)
+            | Self::StartTransformLocate
+            | Self::StartTransformOrient
+            | Self::PickTransformOriginAxis(_)
+            | Self::CancelTransform
             | Self::StartMirror
             | Self::RepeatMirror
             | Self::SetMirrorPickMode(_)

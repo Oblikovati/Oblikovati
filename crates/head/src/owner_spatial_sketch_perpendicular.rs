@@ -106,6 +106,19 @@ impl<
             GuiSpatialSketchAction::StartTrim => self.start_spatial_trim(),
             GuiSpatialSketchAction::StartExtend => self.start_spatial_extend(),
             GuiSpatialSketchAction::StartSplit => self.start_spatial_split(),
+            GuiSpatialSketchAction::StartTransform | GuiSpatialSketchAction::RepeatTransform => {
+                self.start_spatial_transform()
+            }
+            GuiSpatialSketchAction::SetTransformMode(mode) => self.set_spatial_transform_mode(mode),
+            GuiSpatialSketchAction::SetTransformSpace(space) => {
+                self.set_spatial_transform_space(space)
+            }
+            GuiSpatialSketchAction::StartTransformLocate => self.start_spatial_transform_locate(),
+            GuiSpatialSketchAction::StartTransformOrient => self.start_spatial_transform_orient(),
+            GuiSpatialSketchAction::PickTransformOriginAxis(axis) => {
+                self.pick_spatial_transform_origin_axis(axis)
+            }
+            GuiSpatialSketchAction::CancelTransform => self.cancel_spatial_transform(),
             GuiSpatialSketchAction::StartMirror | GuiSpatialSketchAction::RepeatMirror => {
                 self.start_spatial_mirror()
             }

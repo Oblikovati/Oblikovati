@@ -8,7 +8,11 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::NewPart => IconGlyph::NewPart,
         GuiShellAction::NewDocumentWindow => IconGlyph::NewWindow,
         GuiShellAction::DeleteSketchSelection => IconGlyph::Delete,
-        GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start) => IconGlyph::Move,
+        GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start)
+        | GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::StartTransform
+            | crate::GuiSpatialSketchAction::RepeatTransform,
+        ) => IconGlyph::Move,
         GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Start) => IconGlyph::Copy,
         GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start) => IconGlyph::Rotate,
         GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start) => IconGlyph::Scale,

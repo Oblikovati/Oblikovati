@@ -168,6 +168,23 @@ pub(super) fn modify_controls(
             ui.text("Press F1 for more help");
         });
     }
+    let (pos3, size3) = icons.appearance.cell(3);
+    icons.cursor(ui, origin, pos3);
+    icons.command_button(
+        ui,
+        "3D Transform",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartTransform),
+        state,
+        size3,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("3D Transform");
+            ui.separator();
+            ui.text("Moves or rotates selected 3D sketch geometry using a 3D triad.");
+        });
+    }
 }
 
 pub(super) fn format_controls(

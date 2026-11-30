@@ -110,6 +110,16 @@ pub(crate) fn origin_row(
                 crate::GuiFreeformThickenAction::PickOriginAxis(axis),
             ));
         }
+        if let Some(axis) = picked_axis
+            && state.spatial_line.as_ref().is_some_and(|l| {
+                l.transform.active
+                    && l.transform.pick_mode == crate::GuiSpatialTransformPickMode::Orient
+            })
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                crate::GuiSpatialSketchAction::PickTransformOriginAxis(axis),
+            ));
+        }
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         choose_origin_row(state, view, row, actions);

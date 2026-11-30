@@ -24,6 +24,7 @@ pub(crate) fn draw_overlays(
     draw_coincident_error(ui, line, actions);
     super::bend_ui::draw_bend_palette(ui, line, area, actions);
     super::mirror_ui::draw_mirror_palette(ui, line, area, actions);
+    super::transform_ui::draw_transform_toolbar(ui, line, area, actions);
     super::constraint_visibility_ui::draw_constraint_visibility_dialog(ui, line, actions);
     super::dimension_ui::draw_dimension_overlays(ui, line, area, actions);
     let point_hud = line.point.active && line.point.coords_visible && line.dynamic_input_enabled;
@@ -434,7 +435,12 @@ fn draw_repeat_action(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<Gui
                 ));
             }
         }
-        GuiSpatialLastCommand::None => {}
+        GuiSpatialLastCommand::Transform if ui.menu_item("Repeat 3D Transform") => {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::RepeatTransform,
+            ));
+        }
+        GuiSpatialLastCommand::Transform | GuiSpatialLastCommand::None => {}
     }
 }
 
