@@ -66,8 +66,9 @@ fn check_enlarged_preview(world: &mut ApplicationWorld) {
     world.run_in_window("Format Text", "6.10");
     assert_preview_face(world, "Arial", 0.61);
     let larger = capture_font_preview(world);
+    let rgb = viewport_ink(world, &oblikovati_api::types::TOKEN_SKETCH_PREVIEW);
     let original = world.sketch_baseline.as_ref().unwrap();
-    let (before, after) = (ink_height(original), ink_height(&larger));
+    let (before, after) = (ink_height(original, rgb), ink_height(&larger, rgb));
     assert!(
         after > before,
         "glyph height {after}px: expected greater than {before}px"
@@ -101,9 +102,9 @@ fn capture_font_preview(world: &mut ApplicationWorld) -> ViewportCapture {
     super::super::super::capture_framebuffer(&mut world.app().window.native)
 }
 
-fn ink_height(capture: &ViewportCapture) -> usize {
-    // The shared glyph crop excludes the editor and axes. Its white preview
-    // outline can be measured against the dark canvas without using model size.
+fn ink_height(capture: &ViewportCapture, rgb: [u8; 3]) -> usize {
+    // The shared glyph crop excludes the editor and axes. Its preview
+    // outline can be measured against the canvas without using model size.
     let crop = glyph_region(capture);
     let mut rows = crop
         .as_chunks::<{ GLYPH_CROP_WIDTH * 4 }>()
@@ -114,9 +115,9 @@ fn ink_height(capture: &ViewportCapture) -> usize {
             row.as_chunks::<4>()
                 .0
                 .iter()
-                .any(|pixel| pixel[..3] == [255; 3])
+                .any(|pixel| pixel[..3] == rgb)
                 .then_some(y)
         });
-    let first = rows.next().expect("expected visible white preview ink");
+    let first = rows.next().expect("expected visible preview ink");
     rows.next_back().unwrap_or(first) - first + 1
 }

@@ -12,6 +12,8 @@ use oblikovati_api::types::{
 use std::cell::{Cell, RefCell};
 #[path = "text_format.rs"]
 mod format_controls;
+#[path = "text_box_controls.rs"]
+mod text_box_controls;
 #[path = "text_content.rs"]
 mod text_content;
 #[path = "text_number.rs"]
@@ -113,7 +115,9 @@ pub(crate) struct SketchTextDialog {
     height_input: RefCell<text_number::TextNumberInput>,
     width_input: RefCell<text_number::TextNumberInput>,
     content: RefCell<text_content::TextContentEditor>,
+    box_controls: RefCell<text_box_controls::TextBoxControls>,
     presets: RefCell<text_presets::TextPresets>,
+    last_symbol: Cell<Option<(&'static str, &'static str)>>,
     escape_consumed: Cell<bool>,
 }
 impl DockableWindow for SketchTextDialog {}
@@ -136,6 +140,7 @@ impl SketchTextDialog {
             *self.height_input.borrow_mut() = Default::default();
             *self.width_input.borrow_mut() = Default::default();
             *self.content.borrow_mut() = Default::default();
+            *self.box_controls.borrow_mut() = Default::default();
         }
     }
 
@@ -191,6 +196,7 @@ impl SketchTextDialog {
             .sketch_text_editor_fields
             .as_deref()
             .and_then(|fields| fields.for_draft(&draft));
+        let mut last_symbol = self.last_symbol.get();
         let changed = changed_preset
             | self.content.borrow_mut().draw(
                 ui,
@@ -198,6 +204,7 @@ impl SketchTextDialog {
                 row_factor,
                 state.sketch_text_field_sources.as_deref(),
                 editor_fields,
+                &mut last_symbol,
             )
             | format_controls::draw(
                 ui,
@@ -206,7 +213,9 @@ impl SketchTextDialog {
                 &mut self.font_filter.borrow_mut(),
                 &mut height,
             )
-            | text_width::draw(ui, &mut draft, &mut width);
+            | text_width::draw(ui, &mut draft, &mut width)
+            | self.box_controls.borrow_mut().draw(ui, &mut draft);
+        self.last_symbol.set(last_symbol);
         let accept = ui.button("OK");
         ui.same_line();
         let escape_editor =
