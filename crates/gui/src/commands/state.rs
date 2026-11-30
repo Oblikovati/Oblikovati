@@ -467,6 +467,7 @@ pub struct GuiCommandState {
     pub freeform_mirror_pick: Option<crate::GuiFreeformMirrorPick>,
     /// Latest browser occurrence pick routed to the active Assembly Mirror Components dialog.
     pub assembly_constraint: Option<crate::GuiAssemblyConstraintState>,
+    pub assembly_joint: Option<crate::GuiAssemblyJointState>,
     pub assembly_mirror_pick: Option<crate::GuiAssemblyMirrorPick>,
     /// True while the Assembly Pattern Component / Edit Component Pattern dialog is open.
     pub assembly_pattern_active: bool,

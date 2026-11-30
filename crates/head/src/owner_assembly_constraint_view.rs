@@ -37,8 +37,11 @@ pub(super) fn build_gui_state(
                 suppressed: rel.suppressed,
                 visible: rel.visible,
                 lock_rotation: rel.lock_rotation,
+                locked: rel.joint.as_ref().is_some_and(|j| j.locked),
+                protected: rel.joint.as_ref().is_some_and(|j| j.protected),
                 inconsistent: rel.inconsistent,
-                has_limits: rel.limits.any_enabled(),
+                has_limits: rel.limits.any_enabled()
+                    || rel.joint.as_ref().is_some_and(|j| j.limits.any_enabled()),
                 occurrences: Vec::new(),
             });
             if !entry.occurrences.iter().any(|n| n == &occ.name) {

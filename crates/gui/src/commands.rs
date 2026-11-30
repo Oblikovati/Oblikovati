@@ -386,6 +386,7 @@ pub enum GuiShellAction {
     CircularPattern(crate::GuiCircularPatternAction),
     Mirror(crate::GuiMirrorAction),
     AssemblyConstraint(crate::GuiAssemblyConstraintAction),
+    AssemblyJoint(Box<crate::GuiAssemblyJointAction>),
     AssemblyMirror(crate::GuiAssemblyMirrorAction),
     AssemblyPattern(crate::GuiAssemblyPatternAction),
     RectangularPattern(crate::GuiRectangularPatternAction),

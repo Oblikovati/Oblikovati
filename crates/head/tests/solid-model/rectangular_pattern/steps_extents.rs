@@ -243,6 +243,9 @@ fn reports_edit_rectangular_pattern_failed(world: &mut ApplicationWorld) {
 
 #[when("the user chooses Edit")]
 fn user_chooses_edit_on_failure_modal(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_choose_edit(world) {
+        return;
+    }
     click_modal_button(world, "Edit");
 }
 

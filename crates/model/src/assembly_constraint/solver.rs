@@ -60,7 +60,11 @@ pub fn solve_occurrence_transform(
         | AssemblyRelationshipKind::RotationTranslation
         | AssemblyRelationshipKind::Transitional
         | AssemblyRelationshipKind::Rigid
-        | AssemblyRelationshipKind::Rotational => {
+        | AssemblyRelationshipKind::Rotational
+        | AssemblyRelationshipKind::Slider
+        | AssemblyRelationshipKind::Cylindrical
+        | AssemblyRelationshipKind::Planar
+        | AssemblyRelationshipKind::Ball => {
             let _ = movable_occurrence;
         }
     }

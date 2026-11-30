@@ -213,6 +213,8 @@ mod assembly_document_saving;
 mod assembly_finish;
 #[path = "../assembly/assembly-free-move/steps.rs"]
 mod assembly_free_move;
+#[path = "../assembly/assembly-joint-dialog/steps.rs"]
+mod assembly_joint_dialog;
 #[path = "../assembly/assembly-root-context-menu/steps.rs"]
 mod assembly_root_context_menu;
 #[path = "../assembly/assembly-simplify/steps.rs"]

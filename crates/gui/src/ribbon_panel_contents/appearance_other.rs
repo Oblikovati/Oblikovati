@@ -167,6 +167,27 @@ fn assemble_relationships(
         ));
     }
     drop(disabled);
+    let (position, size) = icons.appearance.cell(2);
+    icons.cursor(ui, origin, position);
+    let disabled = ui.begin_disabled(!constrain_enabled);
+    if icons.button(ui, "Joint", Glyph::ConstraintScope, size) {
+        actions.push(GuiShellAction::AssemblyJoint(Box::new(
+            crate::GuiAssemblyJointAction::OpenPlace,
+        )));
+    }
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text(crate::JOINT_TOOLTIP_TITLE);
+            ui.separator();
+            ui.text(crate::JOINT_TOOLTIP_BODY_1);
+            ui.text(crate::JOINT_TOOLTIP_BODY_2);
+            ui.text(crate::JOINT_TOOLTIP_BODY_3);
+            ui.text(crate::JOINT_TOOLTIP_ILLUSTRATION);
+            ui.separator();
+            ui.text_disabled(crate::JOINT_TOOLTIP_FOOTER);
+        });
+    }
+    drop(disabled);
 }
 fn assemble_work_features(
     ui: &Ui,

@@ -145,6 +145,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::AssemblyConstraint(action) => {
             owner.assembly_constraint_from_gui(action.clone())
         }
+        GuiShellAction::AssemblyJoint(action) => owner.assembly_joint_from_gui((**action).clone()),
         GuiShellAction::AssemblyMirror(action) => owner.assembly_mirror_from_gui(action.clone()),
         GuiShellAction::AssemblyPattern(action) => owner.assembly_pattern_from_gui(action.clone()),
         GuiShellAction::FitMeshFace(action) => owner.fit_mesh_face_from_gui(action.clone()),

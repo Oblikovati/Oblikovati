@@ -45,6 +45,12 @@ macro_rules! model_state_table_work_methods {
         ) -> Result<bool, String> {
             self.assembly_constraint_command(action)
         }
+        fn assembly_joint_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyJointAction,
+        ) -> Result<bool, String> {
+            self.assembly_joint_command(action)
+        }
         fn assembly_mirror_from_gui(
             &mut self,
             action: oblikovati_gui::GuiAssemblyMirrorAction,

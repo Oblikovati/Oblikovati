@@ -205,7 +205,7 @@ impl OpenDialog {
             DialogOutcome::Cancelled => {}
             DialogOutcome::Opened { name, defer } => {
                 self.last_opened = Some((self.browser.folder.clone(), name));
-                self.defer_or_send(defer, actions);
+                self.defer_or_send(defer.map(|a| *a), actions);
             }
         }
         self.draft = None;
@@ -246,7 +246,7 @@ enum DialogOutcome {
     /// The dialog is done; `defer` is an open that waits for its message.
     Opened {
         name: String,
-        defer: Option<GuiShellAction>,
+        defer: Option<Box<GuiShellAction>>,
     },
 }
 fn maximize_button(ui: &Ui, draft: &mut OpenDraft) {
@@ -449,7 +449,7 @@ fn open_one(
     if deferred {
         return DialogOutcome::Opened {
             name,
-            defer: Some(action),
+            defer: Some(Box::new(action)),
         };
     }
     actions.push(action);

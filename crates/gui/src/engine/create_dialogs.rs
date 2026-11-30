@@ -36,6 +36,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) replace_face: crate::replace_face_dialog::ReplaceFaceDialog,
     pub(super) mirror: crate::mirror_dialog::MirrorDialog,
     pub(super) assembly_constraint: crate::assembly_constraint_dialog::AssemblyConstraintDialog,
+    pub(super) assembly_joint: crate::assembly_joint_dialog::AssemblyJointDialog,
     pub(super) assembly_mirror: crate::assembly_mirror_dialog::AssemblyMirrorDialog,
     pub(super) assembly_pattern: crate::assembly_pattern_dialog::AssemblyPatternDialog,
     pub(super) fit_mesh_face: crate::fit_mesh_face_dialog::FitMeshFaceDialog,
@@ -113,6 +114,7 @@ impl CreateFeatureDialogs {
         self.replace_face.register_dockable(registry)?;
         self.mirror.register_dockable(registry)?;
         self.assembly_constraint.register_dockable(registry)?;
+        self.assembly_joint.register_dockable(registry)?;
         self.assembly_mirror.register_dockable(registry)?;
         self.assembly_pattern.register_dockable(registry)?;
         self.fit_mesh_face.register_dockable(registry)?;
@@ -221,6 +223,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.freeform_align.status_prompt())
             .or_else(|| self.freeform_mirror.status_prompt())
             .or_else(|| self.assembly_constraint.status_prompt(state))
+            .or_else(|| self.assembly_joint.status_prompt(state))
             .or_else(|| self.assembly_mirror.status_prompt())
             .or_else(|| self.assembly_pattern.status_prompt())
             .or_else(|| state.ucs.status_prompt())
@@ -356,6 +359,7 @@ impl CreateFeatureDialogs {
         self.replace_face.panel(ui, commands, ctx, selected);
         self.mirror.panel(ui, commands, ctx, selected);
         self.assembly_constraint.panel(ui, commands, area, selected);
+        self.assembly_joint.panel(ui, commands, area, selected);
         self.assembly_mirror.panel(ui, commands, area, selected);
         self.assembly_pattern.panel(ui, commands, area, selected);
         self.fit_mesh_face.panel(ui, commands, ctx, selected);

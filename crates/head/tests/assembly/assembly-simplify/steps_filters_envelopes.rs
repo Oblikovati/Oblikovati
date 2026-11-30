@@ -321,6 +321,9 @@ fn viewport_displays_green_envelope(world: &mut ApplicationWorld) {
 
 #[when("the user opens the Type list")]
 fn open_envelope_type_list(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_open_type_list(world) {
+        return;
+    }
     expand_section(world, "Replace with Envelopes");
     click_combo_beside(world, "Type");
 }

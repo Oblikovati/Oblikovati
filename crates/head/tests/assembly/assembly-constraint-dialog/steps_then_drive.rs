@@ -31,6 +31,9 @@ fn then_drive_open_5_15(world: &mut ApplicationWorld) {
 #[then("playback and position transport controls are visible")]
 #[then("Minimize dialog during recording is checked")]
 fn then_drive_defaults(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_drive_minimize_checked(world) {
+        return;
+    }
     let d = drive_snap(world);
     assert!(d.pause_delay_text.starts_with("0"));
     assert!(d.minimize_during_recording);
@@ -41,6 +44,10 @@ fn then_drive_defaults(world: &mut ApplicationWorld) {
 #[then("Repetitions offers Start/End and Start/End/Start")]
 #[then("an AVI rate field is visible")]
 fn then_drive_expanded_controls(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_drive_increment_offers(world) {
+        let _ = super::super::assembly_joint_dialog::handle_drive_repetitions_offers(world);
+        return;
+    }
     assert!(drive_snap(world).expanded);
 }
 

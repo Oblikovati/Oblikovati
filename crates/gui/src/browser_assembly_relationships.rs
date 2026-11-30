@@ -189,7 +189,7 @@ fn draw_relationship_row(
     if entry.visible {
         label.push_str(" [V]");
     }
-    if entry.lock_rotation {
+    if entry.lock_rotation || entry.locked {
         label.push_str(" [Lock]");
     }
     let clicked = ui
@@ -198,9 +198,17 @@ fn draw_relationship_row(
         .allow_double_click(true)
         .build();
     if clicked && ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
-        push(actions, GuiAssemblyConstraintAction::OpenEdit(entry.id));
+        if entry.kind.is_joint() {
+            push_joint(actions, crate::GuiAssemblyJointAction::OpenEdit(entry.id));
+        } else {
+            push(actions, GuiAssemblyConstraintAction::OpenEdit(entry.id));
+        }
     }
-    relationship_context_menu(ui, entry, occurrence, actions);
+    if entry.kind.is_joint() {
+        joint_context_menu(ui, entry, occurrence, actions);
+    } else {
+        relationship_context_menu(ui, entry, occurrence, actions);
+    }
     drop(_muted);
     if entry.inconsistent && !entry.suppressed {
         ui.same_line();
@@ -287,6 +295,83 @@ fn relationship_context_menu(
     if ui.menu_item("Delete") {
         push(actions, GuiAssemblyConstraintAction::Delete(entry.id));
     }
+}
+
+fn joint_context_menu(
+    ui: &Ui,
+    entry: &GuiRelationshipEntry,
+    occurrence: Option<&str>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    use crate::GuiAssemblyJointAction as Act;
+    use oblikovati_model::assembly_joint::AssemblyJointType;
+    let Some(_menu) = ui.begin_popup_context_item() else {
+        return;
+    };
+    let jt = AssemblyJointType::from_kind(entry.kind).unwrap_or(AssemblyJointType::Rigid);
+    if ui.menu_item("Repeat Joint") {
+        push_joint(actions, Act::RepeatFrom(entry.id));
+    }
+    if ui.menu_item("Edit") {
+        push_joint(actions, Act::OpenEdit(entry.id));
+    }
+    if jt.supports_drive() && ui.menu_item("Drive") {
+        push_joint(actions, Act::OpenDrive(entry.id));
+    }
+    if ui
+        .menu_item_config("Modify")
+        .enabled(jt.supports_modify())
+        .build()
+    {
+        push_joint(actions, Act::OpenModify(entry.id));
+    }
+    let lp_enabled = jt.supports_lock_protect() && !entry.suppressed;
+    if ui
+        .menu_item_config("Lock")
+        .selected(entry.locked)
+        .enabled(lp_enabled)
+        .build()
+    {
+        push_joint(actions, Act::ToggleLock(entry.id));
+    }
+    if ui
+        .menu_item_config("Protect")
+        .selected(entry.protected)
+        .enabled(lp_enabled)
+        .build()
+    {
+        push_joint(actions, Act::ToggleProtect(entry.id));
+    }
+    if ui
+        .menu_item_config("Suppress")
+        .selected(entry.suppressed)
+        .build()
+    {
+        push_joint(actions, Act::ToggleSuppress(entry.id));
+    }
+    if ui
+        .menu_item_config("Visibility")
+        .selected(entry.visible)
+        .build()
+    {
+        push_joint(actions, Act::ToggleVisibility(entry.id));
+    }
+    if ui.menu_item("Other Half") {
+        push_joint(
+            actions,
+            Act::OtherHalf {
+                id: entry.id,
+                from_occurrence: occurrence.map(ToOwned::to_owned),
+            },
+        );
+    }
+    if ui.menu_item("Delete") {
+        push(actions, GuiAssemblyConstraintAction::Delete(entry.id));
+    }
+}
+
+fn push_joint(actions: &mut Vec<GuiShellAction>, action: crate::GuiAssemblyJointAction) {
+    actions.push(GuiShellAction::AssemblyJoint(Box::new(action)));
 }
 
 fn push(actions: &mut Vec<GuiShellAction>, action: GuiAssemblyConstraintAction) {
