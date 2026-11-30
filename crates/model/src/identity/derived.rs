@@ -5,6 +5,7 @@ use super::{DocumentGuid, ReferenceEnvelope, ReferenceScheme, SemanticReferenceN
 const MAX_DEPTH: usize = 8;
 const MAX_PARENTS: usize = 16;
 const MAX_BYTES: usize = 16384;
+const MAX_DERIVED_PARENT_BYTES: usize = 2048;
 
 /// A versioned topology identity retaining its complete ordered parent set.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -27,13 +28,32 @@ impl DerivedReferenceName {
     ) -> Result<Self, String> {
         let mut ordered = parents.to_vec();
         ordered.sort();
-        validate_parts(document, feature, kind, role, &ordered, 0)?;
+        validate_header(feature, kind, role, 0)?;
+        validate_parent_list(&ordered)?;
+        let mut compacted = Vec::with_capacity(ordered.len());
+        for parent in &ordered {
+            let (parent_doc, parent_depth, is_derived) = inspect_parent(parent, 0)?;
+            if parent.len() > u16::MAX as usize || parent_doc != document {
+                return Err(format!(
+                    "derived parent {parent:?}: expected a bounded name in document {document}"
+                ));
+            }
+            if parent_depth >= MAX_DEPTH - 1
+                || (is_derived && parent.len() > MAX_DERIVED_PARENT_BYTES)
+            {
+                compacted.push(compact_parent(document, parent)?);
+            } else {
+                compacted.push(parent.clone());
+            }
+        }
+        compacted.sort();
+        validate_parent_list(&compacted)?;
         let result = Self {
             document,
             feature,
             kind,
             role: role.into(),
-            parents: ordered,
+            parents: compacted,
         };
         result.encode()?;
         Ok(result)
@@ -89,6 +109,10 @@ pub fn topology_reference_document(bytes: &[u8]) -> Result<DocumentGuid, String>
 }
 
 fn parent_document(bytes: &[u8], depth: usize) -> Result<DocumentGuid, String> {
+    inspect_parent(bytes, depth).map(|(document, _, _)| document)
+}
+
+fn inspect_parent(bytes: &[u8], depth: usize) -> Result<(DocumentGuid, usize, bool), String> {
     let envelope = ReferenceEnvelope::decode(bytes).map_err(|cause| cause.to_string())?;
     if !matches!(envelope.kind, 1..=4) {
         return Err(format!(
@@ -98,23 +122,45 @@ fn parent_document(bytes: &[u8], depth: usize) -> Result<DocumentGuid, String> {
     }
     match envelope.scheme {
         ReferenceScheme::Semantic => {
-            SemanticReferenceName::decode(bytes).map(|name| name.document())
+            let name = SemanticReferenceName::decode(bytes)?;
+            Ok((name.document(), 0, false))
         }
-        ReferenceScheme::Derived => decode_at(bytes, depth).map(|name| name.document),
+        ReferenceScheme::Derived => {
+            let (name, max_depth) = decode_at_with_depth(bytes, depth)?;
+            Ok((name.document, max_depth, true))
+        }
         other => Err(format!(
             "topology reference scheme {other:?}: expected semantic or derived"
         )),
     }
 }
 
-fn validate_parts(
-    document: DocumentGuid,
-    feature: u64,
-    kind: u32,
-    role: &str,
-    parents: &[Vec<u8>],
-    depth: usize,
-) -> Result<(), String> {
+fn compact_parent(document: DocumentGuid, parent: &[u8]) -> Result<Vec<u8>, String> {
+    use sha2::{Digest, Sha256};
+    let envelope = ReferenceEnvelope::decode(parent).map_err(|cause| cause.to_string())?;
+    let digest = Sha256::digest(parent);
+    let words: [u64; 8] = std::array::from_fn(|index| {
+        let offset = index * 4;
+        let chunk = [
+            digest[offset],
+            digest[offset + 1],
+            digest[offset + 2],
+            digest[offset + 3],
+        ];
+        u64::from(u32::from_le_bytes(chunk)) + 1
+    });
+    SemanticReferenceName::new(
+        document,
+        envelope.context,
+        envelope.kind,
+        "derived-digest",
+        "sha256",
+        &words,
+    )?
+    .encode()
+}
+
+fn validate_header(feature: u64, kind: u32, role: &str, depth: usize) -> Result<(), String> {
     if depth >= MAX_DEPTH
         || feature == 0
         || !matches!(kind, 1..=4)
@@ -128,6 +174,10 @@ fn validate_parts(
             "derived feature {feature}, kind {kind}, role {role:?}, depth {depth}: expected valid topology identity below depth {MAX_DEPTH}"
         ));
     }
+    Ok(())
+}
+
+fn validate_parent_list(parents: &[Vec<u8>]) -> Result<(), String> {
     if parents.is_empty()
         || parents.len() > MAX_PARENTS
         || parents.windows(2).any(|pair| pair[0] >= pair[1])
@@ -137,17 +187,45 @@ fn validate_parts(
             parents.len()
         ));
     }
+    Ok(())
+}
+
+fn validate_parts(
+    document: DocumentGuid,
+    feature: u64,
+    kind: u32,
+    role: &str,
+    parents: &[Vec<u8>],
+    depth: usize,
+) -> Result<usize, String> {
+    validate_header(feature, kind, role, depth)?;
+    validate_parent_list(parents)?;
+    let mut subtree_depth = 1;
     for parent in parents {
-        if parent.len() > u16::MAX as usize || parent_document(parent, depth + 1)? != document {
+        if parent.len() > u16::MAX as usize {
             return Err(format!(
                 "derived parent {parent:?}: expected a bounded name in document {document}"
             ));
         }
+        let (parent_doc, parent_depth, _) = inspect_parent(parent, depth + 1)?;
+        if parent_doc != document {
+            return Err(format!(
+                "derived parent {parent:?}: expected a bounded name in document {document}"
+            ));
+        }
+        subtree_depth = subtree_depth.max(parent_depth + 1);
     }
-    Ok(())
+    Ok(subtree_depth)
 }
 
 fn decode_at(bytes: &[u8], depth: usize) -> Result<DerivedReferenceName, String> {
+    decode_at_with_depth(bytes, depth).map(|(name, _)| name)
+}
+
+fn decode_at_with_depth(
+    bytes: &[u8],
+    depth: usize,
+) -> Result<(DerivedReferenceName, usize), String> {
     if depth >= MAX_DEPTH || bytes.len() > MAX_BYTES + 21 {
         return Err(format!(
             "derived reference depth {depth}, bytes {}: expected depth below {MAX_DEPTH} and bounded bytes",
@@ -173,7 +251,7 @@ fn decode_at(bytes: &[u8], depth: usize) -> Result<DerivedReferenceName, String>
             reader.0.len()
         ));
     }
-    validate_parts(
+    let subtree_depth = validate_parts(
         document,
         envelope.context,
         envelope.kind,
@@ -181,13 +259,16 @@ fn decode_at(bytes: &[u8], depth: usize) -> Result<DerivedReferenceName, String>
         &parents,
         depth,
     )?;
-    Ok(DerivedReferenceName {
-        document,
-        feature: envelope.context,
-        kind: envelope.kind,
-        role: role.into(),
-        parents,
-    })
+    Ok((
+        DerivedReferenceName {
+            document,
+            feature: envelope.context,
+            kind: envelope.kind,
+            role: role.into(),
+            parents,
+        },
+        subtree_depth,
+    ))
 }
 
 struct Reader<'a>(&'a [u8]);

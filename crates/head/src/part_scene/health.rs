@@ -139,3 +139,51 @@ fn sick_count(entries: &[FeatureHealth]) -> Result<i64, String> {
         .count();
     i64::try_from(count).map_err(|cause| format!("sick feature count {count}: {cause}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oblikovati_model::feature::{
+        AuthoredFeature, FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
+        FeatureReadFootprint, FeatureSequence,
+        part::{PartFeatureDefinition, PartFeatureFailure},
+        work_geometry::DatumLength,
+        work_plane::{WorkPlaneOrigin, WorkPlaneReference},
+    };
+
+    #[test]
+    fn kernel_reference_derivation_failure_marks_model_health_sick() {
+        let mut features = FeatureSequence::default();
+        features
+            .append(AuthoredFeature::new(
+                FeatureId(10),
+                "Extrude10",
+                PartFeatureDefinition::Offset {
+                    base: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
+                    distance: DatumLength::Constant(1.0),
+                },
+                FeatureReadFootprint::default(),
+            ))
+            .expect("append feature");
+        let records = [FeatureHealthRecord {
+            feature: FeatureId(10),
+            status: FeatureEvaluationStatus::Failed(PartFeatureFailure::BodyReference(
+                "derived reference depth 8, bytes 112: expected depth below 8 and bounded bytes"
+                    .into(),
+            )),
+        }];
+        let entries = health_entries(&features, &records).expect("health entries");
+        let result = aggregate(entries).expect("aggregate health");
+        assert_eq!(result.overall, "sick");
+        assert_eq!(result.sick_count, 1);
+        let unhealthy = result.unhealthy.expect("expected unhealthy list");
+        assert_eq!(unhealthy.len(), 1);
+        assert_eq!(unhealthy[0].name, "Extrude10");
+        assert_eq!(unhealthy[0].status, "sick");
+        assert!(
+            unhealthy[0].reason.contains("derived reference depth 8"),
+            "expected derivation cause in reason, got {:?}",
+            unhealthy[0].reason
+        );
+    }
+}

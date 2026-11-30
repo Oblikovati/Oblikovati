@@ -140,13 +140,59 @@ fn nested_names_are_bounded_and_can_be_used_by_feature_definitions() {
     assert!(DeleteBodyDefinition::new(body.clone()).is_ok());
     assert!(FilletDefinition::new(body, vec![edge], DatumLength::Constant(1.)).is_ok());
     let mut nested = root;
-    for feature in 2..10 {
+    let mut seen = std::collections::BTreeSet::new();
+    for feature in 2..=205 {
         nested = DerivedReferenceName::new(document(), feature, 1, "child", &[nested])
             .unwrap()
             .encode()
             .unwrap();
+        assert!(
+            nested.len() < 16384,
+            "feature {feature}: expected bounded derived name size, got {} bytes",
+            nested.len()
+        );
+        assert_eq!(topology_reference_document(&nested).unwrap(), document());
+        assert!(
+            DerivedReferenceName::decode(&nested).is_ok(),
+            "feature {feature}: expected compacted derived name to decode cleanly"
+        );
+        assert!(
+            seen.insert(nested.clone()),
+            "feature {feature}: derived name must stay distinct across deep history"
+        );
     }
-    assert!(DerivedReferenceName::new(document(), 10, 1, "child", &[nested]).is_err());
+    let second_root = parent(999, document());
+    let mut branch_a = nested.clone();
+    let mut branch_b = second_root;
+    for feature in 206..=250 {
+        let ab = DerivedReferenceName::new(
+            document(),
+            feature,
+            2,
+            "intersection",
+            &[branch_a.clone(), branch_b.clone()],
+        )
+        .unwrap()
+        .encode()
+        .unwrap();
+        let ba = DerivedReferenceName::new(
+            document(),
+            feature,
+            2,
+            "intersection",
+            &[branch_b.clone(), branch_a.clone()],
+        )
+        .unwrap()
+        .encode()
+        .unwrap();
+        assert_eq!(ab, ba, "order independence must hold across compaction");
+        assert!(
+            ab.len() < 16384,
+            "feature {feature}: branching derived name must stay below MAX_BYTES"
+        );
+        branch_b = branch_a;
+        branch_a = ab;
+    }
 }
 
 #[test]
