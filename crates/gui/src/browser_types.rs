@@ -150,6 +150,10 @@ pub struct GuiModelBrowser {
     pub assembly_relationships: Vec<String>,
     /// The selected occurrence path, scoped to the current document generations.
     pub selected_occurrence: Option<GuiOccurrencePath>,
+    /// The browser-focused occurrence path, retained when empty viewport space clears shading.
+    pub focused_occurrence: Option<GuiOccurrencePath>,
+    /// Active assembly viewport Select Other candidate list, when overlapping occurrences were picked.
+    pub assembly_select_other: Option<GuiAssemblySelectOther>,
     pub selected_sketches: Vec<DocumentSketchId>,
     /// The feature row a press chose.
     pub selected_feature: Option<FeatureId>,
@@ -410,4 +414,17 @@ impl GuiBrowserSketch {
         }
         Ok(())
     }
+}
+
+/// Active assembly viewport Select Other candidate state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiAssemblySelectOther {
+    /// Overlapping occurrence candidates in pick order (`(display_name, path)`).
+    pub candidates: Vec<(String, GuiOccurrencePath)>,
+    /// Index of the currently active candidate in `candidates`.
+    pub active_index: usize,
+    /// Whether the floating Select Other candidate control is visible.
+    pub control_open: bool,
+    /// Whether the dropdown candidate list is expanded.
+    pub list_open: bool,
 }

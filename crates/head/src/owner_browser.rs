@@ -45,11 +45,7 @@ impl<
         populate_blend_edit_seeds(&mut browser, snapshot, session.generation());
         self.populate_browser_edit_seeds(document, session, snapshot, &mut browser)?;
         occurrences::populate_browser_occurrences(&self.files, document, &mut browser)?;
-        browser.selected_occurrence =
-            self.selected_occurrence.as_ref().and_then(|(owner, path)| {
-                (*owner == document && occurrences::contains_occurrence(&browser.occurrences, path))
-                    .then(|| path.clone())
-            });
+        self.populate_assembly_selection_browser(document, &mut browser);
         browser.selected_sketches = self.selected_browser_sketches(document);
         (browser.bodies, browser.surface_bodies) = self.gui_browser_bodies(document);
         browser.analyses = self.gui_browser_analyses(document);

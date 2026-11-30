@@ -21,9 +21,10 @@ impl<
             BodyVisible, CopyModelState, CopyPartView, CreateModelState, DatumVisible,
             LockPartView, Nothing, Occurrence, PartViewAnnotationScale, PartViewAutosave,
             PartViewBodyVisibility, PublishPartView, RenameModelState, RenamePartView,
-            RestorePartViewCamera, Root, SavePartViewCamera, SetOccurrenceEnabled,
-            SetOccurrenceGrounded, SetOccurrenceSuppressed, SetOccurrenceVisible,
-            ShowFeatureDimensions, SketchDimensionsShown, ToggleModelStateEditScope,
+            RestorePartViewCamera, Root, SavePartViewCamera, SelectOtherChoose, SelectOtherOpen,
+            SelectOtherToggleList, SetOccurrenceEnabled, SetOccurrenceGrounded,
+            SetOccurrenceSuppressed, SetOccurrenceVisible, ShowFeatureDimensions,
+            SketchDimensionsShown, ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
         if let Body { key, feature, .. } = choice
@@ -70,12 +71,22 @@ impl<
                 .map_err(|cause| cause.to_string())?;
             return Ok(true);
         }
+        if matches!(choice, SelectOtherOpen) {
+            return self.handle_select_other_open(document);
+        }
+        if matches!(choice, SelectOtherToggleList) {
+            return self.handle_select_other_toggle_list(document);
+        }
+        if let SelectOtherChoose(path) = choice {
+            return self.handle_select_other_choose(document, path);
+        }
         if let SetOccurrenceVisible { path, visible } = choice {
             self.document_host()
                 .set_occurrence_visible(document, path, *visible)
                 .map_err(|cause| cause.to_string())?;
             if !visible && self.selected_occurrence.as_ref() == Some(&(document, path.clone())) {
                 self.selected_occurrence = None;
+                self.clear_assembly_selection_focus();
             }
             return Ok(true);
         }
@@ -84,6 +95,7 @@ impl<
                 .set_occurrence_suppressed(document, path, *suppressed)
                 .map_err(|cause| cause.to_string())?;
             self.selected_occurrence = None;
+            self.clear_assembly_selection_focus();
             self.model_face = None;
             self.model_edges.clear();
             self.face_appearance_picks.clear();
@@ -107,6 +119,9 @@ impl<
                 .set_browser_sketch_selection(None, SelectionClickMode::Replace, false)
                 .map_err(|cause| cause.to_string())?;
             self.selected_occurrence = Some((document, path.clone()));
+            self.create_features.assembly_selection.focused_occurrence =
+                Some((document, path.clone()));
+            self.create_features.assembly_selection.viewport_picked = false;
             self.model_face = None;
             self.model_edges.clear();
             self.face_appearance_picks.clear();
@@ -281,6 +296,9 @@ impl<
             | SetOccurrenceEnabled { .. }
             | SetOccurrenceGrounded { .. }
             | AddRigidRelationship { .. }
+            | SelectOtherOpen
+            | SelectOtherToggleList
+            | SelectOtherChoose(_)
             | SetOccurrenceSuppressed { .. }
             | SetOccurrenceVisible { .. }
             | Occurrence(_) => {}
@@ -317,6 +335,12 @@ impl<
             self.model_edges.clear();
             self.face_appearance_picks.clear();
             self.selected_occurrence = None;
+            if matches!(choice, Root | Body { toggle: false, .. }) {
+                self.clear_assembly_selection_focus();
+            } else {
+                self.create_features.assembly_selection.viewport_picked = false;
+                self.create_features.assembly_selection.select_other = None;
+            }
         }
         Ok(true)
     }

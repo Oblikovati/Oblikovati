@@ -284,7 +284,7 @@ pub(crate) fn follow_view_click(
     if !on_view
         || !on_document
         || view.view_clicks_taken
-        || (assembly && context_click && !left_click)
+        || (assembly && context_click && !left_click && state.assembly_placement.is_some())
         || (!matches!(
             state.authoring,
             crate::GuiAuthoringContext::Part | crate::GuiAuthoringContext::Freeform
@@ -298,7 +298,7 @@ pub(crate) fn follow_view_click(
     let scale = view.layout_scale;
     let document = state.document.unwrap_or(0);
     let pixel = [(x * scale[0]) as i32, (y * scale[1]) as i32];
-    if context_click && !assembly {
+    if context_click && (!assembly || state.assembly_placement.is_none()) {
         actions.push(GuiShellAction::ContextClickModel { document, pixel });
     } else if left_click {
         actions.push(GuiShellAction::ClickModel {

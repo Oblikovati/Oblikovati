@@ -30,9 +30,10 @@ pub use appearance_editor::{
 pub use material_editor::GuiMaterialEdit;
 mod browser;
 pub use browser::{
-    GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern, GuiBrowserFeature,
-    GuiBrowserKind, GuiBrowserOccurrence, GuiBrowserRectangularPattern, GuiBrowserSketch,
-    GuiExtrudeEditSeed, GuiFilletEditSeed, GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
+    GuiAssemblySelectOther, GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern,
+    GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence, GuiBrowserRectangularPattern,
+    GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed, GuiMaterialChoice, GuiModelBrowser,
+    GuiOccurrencePath,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;
@@ -390,60 +391,22 @@ pub use shell_panel::{
 };
 mod feature_properties;
 pub use feature_properties::FeatureOutputMode;
-mod coil_dialog;
-pub use coil_dialog::{
-    GuiCoilAction, GuiCoilEditSeed, GuiCoilPreview, GuiCoilPreviewState, GuiCoilRequest,
-};
-mod emboss_dialog;
-pub use emboss_dialog::{
-    GuiEmbossAction, GuiEmbossEditSeed, GuiEmbossPreview, GuiEmbossPreviewState, GuiEmbossRequest,
-};
-mod content_center_dialog;
-pub use content_center_dialog::{
-    GuiContentCenterAction, GuiContentCenterCatalog, GuiContentCenterCategory,
-    GuiContentCenterFamily, GuiContentCenterLookFor,
-};
-mod derive_dialog;
-pub use derive_dialog::{
-    GuiDeriveAction, GuiDeriveEditSeed, GuiDerivePreview, GuiDerivePreviewState, GuiDeriveRequest,
-    GuiDeriveSourceSummary,
-};
-mod rib_dialog;
-pub use rib_dialog::{
-    GuiRibAction, GuiRibEditSeed, GuiRibPreview, GuiRibPreviewState, GuiRibRequest,
-    GuiRibSketchCandidate,
-};
-mod decal_dialog;
-pub use decal_dialog::{
-    GuiDecalAction, GuiDecalEditSeed, GuiDecalImageCandidate, GuiDecalPreview,
-    GuiDecalPreviewState, GuiDecalRequest,
-};
-mod import_dialog;
-pub use import_dialog::{
-    GuiImportAction, GuiImportEditSeed, GuiImportPreview, GuiImportPreviewState, GuiImportRequest,
-    GuiImportSourceSummary,
-};
 mod assembly_bom_dialog;
 mod assembly_in_place_dialog;
+mod coil_dialog;
+mod content_center_dialog;
+mod decal_dialog;
+mod derive_dialog;
+mod emboss_dialog;
+mod import_dialog;
 pub use assembly_in_place_dialog::*;
 mod ipart_dialog;
-pub use ipart_dialog::{GuiIpartAction, GuiIpartParameterCandidate};
-mod unwrap_dialog;
-pub use unwrap_dialog::{
-    GuiUnwrapAction, GuiUnwrapEdgeMode, GuiUnwrapEditSeed, GuiUnwrapFacePick, GuiUnwrapPreview,
-    GuiUnwrapPreviewState, GuiUnwrapRequest,
-};
-mod ruled_surface_dialog;
-pub use ruled_surface_dialog::{
-    GuiRuledSurfaceAction, GuiRuledSurfaceArrow, GuiRuledSurfaceEditSeed, GuiRuledSurfacePick,
-    GuiRuledSurfacePickTarget, GuiRuledSurfacePreview, GuiRuledSurfacePreviewState,
-    GuiRuledSurfaceRequest,
-};
+mod lib_reexports;
 mod revolve_dialog;
-pub use revolve_dialog::{
-    GuiRevolveAction, GuiRevolveEditSeed, GuiRevolveExtent, GuiRevolvePreview,
-    GuiRevolvePreviewState, GuiRevolveRequest,
-};
+mod rib_dialog;
+mod ruled_surface_dialog;
+mod unwrap_dialog;
+pub use lib_reexports::*;
 mod sweep_dialog;
 pub use sweep_dialog::*;
 mod shell_ribbon;

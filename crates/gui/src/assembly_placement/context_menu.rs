@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Assembly viewport context menu, marking menu, and repeat-placement controls.
 
+use super::occurrence_menu::{
+    OCCURRENCE_POPUP, draw_occurrence_viewport_menu, draw_select_other_control,
+};
 use crate::application::document_creation::workspaces::WorkspaceArea;
 use crate::{
     GuiAssemblyPlacementAction, GuiAssemblyPlacementState, GuiCommandState, GuiInspectAction,
@@ -31,6 +34,10 @@ pub(crate) fn assembly_canvas_menu(
     if state.document_type != Some(DOCUMENT_ASSEMBLY) || state.document.is_none() {
         return outcome;
     }
+    let has_selected_occurrence = state
+        .browser
+        .as_ref()
+        .is_some_and(|browser| browser.selected_occurrence.is_some());
     if !ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel())
         && ui.is_mouse_released(MouseButton::Right)
     {
@@ -44,6 +51,8 @@ pub(crate) fn assembly_canvas_menu(
                 ));
                 ui.open_popup(NEUTRAL_POPUP);
             }
+        } else if has_selected_occurrence {
+            ui.open_popup(OCCURRENCE_POPUP);
         } else {
             ui.open_popup(NEUTRAL_POPUP);
         }
@@ -56,10 +65,20 @@ pub(crate) fn assembly_canvas_menu(
         draw_placement_context_menu(ui, placement, actions);
     }
 
+    {
+        let _bg = ui.push_style_color(imgui::StyleColor::PopupBg, [0., 0., 0., 0.]);
+        if let Some(_popup) = ui.begin_popup(OCCURRENCE_POPUP) {
+            outcome.open = true;
+            draw_occurrence_viewport_menu(ui, state, actions);
+        }
+    }
+
     if let Some(_popup) = ui.begin_popup(NEUTRAL_POPUP) {
         outcome.open = true;
         draw_neutral_assembly_menu(ui, state, actions, &mut outcome.request_place);
     }
+
+    draw_select_other_control(ui, state, area, actions);
 
     outcome
 }

@@ -219,6 +219,17 @@ impl<
         if self.context_click_spatial_sketch(document, line, depth_window)? {
             return Ok(true);
         }
+        if self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?
+            .snapshot()
+            .assembly
+            .is_some()
+        {
+            return self.handle_assembly_viewport_context_click(document, line);
+        }
         self.click_part_with_window(document, line, depth_window, false, true)
     }
     fn click_part_with_window(
@@ -460,17 +471,6 @@ impl<
         if let Some(changed) = self.commit_copy_components_placement(document, line)? {
             return Ok(changed);
         }
-        let picked = self
-            .part_scenes
-            .occurrence_on_line(&mut self.files, document, line);
-        let choice = match picked {
-            Ok(Some(path)) => oblikovati_gui::GuiBrowserChoice::Occurrence(path),
-            Ok(None) => oblikovati_gui::GuiBrowserChoice::Nothing,
-            Err(cause) => {
-                self.command_notice = Some(crate::DesktopCommandNotice::SelectionFailed { cause });
-                return Ok(true);
-            }
-        };
-        self.browser_choice(document, &choice)
+        self.handle_assembly_viewport_click(document, line)
     }
 }
