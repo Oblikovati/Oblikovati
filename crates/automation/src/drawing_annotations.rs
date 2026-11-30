@@ -340,6 +340,7 @@ fn annotation_details<'a>(
             table.columns.len(),
             table.rows.len(),
         ),
+        DrawingAnnotationDefinition::TextNote(note) => ("textNote", &note.text, 0, 0),
     }
 }
 

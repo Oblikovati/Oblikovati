@@ -62,6 +62,7 @@ pub(crate) struct GeneralDimensionTool {
     pub(crate) ordinate: OrdinateDimensionTool,
     pub(crate) leader_text: super::leader_text::LeaderTextTool,
     pub(crate) general_table: super::general_table::GeneralTableTool,
+    pub(crate) text_note: super::text_note::TextNoteTool,
     pending_active_menu: bool,
     pending_placed_menu: Option<String>,
     redraw_frames: u8,
@@ -88,6 +89,7 @@ impl Default for GeneralDimensionTool {
             ordinate: OrdinateDimensionTool::default(),
             leader_text: super::leader_text::LeaderTextTool::default(),
             general_table: super::general_table::GeneralTableTool::default(),
+            text_note: super::text_note::TextNoteTool::default(),
             pending_active_menu: false,
             pending_placed_menu: None,
             redraw_frames: 0,
@@ -103,7 +105,8 @@ impl GeneralDimensionTool {
         self.arrowhead_palette.register_dockable(registry)?;
         self.move_notice.register_dockable(registry)?;
         self.leader_text.register_dockable(registry)?;
-        self.general_table.register_dockable(registry)
+        self.general_table.register_dockable(registry)?;
+        self.text_note.register_dockable(registry)
     }
 
     pub(crate) fn is_active(&self) -> bool {
@@ -116,6 +119,7 @@ impl GeneralDimensionTool {
             || self.ordinate.needs_frame()
             || self.leader_text.needs_frame()
             || self.general_table.needs_frame()
+            || self.text_note.needs_frame()
             || self.edit_dialog.is_open()
             || self.format_text.is_open()
             || self.style_editor.is_open()
@@ -125,16 +129,14 @@ impl GeneralDimensionTool {
     }
 
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
-        if let Some(prompt) = self.general_table.status_prompt() {
-            return Some(prompt);
-        }
-        if let Some(prompt) = self.leader_text.status_prompt() {
-            return Some(prompt);
-        }
-        if let Some(prompt) = self.baseline.status_prompt() {
-            return Some(prompt);
-        }
-        if let Some(prompt) = self.ordinate.status_prompt() {
+        if let Some(prompt) = self
+            .general_table
+            .status_prompt()
+            .or_else(|| self.text_note.status_prompt())
+            .or_else(|| self.leader_text.status_prompt())
+            .or_else(|| self.baseline.status_prompt())
+            .or_else(|| self.ordinate.status_prompt())
+        {
             return Some(prompt);
         }
         match &self.stage {
@@ -201,6 +203,12 @@ impl GeneralDimensionTool {
         self.general_table.start(state);
     }
 
+    pub(crate) fn start_text_note(&mut self, state: &GuiCommandState) {
+        self.cancel();
+        self.selected_dimension = None;
+        self.text_note.start(state);
+    }
+
     pub(crate) fn cancel(&mut self) {
         if self.is_active() {
             self.redraw_frames = 2;
@@ -214,6 +222,7 @@ impl GeneralDimensionTool {
         self.ordinate.cancel();
         self.leader_text.cancel();
         self.general_table.cancel_placement();
+        self.text_note.cancel();
     }
 
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
@@ -226,6 +235,7 @@ impl GeneralDimensionTool {
         self.ordinate.sync_before_docking(state);
         self.leader_text.sync_before_docking(state);
         self.general_table.sync_before_docking(state);
+        self.text_note.sync_before_docking(state);
         self.edit_dialog.sync_before_docking(state);
         self.format_text.sync_before_docking(state);
         self.style_editor.sync_before_docking(state);
@@ -440,6 +450,7 @@ impl GeneralDimensionTool {
             .draw_context_menus(ui, state, &mut self.style_editor, actions);
         self.leader_text.draw_dialogs(ui, state, actions);
         self.general_table.draw_dialogs(ui, state, actions);
+        self.text_note.draw_dialogs(ui, state, actions);
         super::menus::draw_context_menus(self, ui, state, actions);
     }
 

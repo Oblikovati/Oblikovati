@@ -26,13 +26,13 @@ pub use super::drawing_section::{
 pub use super::feature_requests::{
     GuiAuxiliaryGuide, GuiAuxiliaryViewRequest, GuiBaseViewRequest, GuiDetailPropertiesEditRequest,
     GuiDetailViewRequest, GuiDrawingBreakBoundary, GuiDrawingBreakOutBoundary,
-    GuiDrawingCropBoundary, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection,
-    GuiDrawingShadedTriangle, GuiDrawingSliceLine, GuiDrawingViewAlignmentMode,
-    GuiDrawingViewAlignmentRequest, GuiExtrudeDistanceValidation, GuiExtrudeEditRequest,
-    GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover, GuiExtrudeProfilePick,
-    GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest, GuiLayoutComponent,
-    GuiMoveBodyRequest, GuiProjectedViewRequest, GuiProjectedViewsCreateRequest,
-    GuiShellFeatureRequest,
+    GuiDrawingCropBoundary, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingModelParameter,
+    GuiDrawingModelSource, GuiDrawingProjection, GuiDrawingShadedTriangle, GuiDrawingSliceLine,
+    GuiDrawingViewAlignmentMode, GuiDrawingViewAlignmentRequest, GuiExtrudeDistanceValidation,
+    GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover,
+    GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest,
+    GuiLayoutComponent, GuiMoveBodyRequest, GuiProjectedViewRequest,
+    GuiProjectedViewsCreateRequest, GuiShellFeatureRequest,
 };
 pub use super::line_style::GuiSketchLineStyle;
 pub use super::misc::{GuiOffsetPlaneBase, GuiOffsetPlaneValidation, GuiSelectionMode};

@@ -114,6 +114,7 @@ glyph_catalog! {
     DrawingOrdinate => "drawing-ordinate-dimension",
     DrawingOrdinateSet => "drawing-ordinate-dimension-set",
     DrawingLeaderText => "drawing-leader-text",
+    DrawingTextNote => "drawing-text-note",
     DrawingGeneralTable => "drawing-general-table",
     DrawingSurface => "drawing-surface-texture",
     DrawingWeld => "weld-symbol",

@@ -290,6 +290,7 @@ impl<
                     ..Default::default()
                 })
         };
+        output.model_sources = self.collect_drawing_model_sources(&view_sources);
         if sheet
             .annotations
             .iter()

@@ -39,6 +39,7 @@ mod general_table_layout;
 mod general_table_types;
 mod leader_text;
 mod ordinate_dimension;
+mod text_note;
 pub use dimension::{
     DrawingArrowheadStyle, DrawingDimensionDefinition, DrawingDimensionKind,
     DrawingInspectionShape, DrawingTextAlignment, DrawingToleranceMethod,
@@ -56,6 +57,10 @@ pub use general_table_layout::{GeneralTableLayout, GeneralTableSectionLayout};
 pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};
 pub use ordinate_dimension::{
     DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingOrdinateSetOptions,
+};
+pub use text_note::{
+    DrawingTextNoteDefinition, DrawingTextStyleRun, apply_style_to_char_range,
+    resolve_sheet_tokens, sync_runs_with_text,
 };
 mod section;
 pub use section::{

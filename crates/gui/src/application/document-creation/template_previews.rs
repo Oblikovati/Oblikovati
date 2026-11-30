@@ -59,7 +59,8 @@ impl GuiTemplateSheet {
                     | DrawingAnnotationDefinition::Dimension(_)
                     | DrawingAnnotationDefinition::OrdinateOrigin(_)
                     | DrawingAnnotationDefinition::OrdinateDimension(_)
-                    | DrawingAnnotationDefinition::LeaderText(_) => None,
+                    | DrawingAnnotationDefinition::LeaderText(_)
+                    | DrawingAnnotationDefinition::TextNote(_) => None,
                 })
                 .collect(),
         })

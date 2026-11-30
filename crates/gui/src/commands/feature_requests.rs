@@ -224,6 +224,26 @@ pub struct GuiDrawingCropBoundary {
     pub display_cut_lines: bool,
     pub polyline: Vec<[f64; 2]>,
 }
+/// One parameter exposed by a model referenced by a drawing view.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiDrawingModelParameter {
+    pub name: String,
+    /// Kind label (`"Model"`, `"User"`, etc.).
+    pub kind: String,
+    /// Numeric value already converted into the model's preferred unit, if numeric.
+    pub numeric_value: Option<f64>,
+    /// Preferred display unit suffix (e.g. `"in"`, `"mm"`, `"deg"`).
+    pub unit: String,
+    /// Fallback formatted value when non-numeric.
+    pub formatted: String,
+}
+/// One referenced model document available as a Source in drawing Format Text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiDrawingModelSource {
+    pub name: String,
+    pub length_unit: String,
+    pub parameters: Vec<GuiDrawingModelParameter>,
+}
 /// Sheet-space display geometry and any model-resolution failure.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiDrawingProjection {
@@ -239,6 +259,7 @@ pub struct GuiDrawingProjection {
     pub preview_scale: Option<f64>,
     pub auxiliary_guide: Option<GuiAuxiliaryGuide>,
     pub parts_lists: Vec<oblikovati_model::drawing::DrawingPartsListPresentation>,
+    pub model_sources: Vec<GuiDrawingModelSource>,
     pub error: Option<String>,
 }
 /// One sampled edge in sheet millimetres.

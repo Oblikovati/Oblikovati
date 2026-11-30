@@ -344,9 +344,31 @@ pub(super) fn annotate_text(
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
 ) {
     let icons = owners.icons;
-    let (position, size) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, position);
     let can_annotate = state.document.is_some() && !state.drawing_updates_deferred;
+
+    let (pos_text, size_text) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos_text);
+    let text_active = owners
+        .workspaces
+        .crop_tools
+        .general_dimension
+        .text_note
+        .is_active();
+    let disabled = ui.begin_disabled(!can_annotate);
+    if icons.button(ui, "Text", Glyph::DrawingTextNote, size_text) {
+        owners
+            .workspaces
+            .crop_tools
+            .general_dimension
+            .start_text_note(state);
+    }
+    if text_active {
+        draw_active_ribbon_highlight(ui);
+    }
+    drop(disabled);
+
+    let (position, size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, position);
     let leader_active = owners
         .workspaces
         .crop_tools

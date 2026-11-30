@@ -195,6 +195,10 @@ fn choose_sketches(world: &mut ApplicationWorld) {
 #[when("I open the Property list")]
 #[when("the user opens the Property list")]
 fn open_property(world: &mut ApplicationWorld) {
+    if super::super::window_geometry("Format Text###drawing-text-note-format-text").is_some() {
+        super::super::drawing_text_note::helpers::open_combo_by_label(world, "Property");
+        return;
+    }
     open_list(world, "Property");
 }
 #[then("the list offers Name, Note contents, Note title and Sketch Parameter Name")]

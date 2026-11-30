@@ -401,6 +401,11 @@ impl<
             | GuiDrawingDimensionAction::DeleteGeneralTable { .. } => {
                 self.drawing_general_table_action(action)
             }
+            GuiDrawingDimensionAction::CreateTextNote { .. }
+            | GuiDrawingDimensionAction::UpdateTextNote { .. }
+            | GuiDrawingDimensionAction::DeleteTextNote { .. } => {
+                self.drawing_text_note_action(action)
+            }
         }
     }
 }

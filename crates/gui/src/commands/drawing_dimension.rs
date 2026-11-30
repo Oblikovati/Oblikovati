@@ -3,6 +3,7 @@
 use oblikovati_model::drawing::{
     DrawingDimensionDefinition, DrawingDimensionStyle, DrawingGeneralTableDefinition,
     DrawingLeaderTextDefinition, DrawingOrdinateDimension, DrawingOrdinateOrigin,
+    DrawingTextNoteDefinition,
 };
 
 /// Drawing general dimension, ordinate dimension, and local dimension-style mutations requested by the GUI.
@@ -97,6 +98,18 @@ pub enum GuiDrawingDimensionAction {
         content: String,
     },
     DeleteGeneralTable {
+        drawing: u64,
+        name: String,
+    },
+    CreateTextNote {
+        drawing: u64,
+        text_note: Box<DrawingTextNoteDefinition>,
+    },
+    UpdateTextNote {
+        drawing: u64,
+        text_note: Box<DrawingTextNoteDefinition>,
+    },
+    DeleteTextNote {
         drawing: u64,
         name: String,
     },
