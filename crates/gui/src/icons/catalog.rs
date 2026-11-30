@@ -42,6 +42,7 @@ glyph_catalog! {
     ParallelX => "parallel-x",
     ParallelY => "parallel-y",
     ParallelZ => "parallel-z",
+    ParallelXy => "parallel-xy",
     Perpendicular => "perpendicular",
     Horizontal => "horizontal",
     Vertical => "vertical",

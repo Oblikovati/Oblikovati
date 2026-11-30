@@ -18,6 +18,7 @@ use oblikovati_viewport::ViewportDatumAxis;
 
 pub(in crate::owner) const PARALLEL_FIRST_PROMPT: &str = "Select line";
 pub(in crate::owner) const PARALLEL_SECOND_PROMPT: &str = "Select line, plane or axis";
+pub(in crate::owner) const PARALLEL_PLANE_PROMPT: &str = "Select line, arc or spline";
 
 const PARALLEL_RED: Rgba = Rgba {
     r: 0.92,
@@ -50,10 +51,10 @@ impl SpatialParallelToolState {
         if !self.active {
             return None;
         }
-        Some(if self.axis.is_none() && self.first_line.is_some() {
-            PARALLEL_SECOND_PROMPT
-        } else {
-            PARALLEL_FIRST_PROMPT
+        Some(match self.axis {
+            Some(SpatialAxis::Xy | SpatialAxis::Xz | SpatialAxis::Yz) => PARALLEL_PLANE_PROMPT,
+            None if self.first_line.is_some() => PARALLEL_SECOND_PROMPT,
+            _ => PARALLEL_FIRST_PROMPT,
         })
     }
 }
