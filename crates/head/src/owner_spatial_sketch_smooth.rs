@@ -60,6 +60,7 @@ impl Default for super::SpatialLineToolState {
             split: super::super::split::SpatialSplitToolState::default(),
             transform: super::transform::SpatialTransformToolState::default(),
             mirror: super::super::mirror::SpatialMirrorToolState::default(),
+            silhouette: super::silhouette::SpatialSilhouetteToolState::default(),
             dimension: super::super::dimension::SpatialDimensionToolState::default(),
             spline: super::super::spline::SpatialSplineToolState::default(),
             first_point: None,

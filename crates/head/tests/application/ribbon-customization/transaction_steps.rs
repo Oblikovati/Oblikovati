@@ -100,6 +100,7 @@ fn apply(world: &mut ApplicationWorld) {
     for window in [
         "Chamfer",
         "Constraint Visibility",
+        "Create Silhouette Curve",
         "Fit Mesh Face",
         "Mirror",
         "Ruled Surface",

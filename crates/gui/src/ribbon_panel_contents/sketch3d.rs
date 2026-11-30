@@ -115,6 +115,25 @@ pub(super) fn draw_controls(
             ui.text("The curve is constrained to the part face.");
         });
     }
+    let (pos6, size6) = icons.appearance.cell(6);
+    icons.cursor(ui, origin, pos6);
+    icons.command_button(
+        ui,
+        "Silhouette Curve",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenSilhouetteCurve),
+        state,
+        size6,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Silhouette Curve");
+            ui.separator();
+            ui.text("Creates an associative 3D curve along the outer boundary of a body as determined by a direction vector.");
+            ui.text("Select work planes, planar faces, edges, or axes as direction inputs.");
+            ui.text("Faces in the pull direction are ignored.");
+        });
+    }
 }
 
 pub(super) fn modify_controls(

@@ -51,9 +51,10 @@ fn line_and_yz_plane_selected_in_mirror(world: &mut ApplicationWorld) {
 
 #[given("Apply is enabled")]
 fn given_apply_is_enabled(world: &mut ApplicationWorld) {
+    let st = spatial_state(world);
     assert!(
-        spatial_state(world).mirror.can_apply,
-        "expected Mirror Apply to be enabled"
+        st.mirror.can_apply || st.silhouette.can_apply,
+        "expected Mirror or Silhouette Curve Apply to be enabled"
     );
 }
 

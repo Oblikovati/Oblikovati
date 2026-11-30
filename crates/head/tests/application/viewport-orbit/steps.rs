@@ -278,7 +278,7 @@ fn click_ok(world: &mut ApplicationWorld) {
     for window in "Boundary Patch|Trim Surface|Move Bodies|Box|Simplify|Plane|Crease|Uncrease|\
 Convert to Freeform|Insert Edge|Flatten|Subdivide|Weld Vertices|Frictionless Constraint|\
 Gravity|Moment|Bearing Load|Pressure|Pin Constraint|Fixed Constraint|Force|Symmetry Plane|\
-Preserve Region|Shape Generator Settings|Mesh Settings|Promote Shape|Report|Sweep|Helical Curve|Mirror Components|Pattern Component|Edit Component Pattern|Break Out|Format Text###drawing-leader-format-text|Constraint Visibility"
+Preserve Region|Shape Generator Settings|Mesh Settings|Promote Shape|Report|Sweep|Helical Curve|Mirror Components|Pattern Component|Edit Component Pattern|Break Out|Format Text###drawing-leader-format-text|Constraint Visibility|Create Silhouette Curve"
         .split('|')
     {
         if diagnostics::window_geometry(window).is_some() {
@@ -458,6 +458,7 @@ fn dialog_open(world: &mut ApplicationWorld) {
     let ok = world.shows("Incremental View Rotate")
         || world.shows("Look in")
         || world.shows("Constraint Visibility")
+        || world.shows("Create Silhouette Curve")
         || super::drawing_general_dimension::edit_dim_open();
     assert!(ok, "expected a dialog on screen in {:?}", world.text());
 }

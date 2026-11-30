@@ -78,6 +78,7 @@ impl SpatialLineToolState {
             || self.split.active
             || self.transform.active
             || self.mirror.active
+            || self.silhouette.active
             || self.fix.any_active()
     }
 
@@ -103,6 +104,8 @@ pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) 
     } else if let Some(prompt) = st.transform.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.mirror.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.silhouette.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.fix.status_prompt() {
         Some(prompt.to_owned())

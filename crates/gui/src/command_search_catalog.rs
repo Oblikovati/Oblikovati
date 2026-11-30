@@ -276,6 +276,14 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartCurveOnFace),
     },
     SearchableCommand {
+        label: "Silhouette Curve",
+        category: "3D Sketch > Draw > Silhouette Curve",
+        keywords: "",
+        action: || {
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenSilhouetteCurve)
+        },
+    },
+    SearchableCommand {
         label: "Construction",
         category: "3D Sketch > Format > Construction",
         keywords: "",

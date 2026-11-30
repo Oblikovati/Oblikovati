@@ -105,6 +105,9 @@ pub use crate::helical_curve_dialog::line_types::{
     GuiSpatialLastCommand, GuiSpatialLineState, GuiSpatialMirrorPickMode, GuiSpatialMirrorState,
     GuiSpatialPointState,
 };
+pub use crate::helical_curve_dialog::silhouette_types::{
+    GuiSpatialSilhouettePickMode, GuiSpatialSilhouetteState,
+};
 pub use crate::helical_curve_dialog::transform_types::{
     GuiSpatialTransformInlineInput, GuiSpatialTransformMode, GuiSpatialTransformPickMode,
     GuiSpatialTransformSpace, GuiSpatialTransformState,

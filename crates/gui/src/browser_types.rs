@@ -37,6 +37,8 @@ pub struct GuiModelBrowser {
     pub circular_patterns: Vec<GuiBrowserCircularPattern>,
     /// Curves on face owned by each 3D sketch.
     pub curves_on_face: Vec<GuiBrowserCurveOnFace>,
+    /// Silhouette curves owned by each 3D sketch.
+    pub silhouette_curves: Vec<GuiBrowserSilhouetteCurve>,
     pub features: Vec<GuiBrowserFeature>,
     /// Authored datum features currently marked hidden in the model.
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,
@@ -248,6 +250,13 @@ pub struct GuiBrowserCurveOnFace {
     pub ordinal: u64,
     pub closed: bool,
     pub link_broken: bool,
+}
+/// One associative 3D Silhouette Curve entry listed under a 3D sketch in the model browser.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserSilhouetteCurve {
+    pub sketch: DocumentSketchId,
+    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub ordinal: u64,
 }
 /// Stable sketch identity paired with its current canonical API inspection or local decline.
 #[derive(Clone, Debug, PartialEq)]

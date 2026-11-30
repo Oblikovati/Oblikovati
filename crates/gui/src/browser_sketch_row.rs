@@ -33,6 +33,47 @@ pub(super) fn sketch_row(
     rectangular_patterns(ui, state, row.id, actions);
     circular_patterns(ui, state, row.id);
     curves_on_face(ui, state, row.id, actions);
+    silhouette_curves(ui, state, row.id, actions);
+}
+fn silhouette_curves(
+    ui: &Ui,
+    state: &GuiCommandState,
+    sketch: DocumentSketchId,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(browser) = &state.browser else {
+        return;
+    };
+    ui.indent();
+    for row in browser
+        .silhouette_curves
+        .iter()
+        .filter(|row| row.sketch == sketch)
+    {
+        let _id = ui.push_id(format!("silhouette-curve-{}", row.id.0));
+        let position = ui.cursor_screen_pos();
+        let selected = state
+            .spatial_line
+            .as_ref()
+            .and_then(|l| l.silhouette.editing)
+            == Some((sketch, row.id));
+        let _ = crate::widget_abi::selectable(ui, "##silhouette-curve", selected, true);
+        if ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
+            actions.push(GuiShellAction::SpatialSketch(
+                crate::GuiSpatialSketchAction::EditSilhouetteCurve {
+                    sketch,
+                    curve: row.id,
+                },
+            ));
+        }
+        crate::widget_abi::literal_text(
+            ui,
+            position,
+            ui.style_color(StyleColor::Text),
+            &format!("Silhouette Curve{}", row.ordinal),
+        );
+    }
+    ui.unindent();
 }
 fn curves_on_face(
     ui: &Ui,

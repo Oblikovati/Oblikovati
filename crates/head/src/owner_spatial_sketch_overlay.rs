@@ -107,6 +107,7 @@ pub(in crate::owner) fn append_spatial_line_overlays(
         super::parallel::append_parallel_plane_overlay(planes, state);
         super::line::transform::append_transform_gizmo_overlay(axes, planes, state);
         super::line::curve_on_face::append_curve_on_face_preview(axes, planes, state);
+        super::line::silhouette::append_silhouette_preview(axes, planes, state);
     }
     if active_spatial.is_none() || !(state.active || state.arc.mode.is_some() || state.point.active)
     {
@@ -234,6 +235,7 @@ fn append_saved_spatial_lines(
         }
         super::spline::append_spatial_splines(axes, sketch, state);
         super::line::curve_on_face::append_spatial_curves_on_face(axes, sketch, state);
+        super::line::silhouette::append_spatial_silhouette_curves(axes, sketch, state);
         super::coincident::append_free_points_and_fix_glyphs(axes, sketch, state, active_spatial);
         super::parallel::append_parallel_glyphs(axes, sketch, state, active_spatial);
         super::perpendicular::append_perpendicular_glyphs(axes, sketch, state, active_spatial);

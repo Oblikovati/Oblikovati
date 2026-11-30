@@ -268,6 +268,7 @@ pub struct GuiSpatialLineState {
     pub split_active: bool,
     pub transform: super::transform_types::GuiSpatialTransformState,
     pub mirror: GuiSpatialMirrorState,
+    pub silhouette: super::silhouette_types::GuiSpatialSilhouetteState,
     pub dimension: GuiSpatialDimensionState,
     pub coincident_active: bool,
     pub coincident_has_first: bool,

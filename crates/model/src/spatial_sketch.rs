@@ -29,6 +29,11 @@ mod curve_on_face;
 pub use curve_on_face::{
     SpatialSketchCurveOnFace, has_adjoining_duplicate_points, sample_curve_on_face,
 };
+#[path = "spatial_sketch_silhouette.rs"]
+mod silhouette;
+pub use silhouette::{
+    SilhouetteFaceInput, SpatialSketchSilhouetteCurve, compute_silhouette_segments,
+};
 #[path = "spatial_sketch_on_face.rs"]
 mod on_face;
 pub use on_face::{SpatialSketchOnFaceConstraint, project_point_onto_plane};
@@ -75,6 +80,8 @@ pub use trim::{SpatialLineTrimOutcome, plan_line_trim, segment_segment_intersect
 #[path = "spatial_sketch_transform.rs"]
 mod transform;
 pub use transform::{SpatialTransformFrame, SpatialTransformSpec, transform_point_3d};
+#[path = "spatial_sketch_builders.rs"]
+mod builders;
 #[path = "spatial_sketch_validate.rs"]
 mod validate;
 
@@ -120,6 +127,7 @@ pub struct SpatialSketch {
     arcs: Vec<SpatialSketchArc>,
     splines: Vec<SpatialSketchControlVertexSpline>,
     curves_on_face: Vec<SpatialSketchCurveOnFace>,
+    silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
     center_points: Vec<SketchEntityId>,
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
@@ -152,6 +160,8 @@ pub struct SpatialSketchRecipe {
     pub splines: Vec<SpatialSketchControlVertexSpline>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub curves_on_face: Vec<SpatialSketchCurveOnFace>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub center_points: Vec<SketchEntityId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -246,109 +256,6 @@ impl SpatialSketch {
         )
     }
 
-    /// Validate a sketch including arcs, center-point flags, helices, constraints, and visibility.
-    #[allow(clippy::too_many_arguments)]
-    pub fn with_complete_geometry(
-        id: DocumentSketchId,
-        name: Option<String>,
-        points: Vec<SpatialSketchPoint>,
-        lines: Vec<SpatialSketchLine>,
-        arcs: Vec<SpatialSketchArc>,
-        center_points: Vec<SketchEntityId>,
-        helices: Vec<SpatialSketchHelix>,
-        constraints: Vec<SpatialSketchCoincident>,
-        length_annotations: Vec<SpatialSketchLengthAnnotation>,
-        visible: bool,
-    ) -> Result<Self, String> {
-        Self::with_all_geometry(
-            id,
-            name,
-            points,
-            lines,
-            arcs,
-            center_points,
-            helices,
-            constraints,
-            Vec::new(),
-            length_annotations,
-            Vec::new(),
-            visible,
-        )
-    }
-
-    /// Validate a sketch including bend radius annotations and axis-alignment constraints.
-    #[allow(clippy::too_many_arguments)]
-    pub fn with_all_geometry(
-        id: DocumentSketchId,
-        name: Option<String>,
-        points: Vec<SpatialSketchPoint>,
-        lines: Vec<SpatialSketchLine>,
-        arcs: Vec<SpatialSketchArc>,
-        center_points: Vec<SketchEntityId>,
-        helices: Vec<SpatialSketchHelix>,
-        constraints: Vec<SpatialSketchCoincident>,
-        axis_constraints: Vec<SpatialSketchAxisConstraint>,
-        length_annotations: Vec<SpatialSketchLengthAnnotation>,
-        radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
-        visible: bool,
-    ) -> Result<Self, String> {
-        Self::with_complete_spatial_geometry(
-            id,
-            name,
-            points,
-            lines,
-            arcs,
-            Vec::new(),
-            center_points,
-            helices,
-            constraints,
-            axis_constraints,
-            length_annotations,
-            radius_annotations,
-            visible,
-        )
-    }
-
-    /// Validate a sketch including splines, arcs, bends, helices, and constraints.
-    #[allow(clippy::too_many_arguments)]
-    pub fn with_complete_spatial_geometry(
-        id: DocumentSketchId,
-        name: Option<String>,
-        points: Vec<SpatialSketchPoint>,
-        lines: Vec<SpatialSketchLine>,
-        arcs: Vec<SpatialSketchArc>,
-        splines: Vec<SpatialSketchControlVertexSpline>,
-        center_points: Vec<SketchEntityId>,
-        helices: Vec<SpatialSketchHelix>,
-        constraints: Vec<SpatialSketchCoincident>,
-        axis_constraints: Vec<SpatialSketchAxisConstraint>,
-        length_annotations: Vec<SpatialSketchLengthAnnotation>,
-        radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
-        visible: bool,
-    ) -> Result<Self, String> {
-        Self::build_validated(
-            id,
-            name,
-            points,
-            lines,
-            arcs,
-            splines,
-            center_points,
-            helices,
-            constraints,
-            axis_constraints,
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            length_annotations,
-            radius_annotations,
-            visible,
-        )
-    }
-
     #[allow(clippy::too_many_arguments)]
     pub(super) fn build_validated(
         id: DocumentSketchId,
@@ -402,6 +309,7 @@ impl SpatialSketch {
             arcs,
             splines,
             curves_on_face: Vec::new(),
+            silhouette_curves: Vec::new(),
             center_points,
             helices,
             constraints,
