@@ -15,6 +15,9 @@ mod sketch3d_colinear;
 #[path = "../sketch3d/construction/steps.rs"]
 mod sketch3d_construction;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/curve_on_face/steps.rs"]
+mod sketch3d_curve_on_face;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/dimension/steps.rs"]
 mod sketch3d_dimension;
 #[cfg(target_os = "linux")]

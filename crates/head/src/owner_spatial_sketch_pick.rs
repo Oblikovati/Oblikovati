@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Ray-based snapping, candidate collection, and geometry helpers for 3D Sketch Line.
 use super::intersect_ray_with_xy_or_fallback;
-use super::line::SpatialCandidateEntry;
+#[derive(Clone, Debug)]
+pub(in crate::owner) struct SpatialCandidateEntry {
+    pub label: String,
+    pub kind: GuiSpatialCandidateKind,
+    pub position: [f64; 3],
+    pub sketch_id: DocumentSketchId,
+    pub point_id: Option<SketchEntityId>,
+    pub line_id: Option<SketchEntityId>,
+    pub arc_id: Option<SketchEntityId>,
+    pub constraint_id: Option<SketchEntityId>,
+}
 use super::overlay::plane_normal;
 use oblikovati_gui::GuiSpatialCandidateKind;
 use oblikovati_model::{

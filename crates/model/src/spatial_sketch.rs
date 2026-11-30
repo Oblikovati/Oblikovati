@@ -24,6 +24,11 @@ pub use dimension::{
 #[path = "spatial_sketch_equal.rs"]
 mod equal;
 pub use equal::{SpatialSketchEqualConstraint, resize_arc_to_radius, resize_segment_to_length};
+#[path = "spatial_sketch_curve_on_face.rs"]
+mod curve_on_face;
+pub use curve_on_face::{
+    SpatialSketchCurveOnFace, has_adjoining_duplicate_points, sample_curve_on_face,
+};
 #[path = "spatial_sketch_on_face.rs"]
 mod on_face;
 pub use on_face::{SpatialSketchOnFaceConstraint, project_point_onto_plane};
@@ -114,6 +119,7 @@ pub struct SpatialSketch {
     lines: Vec<SpatialSketchLine>,
     arcs: Vec<SpatialSketchArc>,
     splines: Vec<SpatialSketchControlVertexSpline>,
+    curves_on_face: Vec<SpatialSketchCurveOnFace>,
     center_points: Vec<SketchEntityId>,
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
@@ -144,6 +150,8 @@ pub struct SpatialSketchRecipe {
     pub arcs: Vec<SpatialSketchArc>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub splines: Vec<SpatialSketchControlVertexSpline>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub curves_on_face: Vec<SpatialSketchCurveOnFace>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub center_points: Vec<SketchEntityId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -393,6 +401,7 @@ impl SpatialSketch {
             lines,
             arcs,
             splines,
+            curves_on_face: Vec::new(),
             center_points,
             helices,
             constraints,
@@ -444,15 +453,6 @@ impl SpatialSketch {
     }
     pub fn is_center_point(&self, id: SketchEntityId) -> bool {
         self.center_points.contains(&id)
-    }
-    pub fn arc(&self, id: SketchEntityId) -> Option<&SpatialSketchArc> {
-        self.arcs.iter().find(|arc| arc.id == id)
-    }
-    pub fn arc_points(&self, arc: &SpatialSketchArc) -> Option<([f64; 3], [f64; 3], [f64; 3])> {
-        let c = self.point(arc.center)?.position;
-        let s = self.point(arc.start)?.position;
-        let e = self.point(arc.end)?.position;
-        Some((c, s, e))
     }
     pub fn helices(&self) -> &[SpatialSketchHelix] {
         &self.helices

@@ -177,6 +177,10 @@ impl<
             .splines()
             .iter()
             .find_map(|sp| ray_hits_spline(ray, spatial, sp, tol).map(|pos| (sp.id, pos)));
+        let hit_curve_on_face = spatial.curves_on_face().iter().find_map(|c| {
+            super::line::curve_on_face::ray_hits_curve_on_face(ray, spatial, c, tol)
+                .map(|pos| (c.id, pos))
+        });
         let hit_line = spatial
             .lines()
             .iter()
@@ -193,6 +197,7 @@ impl<
         st.arc.clear_selection();
         st.bend.clear_selection();
         st.spline.clear_selection();
+        st.curve_on_face.clear_selection();
         st.candidates.clear();
         if let Some(ann_id) = hit_rad {
             st.bend.selected_annotation = Some((sketch_id, ann_id));
@@ -219,6 +224,11 @@ impl<
         if let Some((spid, _)) = hit_spline {
             st.spline.selected_spline = Some((sketch_id, spid));
             st.pick_cue = None;
+            return Ok(Some(true));
+        }
+        if let Some((cid, _)) = hit_curve_on_face {
+            st.curve_on_face.selected_curve = Some((sketch_id, cid));
+            st.pick_cue = Some(format!("1. Curve ({sketch_name})"));
             return Ok(Some(true));
         }
         if let Some((lid, fixed)) = hit_line {

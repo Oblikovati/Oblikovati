@@ -100,9 +100,10 @@ pub use crate::freeform_torus_dialog::{
 pub use crate::freeform_weld_vertices_dialog::{GuiFreeformWeldMode, GuiFreeformWeldState};
 pub use crate::helical_curve_dialog::line_types::{
     GuiConstraintVisibilityFilters, GuiConstraintVisibilityState, GuiSpatialArcMode,
-    GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialDimensionAnnotation,
-    GuiSpatialDimensionEditorState, GuiSpatialDimensionState, GuiSpatialLastCommand,
-    GuiSpatialLineState, GuiSpatialMirrorPickMode, GuiSpatialMirrorState, GuiSpatialPointState,
+    GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialCurveOnFaceState,
+    GuiSpatialDimensionAnnotation, GuiSpatialDimensionEditorState, GuiSpatialDimensionState,
+    GuiSpatialLastCommand, GuiSpatialLineState, GuiSpatialMirrorPickMode, GuiSpatialMirrorState,
+    GuiSpatialPointState,
 };
 pub use crate::helical_curve_dialog::transform_types::{
     GuiSpatialTransformInlineInput, GuiSpatialTransformMode, GuiSpatialTransformPickMode,

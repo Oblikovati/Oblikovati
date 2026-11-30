@@ -198,11 +198,23 @@ pub struct GuiSpatialPointState {
     pub coord_values_mm: [f64; 3],
 }
 
+/// Live UI state for interactive 3D Sketch Curve On Face placement.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialCurveOnFaceState {
+    pub active: bool,
+    pub face_highlighted: bool,
+    pub point_count: usize,
+    pub preview_active: bool,
+    pub duplicate_error: bool,
+    pub selected_curve: Option<(DocumentSketchId, SketchEntityId)>,
+}
+
 /// Live UI state published by DesktopOwner for active 3D Sketch Line/Arc tools.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSpatialLineState {
     pub active: bool,
     pub point: GuiSpatialPointState,
+    pub curve_on_face: GuiSpatialCurveOnFaceState,
     pub arc_mode: Option<GuiSpatialArcMode>,
     pub arc_stage: u8,
     pub first_point: Option<[f64; 3]>,

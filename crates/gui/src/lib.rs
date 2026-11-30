@@ -31,9 +31,9 @@ pub use material_editor::GuiMaterialEdit;
 mod browser;
 pub use browser::{
     GuiAssemblySelectOther, GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern,
-    GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence, GuiBrowserRectangularPattern,
-    GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed, GuiMaterialChoice, GuiModelBrowser,
-    GuiOccurrencePath,
+    GuiBrowserCurveOnFace, GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence,
+    GuiBrowserRectangularPattern, GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed,
+    GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;

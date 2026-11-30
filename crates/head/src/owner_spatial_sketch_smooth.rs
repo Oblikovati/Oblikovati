@@ -43,6 +43,7 @@ impl Default for super::SpatialLineToolState {
         Self {
             active: false,
             point: super::super::point::SpatialPointToolState::default(),
+            curve_on_face: super::curve_on_face::SpatialCurveOnFaceToolState::default(),
             arc: super::super::arc::SpatialArcToolState::default(),
             bend: super::super::bend::SpatialBendToolState::default(),
             coincident: super::super::coincident::SpatialCoincidentToolState::default(),

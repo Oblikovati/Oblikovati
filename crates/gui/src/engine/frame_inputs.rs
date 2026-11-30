@@ -31,7 +31,12 @@ pub(super) fn sketch_activation(
             .commands
             .freeform_crease
             .as_ref()
-            .is_some_and(|c| c.mode.is_some()))
+            .is_some_and(|c| c.mode.is_some())
+        || request
+            .commands
+            .spatial_line
+            .as_ref()
+            .is_some_and(|l| l.curve_on_face.active))
         && !request.commands.transaction_open
         && !popup
         && !ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel())

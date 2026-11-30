@@ -6,6 +6,46 @@ use super::*;
 #[when("the user clicks Cancel")]
 #[when("the user clicks Cancel without applying the changes")]
 pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
+    if world
+        .state()
+        .spatial_line
+        .as_ref()
+        .is_some_and(|l| l.curve_on_face.duplicate_error)
+    {
+        use oblikovati_viewport::{
+            ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers,
+        };
+        let at = diagnostics::pointer_pixels(
+            world
+                .run_in_window("Create Curve on Face", "Cancel")
+                .center(),
+        );
+        let modifiers = ViewportModifiers::default();
+        let motion = ViewportEvent::Input(ViewportInput::Motion {
+            position: at,
+            modifiers,
+        });
+        world.pump(vec![
+            motion,
+            ViewportEvent::Input(ViewportInput::Button {
+                button: ViewportButton::Left,
+                pressed: true,
+                position: at,
+                modifiers,
+            }),
+        ]);
+        world.pump(vec![
+            motion,
+            ViewportEvent::Input(ViewportInput::Button {
+                button: ViewportButton::Left,
+                pressed: false,
+                position: at,
+                modifiers,
+            }),
+        ]);
+        world.pump(Vec::new());
+        return;
+    }
     if world.state().sketch_text.is_some() {
         let at = world.run_in_window("Format Text", "Cancel").center();
         super::super::x11_input::click(diagnostics::pointer_pixels(at));

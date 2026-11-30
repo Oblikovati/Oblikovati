@@ -168,6 +168,19 @@ fn ok_unavailable_without_geometry(world: &mut ApplicationWorld) {
 
 #[then("Cancel is available")]
 fn cancel_is_available(world: &mut ApplicationWorld) {
+    if world
+        .state()
+        .spatial_line
+        .as_ref()
+        .is_some_and(|l| l.curve_on_face.duplicate_error)
+    {
+        let _ = world.run_in_window("Create Curve on Face", "Cancel");
+        assert!(
+            world.run_is_enabled("Cancel"),
+            "expected Cancel button to be available in Create Curve on Face error dialog"
+        );
+        return;
+    }
     let _ = world.run_in_window(FINISH_WINDOW, "Cancel");
     assert!(
         world.run_is_enabled("Cancel"),

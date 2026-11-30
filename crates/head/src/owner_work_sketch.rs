@@ -304,10 +304,7 @@ impl<
         pixel: [i32; 2],
         window: &dyn crate::HeadWindow,
     ) -> Result<bool, String> {
-        if self.create_features.freeform.crease.mode.is_some() {
-            return self.double_click_freeform_crease_at(pixel, window);
-        }
-        self.activate_existing_text_at(pixel, window)
+        self.double_click_viewport_at(pixel, window)
     }
     fn sketch_text_from_gui(
         &mut self,

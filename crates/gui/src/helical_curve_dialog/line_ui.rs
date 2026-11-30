@@ -22,6 +22,7 @@ pub(crate) fn draw_overlays(
         return;
     };
     draw_coincident_error(ui, line, actions);
+    super::curve_on_face_ui::draw_curve_on_face_error(ui, line, actions);
     super::bend_ui::draw_bend_palette(ui, line, area, actions);
     super::mirror_ui::draw_mirror_palette(ui, line, area, actions);
     super::transform_ui::draw_transform_toolbar(ui, line, area, actions);
