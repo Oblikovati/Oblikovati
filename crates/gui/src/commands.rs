@@ -90,6 +90,7 @@ pub enum GuiShellAction {
         mode: crate::GuiPromptMode,
     },
     SketchChamfer(crate::GuiSketchChamferAction),
+    SketchPolygon(crate::GuiSketchPolygonAction),
     SketchTrim(crate::GuiSketchTrimAction),
     SketchExtend(crate::GuiSketchExtendAction),
     SketchSplit(crate::GuiSketchSplitAction),
@@ -445,9 +446,7 @@ pub enum GuiShellAction {
         second_distance: Option<String>,
         direction: crate::GuiExtrudeDirection,
     },
-    /// Show or clear a transient extrusion preview.
     PreviewExtrude(Option<GuiExtrudePreview>),
-    /// Accept a certified extrusion draft and its optional new body name.
     CommitExtrudeDraft(Box<GuiExtrudePreview>, Option<String>, bool),
     ValidateExtrudeDistance {
         document: u64,

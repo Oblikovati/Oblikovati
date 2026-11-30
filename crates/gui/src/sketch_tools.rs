@@ -21,6 +21,7 @@ pub enum GuiSketchTool {
     TangentArc,
     SplineInterpolation,
     BridgeCurve,
+    Polygon,
 }
 pub(crate) const SECONDARY_SKETCH_TOOLS: [GuiSketchTool; 6] = [
     GuiSketchTool::Circle,
@@ -65,6 +66,7 @@ impl GuiSketchTool {
             Self::TangentArc => "Tangent Arc",
             Self::SplineInterpolation => "Spline",
             Self::BridgeCurve => "Bridge Curve",
+            Self::Polygon => "Polygon",
         }
     }
 }

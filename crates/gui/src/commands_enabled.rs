@@ -74,6 +74,7 @@ impl GuiShellAction {
             Self::SketchMirror(action) => sketch_enabled::sketch_mirror(state, action),
             Self::SetPromptMode { .. } => true,
             Self::SketchChamfer(_) => state.sketch_chamfer.is_some(),
+            Self::SketchPolygon(_) => state.sketch_polygon.is_some(),
             Self::PlaceSketchBlock(name) => {
                 state.authoring == GuiAuthoringContext::Sketch
                     && !state.transaction_open

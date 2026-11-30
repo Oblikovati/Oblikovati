@@ -213,6 +213,24 @@ mod perpendicular_fixtures;
 mod perpendicular_lines;
 #[path = "point/steps.rs"]
 mod point;
+#[cfg(target_os = "linux")]
+#[path = "polygon/dimension_steps.rs"]
+mod polygon_dimension_steps;
+#[cfg(target_os = "linux")]
+#[path = "polygon/expression_steps.rs"]
+mod polygon_expression_steps;
+#[cfg(target_os = "linux")]
+#[path = "polygon/helpers.rs"]
+mod polygon_helpers;
+#[cfg(target_os = "linux")]
+#[path = "polygon/measure_steps.rs"]
+mod polygon_measure_steps;
+#[cfg(target_os = "linux")]
+#[path = "polygon/placement_steps.rs"]
+mod polygon_placement_steps;
+#[cfg(target_os = "linux")]
+#[path = "polygon/validation_steps.rs"]
+mod polygon_validation_steps;
 #[path = "precise-input/steps.rs"]
 mod precise_input;
 #[path = "rectangle-center/steps.rs"]
@@ -362,6 +380,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "parallel",
     "perpendicular",
     "point",
+    "polygon",
     "precise-input",
     "rectangle-center",
     "rectangle-three-point",

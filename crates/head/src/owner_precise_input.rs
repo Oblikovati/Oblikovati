@@ -43,6 +43,12 @@ impl<
                 let r = self.place_precise_point(&mut t, point);
                 (SketchToolState::Placement(t), r)
             }
+            SketchToolState::Polygon(mut t) => {
+                let r = self
+                    .precise_position(t.edit.document, point)
+                    .and_then(|pos| self.place_sketch_polygon_point(&mut t, pos).map(|_| ()));
+                (SketchToolState::Polygon(t), r)
+            }
             other => self.precise_transform_point(other, point),
         };
         self.sketch_tool = Some(tool);

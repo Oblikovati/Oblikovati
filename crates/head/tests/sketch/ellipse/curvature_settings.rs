@@ -157,6 +157,19 @@ fn buttons_enabled(world: &mut ApplicationWorld) {
 #[when("the user click Cancel")]
 #[when("the user click Cancel without making changes")]
 fn cancel(world: &mut ApplicationWorld) {
+    if world
+        .state()
+        .sketch_polygon
+        .as_ref()
+        .is_some_and(|p| p.creation_failure.is_some())
+    {
+        let pos = super::super::diagnostics::pointer_pixels(
+            world.run_in_window("Create Polygon", "Cancel").center(),
+        );
+        world.click(pos);
+        world.pump(Vec::new());
+        return;
+    }
     if world.state().constraint_dialog.is_some() {
         let pos = super::super::diagnostics::pointer_pixels(
             world.run_in_window("Create Constraint", "Cancel").center(),

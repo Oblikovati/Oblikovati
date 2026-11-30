@@ -3,6 +3,8 @@
 pub(crate) mod auto_dimension;
 #[path = "owner_sketch_bridge_curve.rs"]
 pub(crate) mod bridge_curve;
+#[path = "owner_sketch_polygon.rs"]
+pub(crate) mod sketch_polygon;
 #[path = "owner_sketch_spline.rs"]
 pub(crate) mod sketch_spline;
 #[path = "owner_spline_placement.rs"]
@@ -29,7 +31,7 @@ pub(super) fn gui_placement_tool(tool: Gui, scale: f64) -> Result<Tool, String> 
         Gui::CenterRectangle => Tool::CenterRectangle,
         Gui::ThreePointRectangle => Tool::ThreePointRectangle,
         Gui::ThreePointCenterRectangle => Tool::ThreePointCenterRectangle,
-        Gui::Fillet | Gui::Chamfer | Gui::Text | Gui::BridgeCurve => {
+        Gui::Fillet | Gui::Chamfer | Gui::Text | Gui::BridgeCurve | Gui::Polygon => {
             return Err(format!("{tool:?}: expected a point placement tool"));
         }
     })

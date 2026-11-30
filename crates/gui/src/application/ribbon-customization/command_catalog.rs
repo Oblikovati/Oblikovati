@@ -20,6 +20,7 @@ pub(super) const COMMANDS: [Command; 46] = [
     Command::Tool(GuiSketchTool::Point),
     Command::Tool(GuiSketchTool::CenterPointArc),
     Command::Tool(GuiSketchTool::Ellipse),
+    Command::Tool(GuiSketchTool::Polygon),
     Command::Tool(GuiSketchTool::Fillet),
     Command::Tool(GuiSketchTool::Chamfer),
     Command::Tool(GuiSketchTool::Text),

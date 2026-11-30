@@ -352,6 +352,12 @@ impl<
     fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
         self.sketch_chamfer_command(action)
     }
+    fn sketch_polygon_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchPolygonAction,
+    ) -> Result<bool, String> {
+        self.sketch_polygon_command(action)
+    }
     fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         self.sketch_trim_command(action)
     }
@@ -415,39 +421,26 @@ impl<
                 format!("{tool:?}: expected an active sketch edit or one existing sketch in the active part")
             })?,
         };
-        if matches!(
-            tool,
-            oblikovati_gui::GuiSketchTool::Fillet
-                | oblikovati_gui::GuiSketchTool::Chamfer
-                | oblikovati_gui::GuiSketchTool::BridgeCurve
-                | oblikovati_gui::GuiSketchTool::Text
-        ) {
-            match tool {
-                oblikovati_gui::GuiSketchTool::Fillet => {
-                    self.start_sketch_fillet(document, sketch)?
-                }
-                oblikovati_gui::GuiSketchTool::Chamfer => {
-                    self.start_sketch_chamfer(document, sketch)?
-                }
-                oblikovati_gui::GuiSketchTool::BridgeCurve => {
-                    self.start_sketch_bridge_curve(document, sketch)?
-                }
-                _ => self.start_sketch_text(document, sketch)?,
+        use oblikovati_gui::GuiSketchTool as Tool;
+        match tool {
+            Tool::Fillet => self.start_sketch_fillet(document, sketch)?,
+            Tool::Chamfer => self.start_sketch_chamfer(document, sketch)?,
+            Tool::BridgeCurve => self.start_sketch_bridge_curve(document, sketch)?,
+            Tool::Text => self.start_sketch_text(document, sketch)?,
+            Tool::Polygon => self.start_sketch_polygon(document, sketch)?,
+            _ => {
+                let scale = self
+                    .files
+                    .workspace()
+                    .session(document)
+                    .map_err(|cause| cause.to_string())?
+                    .snapshot()
+                    .parameters
+                    .units()
+                    .working_scale();
+                self.start_sketch_placement(document, sketch, gui_placement_tool(tool, scale)?)?;
             }
-            self.sketch_memory.repeat_command =
-                Some(oblikovati_gui::GuiSketchRepeat::Placement(tool));
-            return Ok(true);
         }
-        let scale = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .parameters
-            .units()
-            .working_scale();
-        self.start_sketch_placement(document, sketch, gui_placement_tool(tool, scale)?)?;
         self.sketch_memory.repeat_command = Some(oblikovati_gui::GuiSketchRepeat::Placement(tool));
         Ok(true)
     }

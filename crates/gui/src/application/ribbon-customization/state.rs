@@ -61,6 +61,7 @@ impl Command {
                 GuiSketchTool::TangentArc => "sketch-tangent-arc",
                 GuiSketchTool::SplineInterpolation => "sketch-spline-interpolation",
                 GuiSketchTool::BridgeCurve => "sketch-bridge-curve",
+                GuiSketchTool::Polygon => "sketch-polygon",
             },
             Self::Constraint(constraint) => match constraint {
                 GuiSketchConstraint::Horizontal => "constraint-horizontal",
