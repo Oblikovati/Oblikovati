@@ -15,6 +15,7 @@ pub(in crate::prism::named) struct CapturedBlendTopology {
     thread_overlays: Vec<crate::DisplayTriangle>,
     mark_overlays: Vec<crate::DisplayTriangle>,
     finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
+    cached_properties: Option<crate::ReleaseProbeProperties>,
 }
 
 impl CapturedBlendTopology {
@@ -56,6 +57,7 @@ impl CapturedBlendTopology {
             thread_overlays: self.thread_overlays,
             mark_overlays: self.mark_overlays,
             finish_face_colors: self.finish_face_colors,
+            cached_properties: self.cached_properties,
         }
     }
 
@@ -94,6 +96,7 @@ impl CapturedBlendTopology {
             thread_overlays: self.thread_overlays,
             mark_overlays: self.mark_overlays,
             finish_face_colors: self.finish_face_colors,
+            cached_properties: self.cached_properties,
         })
     }
 }
@@ -117,6 +120,7 @@ impl BlendNamedTopology {
             thread_overlays: self.thread_overlays.clone(),
             mark_overlays: self.mark_overlays.clone(),
             finish_face_colors: self.finish_face_colors.clone(),
+            cached_properties: self.cached_properties.clone(),
         })
     }
 }

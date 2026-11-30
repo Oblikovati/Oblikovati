@@ -280,7 +280,7 @@ fn map_regions<T>(
 pub(crate) fn resolved_region_list(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::PrismResolutionPolicy,
-) -> Result<Option<super::intersecting::ResolvedRegionList>, EvaluationFailure> {
+) -> Result<Option<std::rc::Rc<super::intersecting::ResolvedRegionList>>, EvaluationFailure> {
     let sketch_id = sketch.sketch.id();
     let policy = policy.validate().map_err(|cause| {
         Phase::Input

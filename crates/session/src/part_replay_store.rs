@@ -173,11 +173,39 @@ impl<O: TransactionObserver> DocumentSession<O> {
         policy: Option<PrismResolutionPolicy>,
         completed: NamedPartResult,
     ) -> Result<(), String> {
+        self.adopt_owned_part_preserving_checkpoints(policy, completed, None)
+    }
+    pub(crate) fn adopt_owned_part_preserving_checkpoints(
+        &mut self,
+        policy: Option<PrismResolutionPolicy>,
+        completed: NamedPartResult,
+        document: Option<oblikovati_model::identity::DocumentGuid>,
+    ) -> Result<(), String> {
         self.with_part_replay(policy, |session, owner| {
+            let extended = document.and_then(|guid| {
+                let previous = owner.checkpoints.previous_checkpoints(session)?;
+                if completed.evaluation().health().len() != previous.len() {
+                    return None;
+                }
+                let rebound = previous
+                    .try_map_bodies(|_, body| body.rebind_scope(session.history(), guid))
+                    .ok()?;
+                rebound.with_appended_state(completed.evaluation().clone())
+            });
             session
                 .adopt_part_evaluation(completed, &mut owner.part)
                 .map_err(|error| error.to_string())?;
-            owner.checkpoints = Default::default();
+            if let Some(checkpoints) = extended {
+                crate::part_evaluation::install_prepared_replay(
+                    session.document,
+                    session.history.evaluation_scope(),
+                    checkpoints,
+                    &mut owner.part,
+                    &mut owner.checkpoints,
+                );
+            } else {
+                owner.checkpoints = Default::default();
+            }
             owner.body_revision = owner.body_revision.wrapping_add(1);
             Ok(())
         })

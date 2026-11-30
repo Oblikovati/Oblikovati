@@ -21,6 +21,7 @@ pub struct BlendNamedTopology {
     thread_overlays: Vec<crate::DisplayTriangle>,
     mark_overlays: Vec<crate::DisplayTriangle>,
     finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
+    cached_properties: Option<crate::ReleaseProbeProperties>,
 }
 
 mod capture;
@@ -83,6 +84,7 @@ impl BlendNamedTopology {
             thread_overlays: self.thread_overlays.clone(),
             mark_overlays: self.mark_overlays.clone(),
             finish_face_colors: self.finish_face_colors.clone(),
+            cached_properties: self.cached_properties.clone(),
         })
     }
     pub(in crate::prism::named) fn native_edge<'a>(
@@ -174,6 +176,9 @@ impl BlendNamedTopology {
         let body = self
             .bindings
             .bind(history, document, &self.active_body, 4)?;
+        if let Some(properties) = &self.cached_properties {
+            return Ok(properties.volume);
+        }
         crate::checked_shape::analytic_properties(body, "named blend result")
             .map(|properties| properties.volume)
             .map_err(|cause| cause.to_string())
@@ -372,6 +377,7 @@ impl BlendCandidate {
             thread_overlays: Vec::new(),
             mark_overlays: Vec::new(),
             finish_face_colors: BTreeMap::new(),
+            cached_properties: None,
         })
     }
 

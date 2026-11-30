@@ -33,6 +33,10 @@ impl<W: DispatchWakeup> Caller for QueuedCaller<W> {
     }
 }
 impl<W: DispatchWakeup> QueuedCaller<W> {
+    /// Report the currently executing owner request and its elapsed duration, if any (#4217).
+    pub fn in_progress(&self) -> Result<Option<(String, Duration)>, Error> {
+        self.shared.in_progress_snapshot("in-progress query")
+    }
     fn deadline(&self, method: &str) -> Result<Instant, Error> {
         Instant::now().checked_add(self.shared.timeout).ok_or_else(|| Error(format!(
             "dispatch method {method:?} timeout {:?}: expected a representable monotonic deadline", self.shared.timeout
@@ -88,8 +92,11 @@ impl<W: DispatchWakeup> QueuedCaller<W> {
                         status.requests.remove(pos);
                         self.shared.capacity_available.notify_one();
                     }
+                    let error = self
+                        .shared
+                        .timeout_cancelled_error(method, status.active.as_ref());
                     drop(status);
-                    return Err(self.shared.timeout_cancelled_error(method));
+                    return Err(error);
                 }
                 drop(status);
                 match response.recv() {
