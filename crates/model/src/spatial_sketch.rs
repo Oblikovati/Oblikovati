@@ -40,6 +40,9 @@ pub use spline::SpatialSketchControlVertexSpline;
 #[path = "spatial_sketch_extend.rs"]
 mod extend;
 pub use extend::{SpatialLineExtendOutcome, plan_line_extend, ray_segment_intersection_3d};
+#[path = "spatial_sketch_mirror.rs"]
+mod mirror;
+pub use mirror::{SpatialMirrorPlane, mirror_point_across_plane};
 #[path = "spatial_sketch_split.rs"]
 mod split;
 pub use split::{

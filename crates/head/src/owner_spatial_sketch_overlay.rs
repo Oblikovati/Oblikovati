@@ -103,6 +103,7 @@ pub(in crate::owner) fn append_spatial_line_overlays(
     append_saved_spatial_lines(axes, snapshot, active_spatial, state);
     if active_spatial.is_some() {
         append_visible_planar_sketches(axes, snapshot, plane_resolver);
+        super::mirror::append_mirror_plane_overlay(planes, state);
     }
     if active_spatial.is_none() || !(state.active || state.arc.mode.is_some() || state.point.active)
     {
@@ -157,7 +158,8 @@ fn append_saved_spatial_lines(
                 || colinear_first
                 || equal_first
                 || parallel_hl
-                || perp_hl;
+                || perp_hl
+                || state.mirror.is_selected_line(sketch.id(), line.id);
             let color =
                 super::fix::spatial_line_color(sketch, line, state, selected, axis_selected);
             let width = if selected { 2.6 } else { 2.0 };

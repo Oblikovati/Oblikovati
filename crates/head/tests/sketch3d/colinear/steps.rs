@@ -219,10 +219,18 @@ fn click_first_line_segment(world: &mut ApplicationWorld) {
 
 #[then("the first line appears blue")]
 fn first_line_appears_blue(world: &mut ApplicationWorld) {
-    assert!(
-        spatial_state(world).colinear_has_first,
-        "expected first line picked in Colinear mode"
-    );
+    let st = spatial_state(world);
+    if st.mirror.active {
+        assert!(
+            st.mirror.selected_source_count >= 1,
+            "expected first line picked in Mirror mode"
+        );
+    } else {
+        assert!(
+            st.colinear_has_first,
+            "expected first line picked in Colinear mode"
+        );
+    }
     let sketch = active_spatial_sketch(world);
     let ((a, b), _) = two_line_endpoints(&sketch);
     let overlay = world.app().owner.datum_overlay_for_test();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI state types for interactive 3D Sketch Line authoring.
+use crate::GuiOriginPlaneKind;
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 
 /// Category of an entry in the 3D sketch selection/snap candidate list.
@@ -35,6 +36,25 @@ pub enum GuiSpatialLastCommand {
     ArcCenterPoint,
     Bend,
     Point,
+    Mirror,
+}
+
+/// Active selection target inside the 3D Sketch Mirror palette.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiSpatialMirrorPickMode {
+    #[default]
+    Select,
+    MirrorPlane,
+}
+
+/// Live UI state for the floating 3D Sketch Mirror palette.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialMirrorState {
+    pub active: bool,
+    pub pick_mode: GuiSpatialMirrorPickMode,
+    pub selected_source_count: usize,
+    pub selected_plane: Option<GuiOriginPlaneKind>,
+    pub can_apply: bool,
 }
 
 /// Live UI state for interactive 3D Sketch Point placement and Center Point mode.
@@ -105,6 +125,7 @@ pub struct GuiSpatialLineState {
     pub trim_active: bool,
     pub extend_active: bool,
     pub split_active: bool,
+    pub mirror: GuiSpatialMirrorState,
     pub coincident_active: bool,
     pub coincident_has_first: bool,
     pub colinear_active: bool,

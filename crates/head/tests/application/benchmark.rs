@@ -335,6 +335,9 @@ mod sketch3d_fix;
 #[path = "../sketch3d/line/steps.rs"]
 mod sketch3d_line;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/mirror/steps.rs"]
+mod sketch3d_mirror;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/point/steps.rs"]
 mod sketch3d_point;
 #[cfg(target_os = "linux")]

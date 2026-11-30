@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types and actions for 3D Sketch and Helical Curve authoring (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
+use super::line_types::GuiSpatialMirrorPickMode;
+use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 
 /// Helical Curve definition mode in the Helical Shape tab.
@@ -101,6 +102,12 @@ pub enum GuiSpatialSketchAction {
     StartTrim,
     StartExtend,
     StartSplit,
+    StartMirror,
+    RepeatMirror,
+    SetMirrorPickMode(GuiSpatialMirrorPickMode),
+    PickMirrorOriginPlane(GuiOriginPlaneKind),
+    ApplyMirror,
+    CloseMirror,
     StartCoincident,
     StartColinear,
     StartEqual,
@@ -170,6 +177,12 @@ impl GuiSpatialSketchAction {
             | Self::StartTrim
             | Self::StartExtend
             | Self::StartSplit
+            | Self::StartMirror
+            | Self::RepeatMirror
+            | Self::SetMirrorPickMode(_)
+            | Self::PickMirrorOriginPlane(_)
+            | Self::ApplyMirror
+            | Self::CloseMirror
             | Self::StartCoincident
             | Self::StartColinear
             | Self::StartEqual

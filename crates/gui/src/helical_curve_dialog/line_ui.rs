@@ -23,6 +23,7 @@ pub(crate) fn draw_overlays(
     };
     draw_coincident_error(ui, line, actions);
     super::bend_ui::draw_bend_palette(ui, line, area, actions);
+    super::mirror_ui::draw_mirror_palette(ui, line, area, actions);
     let point_hud = line.point.active && line.point.coords_visible && line.dynamic_input_enabled;
     if point_hud
         || line.dynamic_input_visible
@@ -415,6 +416,13 @@ fn draw_repeat_action(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<Gui
             if ui.menu_item("Repeat Point") {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::RepeatPoint,
+                ));
+            }
+        }
+        GuiSpatialLastCommand::Mirror => {
+            if ui.menu_item("Repeat Mirror") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    GuiSpatialSketchAction::RepeatMirror,
                 ));
             }
         }

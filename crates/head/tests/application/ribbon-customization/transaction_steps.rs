@@ -100,6 +100,7 @@ fn apply(world: &mut ApplicationWorld) {
     for window in [
         "Chamfer",
         "Fit Mesh Face",
+        "Mirror",
         "Ruled Surface",
         "Stitch",
         "Trim Surface",

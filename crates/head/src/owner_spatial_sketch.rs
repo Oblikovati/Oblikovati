@@ -34,6 +34,8 @@ pub(in crate::owner) mod fix;
 pub(in crate::owner) mod input;
 #[path = "owner_spatial_sketch_line.rs"]
 pub(in crate::owner) mod line;
+#[path = "owner_spatial_sketch_mirror.rs"]
+pub(in crate::owner) mod mirror;
 #[path = "owner_spatial_sketch_overlay.rs"]
 pub(in crate::owner) mod overlay;
 #[path = "owner_spatial_sketch_parallel.rs"]
