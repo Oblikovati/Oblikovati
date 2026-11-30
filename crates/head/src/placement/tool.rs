@@ -60,6 +60,7 @@ pub enum SketchPlacementTool {
     ThreePointCenterRectangle,
     SlotCenterToCenter,
     SlotOverall,
+    SlotCenterPoint,
     SplineInterpolation,
 }
 #[cfg(any(
@@ -117,6 +118,7 @@ impl SketchPlacementTool {
             Self::ThreePointCenterRectangle => "Three-point center rectangle",
             Self::SlotCenterToCenter => "Center to Center Slot",
             Self::SlotOverall => "Overall Slot",
+            Self::SlotCenterPoint => "Center Point Slot",
             Self::SplineInterpolation => "Spline Interpolation",
         }
     }
@@ -136,6 +138,7 @@ impl SketchPlacementTool {
             | Self::ThreePointCenterRectangle
             | Self::SlotCenterToCenter
             | Self::SlotOverall
+            | Self::SlotCenterPoint
             | Self::ThreePointCircle { .. }
             | Self::TangentCircle
             | Self::ThreePointArc { .. }
@@ -219,6 +222,7 @@ impl SketchPlacementTool {
             Self::ThreePointRectangle => Recipe::three_point_rectangle([first, next], cursor),
             Self::SlotCenterToCenter => Recipe::center_to_center_slot([first, next], cursor),
             Self::SlotOverall => Recipe::overall_slot([first, next], cursor),
+            Self::SlotCenterPoint => Recipe::center_point_slot(first, next, cursor),
             Self::SplineInterpolation => {
                 return Err("spline interpolation commits fit points directly".into());
             }
@@ -254,14 +258,16 @@ impl SketchPlacementTool {
                 Self::ThreePointRectangle
                 | Self::ThreePointCenterRectangle
                 | Self::SlotCenterToCenter
-                | Self::SlotOverall,
+                | Self::SlotOverall
+                | Self::SlotCenterPoint,
                 1,
             ) => 0..2,
             (
                 Self::ThreePointRectangle
                 | Self::ThreePointCenterRectangle
                 | Self::SlotCenterToCenter
-                | Self::SlotOverall,
+                | Self::SlotOverall
+                | Self::SlotCenterPoint,
                 2,
             ) => 2..3,
             // The end's distance and direction become its point; only the radius outlives them.
@@ -292,6 +298,7 @@ impl SketchPlacementTool {
             | Self::ThreePointCenterRectangle
             | Self::SlotCenterToCenter
             | Self::SlotOverall
+            | Self::SlotCenterPoint
             | Self::ThreePointArc { .. } => index == 1,
             _ => false,
         };
@@ -315,6 +322,7 @@ impl SketchPlacementTool {
                     | Self::ThreePointCenterRectangle
                     | Self::SlotCenterToCenter
                     | Self::SlotOverall
+                    | Self::SlotCenterPoint
                     | Self::ThreePointArc { .. }
             );
         direction || !self.typed_zero_is_invalid() || value > 0.
@@ -341,6 +349,9 @@ impl SketchPlacementTool {
             (Self::SlotOverall, 0) => return "Select start point".into(),
             (Self::SlotOverall, 1) => return "Select end point".into(),
             (Self::SlotOverall, _) => return "Select point on slot".into(),
+            (Self::SlotCenterPoint, 0) => return "Select center".into(),
+            (Self::SlotCenterPoint, 1) => return "Select second point".into(),
+            (Self::SlotCenterPoint, _) => return "Select point on slot".into(),
             (Self::CenterPointArc, 0) => return "Select center".into(),
             (Self::CenterPointArc, 1) => return "Select start point".into(),
             (Self::CenterPointArc, _) => return "Select end point".into(),
@@ -407,6 +418,7 @@ impl SketchPlacementTool {
                 "a point on the slot",
             ],
             Self::SlotOverall => &["the start point", "the end point", "a point on the slot"],
+            Self::SlotCenterPoint => &["the center", "the second point", "a point on the slot"],
             Self::SplineInterpolation => &["the first point", "the next point"],
         }
     }
