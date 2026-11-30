@@ -11,7 +11,8 @@ mod steps_when_drive_modify;
 use super::*;
 use oblikovati_gui::{GuiAssemblyJointAction, GuiJointConflictChoice, GuiJointPromptKind};
 use oblikovati_model::assembly_constraint::{DriveIncrementMode, DriveRepetitionMode};
-use setup::{aj_state, dialog_snap, dispatch, drive_snap, last_joint, prompt_snap};
+pub(super) use setup::{aj_state, dispatch as dispatch_joint};
+use setup::{dialog_snap, dispatch, drive_snap, last_joint, prompt_snap};
 
 pub(super) fn is_joint_feature(world: &ApplicationWorld) -> bool {
     world.scenario_feature_path.as_ref().is_some_and(|p| {

@@ -10,7 +10,7 @@ use oblikovati_model::assembly::AssemblyRelationshipKind;
 use oblikovati_model::assembly_joint::{AssemblyJointType, JointOriginRef};
 use std::fs;
 
-pub(super) fn dispatch(world: &mut ApplicationWorld, action: GuiAssemblyJointAction) {
+pub(in super::super) fn dispatch(world: &mut ApplicationWorld, action: GuiAssemblyJointAction) {
     let _ = world
         .app()
         .owner
@@ -20,7 +20,7 @@ pub(super) fn dispatch(world: &mut ApplicationWorld, action: GuiAssemblyJointAct
     world.pump(Vec::new());
 }
 
-pub(super) fn aj_state(world: &mut ApplicationWorld) -> GuiAssemblyJointState {
+pub(in super::super) fn aj_state(world: &mut ApplicationWorld) -> GuiAssemblyJointState {
     world
         .state()
         .assembly_joint
