@@ -227,6 +227,20 @@ fn occurrence_menu(
         });
     }
     if ui
+        .menu_item_config("Enabled")
+        .selected(!row.disabled)
+        .enabled(top_level_ready)
+        .build()
+    {
+        actions.push(GuiShellAction::BrowserChoice {
+            document: state.document.unwrap_or(0),
+            choice: crate::GuiBrowserChoice::SetOccurrenceEnabled {
+                path: row.path.clone(),
+                enabled: row.disabled,
+            },
+        });
+    }
+    if ui
         .menu_item_config("Grounded")
         .selected(row.grounded)
         .enabled(top_level_ready)

@@ -79,6 +79,11 @@ pub enum GuiBrowserChoice {
         path: crate::GuiOccurrencePath,
         visible: bool,
     },
+    /// Change the enabled state of an assembly-owned occurrence.
+    SetOccurrenceEnabled {
+        path: crate::GuiOccurrencePath,
+        enabled: bool,
+    },
     /// Change the grounded state of an assembly-owned occurrence.
     SetOccurrenceGrounded {
         path: crate::GuiOccurrencePath,

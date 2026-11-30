@@ -16,7 +16,17 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
             .context
             .try_borrow_mut()
             .map_err(|_| busy("set_occurrence_suppressed"))?;
-        set_suppressed(context.files, root, path, suppressed)
+        set_occurrence_flag(
+            context.files,
+            root,
+            path,
+            suppression_label(suppressed),
+            |row| {
+                let changed = row.suppressed != suppressed;
+                row.suppressed = suppressed;
+                changed
+            },
+        )
     }
 
     /// Set display visibility on a top-level occurrence of the identified assembly.
@@ -31,7 +41,42 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
             .context
             .try_borrow_mut()
             .map_err(|_| busy("set_occurrence_visible"))?;
-        set_visible(context.files, root, path, visible)
+        let label = if visible {
+            "Show Component"
+        } else {
+            "Hide Component"
+        };
+        set_occurrence_flag(context.files, root, path, label, |row| {
+            let hidden = !visible;
+            let changed = row.hidden != hidden;
+            row.hidden = hidden;
+            changed
+        })
+    }
+
+    /// Set enabled state on a top-level occurrence of the identified assembly.
+    /// Example: `host.set_occurrence_enabled(root, &path, false)?;`.
+    pub fn set_occurrence_enabled(
+        &self,
+        root: u64,
+        path: &[(u64, u64, usize)],
+        enabled: bool,
+    ) -> Result<(), Error> {
+        let mut context = self
+            .context
+            .try_borrow_mut()
+            .map_err(|_| busy("set_occurrence_enabled"))?;
+        let label = if enabled {
+            "Enable Component"
+        } else {
+            "Disable Component"
+        };
+        set_occurrence_flag(context.files, root, path, label, |row| {
+            let disabled = !enabled;
+            let changed = row.disabled != disabled;
+            row.disabled = disabled;
+            changed
+        })
     }
 
     /// Set grounded state on a top-level occurrence of the identified assembly.
@@ -46,7 +91,16 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
             .context
             .try_borrow_mut()
             .map_err(|_| busy("set_occurrence_grounded"))?;
-        set_grounded(context.files, root, path, grounded)
+        let label = if grounded {
+            "Ground Component"
+        } else {
+            "Unground Component"
+        };
+        set_occurrence_flag(context.files, root, path, label, |row| {
+            let changed = row.grounded != grounded;
+            row.grounded = grounded;
+            changed
+        })
     }
 
     /// Attach a Flush relationship between the assembly and a top-level occurrence origin plane.
@@ -81,23 +135,18 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
     }
 }
 
-fn set_grounded<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+fn set_occurrence_flag<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     root: u64,
     path: &[(u64, u64, usize)],
-    grounded: bool,
+    label: &str,
+    update: impl FnOnce(&mut AssemblyOccurrenceRecipe) -> bool,
 ) -> Result<(), Error> {
     let (owner, ordinal, row) = validate_occurrence_path(files, root, path)?;
-    if row.grounded == grounded {
+    let mut candidate = row.clone();
+    if !update(&mut candidate) {
         return Ok(());
     }
-    let mut candidate = row.clone();
-    candidate.grounded = grounded;
-    let label = if grounded {
-        "Ground Component"
-    } else {
-        "Unground Component"
-    };
     commit_occurrence(files, owner, ordinal, candidate, label)
 }
 
@@ -192,48 +241,6 @@ fn add_rigid_relationship<O: TransactionObserver, W: WorkspaceObserver, F: Docum
         })
         .map_err(|cause| Error(cause.to_string()))?;
     Ok(name)
-}
-
-fn set_visible<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &mut FileWorkspace<O, W, F>,
-    root: u64,
-    path: &[(u64, u64, usize)],
-    visible: bool,
-) -> Result<(), Error> {
-    let (owner, ordinal, row) = validate_occurrence_path(files, root, path)?;
-    let hidden = !visible;
-    if row.hidden == hidden {
-        return Ok(());
-    }
-    let mut candidate = row.clone();
-    candidate.hidden = hidden;
-    let label = if visible {
-        "Show Component"
-    } else {
-        "Hide Component"
-    };
-    commit_occurrence(files, owner, ordinal, candidate, label)
-}
-
-fn set_suppressed<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &mut FileWorkspace<O, W, F>,
-    root: u64,
-    path: &[(u64, u64, usize)],
-    suppressed: bool,
-) -> Result<(), Error> {
-    let (owner, ordinal, row) = validate_occurrence_path(files, root, path)?;
-    if row.suppressed == suppressed {
-        return Ok(());
-    }
-    let mut candidate = row.clone();
-    candidate.suppressed = suppressed;
-    commit_occurrence(
-        files,
-        owner,
-        ordinal,
-        candidate,
-        suppression_label(suppressed),
-    )
 }
 
 fn suppression_label(suppressed: bool) -> &'static str {

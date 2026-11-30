@@ -200,6 +200,7 @@ pub struct GuiBrowserOccurrence {
     pub component: String,
     pub suppressed: bool,
     pub hidden: bool,
+    pub disabled: bool,
     pub grounded: bool,
     pub virtual_: bool,
     pub bom_default: String,

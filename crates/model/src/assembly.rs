@@ -186,6 +186,9 @@ pub struct AssemblyOccurrenceRecipe {
     /// Display visibility override; omitted when visible for Go package compatibility.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
+    /// Disabled state override; omitted when enabled for Go package compatibility.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub disabled: bool,
     pub grounded: bool,
     pub adaptive: bool,
     pub flexible: bool,
@@ -310,13 +313,16 @@ mod tests {
         };
         let plain_json = serde_json::to_string(&plain).unwrap();
         assert!(!plain_json.contains("hidden"));
+        assert!(!plain_json.contains("disabled"));
         assert!(!plain_json.contains("relationships"));
         let decoded_plain: AssemblyOccurrenceRecipe = serde_json::from_str(&plain_json).unwrap();
         assert!(!decoded_plain.hidden);
+        assert!(!decoded_plain.disabled);
         assert!(decoded_plain.relationships.is_empty());
 
         let mut custom = plain;
         custom.hidden = true;
+        custom.disabled = true;
         custom.relationships.push(AssemblyRelationshipRecipe {
             name: "Rigid:1".into(),
             kind: AssemblyRelationshipKind::Rigid,

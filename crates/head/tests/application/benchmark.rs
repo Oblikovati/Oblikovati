@@ -94,6 +94,8 @@ mod assembly_simplify;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;
+#[path = "../assembly/common-occurrence-context-menu/steps.rs"]
+mod common_occurrence_context_menu;
 #[path = "document-creation/steps.rs"]
 mod document_creation;
 #[path = "document-opening/steps.rs"]

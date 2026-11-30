@@ -312,6 +312,16 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
         occurrence: &AssemblyOccurrenceRecipe,
     ) -> Result<(), String> {
         scene.scene = scene.scene.placed(&occurrence.placement()?)?;
+        if occurrence.disabled {
+            for triangle in &mut scene.scene.triangles {
+                triangle.color = [
+                    triangle.color[0] * 0.55 + 0.18,
+                    triangle.color[1] * 0.55 + 0.18,
+                    triangle.color[2] * 0.55 + 0.18,
+                    triangle.color[3] * 0.45,
+                ];
+            }
+        }
         Ok(())
     }
     fn select(&self, scene: &mut Self::Output) {

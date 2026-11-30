@@ -21,9 +21,9 @@ impl<
             BodyVisible, CopyModelState, CopyPartView, CreateModelState, DatumVisible,
             LockPartView, Nothing, Occurrence, PartViewAnnotationScale, PartViewAutosave,
             PartViewBodyVisibility, PublishPartView, RenameModelState, RenamePartView,
-            RestorePartViewCamera, Root, SavePartViewCamera, SetOccurrenceGrounded,
-            SetOccurrenceSuppressed, SetOccurrenceVisible, ShowFeatureDimensions,
-            SketchDimensionsShown, ToggleModelStateEditScope,
+            RestorePartViewCamera, Root, SavePartViewCamera, SetOccurrenceEnabled,
+            SetOccurrenceGrounded, SetOccurrenceSuppressed, SetOccurrenceVisible,
+            ShowFeatureDimensions, SketchDimensionsShown, ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
         if let Body { key, feature, .. } = choice
@@ -51,6 +51,12 @@ impl<
             return Err(format!(
                 "document {document}: expected a named face before extending the selection"
             ));
+        }
+        if let SetOccurrenceEnabled { path, enabled } = choice {
+            self.document_host()
+                .set_occurrence_enabled(document, path, *enabled)
+                .map_err(|cause| cause.to_string())?;
+            return Ok(true);
         }
         if let SetOccurrenceGrounded { path, grounded } = choice {
             self.document_host()
@@ -272,6 +278,7 @@ impl<
             | ShowFeatureDimensions(_)
             | SketchDimensionsShown { .. }
             | DatumVisible { .. }
+            | SetOccurrenceEnabled { .. }
             | SetOccurrenceGrounded { .. }
             | AddRigidRelationship { .. }
             | SetOccurrenceSuppressed { .. }
