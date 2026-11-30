@@ -334,8 +334,15 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
             return;
         }
         if let Some(&color) = self.scenes.occurrence_highlights.get(path) {
+            const HIGHLIGHT_NUDGE: f32 = 5e-5;
             for triangle in &mut scene.scene.triangles {
                 triangle.color = color;
+                let normal = triangle_normal(triangle);
+                for vertex in &mut triangle.positions {
+                    for axis in 0..3 {
+                        vertex[axis] += normal[axis] * HIGHLIGHT_NUDGE;
+                    }
+                }
             }
         }
     }
@@ -351,5 +358,33 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
     }
     fn fail(&self, result: &mut Self::Output, message: String) {
         result.status.scene_errors.push(message);
+    }
+}
+
+fn triangle_normal(triangle: &oblikovati_viewport::ViewportTriangle) -> [f32; 3] {
+    if let Some(normals) = triangle.normals {
+        let sum = [
+            normals[0][0] + normals[1][0] + normals[2][0],
+            normals[0][1] + normals[1][1] + normals[2][1],
+            normals[0][2] + normals[1][2] + normals[2][2],
+        ];
+        let len = (sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]).sqrt();
+        if len > 1e-6 {
+            return [sum[0] / len, sum[1] / len, sum[2] / len];
+        }
+    }
+    let [a, b, c] = triangle.positions;
+    let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let cross = [
+        ab[1] * ac[2] - ab[2] * ac[1],
+        ab[2] * ac[0] - ab[0] * ac[2],
+        ab[0] * ac[1] - ab[1] * ac[0],
+    ];
+    let len = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
+    if len > 1e-6 {
+        [cross[0] / len, cross[1] / len, cross[2] / len]
+    } else {
+        [0.0, 0.0, 0.0]
     }
 }

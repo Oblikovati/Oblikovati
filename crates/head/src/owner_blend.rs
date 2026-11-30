@@ -23,6 +23,8 @@ pub(super) mod owner_assembly_mirror;
 pub(super) mod owner_assembly_pattern;
 #[path = "owner_assembly_placement.rs"]
 pub(super) mod owner_assembly_placement;
+#[path = "owner_assembly_selection.rs"]
+pub(super) mod owner_assembly_selection;
 #[path = "owner_bend_part.rs"]
 pub(super) mod owner_bend_part;
 #[path = "owner_blend_commit.rs"]
@@ -203,6 +205,7 @@ pub(super) struct CreateFeatureState {
     pub(super) copy_components: owner_copy_components::CopyComponentsOwnerState,
     pub(super) assembly_placement: owner_assembly_placement::AssemblyPlacementSession,
     pub(super) assembly_free_move: owner_assembly_free_move::AssemblyFreeMoveSession,
+    pub(super) assembly_selection: owner_assembly_selection::AssemblySelectionState,
 }
 
 impl<

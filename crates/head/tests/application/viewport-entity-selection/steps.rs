@@ -144,6 +144,10 @@ fn standard_face_context_menu(world: &mut ApplicationWorld) {
 
 #[then("a radial shortcut menu appears near the pointer")]
 fn radial_face_context_menu(world: &mut ApplicationWorld) {
+    if world.state().document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY) {
+        super::assembly_occurrence_selection::assert_assembly_radial_menu(world);
+        return;
+    }
     let top = expect_context_menu_row(world, "New Sketch").center();
     let side = expect_context_menu_row(world, "Extrude").center();
     assert!(

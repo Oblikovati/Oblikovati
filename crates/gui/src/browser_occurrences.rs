@@ -30,6 +30,11 @@ pub(super) fn draw_occurrences(
     }
 }
 
+fn occurrence_highlighted(browser: &GuiModelBrowser, row: &GuiBrowserOccurrence) -> bool {
+    browser.selected_occurrence.as_ref() == Some(&row.path)
+        || browser.focused_occurrence.as_ref() == Some(&row.path)
+}
+
 fn occurrence_leaf(
     ui: &Ui,
     state: &GuiCommandState,
@@ -37,7 +42,7 @@ fn occurrence_leaf(
     row: &GuiBrowserOccurrence,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let selected = browser.selected_occurrence.as_ref() == Some(&row.path);
+    let selected = occurrence_highlighted(browser, row);
     ui.text_colored(VIRTUAL_ICON_COLOR, "[V]");
     ui.same_line_with_spacing(0., 4.);
     if ui.selectable_config(&row.name).selected(selected).build() {
@@ -55,7 +60,7 @@ fn occurrence_branch(
     expansion: Option<bool>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let selected = browser.selected_occurrence.as_ref() == Some(&row.path);
+    let selected = occurrence_highlighted(browser, row);
     let force_open = state
         .assembly_constraint
         .as_ref()
@@ -212,6 +217,45 @@ fn occurrence_menu(
         draw_virtual_occurrence_menu(ui, state, row, top_level_ready, actions);
         return;
     }
+    let _ = ui
+        .menu_item_config("Open File Location")
+        .enabled(top_level_ready)
+        .build();
+    let _ = ui
+        .menu_item_config("Copy File Path")
+        .enabled(top_level_ready)
+        .build();
+    let _ = ui
+        .menu_item_config("Delete")
+        .enabled(top_level_ready)
+        .build();
+    let _ = ui.menu_item_config("Undo Isolate").enabled(false).build();
+    let _ = ui
+        .menu_item_config("Show Relationships")
+        .enabled(false)
+        .build();
+    ui.separator();
+    let free_move = GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(
+        crate::GuiAssemblyFreeMoveAction::StartForOccurrence(row.path.clone()),
+    ));
+    if ui
+        .menu_item_config("Free Move")
+        .enabled(top_level_ready && free_move.enabled(state))
+        .build()
+    {
+        actions.push(free_move);
+    }
+    let _ = ui
+        .menu_item_config("Free Rotate")
+        .enabled(top_level_ready)
+        .build();
+    let _ = ui
+        .menu_item_config("Representation")
+        .enabled(top_level_ready)
+        .build();
+    let _ = ui.menu_item_config("Substitute").enabled(false).build();
+    draw_bom_structure_submenu(ui, row, top_level_ready, actions);
+    ui.separator();
     if ui
         .menu_item_config("Visibility")
         .selected(!row.hidden)
@@ -223,20 +267,6 @@ fn occurrence_menu(
             choice: crate::GuiBrowserChoice::SetOccurrenceVisible {
                 path: row.path.clone(),
                 visible: row.hidden,
-            },
-        });
-    }
-    if ui
-        .menu_item_config("Enabled")
-        .selected(!row.disabled)
-        .enabled(top_level_ready)
-        .build()
-    {
-        actions.push(GuiShellAction::BrowserChoice {
-            document: state.document.unwrap_or(0),
-            choice: crate::GuiBrowserChoice::SetOccurrenceEnabled {
-                path: row.path.clone(),
-                enabled: row.disabled,
             },
         });
     }
@@ -254,17 +284,20 @@ fn occurrence_menu(
             },
         });
     }
-    let free_move = GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(
-        crate::GuiAssemblyFreeMoveAction::StartForOccurrence(row.path.clone()),
-    ));
     if ui
-        .menu_item_config("Free Move")
-        .enabled(top_level_ready && free_move.enabled(state))
+        .menu_item_config("Enabled")
+        .selected(!row.disabled)
+        .enabled(top_level_ready)
         .build()
     {
-        actions.push(free_move);
+        actions.push(GuiShellAction::BrowserChoice {
+            document: state.document.unwrap_or(0),
+            choice: crate::GuiBrowserChoice::SetOccurrenceEnabled {
+                path: row.path.clone(),
+                enabled: row.disabled,
+            },
+        });
     }
-    draw_bom_structure_submenu(ui, row, top_level_ready, actions);
     let label = if row.suppressed {
         "Unsuppress"
     } else {
@@ -279,6 +312,7 @@ fn occurrence_menu(
             },
         });
     }
+    ui.separator();
     if ui
         .menu_item_config("Properties")
         .enabled(top_level_ready)
@@ -290,6 +324,21 @@ fn occurrence_menu(
             },
         ));
     }
+    let _ = ui
+        .menu_item_config("Instance Properties")
+        .enabled(top_level_ready)
+        .build();
+    if ui
+        .menu_item_config("iProperties")
+        .enabled(GuiShellAction::OpenIProperties.enabled(state))
+        .build()
+    {
+        actions.push(GuiShellAction::OpenIProperties);
+    }
+    let _ = ui
+        .menu_item_config("AEC Properties")
+        .enabled(top_level_ready)
+        .build();
 }
 
 fn draw_virtual_occurrence_menu(

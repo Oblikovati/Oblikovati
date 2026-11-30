@@ -94,6 +94,12 @@ pub enum GuiBrowserChoice {
         first: crate::GuiOccurrencePath,
         second: crate::GuiOccurrencePath,
     },
+    /// Open Select Other for the overlapping assembly occurrences at the last viewport pick.
+    SelectOtherOpen,
+    /// Toggle the dropdown candidate list in the assembly Select Other control.
+    SelectOtherToggleList,
+    /// Choose a specific occurrence from the assembly Select Other candidate list.
+    SelectOtherChoose(crate::GuiOccurrencePath),
     Body {
         key: String,
         feature: oblikovati_model::feature::FeatureId,

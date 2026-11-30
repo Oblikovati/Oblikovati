@@ -359,6 +359,10 @@ fn show_constraints_and_click_junction(world: &mut ApplicationWorld) {
 
 #[when("the user opens the selection candidate list")]
 fn open_junction_candidate_list(world: &mut ApplicationWorld) {
+    if world.state().document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY) {
+        super::super::assembly_occurrence_selection::open_assembly_candidate_list(world);
+        return;
+    }
     dispatch_spatial(
         world,
         GuiSpatialSketchAction::OpenCandidatesAt([0.0, 0.0, 0.0]),

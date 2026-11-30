@@ -366,9 +366,7 @@ impl<
                     .map(|_| path.clone())
             });
         self.part_scenes.set_occurrence_selection(selected);
-        let highlights = current
-            .map(|(doc, _)| self.copy_components_occurrence_highlights(doc))
-            .unwrap_or_default();
+        let highlights = self.active_occurrence_highlights(current);
         self.part_scenes.set_occurrence_highlights(highlights);
         let selected_faces = current
             .and_then(|(document, generation)| self.active_face_selection(document, generation));

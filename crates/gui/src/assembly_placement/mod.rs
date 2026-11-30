@@ -2,6 +2,7 @@
 //! Interactive assembly component placement state, actions, and viewport menus.
 
 pub(crate) mod context_menu;
+pub(crate) mod occurrence_menu;
 
 /// Live interactive component placement state owned by `DesktopOwner`.
 #[derive(Clone, Debug, PartialEq, Eq)]
