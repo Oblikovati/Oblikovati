@@ -102,7 +102,7 @@ pub(in crate::owner) fn append_spatial_line_overlays(
 ) {
     append_saved_spatial_lines(axes, snapshot, active_spatial, state);
     if active_spatial.is_some() {
-        append_visible_planar_sketches(axes, snapshot, plane_resolver);
+        append_visible_planar_sketches(axes, snapshot, plane_resolver, state);
         super::mirror::append_mirror_plane_overlay(planes, state);
         super::parallel::append_parallel_plane_overlay(planes, state);
         super::line::transform::append_transform_gizmo_overlay(axes, planes, state);
@@ -111,6 +111,7 @@ pub(in crate::owner) fn append_spatial_line_overlays(
         super::line::intersection::append_intersection_curve_overlay(planes, state);
         super::line::project_to_surface::append_project_to_surface_preview(axes, planes, state);
         super::line::silhouette::append_silhouette_preview(axes, planes, state);
+        super::line::equation_curve::append_equation_curve_preview(axes, state);
     }
     if active_spatial.is_none() || !(state.active || state.arc.mode.is_some() || state.point.active)
     {
@@ -245,6 +246,7 @@ fn append_saved_spatial_lines(
         super::line::intersection::append_spatial_intersection_curves(axes, sketch);
         super::line::project_to_surface::append_spatial_projected_curves(axes, sketch);
         super::line::silhouette::append_spatial_silhouette_curves(axes, sketch, state);
+        super::line::equation_curve::append_spatial_equation_curves(axes, sketch, state);
         super::coincident::append_free_points_and_fix_glyphs(axes, sketch, state, active_spatial);
         super::parallel::append_parallel_glyphs(axes, sketch, state, active_spatial);
         super::perpendicular::append_perpendicular_glyphs(axes, sketch, state, active_spatial);
@@ -275,6 +277,7 @@ fn append_visible_planar_sketches(
     axes: &mut Vec<ViewportDatumAxis>,
     snapshot: &DocumentSnapshot,
     plane_resolver: Option<&dyn WorkPlaneResolver>,
+    state: &SpatialLineToolState,
 ) {
     for sketch in snapshot.sketches.sketches() {
         if !sketch.visible() {
@@ -288,7 +291,14 @@ fn append_visible_planar_sketches(
             if let (Ok(a), Ok(b)) = (geom.point(line.endpoints[0]), geom.point(line.endpoints[1]))
                 && let (Ok(a3), Ok(b3)) = (plane.to_model(a.position), plane.to_model(b.position))
             {
-                push_segment(axes, a3, b3, PLANAR_GRAY, 1.8, false);
+                let selected = state.selected_line == Some((sketch.id(), line.id));
+                let color = if selected {
+                    LINE_SELECTED_BLUE
+                } else {
+                    PLANAR_GRAY
+                };
+                let width = if selected { 2.6 } else { 1.8 };
+                push_segment(axes, a3, b3, color, width, selected);
             }
         }
         for pt in geom.points() {

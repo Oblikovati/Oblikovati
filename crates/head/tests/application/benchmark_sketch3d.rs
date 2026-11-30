@@ -24,6 +24,9 @@ mod sketch3d_dimension;
 #[path = "../sketch3d/equal/steps.rs"]
 mod sketch3d_equal;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/equation_curve/steps.rs"]
+mod sketch3d_equation_curve;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/extend/steps.rs"]
 mod sketch3d_extend;
 #[cfg(target_os = "linux")]

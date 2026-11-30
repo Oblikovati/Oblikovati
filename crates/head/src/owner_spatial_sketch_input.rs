@@ -2,10 +2,7 @@
 //! Point placement, commit, and live keyboard/motion input for 3D Sketch Line.
 use super::line::SpatialLineToolState;
 use super::overlay::{plane_basis, plane_normal};
-use super::pick::{
-    collect_candidates_near, distance3, intersect_ray_with_plane, numeric_key_char,
-    parse_leading_number,
-};
+use super::pick::{distance3, intersect_ray_with_plane, numeric_key_char, parse_leading_number};
 use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -278,6 +275,13 @@ impl<
             self.part_scenes.invalidate_presentation();
             return true;
         }
+        if st.equation_curve.active {
+            if st.equation_curve.field_focused {
+                return true;
+            }
+            st.equation_curve.close();
+            return true;
+        }
         if st.bend.active {
             st.bend.active = false;
             st.bend.placed_in_session = 0;
@@ -339,6 +343,7 @@ impl<
             st.selected_constraint = None;
             st.arc.clear_selection();
             st.bend.clear_selection();
+            st.equation_curve.clear_selection();
             st.candidates.clear();
             return Ok(true);
         }
@@ -436,39 +441,6 @@ impl<
             return Ok(true);
         }
         Ok(false)
-    }
-
-    pub(in crate::owner) fn open_spatial_candidate_list_near(
-        &mut self,
-        document: u64,
-        target: [f64; 3],
-        tolerance: f64,
-    ) -> Result<bool, String> {
-        let Some(active_id) = self.active_spatial_sketch_for(document) else {
-            return Ok(false);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let eval = self.part_scenes.current(session).ok();
-        let planes =
-            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
-        let snapshot = session.snapshot();
-        let tool_active = self.create_features.spatial_sketch.line.tool_active();
-        let show_constraints = self.create_features.spatial_sketch.line.show_constraints;
-        let entries = collect_candidates_near(
-            snapshot,
-            planes,
-            active_id,
-            target,
-            tolerance,
-            tool_active,
-            show_constraints,
-        );
-        self.create_features.spatial_sketch.line.candidates = entries;
-        Ok(true)
     }
 }
 

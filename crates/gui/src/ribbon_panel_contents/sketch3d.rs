@@ -86,24 +86,24 @@ pub(super) fn draw_controls(
         size3,
         actions,
     );
-    let (pos4, size4) = icons.appearance.cell(4);
-    icons.cursor(ui, origin, pos4);
+    let (pos4, _size4) = icons.appearance.cell(4);
+    let compact_size = [108.0, 20.0];
+    icons.cursor(ui, origin, [pos4[0], pos4[1]]);
     icons.command_button(
         ui,
         "Point",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartPoint),
         state,
-        size4,
+        compact_size,
         actions,
     );
-    let (pos5, size5) = icons.appearance.cell(5);
-    icons.cursor(ui, origin, pos5);
+    icons.cursor(ui, origin, [pos4[0], pos4[1] + 22.0]);
     icons.command_button(
         ui,
         "Curve On Face",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartCurveOnFace),
         state,
-        size5,
+        compact_size,
         actions,
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
@@ -115,14 +115,23 @@ pub(super) fn draw_controls(
             ui.text("The curve is constrained to the part face.");
         });
     }
-    let (pos6, size6) = icons.appearance.cell(6);
-    icons.cursor(ui, origin, pos6);
+    icons.cursor(ui, origin, [pos4[0], pos4[1] + 44.0]);
+    icons.command_button(
+        ui,
+        "Equation Curve",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartEquationCurve),
+        state,
+        compact_size,
+        actions,
+    );
+    let col2_x = pos4[0] + 112.0;
+    icons.cursor(ui, origin, [col2_x, pos4[1]]);
     icons.command_button(
         ui,
         "Include Geometry",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartIncludeGeometry),
         state,
-        size6,
+        compact_size,
         actions,
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
@@ -136,14 +145,13 @@ pub(super) fn draw_controls(
             ui.text("Similar to Project Geometry in a 2D sketch.");
         });
     }
-    let (pos7, size7) = icons.appearance.cell(7);
-    icons.cursor(ui, origin, pos7);
+    icons.cursor(ui, origin, [col2_x, pos4[1] + 22.0]);
     icons.command_button(
         ui,
         "Intersection Curve",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartIntersectionCurve),
         state,
-        size7,
+        compact_size,
         actions,
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
@@ -155,14 +163,13 @@ pub(super) fn draw_controls(
             );
         });
     }
-    let (pos8, size8) = icons.appearance.cell(8);
-    icons.cursor(ui, origin, pos8);
+    icons.cursor(ui, origin, [col2_x, pos4[1] + 44.0]);
     icons.command_button(
         ui,
         "Project to Surface",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartProjectToSurface),
         state,
-        size8,
+        compact_size,
         actions,
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
@@ -172,14 +179,14 @@ pub(super) fn draw_controls(
             ui.text("Projects 2D or 3D sketch curves onto selected model faces.");
         });
     }
-    let (pos9, size9) = icons.appearance.cell(9);
-    icons.cursor(ui, origin, pos9);
+    let col3_x = col2_x + 112.0;
+    icons.cursor(ui, origin, [col3_x, pos4[1]]);
     icons.command_button(
         ui,
         "Silhouette Curve",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenSilhouetteCurve),
         state,
-        size9,
+        compact_size,
         actions,
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {

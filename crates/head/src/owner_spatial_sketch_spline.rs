@@ -277,6 +277,9 @@ impl<
         document: u64,
     ) -> Result<bool, String> {
         let st = &self.create_features.spatial_sketch.line;
+        if let Some((sketch_id, curve_id)) = st.equation_curve.selected_curve {
+            return self.toggle_equation_curve_construction(document, sketch_id, curve_id);
+        }
         if let Some((sketch_id, line_id)) = st.selected_line {
             let now_construction = self
                 .files

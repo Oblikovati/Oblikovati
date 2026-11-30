@@ -292,6 +292,18 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         },
     },
     SearchableCommand {
+        label: "Equation Curve",
+        category: "3D Sketch > Draw > Equation Curve",
+        keywords: "parametric equation curve",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartEquationCurve),
+    },
+    SearchableCommand {
+        label: "Equation Curve",
+        category: "Sketch > Create > Line > Equation Curve",
+        keywords: "parametric equation curve",
+        action: || GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Line),
+    },
+    SearchableCommand {
         label: "Construction",
         category: "3D Sketch > Format > Construction",
         keywords: "",

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transient overlays, modals, and context menu for 3D Sketch Line authoring.
+use super::equation_curve_ui::draw_selected_line_menu;
 use super::line_types::GuiSpatialLineState;
 use super::types::GuiSpatialSketchAction;
 use crate::{
@@ -26,6 +27,7 @@ pub(crate) fn draw_overlays(
     super::include_geometry_ui::draw_plus_marker(ui, line, area);
     super::intersection_curve_ui::draw_intersection_curve_ui(ui, line, area, actions);
     super::project_to_surface_ui::draw_project_to_surface_dialog(ui, line, area, actions);
+    super::equation_curve_ui::draw_equation_curve_toolbar(ui, line, area, actions);
     super::bend_ui::draw_bend_palette(ui, line, area, actions);
     super::mirror_ui::draw_mirror_palette(ui, line, area, actions);
     super::silhouette_ui::draw_silhouette_dialog(ui, line, area, actions);
@@ -328,6 +330,9 @@ pub(crate) fn spatial_context_menu(
         draw_selected_line_menu(ui, line, actions);
         return true;
     }
+    if super::equation_curve_ui::draw_equation_curve_context_menu(ui, line, actions) {
+        return true;
+    }
     if line.selected_point.is_some() {
         draw_repeat_action(ui, line, actions);
         if ui
@@ -400,53 +405,4 @@ pub(crate) fn spatial_context_menu(
 
 fn draw_repeat_action(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<GuiShellAction>) {
     super::include_geometry_ui::draw_repeat_action(ui, line, actions);
-}
-
-fn draw_selected_line_menu(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<GuiShellAction>) {
-    if line.selected_entity_fixed && ui.menu_item("Remove Fix Constraints") {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::RemoveFixFromSelected,
-        ));
-    }
-    let items = [
-        ("Copy", None),
-        ("Edit 3D Sketch", None),
-        (
-            "Delete Constraints",
-            Some(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::DeleteSelectedConstraints,
-            )),
-        ),
-        (
-            "Show All Constraints",
-            Some(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleShowConstraints(true),
-            )),
-        ),
-        (
-            "Show Constraints",
-            Some(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::StartShowConstraints,
-            )),
-        ),
-        ("Properties", None),
-        (
-            "Measure",
-            Some(GuiShellAction::Inspect(
-                crate::GuiInspectAction::StartMeasure,
-            )),
-        ),
-        ("Export Object", None),
-        ("Find in Browser", None),
-        ("Previous View", None),
-        ("Home View", Some(GuiShellAction::Home)),
-        ("Help Topics", None),
-    ];
-    for (label, action) in items {
-        if ui.menu_item(label)
-            && let Some(act) = action
-        {
-            actions.push(act);
-        }
-    }
 }

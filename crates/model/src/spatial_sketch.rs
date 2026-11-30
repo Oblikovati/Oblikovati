@@ -46,6 +46,12 @@ mod silhouette;
 pub use silhouette::{
     SilhouetteFaceInput, SpatialSketchSilhouetteCurve, compute_silhouette_segments,
 };
+#[path = "spatial_sketch_equation_curve.rs"]
+mod equation_curve;
+pub use equation_curve::{
+    SpatialEquationCoordinateSystem, SpatialSketchEquationCurve, eval_parametric_expr,
+    sample_equation_curve,
+};
 #[path = "spatial_sketch_on_face.rs"]
 mod on_face;
 pub use on_face::{SpatialSketchOnFaceConstraint, project_point_onto_plane};
@@ -141,6 +147,7 @@ pub struct SpatialSketch {
     intersection_curves: Vec<SpatialSketchIntersectionCurve>,
     projected_curves: Vec<SpatialSketchProjectedCurve>,
     silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
+    equation_curves: Vec<SpatialSketchEquationCurve>,
     center_points: Vec<SketchEntityId>,
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
@@ -181,6 +188,8 @@ pub struct SpatialSketchRecipe {
     pub projected_curves: Vec<SpatialSketchProjectedCurve>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub equation_curves: Vec<SpatialSketchEquationCurve>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub center_points: Vec<SketchEntityId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -236,16 +245,7 @@ impl SpatialSketch {
         helices: Vec<SpatialSketchHelix>,
         visible: bool,
     ) -> Result<Self, String> {
-        Self::with_full_geometry(
-            id,
-            name,
-            points,
-            lines,
-            helices,
-            Vec::new(),
-            Vec::new(),
-            visible,
-        )
+        Self::with_full_geometry(id, name, points, lines, helices, vec![], vec![], visible)
     }
     /// Validate a sketch including constraints, length annotations, helices, and visibility.
     #[allow(clippy::too_many_arguments)]
@@ -264,8 +264,8 @@ impl SpatialSketch {
             name,
             points,
             lines,
-            Vec::new(),
-            Vec::new(),
+            vec![],
+            vec![],
             helices,
             constraints,
             length_annotations,
@@ -330,6 +330,7 @@ impl SpatialSketch {
             intersection_curves: Vec::new(),
             projected_curves: Vec::new(),
             silhouette_curves: Vec::new(),
+            equation_curves: Vec::new(),
             center_points,
             helices,
             constraints,

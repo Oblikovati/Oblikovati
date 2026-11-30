@@ -308,6 +308,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartProjectToSurface) => {
             IconGlyph::ProjectGeometry
         }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartEquationCurve) => {
+            IconGlyph::OnCurve
+        }
         _ => return None,
     })
 }

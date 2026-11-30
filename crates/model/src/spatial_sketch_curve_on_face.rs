@@ -184,6 +184,8 @@ impl SpatialSketch {
         let included_curves = self.included_curves;
         let intersection_curves = self.intersection_curves;
         let projected_curves = self.projected_curves;
+        let silhouette_curves = self.silhouette_curves;
+        let equation_curves = self.equation_curves;
         let mut built = Self::build_validated(
             self.id,
             self.name,
@@ -212,6 +214,8 @@ impl SpatialSketch {
         built.set_validated_included_curves(included_curves)?;
         built.set_validated_intersection_curves(intersection_curves)?;
         built.set_validated_projected_curves(projected_curves)?;
+        built.set_validated_silhouette_curves(silhouette_curves)?;
+        built.set_validated_equation_curves(equation_curves)?;
         Ok(built)
     }
 

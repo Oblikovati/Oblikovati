@@ -42,12 +42,15 @@ impl<
             st.selected_constraint = None;
             st.arc.clear_selection();
             st.bend.clear_selection();
+            st.equation_curve.clear_selection();
             if let Some(cid) = entry.constraint_id {
                 st.selected_constraint = Some((entry.sketch_id, cid));
             } else if let Some(pid) = entry.point_id {
                 st.arc.selected_point = Some((entry.sketch_id, pid));
             } else if let Some(aid) = entry.arc_id {
                 st.arc.selected_arc = Some((entry.sketch_id, aid));
+            } else if let Some(eid) = entry.equation_curve_id {
+                st.equation_curve.selected_curve = Some((entry.sketch_id, eid));
             } else if let Some(lid) = entry.line_id {
                 st.selected_line = Some((entry.sketch_id, lid));
             }
@@ -185,6 +188,9 @@ impl<
             super::line::include_geometry::ray_hits_included_curve(ray, spatial, c, tol)
                 .map(|pos| (c.id, pos))
         });
+        let hit_equation_curve = spatial.equation_curves().iter().find_map(|c| {
+            super::line::equation_curve::ray_hits_equation_curve(ray, c, tol).map(|pos| (c.id, pos))
+        });
         let hit_line = spatial
             .lines()
             .iter()
@@ -195,6 +201,7 @@ impl<
             })
             .map(|l| (l.id, spatial.is_entity_fixed(l.id)));
         let st = &mut self.create_features.spatial_sketch.line;
+        st.last_pick_ray = Some(ray);
         st.selected_line = None;
         st.reposition_preview = false;
         st.selected_constraint = None;
@@ -203,6 +210,7 @@ impl<
         st.spline.clear_selection();
         st.curve_on_face.clear_selection();
         st.include_geometry.clear_selection();
+        st.equation_curve.clear_selection();
         st.candidates.clear();
         if let Some(ann_id) = hit_rad {
             st.bend.selected_annotation = Some((sketch_id, ann_id));
@@ -239,6 +247,12 @@ impl<
         if let Some((cid, _)) = hit_included_curve {
             st.include_geometry.selected_curve = Some((sketch_id, cid));
             st.pick_cue = Some(format!("1. Curve ({sketch_name})"));
+            return Ok(Some(true));
+        }
+        if let Some((eid, pos)) = hit_equation_curve {
+            st.equation_curve.selected_curve = Some((sketch_id, eid));
+            st.arc.last_pick_pos = Some(pos);
+            st.pick_cue = None;
             return Ok(Some(true));
         }
         if let Some((lid, fixed)) = hit_line {
@@ -299,6 +313,9 @@ impl<
             super::line::include_geometry::ray_hits_included_curve(ray, spatial, c, tol)
                 .map(|pos| (c.id, pos))
         });
+        let hit_equation_curve = spatial.equation_curves().iter().find_map(|c| {
+            super::line::equation_curve::ray_hits_equation_curve(ray, c, tol).map(|pos| (c.id, pos))
+        });
         let hit_line_id = spatial
             .lines()
             .iter()
@@ -346,6 +363,7 @@ impl<
             || st.arc.selected_point.is_some()
             || st.spline.selected_spline.is_some()
             || st.include_geometry.selected_curve.is_some()
+            || st.equation_curve.selected_curve.is_some()
             || st.bend.selected_annotation.is_some()
             || st.bend.selected_axis_constraint.is_some();
         if has_selection {
@@ -372,9 +390,56 @@ impl<
             st.arc.last_pick_pos = Some(pos);
         } else if let Some((cid, _)) = hit_included_curve {
             st.include_geometry.selected_curve = Some((sketch_id, cid));
+        } else if let Some((eid, pos)) = hit_equation_curve {
+            st.equation_curve.selected_curve = Some((sketch_id, eid));
+            st.arc.last_pick_pos = Some(pos);
         } else if let Some(lid) = hit_line_id {
             st.selected_line = Some((sketch_id, lid));
         }
+        Ok(true)
+    }
+
+    pub(in crate::owner) fn open_spatial_candidate_list_near(
+        &mut self,
+        document: u64,
+        target: [f64; 3],
+        tolerance: f64,
+    ) -> Result<bool, String> {
+        let Some(active_id) = self.active_spatial_sketch_for(document) else {
+            return Ok(false);
+        };
+        let session = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let eval = self.part_scenes.current(session).ok();
+        let planes =
+            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+        let snapshot = session.snapshot();
+        let tool_active = self.create_features.spatial_sketch.line.tool_active();
+        let show_constraints = self.create_features.spatial_sketch.line.show_constraints;
+        let last_ray = self.create_features.spatial_sketch.line.last_pick_ray;
+        let mut entries = super::pick::collect_candidates_near(
+            snapshot,
+            planes,
+            active_id,
+            target,
+            tolerance,
+            tool_active,
+            show_constraints,
+        );
+        if !tool_active && let Some(ray) = last_ray {
+            super::pick::append_ray_cross_sketch_candidates(
+                snapshot,
+                planes,
+                active_id,
+                ray,
+                tolerance,
+                &mut entries,
+            );
+        }
+        self.create_features.spatial_sketch.line.candidates = entries;
         Ok(true)
     }
 }
