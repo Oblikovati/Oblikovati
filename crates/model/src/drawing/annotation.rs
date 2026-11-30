@@ -197,6 +197,8 @@ pub enum DrawingAnnotationDefinition {
     OrdinateOrigin(Box<super::DrawingOrdinateOrigin>),
     #[serde(rename = "ordinateDimension")]
     OrdinateDimension(Box<super::DrawingOrdinateDimension>),
+    #[serde(rename = "leaderText")]
+    LeaderText(Box<super::DrawingLeaderTextDefinition>),
 }
 impl DrawingAnnotationDefinition {
     /// Define a parts list without inventing BOM rows; example: `DrawingAnnotationDefinition::parts_list("Parts", [40., 200.])?`.
@@ -227,6 +229,7 @@ impl DrawingAnnotationDefinition {
             Self::Dimension(dim) => &dim.name,
             Self::OrdinateOrigin(origin) => &origin.name,
             Self::OrdinateDimension(dim) => &dim.name,
+            Self::LeaderText(leader) => &leader.name,
         }
     }
     /// Check whether a definition requires a model, as a parts list does.
@@ -323,6 +326,9 @@ impl DrawingAnnotationDefinition {
             Self::Dimension(dim) => (dim.text_position_mm, dim.anchor_start_mm, None, None),
             Self::OrdinateOrigin(origin) => (origin.origin_mm, [0., 0.], None, None),
             Self::OrdinateDimension(dim) => (dim.text_position_mm, dim.target_mm, None, None),
+            Self::LeaderText(leader) => {
+                (leader.text_anchor_mm(), leader.arrow_tip_mm(), None, None)
+            }
         };
         validate_recipe_defaults(characteristic, material_removal)?;
         if point
@@ -390,6 +396,7 @@ impl DrawingAnnotationDefinition {
                 }
                 Ok(())
             }
+            Self::LeaderText(leader) => leader.validate(),
         }
     }
 }

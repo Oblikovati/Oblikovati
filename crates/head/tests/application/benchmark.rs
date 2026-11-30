@@ -246,6 +246,8 @@ mod drawing_crop_view;
 mod drawing_detail_view;
 #[path = "../drawing/general-dimension/steps.rs"]
 mod drawing_general_dimension;
+#[path = "../drawing/leader-text/steps.rs"]
+mod drawing_leader_text;
 #[path = "../drawing/ordinate-dimension/steps.rs"]
 mod drawing_ordinate_dimension;
 #[path = "../drawing/ordinate-dimension-set/steps.rs"]

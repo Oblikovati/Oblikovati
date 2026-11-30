@@ -84,7 +84,7 @@ pub(super) fn draw_formatted_text(
     }
 }
 
-pub(super) fn resolve_arrow(
+pub(crate) fn resolve_arrow(
     override_style: DrawingArrowheadStyle,
     style: &DrawingDimensionStyle,
 ) -> DrawingArrowheadStyle {
@@ -95,7 +95,7 @@ pub(super) fn resolve_arrow(
     }
 }
 
-pub(super) fn unit_dir(from: [f32; 2], to: [f32; 2]) -> [f32; 2] {
+pub(crate) fn unit_dir(from: [f32; 2], to: [f32; 2]) -> [f32; 2] {
     let dx = to[0] - from[0];
     let dy = to[1] - from[1];
     let len = dx.hypot(dy);
@@ -106,7 +106,7 @@ pub(super) fn unit_dir(from: [f32; 2], to: [f32; 2]) -> [f32; 2] {
     }
 }
 
-pub(super) fn draw_arrowhead(
+pub(crate) fn draw_arrowhead(
     list: &imgui::DrawListMut<'_>,
     tip: [f32; 2],
     dir: [f32; 2],
@@ -116,21 +116,31 @@ pub(super) fn draw_arrowhead(
     let len = 8.0;
     let half_w = 3.0;
     let perp = [-dir[1], dir[0]];
-    let p1 = [
-        tip[0] - dir[0] * len + perp[0] * half_w,
-        tip[1] - dir[1] * len + perp[1] * half_w,
-    ];
-    let p2 = [
-        tip[0] - dir[0] * len - perp[0] * half_w,
-        tip[1] - dir[1] * len - perp[1] * half_w,
-    ];
+    let back = [tip[0] - dir[0] * len, tip[1] - dir[1] * len];
+    let p1 = [back[0] + perp[0] * half_w, back[1] + perp[1] * half_w];
+    let p2 = [back[0] - perp[0] * half_w, back[1] - perp[1] * half_w];
     match style {
         DrawingArrowheadStyle::None => {}
-        DrawingArrowheadStyle::Open => {
+        DrawingArrowheadStyle::Open | DrawingArrowheadStyle::Flared => {
             list.add_line(p1, tip, color).thickness(1.3).build();
             list.add_line(p2, tip, color).thickness(1.3).build();
         }
-        DrawingArrowheadStyle::Blank | DrawingArrowheadStyle::Closed => {
+        DrawingArrowheadStyle::FlaredHalf1 => {
+            list.add_line(p1, tip, color).thickness(1.3).build();
+        }
+        DrawingArrowheadStyle::FlaredHalf2 => {
+            list.add_line(p2, tip, color).thickness(1.3).build();
+        }
+        DrawingArrowheadStyle::FilledHalf1 => {
+            list.add_triangle(tip, p1, back, color).filled(true).build();
+        }
+        DrawingArrowheadStyle::FilledHalf2 => {
+            list.add_triangle(tip, p2, back, color).filled(true).build();
+        }
+        DrawingArrowheadStyle::Blank
+        | DrawingArrowheadStyle::Closed
+        | DrawingArrowheadStyle::Datum60Blank
+        | DrawingArrowheadStyle::Datum45Blank => {
             list.add_triangle(tip, p1, p2, color).filled(false).build();
         }
         DrawingArrowheadStyle::Circle | DrawingArrowheadStyle::Origin => {
@@ -147,13 +157,16 @@ pub(super) fn draw_arrowhead(
             let b = [tip[0] + perp[0] * 4.0, tip[1] + perp[1] * 4.0];
             list.add_line(a, b, color).thickness(2.0).build();
         }
-        DrawingArrowheadStyle::ByStyle | DrawingArrowheadStyle::Filled => {
+        DrawingArrowheadStyle::ByStyle
+        | DrawingArrowheadStyle::Filled
+        | DrawingArrowheadStyle::Datum60Filled
+        | DrawingArrowheadStyle::Datum45Filled => {
             list.add_triangle(tip, p1, p2, color).filled(true).build();
         }
     }
 }
 
-pub(super) fn draw_grip(list: &imgui::DrawListMut<'_>, center: [f32; 2], color: [f32; 4]) {
+pub(crate) fn draw_grip(list: &imgui::DrawListMut<'_>, center: [f32; 2], color: [f32; 4]) {
     let r = 3.0;
     list.add_rect(
         [center[0] - r, center[1] - r],

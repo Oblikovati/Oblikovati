@@ -51,6 +51,17 @@ pub(crate) fn handle_sheet_input(
     ) {
         return true;
     }
+    if super::leader_text::handle_sheet_input(
+        ui,
+        state,
+        drawing,
+        projection,
+        geom,
+        &mut tool.leader_text,
+        actions,
+    ) {
+        return true;
+    }
     if !ui.io().want_capture_keyboard
         && !tool.is_active()
         && ui.is_key_pressed(imgui::Key::D)
@@ -307,6 +318,14 @@ pub(crate) fn draw_overlay(
                 dimensions,
             );
         }
+        super::leader_text::draw_overlay(
+            ui,
+            list,
+            drawing,
+            &tool.leader_text,
+            [minimum, maximum],
+            dimensions,
+        );
     });
 }
 

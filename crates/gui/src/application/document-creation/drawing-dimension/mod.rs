@@ -4,9 +4,11 @@ pub(crate) mod baseline_geometry;
 mod baseline_overlay;
 pub(crate) mod baseline_set_ops;
 pub(crate) mod baseline_tool;
-mod draw_primitives;
+pub(crate) mod draw_primitives;
 pub(crate) mod edit_dialog;
 pub(crate) mod format_text_dialog;
+#[path = "../drawing-leader-text/mod.rs"]
+pub(crate) mod leader_text;
 mod menus;
 pub(crate) mod ordinate_geometry;
 mod ordinate_menus;

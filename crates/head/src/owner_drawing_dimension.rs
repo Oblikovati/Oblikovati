@@ -333,6 +333,68 @@ impl<
                     .map_err(|cause| cause.to_string())?;
                 Ok(true)
             }
+            GuiDrawingDimensionAction::CreateLeaderText {
+                drawing,
+                leader_text,
+            } => {
+                self.require_editable_drawing(*drawing)?;
+                let def = (**leader_text).clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Leader Text", |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        doc.add_leader_text(active, def.clone())
+                            .map(|_| ())
+                            .map_err(|cause| cause.to_string())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
+            GuiDrawingDimensionAction::UpdateLeaderText {
+                drawing,
+                leader_text,
+            } => {
+                self.require_editable_drawing(*drawing)?;
+                let def = (**leader_text).clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Edit Leader Text", |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        doc.update_leader_text(active, def.clone())
+                            .map_err(|cause| cause.to_string())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
+            GuiDrawingDimensionAction::DeleteLeaderText { drawing, name } => {
+                self.require_editable_drawing(*drawing)?;
+                let target = name.clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Delete Leader Text", |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        doc.delete_leader_text(active, &target)
+                            .map(|_| ())
+                            .map_err(|cause| cause.to_string())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
         }
     }
 }
