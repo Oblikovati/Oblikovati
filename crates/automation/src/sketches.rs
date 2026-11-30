@@ -253,11 +253,42 @@ fn apply_dimension_command<O: TransactionObserver, W: WorkspaceObserver, F: Docu
         _ => apply_sketch_owner_command(files, method, request),
     }
 }
+pub(crate) fn solve_command<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    use oblikovati_model::document_sketch::{PlacedSketchHealth, SketchEvaluation};
+
+    let request: SketchArgs = crate::decode(METHOD_SKETCH_SOLVE, request)?;
+    let document = owner::active_sketch_host(files)?;
+    let sketch = {
+        let session = files.workspace().session(document).map_err(api_error)?;
+        let snapshot = session.snapshot();
+        let sketch = sketch_at(snapshot, request.sketch_index)?;
+        if session.sketch_solve_options() == oblikovati_solve::nonlinear::SolveOptions::default()
+            && let Ok(PlacedSketchHealth::Current(SketchEvaluation::Numerical(report))) =
+                snapshot.document_sketch_health(sketch)
+            && report.termination == SolveTermination::Converged
+        {
+            return encode(&solve_result_from_structure(
+                report.termination,
+                &report.structure,
+                request.sketch_index,
+            )?);
+        }
+        sketch
+    };
+    let mut commands = files.commands(document).map_err(api_error)?;
+    solve(&mut commands, sketch, request.sketch_index)
+}
 fn apply_sketch_owner_command<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    if method == METHOD_SKETCH_SOLVE {
+        return solve_command(files, request);
+    }
     let request: SketchArgs = crate::decode(method, request)?;
     let (document, sketch) = active_sketch(files, request.sketch_index)?;
     let mut commands = files.commands(document).map_err(api_error)?;
@@ -356,13 +387,20 @@ fn selected_report(
     })
 }
 fn solve_result(numerical: &NonlinearResult, index: i64) -> Result<SolveSketchResult, Error> {
-    let converged = numerical.termination == SolveTermination::Converged;
+    solve_result_from_structure(numerical.termination, &numerical.structure, index)
+}
+fn solve_result_from_structure(
+    termination: SolveTermination,
+    structure: &ConstraintStructure,
+    index: i64,
+) -> Result<SolveSketchResult, Error> {
+    let converged = termination == SolveTermination::Converged;
     Ok(SolveSketchResult {
         sketch_index: index,
-        dof: wire_count(numerical.structure.degrees_of_freedom)?,
-        status: wire_status(numerical.structure.status).into(),
+        dof: wire_count(structure.degrees_of_freedom)?,
+        status: wire_status(structure.status).into(),
         converged,
-        healthy: converged && numerical.structure.status != ConstraintStatus::OverConstrained,
+        healthy: converged && structure.status != ConstraintStatus::OverConstrained,
     })
 }
 fn constraint_reply(structure: &ConstraintStructure) -> Result<ConstraintStatusResult, Error> {
