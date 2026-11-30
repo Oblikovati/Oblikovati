@@ -169,6 +169,12 @@ impl GeneralDimensionTool {
         self.ordinate.start(state);
     }
 
+    pub(crate) fn start_ordinate_set(&mut self, state: &GuiCommandState) {
+        self.cancel();
+        self.selected_dimension = None;
+        self.ordinate.start_set(state);
+    }
+
     pub(crate) fn cancel(&mut self) {
         if self.is_active() {
             self.redraw_frames = 2;

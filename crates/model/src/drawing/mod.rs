@@ -40,7 +40,7 @@ pub use dimension::{
 };
 pub use dimension_style::{DrawingDimensionStyle, DrawingLinearUnit};
 pub use ordinate_dimension::{
-    DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin,
+    DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingOrdinateSetOptions,
 };
 mod section;
 pub use section::{

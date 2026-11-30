@@ -227,7 +227,7 @@ pub(super) fn annotate_dimension(
         .crop_tools
         .general_dimension
         .ordinate
-        .is_active();
+        .is_individual_active();
     let disabled = ui.begin_disabled(!can_dim);
     if icons.button(ui, "Ordinate", Glyph::DrawingOrdinate, size_ord) {
         owners
@@ -241,7 +241,28 @@ pub(super) fn annotate_dimension(
     }
     drop(disabled);
 
-    let (pos_style, _) = icons.appearance.cell(4);
+    let (pos_ord_set, size_ord_set) = icons.appearance.cell(4);
+    icons.cursor(ui, origin, pos_ord_set);
+    let ordinate_set_active = owners
+        .workspaces
+        .crop_tools
+        .general_dimension
+        .ordinate
+        .is_set_active();
+    let disabled = ui.begin_disabled(!can_dim);
+    if icons.button(ui, "Ordinate Set", Glyph::DrawingOrdinateSet, size_ord_set) {
+        owners
+            .workspaces
+            .crop_tools
+            .general_dimension
+            .start_ordinate_set(state);
+    }
+    if ordinate_set_active {
+        draw_active_ribbon_highlight(ui);
+    }
+    drop(disabled);
+
+    let (pos_style, _) = icons.appearance.cell(5);
     icons.cursor(ui, origin, [pos_style[0], pos_style[1] + 10.0]);
     let selected_dim = owners
         .workspaces

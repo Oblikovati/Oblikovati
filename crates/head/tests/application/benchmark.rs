@@ -246,6 +246,8 @@ mod drawing_detail_view;
 mod drawing_general_dimension;
 #[path = "../drawing/ordinate-dimension/steps.rs"]
 mod drawing_ordinate_dimension;
+#[path = "../drawing/ordinate-dimension-set/steps.rs"]
+mod drawing_ordinate_dimension_set;
 #[path = "../drawing/overlay-view/steps.rs"]
 mod drawing_overlay_view;
 #[path = "../drawing/projected-view/steps.rs"]

@@ -34,6 +34,11 @@ pub enum GuiDrawingDimensionAction {
         origin: Box<DrawingOrdinateOrigin>,
         dimensions: Vec<DrawingOrdinateDimension>,
     },
+    CreateOrdinateSet {
+        drawing: u64,
+        origin: Option<Box<DrawingOrdinateOrigin>>,
+        dimensions: Vec<DrawingOrdinateDimension>,
+    },
     CreateOrdinate {
         drawing: u64,
         dimension: Box<DrawingOrdinateDimension>,

@@ -151,6 +151,45 @@ impl<
                     .map_err(|cause| cause.to_string())?;
                 Ok(true)
             }
+            GuiDrawingDimensionAction::CreateOrdinateSet {
+                drawing,
+                origin,
+                dimensions,
+            } => {
+                self.require_editable_drawing(*drawing)?;
+                let maybe_origin = origin.as_deref().cloned();
+                let batch = dimensions.clone();
+                self.files
+                    .commands(*drawing)
+                    .map_err(|cause| cause.to_string())?
+                    .run("Ordinate Dimension Set", |snapshot, _| {
+                        let doc = snapshot
+                            .drawing
+                            .as_mut()
+                            .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
+                        let active = doc.active_sheet();
+                        let new_origin_name = match maybe_origin.clone() {
+                            Some(orig) => Some(
+                                doc.add_ordinate_origin(active, orig)
+                                    .map_err(|cause| cause.to_string())?,
+                            ),
+                            None => None,
+                        };
+                        let set_id = doc.next_ordinate_set_id(active);
+                        for mut dim in batch.clone() {
+                            dim.name = doc.next_ordinate_dimension_name(active);
+                            if let Some(ref orig_name) = new_origin_name {
+                                dim.origin_name = orig_name.clone();
+                            }
+                            dim.ordinate_set_id = Some(set_id.clone());
+                            doc.add_ordinate_dimension(active, dim)
+                                .map_err(|cause| cause.to_string())?;
+                        }
+                        Ok::<(), String>(())
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                Ok(true)
+            }
             GuiDrawingDimensionAction::CreateOrdinate { drawing, dimension } => {
                 self.require_editable_drawing(*drawing)?;
                 let dim = (**dimension).clone();

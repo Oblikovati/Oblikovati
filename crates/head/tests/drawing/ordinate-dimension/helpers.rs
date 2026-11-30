@@ -38,7 +38,7 @@ pub(super) fn place_top_fixture_view(world: &mut ApplicationWorld, fixture_rel: 
     views.last().expect("placed view").name.clone()
 }
 
-pub(super) fn first_view_name(world: &mut ApplicationWorld) -> String {
+pub(in super::super) fn first_view_name(world: &mut ApplicationWorld) -> String {
     let (_, doc) = active_drawing(world);
     doc.sheets()[doc.active_sheet()]
         .views
@@ -57,14 +57,16 @@ pub(super) fn switch_to_annotate_tab(world: &mut ApplicationWorld) {
     world.expect_text("Ordinate");
 }
 
-pub(super) fn start_ordinate(world: &mut ApplicationWorld) {
+pub(in super::super) fn start_ordinate(world: &mut ApplicationWorld) {
     switch_to_annotate_tab(world);
     click_text_wayland(world, "Ordinate");
     world.pump(Vec::new());
     world.pump(Vec::new());
 }
 
-pub(super) fn active_ordinates(world: &mut ApplicationWorld) -> Vec<DrawingOrdinateDimension> {
+pub(in super::super) fn active_ordinates(
+    world: &mut ApplicationWorld,
+) -> Vec<DrawingOrdinateDimension> {
     let (_, doc) = active_drawing(world);
     doc.ordinate_dimensions_on_sheet(doc.active_sheet())
         .into_iter()
@@ -72,7 +74,9 @@ pub(super) fn active_ordinates(world: &mut ApplicationWorld) -> Vec<DrawingOrdin
         .collect()
 }
 
-pub(super) fn active_ordinate_origins(world: &mut ApplicationWorld) -> Vec<DrawingOrdinateOrigin> {
+pub(in super::super) fn active_ordinate_origins(
+    world: &mut ApplicationWorld,
+) -> Vec<DrawingOrdinateOrigin> {
     let (_, doc) = active_drawing(world);
     doc.ordinate_origins_on_sheet(doc.active_sheet())
         .into_iter()
@@ -80,7 +84,10 @@ pub(super) fn active_ordinate_origins(world: &mut ApplicationWorld) -> Vec<Drawi
         .collect()
 }
 
-pub(super) fn view_bounds(world: &mut ApplicationWorld, view_name: &str) -> [[f64; 2]; 2] {
+pub(in super::super) fn view_bounds(
+    world: &mut ApplicationWorld,
+    view_name: &str,
+) -> [[f64; 2]; 2] {
     let proj = active_projection(world);
     proj.view_bounds_mm
         .get(view_name)
@@ -107,7 +114,10 @@ pub(super) fn view_block_corner_mm(world: &mut ApplicationWorld, view_name: &str
     best.unwrap_or_else(|| view_bounds(world, view_name)[0])
 }
 
-pub(super) fn find_circular_edge_mm(world: &mut ApplicationWorld, view_name: &str) -> [f64; 2] {
+pub(in super::super) fn find_circular_edge_mm(
+    world: &mut ApplicationWorld,
+    view_name: &str,
+) -> [f64; 2] {
     let proj = active_projection(world);
     for line in &proj.lines {
         if line.hidden || line.preview || line.view_name.as_deref() != Some(view_name) {
@@ -120,20 +130,20 @@ pub(super) fn find_circular_edge_mm(world: &mut ApplicationWorld, view_name: &st
     panic!("expected circular edge in view {view_name:?}");
 }
 
-pub(super) fn click_sheet_mm(world: &mut ApplicationWorld, pt: [f64; 2]) {
+pub(in super::super) fn click_sheet_mm(world: &mut ApplicationWorld, pt: [f64; 2]) {
     let px = sheet_mm_to_pixels(world, pt);
     click_wayland(world, px);
     world.pump(Vec::new());
 }
 
-pub(super) fn right_click_sheet_mm(world: &mut ApplicationWorld, pt: [f64; 2]) {
+pub(in super::super) fn right_click_sheet_mm(world: &mut ApplicationWorld, pt: [f64; 2]) {
     let px = sheet_mm_to_pixels(world, pt);
     right_click_wayland(world, px);
     world.pump(Vec::new());
     world.pump(Vec::new());
 }
 
-pub(super) fn hover_sheet_mm(world: &mut ApplicationWorld, pt: [f64; 2]) {
+pub(in super::super) fn hover_sheet_mm(world: &mut ApplicationWorld, pt: [f64; 2]) {
     let px = sheet_mm_to_pixels(world, pt);
     world.pump(vec![ViewportEvent::Input(ViewportInput::Motion {
         position: px,
@@ -143,7 +153,7 @@ pub(super) fn hover_sheet_mm(world: &mut ApplicationWorld, pt: [f64; 2]) {
     world.pump(Vec::new());
 }
 
-pub(super) fn status_contains(world: &mut ApplicationWorld, needle: &str) -> bool {
+pub(in super::super) fn status_contains(world: &mut ApplicationWorld, needle: &str) -> bool {
     let h: String = world
         .window_text("##status-bar")
         .chars()
