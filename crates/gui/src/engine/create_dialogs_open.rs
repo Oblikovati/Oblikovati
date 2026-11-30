@@ -116,6 +116,9 @@ impl CreateFeatureDialogs {
             GuiShellAction::OpenAssemblyBom => {
                 self.assembly_bom.open(state);
             }
+            GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::Open) => {
+                self.assembly_in_place.open(state);
+            }
             GuiShellAction::Ipart(crate::GuiIpartAction::Open) => {
                 self.ipart.open(state);
             }

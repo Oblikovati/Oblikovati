@@ -236,6 +236,9 @@ fn user_cancels_create_new_file(world: &mut ApplicationWorld) {
 
 #[then("the template window closes")]
 fn template_window_closes(world: &mut ApplicationWorld) {
+    if super::assembly_in_place_component::handle_template_window_closes(world) {
+        return;
+    }
     assert!(
         diagnostics::window_geometry(CHOOSER_WINDOW).is_none(),
         "expected Create New File window to be closed"

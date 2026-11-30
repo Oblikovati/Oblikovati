@@ -90,8 +90,14 @@ fn draw_body_rows(
             if col_index > 0 {
                 ui.same_line_with_spacing(0., DIVIDER_WIDTH);
             }
-            let full_text = dialog.active_rows()[row_index].cell_text(col);
-            let display_text = truncate_to_width(ui, &full_text, (width - CELL_PAD_X).max(12.));
+            let row_data = &dialog.active_rows()[row_index];
+            let full_text = row_data.cell_text(col);
+            let display_raw = if row_data.virtual_ && *col == BomColumnId::PartNumber {
+                format!("[V] {full_text}")
+            } else {
+                full_text.clone()
+            };
+            let display_text = truncate_to_width(ui, &display_raw, (width - CELL_PAD_X).max(12.));
             let selected = dialog
                 .selected_cell
                 .as_ref()

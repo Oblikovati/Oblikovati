@@ -94,6 +94,12 @@ pub(crate) fn origin_row(
         }
         forward_origin_pick_to_circular_pattern(picked_axis, row, actions);
         crate::assembly_pattern_dialog::forward_origin_pick(state, picked_axis, row, actions);
+        crate::assembly_in_place_dialog::forward_origin_pick(
+            state,
+            picked_plane.is_some(),
+            label,
+            actions,
+        );
         if let Some(plane) = picked_plane {
             super::browser_origin_plane::forward_origin_plane_picks(state, plane, actions);
         }

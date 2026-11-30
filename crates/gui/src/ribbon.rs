@@ -315,6 +315,17 @@ fn document_ribbon_key(state: &GuiCommandState) -> RibbonKey {
     if state.document.is_none() {
         return ZERO_DOC_RIBBON;
     }
+    if let Some(edit) = state
+        .assembly_in_place
+        .as_ref()
+        .and_then(|s| s.editing_occurrence.as_ref())
+    {
+        return match edit.kind {
+            oblikovati_model::assembly_in_place::InPlaceComponentKind::Part
+            | oblikovati_model::assembly_in_place::InPlaceComponentKind::SheetMetal => PART_RIBBON,
+            oblikovati_model::assembly_in_place::InPlaceComponentKind::Assembly => ASSEMBLY_RIBBON,
+        };
+    }
     match state.document_type {
         Some(DOCUMENT_PART) => PART_RIBBON,
         Some(DOCUMENT_ASSEMBLY) => ASSEMBLY_RIBBON,
@@ -324,6 +335,13 @@ fn document_ribbon_key(state: &GuiCommandState) -> RibbonKey {
     }
 }
 fn active_sheet_metal(state: &GuiCommandState) -> bool {
+    if let Some(edit) = state
+        .assembly_in_place
+        .as_ref()
+        .and_then(|s| s.editing_occurrence.as_ref())
+    {
+        return edit.kind == oblikovati_model::assembly_in_place::InPlaceComponentKind::SheetMetal;
+    }
     state
         .documents
         .iter()

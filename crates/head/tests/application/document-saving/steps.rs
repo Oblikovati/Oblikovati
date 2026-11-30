@@ -123,7 +123,7 @@ fn dialog_closes(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
     world.expect_no_text(SAVE_IN);
     world.expect_no_text("General Properties");
-    for title in "Customize|Edit Annotation Scale|Stitch|Trim Surface|Crease|Uncrease|Insert Edge|Symmetry|Subdivide|Weld Vertices|Make Uniform|Mirror Components".split('|') {
+    for title in "Customize|Edit Annotation Scale|Stitch|Trim Surface|Crease|Uncrease|Insert Edge|Symmetry|Subdivide|Weld Vertices|Make Uniform|Mirror Components|Create In-Place Component".split('|') {
         assert!(super::diagnostics::window_geometry(title).is_none());
     }
 }
@@ -411,14 +411,14 @@ fn prompt_cancel(world: &mut ApplicationWorld) {
     if world.application_close_requested {
         return super::application_closing::cancel_application_close(world);
     }
-    if super::assembly_constraint_dialog::handle_cancel(world)
+    if !(super::assembly_constraint_dialog::handle_cancel(world)
+        || super::assembly_in_place_component::handle_cancel(world)
         || super::assembly_component_mirror::click_dialog_if_open(world, "Cancel")
         || super::assembly_component_pattern::click_dialog_if_open(world, "Cancel")
-        || super::drawing_break_out::click_dialog_if_open(world, "Cancel")
+        || super::drawing_break_out::click_dialog_if_open(world, "Cancel"))
     {
-        return;
+        world.click_text("Cancel");
     }
-    world.click_text("Cancel");
 }
 #[then("the part remains active")]
 fn part_remains(world: &mut ApplicationWorld) {

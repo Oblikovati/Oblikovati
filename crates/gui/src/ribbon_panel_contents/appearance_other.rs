@@ -87,9 +87,11 @@ fn component(
     drop(disabled);
     let (position, size) = icons.appearance.cell(1);
     icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(true);
-    icons.button(ui, "Create", Glyph::NewAssembly, size);
-    unavailable_tooltip(ui);
+    let create_action = GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::Open);
+    let disabled = ui.begin_disabled(owners.home_active || !create_action.enabled(state));
+    if icons.button(ui, "Create", Glyph::CreateInPlaceComponent, size) {
+        actions.push(create_action);
+    }
     drop(disabled);
 }
 fn assemble_position(
@@ -316,6 +318,7 @@ fn unavailable(
 ) -> bool {
     let entries: &[(&str, Option<Glyph>)] = match panel {
         RibbonPanel::SheetMetalTools => &[
+            ("Face", Some(Glyph::SheetFlange)),
             ("Flange", Some(Glyph::SheetFlange)),
             ("Flat Pattern", Some(Glyph::SheetUnfold)),
         ],

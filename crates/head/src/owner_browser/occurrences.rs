@@ -94,6 +94,10 @@ fn occurrence_row<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
         Some(id) => occurrence_rows(files, id, &path)?,
         None => Vec::new(),
     };
+    let component_kind =
+        crate::owner::owner_blend::owner_assembly_in_place::resolve_occurrence_kind(
+            files, owner, occurrence,
+        );
     Ok(GuiBrowserOccurrence {
         path,
         name: occurrence.name.clone(),
@@ -102,6 +106,9 @@ fn occurrence_row<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
         hidden: occurrence.hidden,
         grounded: occurrence.grounded,
         virtual_: occurrence.virtual_,
+        bom_default: oblikovati_model::assembly_in_place::default_bom_structure(occurrence),
+        bom_override: occurrence.bom_structure.clone(),
+        component_kind,
         deferred,
         error,
         relationships: occurrence

@@ -105,6 +105,11 @@ fn tolerance_types_are_listed(world: &mut ApplicationWorld) {
     regex = r"^(Default|Basic|Symmetric|Deviation|Limits-Stacked|Limits-Linear|MAX|MIN|Limits/Fits-(?:Stacked|Linear|Show Size Limits|Show Tolerance)) is available$"
 )]
 fn tolerance_type_is_available(world: &mut ApplicationWorld, label: String) {
+    if label == "Default"
+        && super::super::assembly_in_place_component::handle_default_available(world)
+    {
+        return;
+    }
     assert_tolerance_type_available(world, &super::super::world::squeezed(&label));
 }
 

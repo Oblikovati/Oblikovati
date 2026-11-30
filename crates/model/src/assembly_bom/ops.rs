@@ -122,7 +122,7 @@ fn row_from_component(item: String, component: &BomSourceComponent, qty: u32) ->
         item,
         part_number: component.part_number.clone(),
         thumbnail: if component.virtual_ {
-            "[Virtual]".into()
+            "Unavailable".into()
         } else {
             "[Part]".into()
         },
@@ -140,6 +140,7 @@ fn row_from_component(item: String, component: &BomSourceComponent, qty: u32) ->
         stock_number: component.stock_number.clone(),
         description: component.description.clone(),
         rev: component.revision.clone(),
+        virtual_: component.virtual_,
         custom_values: BTreeMap::new(),
     }
 }

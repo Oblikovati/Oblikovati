@@ -221,6 +221,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         | RibbonPanel::FreeformExit
         | RibbonPanel::RepairExit
         | RibbonPanel::AnalysisExit
+        | RibbonPanel::InPlaceReturn
         | RibbonPanel::Sketch3DExit => IconGlyph::FinishSketch,
         RibbonPanel::RepairTools | RibbonPanel::RepairModify => IconGlyph::RepairBodies,
         RibbonPanel::Constrain | RibbonPanel::Sketch3DConstrain => IconGlyph::Coincident,

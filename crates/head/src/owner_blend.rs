@@ -13,6 +13,8 @@ pub(super) mod owner_assembly_constraint_ops;
 pub(super) mod owner_assembly_constraint_view;
 #[path = "owner_assembly_free_move.rs"]
 pub(super) mod owner_assembly_free_move;
+#[path = "owner_assembly_in_place.rs"]
+pub(super) mod owner_assembly_in_place;
 #[path = "owner_assembly_joint/mod.rs"]
 pub(super) mod owner_assembly_joint;
 #[path = "owner_assembly_mirror.rs"]
@@ -23,6 +25,8 @@ pub(super) mod owner_assembly_pattern;
 pub(super) mod owner_assembly_placement;
 #[path = "owner_bend_part.rs"]
 pub(super) mod owner_bend_part;
+#[path = "owner_blend_commit.rs"]
+mod owner_blend_commit;
 #[path = "owner_boundary_patch.rs"]
 pub(super) mod owner_boundary_patch;
 #[path = "owner_chamfer_v2.rs"]
@@ -174,6 +178,7 @@ pub(super) struct CreateFeatureState {
     pub(super) mirror: owner_mirror::MirrorOwnerState,
     pub(super) assembly_constraint: owner_assembly_constraint::AssemblyConstraintOwnerState,
     pub(super) assembly_joint: owner_assembly_joint::AssemblyJointOwnerState,
+    pub(super) assembly_in_place: owner_assembly_in_place::AssemblyInPlaceOwnerState,
     pub(super) assembly_mirror: owner_assembly_mirror::AssemblyMirrorOwnerState,
     pub(super) assembly_pattern: owner_assembly_pattern::AssemblyPatternOwnerState,
     pub(super) move_body: owner_move_body::MoveBodyOwnerState,
@@ -475,23 +480,6 @@ impl<
             super::owner_extrusion_preview::PreviewKind::Replacement,
         ));
         self.part_scenes.invalidate_presentation();
-        Ok(true)
-    }
-
-    pub(super) fn commit_edited_fillet(
-        &mut self,
-        request: &oblikovati_gui::GuiFilletEditRequest,
-    ) -> Result<bool, String> {
-        self.require_blend_edit(request)?;
-        let edit = super::owner_extrusion_preview::feature_distance_request(
-            request.feature.0,
-            &request.radius,
-        );
-        oblikovati_api::client::Client::new(self.document_host())
-            .features()
-            .edit(&edit)
-            .map_err(|cause| cause.to_string())?;
-        self.clear_extrusion_preview();
         Ok(true)
     }
 }

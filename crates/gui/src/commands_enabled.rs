@@ -138,6 +138,11 @@ impl GuiShellAction {
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
                     && !state.transaction_open
             }
+            Self::AssemblyInPlace(_) => {
+                state.document.is_some()
+                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
+                    && !state.transaction_open
+            }
             Self::PreviewComponent(None) => true,
             Self::PreviewComponentFile { assembly, path } => {
                 state.document == Some(*assembly)

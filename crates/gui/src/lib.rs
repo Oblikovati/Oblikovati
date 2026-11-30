@@ -421,6 +421,8 @@ pub use import_dialog::{
     GuiImportSourceSummary,
 };
 mod assembly_bom_dialog;
+mod assembly_in_place_dialog;
+pub use assembly_in_place_dialog::*;
 mod ipart_dialog;
 pub use ipart_dialog::{GuiIpartAction, GuiIpartParameterCandidate};
 mod unwrap_dialog;
