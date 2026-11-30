@@ -26,9 +26,7 @@ pub(super) struct SketchDisplayOverlay {
     text_structures:
         std::collections::BTreeMap<(u64, oblikovati_model::sketch::SketchEntityId), usize>,
     pub(super) replaced_text: Option<SketchTextIdentity>,
-    color: Rgba,
-    selected_color: Rgba,
-    curvature_color: Rgba,
+    palette: crate::ViewportSketchPalette,
     selected: crate::ViewportSketchSelection,
 }
 impl SketchDisplayOverlay {
@@ -63,9 +61,7 @@ impl SketchDisplayOverlay {
         self.source.as_ref().is_some_and(|(previous, error)| {
             previous == source
                 && *error == deflection
-                && self.color == palette.geometry
-                && self.selected_color == palette.selected
-                && self.curvature_color == palette.curvature
+                && self.palette == *palette
                 && self.selected == *selected
         })
     }
@@ -78,9 +74,7 @@ impl SketchDisplayOverlay {
     ) -> Result<Self, String> {
         let mut result = Self {
             source: Some((source.to_vec(), deflection)),
-            color: palette.geometry.clone(),
-            selected_color: palette.selected.clone(),
-            curvature_color: palette.curvature.clone(),
+            palette: palette.clone(),
             selected: selected.clone(),
             ..Self::default()
         };
@@ -211,9 +205,9 @@ impl SketchDisplayOverlay {
             sketch,
             entity.entity,
             selected,
+            text.is_some(),
             instance_color.or(text_color),
-            &self.color,
-            &self.selected_color,
+            &self.palette,
         );
         match build_entity(viewer, sketch, entity, &color, false) {
             Ok(structure) => {
@@ -258,12 +252,12 @@ fn entity_color(
     sketch: &ViewportSketchDisplay,
     entity: oblikovati_model::sketch::SketchEntityId,
     selected: bool,
+    is_text: bool,
     instance_color: Option<&oblikovati_api::types::Color>,
-    default: &Rgba,
-    selection: &Rgba,
+    palette: &crate::ViewportSketchPalette,
 ) -> Rgba {
     if selected {
-        return selection.clone();
+        return palette.selected.clone();
     }
     if let Some(color) = instance_color {
         return api_color(color);
@@ -277,7 +271,29 @@ fn entity_color(
     {
         return api_color(color);
     }
-    sketch.line_color.clone().unwrap_or_else(|| default.clone())
+    if let Some(color) = &sketch.line_color {
+        return color.clone();
+    }
+    if is_text {
+        return palette.geometry.clone();
+    }
+    match sketch.entity_states.get(&entity) {
+        Some(oblikovati_model::sketch::SketchEntityConstraintState::Projected) => {
+            palette.projected.clone()
+        }
+        Some(oblikovati_model::sketch::SketchEntityConstraintState::Construction) => {
+            palette.construction.clone()
+        }
+        Some(oblikovati_model::sketch::SketchEntityConstraintState::OverConstrained) => {
+            palette.over_constrained.clone()
+        }
+        Some(oblikovati_model::sketch::SketchEntityConstraintState::FullyConstrained) => {
+            palette.fully_constrained.clone()
+        }
+        Some(oblikovati_model::sketch::SketchEntityConstraintState::UnderConstrained) | None => {
+            palette.geometry.clone()
+        }
+    }
 }
 pub(super) fn sketch_text_color(
     style: &oblikovati_api::types::SketchTextStyle,
@@ -394,87 +410,5 @@ fn display_decline(
 }
 
 #[cfg(test)]
-mod role_style_tests {
-    use super::*;
-    #[test]
-    fn axis_style_has_priority_over_its_effective_construction_role() {
-        assert_eq!(curve_role_line_style(false, false), AspectTypeOfLine::Solid);
-        assert_eq!(curve_role_line_style(true, false), AspectTypeOfLine::Dash);
-        assert_eq!(
-            curve_role_line_style(false, true),
-            AspectTypeOfLine::Dotdash
-        );
-        assert_eq!(curve_role_line_style(true, true), AspectTypeOfLine::Dotdash);
-    }
-    #[test]
-    fn entity_color_overrides_sketch_color_but_selection_wins() {
-        use oblikovati_api::types::{Color, OVERRIDE_COLOR_SOURCE, SketchEntityFormat};
-        use oblikovati_model::{
-            document_sketch::DocumentSketchId,
-            sketch::{Sketch2D, SketchEntityId, SketchPlane},
-        };
-        let id = SketchEntityId(7);
-        let mut geometry = Sketch2D::default();
-        geometry.add_point(id, [0.0, 0.0]).unwrap();
-        let format = SketchEntityFormat {
-            override_color: Color {
-                r: 255,
-                g: 0,
-                b: 0,
-                opacity: 1.0,
-                source: OVERRIDE_COLOR_SOURCE,
-            },
-            ..Default::default()
-        };
-        geometry.set_entity_format(id, format).unwrap();
-        let blue = Rgba {
-            r: 0.0,
-            g: 0.0,
-            b: 1.0,
-            a: 1.0,
-        };
-        let red = Rgba {
-            r: 1.0,
-            g: 0.0,
-            b: 0.0,
-            a: 1.0,
-        };
-        let green = Rgba {
-            r: 0.0,
-            g: 1.0,
-            b: 0.0,
-            a: 1.0,
-        };
-        let sketch = ViewportSketchDisplay {
-            text_declines: Vec::new(),
-            working_scale: 1.,
-            sketch: DocumentSketchId(1),
-            plane: SketchPlane::xy(),
-            geometry,
-            blocks: Vec::new(),
-            curvature: Vec::new(),
-            line_color: Some(blue.clone()),
-        };
-        assert_eq!(entity_color(&sketch, id, false, None, &green, &blue), red);
-        assert_eq!(entity_color(&sketch, id, true, None, &green, &blue), blue);
-        let override_color = Color {
-            r: 0,
-            g: 255,
-            b: 0,
-            opacity: 1.0,
-            source: OVERRIDE_COLOR_SOURCE,
-        };
-        assert_eq!(
-            entity_color(&sketch, id, false, Some(&override_color), &green, &blue),
-            green
-        );
-        assert_eq!(
-            entity_color(&sketch, id, true, Some(&override_color), &green, &blue),
-            blue
-        );
-        assert_eq!(
-            entity_color(&sketch, SketchEntityId(8), false, None, &green, &red),
-            blue
-        );
-    }
-}
+#[path = "sketch_display/role_style_tests.rs"]
+mod role_style_tests;

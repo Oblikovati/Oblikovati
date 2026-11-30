@@ -286,6 +286,8 @@ pub struct GuiCommandState {
     pub part_options: Option<oblikovati_model::application_options::PartApplicationOptions>,
     /// A sketch is open with no command running: the canvas offers its own menu.
     pub sketch_at_ready: bool,
+    /// Whether all 2D sketch constraint glyphs are currently shown (F8 / Show Constraints).
+    pub sketch_constraints_shown: bool,
     /// Surrounding part bodies are temporarily hidden for the active sketch.
     pub sketch_isolated: bool,
     /// Current canvas move stage when the Move tool is open.

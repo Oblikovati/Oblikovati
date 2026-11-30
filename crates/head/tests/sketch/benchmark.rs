@@ -76,6 +76,9 @@ mod constraint_settings_inference;
 mod constraint_settings_inference_native;
 #[path = "constraint-settings/relax.rs"]
 mod constraint_settings_relax;
+#[cfg(target_os = "linux")]
+#[path = "constraint-state-display/steps.rs"]
+mod constraint_state_display;
 #[path = "construction/steps.rs"]
 mod construction;
 #[path = "copy/circle_steps.rs"]
@@ -394,6 +397,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "coincident",
     "collinear",
     "concentric",
+    "constraint-state-display",
     "construction",
     "copy",
     "degrees-of-freedom",

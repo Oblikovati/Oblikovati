@@ -66,6 +66,21 @@ pub(super) fn sketch_constraint_controls(
         [108., 20.],
         actions,
     );
+    icons.cursor(ui, origin, [464., 44.]);
+    let show_action = GuiShellAction::Inspect(crate::GuiInspectAction::SetConstraintsShown(
+        !state.sketch_constraints_shown,
+    ));
+    crate::chrome::command_control(ui, "Show Constraints", show_action, state, actions, || {
+        crate::widget_abi::toggle_button(
+            ui,
+            "Show Constraints",
+            icons.cell([124., 20.]),
+            state.sketch_constraints_shown,
+        )
+    });
+    if ui.is_item_hovered() {
+        ui.tooltip_text("Show Constraints (F8 / F9)\nToggle visibility of sketch relation glyphs.");
+    }
 }
 pub(super) fn sketch_create_controls(
     ui: &Ui,

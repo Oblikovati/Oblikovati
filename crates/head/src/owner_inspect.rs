@@ -137,6 +137,7 @@ impl<
                 self.command_notice = Some(DesktopCommandNotice::Ready);
             }
             SetDegreesOfFreedomShown(s) => self.set_degrees_of_freedom_shown(s)?,
+            SetConstraintsShown(shown) => self.set_constraints_shown(shown)?,
         }
         Ok(true)
     }

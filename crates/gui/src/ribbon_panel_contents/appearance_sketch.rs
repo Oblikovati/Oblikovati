@@ -127,6 +127,19 @@ pub(super) fn constrain(
         size,
         actions,
     );
+    let (position, size) = icons.appearance.cell(CONSTRAINT_CONTROLS.len() + 1);
+    icons.cursor(ui, origin, position);
+    let show_action = GuiShellAction::Inspect(crate::GuiInspectAction::SetConstraintsShown(
+        !state.sketch_constraints_shown,
+    ));
+    crate::chrome::command_control(ui, "Show Constraints", show_action, state, actions, || {
+        crate::widget_abi::toggle_button(
+            ui,
+            "Show Constraints",
+            icons.cell(size),
+            state.sketch_constraints_shown,
+        )
+    });
 }
 
 pub(super) fn modify(
