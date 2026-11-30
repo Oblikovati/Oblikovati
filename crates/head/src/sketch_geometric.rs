@@ -17,7 +17,7 @@ use crate::sketch_operands as operands;
 use oblikovati_api::{types::*, wire::AddConstraintArgs};
 use oblikovati_model::sketch::Sketch2D;
 use oblikovati_session::selection::SketchPick;
-use operands::OperandCategory::{Circular, Elliptical, Line, Point};
+use operands::OperandCategory::{Circular, Elliptical, Line, Point, Spline};
 
 pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> bool {
     match choice {
@@ -33,6 +33,9 @@ pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> b
         GuiSketchConstraint::Tangent => {
             matches!(operands::category(kind), Some(Line | Circular | Elliptical))
         }
+        GuiSketchConstraint::Smooth => {
+            matches!(operands::category(kind), Some(Line | Circular | Spline))
+        }
         GuiSketchConstraint::Symmetric => {
             matches!(operands::category(kind), Some(Point | Line | Circular))
         }
@@ -43,7 +46,7 @@ pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> b
             (choice, operands::category(kind)),
             (_, Some(Point | Line))
                 | (GuiSketchConstraint::Coincident, Some(Circular))
-                | (GuiSketchConstraint::Fix, Some(Circular))
+                | (GuiSketchConstraint::Fix, Some(Circular | Spline))
         ),
     }
 }
@@ -74,8 +77,12 @@ pub(crate) fn prompt_for(choice: GuiSketchConstraint, pick_count: usize) -> &'st
             "Select second arc, circle, or ellipse. Escape cancels."
         }
         GuiSketchConstraint::Concentric => "Select first arc, circle, or ellipse. Escape cancels.",
-        GuiSketchConstraint::Tangent if has_pick => "Select second curve. Escape cancels.",
-        GuiSketchConstraint::Tangent => "Select first curve. Escape cancels.",
+        GuiSketchConstraint::Tangent | GuiSketchConstraint::Smooth if has_pick => {
+            "Select second curve. Escape cancels."
+        }
+        GuiSketchConstraint::Tangent | GuiSketchConstraint::Smooth => {
+            "Select first curve. Escape cancels."
+        }
         GuiSketchConstraint::Symmetric => match pick_count {
             0 => "Select first sketch element. Escape cancels.",
             1 => "Select second sketch element. Escape cancels.",
@@ -103,8 +110,9 @@ impl SketchGeometricState {
         let lines = operands::ids(&operands, Line);
         let circular = operands::ids(&operands, Circular);
         let elliptical = operands::ids(&operands, Elliptical);
+        let splines = operands::ids(&operands, Spline);
         if self.choice == GuiSketchConstraint::Fix {
-            return fixed_point_requests(sketch, &points, &lines, &circular, index);
+            return fixed_point_requests(sketch, &points, &lines, &circular, &splines, index);
         }
         if matches!(
             self.choice,
@@ -162,6 +170,7 @@ impl SketchGeometricState {
             GuiSketchConstraint::Equal | GuiSketchConstraint::Tangent => {
                 curve_relation_recipe(self.choice, &lines, &circular, &elliptical)
             }
+            GuiSketchConstraint::Smooth => smooth_recipe(&operands),
             GuiSketchConstraint::Symmetric => symmetric_recipe(&operands),
             GuiSketchConstraint::Fix | GuiSketchConstraint::Parallel => None,
         };
@@ -273,6 +282,7 @@ fn fixed_point_requests(
     points: &[SketchEntityId],
     lines: &[SketchEntityId],
     circular: &[SketchEntityId],
+    splines: &[SketchEntityId],
     index: i64,
 ) -> Result<Vec<AddConstraintArgs>, String> {
     let mut fixed = points.to_vec();
@@ -284,10 +294,29 @@ fn fixed_point_requests(
                 .endpoints,
         );
     }
+    for spline in splines {
+        fixed.extend(
+            sketch
+                .spline(*spline)
+                .map_err(|cause| cause.to_string())?
+                .points()
+                .iter()
+                .copied(),
+        );
+    }
     let mut seen = BTreeSet::new();
-    let mut requests: Vec<_> = fixed
+    let unique: Vec<_> = fixed
         .into_iter()
         .filter(|point| seen.insert(*point))
+        .collect();
+    let unfixed: Vec<_> = unique
+        .iter()
+        .copied()
+        .filter(|point| !point_already_fixed(sketch, *point))
+        .collect();
+    let chosen = if unfixed.is_empty() { unique } else { unfixed };
+    let mut requests: Vec<_> = chosen
+        .into_iter()
         .map(|point| AddConstraintArgs {
             sketch_index: index,
             kind: GEO_CONSTRAINT_FIX.0.to_string(),
@@ -363,6 +392,26 @@ fn curve_relation_recipe(
         _ => None,
     }
 }
+fn point_already_fixed(sketch: &Sketch2D, point: SketchEntityId) -> bool {
+    sketch.constraints().iter().any(|c| match &c.relation {
+        oblikovati_model::sketch::PlanarConstraint::Fix { point: id, .. } => *id == point,
+        oblikovati_model::sketch::PlanarConstraint::Ground { points } => {
+            points.iter().any(|p| p.id == point)
+        }
+        _ => false,
+    })
+}
+
+fn smooth_recipe(
+    operands: &[operands::SketchOperand],
+) -> Option<(GeometricConstraintKind, Vec<u64>)> {
+    let [first, second, ..] = operands else {
+        return None;
+    };
+    let has_spline = first.category == Spline || second.category == Spline;
+    has_spline.then(|| (GEO_CONSTRAINT_SMOOTH, vec![first.id.0, second.id.0]))
+}
+
 fn symmetric_recipe(
     operands: &[operands::SketchOperand],
 ) -> Option<(GeometricConstraintKind, Vec<u64>)> {

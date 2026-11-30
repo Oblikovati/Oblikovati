@@ -3,10 +3,10 @@
 use super::*;
 
 use crate::GuiSketchConstraint::{
-    Coincident, Collinear, Concentric, Equal, Fix, Horizontal, Parallel, Perpendicular, Symmetric,
-    Tangent, Vertical,
+    Coincident, Collinear, Concentric, Equal, Fix, Horizontal, Parallel, Perpendicular, Smooth,
+    Symmetric, Tangent, Vertical,
 };
-pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 11] = [
+pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 12] = [
     (Horizontal, [0.0, 0.0]),
     (Vertical, [0.0, 22.0]),
     (Coincident, [0.0, 44.0]),
@@ -18,7 +18,9 @@ pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 1
     (Concentric, [348.0, 22.0]),
     (Tangent, [348.0, 44.0]),
     (Symmetric, [464.0, 0.0]),
+    (Smooth, [464.0, 22.0]),
 ];
+pub(super) const SMOOTH_TOOLTIP: &str = "Smooth (G2)\nCreates a curvature-continuous (G2) condition between a spline and another curve.";
 pub(super) fn sketch_constraint_controls(
     ui: &Ui,
     origin: [f32; 2],
@@ -40,6 +42,9 @@ pub(super) fn sketch_constraint_controls(
             [108., 20.],
             actions,
         );
+        if choice == Smooth && ui.is_item_hovered() {
+            ui.tooltip_text(SMOOTH_TOOLTIP);
+        }
     }
     icons.cursor(ui, origin, [116., 0.]);
     icons.command_button(

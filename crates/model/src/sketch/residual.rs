@@ -102,6 +102,10 @@ pub(super) enum PlanarEquation {
     PointSymmetric,
     LineSymmetric,
     PointLineSymmetric,
+    Smooth {
+        kinds: [super::smooth::SmoothCurveKind; 2],
+        include_curvature: bool,
+    },
 }
 pub(super) struct PreparedConstraint {
     pub projection: Option<super::circular_projection::CircularProjection>,
@@ -126,6 +130,9 @@ impl PreparedConstraint {
                 relation: LineRelation::Collinear,
                 shared_endpoints,
             } => 2 - shared_endpoints,
+            PlanarEquation::Smooth {
+                include_curvature, ..
+            } => 1 + usize::from(include_curvature),
             _ => 1,
         }
     }
@@ -138,6 +145,7 @@ impl PreparedConstraint {
             PlanarEquation::AxisCollinear { layouts } => {
                 4 + layouts.iter().map(|layout| layout.width()).sum::<usize>()
             }
+            PlanarEquation::Smooth { kinds, .. } => kinds.iter().map(|k| k.width()).sum(),
             _ => self.fixed_variable_count(),
         }
     }
@@ -232,6 +240,10 @@ impl ResidualSource for PreparedConstraint {
             PlanarEquation::AxisCollinear { .. } => match row {
                 0 => Radians,
                 1 => Length,
+                _ => Unknown,
+            },
+            PlanarEquation::Smooth { .. } => match row {
+                0 => Radians,
                 _ => Unknown,
             },
             PlanarEquation::Lines {
@@ -389,6 +401,10 @@ impl ResidualSource for PreparedConstraint {
             PlanarEquation::PointLineSymmetric => {
                 symmetric_residual::point_line_symmetric(variables)
             }
+            PlanarEquation::Smooth {
+                kinds,
+                include_curvature,
+            } => super::smooth::smooth_residual(variables, kinds, include_curvature),
         }
     }
 }

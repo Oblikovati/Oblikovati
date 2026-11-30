@@ -106,6 +106,8 @@ mod recipe_compare;
 mod residual;
 mod scalar_length;
 mod shared_contact;
+mod smooth;
+pub use smooth::SmoothJunction;
 mod solve;
 mod source;
 mod spline;

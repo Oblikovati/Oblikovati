@@ -12,6 +12,7 @@ pub(in super::super) enum GeometricConflict {
     FixedOrReference,
     AlreadyExists,
     OverConstrained,
+    FailedToCreate,
 }
 
 pub(super) fn detect_geometric_conflict(
@@ -93,6 +94,17 @@ pub(super) fn detect_geometric_conflict(
             [SketchEntityId(a), SketchEntityId(b)],
             request,
         );
+    } else if kind == GEO_CONSTRAINT_SMOOTH
+        && let [a, b] = *refs
+    {
+        let pair = [SketchEntityId(a), SketchEntityId(b)];
+        let dup = geometry.constraints().iter().any(|c| {
+            matches!(c.relation, PlanarConstraint::Smooth { curves }
+                if curves == pair || curves == [pair[1], pair[0]])
+        });
+        if dup {
+            return Some(GeometricConflict::FailedToCreate);
+        }
     } else if kind == GEO_CONSTRAINT_CONCENTRIC
         && let [a, b] = *refs
     {

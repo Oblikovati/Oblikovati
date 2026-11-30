@@ -13,6 +13,7 @@ pub enum GuiSketchConstraint {
     Concentric,
     Tangent,
     Symmetric,
+    Smooth,
 }
 impl GuiSketchConstraint {
     /// Name a constraint command; example: `GuiSketchConstraint::Horizontal.label()`.
@@ -29,6 +30,7 @@ impl GuiSketchConstraint {
             Self::Concentric => "Concentric",
             Self::Tangent => "Tangent",
             Self::Symmetric => "Symmetric",
+            Self::Smooth => "Smooth (G2)",
         }
     }
 }

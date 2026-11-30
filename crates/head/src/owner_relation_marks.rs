@@ -300,6 +300,14 @@ fn relation_mark(
             "T",
             curves.to_vec(),
         ),
+        PlanarConstraint::Smooth { curves } => {
+            let junction = geometry.smooth_junction(*curves)?;
+            (
+                point_at(geometry, junction.endpoints[0])?,
+                "G2",
+                curves.to_vec(),
+            )
+        }
         _ => return None,
     };
     Some((at, text, related))

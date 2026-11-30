@@ -113,6 +113,9 @@ pub(super) fn constrain(
             size,
             actions,
         );
+        if choice == crate::GuiSketchConstraint::Smooth && ui.is_item_hovered() {
+            ui.tooltip_text(super::sketch::SMOOTH_TOOLTIP);
+        }
     }
     let (position, size) = icons.appearance.cell(CONSTRAINT_CONTROLS.len());
     icons.cursor(ui, origin, position);

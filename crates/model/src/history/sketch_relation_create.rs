@@ -108,6 +108,16 @@ impl DocumentSnapshot {
                         .solve_preserving_equal_radius(&self.parameters, &anchors, *curves, options)
                         .map_err(SketchGeometricCreationError::Sketch)?
                 }
+                SketchGeometricConstraintCreation::Relation(
+                    crate::sketch::PlanarConstraint::Smooth { curves },
+                ) => {
+                    let anchors = self
+                        .resolve_sketch_projected_points(sketch)
+                        .map_err(SketchGeometricCreationError::Sketch)?;
+                    geometry
+                        .solve_preserving_smooth(&self.parameters, &anchors, *curves, options)
+                        .map_err(SketchGeometricCreationError::Sketch)?
+                }
                 _ => None,
             };
             if let Some(preserved) = preserved {

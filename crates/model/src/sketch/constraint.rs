@@ -190,6 +190,9 @@ pub enum PlanarConstraint {
         elements: [SketchEntityId; 2],
         axis: SketchEntityId,
     },
+    Smooth {
+        curves: [SketchEntityId; 2],
+    },
 }
 /// One ordered constraint with identity for diagnostics and later persistence.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -340,6 +343,7 @@ impl Sketch2D {
             PlanarConstraint::Symmetric { elements, axis } => {
                 self.symmetric_points(*elements, *axis)?
             }
+            PlanarConstraint::Smooth { curves } => super::smooth::smooth_points(self, *curves)?,
         })
     }
     fn symmetric_points(

@@ -162,6 +162,11 @@ impl<
                     });
                 }
             }
+            GeometricConflict::FailedToCreate => {
+                self.sketch_memory.constraint_dialog = Some(GuiConstraintDialogState {
+                    kind: GuiConstraintDialogKind::FailedToCreate,
+                });
+            }
         }
         false
     }
