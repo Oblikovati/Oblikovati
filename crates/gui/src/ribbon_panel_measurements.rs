@@ -158,7 +158,7 @@ pub(super) fn temporary_content_height(
 fn sketch_normal_width(panel: RibbonPanel) -> Option<f32> {
     Some(match panel {
         RibbonPanel::Create => 622.,
-        RibbonPanel::Constrain => 572.,
+        RibbonPanel::Constrain => 588.,
         RibbonPanel::Format | RibbonPanel::Layout => 224.,
         RibbonPanel::Modify => 620.,
         RibbonPanel::SketchPattern => 172.,

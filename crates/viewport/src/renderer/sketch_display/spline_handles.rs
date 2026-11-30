@@ -38,9 +38,9 @@ impl SketchDisplayOverlay {
             };
             let selected = self.selected.entities.contains(&(sketch.sketch, point_id));
             let color = if selected {
-                &self.selected_color
+                &self.palette.selected
             } else {
-                &self.color
+                &self.palette.geometry
             };
             if let Ok(structure) = sketch_structure::point(
                 viewer,
@@ -80,9 +80,9 @@ impl SketchDisplayOverlay {
                 handle.fit_index(),
             ));
             let color = if selected {
-                self.selected_color.clone()
+                self.palette.selected.clone()
             } else {
-                self.color.clone()
+                self.palette.geometry.clone()
             };
             let opp = [
                 2.0 * fit.position[0] - end.position[0],
@@ -140,9 +140,9 @@ impl SketchDisplayOverlay {
             let end = [fit_pos[0] + dir[0], fit_pos[1] + dir[1]];
             let opp = [fit_pos[0] - dir[0], fit_pos[1] - dir[1]];
             let color = if handle_selected {
-                self.selected_color.clone()
+                self.palette.selected.clone()
             } else {
-                self.color.clone()
+                self.palette.geometry.clone()
             };
             self.push_handle_graphics(viewer, sketch, fit_pos, opp, end, &color);
         }

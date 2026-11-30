@@ -29,6 +29,7 @@ pub(super) fn packet() -> ViewportSketchDisplay {
         blocks: vec![],
         curvature: Vec::new(),
         line_color: None,
+        entity_states: Default::default(),
     }
 }
 pub(super) fn open_display(title: &str) -> (ViewportRuntime, Viewport) {
@@ -294,6 +295,7 @@ fn spline_packet() -> ViewportSketchDisplay {
         blocks: vec![],
         curvature: Vec::new(),
         line_color: None,
+        entity_states: Default::default(),
     }
 }
 

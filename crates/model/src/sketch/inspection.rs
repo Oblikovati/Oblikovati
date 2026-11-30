@@ -7,11 +7,21 @@ use oblikovati_api::types::{
     SketchEntityKind,
 };
 use oblikovati_solve::{
-    diagnostics::coordinate_freedoms,
+    diagnostics::{ConstraintStatus, analyze_structure, coordinate_freedoms},
     nonlinear::{SolveError, SolveOptions},
     residual::evaluate_residuals,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Display-oriented constraint and role classification for one sketch entity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SketchEntityConstraintState {
+    UnderConstrained,
+    FullyConstrained,
+    OverConstrained,
+    Construction,
+    Projected,
+}
 /// Current analytic shape and movement classification in document working units.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SketchEntityInspection {
@@ -60,6 +70,72 @@ impl Sketch2D {
         let free = prepared.restore_freedoms(&free)?;
         let fixed = fixed_points(self, anchors);
         inspect_in_order(&seed, &free, &fixed)
+    }
+
+    /// Classify every point and curve in the sketch for constraint-state display.
+    /// Example: `sketch.entity_constraint_states(&parameters, &anchors, Default::default())?;`.
+    pub fn entity_constraint_states(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        anchors: &[SketchPoint2D],
+        options: SketchMovementOptions,
+    ) -> Result<BTreeMap<SketchEntityId, SketchEntityConstraintState>, SketchError> {
+        let prepared = grounded::prepare(self, parameters, anchors)?;
+        let evaluated = evaluate_residuals(&prepared.values, &prepared.blocks())
+            .map_err(|cause| super::source::source_failure(&prepared.origins, cause.into()))?;
+        let structure =
+            analyze_structure(&evaluated, options.rank_tolerance).map_err(SolveError::from)?;
+        let over_constrained = structure.status == ConstraintStatus::OverConstrained;
+        let free = coordinate_freedoms(
+            &evaluated,
+            options.rank_tolerance,
+            options.squared_freedom_tolerance,
+        )
+        .map_err(SolveError::from)?;
+        let free = prepared.restore_freedoms(&free)?;
+        let projected: BTreeSet<SketchEntityId> = anchors.iter().map(|point| point.id).collect();
+        let mut states = BTreeMap::new();
+        for point in self.points() {
+            let state = if projected.contains(&point.id) {
+                SketchEntityConstraintState::Projected
+            } else if over_constrained {
+                SketchEntityConstraintState::OverConstrained
+            } else {
+                let columns: Vec<usize> = self
+                    .point_variables(&[point.id])
+                    .into_iter()
+                    .map(|variable| self.variable_column(variable))
+                    .collect::<Result<_, _>>()?;
+                classify_columns(&columns, &free)
+            };
+            states.insert(point.id, state);
+        }
+        for (id, shape) in entity_geometry::catalogue(self) {
+            let state = if projected.contains(&id) {
+                SketchEntityConstraintState::Projected
+            } else if self.is_construction(id).unwrap_or(false) {
+                SketchEntityConstraintState::Construction
+            } else if over_constrained {
+                SketchEntityConstraintState::OverConstrained
+            } else {
+                let columns = shape.columns(self)?;
+                classify_columns(&columns, &free)
+            };
+            states.insert(id, state);
+        }
+        Ok(states)
+    }
+}
+
+fn classify_columns(columns: &[usize], free: &[bool]) -> SketchEntityConstraintState {
+    if !columns.is_empty()
+        && columns
+            .iter()
+            .all(|column| free.get(*column).is_some_and(|is_free| !*is_free))
+    {
+        SketchEntityConstraintState::FullyConstrained
+    } else {
+        SketchEntityConstraintState::UnderConstrained
     }
 }
 fn inspect_in_order(

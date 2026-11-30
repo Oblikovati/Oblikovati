@@ -3,13 +3,11 @@
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
-
 /// What the owner has measured so far, one line per row; example: `Selection 1: Curve`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiMeasurePanel {
     pub rows: Vec<String>,
 }
-
 /// The last sketch command that can be started again from its context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiSketchRepeat {
@@ -33,6 +31,7 @@ pub enum GuiInspectAction {
     OpenRegionProperties,
     CalculateRegions,
     FinishRegionProperties,
+    SetConstraintsShown(bool),
 }
 const CANVAS_MENU: &str = "##sketch-canvas-menu";
 const MEASURE_SIZE: [f32; 2] = [300., 380.];

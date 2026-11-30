@@ -17,6 +17,11 @@ pub struct ViewportSketchDisplay {
     pub line_color: Option<oblikovati_model::theme::Rgba>,
     /// Analytic curves with a session-only inspection comb enabled.
     pub curvature: Vec<ViewportSketchCurvature>,
+    /// Per-entity constraint and role states used for state-dependent colouring.
+    pub entity_states: std::collections::BTreeMap<
+        oblikovati_model::sketch::SketchEntityId,
+        oblikovati_model::sketch::SketchEntityConstraintState,
+    >,
 }
 /// Requested density and maximum tooth length as a fraction of the curve span.
 #[derive(Clone, Copy, Debug, PartialEq)]

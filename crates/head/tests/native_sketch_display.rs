@@ -39,6 +39,7 @@ fn failure_update() -> crate::HeadSketchSceneUpdate {
         blocks: vec![],
         curvature: Vec::new(),
         line_color: None,
+        entity_states: Default::default(),
     };
     crate::HeadSketchSceneUpdate {
         source: Some((1, 2)),

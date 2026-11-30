@@ -138,6 +138,7 @@ impl<
                 self.part_measure = None;
                 self.command_notice = Some(DesktopCommandNotice::Ready);
             }
+            GuiInspectAction::SetConstraintsShown(shown) => self.set_constraints_shown(shown)?,
         }
         Ok(true)
     }
