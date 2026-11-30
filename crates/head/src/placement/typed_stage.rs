@@ -18,13 +18,15 @@ impl SketchPlacementState {
     /// Typed values name a three-point rectangle's second point, whatever the pointer says.
     pub(super) fn typed_stage_point(&self, point: [f64; 2]) -> [f64; 2] {
         use crate::SketchPlacementTool::{
-            SlotCenterToCenter, ThreePointArc, ThreePointCenterRectangle, ThreePointRectangle,
+            SlotCenterToCenter, SlotOverall, ThreePointArc, ThreePointCenterRectangle,
+            ThreePointRectangle,
         };
         let (
             [first],
             ThreePointRectangle
             | ThreePointCenterRectangle
             | SlotCenterToCenter
+            | SlotOverall
             | ThreePointArc { .. },
         ) = (self.accepted.as_slice(), self.tool)
         else {
@@ -49,7 +51,8 @@ impl SketchPlacementState {
     /// Enter at a stage short of the end: its values name that stage's point.
     pub(crate) fn accept_typed_stage(&mut self) -> Result<bool, String> {
         use crate::SketchPlacementTool::{
-            SlotCenterToCenter, ThreePointArc, ThreePointCenterRectangle, ThreePointRectangle,
+            SlotCenterToCenter, SlotOverall, ThreePointArc, ThreePointCenterRectangle,
+            ThreePointRectangle,
         };
         if matches!(self.tool, ThreePointArc { .. }) && self.accepted.len() == 2 {
             // A radius alone cannot say which side the arc bows to: ask for the end again.
@@ -63,6 +66,7 @@ impl SketchPlacementState {
             ThreePointRectangle
                 | ThreePointCenterRectangle
                 | SlotCenterToCenter
+                | SlotOverall
                 | ThreePointArc { .. }
         ) || self.accepted.len() != 1
         {
@@ -77,14 +81,14 @@ impl SketchPlacementState {
     /// A typed width sets the third point square off the first edge, on the pointer's side.
     pub(super) fn typed_third_point(&self) -> Option<[f64; 2]> {
         use crate::SketchPlacementTool::{
-            SlotCenterToCenter, ThreePointCenterRectangle, ThreePointRectangle,
+            SlotCenterToCenter, SlotOverall, ThreePointCenterRectangle, ThreePointRectangle,
         };
         let [first, second] = self.accepted.as_slice() else {
             return None;
         };
         let scale = match self.tool {
             ThreePointRectangle => 1.,
-            ThreePointCenterRectangle | SlotCenterToCenter => 0.5,
+            ThreePointCenterRectangle | SlotCenterToCenter | SlotOverall => 0.5,
             _ => return None,
         };
         let width = self.fields.typed_values()[2]? * scale;

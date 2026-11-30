@@ -32,6 +32,7 @@ pub(super) fn gui_placement_tool(tool: Gui, scale: f64) -> Result<Tool, String> 
         Gui::ThreePointRectangle => Tool::ThreePointRectangle,
         Gui::ThreePointCenterRectangle => Tool::ThreePointCenterRectangle,
         Gui::SlotCenterToCenter => Tool::SlotCenterToCenter,
+        Gui::SlotOverall => Tool::SlotOverall,
         Gui::Fillet | Gui::Chamfer | Gui::Text | Gui::BridgeCurve | Gui::Polygon => {
             return Err(format!("{tool:?}: expected a point placement tool"));
         }
@@ -41,4 +42,65 @@ fn gui_circular_accuracy(scale: f64) -> Result<CircumcircleOptions, String> {
     SketchConstructionPolicy::default()
         .in_working_units(scale)
         .map_err(|cause| cause.to_string())
+}
+pub(super) fn placement_failure_for(
+    tool: Tool,
+    cause: &str,
+) -> Option<oblikovati_gui::GuiSketchPlacementFailure> {
+    if tool == Tool::SlotOverall && cause.contains("expected length greater than width") {
+        return Some(oblikovati_gui::GuiSketchPlacementFailure {
+            title: "Create Slot by Overall Length".into(),
+            message: "The corner points were coincident.".into(),
+        });
+    }
+    None
+}
+impl<
+    O: super::TransactionObserver,
+    W: super::WorkspaceObserver,
+    F: super::DocumentFiles,
+    G: super::GuidSource,
+    R: super::DocumentObserverFactory<Observer = O> + super::HeadInvalidation,
+    S: super::DispatchWakeup,
+> super::DesktopOwner<O, W, F, G, R, S>
+{
+    pub(super) fn dismiss_sketch_placement_failure_command(&mut self) -> Result<bool, String> {
+        let Some(crate::sketch_tool::SketchToolState::Placement(tool)) = self.sketch_tool.as_mut()
+        else {
+            return Ok(false);
+        };
+        let generation = self
+            .files
+            .workspace()
+            .session(tool.document)
+            .map_err(|cause| cause.to_string())?
+            .generation();
+        tool.restart(generation);
+        let prompt = tool.prompt();
+        self.placement_notice(prompt);
+        Ok(false)
+    }
+    pub(super) fn record_placement_failure(
+        &mut self,
+        tool: &mut crate::placement_input::SketchPlacementState,
+        cause: String,
+    ) {
+        if let Some(failure) = placement_failure_for(tool.tool, &cause) {
+            tool.failure = Some(failure);
+        } else {
+            self.command_notice = Some(crate::DesktopCommandNotice::PlacementFailed { cause });
+        }
+    }
+    /// Snap pointer placement onto the sketch origin when clicking its exact pixel.
+    pub(super) fn placement_cursor_point(
+        &self,
+        tool: &crate::placement_input::SketchPlacementState,
+        window: &dyn crate::HeadWindow,
+        pixel: [i32; 2],
+    ) -> Result<Option<[f64; 2]>, String> {
+        if window.sketch_pixel(tool.plane, [0., 0.]).ok() == Some(pixel) {
+            return Ok(Some([0., 0.]));
+        }
+        window.sketch_point(pixel, tool.plane)
+    }
 }

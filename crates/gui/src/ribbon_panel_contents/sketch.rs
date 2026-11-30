@@ -153,17 +153,13 @@ pub(super) fn sketch_create_controls(
         }
     }
     icons.cursor(ui, origin, [472., 44.]);
-    icons.command_button(
+    crate::sketch_flyouts::sketch_tool_flyout_button(
         ui,
-        "Slot",
-        GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::SlotCenterToCenter),
         state,
-        [108., 20.],
         actions,
+        crate::GuiSketchTool::SlotCenterToCenter,
+        icons,
     );
-    if ui.is_item_hovered() {
-        ui.tooltip_text("Create a center-to-center straight slot.");
-    }
 }
 pub(super) fn draw_start_sketch_split(
     ui: &Ui,

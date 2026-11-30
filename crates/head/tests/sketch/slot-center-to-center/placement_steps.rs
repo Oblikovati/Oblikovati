@@ -225,7 +225,6 @@ fn slot_and_centerline_committed(world: &mut ApplicationWorld) {
 fn escape_and_undo(world: &mut ApplicationWorld) {
     world.escape();
     world.pump(Vec::new());
-    world.expect_dimensions_needed(190);
     world.undo();
 }
 

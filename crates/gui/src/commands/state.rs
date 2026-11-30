@@ -259,6 +259,7 @@ pub struct GuiCommandState {
     /// The edited sketch's remaining freedom; `None` outside a sketch.
     pub dimensions_needed: Option<usize>,
     pub sketch_hud: Option<crate::GuiSketchHud>,
+    pub sketch_placement_failure: Option<crate::GuiSketchPlacementFailure>,
     /// Projected by the frame, which owns the camera.
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,

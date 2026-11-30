@@ -14,6 +14,7 @@ pub(crate) fn sketch_tool_flyout_button(
         GuiSketchTool::Circle => Some(GuiSketchTool::ThreePointCircle),
         GuiSketchTool::CenterPointArc => Some(GuiSketchTool::ThreePointArc),
         GuiSketchTool::ThreePointRectangle => Some(GuiSketchTool::ThreePointCenterRectangle),
+        GuiSketchTool::SlotCenterToCenter => Some(GuiSketchTool::SlotOverall),
         GuiSketchTool::Fillet => Some(GuiSketchTool::Chamfer),
         _ => None,
     };
@@ -67,6 +68,7 @@ fn circular_tool_menu(
     } else if primary == GuiSketchTool::ThreePointRectangle {
         choices.push(GuiSketchTool::Polygon);
         choices.push(GuiSketchTool::SlotCenterToCenter);
+        choices.push(GuiSketchTool::SlotOverall);
     }
     circular_tool_choices(ui, state, actions, &identity, &choices);
 }

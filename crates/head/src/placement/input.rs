@@ -39,6 +39,8 @@ mod typed_stage;
 pub(crate) struct SketchPlacementState {
     #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
     pub pending_dimension: Option<PendingDimensionChoice>,
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    pub failure: Option<oblikovati_gui::GuiSketchPlacementFailure>,
     pub document: u64,
     pub sketch: DocumentSketchId,
     pub generation: u64,
@@ -98,6 +100,8 @@ impl SketchPlacementState {
         Ok(Self {
             #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
             pending_dimension: None,
+            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            failure: None,
             document,
             sketch,
             generation,
@@ -424,7 +428,9 @@ impl SketchPlacementState {
         {
             return Ok(None);
         }
-        let mut recipe = self.tool.recipe(&self.accepted, point, construction)?;
+        let Some(mut recipe) = self.cursor_recipe(point, place, construction)? else {
+            return Ok(None);
+        };
         self.bind_midpoint_vertex(&mut recipe);
         recipe
             .apply_creation_formats(self.formats.construction, self.formats.centerline)
@@ -445,6 +451,7 @@ impl SketchPlacementState {
         self.midpoint_vertex = None;
         #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
         {
+            self.failure = None;
             self.tangent_source = None;
             self.tangent_circle_picks.clear();
         }
