@@ -40,6 +40,7 @@ pub(super) fn bind_section_body(
         mark_overlays: Vec::new(),
         finish_face_colors: BTreeMap::new(),
         cached_properties: None,
+        cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
     })
 }
 
