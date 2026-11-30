@@ -100,7 +100,7 @@ pub(crate) fn retain_certified_tapered_prism(
 
 struct CertifiedPrismRegions<'a> {
     profile: &'a SketchProfile,
-    regions: crate::sketch_prism::intersecting::ResolvedRegionList,
+    regions: std::rc::Rc<crate::sketch_prism::intersecting::ResolvedRegionList>,
     placement: super::certified_placement::CertifiedPlanePlacement,
     resolution: Resolution,
     maximum: f64,

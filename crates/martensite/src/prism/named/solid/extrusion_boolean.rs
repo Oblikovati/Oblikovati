@@ -24,12 +24,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     .for_feature(feature),
             )
         };
-        let candidate = body
-            .extrusion_boolean_candidate(self.history, self.document, &tool, kind)
+        let (candidate, properties) = body
+            .extrusion_boolean_candidate_with_properties(self.history, self.document, &tool, kind)
             .map_err(boolean_failure)?;
-        let named = candidate
+        let mut named = candidate
             .name_topology(self.history, self.document, feature)
             .map_err(boolean_failure)?;
+        named.set_cached_properties(properties);
         let result = NamedSolid::Derived(Box::new(named));
         self.verify_result_lineage(body, &result)
             .map_err(PartFeatureFailure::BodyReference)?;

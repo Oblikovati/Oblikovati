@@ -33,6 +33,23 @@ impl<Body, Failure> PartReplayCheckpoints<Body, Failure> {
     pub fn is_empty(&self) -> bool {
         self.states.is_empty()
     }
+    /// Extend retained boundaries with one appended feature state when the prefix matches (#4217).
+    pub fn with_appended_state(&self, next: PartFeatureEvaluation<Body, Failure>) -> Option<Self>
+    where
+        Body: Clone,
+        Failure: Clone,
+    {
+        if next.health().len() != self.states.len() {
+            return None;
+        }
+        let source = Arc::clone(next.source.as_ref()?);
+        let mut states = self.states.clone();
+        for state in &mut states {
+            state.source = Some(Arc::clone(&source));
+        }
+        states.push(next);
+        Some(Self { states })
+    }
 }
 impl<Body, Failure: Clone> PartReplayCheckpoints<Body, Failure> {
     /// Capture every boundary without changing its source or lineage.

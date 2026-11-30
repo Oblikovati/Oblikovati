@@ -45,31 +45,54 @@ pub(super) fn build_boolean_candidate(
     kind: PrismBoolean,
     operation: &str,
 ) -> Result<BlendCandidate, BooleanFailure> {
+    build_boolean_candidate_with_properties(input, history, document, tools, kind, operation, None)
+        .map(|(candidate, _)| candidate)
+}
+
+pub(super) fn build_boolean_candidate_with_properties(
+    input: BlendInputTopology<'_>,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    tools: Vec<BooleanTool>,
+    kind: PrismBoolean,
+    operation: &str,
+    cached_before: Option<&crate::ReleaseProbeProperties>,
+) -> Result<(BlendCandidate, crate::ReleaseProbeProperties), BooleanFailure> {
     let mut copier = crate::checked_shape::copy_shape(input.body, &format!("{operation} input"))
         .map_err(|error| error.to_string())?;
     let copied = copy_named_sources(&mut copier, input.source)?;
     let target = copier.shape().map_err(|error| error.to_string())?;
     let boolean = performed_boolean(target, &tools, kind)
         .map_err(|error| format!("{operation}: expected completed Boolean operation: {error}"))?;
-    let (shape, achieved_tolerance) =
-        checked_boolean(target, &boolean, input.resolution, &tools, kind, operation)?;
+    let (shape, achieved_tolerance, after) = checked_boolean(
+        target,
+        &boolean,
+        input.resolution,
+        &tools,
+        kind,
+        operation,
+        cached_before,
+    )?;
     let mut records = boolean_history(&boolean, copied, false)?;
     for tool in tools {
         records.extend(boolean_history(&boolean, tool.sources, true)?);
     }
-    Ok(BlendCandidate {
-        resolution: input.resolution,
-        achieved_tolerance: Some(achieved_tolerance),
-        shape,
-        history: records,
-        source_bodies: input.source_bodies,
-        body_parent: input.body_parent,
-        primary_body: input.primary_body,
-        inherited_deleted: input.inherited_deleted,
-        inherited_splits: input.inherited_splits,
-        document,
-        scope: history.evaluation_scope(),
-    })
+    Ok((
+        BlendCandidate {
+            resolution: input.resolution,
+            achieved_tolerance: Some(achieved_tolerance),
+            shape,
+            history: records,
+            source_bodies: input.source_bodies,
+            body_parent: input.body_parent,
+            primary_body: input.primary_body,
+            inherited_deleted: input.inherited_deleted,
+            inherited_splits: input.inherited_splits,
+            document,
+            scope: history.evaluation_scope(),
+        },
+        after,
+    ))
 }
 
 fn performed_boolean(
@@ -102,7 +125,8 @@ fn checked_boolean(
     tools: &[BooleanTool],
     kind: PrismBoolean,
     operation: &str,
-) -> Result<(Shape, PrismAchievedTolerance), BooleanFailure> {
+    cached_before: Option<&crate::ReleaseProbeProperties>,
+) -> Result<(Shape, PrismAchievedTolerance, crate::ReleaseProbeProperties), BooleanFailure> {
     if !boolean.is_done() || boolean.has_errors() || boolean.has_warnings() {
         return Err(format!(
             "{operation}: expected a completed Boolean without errors or warnings (done={}, errors={}, warnings={})",
@@ -123,8 +147,11 @@ fn checked_boolean(
     } else {
         tolerances::check(target, &result, resolution, operation)?
     };
-    let before = crate::checked_shape::analytic_properties(target, &format!("{operation} input"))
-        .map_err(|error| error.to_string())?;
+    let before = match cached_before {
+        Some(properties) => properties.clone(),
+        None => crate::checked_shape::analytic_properties(target, &format!("{operation} input"))
+            .map_err(|error| error.to_string())?,
+    };
     let after = crate::checked_shape::analytic_properties(&result, &format!("{operation} result"))
         .map_err(|error| error.to_string())?;
     let changed = match kind {
@@ -145,7 +172,7 @@ fn checked_boolean(
         }
         return Err(message.into());
     }
-    Ok((result, achieved))
+    Ok((result, achieved, after))
 }
 
 fn validate_result_faces(result: &Shape, operation: &str) -> Result<(), String> {
@@ -275,6 +302,7 @@ mod tests {
             &tools,
             PrismBoolean::Cut,
             "square prism",
+            None,
         )
         .unwrap_err();
         assert!(
@@ -284,13 +312,14 @@ mod tests {
             "{decline}"
         );
         tools[0].resolution = Some(resolution);
-        let (_, tolerance) = checked_boolean(
+        let (_, tolerance, _) = checked_boolean(
             &target,
             &boolean,
             Some(resolution),
             &tools,
             PrismBoolean::Cut,
             "square prism",
+            None,
         )
         .unwrap();
         assert!(tolerance.vertex <= resolution.maximum_tolerance);
@@ -306,6 +335,7 @@ mod tests {
                 &tools,
                 PrismBoolean::Cut,
                 "square prism",
+                None,
             )
             .is_err()
         );

@@ -39,7 +39,29 @@ impl<W: DispatchWakeup> SharedQueue<W> {
             self.timeout
         ))
     }
-    pub(super) fn timeout_cancelled_error(&self, method: &str) -> Error {
+    pub(super) fn in_progress_snapshot(
+        &self,
+        method: &str,
+    ) -> Result<Option<(String, Duration)>, Error> {
+        let status = self.lock(method)?;
+        Ok(status
+            .active
+            .as_ref()
+            .map(|active| (active.method.clone(), active.started.elapsed())))
+    }
+    pub(super) fn timeout_cancelled_error(
+        &self,
+        method: &str,
+        active: Option<&ActiveRequest>,
+    ) -> Error {
+        if let Some(running) = active {
+            return Error(format!(
+                "dispatch method {method:?} timed out: expected an owner reply within {:?}; owner request {:?} is still in progress ({:.1}s elapsed); request was cancelled before execution",
+                self.timeout,
+                running.method,
+                running.started.elapsed().as_secs_f64(),
+            ));
+        }
         Error(format!(
             "dispatch method {method:?} timed out: expected an owner reply within {:?}; request was cancelled before execution",
             self.timeout
