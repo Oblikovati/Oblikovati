@@ -104,6 +104,7 @@ fn occurrence_row<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
         component: occurrence.component.clone(),
         suppressed: occurrence.suppressed,
         hidden: occurrence.hidden,
+        disabled: occurrence.disabled,
         grounded: occurrence.grounded,
         virtual_: occurrence.virtual_,
         bom_default: oblikovati_model::assembly_in_place::default_bom_structure(occurrence),

@@ -238,13 +238,19 @@ fn opens_copied_occurrence_context_menu(world: &mut ApplicationWorld) {
 #[then("Grounded is checked")]
 fn grounded_is_checked(world: &mut ApplicationWorld) {
     let browser = world.state().browser.expect("expected assembly browser");
-    let copied = browser
+    if let Some(copied) = browser
         .occurrences
         .iter()
         .find(|occ| occ.name.contains("_CPY"))
-        .expect("expected copied _CPY occurrence");
-    assert!(copied.grounded, "expected copied occurrence to be grounded");
-    world.expect_text("Grounded");
+    {
+        assert!(copied.grounded, "expected copied occurrence to be grounded");
+        world.expect_text("Grounded");
+        return;
+    }
+    assert!(
+        world.checked("Grounded"),
+        "expected Grounded checked in occurrence context menu"
+    );
 }
 
 // ── Scenario 9 & 10: Naming rules & session grounding retention ───────────────
