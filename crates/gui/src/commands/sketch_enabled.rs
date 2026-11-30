@@ -283,3 +283,46 @@ pub(super) fn sketch_rotate(
             .is_some_and(|status| status.stage == Stage::ConstrainedRejection),
     }
 }
+
+pub(super) fn sketch_scale(state: &GuiCommandState, action: &crate::GuiSketchScaleAction) -> bool {
+    use crate::{GuiSketchScaleAction as Action, GuiSketchScaleStage as Stage};
+    match action {
+        Action::Start => state.sketch_at_ready && !state.transaction_open,
+        Action::Done
+        | Action::Select
+        | Action::SetOptimizeSingle(_)
+        | Action::SetDimPolicy(_)
+        | Action::SetGeomPolicy(_)
+        | Action::StartMeasure
+        | Action::SelectFeatureDimension
+        | Action::OpenParameters
+        | Action::DismissFactorMenu
+        | Action::SelectRecentFactor(_)
+        | Action::SetPromptFrequency(_) => state.sketch_scale.is_some(),
+        Action::ChooseBasePoint => {
+            state.sketch_scale.as_ref().is_some_and(|status| {
+                status.selection_count > 0 && status.stage != Stage::BasePoint
+            }) && !state.transaction_open
+        }
+        Action::SetFactor(_) | Action::SetFactorSelectedAll(_) => state.sketch_scale.is_some(),
+        Action::RespondDimRelax(_) => state
+            .sketch_scale
+            .as_ref()
+            .is_some_and(|status| status.stage == Stage::ConfirmDimRelax),
+        Action::RespondGeomRemove(_) => state
+            .sketch_scale
+            .as_ref()
+            .is_some_and(|status| status.stage == Stage::ConfirmGeomRemove),
+        Action::Apply => {
+            state
+                .sketch_scale
+                .as_ref()
+                .is_some_and(|status| status.stage == Stage::Factor && status.apply_enabled)
+                && !state.transaction_open
+        }
+        Action::CancelRejection => state
+            .sketch_scale
+            .as_ref()
+            .is_some_and(|status| status.stage == Stage::ConstrainedRejection),
+    }
+}

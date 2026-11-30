@@ -81,6 +81,11 @@ pub enum GuiShellAction {
     SketchMove(crate::GuiSketchMoveAction),
     SketchCopy(crate::GuiSketchCopyAction),
     SketchRotate(crate::GuiSketchRotateAction),
+    SketchScale(crate::GuiSketchScaleAction),
+    SetPromptMode {
+        id: crate::GuiPromptId,
+        mode: crate::GuiPromptMode,
+    },
     SketchChamfer(crate::GuiSketchChamferAction),
     SketchTrim(crate::GuiSketchTrimAction),
     SketchCurvature(crate::GuiCurvatureAction),

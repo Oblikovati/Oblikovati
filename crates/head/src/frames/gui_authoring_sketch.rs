@@ -247,6 +247,8 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SketchMove(action) => owner.sketch_move_from_gui(*action),
         GuiShellAction::SketchCopy(action) => owner.sketch_copy_from_gui(*action),
         GuiShellAction::SketchRotate(action) => owner.sketch_rotate_from_gui(action.clone()),
+        GuiShellAction::SketchScale(action) => owner.sketch_scale_from_gui(action.clone()),
+        GuiShellAction::SetPromptMode { id, mode } => owner.set_prompt_mode_from_gui(*id, *mode),
         GuiShellAction::SketchChamfer(action) => owner.sketch_chamfer_from_gui(action.clone()),
         GuiShellAction::SketchTrim(action) => owner.sketch_trim_from_gui(*action),
         GuiShellAction::SketchText(action) => owner.sketch_text_from_gui(action.clone()),

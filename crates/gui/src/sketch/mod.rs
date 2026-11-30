@@ -44,4 +44,5 @@ pub(crate) fn draw_viewport_overlays(
 pub(crate) mod copy_tool;
 pub(crate) mod move_tool;
 pub(crate) mod rotate_tool;
+pub(crate) mod scale_tool;
 pub(crate) mod trim;

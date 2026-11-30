@@ -17,6 +17,10 @@ pub enum SketchSelectionTransform {
         radians: f64,
         scale: f64,
     },
+    Scale {
+        base: [f64; 2],
+        factor: f64,
+    },
 }
 impl SketchSelectionTransform {
     /// Name the history step; example: `SketchSelectionTransform::Move([1.0, 0.0]).label()`.
@@ -26,6 +30,7 @@ impl SketchSelectionTransform {
             Self::Rotate { .. } => "Rotate sketch entities",
             Self::Reflect { .. } => "Mirror sketch entities",
             Self::Similarity { .. } => "Place sketch entities",
+            Self::Scale { .. } => "Scale sketch entities",
         }
     }
     pub(super) fn affine(self) -> Result<SelectionAffine, SketchError> {
@@ -44,6 +49,7 @@ impl SketchSelectionTransform {
                 radians,
                 scale,
             } => SelectionAffine::similarity(position, radians, scale),
+            Self::Scale { base, factor } => SelectionAffine::scale(base, factor),
         }
     }
 }
@@ -52,6 +58,20 @@ pub(super) struct SelectionAffine {
     offset: [f64; 2],
 }
 impl SelectionAffine {
+    fn scale(base: [f64; 2], factor: f64) -> Result<Self, SketchError> {
+        require_position(base)?;
+        if !factor.is_finite() || factor <= 0.0 {
+            return Err(SketchError::Definition(format!(
+                "scale factor {factor:?}: expected a finite positive scale factor"
+            )));
+        }
+        let offset = [base[0] * (1.0 - factor), base[1] * (1.0 - factor)];
+        require_position(offset)?;
+        Ok(Self {
+            matrix: [[factor, 0.0], [0.0, factor]],
+            offset,
+        })
+    }
     fn similarity(position: [f64; 2], radians: f64, scale: f64) -> Result<Self, SketchError> {
         require_position(position)?;
         if !radians.is_finite() || !scale.is_finite() || scale == 0.0 {

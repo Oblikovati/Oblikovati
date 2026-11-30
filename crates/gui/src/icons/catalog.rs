@@ -82,6 +82,7 @@ glyph_catalog! {
     Customize => "custom",
     Copy => "copy",
     Rotate => "rotate",
+    Scale => "scale",
     Find => "find",
     Delete => "delete",
     CenterPoint => "center-point",

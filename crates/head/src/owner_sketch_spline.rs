@@ -118,6 +118,7 @@ impl<
             Some(SketchToolState::Rotate(tool)) => {
                 Some((tool.edit, tool.generation, &tool.preview))
             }
+            Some(SketchToolState::Scale(tool)) => Some((tool.edit, tool.generation, &tool.preview)),
             _ => None,
         } {
             let available = self.sketch_context_valid(edit.document, edit.sketch, generation)

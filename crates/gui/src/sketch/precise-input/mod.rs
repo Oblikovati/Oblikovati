@@ -3,6 +3,7 @@
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui, WindowFlags, WindowHoveredFlags};
+mod tool_contexts;
 
 /// How the two typed values name a point.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -110,6 +111,8 @@ pub(crate) struct PreciseInputBar {
     copy_base_generation: u64,
     rotate_option: bool,
     rotate_active: bool,
+    scale_option: bool,
+    scale_active: bool,
     first: PreciseField,
     second: PreciseField,
     mode: GuiPreciseMode,
@@ -156,79 +159,6 @@ impl PreciseInputBar {
             .then(|| ui.push_style_color(StyleColor::Button, lit));
         if button() {
             self.toggle_visibility();
-        }
-    }
-    pub(crate) fn sync_move_context(&mut self, active: bool) {
-        if active && !self.move_active {
-            self.move_option = self.open.is_requested();
-        }
-        self.move_active = active;
-    }
-    pub(crate) fn move_option(&self) -> bool {
-        self.move_option
-    }
-    pub(crate) fn set_move_option(&mut self, enabled: bool) {
-        self.move_option = enabled;
-        self.open.set_open(enabled);
-    }
-    pub(crate) fn sync_copy_context(&mut self, status: Option<crate::GuiSketchCopyStatus>) {
-        let Some(status) = status else {
-            self.copy_active = false;
-            return;
-        };
-        if !self.copy_active {
-            if self.open.is_requested() {
-                self.copy_option = true;
-            } else {
-                self.open.set_open(self.copy_option);
-            }
-            self.copy_base_generation = status.base_generation;
-            self.copy_active = true;
-        } else if status.base_generation != self.copy_base_generation {
-            self.copy_base_generation = status.base_generation;
-            if status.stage == crate::GuiSketchCopyStage::Target {
-                self.set_reference(true);
-            }
-        }
-    }
-    pub(crate) fn copy_option(&self) -> bool {
-        self.copy_option
-    }
-    pub(crate) fn set_copy_option(&mut self, enabled: bool) {
-        self.copy_option = enabled;
-        self.open.set_open(enabled);
-    }
-    pub(crate) fn sync_rotate_context(&mut self, status: Option<&crate::GuiSketchRotateStatus>) {
-        let Some(_status) = status else {
-            self.rotate_active = false;
-            return;
-        };
-        if !self.rotate_active {
-            if self.open.is_requested() {
-                self.rotate_option = true;
-            } else {
-                self.open.set_open(self.rotate_option);
-            }
-            self.rotate_active = true;
-        }
-    }
-    pub(crate) fn rotate_option(&self) -> bool {
-        self.rotate_option
-    }
-    pub(crate) fn set_rotate_option(&mut self, enabled: bool) {
-        self.rotate_option = enabled;
-        self.open.set_open(enabled);
-    }
-    fn toggle_visibility(&mut self) {
-        self.open.set_open(!self.open.is_requested());
-        if self.move_active {
-            self.move_option = self.open.is_requested();
-        }
-        if self.copy_active {
-            self.copy_option = self.open.is_requested();
-        }
-        if self.rotate_active {
-            self.rotate_option = self.open.is_requested();
         }
     }
     /// Draw while open and a command takes points; a command that ends drops what was typed.
@@ -286,15 +216,7 @@ impl PreciseInputBar {
             }
         });
         if !open {
-            self.open.set_open(false);
-            if self.copy_active {
-                self.copy_option = false;
-            }
-            if self.rotate_active {
-                actions.push(GuiShellAction::SketchRotate(
-                    crate::GuiSketchRotateAction::ConfirmPreciseCenter,
-                ));
-            }
+            self.handle_toolbar_close(actions);
         }
     }
     fn show_full_controls(&self, hovered: bool) -> bool {
@@ -440,15 +362,7 @@ impl PreciseInputBar {
             self.auto_fade = !self.auto_fade;
         }
         if ui.menu_item("Close") {
-            self.open.set_open(false);
-            if self.copy_active {
-                self.copy_option = false;
-            }
-            if self.rotate_active {
-                actions.push(GuiShellAction::SketchRotate(
-                    crate::GuiSketchRotateAction::ConfirmPreciseCenter,
-                ));
-            }
+            self.handle_toolbar_close(actions);
         }
     }
 }

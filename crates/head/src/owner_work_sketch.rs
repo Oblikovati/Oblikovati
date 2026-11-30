@@ -328,6 +328,19 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_rotate_command(action)
     }
+    fn sketch_scale_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchScaleAction,
+    ) -> Result<bool, String> {
+        self.sketch_scale_command(action)
+    }
+    fn set_prompt_mode_from_gui(
+        &mut self,
+        id: oblikovati_gui::GuiPromptId,
+        mode: oblikovati_gui::GuiPromptMode,
+    ) -> Result<bool, String> {
+        self.set_prompt_mode_command(id, mode)
+    }
     fn sketch_chamfer_from_gui(
         &mut self,
         action: oblikovati_gui::GuiSketchChamferAction,

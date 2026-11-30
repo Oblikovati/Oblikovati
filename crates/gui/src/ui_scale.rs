@@ -232,6 +232,7 @@ pub(crate) struct GuiScalePreferences {
     document_units: crate::document_units::GuiDocumentUnits,
     part_draft: crate::part_options_ui::PartOptionsDraft,
     sketch_draft: crate::sketch_options_ui::SketchOptionsDraft,
+    prompts_draft: crate::prompts_options_ui::PromptsOptionsDraft,
     #[cfg(test)]
     pub(crate) scale_200_bounds: Option<[[f32; 2]; 2]>,
 }
@@ -285,6 +286,7 @@ impl GuiScalePreferences {
         let Some(options) = state.ui_scale.filter(|_| self.open.is_open()) else {
             self.part_draft.clear();
             self.sketch_draft.clear();
+            self.prompts_draft.clear();
             return;
         };
         preference_geometry(ui);
@@ -317,12 +319,14 @@ impl GuiScalePreferences {
                     );
                     self.part_draft.draw(ui, state.part_options);
                     self.sketch_draft.draw(ui, state);
+                    self.prompts_draft.draw(ui, &state.prompt_rows);
                 }
                 drop(body);
                 ui.separator();
                 ui.dummy([0., 2.]);
                 let dirty = self.part_draft.has_changes(state.part_options)
-                    || self.sketch_draft.has_changes(state.sketch_options.as_ref());
+                    || self.sketch_draft.has_changes(state.sketch_options.as_ref())
+                    || self.prompts_draft.has_changes(&state.prompt_rows);
                 let conflict = self.part_draft.has_conflict(state.part_options)
                     || self
                         .sketch_draft
@@ -331,6 +335,7 @@ impl GuiScalePreferences {
                     self.part_draft.apply(state.part_options, actions);
                     self.sketch_draft
                         .apply(state.sketch_options.as_ref(), actions);
+                    self.prompts_draft.apply(&state.prompt_rows, actions);
                     close_requested = true;
                 }
                 ui.same_line_with_spacing(0., 6.);
@@ -340,12 +345,14 @@ impl GuiScalePreferences {
                         self.part_draft.apply(state.part_options, actions);
                         self.sketch_draft
                             .apply(state.sketch_options.as_ref(), actions);
+                        self.prompts_draft.apply(&state.prompt_rows, actions);
                     }
                 }
                 ui.same_line_with_spacing(0., 6.);
                 if crate::theme::property_cancel(ui) {
                     self.part_draft.clear();
                     self.sketch_draft.clear();
+                    self.prompts_draft.clear();
                     close_requested = true;
                 }
                 ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS)
@@ -363,6 +370,7 @@ impl GuiScalePreferences {
         if !self.open.is_open() {
             self.part_draft.clear();
             self.sketch_draft.clear();
+            self.prompts_draft.clear();
         }
     }
 }

@@ -197,6 +197,19 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_rotate_from_gui(action)
         }
+        fn sketch_scale_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchScaleAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_scale_from_gui(action)
+        }
+        fn set_prompt_mode_from_gui(
+            &mut self,
+            id: oblikovati_gui::GuiPromptId,
+            mode: oblikovati_gui::GuiPromptMode,
+        ) -> Result<bool, String> {
+            self.$owner.set_prompt_mode_from_gui(id, mode)
+        }
         fn sketch_chamfer_from_gui(
             &mut self,
             action: oblikovati_gui::GuiSketchChamferAction,

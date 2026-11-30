@@ -209,6 +209,20 @@ mod rotate_core_steps;
 mod rotate_helpers;
 #[path = "rotate/multi_policy_steps.rs"]
 mod rotate_multi_policy_steps;
+#[path = "scale/core_steps.rs"]
+mod scale_core_steps;
+#[path = "scale/ellipse_steps.rs"]
+mod scale_ellipse_steps;
+#[path = "scale/extra_steps.rs"]
+mod scale_extra_steps;
+#[path = "scale/helpers.rs"]
+mod scale_helpers;
+#[path = "scale/measure_steps.rs"]
+mod scale_measure_steps;
+#[path = "scale/policy_steps.rs"]
+mod scale_policy_steps;
+#[path = "scale/prompt_steps.rs"]
+mod scale_prompt_steps;
 #[path = "sketch-preferences/axes.rs"]
 mod sketch_preferences_axes;
 #[path = "sketch-preferences/hud.rs"]
@@ -294,6 +308,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-three-point-center",
     "rectangle-two-point",
     "rotate",
+    "scale",
     "spline-interpolation",
     "symmetric",
     "tangent",
