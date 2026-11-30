@@ -270,6 +270,8 @@ pub struct GuiSpatialLineState {
     pub perpendicular_has_first: bool,
     pub tangent_active: bool,
     pub tangent_has_first: bool,
+    pub on_face_active: bool,
+    pub on_face_has_source: bool,
     pub show_constraints_pick: bool,
     pub selected_entity_fixed: bool,
     pub visible_fix_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,

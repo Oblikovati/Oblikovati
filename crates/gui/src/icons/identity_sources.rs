@@ -100,6 +100,7 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::ParallelYz => {
             include_str!("../../assets/identity/cmd-sketch3d-parallel-yz-plane-32.svg")
         }
+        IconGlyph::OnFace => include_str!("../../assets/identity/cmd-sketch3d-on-face-32.svg"),
         IconGlyph::Perpendicular => {
             include_str!("../../assets/identity/cmd-sketch-perpendicular-32.svg")
         }

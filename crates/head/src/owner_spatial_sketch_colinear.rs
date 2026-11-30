@@ -70,6 +70,7 @@ impl SpatialLineToolState {
             || self.parallel.active
             || self.perpendicular.active
             || self.tangent.active
+            || self.on_face.active
             || self.trim.active
             || self.extend.active
             || self.split.active
@@ -105,6 +106,8 @@ pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) 
     } else if let Some(prompt) = st.perpendicular.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.tangent.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.on_face.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.equal.status_prompt() {
         Some(prompt.to_owned())

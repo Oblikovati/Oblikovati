@@ -26,7 +26,7 @@ mod equal;
 pub use equal::{SpatialSketchEqualConstraint, resize_arc_to_radius, resize_segment_to_length};
 #[path = "spatial_sketch_on_face.rs"]
 mod on_face;
-pub use on_face::SpatialSketchOnFaceConstraint;
+pub use on_face::{SpatialSketchOnFaceConstraint, project_point_onto_plane};
 #[path = "spatial_sketch_parallel.rs"]
 mod parallel;
 pub use parallel::{

@@ -139,6 +139,8 @@ pub enum GuiSpatialSketchAction {
     StartPerpendicular,
     StartPerpendicularFromSearch,
     StartTangent,
+    StartOnFace,
+    StartCurveOnFace,
     StartShowConstraints,
     OpenConstraintVisibilityDialog,
     ToggleConstraintVisibilityFilter(GuiSpatialConstraintFilter),
@@ -229,6 +231,8 @@ impl GuiSpatialSketchAction {
             | Self::StartPerpendicular
             | Self::StartPerpendicularFromSearch
             | Self::StartTangent
+            | Self::StartOnFace
+            | Self::StartCurveOnFace
             | Self::StartShowConstraints
             | Self::OpenConstraintVisibilityDialog
             | Self::ToggleConstraintVisibilityFilter(_)

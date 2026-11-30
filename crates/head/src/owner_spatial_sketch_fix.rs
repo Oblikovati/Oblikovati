@@ -187,6 +187,11 @@ impl<
                 .pick_spatial_tangent(document, sketch_id, ray, tol)
                 .map(Some);
         }
+        if st.on_face.active {
+            return self
+                .pick_spatial_on_face(document, sketch_id, ray, tol)
+                .map(Some);
+        }
         if st.equal.active {
             return self
                 .pick_spatial_equal(document, sketch_id, ray, tol)

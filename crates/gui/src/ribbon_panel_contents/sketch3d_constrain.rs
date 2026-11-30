@@ -17,7 +17,8 @@ pub(crate) fn constrain_controls(
     let w3 = [86.0, 20.0];
     let w4 = [90.0, 20.0];
     let w5 = [62.0, 20.0];
-    let (c0, c1, c2, c3, c4, c5) = (0.0, 50.0, 112.0, 186.0, 274.0, 366.0);
+    let w6 = [62.0, 20.0];
+    let (c0, c1, c2, c3, c4, c5, c6) = (0.0, 50.0, 112.0, 186.0, 274.0, 366.0, 430.0);
 
     icons.cursor(ui, origin, [c1, 0.0]);
     icons.command_button(
@@ -306,6 +307,23 @@ pub(crate) fn constrain_controls(
             ui.separator();
             ui.text("Constrains selected geometry parallel to the YZ plane.");
             ui.text("Select line, arc, or spline.");
+        });
+    }
+    icons.cursor(ui, origin, [c6, 0.0]);
+    icons.command_button(
+        ui,
+        "On Face",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartOnFace),
+        state,
+        w6,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("On Face");
+            ui.separator();
+            ui.text("Constrains 3D sketch geometry to lie on a face or plane.");
+            ui.text("Select point, line, arc or spline, then select a plane or face.");
         });
     }
 }

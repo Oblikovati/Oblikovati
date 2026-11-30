@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Line authoring state, GUI snapshot, and actions.
+#[path = "owner_spatial_sketch_on_face.rs"]
+pub(in crate::owner) mod on_face;
 #[path = "owner_spatial_sketch_visibility.rs"]
 pub(in crate::owner) mod visibility;
 
@@ -50,6 +52,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub parallel: SpatialParallelToolState,
     pub perpendicular: SpatialPerpendicularToolState,
     pub tangent: SpatialTangentToolState,
+    pub on_face: on_face::SpatialOnFaceToolState,
     pub trim: super::trim::SpatialTrimToolState,
     pub extend: super::extend::SpatialExtendToolState,
     pub split: super::split::SpatialSplitToolState,
@@ -214,6 +217,8 @@ impl<
             perpendicular_has_first: st.perpendicular.first_line.is_some(),
             tangent_active: st.tangent.active,
             tangent_has_first: st.tangent.first_spline.is_some(),
+            on_face_active: st.on_face.active,
+            on_face_has_source: st.on_face.source_point.is_some(),
             show_constraints_pick: st.fix.show_constraints_pick,
             selected_entity_fixed,
             visible_fix_glyphs,

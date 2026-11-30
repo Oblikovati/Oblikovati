@@ -100,6 +100,7 @@ impl<
                 self.start_spatial_perpendicular(false)
             }
             GuiSpatialSketchAction::StartTangent => self.start_spatial_tangent(),
+            GuiSpatialSketchAction::StartOnFace => self.start_spatial_on_face(),
             GuiSpatialSketchAction::StartShowConstraints => self.start_spatial_show_constraints(),
             GuiSpatialSketchAction::StartTrim => self.start_spatial_trim(),
             GuiSpatialSketchAction::StartExtend => self.start_spatial_extend(),

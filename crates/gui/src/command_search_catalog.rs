@@ -252,6 +252,18 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Coincident),
     },
     SearchableCommand {
+        label: "On Face",
+        category: "3D Sketch > Constrain > On Face",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartOnFace),
+    },
+    SearchableCommand {
+        label: "Curve On Face",
+        category: "3D Sketch > Draw > Curve On Face",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartCurveOnFace),
+    },
+    SearchableCommand {
         label: "Construction",
         category: "3D Sketch > Format > Construction",
         keywords: "",
@@ -260,7 +272,7 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
         label: "Construction Surfaces",
         category: "View > Visibility > Object Visibility > Construction Surfaces",
-        keywords: "",
+        keywords: "on face",
         action: || {
             GuiShellAction::SetOverlayVisibility(
                 crate::GuiOverlayCategory::ConstructionSurfaces,
