@@ -68,10 +68,18 @@ impl NativeHeadWindow {
         self.view.push_event(event);
     }
 
-    /// Resize the browser WebGPU canvas backing store and enqueue a resize event.
+    /// Resize the browser WebGPU canvas backing store, update its DPR, and enqueue a resize event.
     #[cfg(target_arch = "wasm32")]
-    pub fn resize_web(&mut self, extent: [u32; 2]) -> Result<(), String> {
-        self.view.resize(extent).map(|_| ())
+    pub fn resize_web(&mut self, extent: [u32; 2], device_pixel_ratio: f64) -> Result<(), String> {
+        self.view
+            .resize_with_scale(extent, device_pixel_ratio)
+            .map(|_| ())
+    }
+
+    /// Return the active window backing scale factor (browser device pixel ratio on web).
+    #[cfg(target_arch = "wasm32")]
+    pub fn backing_scale(&self) -> f32 {
+        self.view.backing_scale()
     }
 
     /// Capture the current WebGPU framebuffer asynchronously for E2E verification.

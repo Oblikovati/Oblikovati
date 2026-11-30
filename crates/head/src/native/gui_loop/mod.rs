@@ -19,6 +19,7 @@ pub(super) struct NativeGui {
     compiler: GuiFrameCompiler,
     textures: oblikovati_gui::GuiTextureResources,
     draws: Option<GuiFrame>,
+    backing_scale: Option<f32>,
     document_area: Option<([u32; 2], Option<[u32; 4]>)>,
     commands: Option<Box<GuiCommandState>>,
     notice: Option<String>,
@@ -221,6 +222,7 @@ impl NativeGui {
             textures,
             compiler,
             draws: None,
+            backing_scale: None,
             document_area: None,
             commands: None,
             notice: None,
@@ -251,7 +253,7 @@ impl NativeGui {
         notice: Option<&str>,
     ) -> Result<HeadGuiUpdate, String> {
         self.observe_lifecycle(event);
-        if !self.frame_due(now, extent, event, commands, notice) {
+        if !self.frame_due(now, extent, backing_scale, event, commands, notice) {
             return Ok(HeadGuiUpdate {
                 wake_after: self.wake_after(now),
                 ..Default::default()
@@ -262,6 +264,7 @@ impl NativeGui {
         self.refresh_gui_resources()?;
         self.dirty |= self.draws.as_ref() != Some(&output.draws);
         self.draws = Some(output.draws);
+        self.backing_scale = Some(backing_scale);
         self.document_area = Some((extent, output.document_area));
         self.parameter_changed = false;
         self.commands = Some(Box::new(commands.clone()));
@@ -356,6 +359,7 @@ impl NativeGui {
         &self,
         now: Duration,
         extent: [u32; 2],
+        backing_scale: f32,
         event: Option<&ViewportEvent>,
         commands: &GuiCommandState,
         notice: Option<&str>,
@@ -366,6 +370,7 @@ impl NativeGui {
                 .draws
                 .as_ref()
                 .is_none_or(|draws| draws.extent != extent)
+            || self.backing_scale != Some(backing_scale)
             || self.commands.as_deref() != Some(commands)
             || self.notice.as_deref() != notice
             || self.wake_after(now) == Some(Duration::ZERO)
@@ -483,16 +488,3 @@ mod provider_tests;
 #[cfg(test)]
 #[path = "../../../tests/gui_loop_clock.rs"]
 mod tests;
-
-impl NativeGui {
-    fn refresh_gui_resources(&mut self) -> Result<(), String> {
-        let resources = self.engine.resources();
-        if &self.textures == resources {
-            return Ok(());
-        }
-        self.compiler = GuiFrameCompiler::with_resources(resources)?;
-        self.textures = resources.clone();
-        self.dirty = true;
-        Ok(())
-    }
-}

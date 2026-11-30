@@ -48,6 +48,38 @@ function formatInitError(raw) {
   return message;
 }
 
+function currentDpr() {
+  const raw = window.devicePixelRatio;
+  return Number.isFinite(raw) && raw > 0 ? raw : 1;
+}
+
+function sendResize() {
+  if (!worker || !ready) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  worker.postMessage({
+    type: "resize",
+    cssWidth: rect.width,
+    cssHeight: rect.height,
+    dpr: currentDpr(),
+  });
+}
+
+function watchDevicePixelRatio() {
+  if (typeof window.matchMedia !== "function") return;
+  let media = null;
+  const onChange = () => {
+    sendResize();
+    arm();
+  };
+  const arm = () => {
+    if (media) media.removeEventListener("change", onChange);
+    media = window.matchMedia(`(resolution: ${currentDpr()}dppx)`);
+    media.addEventListener("change", onChange);
+  };
+  arm();
+}
+
 function wireCanvasInput() {
   const sendPointer = (kind, event) => {
     if (!worker || !ready) return;
@@ -136,18 +168,9 @@ function wireCanvasInput() {
     if (worker && ready) worker.postMessage({ type: "focus", focused: false });
   });
 
-  const observer = new ResizeObserver(() => {
-    if (!worker || !ready) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    worker.postMessage({
-      type: "resize",
-      cssWidth: rect.width,
-      cssHeight: rect.height,
-      dpr: window.devicePixelRatio || 1,
-    });
-  });
+  const observer = new ResizeObserver(() => sendResize());
   observer.observe(canvas);
+  watchDevicePixelRatio();
 
   window.addEventListener("dragover", (event) => event.preventDefault());
   window.addEventListener("drop", async (event) => {
@@ -173,10 +196,12 @@ async function boot() {
     return;
   }
 
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = currentDpr();
   const rect = canvas.getBoundingClientRect();
-  canvas.width = Math.max(1, Math.round((rect.width || window.innerWidth) * dpr));
-  canvas.height = Math.max(1, Math.round((rect.height || window.innerHeight) * dpr));
+  const bootWidth = Math.max(1, Math.round((rect.width || window.innerWidth) * dpr));
+  const bootHeight = Math.max(1, Math.round((rect.height || window.innerHeight) * dpr));
+  canvas.width = bootWidth;
+  canvas.height = bootHeight;
   const offscreen = canvas.transferControlToOffscreen();
 
   worker = new Worker("./orchestrator.js", { type: "module" });
@@ -221,6 +246,13 @@ async function boot() {
       [offscreen],
     );
     ready = true;
+    const liveDpr = currentDpr();
+    const liveRect = canvas.getBoundingClientRect();
+    const liveWidth = Math.max(1, Math.round((liveRect.width || window.innerWidth) * liveDpr));
+    const liveHeight = Math.max(1, Math.round((liveRect.height || window.innerHeight) * liveDpr));
+    if (liveDpr !== dpr || liveWidth !== bootWidth || liveHeight !== bootHeight) {
+      sendResize();
+    }
     hideBootOverlay();
     canvas.focus({ preventScroll: true });
     const addinsApi = {
