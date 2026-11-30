@@ -59,6 +59,60 @@ fn replay_resolves_a_sketch_origin_from_a_named_hole_edge() {
         .resolve_sketch_plane_with_datums(sketch, &replayed.datum_evaluation())
         .unwrap();
     assert_eq!(plane.recipe().origin, expected);
+    assert_origin_follows_size(&mut candidate, sketch, expected, &mut evaluator);
+    assert_origin_survives_reopen(&candidate, sketch, expected.map(|value| 2. * value));
+}
+
+fn assert_origin_survives_reopen(
+    candidate: &DocumentSnapshot,
+    sketch: DocumentSketchId,
+    expected: [f64; 3],
+) {
+    let reopened = restored_owner(candidate);
+    let mut evaluator =
+        CertifiedNamedSolidEvaluator::new(&reopened, document(), certified_resolution());
+    let (part, sketches) = reopened
+        .snapshot()
+        .recompute_part_with_sketches(&mut evaluator, Default::default())
+        .unwrap();
+    let mut snapshot = reopened.snapshot().clone();
+    snapshot.sketches = sketches;
+    let datums = part.datum_evaluation();
+    let frame = snapshot
+        .resolve_sketch_plane_with_datums(sketch, &datums)
+        .unwrap();
+    for (actual, expected) in frame.recipe().origin.into_iter().zip(expected) {
+        assert_analytic_scalar(actual, expected);
+    }
+    assert!(matches!(
+        snapshot
+            .document_sketch_health_with_datums(sketch, &datums)
+            .unwrap(),
+        oblikovati_model::document_sketch::PlacedSketchHealth::Current(
+            oblikovati_model::document_sketch::SketchEvaluation::Numerical(diagnostics)
+        ) if diagnostics.termination == oblikovati_solve::nonlinear::SolveTermination::Converged
+    ));
+}
+
+fn assert_origin_follows_size(
+    candidate: &mut DocumentSnapshot,
+    sketch: DocumentSketchId,
+    before: [f64; 3],
+    evaluator: &mut CertifiedNamedSolidEvaluator<'_>,
+) {
+    candidate.parameters.set_expression(1, "20 mm").unwrap();
+    let (replayed, sketches) = candidate
+        .recompute_part_with_sketches(evaluator, Default::default())
+        .unwrap();
+    candidate.sketches = sketches;
+    let current = candidate
+        .resolve_sketch_plane_with_datums(sketch, &replayed.datum_evaluation())
+        .unwrap()
+        .recipe()
+        .origin;
+    for (actual, previous) in current.into_iter().zip(before) {
+        assert_analytic_scalar(actual, 2. * previous);
+    }
 }
 
 fn first_circular_edge(body: &NamedSolid, history: &DocumentEditHistory) -> (Vec<u8>, [f64; 3]) {
