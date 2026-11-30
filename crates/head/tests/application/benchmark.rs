@@ -91,6 +91,8 @@ mod assembly_joint_dialog;
 mod assembly_occurrence_enabled;
 #[path = "../assembly/occurrence-grounding/steps.rs"]
 mod assembly_occurrence_grounding;
+#[path = "../assembly/occurrence-visibility/steps.rs"]
+mod assembly_occurrence_visibility;
 #[path = "../assembly/assembly-root-context-menu/steps.rs"]
 mod assembly_root_context_menu;
 #[path = "../assembly/assembly-simplify/steps.rs"]

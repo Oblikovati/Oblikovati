@@ -77,7 +77,7 @@ pub(super) fn open_target_context_menu(world: &mut ApplicationWorld) {
     );
 }
 
-fn choose_popup_command(world: &mut ApplicationWorld, command: &str) {
+pub(super) fn choose_popup_command(world: &mut ApplicationWorld, command: &str) {
     let run = world.run(command).clone();
     let point = diagnostics::pointer_pixels(run.center());
     world.click(point);
