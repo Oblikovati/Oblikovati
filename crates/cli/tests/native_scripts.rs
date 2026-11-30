@@ -440,9 +440,9 @@ fn executable_three_point_curves_use_the_injected_kernel_service() {
         r#"
 oblikovati.documents.create{type="part",name="Lua native"}
 oblikovati.sketch.create{}
-local c=oblikovati.sketch.addEntity{kind="circle",variant="threePoint",points={{2,0},{0,2},{-2,0}}}
+local c=oblikovati.sketch.addEntity{kind="circle",variant="threePoint",points={{20,0},{0,20},{-20,0}}}
 assert(#c.pointIds==1)
-local a=oblikovati.sketch.addEntity{kind="arc",variant="threePoint",points={{2,0},{0,-2},{-2,0}}}
+local a=oblikovati.sketch.addEntity{kind="arc",variant="threePoint",points={{20,0},{0,-20},{-20,0}}}
 assert(#a.pointIds==3)
 local rows=oblikovati.sketch.entities().entities
 assert(#rows==3)

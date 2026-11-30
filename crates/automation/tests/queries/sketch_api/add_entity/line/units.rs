@@ -6,7 +6,7 @@ fn line_literals_and_expression_points_use_their_contract_units() {
         let (mut files, _, mut source) = configured_scaled(scale);
         create_empty_sketch(&mut files, &mut source);
         set_inference(&mut files, &mut source, false, false, "none");
-        let input = line_input([[1.0, 2.0], [4.0, 3.0]]);
+        let input = line_input([[10.0, 20.0], [40.0, 30.0]]);
         assert_line_coordinates(&mut files, &mut source, &input, [[1.0, 2.0], [4.0, 3.0]]);
         let mut expression = input;
         expression.points = Some(vec![None]);

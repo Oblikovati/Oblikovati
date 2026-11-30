@@ -124,12 +124,12 @@ fn audit_mode_reports_point_proposals_without_a_phantom_applied_direction() {
     let (mut files, document, mut source) = fresh();
     infer_from_all_geometry(&Client::new(FileHost::new(&mut files, &mut source, "test")));
     set_inference(&mut files, &mut source, true, false, "horizontalVertical");
-    let reply = add_line(&mut files, &mut source, [[0.0001, 0.0001], [4.0, 0.01]]);
+    let reply = add_line(&mut files, &mut source, [[0.001, 0.001], [40.0, 0.1]]);
     assert!(reply.inferred_constraints.is_none());
     assert_point_record(&reply.inferred_points.as_ref().unwrap()[0], 2, 1);
     assert_eq!(
         row(&files, reply.entity_id).points,
-        expected_points(&[[0.0001, 0.0001], [4.0, 0.01]])
+        expected_points(&[[0.001 * 0.1, 0.001 * 0.1], [4.0, 0.1 * 0.1]])
     );
     assert_no_authored_constraints(&files, document);
 }
@@ -137,12 +137,12 @@ fn audit_mode_reports_point_proposals_without_a_phantom_applied_direction() {
 fn disabled_inference_keeps_raw_coordinates_and_omits_both_reply_arrays() {
     let (mut files, _, mut source) = fresh();
     set_inference(&mut files, &mut source, false, false, "none");
-    let reply = add_line(&mut files, &mut source, [[0.0001, 0.0001], [4.0, 0.01]]);
+    let reply = add_line(&mut files, &mut source, [[0.001, 0.001], [40.0, 0.1]]);
     assert!(reply.inferred_constraints.is_none());
     assert!(reply.inferred_points.is_none());
     assert_eq!(
         row(&files, reply.entity_id).points,
-        expected_points(&[[0.0001, 0.0001], [4.0, 0.01]])
+        expected_points(&[[0.001 * 0.1, 0.001 * 0.1], [4.0, 0.1 * 0.1]])
     );
 }
 #[test]

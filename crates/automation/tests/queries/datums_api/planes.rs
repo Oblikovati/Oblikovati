@@ -101,9 +101,9 @@ fn offset_definition() -> WorkGeometryDefinition {
 fn offset_lists_use_current_parameters_preferred_units_and_local_health() {
     let (mut files, document, _) = configured_files(DOCUMENT_PART, Default::default());
     insert_offset(&mut files, document);
-    assert_offset_inputs(&files, 2.0, 20.0);
+    assert_offset_inputs(&files, 20.0, 20.0);
     change_offset(&mut files, document);
-    assert_offset_inputs(&files, 4.0, 40.0);
+    assert_offset_inputs(&files, 40.0, 40.0);
     files
         .commands(document)
         .unwrap()

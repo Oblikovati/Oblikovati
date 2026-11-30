@@ -65,7 +65,7 @@ fn user_axis_origin_places_the_plane_and_skew_second_origin_does_not() {
     assert!(create(&mut files, &mut source, &line.ref_, WORK_REF_X_AXIS).healthy);
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![2.0, 3.0, 4.0])
+        Some(vec![20.0, 30.0, 40.0])
     );
     assert_eq!(normal(&files), Some(vec![0.0, 1.0, 0.0]));
     redefine(
