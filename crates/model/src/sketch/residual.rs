@@ -84,6 +84,10 @@ pub(super) enum PlanarEquation {
         side: LineContactSide,
     },
     EqualRadius,
+    CircleOffset {
+        target: f64,
+        inward: bool,
+    },
     ScalarLength {
         target: f64,
         domain: super::scalar_length::LengthVariableDomain,
@@ -139,7 +143,9 @@ impl PreparedConstraint {
     }
     fn fixed_variable_count(&self) -> usize {
         match self.equation {
-            PlanarEquation::Fix(_) | PlanarEquation::EqualRadius => 2,
+            PlanarEquation::Fix(_)
+            | PlanarEquation::EqualRadius
+            | PlanarEquation::CircleOffset { .. } => 2,
             PlanarEquation::FixCircle { .. } => 3,
             PlanarEquation::ScalarLength { .. } | PlanarEquation::AxisAlignment { .. } => 1,
             PlanarEquation::PointOnCircle => 5,
@@ -211,6 +217,7 @@ impl ResidualSource for PreparedConstraint {
             | PlanarEquation::CornerSetback { .. }
             | PlanarEquation::PointOnCircle
             | PlanarEquation::EqualRadius
+            | PlanarEquation::CircleOffset { .. }
             | PlanarEquation::ScalarLength { .. }
             | PlanarEquation::Distance { .. }
             | PlanarEquation::ArcLength { .. }
@@ -359,6 +366,14 @@ impl ResidualSource for PreparedConstraint {
                 tangent_residual::circle_tangent(variables, contact)
             }
             PlanarEquation::EqualRadius => circle_residual::equal_radius(variables),
+            PlanarEquation::CircleOffset { target, inward } => {
+                let diff = if inward {
+                    variables[0].minus(&variables[1])?
+                } else {
+                    variables[1].minus(&variables[0])?
+                };
+                Ok(vec![diff.shifted(-target)?])
+            }
             PlanarEquation::ScalarLength { target, domain } => {
                 super::scalar_length::scalar_length_target(&variables[0], target, domain)
             }

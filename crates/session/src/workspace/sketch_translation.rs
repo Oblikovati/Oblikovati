@@ -101,4 +101,16 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
         self.session
             .stretch_sketch_entities(sketch, entities, vector, options)
     }
+    /// Offset sketch curves in one atomic history step.
+    pub fn offset_sketch_curves(
+        &mut self,
+        sketch: DocumentSketchId,
+        curves: &[SketchEntityId],
+        distance_cm: f64,
+        side_point: [f64; 2],
+        options: crate::SketchOffsetOptions,
+    ) -> Result<Option<crate::SketchOffsetOutcome>, CommandError<SketchError>> {
+        self.session
+            .offset_sketch_curves(sketch, curves, distance_cm, side_point, options)
+    }
 }

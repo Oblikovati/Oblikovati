@@ -228,6 +228,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_trim_from_gui(action)
         }
+        fn sketch_offset_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchOffsetAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_offset_from_gui(action)
+        }
         fn delete_sketch_selection_from_gui(&mut self) -> Result<bool, String> {
             self.$owner.delete_sketch_selection_from_gui()
         }

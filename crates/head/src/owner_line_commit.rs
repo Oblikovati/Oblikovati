@@ -276,6 +276,9 @@ impl<
     }
     /// The numeric fields beside the pointer; the option hides them without changing the command.
     pub(super) fn gui_sketch_hud(&self) -> Option<GuiSketchHud> {
+        if let Some(hud) = self.gui_sketch_offset_hud() {
+            return Some(hud);
+        }
         let tool = self.placement_state()?;
         if !self.sketch_hud_enabled() {
             return None;

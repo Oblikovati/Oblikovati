@@ -101,6 +101,9 @@ impl DocumentSnapshot {
         for arc in src.arcs() {
             projected.push(project_arc(&src, &mut dst, target, *arc, ids)?);
         }
+        for circle in src.circles() {
+            projected.push(project_circle(&src, &mut dst, target, *circle, ids)?);
+        }
         for spline in src.splines() {
             projected.push(project_spline(&src, &mut dst, target, spline, ids)?);
         }
@@ -162,6 +165,37 @@ fn add_bridge_constraints(
         )
         .map_err(|cause| cause.to_string())?;
     Ok(())
+}
+
+fn project_circle(
+    src: &Sketch2D,
+    dst: &mut Sketch2D,
+    target: DocumentSketchId,
+    circle: crate::sketch::SketchCircle2D,
+    ids: &mut RecipeReservations<'_>,
+) -> Result<SketchEntityId, String> {
+    let c_pos = src
+        .point(circle.center)
+        .map_err(|cause| cause.to_string())?
+        .position;
+    let [c, id] = allocate_ids(ids)?;
+    dst.add_defining_point(c, c_pos)
+        .map_err(|cause| cause.to_string())?;
+    dst.add_circle(id, c, circle.radius)
+        .map_err(|cause| cause.to_string())?;
+    let fix = ids
+        .allocate_sketch_constraint(target)
+        .map_err(|cause| cause.to_string())?;
+    dst.add_constraint(
+        fix,
+        PlanarConstraint::FixCircle {
+            circle: id,
+            center: c_pos,
+            radius: circle.radius,
+        },
+    )
+    .map_err(|cause| cause.to_string())?;
+    Ok(id)
 }
 
 fn project_arc(

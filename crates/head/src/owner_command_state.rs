@@ -440,6 +440,7 @@ impl<
             sketch_chamfer: self.gui_sketch_chamfer_status(),
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),
+            sketch_offset: self.gui_sketch_offset_status(),
             sketch_text: self.gui_sketch_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),
             sketch_text_preset: self.gui_sketch_text_preset(),

@@ -171,6 +171,16 @@ mod new_sketch_startup_preference;
 mod new_sketch_view_preference;
 #[path = "new-sketch/work_plane.rs"]
 mod new_sketch_work_plane;
+#[path = "offset/circle_validation_steps.rs"]
+mod offset_circle_validation_steps;
+#[path = "offset/ellipse_steps.rs"]
+mod offset_ellipse_steps;
+#[path = "offset/helpers.rs"]
+mod offset_helpers;
+#[path = "offset/profile_steps.rs"]
+mod offset_profile_steps;
+#[path = "offset/projected_and_circle_steps.rs"]
+mod offset_projected_and_circle_steps;
 #[cfg(target_os = "linux")]
 #[path = "parallel/ellipse.rs"]
 mod parallel_ellipse;
@@ -323,6 +333,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "line",
     "line-midpoint",
     "new-sketch",
+    "offset",
     "parallel",
     "perpendicular",
     "point",

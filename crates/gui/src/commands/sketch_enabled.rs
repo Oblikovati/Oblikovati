@@ -67,9 +67,12 @@ pub(super) fn glyph_context(
     state.sketch_at_ready
         && state.sketch_context.as_ref().is_some_and(|context| {
             context.token == token
-                && (context.glyph.is_some() || !context.glyph_candidates.is_empty())
+                && (context.glyph.is_some()
+                    || !context.glyph_candidates.is_empty()
+                    || !context.constraint_candidates.is_empty())
                 && expected.is_none_or(|glyph| {
                     context.glyph == Some(glyph)
+                        || context.constraint_candidates.contains(&glyph)
                         || context
                             .glyph_candidates
                             .iter()
