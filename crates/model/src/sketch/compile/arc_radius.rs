@@ -75,3 +75,62 @@ fn point_pair_columns(
         .map(|variable| sketch.variable_column(variable))
         .collect()
 }
+
+/// True when `arc` is the construction centerline of an intact concentric 4-arc slot whose
+/// circularity `|start - center| == |end - center|` is already implied by the 4 boundary arcs
+/// and their 4 `CircularTangent` relations.
+pub(super) fn is_redundant_slot_centerline_arc(sketch: &Sketch2D, arc: &SketchArc2D) -> bool {
+    if !sketch.is_construction(arc.id).unwrap_or(false) {
+        return false;
+    }
+    let has_tangent = |a: SketchEntityId, b: SketchEntityId| {
+        sketch.constraints().iter().any(|c| {
+            matches!(
+                c.relation,
+                PlanarConstraint::CircularTangent { curves: [c0, c1], .. }
+                    if (c0 == a && c1 == b) || (c0 == b && c1 == a)
+            )
+        })
+    };
+    let sides: Vec<SketchEntityId> = sketch
+        .arcs()
+        .iter()
+        .filter(|other| {
+            other.id != arc.id
+                && other.center == arc.center
+                && !sketch.is_construction(other.id).unwrap_or(false)
+        })
+        .map(|other| other.id)
+        .collect();
+    if sides.len() < 2 {
+        return false;
+    }
+    let cap_at = |center: SketchEntityId| {
+        sketch
+            .arcs()
+            .iter()
+            .filter(|other| {
+                other.id != arc.id
+                    && other.center == center
+                    && !sketch.is_construction(other.id).unwrap_or(false)
+            })
+            .map(|other| other.id)
+            .collect::<Vec<_>>()
+    };
+    let start_caps = cap_at(arc.start);
+    let end_caps = cap_at(arc.end);
+    for (i, &s0) in sides.iter().enumerate() {
+        for &s1 in &sides[i + 1..] {
+            let start_ok = start_caps
+                .iter()
+                .any(|&cap| has_tangent(s0, cap) && has_tangent(s1, cap));
+            let end_ok = end_caps
+                .iter()
+                .any(|&cap| has_tangent(s0, cap) && has_tangent(s1, cap));
+            if start_ok && end_ok {
+                return true;
+            }
+        }
+    }
+    false
+}

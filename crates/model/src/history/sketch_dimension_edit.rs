@@ -102,6 +102,7 @@ impl DocumentSnapshot {
             .get(sketch)?
             .geometry()
             .validate_driving_dimension(dimension, &self.parameters)?;
+        self.validate_arc_slot_width_edit(sketch, dimension)?;
         self.hold_measured_start(sketch, dimension)
     }
     fn scale_for_initial_dimension(
@@ -258,6 +259,94 @@ impl DocumentSnapshot {
             self.parameters
                 .set_value(parameter, value)
                 .map_err(|cause| drive_error(parameter, source, cause))?;
+        }
+        Ok(())
+    }
+    /// Refuse an arc-slot width edit that equals or exceeds twice the driven center-arc radius.
+    fn validate_arc_slot_width_edit(
+        &self,
+        sketch: DocumentSketchId,
+        dimension: SketchConstraintId,
+    ) -> Result<(), SketchError> {
+        let geometry = self.sketches.get(sketch)?.geometry();
+        if geometry.dimension_is_reference(dimension)? {
+            return Ok(());
+        }
+        let Some(constraint) = geometry.constraints().iter().find(|c| c.id == dimension) else {
+            return Ok(());
+        };
+        let (cap_id, cap_radius) = match constraint.relation {
+            PlanarConstraint::Diameter { curve, parameter } => {
+                let Some(val) = self
+                    .parameters
+                    .get(parameter)
+                    .and_then(|s| s.current_value())
+                else {
+                    return Ok(());
+                };
+                (curve, val.value * 0.5)
+            }
+            PlanarConstraint::Radius { curve, parameter } => {
+                let Some(val) = self
+                    .parameters
+                    .get(parameter)
+                    .and_then(|s| s.current_value())
+                else {
+                    return Ok(());
+                };
+                (curve, val.value)
+            }
+            _ => return Ok(()),
+        };
+        let Ok(cap) = geometry.arc(cap_id) else {
+            return Ok(());
+        };
+        // Find concentric side arcs tangent to `cap`.
+        let mut tangent_centers = Vec::new();
+        for c in geometry.constraints() {
+            if let PlanarConstraint::CircularTangent { curves: [a, b], .. } = c.relation {
+                let other = if a == cap_id {
+                    b
+                } else if b == cap_id {
+                    a
+                } else {
+                    continue;
+                };
+                if let Ok(side) = geometry.arc(other) {
+                    tangent_centers.push(side.center);
+                }
+            }
+        }
+        let Some(&shared_center) = tangent_centers
+            .iter()
+            .find(|&&c| tangent_centers.iter().filter(|&&o| o == c).count() >= 2)
+        else {
+            return Ok(());
+        };
+        // Check if center radius is driven by a Distance constraint between shared_center and cap.center.
+        for c in geometry.constraints() {
+            if geometry.dimension_is_reference(c.id).unwrap_or(true) {
+                continue;
+            }
+            if let PlanarConstraint::Distance {
+                points: [p0, p1],
+                parameter,
+                ..
+            } = c.relation
+                && ((p0 == shared_center && p1 == cap.center)
+                    || (p1 == shared_center && p0 == cap.center))
+                && let Some(center_r) = self
+                    .parameters
+                    .get(parameter)
+                    .and_then(|s| s.current_value())
+                && cap_radius >= center_r.value
+            {
+                return Err(SketchError::Definition(format!(
+                    "arc slot width {} exceeds twice center radius {}: inner arc radius must stay positive",
+                    cap_radius * 2.0,
+                    center_r.value
+                )));
+            }
         }
         Ok(())
     }

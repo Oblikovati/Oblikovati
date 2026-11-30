@@ -271,7 +271,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::PreviewExtrude(_)
         | GuiShellAction::CommitExtrudeDraft(..)
         | GuiShellAction::Extrude { .. }
-        | GuiShellAction::DismissSketchPlacementFailure => {
+        | GuiShellAction::DismissSketchPlacementFailure
+        | GuiShellAction::SelectSketchHudField(_) => {
             return None;
         }
         GuiShellAction::Save => ViewportKey::Save,
