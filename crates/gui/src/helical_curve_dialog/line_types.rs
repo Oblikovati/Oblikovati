@@ -1,7 +1,106 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI state types for interactive 3D Sketch Line authoring.
+use super::types::GuiSpatialConstraintFilter;
 use crate::GuiOriginPlaneKind;
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+
+/// Enabled constraint-type filter checkboxes in the 3D Sketch Constraint Visibility dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuiConstraintVisibilityFilters {
+    pub perpendicular: bool,
+    pub tangent: bool,
+    pub coincident: bool,
+    pub collinear: bool,
+    pub parallel: bool,
+    pub smooth_g2: bool,
+    pub equal: bool,
+    pub symmetric: bool,
+    pub fix: bool,
+    pub reference: bool,
+}
+
+impl Default for GuiConstraintVisibilityFilters {
+    fn default() -> Self {
+        Self::all_selected()
+    }
+}
+
+impl GuiConstraintVisibilityFilters {
+    pub const fn all_selected() -> Self {
+        Self {
+            perpendicular: true,
+            tangent: true,
+            coincident: true,
+            collinear: true,
+            parallel: true,
+            smooth_g2: true,
+            equal: true,
+            symmetric: true,
+            fix: true,
+            reference: true,
+        }
+    }
+
+    pub const fn all_cleared() -> Self {
+        Self {
+            perpendicular: false,
+            tangent: false,
+            coincident: false,
+            collinear: false,
+            parallel: false,
+            smooth_g2: false,
+            equal: false,
+            symmetric: false,
+            fix: false,
+            reference: false,
+        }
+    }
+
+    pub const fn is_checked(self, filter: GuiSpatialConstraintFilter) -> bool {
+        match filter {
+            GuiSpatialConstraintFilter::Perpendicular => self.perpendicular,
+            GuiSpatialConstraintFilter::Tangent => self.tangent,
+            GuiSpatialConstraintFilter::Coincident => self.coincident,
+            GuiSpatialConstraintFilter::Collinear => self.collinear,
+            GuiSpatialConstraintFilter::Parallel => self.parallel,
+            GuiSpatialConstraintFilter::SmoothG2 => self.smooth_g2,
+            GuiSpatialConstraintFilter::Equal => self.equal,
+            GuiSpatialConstraintFilter::Symmetric => self.symmetric,
+            GuiSpatialConstraintFilter::Fix => self.fix,
+            GuiSpatialConstraintFilter::Reference => self.reference,
+        }
+    }
+
+    pub fn toggle(&mut self, filter: GuiSpatialConstraintFilter) {
+        let slot = match filter {
+            GuiSpatialConstraintFilter::Perpendicular => &mut self.perpendicular,
+            GuiSpatialConstraintFilter::Tangent => &mut self.tangent,
+            GuiSpatialConstraintFilter::Coincident => &mut self.coincident,
+            GuiSpatialConstraintFilter::Collinear => &mut self.collinear,
+            GuiSpatialConstraintFilter::Parallel => &mut self.parallel,
+            GuiSpatialConstraintFilter::SmoothG2 => &mut self.smooth_g2,
+            GuiSpatialConstraintFilter::Equal => &mut self.equal,
+            GuiSpatialConstraintFilter::Symmetric => &mut self.symmetric,
+            GuiSpatialConstraintFilter::Fix => &mut self.fix,
+            GuiSpatialConstraintFilter::Reference => &mut self.reference,
+        };
+        *slot = !*slot;
+    }
+}
+
+/// Modal state for the 3D Sketch Constraint Visibility filter dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct GuiConstraintVisibilityState {
+    pub open: bool,
+    pub draft: GuiConstraintVisibilityFilters,
+    pub applied: GuiConstraintVisibilityFilters,
+}
+
+impl GuiConstraintVisibilityState {
+    pub fn apply_enabled(self) -> bool {
+        self.draft != self.applied
+    }
+}
 
 /// Category of an entry in the 3D sketch selection/snap candidate list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,6 +274,10 @@ pub struct GuiSpatialLineState {
     pub visible_parallel_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
     pub visible_perpendicular_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
     pub visible_tangent_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
+    pub visible_coincident_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
+    pub visible_axis_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
+    pub visible_on_face_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
+    pub constraint_visibility: GuiConstraintVisibilityState,
     pub selected_bend_annotation: Option<(DocumentSketchId, SketchEntityId)>,
     pub selected_axis_constraint: Option<(DocumentSketchId, SketchEntityId)>,
     pub bend_annotations: Vec<([i32; 2], String, bool)>,

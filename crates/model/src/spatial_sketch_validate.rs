@@ -162,6 +162,7 @@ impl SpatialSketch {
                 .iter()
                 .zip(&other.radius_annotations)
                 .all(|(a, b)| a.same_recipe(b))
+            && self.on_face_constraints == other.on_face_constraints
             && self.dimensions.len() == other.dimensions.len()
             && self
                 .dimensions
@@ -204,6 +205,7 @@ impl SpatialSketch {
             parallel_constraints: self.parallel_constraints.clone(),
             perpendicular_constraints: self.perpendicular_constraints.clone(),
             tangent_constraints: self.tangent_constraints.clone(),
+            on_face_constraints: self.on_face_constraints.clone(),
             length_annotations: self.length_annotations.clone(),
             radius_annotations: self.radius_annotations.clone(),
             dimensions: self.dimensions.clone(),
@@ -235,6 +237,7 @@ impl SpatialSketch {
             recipe.visible,
         )?;
         built.set_validated_dimensions(recipe.dimensions.clone())?;
+        built.set_validated_on_face_constraints(recipe.on_face_constraints.clone())?;
         Ok(built)
     }
 

@@ -112,7 +112,7 @@ impl<
             }
             GuiSpatialSketchAction::ApplyMirror => return Some(self.apply_spatial_mirror()),
             GuiSpatialSketchAction::CloseMirror => self.close_spatial_mirror(),
-            _ => return None,
+            _ => return self.handle_spatial_visibility_action(&action).map(Ok),
         };
         Some(Ok(handled))
     }
@@ -349,15 +349,13 @@ fn is_perpendicular_glyph_shown(
     state: &SpatialLineToolState,
 ) -> bool {
     !rel.hidden
-        && (state.show_constraints
-            || state
-                .fix
-                .shown_entities
-                .contains(&(sketch_id.0, rel.first_line.0))
-            || state
-                .fix
-                .shown_entities
-                .contains(&(sketch_id.0, rel.second_line.0)))
+        && super::line::visibility::pair_glyph_shown(
+            sketch_id,
+            rel.first_line,
+            rel.second_line,
+            state.constraint_visibility.applied.perpendicular,
+            state,
+        )
 }
 
 fn perpendicular_glyph_position(

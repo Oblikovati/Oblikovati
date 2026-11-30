@@ -408,6 +408,7 @@ pub(in crate::owner) fn axis_glyph_position(
         SpatialAxis::X => [0.0, -0.55, 0.0],
         SpatialAxis::Y => [0.55, 0.0, 0.0],
         SpatialAxis::Z => [0.55, 0.0, 0.0],
+        SpatialAxis::Xy | SpatialAxis::Yz | SpatialAxis::Xz => [0.0, 0.35, 0.0],
     };
     Some([mid[0] + offset[0], mid[1] + offset[1], mid[2] + offset[2]])
 }

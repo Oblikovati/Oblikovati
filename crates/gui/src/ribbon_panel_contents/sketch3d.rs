@@ -326,6 +326,14 @@ pub(super) fn constrain_controls(
         size7,
         actions,
     );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Show Constraints");
+            ui.separator();
+            ui.text("Displays constraint information for selected sketch geometry.");
+            ui.text("Constraint Visibility applies display filters.");
+        });
+    }
     let (pos8, _) = icons.appearance.cell(9);
     let col_x = pos8[0];
     let line = state.spatial_line.as_ref();

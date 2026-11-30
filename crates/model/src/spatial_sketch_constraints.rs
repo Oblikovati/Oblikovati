@@ -8,30 +8,36 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
-/// Principal coordinate axis for a 3D sketch axis-alignment constraint.
+/// Principal coordinate axis or plane for a 3D sketch axis/plane-alignment constraint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SpatialAxis {
     X,
     Y,
     Z,
+    Xy,
+    Yz,
+    Xz,
 }
 
 impl SpatialAxis {
-    /// Unit direction vector for this principal axis.
+    /// Unit direction vector for this principal axis or plane reference.
     pub fn unit(self) -> [f64; 3] {
         match self {
-            Self::X => [1.0, 0.0, 0.0],
-            Self::Y => [0.0, 1.0, 0.0],
-            Self::Z => [0.0, 0.0, 1.0],
+            Self::X | Self::Xz => [1.0, 0.0, 0.0],
+            Self::Y | Self::Xy => [0.0, 1.0, 0.0],
+            Self::Z | Self::Yz => [0.0, 0.0, 1.0],
         }
     }
 
-    /// Short display label (`X`, `Y`, `Z`).
+    /// Short display label (`X`, `Y`, `Z`, `XY`, `YZ`, `XZ`).
     pub fn label(self) -> &'static str {
         match self {
             Self::X => "X",
             Self::Y => "Y",
             Self::Z => "Z",
+            Self::Xy => "XY",
+            Self::Yz => "YZ",
+            Self::Xz => "XZ",
         }
     }
 }

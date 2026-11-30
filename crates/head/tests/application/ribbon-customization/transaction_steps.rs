@@ -99,6 +99,7 @@ fn assert_edit_controls(world: &ApplicationWorld, enabled: bool) {
 fn apply(world: &mut ApplicationWorld) {
     for window in [
         "Chamfer",
+        "Constraint Visibility",
         "Fit Mesh Face",
         "Mirror",
         "Ruled Surface",

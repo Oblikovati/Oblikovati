@@ -353,7 +353,12 @@ pub(in crate::owner) fn count_entity_constraints(
         .iter()
         .filter(|c| !c.hidden && (c.point == entity_id || c.curve == entity_id))
         .count();
-    fix + parallel + perpendicular + tangent + colinear + equal + axis + coincident
+    let on_face = sketch
+        .on_face_constraints()
+        .iter()
+        .filter(|c| !c.hidden && c.point == entity_id)
+        .count();
+    fix + parallel + perpendicular + tangent + colinear + equal + axis + coincident + on_face
 }
 
 pub(in crate::owner) fn visible_parallel_glyphs(
@@ -406,15 +411,13 @@ fn is_parallel_glyph_shown(
     state: &SpatialLineToolState,
 ) -> bool {
     !rel.hidden
-        && (state.show_constraints
-            || state
-                .fix
-                .shown_entities
-                .contains(&(sketch_id.0, rel.first_line.0))
-            || state
-                .fix
-                .shown_entities
-                .contains(&(sketch_id.0, rel.second_line.0)))
+        && super::line::visibility::pair_glyph_shown(
+            sketch_id,
+            rel.first_line,
+            rel.second_line,
+            state.constraint_visibility.applied.parallel,
+            state,
+        )
 }
 
 fn parallel_glyph_position(

@@ -246,56 +246,12 @@ fn append_saved_spatial_lines(
             };
             push_segment(axes, mid, text_pos, color, if sel { 2.4 } else { 1.8 }, sel);
         }
-        if state.show_constraints && active_spatial == Some(sketch.id()) {
-            for constraint in sketch.constraints() {
-                if constraint.hidden {
-                    continue;
-                }
-                if let Some(pt) = sketch.point(constraint.point) {
-                    let sel = state.selected_constraint == Some((sketch.id(), constraint.id));
-                    let color = if sel {
-                        LINE_SELECTED_BLUE
-                    } else {
-                        CONSTRAINT_GOLD
-                    };
-                    push_cross_marker_selected(axes, pt.position, 0.28, color, sel);
-                }
-            }
-            for axis in sketch.axis_constraints() {
-                if axis.hidden {
-                    continue;
-                }
-                let sel = state.bend.selected_axis_constraint == Some((sketch.id(), axis.id));
-                let glyph_color = if sel {
-                    LINE_SELECTED_BLUE
-                } else {
-                    CONSTRAINT_GOLD
-                };
-                if let Some(pos) = super::bend::axis_glyph_position(sketch, axis) {
-                    push_cross_marker_selected(axes, pos, 0.24, glyph_color, sel);
-                }
-                if sel
-                    && let Some(line) = sketch.line(axis.line)
-                    && let Some((a, b)) = sketch.line_endpoints(line)
-                {
-                    let dir = axis.axis.unit();
-                    let mid = [
-                        (a[0] + b[0]) * 0.5,
-                        (a[1] + b[1]) * 0.5,
-                        (a[2] + b[2]) * 0.5,
-                    ];
-                    let ext = 4.0;
-                    push_segment(
-                        axes,
-                        add(mid, scale(dir, -ext)),
-                        add(mid, scale(dir, ext)),
-                        LINE_SELECTED_BLUE,
-                        2.0,
-                        true,
-                    );
-                }
-            }
-        }
+        super::line::visibility::append_coincident_axis_and_on_face_glyphs(
+            axes,
+            sketch,
+            state,
+            active_spatial,
+        );
     }
 }
 

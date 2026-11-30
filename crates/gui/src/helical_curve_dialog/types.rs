@@ -80,6 +80,21 @@ pub struct GuiHelicalCurveViewportPick {
 }
 
 /// Actions emitted by 3D Sketch controls and the Helical Curve dialog.
+/// Available constraint-type filter checkboxes in the 3D Sketch Constraint Visibility dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum GuiSpatialConstraintFilter {
+    Perpendicular,
+    Tangent,
+    Coincident,
+    Collinear,
+    Parallel,
+    SmoothG2,
+    Equal,
+    Symmetric,
+    Fix,
+    Reference,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiSpatialSketchAction {
     Start,
@@ -124,6 +139,13 @@ pub enum GuiSpatialSketchAction {
     StartPerpendicularFromSearch,
     StartTangent,
     StartShowConstraints,
+    OpenConstraintVisibilityDialog,
+    ToggleConstraintVisibilityFilter(GuiSpatialConstraintFilter),
+    ConstraintVisibilitySelectAll,
+    ConstraintVisibilityClearAll,
+    ApplyConstraintVisibility,
+    AcceptConstraintVisibility,
+    CancelConstraintVisibility,
     ApplyFixToSelected,
     RemoveFixFromSelected,
     DeleteSelectedEntity,
@@ -205,6 +227,13 @@ impl GuiSpatialSketchAction {
             | Self::StartPerpendicularFromSearch
             | Self::StartTangent
             | Self::StartShowConstraints
+            | Self::OpenConstraintVisibilityDialog
+            | Self::ToggleConstraintVisibilityFilter(_)
+            | Self::ConstraintVisibilitySelectAll
+            | Self::ConstraintVisibilityClearAll
+            | Self::ApplyConstraintVisibility
+            | Self::AcceptConstraintVisibility
+            | Self::CancelConstraintVisibility
             | Self::ApplyFixToSelected
             | Self::RemoveFixFromSelected
             | Self::DeleteSelectedEntity

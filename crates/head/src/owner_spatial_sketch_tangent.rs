@@ -97,6 +97,7 @@ impl Default for SpatialLineToolState {
             snap_object: true,
             infer_constraints: true,
             show_constraints: false,
+            constraint_visibility: Default::default(),
             coincident_error: false,
             selected_line: None,
             reposition_preview: false,
@@ -454,15 +455,13 @@ fn is_tangent_glyph_shown(
     state: &SpatialLineToolState,
 ) -> bool {
     !rel.hidden
-        && (state.show_constraints
-            || state
-                .fix
-                .shown_entities
-                .contains(&(sketch_id.0, rel.spline.0))
-            || state
-                .fix
-                .shown_entities
-                .contains(&(sketch_id.0, rel.connected_curve.0)))
+        && super::line::visibility::pair_glyph_shown(
+            sketch_id,
+            rel.spline,
+            rel.connected_curve,
+            state.constraint_visibility.applied.tangent,
+            state,
+        )
 }
 
 fn tangent_glyph_position(
