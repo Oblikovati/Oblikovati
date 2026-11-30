@@ -32,6 +32,7 @@ glyph_catalog! {
     Polygon => "polygon",
     SlotCenterToCenter => "slot-center-to-center",
     SlotOverall => "slot-overall",
+    SlotCenterPoint => "slot-center-point",
     SplineInterpolation => "spline",
     BridgeCurve => "bridge-curve",
     Dimension => "dimension",

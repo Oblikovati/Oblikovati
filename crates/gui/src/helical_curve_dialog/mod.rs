@@ -28,9 +28,7 @@ use crate::{
 };
 use helix_ui::{GuiHelicalCurveTableRow, GuiHelixEndCondition};
 use imgui::Ui;
-use oblikovati_model::{
-    document_sketch::DocumentSketchId, sketch::SketchEntityId, spatial_sketch::SpatialSketchHelix,
-};
+use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 use types::{
     GuiHelicalCurveDefinition, GuiHelicalCurvePreview, GuiHelicalCurveRequest,
     GuiSpatialSketchAction,
