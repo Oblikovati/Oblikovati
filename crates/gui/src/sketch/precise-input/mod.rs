@@ -108,6 +108,8 @@ pub(crate) struct PreciseInputBar {
     copy_option: bool,
     copy_active: bool,
     copy_base_generation: u64,
+    rotate_option: bool,
+    rotate_active: bool,
     first: PreciseField,
     second: PreciseField,
     mode: GuiPreciseMode,
@@ -196,6 +198,27 @@ impl PreciseInputBar {
         self.copy_option = enabled;
         self.open.set_open(enabled);
     }
+    pub(crate) fn sync_rotate_context(&mut self, status: Option<&crate::GuiSketchRotateStatus>) {
+        let Some(_status) = status else {
+            self.rotate_active = false;
+            return;
+        };
+        if !self.rotate_active {
+            if self.open.is_requested() {
+                self.rotate_option = true;
+            } else {
+                self.open.set_open(self.rotate_option);
+            }
+            self.rotate_active = true;
+        }
+    }
+    pub(crate) fn rotate_option(&self) -> bool {
+        self.rotate_option
+    }
+    pub(crate) fn set_rotate_option(&mut self, enabled: bool) {
+        self.rotate_option = enabled;
+        self.open.set_open(enabled);
+    }
     fn toggle_visibility(&mut self) {
         self.open.set_open(!self.open.is_requested());
         if self.move_active {
@@ -203,6 +226,9 @@ impl PreciseInputBar {
         }
         if self.copy_active {
             self.copy_option = self.open.is_requested();
+        }
+        if self.rotate_active {
+            self.rotate_option = self.open.is_requested();
         }
     }
     /// Draw while open and a command takes points; a command that ends drops what was typed.
@@ -264,6 +290,11 @@ impl PreciseInputBar {
             if self.copy_active {
                 self.copy_option = false;
             }
+            if self.rotate_active {
+                actions.push(GuiShellAction::SketchRotate(
+                    crate::GuiSketchRotateAction::ConfirmPreciseCenter,
+                ));
+            }
         }
     }
     fn show_full_controls(&self, hovered: bool) -> bool {
@@ -280,7 +311,7 @@ impl PreciseInputBar {
             self.second = PreciseField::default();
         }
         ui.same_line();
-        self.options(ui);
+        self.options(ui, actions);
         let second_unit = if self.mode == GuiPreciseMode::XAndY {
             &target.units[0]
         } else {
@@ -317,14 +348,22 @@ impl PreciseInputBar {
         ui.same_line_with_spacing(0., 12.);
         let second = coordinate_field(ui, second_label, &mut self.second);
         if (first || second) && valid_number(&self.first.text) && valid_number(&self.second.text) {
+            let (first_val, second_val) = if self.rotate_active {
+                (self.first.text.clone(), self.second.text.clone())
+            } else {
+                self.first.typed = false;
+                self.second.typed = false;
+                (
+                    std::mem::take(&mut self.first.text),
+                    std::mem::take(&mut self.second.text),
+                )
+            };
             actions.push(GuiShellAction::PrecisePoint(GuiPrecisePoint {
-                first: std::mem::take(&mut self.first.text),
-                second: std::mem::take(&mut self.second.text),
+                first: first_val,
+                second: second_val,
                 mode: self.mode,
                 relative: self.relative,
             }));
-            self.first.typed = false;
-            self.second.typed = false;
         }
     }
     fn reference_control(&mut self, ui: &Ui) {
@@ -378,7 +417,7 @@ impl PreciseInputBar {
             }
         }
     }
-    fn options(&mut self, ui: &Ui) {
+    fn options(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
         if ui.button("...##precise-input-options-button") {
             ui.open_popup(OPTIONS);
         }
@@ -404,6 +443,11 @@ impl PreciseInputBar {
             self.open.set_open(false);
             if self.copy_active {
                 self.copy_option = false;
+            }
+            if self.rotate_active {
+                actions.push(GuiShellAction::SketchRotate(
+                    crate::GuiSketchRotateAction::ConfirmPreciseCenter,
+                ));
             }
         }
     }

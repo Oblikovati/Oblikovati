@@ -137,6 +137,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::EditSketchPattern { .. }
         | GuiShellAction::SketchMove(_)
         | GuiShellAction::SketchCopy(_)
+        | GuiShellAction::SketchRotate(_)
         | GuiShellAction::SketchChamfer(_)
         | GuiShellAction::SketchTrim(_)
         | GuiShellAction::SketchCurvature(_)

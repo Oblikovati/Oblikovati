@@ -201,6 +201,14 @@ mod rectangle_three_point;
 mod rectangle_three_point_center;
 #[path = "rectangle-two-point/steps.rs"]
 mod rectangle_two_point;
+#[path = "rotate/constraint_steps.rs"]
+mod rotate_constraint_steps;
+#[path = "rotate/core_steps.rs"]
+mod rotate_core_steps;
+#[path = "rotate/helpers.rs"]
+mod rotate_helpers;
+#[path = "rotate/multi_policy_steps.rs"]
+mod rotate_multi_policy_steps;
 #[path = "sketch-preferences/axes.rs"]
 mod sketch_preferences_axes;
 #[path = "sketch-preferences/hud.rs"]
@@ -285,6 +293,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-three-point",
     "rectangle-three-point-center",
     "rectangle-two-point",
+    "rotate",
     "spline-interpolation",
     "symmetric",
     "tangent",

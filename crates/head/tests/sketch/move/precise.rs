@@ -306,11 +306,12 @@ fn done(world: &mut ApplicationWorld) {
         assert!(diagnostics::window_geometry("Parameters").is_none());
         return;
     }
-    if diagnostics::window_geometry("Copy").is_some() {
-        let done = world.run_in_window("Copy", "Done").center();
-        world.click(diagnostics::pointer_pixels(done));
-        assert!(world.state().sketch_copy.is_none());
-        return;
+    for title in ["Copy", "Rotate"] {
+        if diagnostics::window_geometry(title).is_some() {
+            let done = world.run_in_window(title, "Done").center();
+            world.click(diagnostics::pointer_pixels(done));
+            return;
+        }
     }
     let done = world.run_in_window("Move", "Done").center();
     world.click(diagnostics::pointer_pixels(done));

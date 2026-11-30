@@ -56,6 +56,7 @@ mod geometric_constraints;
 pub use authoring::{SketchPointInput, SketchPrimitiveCreation};
 pub use geometric_authoring::SketchGeometricConstraintCreation;
 mod dependencies;
+mod detach;
 mod dimension_measurement;
 mod dimension_placement;
 mod dimension_preview;

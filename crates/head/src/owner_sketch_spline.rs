@@ -112,25 +112,21 @@ impl<
         {
             return Some(preview.clone());
         }
-        if let Some(SketchToolState::Move(tool)) = &self.sketch_tool {
-            let available =
-                self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-                    && self
-                        .files
-                        .workspace()
-                        .session(tool.edit.document)
-                        .is_ok_and(|session| !session.in_transaction());
-            return available.then(|| tool.preview.clone()).flatten();
-        }
-        if let Some(SketchToolState::Copy(tool)) = &self.sketch_tool {
-            let available =
-                self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-                    && self
-                        .files
-                        .workspace()
-                        .session(tool.edit.document)
-                        .is_ok_and(|session| !session.in_transaction());
-            return available.then(|| tool.preview.clone()).flatten();
+        if let Some((edit, generation, preview)) = match &self.sketch_tool {
+            Some(SketchToolState::Move(tool)) => Some((tool.edit, tool.generation, &tool.preview)),
+            Some(SketchToolState::Copy(tool)) => Some((tool.edit, tool.generation, &tool.preview)),
+            Some(SketchToolState::Rotate(tool)) => {
+                Some((tool.edit, tool.generation, &tool.preview))
+            }
+            _ => None,
+        } {
+            let available = self.sketch_context_valid(edit.document, edit.sketch, generation)
+                && self
+                    .files
+                    .workspace()
+                    .session(edit.document)
+                    .is_ok_and(|session| !session.in_transaction());
+            return available.then(|| preview.clone()).flatten();
         }
         if let Some(SketchToolState::Block(tool)) = &self.sketch_tool {
             return self

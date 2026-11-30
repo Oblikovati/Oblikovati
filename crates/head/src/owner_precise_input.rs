@@ -43,18 +43,7 @@ impl<
                 let r = self.place_precise_point(&mut t, point);
                 (SketchToolState::Placement(t), r)
             }
-            SketchToolState::Move(mut t) => {
-                let r = self.precise_move_point(&mut t, point);
-                (SketchToolState::Move(t), r)
-            }
-            SketchToolState::Copy(mut t) => {
-                let r = self.precise_copy_point(&mut t, point);
-                (SketchToolState::Copy(t), r)
-            }
-            other => (
-                other,
-                Err(format!("precise point {point:?}: expected a point tool")),
-            ),
+            other => self.precise_transform_point(other, point),
         };
         self.sketch_tool = Some(tool);
         result.map(|()| true)

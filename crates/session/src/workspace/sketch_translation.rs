@@ -60,4 +60,20 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
             transform,
         )
     }
+    /// Remove blocking constraints, detach shared points, and apply a rigid edit in one history step.
+    /// Example: `commands.transform_sketch_entities_detaching(sketch, &entities, &locks, transform)?;`.
+    pub fn transform_sketch_entities_detaching(
+        &mut self,
+        sketch: DocumentSketchId,
+        entities: &[SketchEntityId],
+        remove_constraints: &[SketchConstraintId],
+        transform: SketchSelectionTransform,
+    ) -> Result<Vec<SketchEntityId>, CommandError<SketchError>> {
+        self.session.transform_sketch_entities_detaching(
+            sketch,
+            entities,
+            remove_constraints,
+            transform,
+        )
+    }
 }

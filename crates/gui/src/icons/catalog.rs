@@ -81,6 +81,7 @@ glyph_catalog! {
     Preferences => "preferences",
     Customize => "custom",
     Copy => "copy",
+    Rotate => "rotate",
     Find => "find",
     Delete => "delete",
     CenterPoint => "center-point",

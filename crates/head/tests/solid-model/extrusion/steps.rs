@@ -219,6 +219,7 @@ fn cancel_extrusion(world: &mut ApplicationWorld) {
         "Match Edge",
         "Make Uniform",
         "Align Form",
+        "Rotate could not be completed",
     ] {
         if super::diagnostics::window_geometry(window).is_some() {
             let button = world.run_in_window(window, "Cancel").center();

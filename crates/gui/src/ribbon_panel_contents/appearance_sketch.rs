@@ -142,6 +142,10 @@ pub(super) fn modify(
             "Copy",
             GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Start),
         ),
+        (
+            "Rotate",
+            GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start),
+        ),
         ("Delete", GuiShellAction::DeleteSketchSelection),
         (
             "Trim",

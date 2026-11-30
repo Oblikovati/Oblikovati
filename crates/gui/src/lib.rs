@@ -132,6 +132,10 @@ pub use sketch::{
     move_tool::{GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus},
     precise_input::{GuiPreciseMode, GuiPrecisePoint, GuiPreciseTarget, GuiTriadCommand},
     region_properties::GuiRegionPanel,
+    rotate_tool::{
+        GuiSketchRotateAction, GuiSketchRotateDimPolicy, GuiSketchRotateGeomPolicy,
+        GuiSketchRotateStage, GuiSketchRotateStatus,
+    },
     text::*,
     trim::GuiSketchTrimAction,
 };

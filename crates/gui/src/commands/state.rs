@@ -308,6 +308,7 @@ pub struct GuiCommandState {
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,
     /// Current canvas copy stage when the Copy tool is open.
     pub sketch_copy: Option<crate::GuiSketchCopyStatus>,
+    pub sketch_rotate: Option<crate::GuiSketchRotateStatus>,
     pub sketch_chamfer: Option<crate::GuiSketchChamferStatus>,
     pub auto_dimension: Option<crate::GuiAutoDimensionStatus>,
     /// True while the interactive sketch Trim command is active.

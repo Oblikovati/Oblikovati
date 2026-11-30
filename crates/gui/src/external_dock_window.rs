@@ -34,6 +34,7 @@ pub(crate) struct ExternalDockWindows {
     pub region: ExternalDockWindow,
     pub sketch_move: ExternalDockWindow,
     pub sketch_copy: ExternalDockWindow,
+    pub sketch_rotate: ExternalDockWindow,
     pub sketch_chamfer: ExternalDockWindow,
     pub auto_dimension: ExternalDockWindow,
 }
@@ -45,6 +46,7 @@ impl Default for ExternalDockWindows {
             region: ExternalDockWindow::new("Region Properties"),
             sketch_move: ExternalDockWindow::new("Move"),
             sketch_copy: ExternalDockWindow::new("Copy"),
+            sketch_rotate: ExternalDockWindow::new("Rotate"),
             sketch_chamfer: ExternalDockWindow::new("2D Chamfer"),
             auto_dimension: ExternalDockWindow::new("Auto Dimension"),
         }
@@ -57,6 +59,8 @@ impl ExternalDockWindows {
         self.region.synchronize(state.region_properties.is_some());
         self.sketch_move.synchronize(state.sketch_move.is_some());
         self.sketch_copy.synchronize(state.sketch_copy.is_some());
+        self.sketch_rotate
+            .synchronize(state.sketch_rotate.is_some());
         self.sketch_chamfer
             .synchronize(state.sketch_chamfer.is_some());
         self.auto_dimension
@@ -78,6 +82,9 @@ impl ExternalDockWindows {
                 crate::GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Done) => {
                     self.sketch_copy.synchronize(false)
                 }
+                crate::GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Done) => {
+                    self.sketch_rotate.synchronize(false)
+                }
                 crate::GuiShellAction::SketchChamfer(
                     crate::GuiSketchChamferAction::Ok | crate::GuiSketchChamferAction::Cancel,
                 ) => self.sketch_chamfer.synchronize(false),
@@ -97,6 +104,7 @@ impl ExternalDockWindows {
         self.region.register_dockable(registry)?;
         self.sketch_move.register_dockable(registry)?;
         self.sketch_copy.register_dockable(registry)?;
+        self.sketch_rotate.register_dockable(registry)?;
         self.sketch_chamfer.register_dockable(registry)?;
         self.auto_dimension.register_dockable(registry)
     }

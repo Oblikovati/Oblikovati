@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch editing services called by the desktop frame loop.
+use oblikovati_gui::{
+    GuiSketchChamferAction, GuiSketchCopyAction, GuiSketchMoveAction, GuiSketchRotateAction,
+    GuiSketchTrimAction,
+};
 /// Route sketch editing to its owner; example: `work.edit_sketch_from_gui(true)?`.
 pub trait HeadSketchWork {
     /// Change the active sketch's surrounding model display.
@@ -359,37 +363,31 @@ pub trait HeadSketchWork {
         ))
     }
     /// Start or finish the sketch Move tool; example: `work.sketch_move_from_gui(action)?`.
-    fn sketch_move_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchMoveAction,
-    ) -> Result<bool, String> {
+    fn sketch_move_from_gui(&mut self, action: GuiSketchMoveAction) -> Result<bool, String> {
         Err(format!(
             "sketch move {action:?}: expected an active sketch owner"
         ))
     }
     /// Start or finish the sketch Copy tool; example: `work.sketch_copy_from_gui(action)?`.
-    fn sketch_copy_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchCopyAction,
-    ) -> Result<bool, String> {
+    fn sketch_copy_from_gui(&mut self, action: GuiSketchCopyAction) -> Result<bool, String> {
         Err(format!(
             "sketch copy {action:?}: expected an active sketch owner"
         ))
     }
+    /// Start or finish the sketch Rotate tool; example: `work.sketch_rotate_from_gui(action)?`.
+    fn sketch_rotate_from_gui(&mut self, action: GuiSketchRotateAction) -> Result<bool, String> {
+        Err(format!(
+            "sketch rotate {action:?}: expected an active sketch owner"
+        ))
+    }
     /// Update or finish the 2D Sketch Chamfer tool; example: `work.sketch_chamfer_from_gui(action)?`.
-    fn sketch_chamfer_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchChamferAction,
-    ) -> Result<bool, String> {
+    fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
         Err(format!(
             "sketch chamfer {action:?}: expected an active sketch owner"
         ))
     }
     /// Start or cancel the sketch Trim tool; example: `work.sketch_trim_from_gui(action)?`.
-    fn sketch_trim_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchTrimAction,
-    ) -> Result<bool, String> {
+    fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         Err(format!(
             "sketch trim {action:?}: expected an active sketch owner"
         ))
