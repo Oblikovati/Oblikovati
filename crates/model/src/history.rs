@@ -118,6 +118,7 @@ pub struct DocumentSnapshot {
     pub model_states: Option<crate::model_state::ModelStateMembers>,
     pub ipart_factory: Option<crate::ipart_factory::IpartFactory>,
     pub body_names: std::collections::BTreeMap<String, String>,
+    pub origin_visibility: crate::origin_visibility::OriginVisibility,
     pub export_objects: std::collections::BTreeMap<String, bool>,
     /// Named design views, in the order they were made.
     pub design_views: Vec<String>,

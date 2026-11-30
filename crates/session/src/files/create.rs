@@ -126,6 +126,9 @@ fn initial_history(package: &DocumentPackage) -> Result<DocumentEditHistory, Fil
         body_names: package
             .restore_body_names()
             .map_err(FileWorkspaceError::Package)?,
+        origin_visibility: package
+            .restore_origin_visibility()
+            .map_err(FileWorkspaceError::Package)?,
         export_objects: package
             .restore_export_objects()
             .map_err(FileWorkspaceError::Package)?,

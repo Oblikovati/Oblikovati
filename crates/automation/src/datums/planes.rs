@@ -67,7 +67,7 @@ pub(super) fn list_evaluated(
         snapshot,
         DatumCollection::Planes,
         request.include_construction,
-        origins::planes()?,
+        origins::planes(snapshot)?,
         plane_info,
         evaluation,
     )?;

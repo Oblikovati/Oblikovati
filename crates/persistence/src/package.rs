@@ -35,6 +35,7 @@ mod legacy_sketch;
 pub use legacy_sketch::LegacySketchCandidate;
 mod model_states;
 mod named_views;
+mod origin_visibility;
 mod parameters;
 mod part_design_views;
 mod properties;

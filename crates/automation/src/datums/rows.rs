@@ -40,7 +40,7 @@ pub(super) fn points_evaluated(
         snapshot,
         DatumCollection::Points,
         request.include_construction,
-        vec![origins::point()],
+        vec![origins::point(snapshot)],
         point_info,
         evaluation,
     )?;

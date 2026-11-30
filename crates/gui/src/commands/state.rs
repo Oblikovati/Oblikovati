@@ -326,6 +326,7 @@ pub struct GuiCommandState {
     pub sketch_text_field_sources: Option<std::sync::Arc<crate::GuiSketchTextFieldSources>>,
     pub sketch_text_editor_fields: Option<std::sync::Arc<crate::GuiSketchTextEditorFields>>,
     pub origin_planes: Vec<crate::GuiOriginPlane>,
+    pub origin_visibility: oblikovati_model::origin_visibility::OriginVisibility,
     /// Active Work Point construction workflow state and grounded triad projection.
     pub work_point: Option<crate::GuiWorkPointState>,
     /// Visible evaluated Work Points projected into framebuffer pixels.
@@ -335,6 +336,7 @@ pub struct GuiCommandState {
     /// Projected display segments grouped by the selected exact edge.
     pub selected_edge_outlines: Vec<Vec<[[i32; 2]; 2]>>,
     pub origin_axes: Vec<crate::GuiOriginAxis>,
+    pub origin_center: Option<[i32; 2]>,
     /// Active status prompt while an interactive Work Axis command is running.
     pub work_axis_prompt: Option<String>,
     /// Projected visible user work axes and their browser selection highlight state.

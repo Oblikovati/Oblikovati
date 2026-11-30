@@ -21,18 +21,20 @@ mod reference;
 mod rows;
 mod scalars;
 mod sketch_inputs;
+mod visibility;
 pub(crate) use input::axis_reference;
 pub(crate) use planes::resolve_work_plane_reference;
 pub use planes::{requires_part_replay, work_plane_reference};
 pub(crate) use sketch_inputs::sketch_plane_at_index;
 
 /// Methods use the existing API contract and the one file-owned datum program.
-pub const DATUM_COMMAND_METHODS: [&str; 5] = [
+pub const DATUM_COMMAND_METHODS: [&str; 6] = [
     METHOD_WORK_POINTS_CREATE,
     METHOD_WORK_AXES_CREATE,
     METHOD_WORK_PLANES_CREATE,
     METHOD_WORK_PLANES_REDEFINE,
     METHOD_WORK_PLANES_FLIP_NORMAL,
+    METHOD_WORK_FEATURES_SET_VISIBLE,
 ];
 pub const DATUM_QUERY_METHODS: [&str; 3] = [
     METHOD_WORK_POINTS_LIST,
@@ -80,6 +82,9 @@ pub(super) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     }
     if method == METHOD_WORK_PLANES_FLIP_NORMAL {
         return flip::apply(files, decode(method, request)?);
+    }
+    if method == METHOD_WORK_FEATURES_SET_VISIBLE {
+        return visibility::apply(files, decode(method, request)?);
     }
     create(files, method, request)
 }

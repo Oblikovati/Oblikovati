@@ -62,6 +62,7 @@ pub(super) fn advance_gui(
         commands.feature_edges = dimension_labels::projected_browser_outline(window, owner);
     }
     commands.origin_axes = dimension_labels::origin_axis_lines(window, &commands);
+    commands.origin_center = dimension_labels::origin_center_pixel(window, &commands);
     follow_view_projection(window);
     commands.view_axes = window
         .view_camera()

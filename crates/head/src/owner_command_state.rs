@@ -435,11 +435,13 @@ impl<
             sketch_at_ready: self.sketch_tool.is_none() && self.active_sketch_edit().is_some(),
             // Projected by the frame, which owns the camera.
             origin_planes: Vec::new(),
+            origin_visibility: session.snapshot().origin_visibility.clone(),
             work_point: self.gui_work_point_state(document),
             work_points: self.gui_work_point_markers(document),
             feature_edges: Vec::new(),
             selected_edge_outlines: Vec::new(),
             origin_axes: Vec::new(),
+            origin_center: None,
             work_axis_prompt: self.gui_work_axis_prompt(document),
             work_axes: Vec::new(),
             view_axes: None,

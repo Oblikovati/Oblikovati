@@ -258,6 +258,8 @@ fn capture_nonparameter_sections(
         .map_err(SnapshotPackageError::Codec)?
         .with_sketch_reservations(&snapshot.sketches, sketch_marks)
         .map_err(SnapshotPackageError::Codec)?
+        .with_origin_visibility(&snapshot.origin_visibility)
+        .map_err(SnapshotPackageError::Codec)?
         .with_body_names(&snapshot.body_names)
         .map_err(SnapshotPackageError::Codec)?
         .with_export_objects(&snapshot.export_objects)

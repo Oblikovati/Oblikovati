@@ -282,6 +282,20 @@ fn automatic_origin_reach(bounds: Option<[[f64; 3]; 2]>) -> f64 {
     }
 }
 
+/// Project the built-in origin center point into framebuffer pixels.
+pub(super) fn origin_center_pixel(
+    window: &dyn HeadWindow,
+    commands: &oblikovati_gui::GuiCommandState,
+) -> Option<[i32; 2]> {
+    if commands.document.is_none()
+        || (commands.authoring != oblikovati_gui::GuiAuthoringContext::Part
+            && commands.document_type != Some(oblikovati_api::types::DOCUMENT_ASSEMBLY))
+    {
+        return None;
+    }
+    window.model_pixel([0., 0., 0.]).ok()
+}
+
 /// Project the origin axes at fixed and scene-sized reaches.
 pub(super) fn origin_axis_lines(
     window: &dyn HeadWindow,

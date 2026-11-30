@@ -21,6 +21,7 @@ fn document_with_depth() -> DocumentSnapshot {
         model_states: None,
         ipart_factory: None,
         body_names: Default::default(),
+        origin_visibility: Default::default(),
         export_objects: Default::default(),
         design_views: Default::default(),
         part_design_views: None,
