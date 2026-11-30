@@ -79,6 +79,16 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         }
         IconGlyph::Point => include_str!("../../assets/identity/cmd-sketch-point-32.svg"),
         IconGlyph::Ellipse => include_str!("../../assets/identity/cmd-sketch-ellipse-32.svg"),
+        IconGlyph::Polygon => include_str!("../../assets/identity/cmd-sketch-polygon-32.svg"),
+        IconGlyph::SlotCenterToCenter => {
+            include_str!("../../assets/identity/cmd-sketch-slot-center-to-center-32.svg")
+        }
+        IconGlyph::SlotOverall => {
+            include_str!("../../assets/identity/cmd-sketch-slot-overall-32.svg")
+        }
+        IconGlyph::SlotCenterPoint => {
+            include_str!("../../assets/identity/cmd-sketch-slot-center-point-32.svg")
+        }
         IconGlyph::Coincident => include_str!("../../assets/identity/cmd-sketch-coincident-32.svg"),
         IconGlyph::Collinear => include_str!("../../assets/identity/cmd-sketch-collinear-32.svg"),
         IconGlyph::Parallel => include_str!("../../assets/identity/cmd-sketch-parallel-32.svg"),
@@ -100,12 +110,14 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::ParallelYz => {
             include_str!("../../assets/identity/cmd-sketch3d-parallel-yz-plane-32.svg")
         }
+        IconGlyph::OnFace => include_str!("../../assets/identity/cmd-sketch3d-on-face-32.svg"),
         IconGlyph::Perpendicular => {
             include_str!("../../assets/identity/cmd-sketch-perpendicular-32.svg")
         }
         IconGlyph::Horizontal => include_str!("../../assets/identity/cmd-sketch-horizontal-32.svg"),
         IconGlyph::Vertical => include_str!("../../assets/identity/cmd-sketch-vertical-32.svg"),
         IconGlyph::Tangent => include_str!("../../assets/identity/cmd-sketch-tangent-32.svg"),
+        IconGlyph::Smooth => include_str!("../../assets/identity/cmd-sketch3d-smooth-g2-32.svg"),
         IconGlyph::Concentric => include_str!("../../assets/identity/cmd-sketch-concentric-32.svg"),
         IconGlyph::Equal => include_str!("../../assets/identity/cmd-sketch-equal-32.svg"),
         IconGlyph::Fix => include_str!("../../assets/identity/cmd-sketch-fix-32.svg"),

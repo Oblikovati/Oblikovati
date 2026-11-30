@@ -46,12 +46,12 @@ fn mixed_scalar_reference_and_display_edit_is_one_atomic_command() {
     args.size = Some(explicit_size());
     let reply = redefine(&mut files, &mut source, &args).unwrap();
     assert_explicit(&reply.plane);
-    assert_eq!(reply.plane.origin, Some(vec![2.0, 0.0, 0.0]));
+    assert_eq!(reply.plane.origin, Some(vec![20.0, 0.0, 0.0]));
     assert_eq!(scalar_id(&files, document), scalar);
     files.commands(document).unwrap().undo().unwrap();
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 0.5])
+        Some(vec![0.0, 0.0, 5.0])
     );
     assert!(!plane_rows(&files, true)[3].grounded);
 }
@@ -80,14 +80,14 @@ fn defaults_report_current_rectangles_and_origin_extents() {
     );
     assert_eq!(
         rows[3].size,
-        Some(vec![Some(vec![-5.0, -5.0, 5.0]), Some(vec![5.0, 5.0, 5.0])])
+        Some(vec![Some(vec![-5.0, -5.0, 0.5]), Some(vec![5.0, 5.0, 0.5])])
     );
     assert!(!rows[3].grounded && !rows[3].auto_resize);
     Client::new(FileHost::new(&mut files, &mut source, "test"))
         .work_planes()
         .flip_normal(&FlipWorkPlaneArgs { index: 3 })
         .unwrap();
-    let expected = vec![Some(vec![-5.0, 5.0, 5.0]), Some(vec![5.0, -5.0, 5.0])];
+    let expected = vec![Some(vec![-5.0, 5.0, 0.5]), Some(vec![5.0, -5.0, 0.5])];
     assert_eq!(plane_rows(&files, true)[3].size, Some(expected));
 }
 
@@ -130,13 +130,13 @@ fn grounded_and_auto_resize_flags_do_not_freeze_a_live_offset() {
     assert!(reply.plane.grounded && reply.plane.auto_resize);
     edit_driver(&mut files, document, "8 cm");
     let plane = &plane_rows(&files, true)[3];
-    assert_eq!(plane.origin, Some(vec![0.0, 0.0, 4.0]));
+    assert_eq!(plane.origin, Some(vec![0.0, 0.0, 40.0]));
     assert_live_rectangle(plane);
     files.save(document, "test", &mut source).unwrap();
     reopen_with_observer(&mut files, document, &mut source, QueryObserver::default());
     let plane = &plane_rows(&files, true)[3];
     assert!(plane.grounded && plane.auto_resize);
-    assert_eq!(plane.origin, Some(vec![0.0, 0.0, 4.0]));
+    assert_eq!(plane.origin, Some(vec![0.0, 0.0, 40.0]));
 }
 
 fn assert_live_rectangle(plane: &WorkPlaneInfo) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{ViewTarget, Viewport};
+use super::{NativeWindow, ViewTarget, Viewport};
 
 impl Viewport {
     /// Dispatch an application-bar window action; example: `view.window_action(ViewportWindowAction::Minimize)?`.
@@ -53,17 +53,26 @@ impl Viewport {
 
     /// Update native presentation status without changing geometry; example: `view.set_title("Oblikovati - feature failed")?`.
     pub fn set_title(&mut self, title: &str) -> Result<(), String> {
-        self.live()?;
-        let Some(ViewTarget::Native(native)) = &self.target else {
-            return Err(format!(
-                "viewport {}: expected a native title target",
-                self.id
-            ));
-        };
-        native.set_title(title)
+        self.native_title_target()?.set_title(title)
+    }
+    /// Publish the title owned by the frame loop, coalescing unchanged titles on the same X11 target.
+    /// Example: `view.publish_owned_title("Oblikovati - active part")?`.
+    pub fn publish_owned_title(&mut self, title: &str) -> Result<(), String> {
+        let target = self.native_title_target()?;
+        #[cfg(target_os = "linux")]
+        {
+            target.publish_owned_title(title)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            target.set_title(title)
+        }
     }
     /// Read the actual native window title; example: `view.native_title()?` checks displayed status metadata.
     pub fn native_title(&self) -> Result<String, String> {
+        self.native_title_target()?.title()
+    }
+    fn native_title_target(&self) -> Result<&NativeWindow, String> {
         self.live()?;
         let Some(ViewTarget::Native(native)) = &self.target else {
             return Err(format!(
@@ -71,6 +80,6 @@ impl Viewport {
                 self.id
             ));
         };
-        native.title()
+        Ok(native)
     }
 }

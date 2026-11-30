@@ -63,6 +63,10 @@ name = "profile_regions"
 path = "tests/profile_regions.rs"
 
 [[test]]
+name = "tilted_arc_profile"
+path = "tests/tilted_arc_profile.rs"
+
+[[test]]
 name = "planar_intersections"
 path = "tests/planar_intersections.rs"
 
@@ -184,3 +188,7 @@ path = "tests/freeform_sphere_replay.rs"
 [[test]]
 name = "freeform_cylinder_replay"
 path = "tests/freeform_cylinder_replay.rs"
+
+[[test]]
+name = "mirror_cuts_replay"
+path = "tests/mirror_cuts_replay.rs"

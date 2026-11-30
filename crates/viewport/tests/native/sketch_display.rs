@@ -29,6 +29,7 @@ pub(super) fn packet() -> ViewportSketchDisplay {
         blocks: vec![],
         curvature: Vec::new(),
         line_color: None,
+        entity_states: Default::default(),
     }
 }
 pub(super) fn open_display(title: &str) -> (ViewportRuntime, Viewport) {
@@ -64,6 +65,39 @@ fn committed_geometry_survives_preview_clear_and_reports_local_failures() {
     verify_local_decline(&mut view, packet, &baseline);
     view.set_sketch_display(&[]).unwrap();
     assert_black(&view.redraw().unwrap());
+    close_display(&runtime, &mut view);
+}
+#[test]
+fn curvature_overlay_updates_and_clears_without_changing_the_sketch() {
+    let (runtime, mut view) = open_display("Curvature display");
+    let mut source = packet();
+    view.set_sketch_display(std::slice::from_ref(&source))
+        .unwrap();
+    let baseline = view.redraw().unwrap();
+    source
+        .curvature
+        .push(oblikovati_viewport::ViewportSketchCurvature {
+            entity: Id(2),
+            intervals: 16,
+            envelope_ratio: 0.25,
+        });
+    view.set_sketch_display(std::slice::from_ref(&source))
+        .unwrap();
+    let sparse = view.redraw().unwrap();
+    assert_ne!(baseline.rgba, sparse.rgba);
+    assert!(view.sketch_display_declines().unwrap().is_empty());
+    source.curvature[0].intervals = 32;
+    view.set_sketch_display(std::slice::from_ref(&source))
+        .unwrap();
+    assert_ne!(sparse.rgba, view.redraw().unwrap().rgba);
+    source.curvature[0].envelope_ratio = 1.5;
+    view.set_sketch_display(std::slice::from_ref(&source))
+        .unwrap();
+    assert_eq!(view.sketch_display_declines().unwrap()[0].entity, Id(2));
+    assert_eq!(baseline.rgba, view.redraw().unwrap().rgba);
+    source.curvature.clear();
+    view.set_sketch_display(&[source]).unwrap();
+    assert_eq!(baseline.rgba, view.redraw().unwrap().rgba);
     close_display(&runtime, &mut view);
 }
 fn verify_cache_and_preview(
@@ -261,6 +295,7 @@ fn spline_packet() -> ViewportSketchDisplay {
         blocks: vec![],
         curvature: Vec::new(),
         line_color: None,
+        entity_states: Default::default(),
     }
 }
 

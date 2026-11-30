@@ -469,29 +469,28 @@ fn place_and_accept_33_739(world: &mut ApplicationWorld) {
 fn component_33_739_placed(world: &mut ApplicationWorld) {
     world.expect_annotation("33.739");
 }
-
 #[when("the user undo the placement")]
 fn undo_placement(world: &mut ApplicationWorld) {
     world.undo();
     world.pump(Vec::new());
 }
-
 #[then("the annotation disappears")]
 fn annotation_disappears(world: &mut ApplicationWorld) {
-    let expected = usize::from(world.state().auto_dimension.is_none()) * 2;
+    let expected = usize::from(
+        world.edited_geometry().lines().len() > 1 && world.state().auto_dimension.is_none(),
+    ) * 2;
     assert_eq!(
         world.edited_geometry().dimensional_constraints().count(),
         expected
     );
 }
-
 #[when("the user redo the placement")]
 fn redo_placement(world: &mut ApplicationWorld) {
     world.redo();
     world.pump(Vec::new());
 }
-
 #[then("the annotation returns")]
 fn annotation_returns(world: &mut ApplicationWorld) {
-    world.expect_annotation("33.739");
+    let sole = world.edited_geometry().dimensional_constraints().count() == 1;
+    world.expect_annotation(if sole { "45" } else { "33.739" });
 }

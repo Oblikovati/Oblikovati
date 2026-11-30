@@ -29,13 +29,13 @@ fn projected_source_cannot_move_inside_the_owned_setback() {
     let first = add_call(
         &mut files,
         &mut source,
-        &literal_input("line", &[[-5., 0.], [0., 0.]]),
+        &literal_input("line", &[[-50., 0.], [0., 0.]]),
     )
     .unwrap();
     let second = add_call(
         &mut files,
         &mut source,
-        &literal_input("line", &[[0., 0.], [0., 5.]]),
+        &literal_input("line", &[[0., 0.], [0., 50.]]),
     )
     .unwrap();
     for point in [

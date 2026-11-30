@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transient overlays, modals, and context menu for 3D Sketch Line authoring.
+use super::equation_curve_ui::draw_selected_line_menu;
 use super::line_types::GuiSpatialLineState;
 use super::types::GuiSpatialSketchAction;
 use crate::{
@@ -22,12 +23,22 @@ pub(crate) fn draw_overlays(
         return;
     };
     draw_coincident_error(ui, line, actions);
+    super::curve_on_face_ui::draw_curve_on_face_error(ui, line, actions);
+    super::include_geometry_ui::draw_plus_marker(ui, line, area);
+    super::intersection_curve_ui::draw_intersection_curve_ui(ui, line, area, actions);
+    super::project_to_surface_ui::draw_project_to_surface_dialog(ui, line, area, actions);
+    super::equation_curve_ui::draw_equation_curve_toolbar(ui, line, area, actions);
     super::bend_ui::draw_bend_palette(ui, line, area, actions);
     super::mirror_ui::draw_mirror_palette(ui, line, area, actions);
+    super::silhouette_ui::draw_silhouette_dialog(ui, line, area, actions);
+    super::transform_ui::draw_transform_toolbar(ui, line, area, actions);
     super::constraint_visibility_ui::draw_constraint_visibility_dialog(ui, line, actions);
     super::dimension_ui::draw_dimension_overlays(ui, line, area, actions);
+    super::spline_ui::draw_spline_completion_control(ui, line, area, actions);
     let point_hud = line.point.active && line.point.coords_visible && line.dynamic_input_enabled;
+    let spline_hud = line.spline.active && line.spline.dynamic_dimension_visible;
     if point_hud
+        || spline_hud
         || line.dynamic_input_visible
         || line.dynamic_dimension_visible
         || line.dynamic_angle_visible
@@ -40,6 +51,7 @@ pub(crate) fn draw_overlays(
     if line.pick_cue.is_some()
         || !line.length_annotations.is_empty()
         || !line.bend_annotations.is_empty()
+        || !line.helix.diameter_annotations.is_empty()
     {
         draw_pick_cue_and_annotations(ui, line, area);
     }
@@ -89,6 +101,15 @@ fn draw_dynamic_hud(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
     win.build(|| {
         if point_hud {
             super::point_ui::draw_point_coord_fields(ui, line);
+            return;
+        }
+        if line.spline.active && line.spline.dynamic_dimension_visible {
+            let display = if line.spline.dynamic_dimension_text.is_empty() {
+                "0.000 mm".to_owned()
+            } else {
+                line.spline.dynamic_dimension_text.clone()
+            };
+            ui.text(&display);
             return;
         }
         if line.dynamic_dimension_visible {
@@ -178,6 +199,15 @@ fn draw_pick_cue_and_annotations(ui: &Ui, line: &GuiSpatialLineState, area: Work
             let _color = crate::widget_abi::push_style_color(ui, StyleColor::Text, rgba);
             ui.text(text);
         }
+        for (_, text, selected) in &line.helix.diameter_annotations {
+            let rgba = if *selected {
+                [0.20, 0.55, 1.0, 1.0]
+            } else {
+                [0.2, 0.85, 0.3, 1.0]
+            };
+            let _color = crate::widget_abi::push_style_color(ui, StyleColor::Text, rgba);
+            ui.text(text);
+        }
     });
 }
 
@@ -201,19 +231,22 @@ pub(crate) fn spatial_context_menu(
     state: &GuiCommandState,
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
-    if let Some((sketch, helix)) = state.context_helix
-        && state.active_spatial_sketch == Some(sketch)
-        && ui.menu_item("Edit Helical Curve")
-    {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::OpenEditHelicalCurve { sketch, helix },
-        ));
-    }
     let Some(line) = state.spatial_line.as_ref() else {
+        if let Some((sketch, helix)) = state.context_helix
+            && state.active_spatial_sketch == Some(sketch)
+            && ui.menu_item("Edit Helical Curve")
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::OpenEditHelicalCurve { sketch, helix },
+            ));
+        }
         return false;
     };
     if state.active_spatial_sketch.is_none() {
         return false;
+    }
+    if super::helix_ui::draw_helix_context_menu(ui, line, actions) {
+        return true;
     }
     if line.selected_constraint.is_some() || line.selected_axis_constraint.is_some() {
         if ui.menu_item("Hide") {
@@ -245,6 +278,9 @@ pub(crate) fn spatial_context_menu(
                 GuiSpatialSketchAction::DeleteSelectedEntity,
             ));
         }
+        return true;
+    }
+    if super::include_geometry_ui::draw_included_curve_context_menu(ui, line, actions) {
         return true;
     }
     if line.selected_arc.is_some() {
@@ -280,43 +316,10 @@ pub(crate) fn spatial_context_menu(
         draw_selected_line_menu(ui, line, actions);
         return true;
     }
-    if line.selected_spline.is_some() {
-        draw_repeat_action(ui, line, actions);
-        if ui
-            .menu_item_config("Construction")
-            .selected(line.selected_spline_construction)
-            .build()
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleConstruction,
-            ));
-        }
-        if ui
-            .menu_item_config("Display Curvature")
-            .selected(line.selected_spline_curvature)
-            .build()
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleSelectedSplineCurvature,
-            ));
-        }
-        if ui.menu_item("Delete") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::DeleteSelectedEntity,
-            ));
-        }
-        let _ = ui.menu_item("Convert to Interpolation");
-        let _ = ui.menu_item("Insert Vertex");
-        if ui
-            .menu_item_config("Polygon Visibility")
-            .selected(line.selected_spline_polygon_visible)
-            .build()
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility,
-            ));
-        }
-        draw_selected_line_menu(ui, line, actions);
+    if super::spline_ui::draw_spline_context_menu(ui, line, actions, draw_selected_line_menu) {
+        return true;
+    }
+    if super::equation_curve_ui::draw_equation_curve_context_menu(ui, line, actions) {
         return true;
     }
     if line.selected_point.is_some() {
@@ -390,99 +393,5 @@ pub(crate) fn spatial_context_menu(
 }
 
 fn draw_repeat_action(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<GuiShellAction>) {
-    use super::line_types::GuiSpatialLastCommand;
-    match line.last_command {
-        GuiSpatialLastCommand::Line => {
-            if ui.menu_item("Repeat Line") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::RepeatLine,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::ArcThreePoint => {
-            if ui.menu_item("Repeat Three Point Arc") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::RepeatArcThreePoint,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::ArcCenterPoint => {
-            if ui.menu_item("Repeat Center Arc") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::RepeatArcCenterPoint,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::Bend => {
-            if ui.menu_item("Repeat Bend") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::StartBend,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::Point => {
-            if ui.menu_item("Repeat Point") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::RepeatPoint,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::Mirror => {
-            if ui.menu_item("Repeat Mirror") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::RepeatMirror,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::None => {}
-    }
-}
-
-fn draw_selected_line_menu(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<GuiShellAction>) {
-    if line.selected_entity_fixed && ui.menu_item("Remove Fix Constraints") {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::RemoveFixFromSelected,
-        ));
-    }
-    let items = [
-        ("Copy", None),
-        ("Edit 3D Sketch", None),
-        (
-            "Delete Constraints",
-            Some(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::DeleteSelectedConstraints,
-            )),
-        ),
-        (
-            "Show All Constraints",
-            Some(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleShowConstraints(true),
-            )),
-        ),
-        (
-            "Show Constraints",
-            Some(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::StartShowConstraints,
-            )),
-        ),
-        ("Properties", None),
-        (
-            "Measure",
-            Some(GuiShellAction::Inspect(
-                crate::GuiInspectAction::StartMeasure,
-            )),
-        ),
-        ("Export Object", None),
-        ("Find in Browser", None),
-        ("Previous View", None),
-        ("Home View", Some(GuiShellAction::Home)),
-        ("Help Topics", None),
-    ];
-    for (label, action) in items {
-        if ui.menu_item(label)
-            && let Some(act) = action
-        {
-            actions.push(act);
-        }
-    }
+    super::include_geometry_ui::draw_repeat_action(ui, line, actions);
 }

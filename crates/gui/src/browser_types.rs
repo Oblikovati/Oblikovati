@@ -35,6 +35,12 @@ pub struct GuiModelBrowser {
     pub rectangular_patterns: Vec<GuiBrowserRectangularPattern>,
     /// Circular patterns owned by each sketch.
     pub circular_patterns: Vec<GuiBrowserCircularPattern>,
+    /// Curves on face owned by each 3D sketch.
+    pub curves_on_face: Vec<GuiBrowserCurveOnFace>,
+    /// Projected curves owned by each 3D sketch.
+    pub projected_curves: Vec<GuiBrowserProjectedCurve>,
+    /// Silhouette curves owned by each 3D sketch.
+    pub silhouette_curves: Vec<GuiBrowserSilhouetteCurve>,
     pub features: Vec<GuiBrowserFeature>,
     /// Authored datum features currently marked hidden in the model.
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,
@@ -236,6 +242,29 @@ pub struct GuiBrowserBlockInstance {
     pub sketch: DocumentSketchId,
     pub id: oblikovati_model::sketch::SketchEntityId,
     pub definition: String,
+    pub ordinal: u64,
+}
+/// One 3D Sketch Curve On Face entry listed under its owning 3D sketch in the model browser.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserCurveOnFace {
+    pub sketch: DocumentSketchId,
+    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub ordinal: u64,
+    pub closed: bool,
+    pub link_broken: bool,
+}
+/// One 3D Sketch Project to Surface entry listed under its owning 3D sketch in the model browser.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserProjectedCurve {
+    pub sketch: DocumentSketchId,
+    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub ordinal: u64,
+}
+/// One associative 3D Silhouette Curve entry listed under a 3D sketch in the model browser.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserSilhouetteCurve {
+    pub sketch: DocumentSketchId,
+    pub id: oblikovati_model::sketch::SketchEntityId,
     pub ordinal: u64,
 }
 /// Stable sketch identity paired with its current canonical API inspection or local decline.

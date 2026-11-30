@@ -2,6 +2,8 @@
 
 use super::*;
 use std::boxed::Box;
+#[path = "file_units/document_coordinates.rs"]
+mod document_coordinates;
 
 #[test]
 fn unit_preferences_are_partial_undoable_and_do_not_rescale_parameters() {

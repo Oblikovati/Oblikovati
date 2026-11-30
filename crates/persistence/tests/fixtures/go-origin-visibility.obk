@@ -1,0 +1,26 @@
+originVisibility:
+    yzPlane: true
+    xzPlane: false
+    xyPlane: true
+    xAxis: false
+    yAxis: true
+    zAxis: false
+    centerPoint: true
+schemaVersion: 2
+documentType: 1
+displayName: GoInterop
+identity:
+    internalName: 09573b2f-5ae6-4458-956f-cab3294cd0ca
+    versionCreated: dev
+model:
+    units:
+        angle: deg
+        angleFormat: decimal
+        anglePrecision: "2"
+        area: mm^2
+        length: mm
+        lengthFormat: decimal
+        lengthPrecision: "3"
+        mass: kg
+        time: s
+        volume: mm^3

@@ -64,7 +64,7 @@ fn user_axis_creation_keeps_its_current_origin() {
     assert!(created.healthy);
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![2.0, 3.0, 4.0])
+        Some(vec![20.0, 30.0, 40.0])
     );
 }
 #[test]

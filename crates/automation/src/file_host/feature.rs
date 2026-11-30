@@ -5,7 +5,9 @@ use super::*;
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext<'_, O, W, F> {
     pub(super) fn add_feature(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
         let args: AddFeatureArgs = decode(METHOD_FEATURES_ADD, request)?;
+        crate::feature_args_schema::validate_feature_args(&args.kind, &args.args.0)?;
         if [
+            featureargs::KIND_DRAFT,
             featureargs::KIND_MOVE_BODY,
             featureargs::KIND_HOLE,
             featureargs::KIND_SHELL,
@@ -49,6 +51,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                     .map(|owner| owner as &mut dyn crate::PartUpdateAccess<O, W, F>),
             };
         match args.kind.as_str() {
+            featureargs::KIND_DRAFT => crate::draft::apply(self.files, replay, args),
             featureargs::KIND_MOVE_BODY => crate::move_body::apply(self.files, replay, args),
             featureargs::KIND_COIL => crate::coil::apply(self.files, replay, args),
             featureargs::KIND_EMBOSS => crate::emboss::apply(self.files, replay, args),

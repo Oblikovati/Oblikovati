@@ -235,6 +235,7 @@ fn dialog_closes_accepted_returns(world: &mut ApplicationWorld) {
 #[then("the unchanged tension dialog closes")]
 fn dialog_closes_ready(world: &mut ApplicationWorld) {
     assert!(world.state().spline_tension.is_none());
+    assert!(world.state().sketch_polygon.is_none());
     world.expect_ready();
 }
 

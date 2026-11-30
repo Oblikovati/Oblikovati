@@ -5,7 +5,7 @@ use imgui::Ui;
 
 const MENU_ID: &str = "##sketch-constraint-menu";
 
-const ALL_CONSTRAINTS: [GuiSketchConstraint; 11] = [
+const ALL_CONSTRAINTS: [GuiSketchConstraint; 12] = [
     GuiSketchConstraint::Horizontal,
     GuiSketchConstraint::Vertical,
     GuiSketchConstraint::Coincident,
@@ -17,6 +17,7 @@ const ALL_CONSTRAINTS: [GuiSketchConstraint; 11] = [
     GuiSketchConstraint::Concentric,
     GuiSketchConstraint::Tangent,
     GuiSketchConstraint::Symmetric,
+    GuiSketchConstraint::Smooth,
 ];
 
 /// Draw the right-click context menu while a geometric sketch constraint tool is active.

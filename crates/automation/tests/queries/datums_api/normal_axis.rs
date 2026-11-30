@@ -46,7 +46,7 @@ fn canonical_creation_lists_current_geometry_and_go_curve_point_slots() {
     assert!(create(&mut files, &mut source, WORK_REF_Z_AXIS, &point.ref_).healthy);
     let plane = plane_rows(&files, true).remove(3);
     assert_eq!(plane.kind, WORK_PLANE_NORMAL_TO_CURVE.0);
-    assert_eq!(plane.origin, Some(vec![5.0, 6.0, 7.0]));
+    assert_eq!(plane.origin, Some(vec![50.0, 60.0, 70.0]));
     assert_normal(&files, [0.0, 0.0, 1.0]);
     let slots = plane.slots.unwrap();
     let actual = slots
@@ -83,7 +83,7 @@ fn repicks_share_one_command_with_display_and_preserve_identity_through_undo() {
     let reply = redefine(&mut files, &mut source, &args).unwrap();
     assert_eq!(reply.plane.ref_, created.ref_);
     assert!(reply.plane.grounded);
-    assert_eq!(reply.plane.origin, Some(vec![5.0, 6.0, 7.0]));
+    assert_eq!(reply.plane.origin, Some(vec![50.0, 60.0, 70.0]));
     assert_normal(&files, [1.0, 0.0, 0.0]);
     files.commands(document).unwrap().undo().unwrap();
     assert_normal(&files, [0.0, 0.0, 1.0]);
@@ -169,7 +169,7 @@ fn single_axis_and_point_edits_keep_the_other_driver_and_unchanged_edits_are_noo
     edit_driver(&mut files, &mut source, 0, WORK_REF_Y_AXIS);
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![5.0, 6.0, 7.0])
+        Some(vec![50.0, 60.0, 70.0])
     );
     edit_driver(&mut files, &mut source, 1, WORK_REF_CENTER);
     assert_normal(&files, [0.0, 1.0, 0.0]);
@@ -187,7 +187,7 @@ fn reopen_copy_and_normal_flip_preserve_current_sources() {
     assert_eq!(plane_rows(&files, true)[3].ref_, created.ref_);
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![5.0, 6.0, 7.0])
+        Some(vec![50.0, 60.0, 70.0])
     );
     assert_normal(&files, [0.0, 0.0, -1.0]);
     let revised = repick(WORK_REF_X_AXIS, WORK_REF_CENTER);

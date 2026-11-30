@@ -90,6 +90,9 @@ pub enum GuiShellAction {
         mode: crate::GuiPromptMode,
     },
     SketchChamfer(crate::GuiSketchChamferAction),
+    SketchFillet(crate::GuiSketchFilletAction),
+    SketchPolygon(crate::GuiSketchPolygonAction),
+    DismissSketchPlacementFailure,
     SketchTrim(crate::GuiSketchTrimAction),
     SketchExtend(crate::GuiSketchExtendAction),
     SketchSplit(crate::GuiSketchSplitAction),
@@ -422,9 +425,7 @@ pub enum GuiShellAction {
     EditChamferDistance(GuiFilletEditRequest),
     /// Orient the view to the selected planar reference.
     LookAtSelection,
-    /// Show or clear a private fillet candidate.
     PreviewFillet(Option<GuiFilletRequest>),
-    /// Show or clear a private chamfer candidate.
     PreviewChamfer(Option<GuiFilletRequest>),
     /// Commit a fillet after validating its selected edges and radius.
     CreateFillet(GuiFilletRequest),
@@ -445,9 +446,7 @@ pub enum GuiShellAction {
         second_distance: Option<String>,
         direction: crate::GuiExtrudeDirection,
     },
-    /// Show or clear a transient extrusion preview.
     PreviewExtrude(Option<GuiExtrudePreview>),
-    /// Accept a certified extrusion draft and its optional new body name.
     CommitExtrudeDraft(Box<GuiExtrudePreview>, Option<String>, bool),
     ValidateExtrudeDistance {
         document: u64,

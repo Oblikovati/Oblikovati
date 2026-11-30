@@ -219,15 +219,16 @@ impl LegacyPartCandidate {
         };
         let definition = match producer.role {
             LegacyExtrusionFaceRole::Side(_) => {
-                self.migrate_side_offset(sequence, document, target, &adapter)?
+                self.migrate_side_offset_for_stage(sequence, document, target, &adapter)?
             }
-            _ => self.migrate_cap_offset(sequence, document, target, &adapter)?,
+            _ => self.migrate_cap_offset_for_stage(sequence, document, target, &adapter)?,
         };
         let feature = AuthoredFeature::datum(identity.id, &identity.name, definition);
+        let visible = self.recorded_face_visibility(sequence)?;
+        snapshot.work_geometry.append(feature).map_err(failure)?;
         snapshot
             .work_geometry
-            .append(feature)
-            .map(|_| ())
+            .set_datum_visible(identity.id, visible)
             .map_err(failure)
     }
 }

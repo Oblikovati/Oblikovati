@@ -1,28 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Snapshot of command availability and validation.
 use super::*;
-
-/// The current authoring workspace.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiAuthoringContext {
-    #[default]
-    NoDocument,
-    OtherDocument,
-    Part,
-    Sketch,
-    Freeform,
-    ShapeGenerator,
-}
-/// Who owns the application window frame: its minimize, maximize, and close controls and
-/// the title-bar drag and double-click gestures.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiWindowChrome {
-    /// A desktop window; the application draws and handles its own frame controls.
-    #[default]
-    Application,
-    /// A browser tab; the browser owns the window, so the application draws no frame controls.
-    Browser,
-}
+pub use methods::{GuiAuthoringContext, GuiWindowChrome};
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiCommandState {
@@ -280,8 +259,13 @@ pub struct GuiCommandState {
     /// The edited sketch's remaining freedom; `None` outside a sketch.
     pub dimensions_needed: Option<usize>,
     pub sketch_hud: Option<crate::GuiSketchHud>,
+    pub sketch_placement_failure: Option<crate::GuiSketchPlacementFailure>,
     /// Projected by the frame, which owns the camera.
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
+    /// Whether the edited sketch currently shows degrees-of-freedom indicators.
+    pub degrees_of_freedom_shown: bool,
+    /// Projected red freedom indicators for the edited sketch.
+    pub freedom_indicators: Vec<crate::GuiFreedomIndicator>,
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
     pub active_sketch_constraint: Option<crate::GuiSketchConstraint>,
     pub active_sketch_constraint_picks: usize,
@@ -302,6 +286,8 @@ pub struct GuiCommandState {
     pub part_options: Option<oblikovati_model::application_options::PartApplicationOptions>,
     /// A sketch is open with no command running: the canvas offers its own menu.
     pub sketch_at_ready: bool,
+    /// Whether all 2D sketch constraint glyphs are currently shown (F8 / Show Constraints).
+    pub sketch_constraints_shown: bool,
     /// Surrounding part bodies are temporarily hidden for the active sketch.
     pub sketch_isolated: bool,
     /// Current canvas move stage when the Move tool is open.
@@ -314,6 +300,7 @@ pub struct GuiCommandState {
     pub sketch_mirror: Option<crate::GuiSketchMirrorStatus>,
     pub prompt_rows: Vec<crate::GuiPromptRow>,
     pub sketch_chamfer: Option<crate::GuiSketchChamferStatus>,
+    pub sketch_fillet: Option<crate::GuiSketchFilletStatus>,
     pub auto_dimension: Option<crate::GuiAutoDimensionStatus>,
     pub sketch_trim_active: bool,
     pub sketch_extend_active: bool,
@@ -326,6 +313,7 @@ pub struct GuiCommandState {
     pub sketch_text_field_sources: Option<std::sync::Arc<crate::GuiSketchTextFieldSources>>,
     pub sketch_text_editor_fields: Option<std::sync::Arc<crate::GuiSketchTextEditorFields>>,
     pub origin_planes: Vec<crate::GuiOriginPlane>,
+    pub origin_visibility: oblikovati_model::origin_visibility::OriginVisibility,
     /// Active Work Point construction workflow state and grounded triad projection.
     pub work_point: Option<crate::GuiWorkPointState>,
     /// Visible evaluated Work Points projected into framebuffer pixels.
@@ -335,6 +323,7 @@ pub struct GuiCommandState {
     /// Projected display segments grouped by the selected exact edge.
     pub selected_edge_outlines: Vec<Vec<[[i32; 2]; 2]>>,
     pub origin_axes: Vec<crate::GuiOriginAxis>,
+    pub origin_center: Option<[i32; 2]>,
     /// Active status prompt while an interactive Work Axis command is running.
     pub work_axis_prompt: Option<String>,
     /// Projected visible user work axes and their browser selection highlight state.
@@ -466,12 +455,10 @@ pub struct GuiCommandState {
     pub freeform_symmetry_pick: Option<crate::GuiFreeformSymmetryPick>,
     /// Live state for the active Freeform Flatten dialog (#3918).
     pub freeform_flatten: Option<crate::GuiFreeformFlattenState>,
-    /// True while the Freeform Mirror dialog is open for body/plane picking.
     pub freeform_mirror_active: bool,
-    /// Generation-scoped preview snapshot for the active Freeform Mirror draft.
     pub freeform_mirror_preview: Option<crate::GuiFreeformMirrorPreviewState>,
-    /// Latest body or plane pick routed to the active Freeform Mirror dialog.
     pub freeform_mirror_pick: Option<crate::GuiFreeformMirrorPick>,
+    pub sketch_polygon: Option<crate::GuiSketchPolygonStatus>,
     /// Latest browser occurrence pick routed to the active Assembly Mirror Components dialog.
     pub assembly_constraint: Option<crate::GuiAssemblyConstraintState>,
     pub assembly_in_place: Option<crate::GuiAssemblyInPlaceState>,
@@ -493,6 +480,8 @@ pub struct GuiCommandState {
         oblikovati_model::sketch::SketchEntityId,
     )>,
     pub spatial_line: Option<crate::GuiSpatialLineState>,
+    /// Active document-loading progress modal; `None` once loading completes.
+    pub document_loading: Option<crate::GuiDocumentLoadingState>,
 }
 
 #[path = "state_methods.rs"]

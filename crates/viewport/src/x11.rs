@@ -9,6 +9,7 @@ pub(crate) mod layout;
 mod pixels;
 mod text;
 mod text_channel;
+mod title_publication;
 mod window_frame;
 use martensite_tkernel::standard::Handle;
 use martensite_tkservice::{
@@ -23,6 +24,7 @@ use std::{
     sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
+use title_publication::TitlePublication;
 use x11_dl::xlib;
 pub(crate) struct NativeX11 {
     api: Arc<xlib::Xlib>,
@@ -76,6 +78,7 @@ pub(crate) struct NativeWindow {
     frame_extent: Cell<[i32; 2]>,
     state_atom: xlib::Atom,
     display_scale: dpi::DisplayScale,
+    published_title: TitlePublication,
 }
 impl NativeWindow {
     pub fn create(
@@ -125,6 +128,7 @@ impl NativeWindow {
             frame_extent: Cell::new([width, height]),
             state_atom,
             display_scale,
+            published_title: TitlePublication::default(),
             window,
             display,
             x11,
@@ -396,19 +400,45 @@ mod tests;
 
 impl NativeWindow {
     pub fn set_title(&self, title: &str) -> Result<(), String> {
-        validate_title(title)?;
-        let title = CString::new(title).map_err(|cause| {
-            format!("viewport title {title:?}: expected NUL-free text: {cause}")
-        })?;
-        unsafe {
-            (self.x11.api.XStoreName)(
-                self.pointer(),
-                self.window.native_handle() as xlib::Window,
-                title.as_ptr(),
-            );
-            (self.x11.api.XFlush)(self.pointer());
+        let window = self.title_target()?;
+        self.store_title(window, title)
+    }
+    pub(crate) fn publish_owned_title(&self, title: &str) -> Result<(), String> {
+        let window = self.title_target()?;
+        if self.published_title.contains(window, title) {
+            return Ok(());
         }
-        Ok(())
+        self.store_title(window, title)
+    }
+    fn title_target(&self) -> Result<xlib::Window, String> {
+        let native = self
+            .window
+            .get()
+            .ok_or("X11 title target: expected a bound native window")?;
+        let window = native.native_handle() as xlib::Window;
+        let live_display = self
+            .display
+            .get()
+            .is_some_and(|display| display.get_display_aspect() != 0);
+        if window == 0 || !live_display || native.native_window_closure().is_some() {
+            return Err(format!(
+                "X11 title target {window}: expected a live native window and display"
+            ));
+        }
+        Ok(window)
+    }
+    fn store_title(&self, window: xlib::Window, title: &str) -> Result<(), String> {
+        self.published_title.store(window, title, || {
+            validate_title(title)?;
+            let name = CString::new(title).map_err(|cause| {
+                format!("viewport title {title:?}: expected NUL-free text: {cause}")
+            })?;
+            unsafe {
+                (self.x11.api.XStoreName)(self.pointer(), window, name.as_ptr());
+                (self.x11.api.XFlush)(self.pointer());
+            }
+            Ok(())
+        })
     }
     pub fn title(&self) -> Result<String, String> {
         let pointer = self.title_pointer()?;

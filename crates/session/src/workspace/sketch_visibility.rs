@@ -48,6 +48,15 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
     ) -> Result<(), CommandError<SketchError>> {
         self.session.set_sketch_constraints_shown(sketch, shown)
     }
+    /// Show or hide freedom indicators; example: `commands.set_sketch_degrees_of_freedom_shown(id, true)?`.
+    pub fn set_sketch_degrees_of_freedom_shown(
+        &mut self,
+        sketch: DocumentSketchId,
+        shown: bool,
+    ) -> Result<(), CommandError<SketchError>> {
+        self.session
+            .set_sketch_degrees_of_freedom_shown(sketch, shown)
+    }
 }
 
 impl<O: TransactionObserver> SessionCommands<'_, O> {

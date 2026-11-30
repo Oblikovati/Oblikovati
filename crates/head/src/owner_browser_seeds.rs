@@ -85,3 +85,35 @@ fn browser_circular_patterns(
     }
     rows
 }
+
+pub(super) fn populate_blend_edit_seeds(
+    browser: &mut GuiModelBrowser,
+    snapshot: &oblikovati_model::history::DocumentSnapshot,
+    generation: u64,
+) {
+    use oblikovati_model::feature::{part::PartFeatureDefinition, work_geometry::DatumLength};
+    for feature in snapshot.work_geometry.features() {
+        let (length, edge_count, chamfer) = match feature.definition() {
+            PartFeatureDefinition::Fillet(d) => (d.radius(), d.edges().len(), false),
+            PartFeatureDefinition::Chamfer(d) => (d.distance(), d.edges().len(), true),
+            _ => continue,
+        };
+        let radius = match length {
+            DatumLength::Constant(value) => format!("{value} cm"),
+            DatumLength::Parameter(id) => match snapshot.parameters.get(id) {
+                Some(parameter) => parameter.name.clone(),
+                None => continue,
+            },
+        };
+        let seed = oblikovati_gui::GuiFilletEditSeed {
+            generation,
+            radius,
+            edge_count,
+        };
+        if chamfer {
+            browser.chamfer_edits.insert(feature.id(), seed);
+        } else {
+            browser.fillet_edits.insert(feature.id(), seed);
+        }
+    }
+}

@@ -213,9 +213,6 @@ impl<
         depth_window: Option<f64>,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
-        if self.context_click_spatial_helix(document, line, depth_window)? {
-            return Ok(true);
-        }
         if self.context_click_spatial_sketch(document, line, depth_window)? {
             return Ok(true);
         }

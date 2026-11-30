@@ -12,7 +12,11 @@ impl<W: DispatchWakeup> OwnerDispatch<W> {
             let Some(request) = self.take_request()? else {
                 break;
             };
+            let _guard = ActiveRequestGuard {
+                shared: &self.shared,
+            };
             let healthy = execute_request(caller, request);
+            drop(_guard);
             ran += 1;
             if !healthy {
                 self.close();
@@ -24,6 +28,10 @@ impl<W: DispatchWakeup> OwnerDispatch<W> {
     /// Inspect queued requests without capturing model state; example: `owner.pending()?`.
     pub fn pending(&self) -> Result<usize, Error> {
         Ok(self.shared.lock("pending count")?.requests.len())
+    }
+    /// Report the currently executing owner request and its elapsed time, if any (#4217).
+    pub fn in_progress(&self) -> Result<Option<(String, Duration)>, Error> {
+        self.shared.in_progress_snapshot("in-progress query")
     }
     fn take_request(&self) -> Result<Option<QueuedRequest>, Error> {
         let mut status = self.shared.lock("owner drain")?;
@@ -39,6 +47,10 @@ impl<W: DispatchWakeup> OwnerDispatch<W> {
                 )
                 .is_ok()
             {
+                status.active = Some(ActiveRequest {
+                    method: request.method.clone(),
+                    started: Instant::now(),
+                });
                 return Ok(Some(request));
             }
         }
@@ -79,4 +91,19 @@ fn drain_budget(limit: usize, pending: usize) -> usize {
         return pending;
     }
     limit.min(pending)
+}
+
+struct ActiveRequestGuard<'a, W> {
+    shared: &'a SharedQueue<W>,
+}
+
+impl<W> Drop for ActiveRequestGuard<'_, W> {
+    fn drop(&mut self) {
+        let mut status = self
+            .shared
+            .status
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        status.active = None;
+    }
 }

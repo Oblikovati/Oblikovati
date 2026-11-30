@@ -23,12 +23,11 @@ pub(crate) const NATIVE_ONLY_CRATES: &[&str] = &["oblikovati-build"];
 /// Pinned WASI SDK version providing `clang++` and the `wasm32-wasip1-threads` C/C++ sysroot.
 pub(crate) const WASI_SDK_VERSION: &str = "34.0";
 
-/// RUSTFLAGS for checking all WASM-eligible workspace crates with WebAssembly Threads.
-pub(crate) const WASM_CHECK_RUSTFLAGS: &str =
-    "-C target-feature=+atomics,+bulk-memory,+mutable-globals --cfg getrandom_backend=\"wasm_js\"";
+/// RUSTFLAGS for checking all WASM-eligible workspace crates with WebAssembly Threads + SIMD128.
+pub(crate) const WASM_CHECK_RUSTFLAGS: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals,+simd128 --cfg getrandom_backend=\"wasm_js\"";
 
-/// RUSTFLAGS for linking `oblikovati-web` with shared `WebAssembly.Memory` and an 8 MiB stack.
-pub(crate) const WASM_BUILD_RUSTFLAGS: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals --cfg getrandom_backend=\"wasm_js\" -C link-arg=--shared-memory -C link-arg=--max-memory=1073741824 -C link-arg=--import-memory -C link-arg=-z -C link-arg=stack-size=8388608 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base";
+/// RUSTFLAGS for linking `oblikovati-web` with shared `WebAssembly.Memory`, SIMD128, and an 8 MiB stack.
+pub(crate) const WASM_BUILD_RUSTFLAGS: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals,+simd128 --cfg getrandom_backend=\"wasm_js\" -C link-arg=--shared-memory -C link-arg=--max-memory=1073741824 -C link-arg=--import-memory -C link-arg=-z -C link-arg=stack-size=8388608 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base";
 
 /// Read the pinned nightly toolchain channel from `tools/build/wasm-toolchain.toml`.
 /// Example: `let channel = wasm::pinned_channel(root)?;`.
@@ -140,6 +139,7 @@ pub(crate) fn build(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     owned_env.push(("RUSTFLAGS".into(), WASM_BUILD_RUSTFLAGS.into()));
     owned_env.push(("CARGO_PROFILE_RELEASE_DEBUG".into(), "0".into()));
     owned_env.push(("CARGO_PROFILE_RELEASE_STRIP".into(), "symbols".into()));
+    owned_env.push(("CARGO_PROFILE_RELEASE_LTO".into(), "thin".into()));
     let env_refs: Vec<(&str, &str)> = owned_env
         .iter()
         .map(|(k, v)| (k.as_str(), v.as_str()))

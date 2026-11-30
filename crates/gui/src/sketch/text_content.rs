@@ -53,6 +53,7 @@ impl TextContentEditor {
         row_factor: f64,
         sources: Option<&GuiSketchTextFieldSources>,
         projection: Option<&SketchTextFieldProjection>,
+        last_symbol: &mut Option<(&'static str, &'static str)>,
     ) -> bool {
         self.keep_valid_selection(&draft.content);
         if self.restore.is_some() {
@@ -71,7 +72,7 @@ impl TextContentEditor {
         .then(|| draft.content.clone());
         let previous_selection = self.selection_or_cursor();
         let typed = self.input(ui, &mut draft.content, row_factor, face, projection);
-        let control_changed = self.controls(ui, &mut draft.content);
+        let control_changed = self.controls(ui, &mut draft.content, last_symbol);
         if let Some(before) = before.filter(|text| text != &draft.content) {
             let retained = character_ranges::retain_unchanged_runs(runs, &before, &draft.content);
             draft.formatting.runs = (!retained.is_empty()).then_some(retained);
@@ -89,8 +90,10 @@ impl TextContentEditor {
         }
         typed
             | control_changed
-            | self.face_control(ui, draft, TextFaceFlag::Bold)
-            | self.face_control(ui, draft, TextFaceFlag::Italic)
+            | self.face_control(ui, draft, TextFaceFlag::Bold, false)
+            | self.face_control(ui, draft, TextFaceFlag::Italic, true)
+            | self.face_control(ui, draft, TextFaceFlag::Underline, true)
+            | self.face_control(ui, draft, TextFaceFlag::StrikeThrough, true)
             | self.case_control(ui, draft)
             | text_color::draw(ui, draft, &self.selection, &mut self.color_dialog)
             | self.fraction_control(ui, draft)
@@ -178,8 +181,11 @@ impl TextContentEditor {
         ui: &Ui,
         draft: &mut GuiSketchTextDraft,
         flag: TextFaceFlag,
+        same_line: bool,
     ) -> bool {
-        ui.same_line();
+        if same_line {
+            ui.same_line();
+        }
         let range = all_scalars(&draft.content).filter(|range| !range.is_empty());
         // Partial changes need the mixed-font layout tracked in Martensite #576.
         let enabled = range.is_some() && self.selection == (0..draft.content.len());
@@ -198,17 +204,35 @@ impl TextContentEditor {
         true
     }
 
-    fn controls(&mut self, ui: &Ui, content: &mut String) -> bool {
+    fn controls(
+        &mut self,
+        ui: &Ui,
+        content: &mut String,
+        last_symbol: &mut Option<(&'static str, &'static str)>,
+    ) -> bool {
         let numbering = numbering_choice(ui);
         ui.same_line();
-        let symbol = symbol_choice(ui);
+        let picked_symbol = symbol_choice(ui);
+        if let Some(pair) = picked_symbol {
+            *last_symbol = Some(pair);
+        }
+        let mut remembered_clicked = None;
+        if let Some((_name, glyph)) = *last_symbol {
+            ui.same_line();
+            if crate::widget_abi::button(ui, glyph, [0.; 2]) {
+                remembered_clicked = Some(glyph);
+            }
+        }
         ui.same_line();
         let bullet = NumberingStyle::Bullet;
         let bullets = crate::widget_abi::button(ui, bullet.label(), [0.; 2]).then_some(bullet);
         if let Some(style) = numbering.or(bullets) {
             return self.number_paragraphs(content, style);
         }
-        symbol.is_some_and(|symbol| self.insert_symbol(content, symbol))
+        picked_symbol
+            .map(|(_, glyph)| glyph)
+            .or(remembered_clicked)
+            .is_some_and(|symbol| self.insert_symbol(content, symbol))
     }
 
     fn number_paragraphs(&mut self, content: &mut String, style: NumberingStyle) -> bool {
@@ -381,14 +405,12 @@ fn numbering_choice(ui: &Ui) -> Option<NumberingStyle> {
         .find(|style| crate::widget_abi::selectable(ui, style.label(), false, false))
 }
 
-fn symbol_choice(ui: &Ui) -> Option<&'static str> {
+fn symbol_choice(ui: &Ui) -> Option<(&'static str, &'static str)> {
     ui.set_next_item_width(CONTENT_PICKER_WIDTH);
     let _symbols = ui.begin_combo("##text-symbols", "Symbols")?;
     [("Diameter", "⌀"), ("Degree", "°"), ("Plus or minus", "±")]
         .into_iter()
-        .find_map(|(name, symbol)| {
-            crate::widget_abi::selectable(ui, name, false, false).then_some(symbol)
-        })
+        .find(|(name, _)| crate::widget_abi::selectable(ui, name, false, false))
 }
 
 #[cfg(test)]

@@ -21,6 +21,8 @@ mod driven_distance;
 #[cfg(target_os = "linux")]
 mod edit_properties;
 #[cfg(target_os = "linux")]
+mod long_feature_history;
+#[cfg(target_os = "linux")]
 mod reference_extent;
 #[cfg(target_os = "linux")]
 mod resume_existing_profile;
@@ -29,6 +31,7 @@ mod sketch_edit_latency;
 mod tangent_arc_loop;
 #[cfg(target_os = "linux")]
 mod taper;
+mod two_arc_two_line_profile;
 #[cfg(target_os = "linux")]
 mod viewport_chamfer;
 #[cfg(target_os = "linux")]

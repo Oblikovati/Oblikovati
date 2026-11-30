@@ -11,6 +11,7 @@ use oblikovati_model::{
     },
 };
 use source::{LegacyConstraint, LegacyDimension, LegacyEntity, LegacyPoint, LegacySketch};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// An isolated candidate; feature conversion and atomic package migration are still required.
 #[derive(Debug)]
@@ -43,8 +44,9 @@ impl DocumentPackage {
             parameters: self.restore_document_parameters()?,
             creation_sequences: Vec::new(),
         };
+        let claimed_parameters = preflight_dimension_owners(&candidate, &rows)?;
         for row in rows {
-            append_sketch(&mut candidate, row)?;
+            append_sketch(&mut candidate, row, &claimed_parameters)?;
         }
         Ok(candidate)
     }
@@ -57,6 +59,7 @@ fn failure(error: impl std::fmt::Display) -> PackageCodecError {
 fn append_sketch(
     candidate: &mut LegacySketchCandidate,
     row: LegacySketch,
+    claimed_parameters: &BTreeMap<String, u64>,
 ) -> Result<(), PackageCodecError> {
     let plane = SketchPlane::new(
         row.plane.origin,
@@ -69,7 +72,13 @@ fn append_sketch(
     for entity in row.entities {
         append_entity(&mut geometry, entity)?;
     }
-    append_constraints(candidate, &mut geometry, row.constraints, row.dimensions)?;
+    append_constraints(
+        candidate,
+        &mut geometry,
+        row.constraints,
+        row.dimensions,
+        claimed_parameters,
+    )?;
     let id = DocumentSketchId(row.id);
     candidate
         .sketches
@@ -99,6 +108,7 @@ fn append_constraints(
     geometry: &mut Sketch2D,
     relations: Vec<LegacyConstraint>,
     dimensions: Vec<LegacyDimension>,
+    claimed_parameters: &BTreeMap<String, u64>,
 ) -> Result<(), PackageCodecError> {
     let mut number = 0_u64;
     for relation in relations {
@@ -107,7 +117,7 @@ fn append_constraints(
     }
     for dimension in dimensions {
         number += 1;
-        append_dimension(candidate, geometry, number, dimension)?;
+        append_dimension(candidate, geometry, number, dimension, claimed_parameters)?;
     }
     Ok(())
 }
@@ -180,6 +190,7 @@ fn append_dimension(
     geometry: &mut Sketch2D,
     number: u64,
     dimension: LegacyDimension,
+    claimed_parameters: &BTreeMap<String, u64>,
 ) -> Result<(), PackageCodecError> {
     if dimension.kind != "distance" {
         return Err(failure(format!(
@@ -188,8 +199,17 @@ fn append_dimension(
         )));
     }
     let measure = distance_measure(&dimension.orientation)?;
+    let parameter = if let Some(name) = &dimension.parameter_name {
+        *claimed_parameters.get(name).ok_or_else(|| {
+            failure(format!(
+                "dimension parameter {:?}: expected a preflighted owner",
+                name
+            ))
+        })?
+    } else {
+        dimension_parameter(candidate, &dimension.expression)?
+    };
     let points = pair("distance", dimension.points)?;
-    let parameter = dimension_parameter(candidate, &dimension.expression)?;
     geometry
         .add_constraint(
             SketchConstraintId(number),
@@ -200,6 +220,57 @@ fn append_dimension(
             },
         )
         .map_err(failure)
+}
+fn preflight_dimension_owners(
+    candidate: &LegacySketchCandidate,
+    sketches: &[LegacySketch],
+) -> Result<BTreeMap<String, u64>, PackageCodecError> {
+    let mut names = BTreeMap::new();
+    let mut ids = BTreeSet::new();
+    let mut unnamed = false;
+    for dimension in sketches.iter().flat_map(|sketch| &sketch.dimensions) {
+        let Some(name) = &dimension.parameter_name else {
+            unnamed = true;
+            continue;
+        };
+        let id = named_dimension_parameter(candidate, dimension, name, &mut ids)?;
+        names.insert(name.clone(), id);
+    }
+    if unnamed && !names.is_empty() {
+        return Err(failure(
+            "dimension parameter names: expected all or no dimensions to name an owner",
+        ));
+    }
+    Ok(names)
+}
+fn named_dimension_parameter(
+    candidate: &LegacySketchCandidate,
+    dimension: &LegacyDimension,
+    name: &str,
+    claims: &mut BTreeSet<u64>,
+) -> Result<u64, PackageCodecError> {
+    let parameters = &candidate.parameters.parameters;
+    let invalid = || {
+        failure(format!(
+            "dimension parameter {name:?}: expected a uniquely owned model parameter with expression {:?}",
+            dimension.expression
+        ))
+    };
+    let id = parameters.find(name).ok_or_else(invalid)?;
+    let state = parameters.get(id).ok_or_else(invalid)?;
+    if parameters.validate_owned_scalar(id).is_err()
+        || state.source != dimension.expression
+        || !claims.insert(id)
+    {
+        return Err(invalid());
+    }
+    if !state
+        .current_value()
+        .is_some_and(|value| value.dimension == Dimension::Length)
+    {
+        return Err(invalid());
+    }
+    Ok(id)
 }
 fn distance_measure(orientation: &str) -> Result<DistanceMeasure, PackageCodecError> {
     match orientation {
@@ -225,7 +296,7 @@ fn dimension_parameter(
         .parameters
         .parameters
         .get(parameter)
-        .expect("new dimension parameter");
+        .ok_or_else(|| failure(format!("dimension parameter {parameter}: missing state")))?;
     if !state
         .current_value()
         .is_some_and(|value| value.dimension == Dimension::Length)

@@ -3,6 +3,7 @@ use crate::encode;
 mod add_constraint;
 mod add_dimension;
 pub(crate) mod add_entity;
+mod auto_dimension;
 mod block_color;
 mod block_definitions;
 mod block_explode;
@@ -47,7 +48,8 @@ use oblikovati_solve::{
 };
 
 /// Geometry commands require a part or assembly; inference preferences use the workspace owner.
-pub const SKETCH_COMMAND_METHODS: [&str; 31] = [
+pub const SKETCH_COMMAND_METHODS: [&str; 32] = [
+    METHOD_SKETCH_AUTO_DIMENSION,
     METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
     METHOD_SKETCH_ADD_BLOCK_INSTANCE,
     METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE,
@@ -244,6 +246,9 @@ fn apply_dimension_command<O: TransactionObserver, W: WorkspaceObserver, F: Docu
         }
         METHOD_SKETCH_DELETE_DIMENSION => {
             delete_dimension::apply(files, crate::decode(method, request)?)
+        }
+        METHOD_SKETCH_AUTO_DIMENSION => {
+            auto_dimension::apply(files, crate::decode(method, request)?)
         }
         _ => apply_sketch_owner_command(files, method, request),
     }

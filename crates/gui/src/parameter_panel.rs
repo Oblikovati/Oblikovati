@@ -197,6 +197,7 @@ pub(crate) struct ParameterPanel {
     group_manager: group_manager::ParameterGroupManager,
     link_picker: linked_tables::LinkPicker,
     export_xml: export_xml::ParameterExportXml,
+    pan_status_active: bool,
 }
 impl DockableWindow for ParameterPanel {}
 impl ParameterPanel {
@@ -225,7 +226,11 @@ impl ParameterPanel {
             group_manager: Default::default(),
             link_picker: Default::default(),
             export_xml: Default::default(),
+            pan_status_active: false,
         })
+    }
+    pub(crate) fn status_prompt(&self) -> Option<&'static str> {
+        (self.open.is_open() && self.pan_status_active).then_some("Pan the current view")
     }
     pub(crate) fn replace_snapshot(
         &mut self,
@@ -312,8 +317,15 @@ impl ParameterPanel {
         crate::widget_abi::window_size(ui, [1020., 560.], Condition::FirstUseEver);
         Self::dockable_window(ui, "Parameters", &mut open)
             .build(|| self.draw_body(ui, &mut actions));
+        if ui.is_key_pressed_no_repeat(imgui::Key::F2) {
+            self.pan_status_active = true;
+        }
+        if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+            open = false;
+        }
         if !open {
             self.open.set_open(false);
+            self.pan_status_active = false;
         }
         self.consume_editor_actions(&mut actions);
         self.value_list.draw(ui, &mut actions);

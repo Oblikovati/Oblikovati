@@ -68,6 +68,74 @@ impl AuthoredFeature<WorkGeometryDefinition> {
         Self::datum(id, name, WorkGeometryDefinition::Axis(axis))
     }
 }
+impl WorkGeometryDefinition {
+    /// Classify an authored work point, axis, or plane; example: `definition.is_authored_datum()`.
+    pub fn is_authored_datum(&self) -> bool {
+        use WorkGeometryDefinition::*;
+        match self {
+            Axis(_)
+            | AxisThroughPoints(_)
+            | Point(_)
+            | PointAtReference(_)
+            | WorkPoint(_)
+            | Fixed(_)
+            | Offset { .. }
+            | ParallelThroughPoint(_)
+            | ThroughThreePoints(_)
+            | LineThroughPoint(_)
+            | NormalToAxis(_)
+            | ThroughTwoAxes(_)
+            | AtAngleAboutAxis(_)
+            | WorkPlaneExtended(_) => true,
+            SketchPrism(_)
+            | SketchSweep(_)
+            | SketchLoft(_)
+            | SketchRevolve(_)
+            | SketchCoil(_)
+            | SketchEmboss(_)
+            | SketchRib(_)
+            | SketchDecal(_)
+            | DerivedPart(_)
+            | ImportedModel(_)
+            | Unwrap(_)
+            | DeleteBody(_)
+            | Fillet(_)
+            | Chamfer(_)
+            | Hole(_)
+            | Slot(_)
+            | Combine(_)
+            | CopyObject(_)
+            | DirectEdit(_)
+            | Draft(_)
+            | Thread(_)
+            | DeleteFace(_)
+            | ReplaceFace(_)
+            | ThickenOffset(_)
+            | Stitch(_)
+            | Sculpt(_)
+            | Split(_)
+            | SurfaceTrim(_)
+            | Mark(_)
+            | Finish(_)
+            | IMate(_)
+            | RuledSurface(_)
+            | Ucs(_)
+            | ExtendSurface(_)
+            | BoundaryPatch(_)
+            | FitMeshFace(_)
+            | BendPart(_)
+            | Freeform(_)
+            | RepairBodies(_)
+            | Simplify(_)
+            | Shell(_)
+            | MoveBody(_)
+            | Mirror(_)
+            | CircularPattern(_)
+            | RectangularPattern(_)
+            | SketchDrivenPattern(_) => false,
+        }
+    }
+}
 impl FeatureSequence<WorkGeometryDefinition> {
     /// Store one mixed program with versioned datum kinds; example: `sequence.work_geometry_recipe()?`.
     pub fn work_geometry_recipe(

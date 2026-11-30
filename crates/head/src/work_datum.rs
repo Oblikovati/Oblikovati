@@ -33,6 +33,12 @@ macro_rules! datum_work_methods {
         ) -> Vec<crate::HeadWorkAxisSegment> {
             Vec::new()
         }
+        /// Defer heavy scene evaluation for one frame so the loading modal paints first.
+        fn defer_scene_for_loading(&mut self) -> bool {
+            false
+        }
+        /// Dismiss the document-loading modal once scene evaluation finishes.
+        fn clear_document_loading(&mut self) {}
         /// Toggle the display and picking of user work planes for this desktop session.
         fn set_work_plane_overlays(&mut self, _visible: bool) -> bool {
             false
@@ -120,6 +126,12 @@ macro_rules! datum_view_owner_methods {
         fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
             DesktopOwner::active_section_guide_geometry(self)
         }
+        fn defer_scene_for_loading(&mut self) -> bool {
+            self.defer_scene_for_loading_frame()
+        }
+        fn clear_document_loading(&mut self) {
+            self.clear_document_loading_overlay()
+        }
     };
 }
 
@@ -169,6 +181,12 @@ macro_rules! forward_datum_work_methods {
         }
         fn active_section_guide_geometry(&self) -> Option<([f64; 3], Vec<[f64; 3]>)> {
             self.$owner.active_section_guide_geometry()
+        }
+        fn defer_scene_for_loading(&mut self) -> bool {
+            self.$owner.defer_scene_for_loading()
+        }
+        fn clear_document_loading(&mut self) {
+            self.$owner.clear_document_loading()
         }
     };
 }

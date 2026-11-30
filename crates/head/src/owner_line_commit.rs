@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+#[path = "owner_sketch_freedom.rs"]
+mod sketch_freedom;
 use crate::{HeadWindow, placement_input::SketchPlacementState};
 use oblikovati_gui::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField};
 use oblikovati_model::{
@@ -140,6 +142,10 @@ impl<
             .session(tool.document)
             .map_err(|cause| cause.to_string())?;
         let generation = session.generation();
+        let display_on_creation = session
+            .snapshot()
+            .effective_sketch_settings()
+            .display_constraints_on_creation;
         // The solver and snaps own the vertex; the next segment starts where it really is.
         let end = report
             .points
@@ -155,6 +161,21 @@ impl<
             .transpose()
             .map_err(|cause| cause.to_string())?
             .unwrap_or(input.points[input.points.len() - 1]);
+        if display_on_creation {
+            for line in &report.lines {
+                for id in line
+                    .point_constraints
+                    .iter()
+                    .copied()
+                    .chain(line.direction.map(|applied| applied.constraint))
+                {
+                    let entry = (tool.sketch, id);
+                    if !self.sketch_memory.recent_constraints.contains(&entry) {
+                        self.sketch_memory.recent_constraints.push(entry);
+                    }
+                }
+            }
+        }
         tool.accept_line_segment(&report, end, pixel, generation);
         Ok(())
     }

@@ -72,13 +72,13 @@ fn source_line_parameter_cannot_shrink_beneath_the_owned_setback() {
     let first = add_call(
         &mut files,
         &mut source,
-        &literal_input("line", &[[-5., 0.], [0., 0.]]),
+        &literal_input("line", &[[-50., 0.], [0., 0.]]),
     )
     .unwrap();
     let second = add_call(
         &mut files,
         &mut source,
-        &literal_input("line", &[[0., 0.], [0., 5.]]),
+        &literal_input("line", &[[0., 0.], [0., 50.]]),
     )
     .unwrap();
     Client::new(FileHost::new(&mut files, &mut source, "test"))
@@ -143,7 +143,7 @@ fn pattern_driven_source_cannot_cross_the_owned_setback() {
     let seed = add_call(
         &mut files,
         &mut source,
-        &literal_input("point", &[[-10., 0.]]),
+        &literal_input("point", &[[-100., 0.]]),
     )
     .unwrap();
     let pattern = Client::new(FileHost::new(&mut files, &mut source, "test"))
@@ -164,13 +164,13 @@ fn pattern_driven_source_cannot_cross_the_owned_setback() {
     let first = add_call(
         &mut files,
         &mut source,
-        &literal_input("line", &[[-5., 0.], [0., 0.]]),
+        &literal_input("line", &[[-50., 0.], [0., 0.]]),
     )
     .unwrap();
     let second = add_call(
         &mut files,
         &mut source,
-        &literal_input("line", &[[0., 0.], [0., 5.]]),
+        &literal_input("line", &[[0., 0.], [0., 50.]]),
     )
     .unwrap();
     for point in [

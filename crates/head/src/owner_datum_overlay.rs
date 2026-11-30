@@ -9,6 +9,8 @@ use oblikovati_model::{
 };
 use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
 
+pub(super) type DatumBoundsCache = (u64, u64, Option<[[f64; 3]; 2]>);
+
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -22,11 +24,13 @@ impl<
         if let Some(edit) = self.active_sketch_edit() {
             let mut update = crate::HeadDatumPlaneUpdate::default();
             if let Ok(session) = self.files.workspace().session(edit.document) {
-                super::owner_blend::owner_spatial_sketch::append_spatial_helix_overlays(
+                super::owner_blend::owner_spatial_sketch::helix::append_spatial_helix_overlays_with_state(
                     &mut update.axes,
                     session.snapshot(),
                     None,
                     None,
+                    false,
+                    &self.create_features.spatial_sketch.line.helix,
                 );
                 super::owner_blend::owner_spatial_sketch::overlay::append_spatial_line_overlays(
                     &mut update.axes,
@@ -105,11 +109,13 @@ impl<
             .as_ref()
             .filter(|(req, _)| req.document == document)
             .and_then(|(_, res)| res.as_ref().ok());
-        super::owner_blend::owner_spatial_sketch::append_spatial_helix_overlays(
+        super::owner_blend::owner_spatial_sketch::helix::append_spatial_helix_overlays_with_state(
             &mut update.axes,
             session.snapshot(),
             self.active_spatial_sketch_for(document),
             preview_helix,
+            self.create_features.spatial_sketch.helix_dialog_open,
+            &self.create_features.spatial_sketch.line.helix,
         );
         let plane_resolver = self
             .part_scenes
@@ -128,7 +134,14 @@ impl<
         Ok(update)
     }
 
-    fn datum_body_bounds(&self, document: u64) -> Option<[[f64; 3]; 2]> {
+    fn datum_body_bounds(&mut self, document: u64) -> Option<[[f64; 3]; 2]> {
+        let generation = self.files.workspace().session(document).ok()?.generation();
+        if let Some((cached_doc, cached_gen, bounds)) = self.datum_bounds_cache
+            && cached_doc == document
+            && cached_gen == generation
+        {
+            return bounds;
+        }
         let workspace = self.files.workspace();
         let session = workspace.session(document).ok()?;
         let guid = workspace.identity(document).ok()?.internal_name;
@@ -148,7 +161,9 @@ impl<
                 }
             }
         }
-        any.then_some([lo, hi])
+        let bounds = any.then_some([lo, hi]);
+        self.datum_bounds_cache = Some((document, generation, bounds));
+        bounds
     }
 
     fn active_datum_part(&self) -> Result<Option<u64>, String> {
@@ -331,6 +346,7 @@ mod tests {
             model_states: None,
             ipart_factory: None,
             body_names: Default::default(),
+            origin_visibility: Default::default(),
             export_objects: Default::default(),
             design_views: Vec::new(),
             part_design_views: None,

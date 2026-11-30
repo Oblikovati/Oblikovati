@@ -51,6 +51,8 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub selection_priority: oblikovati_gui::GuiSketchSelectionPriority,
     pub selection_priority_menu: u64,
     pub chamfer: crate::owner::sketch_fillet::sketch_chamfer::SketchChamferSession,
+    pub fillet: crate::owner::sketch_fillet::SketchFilletSession,
+    pub polygon: crate::owner::sketch_tools_gui::sketch_polygon::SketchPolygonSession,
 }
 
 impl Default for SketchCommandMemory {
@@ -97,6 +99,8 @@ impl Default for SketchCommandMemory {
             selection_priority: oblikovati_gui::GuiSketchSelectionPriority::Sketch,
             selection_priority_menu: 0,
             chamfer: Default::default(),
+            fillet: Default::default(),
+            polygon: Default::default(),
         }
     }
 }
@@ -117,4 +121,21 @@ pub struct HeadConstraintMark {
     pub at: [f64; 2],
     pub text: String,
     pub related: Vec<SketchEntityId>,
+}
+
+/// Entity IDs whose constraints should show when "Show constraints for selected objects" is active.
+pub(in crate::owner) fn selected_constraint_entities(
+    picks: &[oblikovati_session::selection::SketchPick],
+    enabled: bool,
+) -> Vec<SketchEntityId> {
+    if !enabled {
+        return Vec::new();
+    }
+    picks
+        .iter()
+        .filter_map(|pick| match pick.target() {
+            oblikovati_session::selection::SketchPickTarget::Entity(id) => Some(id),
+            _ => None,
+        })
+        .collect()
 }

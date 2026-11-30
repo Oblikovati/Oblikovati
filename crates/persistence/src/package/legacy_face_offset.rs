@@ -2,7 +2,7 @@
 //! Inspect supported Go face-offset records without adopting or rewriting them.
 use super::{DocumentPackage, PackageCodecError, binary_text::decode_raw_url_base64};
 use serde::Deserialize;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A source work plane awaiting an explicit face-key migration and adoption.
 #[derive(Debug, PartialEq)]
@@ -21,6 +21,8 @@ struct StoredFaceOffset {
     refs: Vec<String>,
     #[serde(default)]
     offset: f64,
+    #[serde(default = "visible_by_default")]
+    visible: bool,
 }
 
 impl DocumentPackage {
@@ -29,15 +31,26 @@ impl DocumentPackage {
     pub fn prepare_legacy_face_offsets(
         &self,
     ) -> Result<Vec<LegacyFaceOffsetCandidate>, PackageCodecError> {
+        let (offsets, visibility) = self.prepare_face_offsets_with_visibility()?;
+        if visibility.values().any(|visible| !visible) {
+            return Err(failure(
+                "visible=false: expected a consumer that retains visibility",
+            ));
+        }
+        Ok(offsets)
+    }
+    pub(super) fn prepare_face_offsets_with_visibility(
+        &self,
+    ) -> Result<(Vec<LegacyFaceOffsetCandidate>, BTreeMap<u64, bool>), PackageCodecError> {
         let Some(value) = self
             .root
             .get("model")
             .and_then(|model| model.get("workFeatures"))
         else {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), BTreeMap::new()));
         };
         if value.is_null() {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), BTreeMap::new()));
         }
         let rows: Vec<StoredFaceOffset> =
             serde_yaml_ng::from_value(value.clone()).map_err(failure)?;
@@ -45,21 +58,27 @@ impl DocumentPackage {
     }
 }
 
+fn visible_by_default() -> bool {
+    true
+}
+
 fn prepare_offsets(
     rows: Vec<StoredFaceOffset>,
-) -> Result<Vec<LegacyFaceOffsetCandidate>, PackageCodecError> {
+) -> Result<(Vec<LegacyFaceOffsetCandidate>, BTreeMap<u64, bool>), PackageCodecError> {
     let mut sequences = BTreeSet::new();
-    rows.into_iter()
-        .map(|row| {
-            if row.seq == 0 || !sequences.insert(row.seq) {
-                return Err(failure(format!(
-                    "sequence {}: expected a unique nonzero sequence",
-                    row.seq
-                )));
-            }
-            prepare_offset(row)
-        })
-        .collect()
+    let mut offsets = Vec::new();
+    let mut visibility = BTreeMap::new();
+    for row in rows {
+        if row.seq == 0 || !sequences.insert(row.seq) {
+            return Err(failure(format!(
+                "sequence {}: expected a unique nonzero sequence",
+                row.seq
+            )));
+        }
+        visibility.insert(row.seq, row.visible);
+        offsets.push(prepare_offset(row)?);
+    }
+    Ok((offsets, visibility))
 }
 
 fn prepare_offset(row: StoredFaceOffset) -> Result<LegacyFaceOffsetCandidate, PackageCodecError> {

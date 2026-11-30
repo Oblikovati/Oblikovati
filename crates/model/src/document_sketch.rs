@@ -74,6 +74,8 @@ pub struct PlacedSketch {
     visible: bool,
     /// Whether the sketch draws a mark beside each relation; a saved, undoable display choice.
     constraints_shown: bool,
+    /// Whether the sketch draws red freedom indicators while edited; undoable within the session.
+    degrees_of_freedom_shown: bool,
     /// Individually hidden geometric relation marks, keyed by stable sketch relation identity.
     hidden_constraint_glyphs: std::collections::BTreeSet<crate::sketch::SketchConstraintId>,
     /// How its lines are drawn; a saved, undoable display change.
@@ -162,6 +164,7 @@ impl PlacedSketch {
             name: name.into(),
             visible: true,
             constraints_shown: false,
+            degrees_of_freedom_shown: false,
             hidden_constraint_glyphs: Default::default(),
             line_style: SketchLineStyle::default(),
             placement,
@@ -242,6 +245,7 @@ impl DocumentSketches {
                         && first.name == second.name
                         && first.visible == second.visible
                         && first.constraints_shown == second.constraints_shown
+                        && first.degrees_of_freedom_shown == second.degrees_of_freedom_shown
                         && first.hidden_constraint_glyphs == second.hidden_constraint_glyphs
                         && first.line_style == second.line_style
                         && first.placement.same_recipe(&second.placement)

@@ -118,6 +118,21 @@ fn then_chamfer_remains_open(_world: &mut ApplicationWorld) {
 
 #[when("the user click OK")]
 fn when_click_ok(world: &mut ApplicationWorld) {
+    if world
+        .state()
+        .sketch_polygon
+        .as_ref()
+        .is_some_and(|p| p.range_warning.is_some())
+    {
+        let at = diagnostics::pointer_pixels(
+            world
+                .run_in_window("Expression Out of Range", "OK")
+                .center(),
+        );
+        world.click(at);
+        world.pump(Vec::new());
+        return;
+    }
     click_chamfer_button(world, "OK");
 }
 
@@ -395,6 +410,13 @@ fn when_replace_distance_0(world: &mut ApplicationWorld) {
 
 #[then("the value is red")]
 fn then_value_is_red(world: &mut ApplicationWorld) {
+    if let Some(poly) = world.state().sketch_polygon.as_ref() {
+        assert!(
+            poly.sides_invalid,
+            "expected polygon side count to be invalid/red"
+        );
+        return;
+    }
     assert!(
         chamfer_status(world).distance_invalid,
         "expected distance 0 to be invalid/red"

@@ -62,11 +62,18 @@ fn package(snapshot: &DocumentSnapshot) -> DocumentPackage {
         .map(|feature| feature.id().0)
         .max()
         .unwrap_or(0);
+    let sketch_high_water = snapshot
+        .sketches
+        .sketches()
+        .iter()
+        .map(|sketch| sketch.id().0)
+        .max()
+        .unwrap_or(0);
     DocumentPackage::decode(b"schemaVersion: 3\ndocumentType: 1\n")
         .unwrap()
         .with_parameters(&snapshot.parameters, snapshot.parameters.units().clone())
         .unwrap()
-        .with_sketches(&snapshot.sketches, 1, 104)
+        .with_sketches(&snapshot.sketches, sketch_high_water, 104)
         .unwrap()
         .with_work_geometry(&snapshot.work_geometry, high_water)
         .unwrap()
@@ -84,6 +91,7 @@ fn restored_owner(snapshot: &DocumentSnapshot) -> DocumentEditHistory {
         assembly: None,
         drawing: None,
         body_names: Default::default(),
+        origin_visibility: Default::default(),
         export_objects: Default::default(),
         design_views: Default::default(),
         part_design_views: None,

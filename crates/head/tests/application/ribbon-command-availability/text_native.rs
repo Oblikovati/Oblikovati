@@ -5,6 +5,8 @@ use crate::HeadSketchWork;
 use cucumber::{given, then, when};
 #[path = "text_bold.rs"]
 mod text_bold;
+#[path = "text_box_and_paragraph_steps.rs"]
+mod text_box_and_paragraph_steps;
 #[path = "text_cancel_defaults.rs"]
 mod text_cancel_defaults;
 #[path = "text_cancel_preview.rs"]
@@ -13,6 +15,8 @@ mod text_cancel_preview;
 mod text_case;
 #[path = "text_color.rs"]
 mod text_color;
+#[path = "text_commit_and_bold_steps.rs"]
+mod text_commit_and_bold_steps;
 #[path = "text_creation.rs"]
 mod text_creation;
 #[path = "text_degrees_of_freedom.rs"]
@@ -29,6 +33,8 @@ mod text_expanded_reopen;
 mod text_font_height;
 #[path = "text_format_choices.rs"]
 mod text_format_choices;
+#[path = "text_formatting_and_reopen_steps.rs"]
+mod text_formatting_and_reopen_steps;
 #[path = "text_fraction.rs"]
 mod text_fraction;
 #[path = "text_fraction_history.rs"]

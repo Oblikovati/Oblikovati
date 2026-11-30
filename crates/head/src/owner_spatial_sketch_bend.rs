@@ -261,6 +261,9 @@ impl<
         document: u64,
     ) -> Result<bool, String> {
         let st = &self.create_features.spatial_sketch.line;
+        if let Some((sketch_id, curve_id)) = st.equation_curve.selected_curve {
+            return self.delete_selected_equation_curve(document, sketch_id, curve_id);
+        }
         let axis_sel = st.bend.selected_axis_constraint;
         let ann_sel = st.bend.selected_annotation;
         let cons_sel = st.selected_constraint;

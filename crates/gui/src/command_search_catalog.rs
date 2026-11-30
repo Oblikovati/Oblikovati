@@ -48,6 +48,18 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartTangent),
     },
     SearchableCommand {
+        label: "Smooth (G2)",
+        category: "3D Sketch > Constrain > Smooth (G2)",
+        keywords: "smooth g2 curvature",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartSmooth),
+    },
+    SearchableCommand {
+        label: "Smooth (G2)",
+        category: "Sketch > Constrain > Smooth (G2)",
+        keywords: "smooth g2 curvature",
+        action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Smooth),
+    },
+    SearchableCommand {
         label: "Tangent to Surface and Parallel to Plane",
         category: "3D Sketch > Work Features > Plane > Tangent to Surface and Parallel to Plane",
         keywords: "",
@@ -252,6 +264,64 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Coincident),
     },
     SearchableCommand {
+        label: "On Face",
+        category: "3D Sketch > Constrain > On Face",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartOnFace),
+    },
+    SearchableCommand {
+        label: "Curve On Face",
+        category: "3D Sketch > Draw > Curve On Face",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartCurveOnFace),
+    },
+    SearchableCommand {
+        label: "Include Geometry",
+        category: "3D Sketch > Draw > Include Geometry",
+        keywords: "project edge wireframe",
+        action: || {
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartIncludeGeometry)
+        },
+    },
+    SearchableCommand {
+        label: "Silhouette Curve",
+        category: "3D Sketch > Draw > Silhouette Curve",
+        keywords: "",
+        action: || {
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenSilhouetteCurve)
+        },
+    },
+    SearchableCommand {
+        label: "Equation Curve",
+        category: "3D Sketch > Draw > Equation Curve",
+        keywords: "parametric equation curve",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartEquationCurve),
+    },
+    SearchableCommand {
+        label: "Equation Curve",
+        category: "Sketch > Create > Line > Equation Curve",
+        keywords: "parametric equation curve",
+        action: || GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Line),
+    },
+    SearchableCommand {
+        label: "ACAD",
+        category: "3D Sketch > Insert > ACAD",
+        keywords: "dwg autocad import drawing",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad),
+    },
+    SearchableCommand {
+        label: "Spline",
+        category: "3D Sketch > Draw > Spline",
+        keywords: "control vertex interpolation curve",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartSpline),
+    },
+    SearchableCommand {
+        label: "Points",
+        category: "3D Sketch > Insert > Points",
+        keywords: "import points excel spreadsheet",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenInsertPoints),
+    },
+    SearchableCommand {
         label: "Construction",
         category: "3D Sketch > Format > Construction",
         keywords: "",
@@ -260,7 +330,7 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
         label: "Construction Surfaces",
         category: "View > Visibility > Object Visibility > Construction Surfaces",
-        keywords: "",
+        keywords: "on face",
         action: || {
             GuiShellAction::SetOverlayVisibility(
                 crate::GuiOverlayCategory::ConstructionSurfaces,

@@ -110,6 +110,34 @@ pub(crate) fn origin_row(
                 crate::GuiFreeformThickenAction::PickOriginAxis(axis),
             ));
         }
+        if let Some(axis) = picked_axis
+            && state.spatial_line.as_ref().is_some_and(|l| {
+                l.transform.active
+                    && l.transform.pick_mode == crate::GuiSpatialTransformPickMode::Orient
+            })
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                crate::GuiSpatialSketchAction::PickTransformOriginAxis(axis),
+            ));
+        }
+        if let Some(axis) = picked_axis {
+            if state.spatial_line.as_ref().is_some_and(|l| {
+                l.project_to_surface.active && l.project_to_surface.direction_enabled
+            }) {
+                actions.push(GuiShellAction::SpatialSketch(
+                    crate::GuiSpatialSketchAction::PickProjectToSurfaceDirection(axis),
+                ));
+            }
+            if state
+                .spatial_line
+                .as_ref()
+                .is_some_and(|l| l.silhouette.active && l.silhouette.update_error.is_none())
+            {
+                actions.push(GuiShellAction::SpatialSketch(
+                    crate::GuiSpatialSketchAction::PickSilhouetteOriginAxis(axis),
+                ));
+            }
+        }
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         choose_origin_row(state, view, row, actions);
@@ -176,34 +204,41 @@ fn origin_row_commands(
             actions.push(GuiShellAction::StartSketchOn(plane));
         }
         muted_menu_item(ui, "Measure");
-        visibility_row(ui, state, view, row);
+        visibility_row(ui, state, row, actions);
         auto_resize_row(ui, state, view, row);
     } else if label.ends_with("Axis") {
         for listed in ["Copy", "Measure"] {
             muted_menu_item(ui, listed);
         }
-        visibility_row(ui, state, view, row);
+        visibility_row(ui, state, row, actions);
         auto_resize_row(ui, state, view, row);
     } else {
         for listed in ["Copy", "Measure", "Create Note"] {
             muted_menu_item(ui, listed);
         }
-        visibility_row(ui, state, view, row);
+        visibility_row(ui, state, row, actions);
     }
     if ui.menu_item("Relationships") {
         view.relationships.request(RelatedRow::Origin(row));
     }
 }
-/// An origin row's visibility is view state of the open document, as a body's is.
-fn visibility_row(ui: &Ui, state: &GuiCommandState, view: &mut BrowserView, row: usize) {
-    let key = (state.document.unwrap_or(0), row);
-    let visible = view.visible_origin_rows.contains(&key);
+/// The browser requests the same document command used by typed clients.
+fn visibility_row(ui: &Ui, state: &GuiCommandState, row: usize, actions: &mut Vec<GuiShellAction>) {
+    let Some(item) = oblikovati_model::origin_visibility::OriginItem::ALL
+        .get(row)
+        .copied()
+    else {
+        return;
+    };
+    let visible = state.origin_visibility.is_visible(item);
     if ui.menu_item_config("Visibility").selected(visible).build() {
-        if visible {
-            view.visible_origin_rows.remove(&key);
-        } else {
-            view.visible_origin_rows.insert(key);
-        }
+        actions.push(GuiShellAction::BrowserChoice {
+            document: state.document.unwrap_or(0),
+            choice: crate::GuiBrowserChoice::OriginVisible {
+                item,
+                visible: !visible,
+            },
+        });
     }
 }
 /// The arrow keys, while Origin or a row under it is chosen.
@@ -374,6 +409,14 @@ fn draw_origin_row(
     let logical = |pixel: [i32; 2]| [pixel[0] as f32 / scale[0], pixel[1] as f32 / scale[1]];
     let list = ui.get_background_draw_list();
     let commands = &request.commands;
+    if *label == "Center Point" {
+        if let Some(point) = commands.origin_center {
+            list.add_circle(logical(point), 4., line)
+                .filled(true)
+                .build();
+        }
+        return;
+    }
     if let Some(plane) = commands
         .origin_planes
         .iter()

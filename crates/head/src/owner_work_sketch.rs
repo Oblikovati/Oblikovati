@@ -304,10 +304,7 @@ impl<
         pixel: [i32; 2],
         window: &dyn crate::HeadWindow,
     ) -> Result<bool, String> {
-        if self.create_features.freeform.crease.mode.is_some() {
-            return self.double_click_freeform_crease_at(pixel, window);
-        }
-        self.activate_existing_text_at(pixel, window)
+        self.double_click_viewport_at(pixel, window)
     }
     fn sketch_text_from_gui(
         &mut self,
@@ -351,6 +348,21 @@ impl<
     }
     fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
         self.sketch_chamfer_command(action)
+    }
+    fn sketch_fillet_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchFilletAction,
+    ) -> Result<bool, String> {
+        self.sketch_fillet_command(action)
+    }
+    fn sketch_polygon_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchPolygonAction,
+    ) -> Result<bool, String> {
+        self.sketch_polygon_command(action)
+    }
+    fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
+        self.dismiss_sketch_placement_failure_command()
     }
     fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         self.sketch_trim_command(action)
@@ -415,39 +427,26 @@ impl<
                 format!("{tool:?}: expected an active sketch edit or one existing sketch in the active part")
             })?,
         };
-        if matches!(
-            tool,
-            oblikovati_gui::GuiSketchTool::Fillet
-                | oblikovati_gui::GuiSketchTool::Chamfer
-                | oblikovati_gui::GuiSketchTool::BridgeCurve
-                | oblikovati_gui::GuiSketchTool::Text
-        ) {
-            match tool {
-                oblikovati_gui::GuiSketchTool::Fillet => {
-                    self.start_sketch_fillet(document, sketch)?
-                }
-                oblikovati_gui::GuiSketchTool::Chamfer => {
-                    self.start_sketch_chamfer(document, sketch)?
-                }
-                oblikovati_gui::GuiSketchTool::BridgeCurve => {
-                    self.start_sketch_bridge_curve(document, sketch)?
-                }
-                _ => self.start_sketch_text(document, sketch)?,
+        use oblikovati_gui::GuiSketchTool as Tool;
+        match tool {
+            Tool::Fillet => self.start_sketch_fillet(document, sketch)?,
+            Tool::Chamfer => self.start_sketch_chamfer(document, sketch)?,
+            Tool::BridgeCurve => self.start_sketch_bridge_curve(document, sketch)?,
+            Tool::Text => self.start_sketch_text(document, sketch)?,
+            Tool::Polygon => self.start_sketch_polygon(document, sketch)?,
+            _ => {
+                let scale = self
+                    .files
+                    .workspace()
+                    .session(document)
+                    .map_err(|cause| cause.to_string())?
+                    .snapshot()
+                    .parameters
+                    .units()
+                    .working_scale();
+                self.start_sketch_placement(document, sketch, gui_placement_tool(tool, scale)?)?;
             }
-            self.sketch_memory.repeat_command =
-                Some(oblikovati_gui::GuiSketchRepeat::Placement(tool));
-            return Ok(true);
         }
-        let scale = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .parameters
-            .units()
-            .working_scale();
-        self.start_sketch_placement(document, sketch, gui_placement_tool(tool, scale)?)?;
         self.sketch_memory.repeat_command = Some(oblikovati_gui::GuiSketchRepeat::Placement(tool));
         Ok(true)
     }

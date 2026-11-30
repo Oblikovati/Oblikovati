@@ -37,14 +37,14 @@ fn literal_points(
     snapshot: &DocumentSnapshot,
     points: &[Option<Vec<f64>>],
 ) -> Result<Vec<[f64; 2]>, Error> {
-    let scale = snapshot.parameters.units().working_scale();
+    let units = snapshot.parameters.units();
     points
         .iter()
         .enumerate()
         .map(|(index, pair)| {
-            crate::sketches::coordinates::working_pair(
+            crate::sketches::coordinates::document_length_pair(
                 pair.as_deref().unwrap_or_default(),
-                scale,
+                units,
                 &format!("sketch.addEntity point {index}"),
             )
         })

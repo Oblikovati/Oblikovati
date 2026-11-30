@@ -36,19 +36,24 @@ fn direct_edit_radius() -> f64 {
     circle_radius(&workspace, document, sketch)
 }
 #[test]
-fn a_timed_out_typed_edit_still_recomputes_once_when_the_owner_later_drains() {
-    let expected = direct_edit_radius();
+fn a_timed_out_typed_edit_is_cancelled_before_the_owner_later_drains() {
     let (mut workspace, document, sketch) = circle_workspace();
     let (signal, awake) = mpsc::channel();
     let (mut owner, caller) = owner_dispatch(1, Duration::from_millis(250), WakeSignal(signal));
     let worker = start_width_edit(caller);
     awake.recv_timeout(Duration::from_secs(2)).unwrap();
-    assert_accepted_timeout(worker);
+    assert_cancelled_timeout(worker);
     assert_eq!(circle_radius(&workspace, document, sketch), 1.0);
     let before = workspace.session(document).unwrap().undo_labels().len();
-    drain_one_edit(&mut owner, &mut workspace);
-    assert_radius_bits(&workspace, document, sketch, expected);
-    assert_one_late_edit(&mut workspace, document, before, &mut owner);
+    assert_eq!(
+        owner.drain(1, &SessionHost::new(&mut workspace)).unwrap(),
+        0
+    );
+    assert_eq!(circle_radius(&workspace, document, sketch), 1.0);
+    assert_eq!(
+        workspace.session(document).unwrap().undo_labels().len(),
+        before
+    );
 }
 
 fn start_width_edit(
@@ -71,7 +76,7 @@ fn assert_radius_bits(
         expected.to_bits()
     );
 }
-fn assert_accepted_timeout(
+fn assert_cancelled_timeout(
     worker: thread::JoinHandle<Result<ParameterInfo, oblikovati_api::Error>>,
 ) {
     assert!(
@@ -80,18 +85,6 @@ fn assert_accepted_timeout(
             .unwrap()
             .unwrap_err()
             .to_string()
-            .contains("accepted request may still execute")
+            .contains("cancelled before execution")
     );
-}
-fn assert_one_late_edit(
-    workspace: &mut Workspace,
-    document: u64,
-    before: usize,
-    owner: &mut oblikovati_automation::dispatch::OwnerDispatch<WakeSignal>,
-) {
-    assert_eq!(
-        workspace.session(document).unwrap().undo_labels().len(),
-        before + 1
-    );
-    assert_eq!(owner.drain(0, &SessionHost::new(workspace)).unwrap(), 0);
 }

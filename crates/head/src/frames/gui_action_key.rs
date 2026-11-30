@@ -143,6 +143,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SketchStretch(_)
         | GuiShellAction::SetPromptMode { .. }
         | GuiShellAction::SketchChamfer(_)
+        | GuiShellAction::SketchFillet(_)
+        | GuiShellAction::SketchPolygon(_)
         | GuiShellAction::SketchTrim(_)
         | GuiShellAction::SketchExtend(_)
         | GuiShellAction::SketchSplit(_)
@@ -268,7 +270,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::ValidateExtrudeDistance { .. }
         | GuiShellAction::PreviewExtrude(_)
         | GuiShellAction::CommitExtrudeDraft(..)
-        | GuiShellAction::Extrude { .. } => {
+        | GuiShellAction::Extrude { .. }
+        | GuiShellAction::DismissSketchPlacementFailure => {
             return None;
         }
         GuiShellAction::Save => ViewportKey::Save,

@@ -157,6 +157,11 @@ impl<
                 .pick_spatial_split(document, sketch_id, ray, tol)
                 .map(Some);
         }
+        if st.transform.active {
+            return self
+                .pick_spatial_transform(document, sketch_id, ray, tol)
+                .map(Some);
+        }
         if st.mirror.active {
             return self
                 .pick_spatial_mirror(document, sketch_id, ray, tol)
@@ -186,6 +191,9 @@ impl<
             return self
                 .pick_spatial_tangent(document, sketch_id, ray, tol)
                 .map(Some);
+        }
+        if st.on_face.active || st.smooth.active {
+            return self.pick_spatial_on_face_or_smooth(document, sketch_id, ray, tol);
         }
         if st.equal.active {
             return self

@@ -15,6 +15,8 @@ const CHROME_GLYPH_RANGES: &[u32] = &[
     0x0020, 0x007E, // Basic Latin
     0x00B0, 0x00B1, // degree °, plus-minus ±
     0x00D7, 0x00D8, // multiply ×, diameter Ø
+    0x03B8, 0x03B8, // Greek small letter theta θ
+    0x03C6, 0x03C6, // Greek small letter phi φ
     0x2013, 0x2014, // en-dash, em-dash
     0x2022, 0x2022, // bullet •
     0x2026, 0x2026, // ellipsis …

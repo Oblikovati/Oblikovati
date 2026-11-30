@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#[path = "sketch_fillet.rs"]
+mod sketch_fillet;
 use super::{DocumentSnapshot, RecipeReservations, sketch_primitive::append_primitive};
 use crate::{
     document_sketch::DocumentSketchId,
@@ -6,6 +8,9 @@ use crate::{
         PlanarConstraint, Sketch2D, SketchCornerConstruction, SketchCornerSeed, SketchCornerSize,
         SketchEntityId, SketchError, SketchLineEnd, SketchPointInput, SketchPrimitiveCreation,
     },
+};
+pub use sketch_fillet::{
+    SketchArcLineFilletCreation, SketchFilletBlendReport, SketchTFilletCreation,
 };
 
 /// A corner seed checked against the caller-provided bound and explicit source endpoints to replace.

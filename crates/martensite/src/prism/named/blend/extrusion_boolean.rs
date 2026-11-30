@@ -5,19 +5,24 @@ use martensite_tktopalgo::brep_builder_api::BRepBuilderAPITransform;
 use oblikovati_model::feature::sketch_prism::PrismBoolean;
 
 impl NamedSolid {
-    pub(in crate::prism::named) fn extrusion_boolean_candidate(
+    pub(in crate::prism::named) fn extrusion_boolean_candidate_with_properties(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
         tool: &NamedPrismSnapshot,
         kind: PrismBoolean,
-    ) -> Result<BlendCandidate, String> {
-        self.extrusion_boolean_tools(
-            history,
-            document,
-            vec![tool.boolean_tool(history, document)?],
-            kind,
-        )
+    ) -> Result<(BlendCandidate, crate::ReleaseProbeProperties), String> {
+        let tools = vec![tool.boolean_tool(history, document)?];
+        let operation = format!("extrude {kind}");
+        match self {
+            Self::Prism(body) => {
+                body.boolean_tools_with_properties(history, document, tools, kind, &operation)
+            }
+            Self::Derived(body) => {
+                body.boolean_tools_with_properties(history, document, tools, kind, &operation)
+            }
+        }
+        .map_err(|failure| failure.to_string())
     }
 
     pub(in crate::prism::named) fn extrusion_boolean_tools(
@@ -55,8 +60,20 @@ impl NamedPrismSnapshot {
         kind: PrismBoolean,
         operation: &str,
     ) -> Result<BlendCandidate, BooleanFailure> {
+        self.boolean_tools_with_properties(history, document, tools, kind, operation)
+            .map(|(candidate, _)| candidate)
+    }
+
+    fn boolean_tools_with_properties(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        tools: Vec<BooleanTool>,
+        kind: PrismBoolean,
+        operation: &str,
+    ) -> Result<(BlendCandidate, crate::ReleaseProbeProperties), BooleanFailure> {
         let body = self.body_reference_key(history, document)?.to_vec();
-        super::solid_boolean::build_boolean_candidate(
+        super::solid_boolean::build_boolean_candidate_with_properties(
             BlendInputTopology {
                 body: &self.snapshot.shape,
                 source: self.blend_sources(history, document)?,
@@ -72,6 +89,7 @@ impl NamedPrismSnapshot {
             tools,
             kind,
             operation,
+            None,
         )
     }
     fn boolean_tool(

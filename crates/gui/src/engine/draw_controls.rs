@@ -98,21 +98,18 @@ impl GuiFrameEngine {
         if !self.ribbon.tips.active() && !self.ribbon.tips.consumed {
             self.command_alias.panel(ui, &request.commands, &keys.typed);
         }
-        self.workspace.draw_status(
-            ui,
-            request,
-            home_was_active,
-            (
-                self.command_alias.text(),
-                self.extrude_dialog
-                    .status_prompt(&request.commands)
-                    .or_else(|| self.create_dialogs.status_prompt(&request.commands))
-                    .or_else(|| self.offset_plane.status_prompt())
-                    .or_else(|| self.direct_edit_dialog.status_prompt())
-                    .or_else(|| self.blend_dialog.status_prompt())
-                    .or_else(|| self.workspaces.status_prompt()),
-            ),
-        );
+        let status_prompt = self
+            .extrude_dialog
+            .status_prompt(&request.commands)
+            .or_else(|| self.create_dialogs.status_prompt(&request.commands))
+            .or_else(|| self.offset_plane.status_prompt())
+            .or_else(|| self.direct_edit_dialog.status_prompt())
+            .or_else(|| self.blend_dialog.status_prompt())
+            .or_else(|| self.workspaces.status_prompt())
+            .or_else(|| self.parameter_editor.status_prompt());
+        let status_args = (self.command_alias.text(), status_prompt);
+        self.workspace
+            .draw_status(ui, request, home_was_active, status_args);
         self.workspace
             .sync_before_docking(&request.commands, home_was_active);
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
@@ -133,6 +130,7 @@ impl GuiFrameEngine {
         let constraint_hover =
             crate::sketch::draw_viewport_overlays(ui, request, &dimension_positions);
         let over_fields = crate::sketch::line::hud_panel(ui, request);
+        crate::sketch::line::placement_failure_modal(ui, &request.commands, &mut selected);
         self.document_tabs.previews.synchronize(&request.commands);
         self.document_tabs.panel(
             ui,
@@ -455,6 +453,7 @@ impl GuiFrameEngine {
             self.document_tabs.previews.showing = None;
         }
         self.document_tabs.previews.enqueue_picture(&mut selected);
+        crate::loading_modal::draw(ui, request);
         let constraint_hover =
             crate::sketch::constraint_glyphs::unobstructed_hover(ui, constraint_hover);
         self.external_docks.observe_actions(&selected);

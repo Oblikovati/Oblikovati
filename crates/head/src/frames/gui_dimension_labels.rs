@@ -119,6 +119,37 @@ fn project_mark_pixels(
         .map(|mark| window.sketch_pixel(mark.plane, mark.at).ok())
         .collect()
 }
+
+/// Project active-sketch degrees-of-freedom indicators into screen pixels and unit screen axes.
+pub(super) fn project_freedom_indicators(
+    window: &dyn HeadWindow,
+    commands: &mut oblikovati_gui::GuiCommandState,
+) {
+    let Some(plane) = commands.active_sketch_plane else {
+        commands.freedom_indicators.clear();
+        return;
+    };
+    for indicator in &mut commands.freedom_indicators {
+        let Ok(origin_px) = window.sketch_pixel(plane, indicator.position) else {
+            indicator.pixel = None;
+            indicator.screen_axes.clear();
+            continue;
+        };
+        indicator.pixel = Some(origin_px);
+        indicator.screen_axes = indicator
+            .axes
+            .iter()
+            .filter_map(|&[ax, ay]| {
+                let tip = [indicator.position[0] + ax, indicator.position[1] + ay];
+                let tip_px = window.sketch_pixel(plane, tip).ok()?;
+                let dx = (tip_px[0] - origin_px[0]) as f32;
+                let dy = (tip_px[1] - origin_px[1]) as f32;
+                let len = dx.hypot(dy);
+                (len.is_finite() && len > 1e-4).then_some([dx / len, dy / len])
+            })
+            .collect();
+    }
+}
 /// How far the triad's axes reach on screen, in pixels: a mark, not a measure.
 const TRIAD_REACH: i32 = 28;
 /// The chosen row's outline in pixels; a segment a window cannot project shows nothing.
@@ -280,6 +311,20 @@ fn automatic_origin_reach(bounds: Option<[[f64; 3]; 2]>) -> f64 {
     } else {
         ORIGIN_PLANE_REACH
     }
+}
+
+/// Project the built-in origin center point into framebuffer pixels.
+pub(super) fn origin_center_pixel(
+    window: &dyn HeadWindow,
+    commands: &oblikovati_gui::GuiCommandState,
+) -> Option<[i32; 2]> {
+    if commands.document.is_none()
+        || (commands.authoring != oblikovati_gui::GuiAuthoringContext::Part
+            && commands.document_type != Some(oblikovati_api::types::DOCUMENT_ASSEMBLY))
+    {
+        return None;
+    }
+    window.model_pixel([0., 0., 0.]).ok()
 }
 
 /// Project the origin axes at fixed and scene-sized reaches.

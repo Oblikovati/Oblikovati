@@ -6,6 +6,14 @@ impl EvaluationPhase {
         entity: EvaluationEntity,
         cause: martensite_tkbo::profile_extrusion::OperationDecline,
     ) -> EvaluationFailure {
+        self.operation_with_message(entity, String::new(), cause)
+    }
+    pub(crate) fn operation_with_message(
+        self,
+        entity: EvaluationEntity,
+        message: String,
+        cause: martensite_tkbo::profile_extrusion::OperationDecline,
+    ) -> EvaluationFailure {
         use martensite_tkbo::profile_extrusion::DeclineClass;
         let kind = match cause.class() {
             DeclineClass::InvalidInput => EvaluationFailureKind::InvalidInput,
@@ -15,7 +23,7 @@ impl EvaluationPhase {
             DeclineClass::OverBudget => EvaluationFailureKind::ToleranceExceeded,
             DeclineClass::Native => EvaluationFailureKind::Kernel,
         };
-        let mut failure = self.refused(kind, entity, String::new());
+        let mut failure = self.refused(kind, entity, message);
         failure.0.cause = Some(EvaluationCause::Operation(cause));
         failure
     }

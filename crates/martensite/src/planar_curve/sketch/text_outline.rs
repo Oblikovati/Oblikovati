@@ -48,7 +48,36 @@ pub fn sample_sketch_text(
         shift,
         rotation: style.rotation,
     };
-    sample_glyph_edges(&shape, placement, options)
+    let mut paths = sample_glyph_edges(&shape, placement, options)?;
+    append_text_decorations(&shape, style, size, placement, &mut paths)?;
+    Ok(paths)
+}
+
+fn append_text_decorations(
+    shape: &topods::Shape,
+    style: &SketchTextStyle,
+    size: f64,
+    placement: TextPlacement,
+    paths: &mut Vec<Vec<[f64; 2]>>,
+) -> Result<(), String> {
+    let runs = style.formatting_runs.as_deref().unwrap_or_default();
+    let has_underline = runs.iter().any(|run| run.underline);
+    let has_strike = runs.iter().any(|run| run.strike_through);
+    if !has_underline && !has_strike {
+        return Ok(());
+    }
+    let mut bounds = BoundingBox3::default();
+    BRepBndLib::add_optimal(shape, &mut bounds, false, false).map_err(|cause| cause.to_string())?;
+    let [min_x, min_y, _, max_x, max_y, _] = bounds.get().map_err(|cause| cause.to_string())?;
+    if has_underline {
+        let y = min_y - size * 0.12;
+        paths.push(place_samples(vec![[min_x, y], [max_x, y]], placement)?);
+    }
+    if has_strike {
+        let y = min_y.midpoint(max_y);
+        paths.push(place_samples(vec![[min_x, y], [max_x, y]], placement)?);
+    }
+    Ok(())
 }
 
 fn working_em(style: &SketchTextStyle, anchor: [f64; 2], scale: f64) -> Result<f64, String> {
@@ -102,28 +131,46 @@ fn glyph_shape(style: &SketchTextStyle, size: f64, scale: f64) -> Result<topods:
 }
 
 fn sketch_font(style: &SketchTextStyle, size: f64, width: f32) -> Result<StdPrsBRepFont, String> {
-    let (family, search) = if style.family.is_empty() {
-        ("sans-serif", FontStrictLevel::Any)
-    } else {
-        (style.family.as_str(), FontStrictLevel::Aliases)
-    };
-    let font = StdPrsBRepFont::from_name(
-        &native_string(family)?,
-        text_font_aspect::font_aspect(style)?,
-        size,
-        search,
-    );
-    if !font.is_valid() {
-        return Err(format!(
-            "sketch text font {family:?}: expected an available font family"
-        ));
-    }
+    let aspect = text_font_aspect::font_aspect(style)?;
+    let font = resolve_sketch_font(&style.family, aspect, size)?;
     if !font.set_width_scaling(width) {
         return Err(format!(
             "sketch text width {width:?}: native font declined this scale"
         ));
     }
     Ok(font)
+}
+
+fn resolve_sketch_font(
+    family: &str,
+    aspect: martensite_tkservice::font::FontFontAspect,
+    size: f64,
+) -> Result<StdPrsBRepFont, String> {
+    let (primary, search) = if family.is_empty() {
+        ("sans-serif", FontStrictLevel::Any)
+    } else {
+        (family, FontStrictLevel::Aliases)
+    };
+    let font = StdPrsBRepFont::from_name(&native_string(primary)?, aspect, size, search);
+    if font.is_valid() {
+        return Ok(font);
+    }
+    if family.eq_ignore_ascii_case("Tahoma") {
+        for fallback in ["Noto Sans", "DejaVu Sans", "sans-serif"] {
+            let candidate = StdPrsBRepFont::from_name(
+                &native_string(fallback)?,
+                aspect,
+                size,
+                FontStrictLevel::Any,
+            );
+            if candidate.is_valid() {
+                return Ok(candidate);
+            }
+        }
+    }
+    Err(format!(
+        "sketch text font {primary:?}: expected an available font family"
+    ))
 }
 
 fn glyph_width_factor(style: &SketchTextStyle) -> Result<f32, String> {
@@ -346,10 +393,15 @@ fn closest_glyph_point(shape: &topods::Shape, [x, y]: [f64; 2]) -> Result<[f64; 
     Ok([point.x(), point.y()])
 }
 
+/// Standard CAD font aliases that Fontconfig/OS font managers resolve when physical
+/// platform fonts are absent.
+const STANDARD_FONT_ALIASES: [&str; 2] = ["Arial", "Tahoma"];
+
 /// List registered fonts for the sketch editor. For example, offer the returned
 /// family names beside the system-default choice in a font picker.
 pub fn available_sketch_font_families() -> Vec<String> {
-    let fonts = FontFontMgr::get_instance().get_available_fonts();
+    let mgr = FontFontMgr::get_instance();
+    let fonts = mgr.get_available_fonts();
     let mut families: Vec<_> = fonts
         .iter()
         .filter_map(|font| {
@@ -357,6 +409,20 @@ pub fn available_sketch_font_families() -> Vec<String> {
             (!name.is_empty()).then(|| name.to_owned())
         })
         .collect();
+    for alias in STANDARD_FONT_ALIASES {
+        if families.iter().any(|name| name.eq_ignore_ascii_case(alias)) {
+            continue;
+        }
+        if resolve_sketch_font(
+            alias,
+            martensite_tkservice::font::FontFontAspect::Regular,
+            1.0,
+        )
+        .is_ok()
+        {
+            families.push(alias.to_owned());
+        }
+    }
     families.sort_by_cached_key(|name| (name.to_lowercase(), name.clone()));
     families.dedup_by(|first, second| first.eq_ignore_ascii_case(second));
     families

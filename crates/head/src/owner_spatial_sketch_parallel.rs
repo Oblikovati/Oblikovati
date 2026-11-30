@@ -68,10 +68,18 @@ pub(in crate::owner) fn reset_constraint_tools(st: &mut SpatialLineToolState) {
     st.parallel.reset_for_sketch();
     st.perpendicular.reset_for_sketch();
     st.tangent.reset_for_sketch();
+    st.smooth.reset_for_sketch();
+    st.on_face.reset_for_sketch();
+    st.curve_on_face.reset_for_sketch();
+    st.include_geometry.reset_for_sketch();
+    st.intersection_curve.reset_for_sketch();
+    st.project_to_surface.reset_for_sketch();
     st.trim.reset_for_sketch();
     st.extend.reset_for_sketch();
     st.split.reset_for_sketch();
+    st.transform.reset_for_sketch();
     st.mirror.reset_for_sketch();
+    st.silhouette.reset_for_sketch();
     st.dimension.reset_tool();
     st.fix.reset_tool();
 }
@@ -98,8 +106,14 @@ pub(in crate::owner) fn cancel_active_constraint_tool(st: &mut SpatialLineToolSt
         st.split.reset_for_sketch();
         return true;
     }
-    if st.mirror.active {
+    if st.transform.active {
+        st.transform.reset_for_sketch();
+        st.pick_cue = None;
+        return true;
+    }
+    if st.mirror.active || st.project_to_surface.active {
         st.mirror.reset_for_sketch();
+        st.project_to_surface.reset_for_sketch();
         st.pick_cue = None;
         return true;
     }
@@ -129,6 +143,14 @@ pub(in crate::owner) fn cancel_active_constraint_tool(st: &mut SpatialLineToolSt
         st.tangent.cancel_escape();
         return true;
     }
+    if st.smooth.active {
+        st.smooth.reset_for_sketch();
+        return true;
+    }
+    if st.on_face.active {
+        st.on_face.reset_for_sketch();
+        return true;
+    }
     if st.equal.active {
         if st.equal.pending_escape_step {
             st.equal.pending_escape_step = false;
@@ -146,7 +168,9 @@ pub(in crate::owner) fn cancel_active_constraint_tool(st: &mut SpatialLineToolSt
         st.coincident.reset_for_sketch();
         return true;
     }
-    false
+    st.curve_on_face.cancel_on_escape()
+        || st.include_geometry.cancel_on_escape(&mut st.pick_cue)
+        || st.intersection_curve.cancel_on_escape()
 }
 
 impl<
@@ -448,8 +472,7 @@ fn parallel_glyph_position(
     sketch: &SpatialSketch,
     rel: &SpatialSketchParallelConstraint,
 ) -> Option<[f64; 3]> {
-    let line = sketch.line(rel.first_line)?;
-    let (a, b) = sketch.line_endpoints(line)?;
+    let (a, b) = sketch.line_endpoints(sketch.line(rel.first_line)?)?;
     Some([
         (a[0] + b[0]) * 0.5,
         (a[1] + b[1]) * 0.5 + 0.30,
@@ -458,15 +481,11 @@ fn parallel_glyph_position(
 }
 
 fn push_double_slash_glyph(axes: &mut Vec<ViewportDatumAxis>, center: [f64; 3], color: Rgba) {
-    let [x, y, z] = center;
-    let dx = 0.08;
-    let dy = 0.14;
-    let gap = 0.09;
-    let segments = [
+    let ([x, y, z], dx, dy, gap) = (center, 0.08, 0.14, 0.09);
+    for (a, b) in [
         ([x - gap - dx, y - dy, z], [x - gap + dx, y + dy, z]),
         ([x + gap - dx, y - dy, z], [x + gap + dx, y + dy, z]),
-    ];
-    for (a, b) in segments {
+    ] {
         let item = ViewportDatumAxis {
             endpoints: [a, b],
             color: color.clone(),

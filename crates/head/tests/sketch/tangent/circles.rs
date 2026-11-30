@@ -119,7 +119,7 @@ fn tangent_select_only_small_circle(world: &mut ApplicationWorld) {
 
 #[then("the prompt requests the second curve")]
 fn prompt_requests_second_curve(world: &mut ApplicationWorld) {
-    world.expect_status("Tangent: Select second curve");
+    world.expect_status("Select second curve");
 }
 
 #[then("both circles retain their separated geometry")]

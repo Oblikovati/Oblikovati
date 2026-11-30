@@ -226,6 +226,7 @@ fn import_exported_settings(world: &mut ApplicationWorld) {
 #[then("the file picker closes")]
 fn import_closed(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(IMPORT).is_none());
+    assert!(diagnostics::window_geometry("Open").is_none());
 }
 #[given("an XML file contains the incomplete text \"<invalid\"")]
 fn malformed_settings_file(world: &mut ApplicationWorld) {

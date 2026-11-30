@@ -8,8 +8,10 @@ use martensite_tkbo::{
     bop_algo::BuilderFace,
     brep_algo_api::BRepAlgoAPIBuilderAlgo,
     profile_extrusion::{
-        ArcSense, DeclineCause, PlanarRegion, PlanarRegionSet, ProfileCurve, ProfileVertexId,
-        Resolution, SketchProfile, build_planar_regions,
+        ArcSense, DeclineCause, PlanarProofVersion, PlanarProofWorkLimit, PlanarRegion,
+        PlanarRegionSet, ProfileCurve, ProfileVertexId, Resolution, SketchProfile,
+        build_planar_line_regions_with_work_and_cancel, build_planar_regions,
+        build_planar_regions_with_proof_and_cancel,
     },
 };
 use martensite_tkbrep::{
@@ -43,12 +45,44 @@ impl ResolvedRegionList {
     pub(crate) fn build(
         profile: &SketchProfile,
         resolution: Resolution,
+    ) -> Result<std::rc::Rc<Self>, EvaluationFailure> {
+        super::region_cache::get_or_build(profile, resolution, || {
+            Self::build_uncached(profile, resolution)
+        })
+    }
+
+    fn build_uncached(
+        profile: &SketchProfile,
+        resolution: Resolution,
     ) -> Result<Self, EvaluationFailure> {
-        match build_planar_regions(profile, resolution) {
+        let all_lines = profile
+            .curves
+            .iter()
+            .all(|curve| matches!(curve, ProfileCurve::Line { .. }));
+        let res = if all_lines {
+            build_planar_line_regions_with_work_and_cancel(
+                profile,
+                resolution,
+                PlanarProofWorkLimit::CurrentDefault,
+                || false,
+            )
+        } else {
+            build_planar_regions_with_proof_and_cancel(
+                profile,
+                resolution,
+                PlanarProofWorkLimit::CurrentDefault,
+                PlanarProofVersion::GeometricCompositeV6 {
+                    max_components: 64,
+                    max_total_subintervals: 65536,
+                },
+                || false,
+            )
+        };
+        match res {
             Ok(regions) => Ok(Self::Standard(Box::new(regions))),
-            Err(decline)
+            Err(failure)
                 if matches!(
-                    decline.cause,
+                    failure.decline().cause,
                     DeclineCause::SelfIntersecting { .. } | DeclineCause::BranchingProfile { .. }
                 ) =>
             {
@@ -56,7 +90,9 @@ impl ResolvedRegionList {
                     profile, resolution,
                 )?))
             }
-            Err(decline) => Err(Phase::Profile.operation(Entity::Body, decline)),
+            Err(failure) => Err(super::profile_decline::enrich_work_failure(
+                profile, failure,
+            )),
         }
     }
 

@@ -62,12 +62,14 @@ pub(super) fn advance_gui(
         commands.feature_edges = dimension_labels::projected_browser_outline(window, owner);
     }
     commands.origin_axes = dimension_labels::origin_axis_lines(window, &commands);
+    commands.origin_center = dimension_labels::origin_center_pixel(window, &commands);
     follow_view_projection(window);
     commands.view_axes = window
         .view_camera()
         .ok()
         .map(|camera| crate::view_orientation::view_axes(&camera));
     commands.constraint_glyphs = dimension_labels::projected_constraint_glyphs(window, owner);
+    dimension_labels::project_freedom_indicators(window, &mut commands);
     commands.sketch_axes = dimension_labels::projected_sketch_axes(window, &commands);
     dimension_labels::project_precise_triad(window, owner, &mut commands);
     let mut update = window.gui_frame(event, &commands)?;

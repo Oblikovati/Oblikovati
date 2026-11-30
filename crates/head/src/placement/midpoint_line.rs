@@ -5,12 +5,54 @@ use super::*;
 impl SketchPlacementState {
     #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
     pub(crate) fn midpoint_awaits_center(&self) -> bool {
-        self.tool == crate::SketchPlacementTool::MidpointLine && self.accepted.is_empty()
+        matches!(
+            self.tool,
+            crate::SketchPlacementTool::MidpointLine
+                | crate::SketchPlacementTool::SlotCenterToCenter
+                | crate::SketchPlacementTool::SlotOverall
+                | crate::SketchPlacementTool::SlotCenterPoint
+        ) && self.accepted.is_empty()
+    }
+
+    pub(super) fn capture_anchor_vertex(&mut self, point: [f64; 2]) {
+        if self.accepted.len() == 1
+            && matches!(
+                self.tool,
+                crate::SketchPlacementTool::MidpointLine
+                    | crate::SketchPlacementTool::SlotCenterToCenter
+                    | crate::SketchPlacementTool::SlotOverall
+                    | crate::SketchPlacementTool::SlotCenterPoint
+            )
+        {
+            self.midpoint_vertex = self
+                .cursor_vertex
+                .filter(|(at, _)| *at == point)
+                .map(|(_, id)| id);
+        }
     }
 
     pub(super) fn bind_midpoint_vertex(&self, recipe: &mut SketchPlacementRecipe) {
         if let Some(id) = self.midpoint_vertex {
-            recipe.picked_points.insert(2, id);
+            let index = match self.tool {
+                crate::SketchPlacementTool::SlotCenterToCenter => 5,
+                crate::SketchPlacementTool::SlotOverall
+                | crate::SketchPlacementTool::SlotCenterPoint => 6,
+                _ => 2,
+            };
+            recipe.picked_points.insert(index, id);
+        }
+    }
+
+    pub(super) fn cursor_recipe(
+        &self,
+        point: [f64; 2],
+        place: bool,
+        construction: &dyn oblikovati_model::sketch::SketchCircleConstruction,
+    ) -> Result<Option<SketchPlacementRecipe>, String> {
+        match self.tool.recipe(&self.accepted, point, construction) {
+            Ok(recipe) => Ok(Some(recipe)),
+            Err(_) if !place && self.tool == crate::SketchPlacementTool::SlotOverall => Ok(None),
+            Err(cause) => Err(cause),
         }
     }
 

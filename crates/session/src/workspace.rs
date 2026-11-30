@@ -3,6 +3,7 @@
 //! Ordered open-document ownership without file I/O or UI dependencies.
 mod browser_selection;
 mod commands;
+mod datum_visibility;
 mod derived_edit;
 mod open_verification;
 mod part_candidate;

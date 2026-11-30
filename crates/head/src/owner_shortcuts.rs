@@ -279,6 +279,10 @@ fn sketch_action(id: &str) -> Option<oblikovati_gui::GuiShellAction> {
         "sketch-tangent-arc" => GuiSketchTool::TangentArc,
         "sketch-spline-interpolation" => GuiSketchTool::SplineInterpolation,
         "sketch-bridge-curve" => GuiSketchTool::BridgeCurve,
+        "sketch-polygon" => GuiSketchTool::Polygon,
+        "sketch-slot-center-to-center" => GuiSketchTool::SlotCenterToCenter,
+        "sketch-slot-overall" => GuiSketchTool::SlotOverall,
+        "sketch-slot-center-point" => GuiSketchTool::SlotCenterPoint,
         _ => return None,
     };
     Some(oblikovati_gui::GuiShellAction::PlaceSketchTool(tool))

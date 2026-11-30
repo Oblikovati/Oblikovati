@@ -136,6 +136,10 @@ pub enum GuiSpatialLastCommand {
     Bend,
     Point,
     Mirror,
+    Transform,
+    IncludeGeometry,
+    ControlVertexSpline,
+    InterpolationSpline,
 }
 
 /// Active selection target inside the 3D Sketch Mirror palette.
@@ -197,11 +201,110 @@ pub struct GuiSpatialPointState {
     pub coord_values_mm: [f64; 3],
 }
 
+/// Live UI state for interactive 3D Sketch Curve On Face placement.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialCurveOnFaceState {
+    pub active: bool,
+    pub face_highlighted: bool,
+    pub point_count: usize,
+    pub preview_active: bool,
+    pub duplicate_error: bool,
+    pub selected_curve: Option<(DocumentSketchId, SketchEntityId)>,
+}
+
+/// Live UI state for interactive 3D Sketch Include Geometry selection.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialIncludeGeometryState {
+    pub active: bool,
+    pub plus_marker: bool,
+    pub edge_highlighted: bool,
+    pub selected_curve: Option<(DocumentSketchId, SketchEntityId)>,
+    pub selected_curve_construction: bool,
+    pub selected_curve_link_broken: bool,
+}
+
+/// Active geometry selector inside the 3D Intersection Curve dialog.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiSpatialIntersectionSelector {
+    #[default]
+    First,
+    Second,
+}
+
+/// Live UI state for the 3D Intersection Curve dialog and failure modal.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialIntersectionState {
+    pub active: bool,
+    pub active_selector: GuiSpatialIntersectionSelector,
+    pub first_selected: bool,
+    pub second_plane: Option<GuiOriginPlaneKind>,
+    pub can_ok: bool,
+    pub error_open: bool,
+}
+
+/// Active selection target inside the `Project Curve to Surface` dialog.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiSpatialProjectPickMode {
+    #[default]
+    Faces,
+    Curves,
+    Direction,
+}
+
+/// Output icon choice inside the `Project Curve to Surface` dialog.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiSpatialProjectOutputMode {
+    #[default]
+    AlongVector,
+    ClosestPoint,
+    WrapToSurface,
+}
+
+/// Live UI state for the floating `Project Curve to Surface` dialog.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialProjectToSurfaceState {
+    pub active: bool,
+    pub editing: Option<SketchEntityId>,
+    pub pick_mode: GuiSpatialProjectPickMode,
+    pub output_mode: GuiSpatialProjectOutputMode,
+    pub face_selected: bool,
+    pub curve_selected: bool,
+    pub direction: Option<oblikovati_model::spatial_sketch::SpatialProjectDirection>,
+    pub direction_enabled: bool,
+    pub can_ok: bool,
+    pub can_apply: bool,
+}
+
+/// Live UI state for interactive 3D Sketch Spline authoring and handle/polygon selection.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialSplineState {
+    pub active: bool,
+    pub interpolation: bool,
+    pub point_count: usize,
+    pub can_complete: bool,
+    pub dynamic_dimension_visible: bool,
+    pub dynamic_dimension_text: String,
+    pub selected_spline_is_interpolation: bool,
+    pub selected_polygon_segment: Option<(DocumentSketchId, SketchEntityId, usize)>,
+    pub selected_handle: Option<(DocumentSketchId, SketchEntityId)>,
+    pub selected_handle_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_spline: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_axis_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_handle_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+}
+
 /// Live UI state published by DesktopOwner for active 3D Sketch Line/Arc tools.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSpatialLineState {
     pub active: bool,
     pub point: GuiSpatialPointState,
+    pub spline: GuiSpatialSplineState,
+    pub curve_on_face: GuiSpatialCurveOnFaceState,
+    pub include_geometry: GuiSpatialIncludeGeometryState,
+    pub intersection_curve: GuiSpatialIntersectionState,
+    pub project_to_surface: GuiSpatialProjectToSurfaceState,
+    pub equation_curve: super::equation_curve_ui::GuiSpatialEquationCurveState,
+    pub helix: super::helix_ui::GuiSpatialHelixState,
     pub arc_mode: Option<GuiSpatialArcMode>,
     pub arc_stage: u8,
     pub first_point: Option<[f64; 3]>,
@@ -253,7 +356,9 @@ pub struct GuiSpatialLineState {
     pub trim_active: bool,
     pub extend_active: bool,
     pub split_active: bool,
+    pub transform: super::transform_types::GuiSpatialTransformState,
     pub mirror: GuiSpatialMirrorState,
+    pub silhouette: super::silhouette_types::GuiSpatialSilhouetteState,
     pub dimension: GuiSpatialDimensionState,
     pub coincident_active: bool,
     pub coincident_has_first: bool,
@@ -270,12 +375,17 @@ pub struct GuiSpatialLineState {
     pub perpendicular_has_first: bool,
     pub tangent_active: bool,
     pub tangent_has_first: bool,
+    pub smooth_active: bool,
+    pub smooth_has_first: bool,
+    pub on_face_active: bool,
+    pub on_face_has_source: bool,
     pub show_constraints_pick: bool,
     pub selected_entity_fixed: bool,
     pub visible_fix_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
     pub visible_parallel_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
     pub visible_perpendicular_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
     pub visible_tangent_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
+    pub visible_smooth_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
     pub visible_coincident_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
     pub visible_axis_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,
     pub visible_on_face_glyphs: Vec<(DocumentSketchId, SketchEntityId)>,

@@ -31,6 +31,12 @@ pub(crate) fn canvas_menu(
     if !ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel())
         && ui.is_mouse_released(imgui::MouseButton::Right)
     {
+        if state.spatial_line.as_ref().is_some_and(|l| l.spline.active) {
+            actions.push(GuiShellAction::SpatialSketch(
+                crate::GuiSpatialSketchAction::CompleteSpline,
+            ));
+            return false;
+        }
         ui.open_popup(POPUP);
         position_face_popup(ui, state, area, classic, icons);
     }

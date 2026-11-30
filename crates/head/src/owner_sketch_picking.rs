@@ -82,7 +82,7 @@ impl<
     fn tool_candidate_filter(&self) -> Option<(HeadSketchEdit, SketchPickFilter)> {
         use crate::sketch_tool::SketchToolState;
         match self.sketch_tool.as_ref() {
-            Some(SketchToolState::Fillet(tool)) => Some((tool.edit, SketchPickFilter::Lines)),
+            Some(SketchToolState::Fillet(tool)) => Some((tool.edit, SketchPickFilter::Any)),
             Some(SketchToolState::Chamfer(tool)) => Some((tool.edit, SketchPickFilter::Any)),
             Some(SketchToolState::Geometric(tool)) => {
                 Some((tool.edit, SketchPickFilter::Geometric(tool.choice)))
@@ -116,7 +116,7 @@ impl<
             .map_err(|cause| cause.to_string())?;
         let picks = session.selected_sketch_picks(edit.sketch);
         match self.sketch_tool.as_ref() {
-            Some(SketchToolState::Fillet(tool)) => Ok(tool.first != Some(entity)),
+            Some(SketchToolState::Fillet(tool)) => Ok(tool.first.map(|(id, _)| id) != Some(entity)),
             Some(SketchToolState::Chamfer(tool)) => Ok(tool.first != Some(entity)),
             Some(SketchToolState::BridgeCurve(t)) => Ok(t.accepts_candidate(entity)),
             Some(tool) if tool.is_move_copy_or_trim() => Ok(true),

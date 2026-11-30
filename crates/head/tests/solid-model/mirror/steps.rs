@@ -391,6 +391,7 @@ fn ok_becomes_enabled(world: &mut ApplicationWorld) {
         || super::super::diagnostics::window_geometry("Crease").is_some()
         || super::super::diagnostics::window_geometry("Fillet").is_some()
         || super::super::diagnostics::window_geometry("Break Out").is_some()
+        || super::super::diagnostics::window_geometry("3D Intersection Curve").is_some()
     {
         assert!(world.run_is_enabled("OK"), "expected OK enabled");
         return;

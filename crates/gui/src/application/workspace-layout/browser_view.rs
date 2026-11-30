@@ -127,8 +127,6 @@ pub(crate) struct BrowserView {
     pub origin_open: bool,
     /// What the arrow keys asked of the branch, for the next tree.
     origin_open_request: Option<bool>,
-    /// Origin rows made visible, by document and row: view state, as a body's visibility is.
-    pub visible_origin_rows: std::collections::BTreeSet<(u64, usize)>,
     /// Explicit non-automatic datum displays, scoped to each open document.
     origin_fixed_size: std::collections::BTreeSet<(u64, usize)>,
     design_view_expansion: bool,

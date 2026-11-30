@@ -10,9 +10,10 @@ use oblikovati_api::{
         GEO_CONSTRAINT_HORIZONTAL_ALIGN as HORIZONTAL_ALIGN, GEO_CONSTRAINT_MIDPOINT as MIDPOINT,
         GEO_CONSTRAINT_PARALLEL as PARALLEL, GEO_CONSTRAINT_PERPENDICULAR as PERPENDICULAR,
         GEO_CONSTRAINT_POINT_ON_CIRCLE as POINT_ON_CIRCLE,
-        GEO_CONSTRAINT_POINT_ON_LINE as POINT_ON_LINE, GEO_CONSTRAINT_SYMMETRY as SYMMETRY,
-        GEO_CONSTRAINT_TANGENT as TANGENT, GEO_CONSTRAINT_VERTICAL as VERTICAL,
-        GEO_CONSTRAINT_VERTICAL_ALIGN as VERTICAL_ALIGN, GeometricConstraintKind,
+        GEO_CONSTRAINT_POINT_ON_LINE as POINT_ON_LINE, GEO_CONSTRAINT_SMOOTH as SMOOTH,
+        GEO_CONSTRAINT_SYMMETRY as SYMMETRY, GEO_CONSTRAINT_TANGENT as TANGENT,
+        GEO_CONSTRAINT_VERTICAL as VERTICAL, GEO_CONSTRAINT_VERTICAL_ALIGN as VERTICAL_ALIGN,
+        GeometricConstraintKind,
     },
 };
 use oblikovati_model::sketch::{LineRelation, PlanarConstraint, SketchEntityId};
@@ -69,6 +70,7 @@ fn standard_shape(relation: &PlanarConstraint) -> Option<ConstraintShape> {
         LineTangent { line, curve, .. } => pair(TANGENT, [*line, *curve]),
         CircularTangent { curves, .. } => pair(TANGENT, *curves),
         Symmetric { elements, axis } => Some((SYMMETRY, vec![elements[0], elements[1], *axis])),
+        Smooth { curves } => pair(SMOOTH, *curves),
         _ => None,
     }
 }

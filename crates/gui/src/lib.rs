@@ -31,7 +31,8 @@ pub use material_editor::GuiMaterialEdit;
 mod browser;
 pub use browser::{
     GuiAssemblySelectOther, GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern,
-    GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence, GuiBrowserRectangularPattern,
+    GuiBrowserCurveOnFace, GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence,
+    GuiBrowserProjectedCurve, GuiBrowserRectangularPattern, GuiBrowserSilhouetteCurve,
     GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed, GuiMaterialChoice, GuiModelBrowser,
     GuiOccurrencePath,
 };
@@ -55,6 +56,8 @@ mod files;
 mod frame_keys;
 mod history_browser;
 mod input;
+mod loading_modal;
+pub use loading_modal::GuiDocumentLoadingState;
 mod material_browser;
 mod parameter_drafts;
 mod parameter_panel;
@@ -129,11 +132,17 @@ pub use sketch::{
     dimension_properties::{
         GuiDimensionPropertiesEdit, GuiDimensionPropertiesSnapshot, GuiDocumentDimensionSettings,
     },
+    fillet::{GuiSketchFilletAction, GuiSketchFilletStatus},
+    freedom_glyphs::GuiFreedomIndicator,
     inspect::*,
-    line::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField},
+    line::{
+        GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField,
+        GuiSketchPlacementFailure,
+    },
     mirror_tool::{GuiSketchMirrorAction, GuiSketchMirrorStage, GuiSketchMirrorStatus},
     move_tool::{GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus},
     offset_tool::{GuiSketchOffsetAction, GuiSketchOffsetStage, GuiSketchOffsetStatus},
+    polygon::{GuiSketchPolygonAction, GuiSketchPolygonMode, GuiSketchPolygonStatus},
     precise_input::{GuiPreciseMode, GuiPrecisePoint, GuiPreciseTarget, GuiTriadCommand},
     region_properties::GuiRegionPanel,
     rotate_tool::{

@@ -86,6 +86,8 @@ impl<
             part_options: self.part_store.as_ref().map(|store| store.part_options()),
             // Projected by the frame, which owns the camera.
             constraint_glyphs: Vec::new(),
+            degrees_of_freedom_shown: self.gui_degrees_of_freedom_shown(),
+            freedom_indicators: self.gui_freedom_indicators(),
             constraint_dialog: self.sketch_memory.constraint_dialog,
             active_sketch_constraint: self.gui_active_sketch_constraint(),
             active_sketch_constraint_picks: self.gui_active_sketch_constraint_picks(),
@@ -419,6 +421,9 @@ impl<
             sketch_stretch: self.gui_sketch_stretch_status(),
             prompt_rows: self.gui_prompt_rows(),
             sketch_chamfer: self.gui_sketch_chamfer_status(),
+            sketch_fillet: self.gui_sketch_fillet_status(),
+            sketch_polygon: self.gui_sketch_polygon_status(),
+            sketch_placement_failure: self.placement_state().and_then(|tool| tool.failure.clone()),
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),
             sketch_extend_active: self.gui_sketch_extend_active(),
@@ -432,13 +437,22 @@ impl<
             sketch_text_field_sources: self.gui_sketch_text_field_sources(),
             sketch_text_editor_fields: self.gui_sketch_text_editor_fields(),
             sketch_at_ready: self.sketch_tool.is_none() && self.active_sketch_edit().is_some(),
+            sketch_constraints_shown: self.active_sketch_edit().is_some_and(|edit| {
+                session
+                    .snapshot()
+                    .sketches
+                    .get(edit.sketch)
+                    .is_ok_and(|sketch| sketch.constraints_shown())
+            }),
             // Projected by the frame, which owns the camera.
             origin_planes: Vec::new(),
+            origin_visibility: session.snapshot().origin_visibility.clone(),
             work_point: self.gui_work_point_state(document),
             work_points: self.gui_work_point_markers(document),
             feature_edges: Vec::new(),
             selected_edge_outlines: Vec::new(),
             origin_axes: Vec::new(),
+            origin_center: None,
             work_axis_prompt: self.gui_work_axis_prompt(document),
             work_axes: Vec::new(),
             view_axes: None,
@@ -478,6 +492,7 @@ impl<
                 .context_helix
                 .and_then(|(d, s, h)| (d == document).then_some((s, h))),
             spatial_line: self.gui_spatial_line_state(document),
+            document_loading: self.gui_document_loading(),
         })
     }
 }

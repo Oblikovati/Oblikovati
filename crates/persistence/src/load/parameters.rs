@@ -17,6 +17,7 @@ pub struct LoadedParameterPackage {
     pub interests: oblikovati_model::interest::DocumentInterests,
     pub resources: std::collections::BTreeMap<String, oblikovati_model::resource::DocumentResource>,
     pub body_names: std::collections::BTreeMap<String, String>,
+    pub origin_visibility: oblikovati_model::origin_visibility::OriginVisibility,
     pub export_objects: std::collections::BTreeMap<String, bool>,
     pub design_views: Vec<String>,
     pub part_design_views: Option<oblikovati_model::part_design_view::PartDesignViews>,
@@ -57,6 +58,7 @@ pub fn load_parameter_package(
         interests: prepared.interests,
         resources: prepared.resources,
         body_names: prepared.body_names,
+        origin_visibility: prepared.origin_visibility,
         export_objects: prepared.export_objects,
         design_views: prepared.design_views,
         part_design_views: prepared.part_design_views,
@@ -82,6 +84,7 @@ pub struct PreparedParameterPackage {
     pub interests: oblikovati_model::interest::DocumentInterests,
     pub resources: std::collections::BTreeMap<String, oblikovati_model::resource::DocumentResource>,
     pub body_names: std::collections::BTreeMap<String, String>,
+    pub origin_visibility: oblikovati_model::origin_visibility::OriginVisibility,
     pub export_objects: std::collections::BTreeMap<String, bool>,
     pub design_views: Vec<String>,
     pub part_design_views: Option<oblikovati_model::part_design_view::PartDesignViews>,
@@ -118,6 +121,9 @@ pub fn read_parameter_package(
         .map_err(|error| load_error(path, LoadFailure::Codec(error)))?;
     let assembly = package
         .assembly_occurrences_for_open()
+        .map_err(|error| load_error(path, LoadFailure::Codec(error)))?;
+    let origin_visibility = package
+        .restore_origin_visibility()
         .map_err(|error| load_error(path, LoadFailure::Codec(error)))?;
     let body_names = package
         .restore_body_names()
@@ -181,6 +187,7 @@ pub fn read_parameter_package(
         resources,
         assets,
         body_names,
+        origin_visibility,
         export_objects,
         design_views,
         part_design_views,

@@ -120,6 +120,43 @@ impl DocumentSnapshot {
             .geometry()
             .inspect_entities(&self.parameters, &anchors, options)
     }
+    /// Compute local translation and rotation freedom indicators without solving or changing the document.
+    /// Example: `snapshot.sketch_freedom_indicators(id, Default::default())?;`.
+    pub fn sketch_freedom_indicators(
+        &self,
+        id: DocumentSketchId,
+        options: crate::sketch::SketchMovementOptions,
+    ) -> Result<Vec<crate::sketch::SketchFreedomIndicator>, SketchError> {
+        let placed = self.sketches.get(id)?;
+        let anchors = self.resolve_sketch_projected_points(id)?;
+        placed
+            .geometry()
+            .freedom_indicators(&self.parameters, &anchors, options)
+    }
+    /// Classify every entity in one sketch for constraint-state display without mutating history.
+    /// Example: `snapshot.sketch_entity_constraint_states(id, datums)?;`.
+    pub fn sketch_entity_constraint_states(
+        &self,
+        id: DocumentSketchId,
+        datums: Option<&crate::feature::work_geometry::WorkGeometryEvaluation>,
+    ) -> Result<
+        std::collections::BTreeMap<
+            crate::sketch::SketchEntityId,
+            crate::sketch::SketchEntityConstraintState,
+        >,
+        SketchError,
+    > {
+        let placed = self.sketches.get(id)?;
+        let anchors = match datums {
+            Some(datums) => self.resolve_sketch_projected_points_with_datums(id, datums)?,
+            None => self.resolve_sketch_projected_points(id)?,
+        };
+        placed.geometry().entity_constraint_states(
+            &self.parameters,
+            &anchors,
+            crate::sketch::SketchMovementOptions::default(),
+        )
+    }
 }
 
 impl DocumentSnapshot {

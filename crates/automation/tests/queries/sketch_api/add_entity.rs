@@ -21,12 +21,12 @@ fn literal_input(kind: &str, points: &[[f64; 2]]) -> AddSketchEntityArgs {
     }
 }
 fn circle_input() -> AddSketchEntityArgs {
-    let mut input = literal_input("circle", &[[1.0, 2.0]]);
+    let mut input = literal_input("circle", &[[10.0, 20.0]]);
     input.radius = "10 mm".into();
     input
 }
 fn arc_input() -> AddSketchEntityArgs {
-    let mut input = literal_input("arc", &[[0.0; 2], [2.0, 0.0], [0.0, 2.0]]);
+    let mut input = literal_input("arc", &[[0.0; 2], [20.0, 0.0], [0.0, 20.0]]);
     input.ccw = true;
     input
 }
@@ -212,7 +212,7 @@ fn invalid_radius_and_coordinate_expressions_decline_without_partial_geometry() 
 }
 #[test]
 fn empty_expression_array_uses_literal_coordinates_and_conversion_overflow_declines() {
-    let (mut files, document, mut source) = configured_scaled(0.1);
+    let (mut files, document, mut source) = configured_scaled(0.01);
     create_empty_sketch(&mut files, &mut source);
     let mut input = circle_input();
     input.point_exprs = Some(vec![]);

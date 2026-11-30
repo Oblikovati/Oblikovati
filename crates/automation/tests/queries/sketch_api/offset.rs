@@ -12,7 +12,7 @@ fn single_and_chain_offsets_commit_and_undo_with_the_original_geometry_intact() 
             .add_entity(&AddSketchEntityArgs {
                 kind: "polyline".into(),
                 points: Some(
-                    [[0., 0.], [4., 0.], [4., 3.]]
+                    [[0., 0.], [40., 0.], [40., 30.]]
                         .into_iter()
                         .map(|point| Some(point.to_vec()))
                         .collect(),
@@ -73,8 +73,8 @@ fn single_and_chain_offsets_commit_and_undo_with_the_original_geometry_intact() 
                 ccw: true,
                 points: Some(vec![
                     Some(vec![0., 0.]),
-                    Some(vec![8., 0.]),
-                    Some(vec![0., 8.]),
+                    Some(vec![80., 0.]),
+                    Some(vec![0., 80.]),
                 ]),
                 ..Default::default()
             })

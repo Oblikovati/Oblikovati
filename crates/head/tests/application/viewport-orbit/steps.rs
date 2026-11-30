@@ -250,6 +250,7 @@ fn click_cancel(world: &mut ApplicationWorld) {
 fn click_ok(world: &mut ApplicationWorld) {
     if super::assembly_constraint_dialog::handle_ok(world)
         || super::assembly_joint_dialog::handle_ok(world)
+        || super::sketch3d_intersection_curve::handle_ok(world)
     {
         return;
     }
@@ -275,12 +276,7 @@ fn click_ok(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
-    for window in "Boundary Patch|Trim Surface|Move Bodies|Box|Simplify|Plane|Crease|Uncrease|\
-Convert to Freeform|Insert Edge|Flatten|Subdivide|Weld Vertices|Frictionless Constraint|\
-Gravity|Moment|Bearing Load|Pressure|Pin Constraint|Fixed Constraint|Force|Symmetry Plane|\
-Preserve Region|Shape Generator Settings|Mesh Settings|Promote Shape|Report|Sweep|Helical Curve|Mirror Components|Pattern Component|Edit Component Pattern|Break Out|Format Text###drawing-leader-format-text|Constraint Visibility"
-        .split('|')
-    {
+    for window in "Boundary Patch|Trim Surface|Move Bodies|Box|Simplify|Plane|Crease|Uncrease|Convert to Freeform|Insert Edge|Flatten|Subdivide|Weld Vertices|Frictionless Constraint|Gravity|Moment|Bearing Load|Pressure|Pin Constraint|Fixed Constraint|Force|Symmetry Plane|Preserve Region|Shape Generator Settings|Mesh Settings|Promote Shape|Report|Sweep|Helical Curve|Mirror Components|Pattern Component|Edit Component Pattern|Break Out|Format Text###drawing-leader-format-text|Constraint Visibility|Project Curve to Surface|Create Silhouette Curve".split('|') {
         if diagnostics::window_geometry(window).is_some() {
             let button = world.run_in_window(window, "OK").center();
             let pos = diagnostics::pointer_pixels(button);
@@ -458,6 +454,7 @@ fn dialog_open(world: &mut ApplicationWorld) {
     let ok = world.shows("Incremental View Rotate")
         || world.shows("Look in")
         || world.shows("Constraint Visibility")
+        || world.shows("Create Silhouette Curve")
         || super::drawing_general_dimension::edit_dim_open();
     assert!(ok, "expected a dialog on screen in {:?}", world.text());
 }

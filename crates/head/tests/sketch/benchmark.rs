@@ -66,16 +66,17 @@ mod constraint_glyph_hover;
 mod constraint_inference_scope;
 #[path = "constraint-settings/application_options.rs"]
 mod constraint_settings_application_options;
-#[cfg(target_os = "linux")]
 #[path = "constraint-settings/glyph_native.rs"]
 mod constraint_settings_glyph_native;
 #[path = "constraint-settings/inference.rs"]
 mod constraint_settings_inference;
-#[cfg(target_os = "linux")]
 #[path = "constraint-settings/inference_native.rs"]
 mod constraint_settings_inference_native;
 #[path = "constraint-settings/relax.rs"]
 mod constraint_settings_relax;
+#[cfg(target_os = "linux")]
+#[path = "constraint-state-display/steps.rs"]
+mod constraint_state_display;
 #[path = "construction/steps.rs"]
 mod construction;
 #[path = "copy/circle_steps.rs"]
@@ -88,6 +89,10 @@ mod copy_helpers;
 mod copy_hourglass_steps;
 #[path = "copy/precise_steps.rs"]
 mod copy_precise_steps;
+#[path = "degrees-of-freedom/steps.rs"]
+mod degrees_of_freedom;
+#[path = "dimension-aligned/steps.rs"]
+mod dimension_aligned;
 #[path = "dimension-diameter/steps.rs"]
 mod dimension_diameter;
 #[path = "dimension-driven/steps.rs"]
@@ -120,6 +125,15 @@ mod explode_block;
 mod explode_block_history;
 #[path = "extend/steps.rs"]
 mod extend;
+#[cfg(target_os = "linux")]
+#[path = "fillet/advanced_steps.rs"]
+mod fillet_advanced_steps;
+#[cfg(target_os = "linux")]
+#[path = "fillet/core_steps.rs"]
+mod fillet_core_steps;
+#[cfg(target_os = "linux")]
+#[path = "fillet/helpers.rs"]
+mod fillet_helpers;
 #[cfg(target_os = "linux")]
 #[path = "fix/fixtures.rs"]
 mod fix_fixtures;
@@ -213,6 +227,24 @@ mod perpendicular_fixtures;
 mod perpendicular_lines;
 #[path = "point/steps.rs"]
 mod point;
+#[cfg(target_os = "linux")]
+#[path = "polygon/dimension_steps.rs"]
+mod polygon_dimension_steps;
+#[cfg(target_os = "linux")]
+#[path = "polygon/expression_steps.rs"]
+mod polygon_expression_steps;
+#[cfg(target_os = "linux")]
+#[path = "polygon/helpers.rs"]
+mod polygon_helpers;
+#[cfg(target_os = "linux")]
+#[path = "polygon/measure_steps.rs"]
+mod polygon_measure_steps;
+#[cfg(target_os = "linux")]
+#[path = "polygon/placement_steps.rs"]
+mod polygon_placement_steps;
+#[cfg(target_os = "linux")]
+#[path = "polygon/validation_steps.rs"]
+mod polygon_validation_steps;
 #[path = "precise-input/steps.rs"]
 mod precise_input;
 #[path = "rectangle-center/steps.rs"]
@@ -251,6 +283,51 @@ mod sketch_preferences_axes;
 mod sketch_preferences_hud;
 #[path = "sketch-visibility/steps.rs"]
 mod sketch_visibility;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-point/edit_steps.rs"]
+mod slot_center_point_edit_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-point/helpers.rs"]
+mod slot_center_point_helpers;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-point/measure_steps.rs"]
+mod slot_center_point_measure_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-point/placement_steps.rs"]
+mod slot_center_point_placement_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-to-center/helpers.rs"]
+mod slot_center_to_center_helpers;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-to-center/measure_steps.rs"]
+mod slot_center_to_center_measure_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-to-center/placement_steps.rs"]
+mod slot_center_to_center_placement_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-to-center/width_edit_steps.rs"]
+mod slot_center_to_center_width_edit_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-overall/edit_steps.rs"]
+mod slot_overall_edit_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-overall/helpers.rs"]
+mod slot_overall_helpers;
+#[cfg(target_os = "linux")]
+#[path = "slot-overall/measure_steps.rs"]
+mod slot_overall_measure_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-overall/placement_steps.rs"]
+mod slot_overall_placement_steps;
+#[cfg(target_os = "linux")]
+#[path = "smooth/curves_and_curvature.rs"]
+mod smooth_curves_and_curvature;
+#[cfg(target_os = "linux")]
+#[path = "smooth/helpers.rs"]
+mod smooth_helpers;
+#[cfg(target_os = "linux")]
+#[path = "smooth/splines.rs"]
+mod smooth_splines;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
 #[path = "split/steps.rs"]
@@ -332,8 +409,12 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "coincident",
     "collinear",
     "concentric",
+    "constraint-settings",
+    "constraint-state-display",
     "construction",
     "copy",
+    "degrees-of-freedom",
+    "dimension-aligned",
     "dimension-diameter",
     "dimension-driven",
     "dimension-edit",
@@ -343,6 +424,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "ellipse",
     "equal",
     "extend",
+    "fillet",
     "fix",
     "horizontal",
     "line",
@@ -353,6 +435,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "parallel",
     "perpendicular",
     "point",
+    "polygon",
     "precise-input",
     "rectangle-center",
     "rectangle-three-point",
@@ -360,11 +443,16 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-two-point",
     "rotate",
     "scale",
+    "slot-center-point",
+    "slot-center-to-center",
+    "slot-overall",
+    "smooth",
     "spline-interpolation",
     "split",
     "stretch",
     "symmetric",
     "tangent",
+    "text",
     "trim",
     "vertical",
 ];

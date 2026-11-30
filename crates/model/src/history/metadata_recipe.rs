@@ -11,6 +11,7 @@ impl DocumentSnapshot {
             && self.properties.same_recipe(&other.properties)
             && self.assets == other.assets
             && self.body_names == other.body_names
+            && self.origin_visibility == other.origin_visibility
             && self.export_objects == other.export_objects
             && self.design_views == other.design_views
             && self.part_design_views == other.part_design_views

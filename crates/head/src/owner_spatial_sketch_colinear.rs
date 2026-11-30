@@ -48,6 +48,8 @@ impl SpatialLineToolState {
         self.dimension.reset_for_sketch();
         self.fix.reset_for_sketch();
         self.spline.reset_for_sketch();
+        self.equation_curve.reset_for_sketch();
+        self.helix.reset_for_sketch();
         self.clear_pending_input();
         self.selected_line = None;
         self.reposition_preview = false;
@@ -61,6 +63,12 @@ impl SpatialLineToolState {
     pub(in crate::owner) fn tool_active(&self) -> bool {
         self.active
             || self.point.active
+            || self.spline.active
+            || self.curve_on_face.active
+            || self.include_geometry.active
+            || self.intersection_curve.active
+            || self.project_to_surface.active
+            || self.equation_curve.active
             || self.arc.mode.is_some()
             || self.bend.active
             || self.coincident.active
@@ -70,10 +78,14 @@ impl SpatialLineToolState {
             || self.parallel.active
             || self.perpendicular.active
             || self.tangent.active
+            || self.smooth.active
+            || self.on_face.active
             || self.trim.active
             || self.extend.active
             || self.split.active
+            || self.transform.active
             || self.mirror.active
+            || self.silhouette.active
             || self.fix.any_active()
     }
 
@@ -85,10 +97,38 @@ impl SpatialLineToolState {
         self.second_text.clear();
         self.second_active = false;
     }
+
+    pub(in crate::owner) fn cancel_line_tool(&mut self) {
+        self.active = false;
+        self.point.active = false;
+        self.point.clear_coords();
+        self.arc.mode = None;
+        self.arc.points.clear();
+        self.bend.active = false;
+        super::parallel::reset_constraint_tools(self);
+        self.clear_pending_input();
+        self.coincident_error = false;
+        self.candidates.clear();
+    }
+
+    pub(in crate::owner) fn clear_all_selections(&mut self) {
+        self.selected_line = None;
+        self.reposition_preview = false;
+        self.selected_constraint = None;
+        self.arc.clear_selection();
+        self.bend.clear_selection();
+        self.spline.clear_selection();
+        self.equation_curve.clear_selection();
+        self.helix.clear_selection();
+        self.tangent.canceled_spline = None;
+        self.candidates.clear();
+    }
 }
 
 pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) -> Option<String> {
-    if let Some(prompt) = st.dimension.status_prompt() {
+    if let Some(prompt) = st.intersection_curve.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.dimension.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.trim.status_prompt() {
         Some(prompt.to_owned())
@@ -96,7 +136,11 @@ pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) 
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.split.status_prompt() {
         Some(prompt.to_owned())
+    } else if let Some(prompt) = st.transform.status_prompt() {
+        Some(prompt.to_owned())
     } else if let Some(prompt) = st.mirror.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.silhouette.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.fix.status_prompt() {
         Some(prompt.to_owned())
@@ -105,6 +149,18 @@ pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) 
     } else if let Some(prompt) = st.perpendicular.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.tangent.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.smooth.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.on_face.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.curve_on_face.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.include_geometry.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.project_to_surface.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.equation_curve.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.equal.status_prompt() {
         Some(prompt.to_owned())
@@ -268,6 +324,90 @@ impl<
             .map_err(|cause| cause.to_string())?;
         self.part_scenes.invalidate_presentation();
         Ok(())
+    }
+
+    pub(in crate::owner) fn pick_spatial_draw_or_surface_tool(
+        &mut self,
+        document: u64,
+        sketch_id: DocumentSketchId,
+        ray: [[f64; 3]; 2],
+        tol: f64,
+    ) -> Result<Option<bool>, String> {
+        if let Some(res) = self.pick_spatial_draw_tool(document, sketch_id, ray, tol) {
+            return res.map(Some);
+        }
+        if let Some(handled) = self.pick_spatial_face_draw_tool(document, sketch_id, ray)? {
+            return Ok(Some(handled));
+        }
+        if let Some(handled) = self.pick_spatial_surface_tool(document, sketch_id, ray, tol)? {
+            return Ok(Some(handled));
+        }
+        Ok(None)
+    }
+
+    pub(in crate::owner) fn pick_spatial_line_or_arc_point(
+        &mut self,
+        document: u64,
+        sketch_id: DocumentSketchId,
+        ray: [[f64; 3]; 2],
+        tol: f64,
+    ) -> Result<Option<bool>, String> {
+        if self.create_features.spatial_sketch.line.point.active {
+            return self
+                .place_spatial_point(document, sketch_id, ray, tol)
+                .map(Some);
+        }
+        let st = &self.create_features.spatial_sketch.line;
+        let (snap, infer, plane_index, triad_origin) = (
+            st.snap_object,
+            st.infer_constraints,
+            st.plane_index,
+            st.triad_origin,
+        );
+        let resolved = {
+            let session = self
+                .files
+                .workspace()
+                .session(document)
+                .map_err(|cause| cause.to_string())?;
+            let eval = self.part_scenes.current(session).ok();
+            let planes =
+                eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+            super::pick::resolve_line_pick(
+                session.snapshot(),
+                planes,
+                sketch_id,
+                ray,
+                tol,
+                snap,
+                infer,
+                plane_index,
+                triad_origin,
+            )
+        };
+        if self.create_features.spatial_sketch.line.spline.active {
+            return Ok(Some(self.place_spatial_spline_point(&resolved)));
+        }
+        if self.create_features.spatial_sketch.line.arc.mode.is_some() {
+            return self
+                .place_spatial_arc_point(
+                    document,
+                    sketch_id,
+                    resolved.position,
+                    resolved.existing_point,
+                    resolved.pick_cue,
+                )
+                .map(Some);
+        }
+        self.place_spatial_line_point(
+            document,
+            sketch_id,
+            resolved.position,
+            resolved.existing_point,
+            resolved.coincident_curve,
+            resolved.pick_cue,
+        )
+        .map(Some)
     }
 }
 

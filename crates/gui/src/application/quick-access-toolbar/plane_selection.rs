@@ -54,6 +54,16 @@ pub(crate) struct PlaneSelection {
     pub active: bool,
 }
 impl PlaneSelection {
+    pub(crate) fn synchronize(&mut self, state: &GuiCommandState) {
+        if state.document.is_none()
+            || state.origin_planes.is_empty()
+            || state.authoring == crate::GuiAuthoringContext::Sketch
+            || state.active_spatial_sketch.is_some()
+        {
+            self.active = false;
+        }
+    }
+
     pub(crate) fn take_browser_choice(
         &mut self,
         workspace: &mut crate::application::workspace_layout::WorkspaceLayout,
@@ -76,14 +86,8 @@ impl PlaneSelection {
         area: WorkspaceArea,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        self.synchronize(state);
         if !self.active {
-            return;
-        }
-        if state.document.is_none()
-            || state.origin_planes.is_empty()
-            || state.authoring == crate::GuiAuthoringContext::Sketch
-        {
-            self.active = false;
             return;
         }
         let planes: Vec<PickerPlane> = state
@@ -315,4 +319,32 @@ pub(crate) fn area(corners: &[[f32; 2]; 4]) -> f32 {
         twice += a[0] * b[1] - b[0] * a[1];
     }
     twice.abs() * 0.5
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oblikovati_model::document_sketch::DocumentSketchId;
+
+    #[test]
+    fn synchronize_retires_picker_when_entering_spatial_sketch() {
+        let mut state = GuiCommandState {
+            document: Some(1),
+            authoring: crate::GuiAuthoringContext::Part,
+            origin_planes: vec![GuiOriginPlane {
+                kind: GuiOriginPlaneKind::Xy,
+                automatic_corners: [[0, 0], [10, 0], [10, 10], [0, 10]],
+                corners: [[0, 0], [10, 0], [10, 10], [0, 10]],
+                picker_corners: [[0, 0], [10, 0], [10, 10], [0, 10]],
+            }],
+            ..Default::default()
+        };
+        let mut selection = PlaneSelection { active: true };
+        selection.synchronize(&state);
+        assert!(selection.active);
+
+        state.active_spatial_sketch = Some(DocumentSketchId(7));
+        selection.synchronize(&state);
+        assert!(!selection.active);
+    }
 }

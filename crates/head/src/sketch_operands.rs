@@ -9,6 +9,7 @@ pub(crate) enum OperandCategory {
     Line,
     Circular,
     Elliptical,
+    Spline,
 }
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SketchOperand {
@@ -27,6 +28,9 @@ pub(crate) fn category(kind: &SketchEntityKind) -> Option<OperandCategory> {
     }
     if *kind == SKETCH_ENTITY_ELLIPSE {
         return Some(OperandCategory::Elliptical);
+    }
+    if *kind == SKETCH_ENTITY_SPLINE || *kind == SKETCH_ENTITY_CONTROL_POINT_SPLINE {
+        return Some(OperandCategory::Spline);
     }
     None
 }

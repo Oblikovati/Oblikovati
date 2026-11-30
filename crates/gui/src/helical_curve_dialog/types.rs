@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types and actions for 3D Sketch and Helical Curve authoring (#3918).
-use super::line_types::GuiSpatialMirrorPickMode;
+use super::line_types::{
+    GuiSpatialIntersectionSelector, GuiSpatialMirrorPickMode, GuiSpatialProjectOutputMode,
+    GuiSpatialProjectPickMode,
+};
+use super::transform_types::{GuiSpatialTransformMode, GuiSpatialTransformSpace};
 use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 
@@ -15,6 +19,13 @@ pub enum GuiHelicalCurveDefinition {
 }
 
 impl GuiHelicalCurveDefinition {
+    pub const ALL: [Self; 4] = [
+        Self::PitchAndRevolution,
+        Self::RevolutionAndHeight,
+        Self::PitchAndHeight,
+        Self::Spiral,
+    ];
+
     /// Human-readable label shown in the Definition dropdown.
     pub fn label(self) -> &'static str {
         match self {
@@ -51,6 +62,7 @@ pub struct GuiHelicalCurveRequest {
     pub start_point: [f64; 3],
     pub definition: GuiHelicalCurveDefinition,
     pub diameter: String,
+    pub height: String,
     pub pitch: String,
     pub revolutions: String,
     pub taper: String,
@@ -110,6 +122,14 @@ pub enum GuiSpatialSketchAction {
     StartArcCenterPoint,
     RepeatArcThreePoint,
     RepeatArcCenterPoint,
+    StartSpline,
+    StartInterpolationSpline,
+    RepeatControlVertexSpline,
+    CompleteSpline,
+    StartInsertAcad,
+    CancelInsertAcad,
+    ConvertSelectedSpline,
+    InsertSplineVertex,
     StartBend,
     CloseBend,
     ToggleBendEqual(bool),
@@ -117,6 +137,14 @@ pub enum GuiSpatialSketchAction {
     StartTrim,
     StartExtend,
     StartSplit,
+    StartTransform,
+    RepeatTransform,
+    SetTransformMode(GuiSpatialTransformMode),
+    SetTransformSpace(GuiSpatialTransformSpace),
+    StartTransformLocate,
+    StartTransformOrient,
+    PickTransformOriginAxis(oblikovati_model::feature::work_axis::WorkAxisReference),
+    CancelTransform,
     StartMirror,
     RepeatMirror,
     SetMirrorPickMode(GuiSpatialMirrorPickMode),
@@ -139,6 +167,56 @@ pub enum GuiSpatialSketchAction {
     StartPerpendicular,
     StartPerpendicularFromSearch,
     StartTangent,
+    StartSmooth,
+    StartOnFace,
+    StartCurveOnFace,
+    StartIncludeGeometry,
+    RepeatIncludeGeometry,
+    BreakIncludedCurveLink {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    OpenIncludedCurveProperties {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    StartIntersectionCurve,
+    SetIntersectionSelector(GuiSpatialIntersectionSelector),
+    PickIntersectionOriginPlane(GuiOriginPlaneKind),
+    ConfirmIntersectionCurve,
+    CancelIntersectionCurve,
+    EditIntersectionCurveError,
+    CancelIntersectionCurveError,
+    StartProjectToSurface,
+    OpenEditProjectToSurface {
+        sketch: DocumentSketchId,
+        feature: SketchEntityId,
+    },
+    SetProjectToSurfacePickMode(GuiSpatialProjectPickMode),
+    SetProjectToSurfaceOutputMode(GuiSpatialProjectOutputMode),
+    PickProjectToSurfaceDirection(oblikovati_model::feature::work_axis::WorkAxisReference),
+    AcceptProjectToSurface,
+    ApplyProjectToSurface,
+    CancelProjectToSurface,
+    StartEquationCurve,
+    EditSelectedEquationCurve,
+    SetEquationCurveCoordinateSystem(
+        oblikovati_model::spatial_sketch::SpatialEquationCoordinateSystem,
+    ),
+    SetEquationCurveExpr {
+        index: u8,
+        text: String,
+    },
+    SetEquationCurveRange {
+        is_max: bool,
+        text: String,
+    },
+    SetEquationCurveFieldFocused(bool),
+    ToggleEquationCurvePin,
+    ToggleEquationCurveAutoFade,
+    AcceptEquationCurve,
+    CancelEquationCurve,
+    ToggleSelectedEquationCurveCurvature,
     StartShowConstraints,
     OpenConstraintVisibilityDialog,
     ToggleConstraintVisibilityFilter(GuiSpatialConstraintFilter),
@@ -169,16 +247,56 @@ pub enum GuiSpatialSketchAction {
     OpenCandidatesAt([f64; 3]),
     CloseCandidateList,
     DismissCoincidentError,
+    DismissCurveOnFaceError,
+    InsertCurveOnFacePoint {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    ToggleCurveOnFaceClosed {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    BreakCurveOnFaceLink {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    DeleteCurveOnFace {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    OpenSilhouetteCurve,
+    EditSilhouetteCurve {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    SetSilhouettePickMode(super::silhouette_types::GuiSpatialSilhouettePickMode),
+    PickSilhouetteOriginAxis(oblikovati_model::feature::work_axis::WorkAxisReference),
+    ToggleSilhouetteExcludeStraight,
+    ToggleSilhouetteExcludeInternal,
+    CommitSilhouetteCurve {
+        keep_open: bool,
+    },
+    CancelSilhouetteCurve,
+    EditSilhouetteAfterError,
     HideSelectedConstraint,
     ClearSelection,
     OpenHelicalCurve,
+    OpenInsertPoints,
+    ImportPoints {
+        path: String,
+        mode: oblikovati_model::spatial_sketch::SpatialPointImportMode,
+    },
     OpenEditHelicalCurve {
         sketch: DocumentSketchId,
         helix: SketchEntityId,
     },
+    SetHelicalCurveDefinition(GuiHelicalCurveDefinition),
+    SetHelicalCurveTableCellEditing(bool),
+    ToggleSelectedHelixCurvature,
     PreviewHelicalCurve(Box<GuiHelicalCurveRequest>),
     ClearHelicalCurve,
     CommitHelicalCurve(Box<GuiHelicalCurveRequest>),
+    ApplyHelicalCurve(Box<GuiHelicalCurveRequest>),
 }
 
 impl GuiSpatialSketchAction {
@@ -200,6 +318,12 @@ impl GuiSpatialSketchAction {
             | Self::StartArcCenterPoint
             | Self::RepeatArcThreePoint
             | Self::RepeatArcCenterPoint
+            | Self::StartSpline
+            | Self::StartInterpolationSpline
+            | Self::RepeatControlVertexSpline
+            | Self::CompleteSpline
+            | Self::ConvertSelectedSpline
+            | Self::InsertSplineVertex
             | Self::StartBend
             | Self::CloseBend
             | Self::ToggleBendEqual(_)
@@ -207,6 +331,14 @@ impl GuiSpatialSketchAction {
             | Self::StartTrim
             | Self::StartExtend
             | Self::StartSplit
+            | Self::StartTransform
+            | Self::RepeatTransform
+            | Self::SetTransformMode(_)
+            | Self::SetTransformSpace(_)
+            | Self::StartTransformLocate
+            | Self::StartTransformOrient
+            | Self::PickTransformOriginAxis(_)
+            | Self::CancelTransform
             | Self::StartMirror
             | Self::RepeatMirror
             | Self::SetMirrorPickMode(_)
@@ -229,6 +361,39 @@ impl GuiSpatialSketchAction {
             | Self::StartPerpendicular
             | Self::StartPerpendicularFromSearch
             | Self::StartTangent
+            | Self::StartSmooth
+            | Self::StartOnFace
+            | Self::StartCurveOnFace
+            | Self::StartIncludeGeometry
+            | Self::RepeatIncludeGeometry
+            | Self::BreakIncludedCurveLink { .. }
+            | Self::OpenIncludedCurveProperties { .. }
+            | Self::StartIntersectionCurve
+            | Self::SetIntersectionSelector(_)
+            | Self::PickIntersectionOriginPlane(_)
+            | Self::ConfirmIntersectionCurve
+            | Self::CancelIntersectionCurve
+            | Self::EditIntersectionCurveError
+            | Self::CancelIntersectionCurveError
+            | Self::StartProjectToSurface
+            | Self::OpenEditProjectToSurface { .. }
+            | Self::SetProjectToSurfacePickMode(_)
+            | Self::SetProjectToSurfaceOutputMode(_)
+            | Self::PickProjectToSurfaceDirection(_)
+            | Self::AcceptProjectToSurface
+            | Self::ApplyProjectToSurface
+            | Self::CancelProjectToSurface
+            | Self::StartEquationCurve
+            | Self::EditSelectedEquationCurve
+            | Self::SetEquationCurveCoordinateSystem(_)
+            | Self::SetEquationCurveExpr { .. }
+            | Self::SetEquationCurveRange { .. }
+            | Self::SetEquationCurveFieldFocused(_)
+            | Self::ToggleEquationCurvePin
+            | Self::ToggleEquationCurveAutoFade
+            | Self::AcceptEquationCurve
+            | Self::CancelEquationCurve
+            | Self::ToggleSelectedEquationCurveCurvature
             | Self::StartShowConstraints
             | Self::OpenConstraintVisibilityDialog
             | Self::ToggleConstraintVisibilityFilter(_)
@@ -259,9 +424,30 @@ impl GuiSpatialSketchAction {
             | Self::OpenCandidatesAt(_)
             | Self::CloseCandidateList
             | Self::DismissCoincidentError
+            | Self::DismissCurveOnFaceError
+            | Self::InsertCurveOnFacePoint { .. }
+            | Self::ToggleCurveOnFaceClosed { .. }
+            | Self::BreakCurveOnFaceLink { .. }
+            | Self::DeleteCurveOnFace { .. }
+            | Self::OpenSilhouetteCurve
+            | Self::EditSilhouetteCurve { .. }
+            | Self::SetSilhouettePickMode(_)
+            | Self::PickSilhouetteOriginAxis(_)
+            | Self::ToggleSilhouetteExcludeStraight
+            | Self::ToggleSilhouetteExcludeInternal
+            | Self::CommitSilhouetteCurve { .. }
+            | Self::CancelSilhouetteCurve
+            | Self::EditSilhouetteAfterError
             | Self::HideSelectedConstraint
             | Self::ClearSelection
-            | Self::OpenHelicalCurve => in_spatial,
+            | Self::OpenHelicalCurve
+            | Self::OpenInsertPoints
+            | Self::ImportPoints { .. }
+            | Self::StartInsertAcad
+            | Self::CancelInsertAcad
+            | Self::SetHelicalCurveDefinition(_)
+            | Self::SetHelicalCurveTableCellEditing(_)
+            | Self::ToggleSelectedHelixCurvature => in_spatial,
             Self::OpenEditHelicalCurve { sketch, helix } => {
                 can_part
                     && state.active_spatial_sketch == Some(*sketch)
@@ -276,7 +462,7 @@ impl GuiSpatialSketchAction {
                     && state.active_spatial_sketch == Some(req.sketch)
             }
             Self::ClearHelicalCurve => true,
-            Self::CommitHelicalCurve(req) => {
+            Self::CommitHelicalCurve(req) | Self::ApplyHelicalCurve(req) => {
                 can_part
                     && state.document == Some(req.document)
                     && state.active_spatial_sketch == Some(req.sketch)

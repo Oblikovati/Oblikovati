@@ -5,7 +5,7 @@ use oblikovati_model::{history::RecipeReservations, sketch::DistanceMeasure};
 fn current_dimensions_move_snap_targets_and_are_excluded_from_reply_indices() {
     let (mut files, document, mut source) = fresh();
     infer_from_all_geometry(&Client::new(FileHost::new(&mut files, &mut source, "test")));
-    let seed = add_line(&mut files, &mut source, [[2.0, 3.0], [5.0, 5.0]]);
+    let seed = add_line(&mut files, &mut source, [[20.0, 30.0], [50.0, 50.0]]);
     files
         .commands(document)
         .unwrap()
@@ -14,7 +14,7 @@ fn current_dimensions_move_snap_targets_and_are_excluded_from_reply_indices() {
         })
         .unwrap();
     set_width(&mut files, &mut source, "4 cm");
-    let reply = add_line(&mut files, &mut source, [[6.0001, 3.0001], [10.0, 3.0001]]);
+    let reply = add_line(&mut files, &mut source, [[60.001, 30.001], [100.0, 30.001]]);
     let snap = &reply.inferred_points.as_ref().unwrap()[0];
     let point = reply.point_i_ds.as_ref().unwrap()[0];
     let target = seed.point_i_ds.as_ref().unwrap()[1];

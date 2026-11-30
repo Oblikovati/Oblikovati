@@ -103,7 +103,7 @@ fn user_axis_origin_places_the_plane_with_current_direction() {
     assert!(created.healthy);
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![2.0, 3.0, 4.0])
+        Some(vec![20.0, 30.0, 40.0])
     );
     assert_normal(&files, [0.0, 1.0, 0.0]);
 }

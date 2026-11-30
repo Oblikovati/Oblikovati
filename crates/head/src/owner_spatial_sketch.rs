@@ -2,8 +2,9 @@
 //! DesktopOwner 3D Spatial Sketch and Helical Curve authoring (#3918).
 use super::*;
 use oblikovati_gui::{
-    GuiHelicalCurveEditSeed, GuiHelicalCurvePreview, GuiHelicalCurvePreviewState,
-    GuiHelicalCurveRequest, GuiHelicalCurveViewportPick, GuiSpatialSketchAction,
+    GuiHelicalCurveDefinition, GuiHelicalCurveEditSeed, GuiHelicalCurvePreview,
+    GuiHelicalCurvePreviewState, GuiHelicalCurveRequest, GuiHelicalCurveViewportPick,
+    GuiSpatialSketchAction,
 };
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -11,9 +12,7 @@ use oblikovati_model::{
     quantity::{Dimension, Quantity},
     sketch::SketchEntityId,
     spatial_sketch::{SpatialSketch, SpatialSketchHelix},
-    theme::Rgba,
 };
-use oblikovati_viewport::ViewportDatumAxis;
 use std::collections::BTreeMap;
 
 #[path = "owner_spatial_sketch_arc.rs"]
@@ -32,6 +31,8 @@ pub(in crate::owner) mod equal;
 pub(in crate::owner) mod extend;
 #[path = "owner_spatial_sketch_fix.rs"]
 pub(in crate::owner) mod fix;
+#[path = "owner_spatial_sketch_helix.rs"]
+pub(in crate::owner) mod helix;
 #[path = "owner_spatial_sketch_input.rs"]
 pub(in crate::owner) mod input;
 #[path = "owner_spatial_sketch_line.rs"]
@@ -73,21 +74,9 @@ pub(in crate::owner) struct SpatialSketchOwnerState {
     pub(in crate::owner) preview:
         Option<(GuiHelicalCurveRequest, Result<SpatialSketchHelix, String>)>,
     pub(in crate::owner) context_helix: Option<(u64, DocumentSketchId, SketchEntityId)>,
+    pub(in crate::owner) planar_inspection_cache: model_browser::PlanarInspectionSlot,
     pub(in crate::owner) line: line::SpatialLineToolState,
 }
-
-const HELIX_COLOR: Rgba = Rgba {
-    r: 0.68,
-    g: 0.32,
-    b: 0.92,
-    a: 1.0,
-};
-const HELIX_PREVIEW_COLOR: Rgba = Rgba {
-    r: 0.78,
-    g: 0.48,
-    b: 0.98,
-    a: 0.95,
-};
 
 impl<
     O: TransactionObserver,
@@ -134,17 +123,53 @@ impl<
             GuiSpatialSketchAction::Start => self.start_spatial_sketch(document),
             GuiSpatialSketchAction::Edit(sketch) => self.edit_spatial_sketch(document, sketch),
             GuiSpatialSketchAction::Finish => self.finish_spatial_sketch(document),
-            GuiSpatialSketchAction::OpenHelicalCurve
-            | GuiSpatialSketchAction::OpenEditHelicalCurve { .. } => {
-                self.create_features.spatial_sketch.helix_dialog_open = true;
-                self.create_features.spatial_sketch.preview = None;
+            GuiSpatialSketchAction::OpenHelicalCurve => {
+                let sp = &mut self.create_features.spatial_sketch;
+                sp.helix_dialog_open = true;
+                sp.preview = None;
+                sp.line.helix.definition = GuiHelicalCurveDefinition::PitchAndRevolution;
+                sp.line.helix.pick_stage = 0;
+                sp.line.helix.table_cell_editing = false;
+                Ok(true)
+            }
+            GuiSpatialSketchAction::OpenEditHelicalCurve { .. } => {
+                let sp = &mut self.create_features.spatial_sketch;
+                sp.helix_dialog_open = true;
+                sp.preview = None;
+                sp.line.helix.definition = GuiHelicalCurveDefinition::PitchAndRevolution;
+                sp.line.helix.pick_stage = 3;
+                sp.line.helix.table_cell_editing = false;
+                Ok(true)
+            }
+            GuiSpatialSketchAction::SetHelicalCurveDefinition(def) => {
+                self.create_features.spatial_sketch.line.helix.definition = def;
+                Ok(true)
+            }
+            GuiSpatialSketchAction::SetHelicalCurveTableCellEditing(editing) => {
+                self.create_features
+                    .spatial_sketch
+                    .line
+                    .helix
+                    .table_cell_editing = editing;
+                Ok(true)
+            }
+            GuiSpatialSketchAction::ToggleSelectedHelixCurvature => {
+                let h = &mut self.create_features.spatial_sketch.line.helix;
+                let Some((sid, hid)) = h.selected_helix else {
+                    return Ok(false);
+                };
+                if !h.curvature_helices.remove(&(sid.0, hid.0)) {
+                    h.curvature_helices.insert((sid.0, hid.0));
+                }
                 Ok(true)
             }
             GuiSpatialSketchAction::ClearHelicalCurve => {
-                let changed = self.create_features.spatial_sketch.helix_dialog_open
-                    || self.create_features.spatial_sketch.preview.is_some();
-                self.create_features.spatial_sketch.helix_dialog_open = false;
-                self.create_features.spatial_sketch.preview = None;
+                let sp = &mut self.create_features.spatial_sketch;
+                let changed = sp.helix_dialog_open || sp.preview.is_some();
+                sp.helix_dialog_open = false;
+                sp.preview = None;
+                sp.line.helix.pick_stage = 0;
+                sp.line.helix.table_cell_editing = false;
                 Ok(changed)
             }
             GuiSpatialSketchAction::PreviewHelicalCurve(request) => {
@@ -154,12 +179,15 @@ impl<
                     .workspace()
                     .session(request.document)
                     .map_err(|cause| cause.to_string())?;
-                let result = build_helix_from_request(session.snapshot(), &request);
+                let result = helix::build_helix_from_request(session.snapshot(), &request);
                 self.create_features.spatial_sketch.preview = Some((*request, result));
                 Ok(true)
             }
             GuiSpatialSketchAction::CommitHelicalCurve(request) => {
-                self.commit_helical_curve(*request)
+                self.commit_helical_curve_inner(*request, false)
+            }
+            GuiSpatialSketchAction::ApplyHelicalCurve(request) => {
+                self.commit_helical_curve_inner(*request, true)
             }
             other => self.spatial_line_action(document, other),
         }
@@ -237,64 +265,6 @@ impl<
         Ok(true)
     }
 
-    fn commit_helical_curve(&mut self, request: GuiHelicalCurveRequest) -> Result<bool, String> {
-        self.require_browser_document(request.document)?;
-        let validated = self
-            .create_features
-            .spatial_sketch
-            .preview
-            .as_ref()
-            .filter(|(req, _)| *req == request)
-            .and_then(|(_, res)| res.as_ref().ok().copied())
-            .ok_or("helical curve: expected a validated preview")?;
-        let label = if request.edit_helix.is_some() {
-            "Edit Helical Curve"
-        } else {
-            "Helical Curve"
-        };
-        let sketch_id = request.sketch;
-        let edit_id = request.edit_helix;
-        self.files
-            .commands(request.document)
-            .map_err(|cause| cause.to_string())?
-            .run(label, |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut helices = current.helices().to_vec();
-                if let Some(target_id) = edit_id {
-                    let slot = helices
-                        .iter_mut()
-                        .find(|h| h.id == target_id)
-                        .ok_or_else(|| format!("helix {target_id:?}: not found"))?;
-                    *slot = SpatialSketchHelix {
-                        id: target_id,
-                        ..validated
-                    };
-                } else {
-                    let entity_id = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    helices.push(SpatialSketchHelix {
-                        id: entity_id,
-                        ..validated
-                    });
-                }
-                let updated = current.with_helices(helices)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.create_features.spatial_sketch.preview = None;
-        self.create_features.spatial_sketch.helix_dialog_open = false;
-        self.part_scenes.invalidate_presentation();
-        Ok(true)
-    }
-
     pub(in crate::owner) fn pick_helical_curve_point(
         &mut self,
         document: u64,
@@ -306,44 +276,16 @@ impl<
             return Ok(None);
         }
         let point = intersect_ray_with_xy_or_fallback(ray);
-        self.create_features.spatial_sketch.pick_seq += 1;
-        let sequence = self.create_features.spatial_sketch.pick_seq;
-        self.create_features.spatial_sketch.last_pick = Some(GuiHelicalCurveViewportPick {
+        let sp = &mut self.create_features.spatial_sketch;
+        sp.pick_seq += 1;
+        let sequence = sp.pick_seq;
+        sp.last_pick = Some(GuiHelicalCurveViewportPick {
             sequence,
             document,
             point,
         });
+        sp.line.helix.pick_stage = (sp.line.helix.pick_stage + 1).min(3);
         Ok(Some(true))
-    }
-
-    pub(in crate::owner) fn context_click_spatial_helix(
-        &mut self,
-        document: u64,
-        ray: [[f64; 3]; 2],
-        tolerance: Option<f64>,
-    ) -> Result<bool, String> {
-        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
-            self.create_features.spatial_sketch.context_helix = None;
-            return Ok(false);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
-            return Ok(false);
-        };
-        let tol = tolerance.unwrap_or(0.5).max(0.35);
-        for helix in spatial.helices() {
-            if ray_hits_helix(ray, helix, tol) {
-                self.create_features.spatial_sketch.context_helix =
-                    Some((document, sketch_id, helix.id));
-                return Ok(true);
-            }
-        }
-        self.create_features.spatial_sketch.context_helix = None;
-        Ok(false)
     }
 }
 
@@ -352,11 +294,7 @@ pub(in crate::owner) fn ray_hits_helix(
     helix: &SpatialSketchHelix,
     tolerance: f64,
 ) -> bool {
-    let Ok(pts) = helix.sample_points(12) else {
-        return false;
-    };
-    pts.windows(2)
-        .any(|seg| super::owner_sweep::ray_hits_segment(ray, [seg[0], seg[1]], tolerance))
+    helix::ray_hits_helix_body(ray, helix, tolerance).is_some()
 }
 
 pub(in crate::owner) fn spatial_helix_edit_seeds(
@@ -388,104 +326,6 @@ pub(in crate::owner) fn spatial_helix_edit_seeds(
         }
     }
     seeds
-}
-
-pub(in crate::owner) fn append_spatial_helix_overlays(
-    axes: &mut Vec<ViewportDatumAxis>,
-    snapshot: &DocumentSnapshot,
-    active_spatial: Option<DocumentSketchId>,
-    preview: Option<&SpatialSketchHelix>,
-) {
-    for sketch in snapshot.sketches.spatial_sketches() {
-        if !sketch.visible() && active_spatial != Some(sketch.id()) {
-            continue;
-        }
-        for helix in sketch.helices() {
-            push_helix_segments(axes, helix, HELIX_COLOR, 2.0, false);
-        }
-    }
-    if let Some(helix) = preview {
-        push_helix_segments(axes, helix, HELIX_PREVIEW_COLOR, 2.2, true);
-    }
-}
-
-fn push_helix_segments(
-    axes: &mut Vec<ViewportDatumAxis>,
-    helix: &SpatialSketchHelix,
-    color: Rgba,
-    width: f32,
-    dashed: bool,
-) {
-    let Ok(points) = helix.sample_points(16) else {
-        return;
-    };
-    for (idx, seg) in points.windows(2).enumerate() {
-        if dashed && idx % 2 == 1 {
-            continue;
-        }
-        let item = ViewportDatumAxis {
-            endpoints: [seg[0], seg[1]],
-            color: color.clone(),
-            width,
-            selected: false,
-        };
-        if item.validate().is_ok() {
-            axes.push(item);
-        }
-    }
-}
-
-fn build_helix_from_request(
-    snapshot: &DocumentSnapshot,
-    request: &GuiHelicalCurveRequest,
-) -> Result<SpatialSketchHelix, String> {
-    let diameter = snapshot
-        .parameters
-        .evaluate_scalar_expression(&request.diameter, Dimension::Length)
-        .map_err(|cause| format!("diameter {:?}: {cause}", request.diameter))?
-        .value;
-    let pitch = snapshot
-        .parameters
-        .evaluate_scalar_expression(&request.pitch, Dimension::Length)
-        .map_err(|cause| format!("pitch {:?}: {cause}", request.pitch))?
-        .value;
-    let revolutions = snapshot
-        .parameters
-        .evaluate_scalar_expression(&request.revolutions, Dimension::Unitless)
-        .map_err(|cause| format!("revolutions {:?}: {cause}", request.revolutions))?
-        .value;
-    let taper_text = normalize_angle(&request.taper);
-    let taper_radians = snapshot
-        .parameters
-        .evaluate_scalar_expression(&taper_text, Dimension::Angle)
-        .map_err(|cause| format!("taper {:?}: {cause}", request.taper))?
-        .value;
-    let helix = SpatialSketchHelix {
-        id: request.edit_helix.unwrap_or(SketchEntityId(1)),
-        axis_start: request.axis_start,
-        axis_end: request.axis_end,
-        start_point: request.start_point,
-        diameter,
-        pitch,
-        revolutions,
-        taper_radians,
-    };
-    helix.validate()?;
-    Ok(helix)
-}
-
-fn normalize_angle(raw: &str) -> String {
-    let trimmed = raw.trim();
-    if let Some(stem) = trimmed.strip_suffix("degrees") {
-        return format!("{stem}deg");
-    }
-    if let Some(stem) = trimmed.strip_suffix("degree") {
-        return format!("{stem}deg");
-    }
-    if let Some(stem) = trimmed.strip_suffix('°') {
-        return format!("{} deg", stem.trim_end());
-    }
-    trimmed.to_owned()
 }
 
 fn format_clean(value: f64) -> String {

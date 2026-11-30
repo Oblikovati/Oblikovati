@@ -86,14 +86,125 @@ pub(super) fn draw_controls(
         size3,
         actions,
     );
-    let (pos4, size4) = icons.appearance.cell(4);
-    icons.cursor(ui, origin, pos4);
+    let (pos4, _size4) = icons.appearance.cell(4);
+    let compact_size = [108.0, 20.0];
+    icons.cursor(ui, origin, [pos4[0], pos4[1]]);
     icons.command_button(
         ui,
         "Point",
         GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartPoint),
         state,
-        size4,
+        compact_size,
+        actions,
+    );
+    icons.cursor(ui, origin, [pos4[0], pos4[1] + 22.0]);
+    icons.command_button(
+        ui,
+        "Curve On Face",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartCurveOnFace),
+        state,
+        compact_size,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Curve on Face");
+            ui.separator();
+            ui.text("Creates an associative 3D curve directly on a face.");
+            ui.text("The curve can be associated with edges or vertices using constraints.");
+            ui.text("The curve is constrained to the part face.");
+        });
+    }
+    icons.cursor(ui, origin, [pos4[0], pos4[1] + 44.0]);
+    icons.command_button(
+        ui,
+        "Equation Curve",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartEquationCurve),
+        state,
+        compact_size,
+        actions,
+    );
+    let col2_x = pos4[0] + 112.0;
+    icons.cursor(ui, origin, [col2_x, pos4[1]]);
+    icons.command_button(
+        ui,
+        "Include Geometry",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartIncludeGeometry),
+        state,
+        compact_size,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Include Geometry");
+            ui.separator();
+            ui.text(
+                "Copies model edges, 2D sketch geometry, and imported wireframe data into a 3D sketch.",
+            );
+            ui.text("The copies are associative and may be used as paths for a 3D sweep.");
+            ui.text("Similar to Project Geometry in a 2D sketch.");
+        });
+    }
+    icons.cursor(ui, origin, [col2_x, pos4[1] + 22.0]);
+    icons.command_button(
+        ui,
+        "Intersection Curve",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartIntersectionCurve),
+        state,
+        compact_size,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Intersection Curve");
+            ui.separator();
+            ui.text(
+                "Creates a 3D sketch curve at the intersection of two faces, surfaces, or planes.",
+            );
+        });
+    }
+    icons.cursor(ui, origin, [col2_x, pos4[1] + 44.0]);
+    icons.command_button(
+        ui,
+        "Project to Surface",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartProjectToSurface),
+        state,
+        compact_size,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Project to Surface");
+            ui.separator();
+            ui.text("Projects 2D or 3D sketch curves onto selected model faces.");
+        });
+    }
+    let col3_x = col2_x + 112.0;
+    icons.cursor(ui, origin, [col3_x, pos4[1]]);
+    icons.command_button(
+        ui,
+        "Silhouette Curve",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenSilhouetteCurve),
+        state,
+        compact_size,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Silhouette Curve");
+            ui.separator();
+            ui.text("Creates an associative 3D curve along the outer boundary of a body as determined by a direction vector.");
+            ui.text("Select work planes, planar faces, edges, or axes as direction inputs.");
+            ui.text("Faces in the pull direction are ignored.");
+        });
+    }
+    icons.cursor(ui, origin, [col3_x, pos4[1] + 22.0]);
+    icons.command_button(
+        ui,
+        "Spline",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartSpline),
+        state,
+        compact_size,
         actions,
     );
 }
@@ -166,6 +277,23 @@ pub(super) fn modify_controls(
             split_tooltip::draw_split_tooltip_illustration(ui);
             ui.separator();
             ui.text("Press F1 for more help");
+        });
+    }
+    let (pos3, size3) = icons.appearance.cell(3);
+    icons.cursor(ui, origin, pos3);
+    icons.command_button(
+        ui,
+        "3D Transform",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartTransform),
+        state,
+        size3,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("3D Transform");
+            ui.separator();
+            ui.text("Moves or rotates selected 3D sketch geometry using a 3D triad.");
         });
     }
 }
@@ -261,6 +389,51 @@ pub(super) fn pattern_controls(
             ui.text("Mirror");
             ui.separator();
             ui.text("Mirrors selected 3D sketch geometry across a selected plane.");
+        });
+    }
+}
+
+pub(super) fn insert_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pos0, size0) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos0);
+    icons.command_button(
+        ui,
+        "Points",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenInsertPoints),
+        state,
+        size0,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Import Points");
+            ui.separator();
+            ui.text(
+                "Imports tabular point data from an Excel spreadsheet into the active 3D sketch.",
+            );
+        });
+    }
+    let (pos1, size1) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, pos1);
+    icons.command_button(
+        ui,
+        "ACAD",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartInsertAcad),
+        state,
+        size1,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("ACAD");
+            ui.separator();
+            ui.text("Imports an AutoCAD DWG drawing into the active 3D sketch.");
         });
     }
 }

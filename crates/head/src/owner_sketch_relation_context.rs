@@ -56,6 +56,7 @@ fn relation_label(kind: &str) -> String {
         (types::GEO_CONSTRAINT_PERPENDICULAR, "Perpendicular"),
         (types::GEO_CONSTRAINT_POINT_ON_CIRCLE, "Point on Circle"),
         (types::GEO_CONSTRAINT_POINT_ON_LINE, "Coincident"),
+        (types::GEO_CONSTRAINT_SMOOTH, "Smooth"),
         (types::GEO_CONSTRAINT_TANGENT, "Tangent"),
         (types::GEO_CONSTRAINT_VERTICAL, "Vertical"),
         (types::GEO_CONSTRAINT_VERTICAL_ALIGN, "Vertical"),

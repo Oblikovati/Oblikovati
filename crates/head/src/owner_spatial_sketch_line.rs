@@ -1,5 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Line authoring state, GUI snapshot, and actions.
+#[path = "owner_spatial_sketch_curve_on_face.rs"]
+pub(in crate::owner) mod curve_on_face;
+#[path = "owner_spatial_sketch_equation_curve.rs"]
+pub(in crate::owner) mod equation_curve;
+#[path = "owner_spatial_sketch_include.rs"]
+pub(in crate::owner) mod include_geometry;
+#[path = "owner_spatial_sketch_insert_points.rs"]
+pub(in crate::owner) mod insert_points;
+#[path = "owner_spatial_sketch_intersection.rs"]
+pub(in crate::owner) mod intersection;
+#[path = "owner_spatial_sketch_on_face.rs"]
+pub(in crate::owner) mod on_face;
+#[path = "owner_spatial_sketch_project_to_surface.rs"]
+pub(in crate::owner) mod project_to_surface;
+#[path = "owner_spatial_sketch_silhouette.rs"]
+pub(in crate::owner) mod silhouette;
+#[path = "owner_spatial_sketch_smooth.rs"]
+pub(in crate::owner) mod smooth;
+#[path = "owner_spatial_sketch_transform.rs"]
+pub(in crate::owner) mod transform;
 #[path = "owner_spatial_sketch_visibility.rs"]
 pub(in crate::owner) mod visibility;
 
@@ -11,13 +31,12 @@ use super::equal::SpatialEqualToolState;
 use super::fix::{SpatialFixToolState, fix_gui_fields};
 use super::parallel::{SpatialParallelToolState, reset_constraint_tools, visible_parallel_glyphs};
 use super::perpendicular::{SpatialPerpendicularToolState, visible_perpendicular_glyphs};
-use super::pick::resolve_line_pick;
 use super::spline::{SpatialSplineToolState, spline_gui_fields};
 use super::tangent::{SpatialTangentToolState, visible_tangent_glyphs};
 use super::*;
 use oblikovati_gui::{
-    GuiSpatialArcMode, GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialLastCommand,
-    GuiSpatialLineState, GuiSpatialSketchAction,
+    GuiSpatialArcMode, GuiSpatialCandidate, GuiSpatialLastCommand, GuiSpatialLineState,
+    GuiSpatialSketchAction,
 };
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 
@@ -26,21 +45,17 @@ pub(in crate::owner) const LINE_STATUS_HINT: &str =
 pub(in crate::owner) const REPOSITION_STATUS_HINT: &str =
     "Release to accept position, press ESC to cancel";
 
-#[derive(Clone, Debug)]
-pub(in crate::owner) struct SpatialCandidateEntry {
-    pub label: String,
-    pub kind: GuiSpatialCandidateKind,
-    pub position: [f64; 3],
-    pub sketch_id: DocumentSketchId,
-    pub point_id: Option<SketchEntityId>,
-    pub line_id: Option<SketchEntityId>,
-    pub arc_id: Option<SketchEntityId>,
-    pub constraint_id: Option<SketchEntityId>,
-}
+pub(in crate::owner) use super::pick::SpatialCandidateEntry;
 
 pub(in crate::owner) struct SpatialLineToolState {
     pub active: bool,
     pub point: super::point::SpatialPointToolState,
+    pub curve_on_face: curve_on_face::SpatialCurveOnFaceToolState,
+    pub include_geometry: include_geometry::SpatialIncludeGeometryToolState,
+    pub intersection_curve: intersection::SpatialIntersectionToolState,
+    pub project_to_surface: project_to_surface::SpatialProjectToSurfaceToolState,
+    pub equation_curve: equation_curve::SpatialEquationCurveToolState,
+    pub helix: super::helix::SpatialHelixToolState,
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
     pub coincident: SpatialCoincidentToolState,
@@ -50,10 +65,14 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub parallel: SpatialParallelToolState,
     pub perpendicular: SpatialPerpendicularToolState,
     pub tangent: SpatialTangentToolState,
+    pub smooth: smooth::SpatialSmoothToolState,
+    pub on_face: on_face::SpatialOnFaceToolState,
     pub trim: super::trim::SpatialTrimToolState,
     pub extend: super::extend::SpatialExtendToolState,
     pub split: super::split::SpatialSplitToolState,
+    pub transform: transform::SpatialTransformToolState,
     pub mirror: super::mirror::SpatialMirrorToolState,
+    pub silhouette: silhouette::SpatialSilhouetteToolState,
     pub dimension: super::dimension::SpatialDimensionToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
@@ -78,6 +97,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub candidates: Vec<SpatialCandidateEntry>,
     pub last_command_was_line: bool,
     pub hover_point: Option<[f64; 3]>,
+    pub last_pick_ray: Option<[[f64; 3]; 2]>,
     pub hud_pixel: [i32; 2],
 }
 
@@ -101,7 +121,12 @@ impl<
         let (dyn_dim_vis, dyn_ang_vis, dyn_dim_txt, dyn_ang_txt) =
             st.arc
                 .dynamic_hud_fields(st.dynamic_input_enabled, st.hover_point, st.plane_index);
-        let status_prompt = active_spatial_status_prompt(st);
+        let helix_dialog_open = self.create_features.spatial_sketch.helix_dialog_open;
+        let status_prompt = st
+            .helix
+            .status_prompt(helix_dialog_open)
+            .map(str::to_owned)
+            .or_else(|| active_spatial_status_prompt(st));
         let spatial_snap = self
             .files
             .workspace()
@@ -138,6 +163,15 @@ impl<
         Some(GuiSpatialLineState {
             active: st.active,
             point: st.point.gui_state(),
+            spline: spline_fields.spline_state,
+            curve_on_face: st.curve_on_face.gui_state(),
+            include_geometry: st.include_geometry.gui_state(spatial_snap),
+            intersection_curve: st.intersection_curve.gui_state(),
+            project_to_surface: st.project_to_surface.gui_state(),
+            equation_curve: st.equation_curve.gui_state(spatial_snap),
+            helix: st
+                .helix
+                .gui_state(sketch_id, spatial_snap, helix_dialog_open),
             arc_mode: st.arc.mode,
             arc_stage: st.arc.points.len() as u8,
             first_point: st.first_point.map(|(p, _, _)| p),
@@ -197,7 +231,9 @@ impl<
             trim_active: st.trim.active,
             extend_active: st.extend.active,
             split_active: st.split.active,
+            transform: st.transform.gui_state(),
             mirror: st.mirror.gui_state(),
+            silhouette: st.silhouette.gui_state(),
             dimension: st.dimension.gui_state(sketch_id, spatial_snap),
             coincident_active: st.coincident.active,
             coincident_has_first: st.coincident.first.is_some(),
@@ -214,12 +250,17 @@ impl<
             perpendicular_has_first: st.perpendicular.first_line.is_some(),
             tangent_active: st.tangent.active,
             tangent_has_first: st.tangent.first_spline.is_some(),
+            smooth_active: st.smooth.active,
+            smooth_has_first: st.smooth.first_spline.is_some(),
+            on_face_active: st.on_face.active,
+            on_face_has_source: st.on_face.source_point.is_some(),
             show_constraints_pick: st.fix.show_constraints_pick,
             selected_entity_fixed,
             visible_fix_glyphs,
             visible_parallel_glyphs: visible_parallel_glyphs(sketch_id, st, spatial_snap),
             visible_perpendicular_glyphs: visible_perpendicular_glyphs(sketch_id, st, spatial_snap),
             visible_tangent_glyphs: visible_tangent_glyphs(sketch_id, st, spatial_snap),
+            visible_smooth_glyphs: smooth::visible_smooth_glyphs(sketch_id, st, spatial_snap),
             visible_coincident_glyphs: visibility::visible_coincident_glyphs(
                 sketch_id,
                 st,
@@ -242,6 +283,21 @@ impl<
         let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
             return Ok(false);
         };
+        if let Some(res) = self
+            .dispatch_spatial_curve_on_face_action(document, &action)
+            .or_else(|| self.dispatch_spatial_silhouette_action(document, &action))
+        {
+            return res;
+        }
+        if let Some(res) = self.dispatch_spatial_intersection_action(document, &action) {
+            return res;
+        }
+        if let Some(res) = self.dispatch_spatial_equation_curve_action(document, &action) {
+            return res;
+        }
+        if let Some(res) = self.dispatch_spatial_spline_action(document, sketch_id, &action) {
+            return res;
+        }
         if let Some(res) = self.dispatch_spatial_constraint_action(action.clone()) {
             return res;
         }
@@ -300,12 +356,20 @@ impl<
                 self.remove_spatial_fix_from_selected(document)
             }
             GuiSpatialSketchAction::DeleteSelectedEntity => {
-                self.delete_selected_spatial_entity(document)
+                if self.delete_selected_helix(document)? {
+                    Ok(true)
+                } else {
+                    self.delete_selected_spatial_entity(document)
+                }
             }
             GuiSpatialSketchAction::DeleteSelectedConstraints => Ok(true),
             GuiSpatialSketchAction::ToggleConstruction
             | GuiSpatialSketchAction::ToggleSelectedArcConstruction => {
-                self.toggle_spatial_construction(document)
+                if self.toggle_selected_helix_construction(document)? {
+                    Ok(true)
+                } else {
+                    self.toggle_spatial_construction(document)
+                }
             }
             GuiSpatialSketchAction::ToggleSelectedArcCurvature => {
                 Ok(self.toggle_selected_arc_curvature())
@@ -331,16 +395,7 @@ impl<
                 }
             }
             GuiSpatialSketchAction::CancelLine => {
-                st.active = false;
-                st.point.active = false;
-                st.point.clear_coords();
-                st.arc.mode = None;
-                st.arc.points.clear();
-                st.bend.active = false;
-                reset_constraint_tools(st);
-                st.clear_pending_input();
-                st.coincident_error = false;
-                st.candidates.clear();
+                st.cancel_line_tool();
                 Ok(true)
             }
             GuiSpatialSketchAction::ToggleOrthoMode => {
@@ -376,14 +431,7 @@ impl<
                 Ok(true)
             }
             GuiSpatialSketchAction::ClearSelection => {
-                st.selected_line = None;
-                st.reposition_preview = false;
-                st.selected_constraint = None;
-                st.arc.clear_selection();
-                st.bend.clear_selection();
-                st.spline.clear_selection();
-                st.tangent.canceled_spline = None;
-                st.candidates.clear();
+                st.clear_all_selections();
                 Ok(true)
             }
             GuiSpatialSketchAction::SelectCandidate(index) => {
@@ -394,6 +442,10 @@ impl<
             }
             GuiSpatialSketchAction::HideSelectedConstraint => {
                 self.hide_selected_spatial_constraint(document)
+            }
+            other @ (GuiSpatialSketchAction::OpenInsertPoints
+            | GuiSpatialSketchAction::ImportPoints { .. }) => {
+                self.spatial_insert_points_action(document, other)
             }
             _ => Ok(false),
         }
@@ -415,55 +467,25 @@ impl<
         if !self.create_features.spatial_sketch.line.tool_active() {
             return self.pick_spatial_ready_mode(document, sketch_id, ray, tol);
         }
-        if self.create_features.spatial_sketch.line.point.active {
-            return self
-                .place_spatial_point(document, sketch_id, ray, tol)
-                .map(Some);
+        if let Some(handled) =
+            self.pick_spatial_draw_or_surface_tool(document, sketch_id, ray, tol)?
+        {
+            return Ok(Some(handled));
         }
-        let snap = self.create_features.spatial_sketch.line.snap_object;
-        let infer = self.create_features.spatial_sketch.line.infer_constraints;
-        let plane_index = self.create_features.spatial_sketch.line.plane_index;
-        let triad_origin = self.create_features.spatial_sketch.line.triad_origin;
-        let resolved = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let eval = self.part_scenes.current(session).ok();
-            let planes =
-                eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
-            resolve_line_pick(
-                session.snapshot(),
-                planes,
-                sketch_id,
-                ray,
-                tol,
-                snap,
-                infer,
-                plane_index,
-                triad_origin,
-            )
-        };
-        if self.create_features.spatial_sketch.line.arc.mode.is_some() {
-            return self
-                .place_spatial_arc_point(
-                    document,
-                    sketch_id,
-                    resolved.position,
-                    resolved.existing_point,
-                    resolved.pick_cue,
-                )
-                .map(Some);
+        if let Some(handled) =
+            self.pick_spatial_silhouette_or_curve_on_face(document, sketch_id, ray)?
+        {
+            return Ok(Some(handled));
         }
-        self.place_spatial_line_point(
-            document,
-            sketch_id,
-            resolved.position,
-            resolved.existing_point,
-            resolved.coincident_curve,
-            resolved.pick_cue,
-        )
-        .map(Some)
+        if self
+            .create_features
+            .spatial_sketch
+            .line
+            .equation_curve
+            .active
+        {
+            return Ok(Some(false));
+        }
+        self.pick_spatial_line_or_arc_point(document, sketch_id, ray, tol)
     }
 }

@@ -38,7 +38,12 @@ fn delete_is_offered(world: &mut ApplicationWorld) {
 }
 #[when("the user choose that command")]
 fn delete_relation(world: &mut ApplicationWorld) {
-    world.click_text("Delete Coincident Constraint");
+    if world.shows("Hide All Degrees of Freedom") {
+        world.click_text("Hide All Degrees of Freedom");
+        world.pump(Vec::new());
+    } else {
+        world.click_text("Delete Coincident Constraint");
+    }
 }
 #[then("the joint marker disappears and both lines retain their positions")]
 #[then("the marker disappears without moving either line")]

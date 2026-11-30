@@ -74,6 +74,9 @@ impl GuiShellAction {
             Self::SketchMirror(action) => sketch_enabled::sketch_mirror(state, action),
             Self::SetPromptMode { .. } => true,
             Self::SketchChamfer(_) => state.sketch_chamfer.is_some(),
+            Self::SketchFillet(_) => state.sketch_fillet.is_some(),
+            Self::SketchPolygon(_) => state.sketch_polygon.is_some(),
+            Self::DismissSketchPlacementFailure => state.sketch_placement_failure.is_some(),
             Self::PlaceSketchBlock(name) => {
                 state.authoring == GuiAuthoringContext::Sketch
                     && !state.transaction_open
@@ -244,6 +247,9 @@ impl GuiShellAction {
                 ) && !state.transaction_open
             }
             Self::Inspect(crate::GuiInspectAction::FinishMeasure) => state.measure.is_some(),
+            Self::Inspect(crate::GuiInspectAction::SetConstraintsShown(_)) => {
+                state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
+            }
             Self::Inspect(_) => state.authoring == GuiAuthoringContext::Sketch,
             Self::EditDimensionValue(_) => {
                 (state.sketch_at_ready || state.dimension_tool_active) && !state.transaction_open

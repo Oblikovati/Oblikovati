@@ -64,53 +64,6 @@ impl SpatialTangentToolState {
     }
 }
 
-impl Default for SpatialLineToolState {
-    fn default() -> Self {
-        Self {
-            active: false,
-            point: super::point::SpatialPointToolState::default(),
-            arc: super::arc::SpatialArcToolState::default(),
-            bend: super::bend::SpatialBendToolState::default(),
-            coincident: super::coincident::SpatialCoincidentToolState::default(),
-            colinear: super::colinear::SpatialColinearToolState::default(),
-            equal: super::equal::SpatialEqualToolState::default(),
-            fix: super::fix::SpatialFixToolState::default(),
-            parallel: super::parallel::SpatialParallelToolState::default(),
-            perpendicular: super::perpendicular::SpatialPerpendicularToolState::default(),
-            tangent: SpatialTangentToolState::default(),
-            trim: super::trim::SpatialTrimToolState::default(),
-            extend: super::extend::SpatialExtendToolState::default(),
-            split: super::split::SpatialSplitToolState::default(),
-            mirror: super::mirror::SpatialMirrorToolState::default(),
-            dimension: super::dimension::SpatialDimensionToolState::default(),
-            spline: super::spline::SpatialSplineToolState::default(),
-            first_point: None,
-            triad_origin: [0.0, 0.0, 0.0],
-            plane_index: 0,
-            ortho_guides: true,
-            dynamic_input_enabled: true,
-            length_text: String::new(),
-            length_locked: false,
-            length_tooltip: None,
-            second_text: String::new(),
-            second_active: false,
-            snap_object: true,
-            infer_constraints: true,
-            show_constraints: false,
-            constraint_visibility: Default::default(),
-            coincident_error: false,
-            selected_line: None,
-            reposition_preview: false,
-            selected_constraint: None,
-            pick_cue: None,
-            candidates: Vec::new(),
-            last_command_was_line: false,
-            hover_point: None,
-            hud_pixel: [420, 320],
-        }
-    }
-}
-
 pub(in crate::owner) fn intersect_ray_with_xy_or_fallback(
     [origin, dir]: [[f64; 3]; 2],
 ) -> [f64; 3] {

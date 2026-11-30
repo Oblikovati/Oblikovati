@@ -17,7 +17,7 @@ use oblikovati_model::{
     sketch::OwnedSketchGeometry,
 };
 use source::{LegacyExtrude, LegacyFeature};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Resolve a Go profile index to its exact authored boundaries, refusing ambiguity.
 pub trait LegacyProfileResolver {
@@ -44,6 +44,30 @@ pub struct LegacyPartCandidate {
     pub sketches: LegacySketchCandidate,
     pub extrusions: Vec<LegacyExtrusionCandidate>,
     pub face_offsets: Vec<LegacyFaceOffsetCandidate>,
+    pub(super) face_visibility: BTreeMap<u64, bool>,
+}
+impl LegacyPartCandidate {
+    pub(super) fn recorded_face_visibility(
+        &self,
+        sequence: u64,
+    ) -> Result<bool, PackageCodecError> {
+        self.face_visibility.get(&sequence).copied().ok_or_else(|| {
+            failure(format!(
+                "face offset {sequence}: expected recorded visibility"
+            ))
+        })
+    }
+    pub(super) fn require_visible_face_offset(
+        &self,
+        sequence: u64,
+    ) -> Result<(), PackageCodecError> {
+        if !self.recorded_face_visibility(sequence)? {
+            return Err(failure(format!(
+                "face offset {sequence} visible=false: expected a consumer that retains visibility"
+            )));
+        }
+        Ok(())
+    }
 }
 impl DocumentPackage {
     /// Prepare supported sketches and extrusions without adopting or modifying the package.
@@ -62,7 +86,7 @@ impl DocumentPackage {
             None | Some(serde_yaml_ng::Value::Null) => Vec::new(),
             Some(value) => serde_yaml_ng::from_value(value.clone()).map_err(failure)?,
         };
-        let face_offsets = self.prepare_legacy_face_offsets()?;
+        let (face_offsets, face_visibility) = self.prepare_face_offsets_with_visibility()?;
         validate_creation_sequences(&sketches, &rows, &face_offsets)?;
         let extrusions: Vec<LegacyExtrusionCandidate> = rows
             .into_iter()
@@ -72,6 +96,7 @@ impl DocumentPackage {
             sketches,
             extrusions,
             face_offsets,
+            face_visibility,
         };
         candidate.validate_face_producers()?;
         Ok(candidate)

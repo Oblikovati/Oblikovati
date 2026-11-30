@@ -1,6 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Helper methods and validation for `GuiCommandState`.
-use super::{GuiAuthoringContext, GuiCommandState};
+use super::GuiCommandState;
+
+/// The current authoring workspace.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiAuthoringContext {
+    #[default]
+    NoDocument,
+    OtherDocument,
+    Part,
+    Sketch,
+    Freeform,
+    ShapeGenerator,
+}
+
+/// Who owns the application window frame: its minimize, maximize, and close controls and
+/// the title-bar drag and double-click gestures.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiWindowChrome {
+    /// A desktop window; the application draws and handles its own frame controls.
+    #[default]
+    Application,
+    /// A browser tab; the browser owns the window, so the application draws no frame controls.
+    Browser,
+}
 
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).

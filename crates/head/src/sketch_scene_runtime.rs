@@ -236,6 +236,9 @@ fn collect_sketches(
                 let (geometry, text_declines) = sketch
                     .geometry()
                     .text_display_geometry(&snapshot.parameters, file_name);
+                let entity_states = snapshot
+                    .sketch_entity_constraint_states(sketch.id(), datums)
+                    .unwrap_or_default();
                 update.sketches.push(ViewportSketchDisplay {
                     working_scale: snapshot.parameters.units().working_scale(),
                     sketch: sketch.id(),
@@ -245,6 +248,7 @@ fn collect_sketches(
                     blocks,
                     curvature: Vec::new(),
                     line_color: sketch.line_style().color.map(line_color),
+                    entity_states,
                 })
             }
             Err(cause) => update.plane_declines.push((sketch.id(), cause.to_string())),

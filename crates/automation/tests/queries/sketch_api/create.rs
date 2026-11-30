@@ -10,8 +10,14 @@ use oblikovati_persistence::application_options::SketchPreferenceFile;
 use std::boxed::Box as StdBox;
 #[path = "create/history.rs"]
 mod creation_history;
+#[path = "create/feature_args_and_schema.rs"]
+mod feature_args_and_schema;
+#[path = "create/mirror_cuts.rs"]
+mod mirror_cuts;
 #[path = "create/options.rs"]
 mod options;
+#[path = "create/part_options.rs"]
+mod part_options;
 fn create_call(
     files: &mut DiscoveryWorkspace,
     source: &mut QueryGuids,

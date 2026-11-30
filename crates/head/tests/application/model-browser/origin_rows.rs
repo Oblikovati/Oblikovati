@@ -284,3 +284,95 @@ fn xy_row_lit(world: &mut ApplicationWorld) {
 fn xy_tinted(world: &mut ApplicationWorld) {
     assert!(plane_shows_at(world, XY), "expected the plane in the view");
 }
+
+#[test]
+fn origin_visibility_uses_the_document_history() {
+    use oblikovati_model::origin_visibility::OriginItem;
+    let mut world = ApplicationWorld::new();
+    open_block(&mut world);
+    right_click_row(&mut world, YZ);
+    choose_menu_row(&mut world, "Visibility");
+    settle(&mut world);
+    assert!(
+        world
+            .state()
+            .origin_visibility
+            .is_visible(OriginItem::YzPlane)
+    );
+    world.undo();
+    settle(&mut world);
+    assert!(
+        !world
+            .state()
+            .origin_visibility
+            .is_visible(OriginItem::YzPlane)
+    );
+    world.redo();
+    settle(&mut world);
+    assert!(
+        world
+            .state()
+            .origin_visibility
+            .is_visible(OriginItem::YzPlane)
+    );
+    world.close();
+}
+
+#[test]
+fn api_and_browser_share_origin_visibility() {
+    use oblikovati_api::{
+        client::Client, types::WORK_REF_YZ_PLANE, wire::SetWorkFeatureVisibleArgs,
+    };
+    use oblikovati_model::origin_visibility::OriginItem;
+    let mut world = ApplicationWorld::new();
+    open_block(&mut world);
+    let owner = &mut world.app().owner;
+    Client::new(owner.document_host())
+        .work_features()
+        .set_visible(&SetWorkFeatureVisibleArgs {
+            ref_: WORK_REF_YZ_PLANE.into(),
+            visible: true,
+        })
+        .unwrap();
+    settle(&mut world);
+    assert!(
+        world
+            .state()
+            .origin_visibility
+            .is_visible(OriginItem::YzPlane)
+    );
+    assert!(plane_shows_at(&mut world, YZ));
+    right_click_row(&mut world, YZ);
+    assert!(world.checked("Visibility"));
+    choose_menu_row(&mut world, "Visibility");
+    settle(&mut world);
+    assert!(
+        !world
+            .state()
+            .origin_visibility
+            .is_visible(OriginItem::YzPlane)
+    );
+    world.close();
+}
+
+#[test]
+fn visible_origin_center_draws_in_the_viewport() {
+    use crate::HeadWindow;
+    use oblikovati_api::{client::Client, types::WORK_REF_CENTER, wire::SetWorkFeatureVisibleArgs};
+    let mut world = ApplicationWorld::new();
+    open_block(&mut world);
+    let point = world.app().window.model_pixel([0., 0., 0.]).unwrap();
+    let before = world.pixel_at(point.map(|value| value as usize));
+    let owner = &mut world.app().owner;
+    Client::new(owner.document_host())
+        .work_features()
+        .set_visible(&SetWorkFeatureVisibleArgs {
+            ref_: WORK_REF_CENTER.into(),
+            visible: true,
+        })
+        .unwrap();
+    settle(&mut world);
+    let after = world.pixel_at(point.map(|value| value as usize));
+    assert_ne!(before, after, "origin point should draw at {point:?}");
+    world.close();
+}

@@ -98,11 +98,25 @@ pub use crate::freeform_torus_dialog::{
     GuiFreeformTorusPreviewState, GuiFreeformTorusRequest,
 };
 pub use crate::freeform_weld_vertices_dialog::{GuiFreeformWeldMode, GuiFreeformWeldState};
+pub use crate::helical_curve_dialog::equation_curve_ui::GuiSpatialEquationCurveState;
+pub use crate::helical_curve_dialog::helix_ui::{
+    GuiHelicalCurveTableRow, GuiHelixEndCondition, GuiSpatialHelixState,
+};
 pub use crate::helical_curve_dialog::line_types::{
     GuiConstraintVisibilityFilters, GuiConstraintVisibilityState, GuiSpatialArcMode,
-    GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialDimensionAnnotation,
-    GuiSpatialDimensionEditorState, GuiSpatialDimensionState, GuiSpatialLastCommand,
-    GuiSpatialLineState, GuiSpatialMirrorPickMode, GuiSpatialMirrorState, GuiSpatialPointState,
+    GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialCurveOnFaceState,
+    GuiSpatialDimensionAnnotation, GuiSpatialDimensionEditorState, GuiSpatialDimensionState,
+    GuiSpatialIncludeGeometryState, GuiSpatialIntersectionSelector, GuiSpatialIntersectionState,
+    GuiSpatialLastCommand, GuiSpatialLineState, GuiSpatialMirrorPickMode, GuiSpatialMirrorState,
+    GuiSpatialPointState, GuiSpatialProjectOutputMode, GuiSpatialProjectPickMode,
+    GuiSpatialProjectToSurfaceState, GuiSpatialSplineState,
+};
+pub use crate::helical_curve_dialog::silhouette_types::{
+    GuiSpatialSilhouettePickMode, GuiSpatialSilhouetteState,
+};
+pub use crate::helical_curve_dialog::transform_types::{
+    GuiSpatialTransformInlineInput, GuiSpatialTransformMode, GuiSpatialTransformPickMode,
+    GuiSpatialTransformSpace, GuiSpatialTransformState,
 };
 pub use crate::helical_curve_dialog::types::{
     GuiHelicalCurveDefinition, GuiHelicalCurveEditSeed, GuiHelicalCurvePreview,

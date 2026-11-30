@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified sketch regions reported with source curve identities rather than native handles.
 use super::*;
-use martensite_tkbo::profile_extrusion::{
-    PlanarRegion, PlanarRegionSet, ProfileLoop, build_planar_regions,
-};
+use martensite_tkbo::profile_extrusion::{PlanarRegion, PlanarRegionSet, ProfileLoop};
 use martensite_tkg3d::top_abs::State;
 use martensite_tkmath::gp::Point3;
 use martensite_tktopalgo::brep_class::BRepClassFaceClassifier;
@@ -166,7 +164,7 @@ pub fn pick_sketch_region_index(
 }
 
 fn pick_region<T>(
-    sketch: ResolvedDocumentSketch<'_>,
+    mut sketch: ResolvedDocumentSketch<'_>,
     policy: crate::PrismResolutionPolicy,
     [origin, direction]: [[f64; 3]; 2],
     project: impl FnMut(usize, &PlanarRegion) -> T,
@@ -182,15 +180,18 @@ fn pick_region<T>(
     else {
         return Ok(None);
     };
-    let [x, y, z] = sketch
-        .plane
-        .to_model(point)
-        .map_err(|cause| failed(cause.to_string()))?;
     let resolution = policy.for_sketch(&sketch)?;
+    // Classify in canonical XY so tilted-plane arc/circle sketches avoid kernel self-join declines (#3918, #4212).
+    sketch.plane = oblikovati_model::sketch::SketchPlane::xy();
     let Some(regions) = resolved_region_list(sketch, policy)? else {
         return Ok(None);
     };
-    classify_region_list(&regions, Point3::new(x, y, z), resolution.weld, project)
+    classify_region_list(
+        &regions,
+        Point3::new(point[0], point[1], 0.0),
+        resolution.weld,
+        project,
+    )
 }
 
 pub(super) fn classify_region_list<T>(
@@ -279,7 +280,7 @@ fn map_regions<T>(
 pub(crate) fn resolved_region_list(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::PrismResolutionPolicy,
-) -> Result<Option<super::intersecting::ResolvedRegionList>, EvaluationFailure> {
+) -> Result<Option<std::rc::Rc<super::intersecting::ResolvedRegionList>>, EvaluationFailure> {
     let sketch_id = sketch.sketch.id();
     let policy = policy.validate().map_err(|cause| {
         Phase::Input
@@ -313,11 +314,8 @@ pub(crate) fn resolved_regions(
         return Ok(None);
     }
     let resolution = policy.for_sketch(&sketch)?;
-    let regions = build_planar_regions(&profile, resolution.kernel()).map_err(|cause| {
-        Phase::Profile
-            .operation(Entity::Body, cause)
-            .with_sketch_identity(sketch_id)
-    })?;
+    let regions = super::profile_decline::build_regions_with_context(&profile, resolution.kernel())
+        .map_err(|cause| cause.with_sketch_identity(sketch_id))?;
     Ok(Some(regions))
 }
 fn boundary(loop_: &ProfileLoop) -> Vec<SketchRegionCurveUse> {

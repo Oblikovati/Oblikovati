@@ -67,7 +67,7 @@ pub(super) fn list_evaluated(
         snapshot,
         DatumCollection::Planes,
         request.include_construction,
-        origins::planes()?,
+        origins::planes(snapshot)?,
         plane_info,
         evaluation,
     )?;
@@ -91,10 +91,30 @@ pub(super) fn plane_info(
         feature,
         geometry.as_ref().ok().copied(),
     )?;
+    let units = snapshot.parameters.units();
     info.origin = geometry
         .as_ref()
         .ok()
-        .map(|frame| frame.recipe().origin.to_vec());
+        .map(|frame| {
+            frame
+                .recipe()
+                .origin
+                .into_iter()
+                .map(|value| {
+                    let displayed = units.to_preferred(oblikovati_model::quantity::Quantity::new(
+                        value,
+                        oblikovati_model::quantity::Dimension::Length,
+                    ));
+                    if !displayed.is_finite() {
+                        return Err(Error(format!(
+                            "plane origin {value} displayed as {displayed}: expected a finite coordinate in preferred units"
+                        )));
+                    }
+                    Ok(displayed)
+                })
+                .collect::<Result<Vec<_>, Error>>()
+        })
+        .transpose()?;
     info.normal = geometry.ok().map(|frame| frame.normal().to_vec());
     metadata::append_inputs(&mut info, snapshot, feature.definition().clone())?;
     Ok(info)

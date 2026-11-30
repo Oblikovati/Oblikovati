@@ -2,6 +2,7 @@
 
 //! Serial document edits and transaction observations, independent of UI and I/O.
 mod body_visibility;
+mod datum_visibility;
 mod part_view_activation;
 mod part_view_history;
 mod part_view_navigation;

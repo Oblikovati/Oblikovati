@@ -11,13 +11,14 @@ pub(crate) fn constrain_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let w0 = [48.0, 20.0];
-    let w1 = [60.0, 20.0];
-    let w2 = [72.0, 20.0];
-    let w3 = [86.0, 20.0];
-    let w4 = [90.0, 20.0];
-    let w5 = [62.0, 20.0];
-    let (c0, c1, c2, c3, c4, c5) = (0.0, 50.0, 112.0, 186.0, 274.0, 366.0);
+    let w0 = [50.0, 20.0];
+    let w1 = [54.0, 20.0];
+    let w2 = [64.0, 20.0];
+    let w3 = [68.0, 20.0];
+    let w4 = [72.0, 20.0];
+    let w5 = [54.0, 20.0];
+    let w6 = [54.0, 20.0];
+    let (c0, c1, c2, c3, c4, c5, c6) = (0.0, 52.0, 108.0, 174.0, 244.0, 318.0, 374.0);
 
     icons.cursor(ui, origin, [c1, 0.0]);
     icons.command_button(
@@ -306,6 +307,41 @@ pub(crate) fn constrain_controls(
             ui.separator();
             ui.text("Constrains selected geometry parallel to the YZ plane.");
             ui.text("Select line, arc, or spline.");
+        });
+    }
+    icons.cursor(ui, origin, [c6, 0.0]);
+    icons.command_button(
+        ui,
+        "On Face",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartOnFace),
+        state,
+        w6,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("On Face");
+            ui.separator();
+            ui.text("Constrains 3D sketch geometry to lie on a face or plane.");
+            ui.text("Select point, line, arc or spline, then select a plane or face.");
+        });
+    }
+    icons.cursor(ui, origin, [c6, 22.0]);
+    icons.command_button(
+        ui,
+        "Smooth (G2)",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartSmooth),
+        state,
+        w6,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Smooth (G2)");
+            ui.separator();
+            ui.text(
+                "Creates a curvature continuous (G2) condition between a 3D spline and a connected curve.",
+            );
         });
     }
 }

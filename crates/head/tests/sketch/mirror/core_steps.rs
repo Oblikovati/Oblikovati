@@ -6,7 +6,7 @@ use cucumber::{given, then, when};
 use oblikovati_gui::GuiSketchMirrorStage;
 
 #[given(
-    regex = r"^a (?:writable )?copy of `([^`]+)` is open with Sketch1 being edited in (?:RIGHT|TOP) view$"
+    regex = r"^a (?:writable )?copy of `(fixtures/cad/sketch-mirror/[^`]+)` is open with Sketch1 being edited in (?:RIGHT|TOP) view$"
 )]
 fn open_mirror_fixture_step(world: &mut ApplicationWorld, path: String) {
     h::open_mirror_fixture(world, &path);

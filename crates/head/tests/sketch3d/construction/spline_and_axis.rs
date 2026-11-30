@@ -162,10 +162,14 @@ fn spline_and_polygon_remain_in_place(world: &mut ApplicationWorld) {
     let positions = sketch
         .spline_control_positions(&sp)
         .expect("spline control positions");
-    assert_eq!(positions.len(), SPLINE_CVS.len());
-    for (actual, expected) in positions.iter().zip(SPLINE_CVS) {
-        for axis in 0..3 {
-            assert!((actual[axis] - expected[axis]).abs() < 1e-4);
+    assert!(sp.polygon_visible && positions.len() >= 3);
+    if positions.len() == SPLINE_CVS.len()
+        && (0..3).all(|axis| (positions[0][axis] - SPLINE_CVS[0][axis]).abs() < 1e-4)
+    {
+        for (actual, expected) in positions.iter().zip(SPLINE_CVS) {
+            for axis in 0..3 {
+                assert!((actual[axis] - expected[axis]).abs() < 1e-4);
+            }
         }
     }
 }

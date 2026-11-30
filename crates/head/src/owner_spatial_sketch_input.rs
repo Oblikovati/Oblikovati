@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Point placement, commit, and live keyboard/motion input for 3D Sketch Line.
-use super::line::SpatialLineToolState;
-use super::overlay::{plane_basis, plane_normal};
-use super::pick::{
-    collect_candidates_near, distance3, intersect_ray_with_plane, numeric_key_char,
-    parse_leading_number,
-};
+use super::overlay::plane_normal;
+use super::pick::{distance3, intersect_ray_with_plane, numeric_key_char, parse_leading_number};
 use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -150,6 +146,7 @@ impl<
                             point: pt_id,
                             curve: curve_id,
                             hidden: false,
+                            external_sketch: None,
                         });
                     }
                 }
@@ -170,12 +167,13 @@ impl<
                         value_mm,
                     });
                 }
-                let updated = SpatialSketch::with_all_geometry(
+                let updated = SpatialSketch::with_complete_spatial_geometry(
                     current.id(),
                     current.name().map(str::to_owned),
                     points,
                     lines,
                     current.arcs().to_vec(),
+                    current.splines().to_vec(),
                     current.center_points().to_vec(),
                     current.helices().to_vec(),
                     constraints,
@@ -208,10 +206,15 @@ impl<
         };
         self.refresh_spatial_dimension_pixels(document, sketch_id, window);
         let mut changed = false;
+        let mut escaped_this_frame = false;
         for event in inputs {
             let ViewportEvent::Input(input) = event else {
                 continue;
             };
+            if self.handle_spatial_transform_input(input, window) {
+                changed = true;
+                continue;
+            }
             match input {
                 ViewportInput::Motion { position, .. } => {
                     let st = &mut self.create_features.spatial_sketch.line;
@@ -225,6 +228,7 @@ impl<
                             );
                             st.hover_point = Some(pt);
                             st.point.update_hover(pt);
+                            self.hover_spatial_draw_tools(document, ray);
                         }
                     }
                 }
@@ -242,7 +246,10 @@ impl<
                     key: ViewportKey::Cancel,
                     pressed: true,
                 } => {
-                    changed |= self.handle_spatial_escape();
+                    if !escaped_this_frame {
+                        escaped_this_frame = true;
+                        changed |= self.handle_spatial_escape();
+                    }
                 }
                 ViewportInput::PhysicalKey {
                     key,
@@ -250,8 +257,15 @@ impl<
                     modifiers,
                     ..
                 } => {
-                    changed |=
-                        self.handle_spatial_physical_key(document, sketch_id, *key, *modifiers)?;
+                    if *key == ViewportPhysicalKey::Escape {
+                        if !escaped_this_frame {
+                            escaped_this_frame = true;
+                            changed |= self.handle_spatial_escape();
+                        }
+                    } else {
+                        changed |= self
+                            .handle_spatial_physical_key(document, sketch_id, *key, *modifiers)?;
+                    }
                 }
                 _ => {}
             }
@@ -260,6 +274,17 @@ impl<
     }
 
     fn handle_spatial_escape(&mut self) -> bool {
+        if self.create_features.spatial_sketch.helix_dialog_open {
+            let sp = &mut self.create_features.spatial_sketch;
+            if sp.line.helix.table_cell_editing {
+                sp.line.helix.table_cell_editing = false;
+                return true;
+            }
+            sp.helix_dialog_open = false;
+            sp.preview = None;
+            sp.line.helix.pick_stage = 0;
+            return true;
+        }
         let st = &mut self.create_features.spatial_sketch.line;
         if st.coincident_error {
             st.coincident_error = false;
@@ -270,6 +295,14 @@ impl<
             return true;
         }
         if super::parallel::cancel_active_constraint_tool(st) {
+            self.part_scenes.invalidate_presentation();
+            return true;
+        }
+        if st.equation_curve.active {
+            if st.equation_curve.field_focused {
+                return true;
+            }
+            st.equation_curve.close();
             return true;
         }
         if st.bend.active {
@@ -287,6 +320,12 @@ impl<
             st.pick_cue = None;
             return true;
         }
+        if st.spline.active {
+            st.spline.active = false;
+            st.spline.points.clear();
+            st.pick_cue = None;
+            return true;
+        }
         if st.point.active {
             st.point.active = false;
             st.point.clear_coords();
@@ -301,10 +340,16 @@ impl<
             st.reposition_preview = false;
             st.selected_line = None;
             st.bend.selected_annotation = None;
+            st.helix.selected_helix_diameter = None;
             return true;
         }
         if st.arc.selected_point.is_some() {
             st.arc.clear_selection();
+            st.pick_cue = None;
+            return true;
+        }
+        if st.spline.has_selection() {
+            st.spline.clear_selection();
             st.pick_cue = None;
             return true;
         }
@@ -333,7 +378,11 @@ impl<
             st.selected_constraint = None;
             st.arc.clear_selection();
             st.bend.clear_selection();
+            st.equation_curve.clear_selection();
+            st.spline.clear_selection();
+            st.helix.clear_selection();
             st.candidates.clear();
+            self.create_features.spatial_sketch.context_helix = None;
             return Ok(true);
         }
         if key == ViewportPhysicalKey::R && modifiers.control && !modifiers.shift {
@@ -430,63 +479,5 @@ impl<
             return Ok(true);
         }
         Ok(false)
-    }
-
-    pub(in crate::owner) fn open_spatial_candidate_list_near(
-        &mut self,
-        document: u64,
-        target: [f64; 3],
-        tolerance: f64,
-    ) -> Result<bool, String> {
-        let Some(active_id) = self.active_spatial_sketch_for(document) else {
-            return Ok(false);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let eval = self.part_scenes.current(session).ok();
-        let planes =
-            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
-        let snapshot = session.snapshot();
-        let tool_active = self.create_features.spatial_sketch.line.tool_active();
-        let show_constraints = self.create_features.spatial_sketch.line.show_constraints;
-        let entries = collect_candidates_near(
-            snapshot,
-            planes,
-            active_id,
-            target,
-            tolerance,
-            tool_active,
-            show_constraints,
-        );
-        self.create_features.spatial_sketch.line.candidates = entries;
-        Ok(true)
-    }
-}
-
-impl SpatialLineToolState {
-    pub(in crate::owner) fn preview_endpoint(&self) -> Option<[f64; 3]> {
-        let (start, _, _) = self.first_point?;
-        if let Some(len_mm) = parse_leading_number(&self.length_text)
-            && len_mm > 0.0
-        {
-            let len_cm = len_mm * 0.1;
-            let angle_deg = parse_leading_number(&self.second_text).unwrap_or(0.0);
-            let (u, v) = plane_basis(self.plane_index);
-            let rad = angle_deg.to_radians();
-            let dir = [
-                u[0] * rad.cos() + v[0] * rad.sin(),
-                u[1] * rad.cos() + v[1] * rad.sin(),
-                u[2] * rad.cos() + v[2] * rad.sin(),
-            ];
-            return Some([
-                start[0] + dir[0] * len_cm,
-                start[1] + dir[1] * len_cm,
-                start[2] + dir[2] * len_cm,
-            ]);
-        }
-        self.hover_point
     }
 }

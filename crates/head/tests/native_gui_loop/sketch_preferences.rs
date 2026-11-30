@@ -189,6 +189,23 @@ fn part_sketch_view_preference_is_staged_reverted_and_applied() {
         !oblikovati_model::application_options::PartPreferenceAccess::part_options(&reloaded)
             .chamfer_flat_corners
     );
+    {
+        let client = oblikovati_api::client::Client::new(owner.document_host());
+        let mut view = client
+            .options()
+            .get_group(&oblikovati_api::wire::GetOptionGroupArgs {
+                group: oblikovati_api::wire::OPTION_GROUP_PART.into(),
+            })
+            .unwrap();
+        assert_eq!(
+            view.part.as_ref().unwrap().look_at_sketch_plane.as_deref(),
+            Some(&false)
+        );
+        view.part.as_mut().unwrap().look_at_sketch_plane = Some(Box::new(true));
+        client.options().set_part(&view).unwrap();
+    }
+    assert!(current(&mut owner));
+    crate::frames::run_frames(&mut window, HeadOptions { frames: Some(2) }, &mut owner).unwrap();
     owner.finish().unwrap();
     window.finish().unwrap();
 }

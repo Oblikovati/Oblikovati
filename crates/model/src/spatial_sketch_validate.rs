@@ -116,6 +116,13 @@ fn validate_line_endpoints(
     line: &SpatialSketchLine,
     points: &BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
+    let [start, end] = line.endpoints;
+    if start == end {
+        return Err(format!(
+            "spatial line {:?} repeats endpoint {start:?}: expected two distinct points",
+            line.id
+        ));
+    }
     for endpoint in line.endpoints {
         if !points.contains(&endpoint) {
             return Err(format!(
@@ -135,6 +142,27 @@ impl SpatialSketch {
             && self.visible == other.visible
             && self.lines == other.lines
             && self.splines == other.splines
+            && self.curves_on_face == other.curves_on_face
+            && self.included_curves.len() == other.included_curves.len()
+            && self
+                .included_curves
+                .iter()
+                .zip(&other.included_curves)
+                .all(|(a, b)| a.same_recipe(b))
+            && self.intersection_curves == other.intersection_curves
+            && self.projected_curves.len() == other.projected_curves.len()
+            && self
+                .projected_curves
+                .iter()
+                .zip(&other.projected_curves)
+                .all(|(a, b)| a.same_recipe(b))
+            && self.silhouette_curves == other.silhouette_curves
+            && self.equation_curves.len() == other.equation_curves.len()
+            && self
+                .equation_curves
+                .iter()
+                .zip(&other.equation_curves)
+                .all(|(a, b)| a.same_recipe(b))
             && self.center_points == other.center_points
             && self.arcs.len() == other.arcs.len()
             && self
@@ -163,6 +191,7 @@ impl SpatialSketch {
                 .zip(&other.radius_annotations)
                 .all(|(a, b)| a.same_recipe(b))
             && self.on_face_constraints == other.on_face_constraints
+            && self.smooth_constraints == other.smooth_constraints
             && self.dimensions.len() == other.dimensions.len()
             && self
                 .dimensions
@@ -195,6 +224,12 @@ impl SpatialSketch {
             lines: self.lines.clone(),
             arcs: self.arcs.clone(),
             splines: self.splines.clone(),
+            curves_on_face: self.curves_on_face.clone(),
+            included_curves: self.included_curves.clone(),
+            intersection_curves: self.intersection_curves.clone(),
+            projected_curves: self.projected_curves.clone(),
+            silhouette_curves: self.silhouette_curves.clone(),
+            equation_curves: self.equation_curves.clone(),
             center_points: self.center_points.clone(),
             helices: self.helices.clone(),
             constraints: self.constraints.clone(),
@@ -206,6 +241,7 @@ impl SpatialSketch {
             perpendicular_constraints: self.perpendicular_constraints.clone(),
             tangent_constraints: self.tangent_constraints.clone(),
             on_face_constraints: self.on_face_constraints.clone(),
+            smooth_constraints: self.smooth_constraints.clone(),
             length_annotations: self.length_annotations.clone(),
             radius_annotations: self.radius_annotations.clone(),
             dimensions: self.dimensions.clone(),
@@ -238,6 +274,13 @@ impl SpatialSketch {
         )?;
         built.set_validated_dimensions(recipe.dimensions.clone())?;
         built.set_validated_on_face_constraints(recipe.on_face_constraints.clone())?;
+        built.set_validated_smooth_constraints(recipe.smooth_constraints.clone())?;
+        built.set_validated_curves_on_face(recipe.curves_on_face.clone())?;
+        built.set_validated_included_curves(recipe.included_curves.clone())?;
+        built.set_validated_intersection_curves(recipe.intersection_curves.clone())?;
+        built.set_validated_projected_curves(recipe.projected_curves.clone())?;
+        built.set_validated_silhouette_curves(recipe.silhouette_curves.clone())?;
+        built.set_validated_equation_curves(recipe.equation_curves.clone())?;
         Ok(built)
     }
 
@@ -429,35 +472,6 @@ impl SpatialSketch {
             self.equal_constraints,
             parallel_constraints,
             self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
-    }
-
-    /// Replace points and perpendicular constraints while preserving all other sketch geometry.
-    pub fn with_points_and_perpendicular_constraints(
-        self,
-        points: Vec<SpatialSketchPoint>,
-        perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
-    ) -> Result<Self, String> {
-        Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            perpendicular_constraints,
             self.tangent_constraints,
             self.length_annotations,
             self.radius_annotations,

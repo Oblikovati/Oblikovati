@@ -151,6 +151,7 @@ impl<
                     dir,
                     len: 1.4,
                     axis_constraint: None,
+                    hidden_constraint: false,
                 })
             })
         };
@@ -287,6 +288,19 @@ pub(in crate::owner) fn handle_segment(
     Some((ep, tip))
 }
 
+const HANDLE_SELECTED_BLUE: Rgba = Rgba {
+    r: 0.20,
+    g: 0.55,
+    b: 1.0,
+    a: 1.0,
+};
+const HANDLE_HOVER_GREEN: Rgba = Rgba {
+    r: 0.15,
+    g: 0.85,
+    b: 0.25,
+    a: 1.0,
+};
+
 pub(in crate::owner) fn append_spline_handle_overlays(
     axes: &mut Vec<ViewportDatumAxis>,
     sketch: &SpatialSketch,
@@ -299,14 +313,50 @@ pub(in crate::owner) fn append_spline_handle_overlays(
         let Some((ep, tip)) = handle_segment(sketch, handle) else {
             continue;
         };
+        let key = (sketch.id(), handle.endpoint_id);
+        let sel = state.spline.selected_handle == Some(key)
+            || state.spline.selected_handle_constraint == Some(key);
+        let hov = !sel && state.spline.hovered_handle_constraint == Some(key);
+        let color = if sel {
+            HANDLE_SELECTED_BLUE
+        } else if hov {
+            HANDLE_HOVER_GREEN
+        } else {
+            HANDLE_TEAL
+        };
         let seg = ViewportDatumAxis {
             endpoints: [ep, tip],
-            color: HANDLE_TEAL,
-            width: 2.2,
-            selected: false,
+            color: color.clone(),
+            width: if sel || hov { 2.6 } else { 2.2 },
+            selected: sel,
         };
         if seg.validate().is_ok() {
             axes.push(seg);
+        }
+        if (sel || hov)
+            && let Some(axis) = handle.axis_constraint
+        {
+            let dir = axis.unit();
+            let ext = 3.5;
+            let p0 = [
+                ep[0] - dir[0] * ext,
+                ep[1] - dir[1] * ext,
+                ep[2] - dir[2] * ext,
+            ];
+            let p1 = [
+                ep[0] + dir[0] * ext,
+                ep[1] + dir[1] * ext,
+                ep[2] + dir[2] * ext,
+            ];
+            let ref_line = ViewportDatumAxis {
+                endpoints: [p0, p1],
+                color,
+                width: 1.8,
+                selected: sel,
+            };
+            if ref_line.validate().is_ok() {
+                axes.push(ref_line);
+            }
         }
     }
 }

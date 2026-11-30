@@ -12,7 +12,7 @@ use oblikovati_model::theme::Rgba;
 impl SketchDisplayOverlay {
     pub(super) fn append_curvature(&mut self, viewer: &V3dViewer, sketch: &ViewportSketchDisplay) {
         for request in &sketch.curvature {
-            match build_comb(viewer, sketch, *request, &self.curvature_color) {
+            match build_comb(viewer, sketch, *request, &self.palette.curvature) {
                 Ok(Some(structure)) => self.structures.push(structure),
                 Ok(None) => (),
                 Err(cause) => self

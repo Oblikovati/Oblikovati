@@ -233,6 +233,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
             IconGlyph::RectangularPattern
         }
         RibbonPanel::Insert => IconGlyph::InsertImage,
+        RibbonPanel::Sketch3DInsert => IconGlyph::Point,
         RibbonPanel::ManageUpdate => IconGlyph::Update,
         RibbonPanel::ManageDocument => IconGlyph::Preferences,
         RibbonPanel::ManageStyles => IconGlyph::AppearanceBrowser,

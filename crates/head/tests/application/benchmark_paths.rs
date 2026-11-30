@@ -31,7 +31,10 @@ pub(super) fn feature_root(area: &str) -> PathBuf {
     };
     let feature = feature.to_str().expect("BDD feature: expected UTF-8");
     assert!(
-        !feature.is_empty() && feature.bytes().all(|b| b.is_ascii_lowercase() || b == b'-'),
+        !feature.is_empty()
+            && feature
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'),
         "BDD feature {feature:?}: expected a folder name"
     );
     let selected = features.join(feature);

@@ -2,9 +2,9 @@
 use super::*;
 fn rectangle_request(variant: &str) -> AddSketchEntityArgs {
     let points = if variant == "threePoint" {
-        vec![[0.0; 2], [3.0, 0.0], [5.0, 2.0]]
+        vec![[0.0; 2], [30.0, 0.0], [50.0, 20.0]]
     } else {
-        vec![[0.0; 2], [3.0, 2.0]]
+        vec![[0.0; 2], [30.0, 20.0]]
     };
     AddSketchEntityArgs {
         variant: variant.into(),

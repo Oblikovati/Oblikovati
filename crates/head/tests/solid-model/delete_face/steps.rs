@@ -137,6 +137,18 @@ fn reports_create_delface_feature_failed(world: &mut ApplicationWorld) {
 
 #[when("the user clicks Edit")]
 fn user_clicks_edit(world: &mut ApplicationWorld) {
+    if super::super::sketch3d_intersection_curve::handle_error_edit(world) {
+        return;
+    }
+    if super::super::diagnostics::window_geometry("Silhouette Curve Update Error").is_some() {
+        let center = world
+            .run_in_window("Silhouette Curve Update Error", "Edit")
+            .center();
+        world.click(super::super::diagnostics::pointer_pixels(center));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     click_modal_control(world, "Edit");
 }
 

@@ -25,6 +25,7 @@ pub mod identity;
 pub mod ipart_factory;
 mod metadata_value;
 pub mod orientation_preferences;
+pub mod origin_visibility;
 pub mod parameter;
 pub mod property;
 pub mod quantity;

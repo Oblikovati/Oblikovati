@@ -3,10 +3,10 @@
 use super::*;
 
 use crate::GuiSketchConstraint::{
-    Coincident, Collinear, Concentric, Equal, Fix, Horizontal, Parallel, Perpendicular, Symmetric,
-    Tangent, Vertical,
+    Coincident, Collinear, Concentric, Equal, Fix, Horizontal, Parallel, Perpendicular, Smooth,
+    Symmetric, Tangent, Vertical,
 };
-pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 11] = [
+pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 12] = [
     (Horizontal, [0.0, 0.0]),
     (Vertical, [0.0, 22.0]),
     (Coincident, [0.0, 44.0]),
@@ -18,7 +18,9 @@ pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 1
     (Concentric, [348.0, 22.0]),
     (Tangent, [348.0, 44.0]),
     (Symmetric, [464.0, 0.0]),
+    (Smooth, [464.0, 22.0]),
 ];
+pub(super) const SMOOTH_TOOLTIP: &str = "Smooth (G2)\nCreates a curvature-continuous (G2) condition between a spline and another curve.";
 pub(super) fn sketch_constraint_controls(
     ui: &Ui,
     origin: [f32; 2],
@@ -40,6 +42,9 @@ pub(super) fn sketch_constraint_controls(
             [108., 20.],
             actions,
         );
+        if choice == Smooth && ui.is_item_hovered() {
+            ui.tooltip_text(SMOOTH_TOOLTIP);
+        }
     }
     icons.cursor(ui, origin, [116., 0.]);
     icons.command_button(
@@ -61,6 +66,21 @@ pub(super) fn sketch_constraint_controls(
         [108., 20.],
         actions,
     );
+    icons.cursor(ui, origin, [464., 44.]);
+    let show_action = GuiShellAction::Inspect(crate::GuiInspectAction::SetConstraintsShown(
+        !state.sketch_constraints_shown,
+    ));
+    crate::chrome::command_control(ui, "Show Constraints", show_action, state, actions, || {
+        crate::widget_abi::toggle_button(
+            ui,
+            "Show Constraints",
+            icons.cell([124., 20.]),
+            state.sketch_constraints_shown,
+        )
+    });
+    if ui.is_item_hovered() {
+        ui.tooltip_text("Show Constraints (F8 / F9)\nToggle visibility of sketch relation glyphs.");
+    }
 }
 pub(super) fn sketch_create_controls(
     ui: &Ui,
@@ -123,9 +143,38 @@ pub(super) fn sketch_create_controls(
         ui,
         "Project Geometry",
         crate::icons::IconGlyph::ProjectGeometry,
-        [150., icons.appearance.command_height()],
+        [150., 20.],
     );
     drop(disabled);
+    icons.cursor(ui, origin, [472., 22.]);
+    icons.command_button(
+        ui,
+        "Polygon",
+        GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Polygon),
+        state,
+        [108., 20.],
+        actions,
+    );
+    if ui.is_item_hovered() {
+        ui.tooltip_text("Create a regular polygon (3 to 120 sides).");
+        if state
+            .sketch_polygon
+            .as_ref()
+            .is_some_and(|p| p.dialog_visible && !p.has_center)
+        {
+            actions.push(GuiShellAction::SketchPolygon(
+                crate::GuiSketchPolygonAction::NoteRibbonTooltip,
+            ));
+        }
+    }
+    icons.cursor(ui, origin, [472., 44.]);
+    crate::sketch_flyouts::sketch_tool_flyout_button(
+        ui,
+        state,
+        actions,
+        crate::GuiSketchTool::SlotCenterToCenter,
+        icons,
+    );
 }
 pub(super) fn draw_start_sketch_split(
     ui: &Ui,

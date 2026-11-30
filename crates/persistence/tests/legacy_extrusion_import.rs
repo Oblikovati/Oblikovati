@@ -394,3 +394,6 @@ fn face_offset_rejects_a_missing_or_later_extrusion_producer() {
 
 #[path = "legacy_extrusion_import/order.rs"]
 mod creation_order;
+
+#[path = "legacy_extrusion_import/visibility.rs"]
+mod visibility;
