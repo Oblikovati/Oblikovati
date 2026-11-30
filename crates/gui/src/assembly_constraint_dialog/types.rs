@@ -157,6 +157,14 @@ pub struct GuiRecoverDialogSnapshot {
     pub treatment: GuiRecoverTreatment,
 }
 
+/// Selectable UCS entry exposed in the assembly Model Browser for Constraint Set picking.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiConstraintUcsEntry {
+    pub occurrence: Option<String>,
+    pub name: String,
+    pub reference: AssemblyConstraintRef,
+}
+
 /// Aggregated assembly constraint state projected from `DesktopOwner` into `GuiCommandState`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiAssemblyConstraintState {
@@ -167,6 +175,9 @@ pub struct GuiAssemblyConstraintState {
     pub recover: Option<GuiRecoverDialogSnapshot>,
     pub relationships: Vec<GuiRelationshipEntry>,
     pub work_planes: Vec<AssemblyWorkPlane>,
+    pub assembly_ucs: Vec<GuiConstraintUcsEntry>,
+    pub occurrence_ucs: Vec<GuiConstraintUcsEntry>,
+    pub preview_transforms: std::collections::BTreeMap<String, [f64; 16]>,
     pub expanded_occurrences: Vec<String>,
     pub selected_relationship: Option<(u64, Option<String>)>,
     pub highlighted_refs: Vec<AssemblyConstraintRef>,

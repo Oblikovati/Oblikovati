@@ -74,6 +74,9 @@ fn given_two_occurrences_ungrounded(world: &mut ApplicationWorld) {
     regex = r#"^(?:a disposable copy of `fixtures/cad/rigid-assembly-separated-relative-candidate\.oad` is staged with its relative `extrusion/extrusion-rect-8mm\.opd` component|a disposable native assembly contains two visible solid(?: component)? occurrences(?: with no conflicting relationship between them)?)$"#
 )]
 fn given_rigid_separated_disposable(world: &mut ApplicationWorld) {
+    if super::super::assembly_constraint_set::handle_staged_rigid_separated(world) {
+        return;
+    }
     stage_and_open_rigid_separated(world);
 }
 
@@ -326,6 +329,9 @@ fn given_configure_joint_limits_and_flags(
     world: &mut ApplicationWorld,
     step: &cucumber::gherkin::Step,
 ) {
+    if super::super::assembly_constraint_set::handle_given_set_first_flush_5mm(world) {
+        return;
+    }
     let txt = step.value.as_str();
     let id = last_joint(world).id;
     if txt.contains("sets Drive End to 20 mm in a prior Drive session") {

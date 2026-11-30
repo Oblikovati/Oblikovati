@@ -137,7 +137,9 @@ fn expect_denser(world: &mut ApplicationWorld) {
 #[then("OK and Apply become enabled")]
 #[then("OK and Apply are enabled")]
 fn buttons_enabled(world: &mut ApplicationWorld) {
-    if super::super::assembly_joint_dialog::handle_ok_apply_enabled(world) {
+    if super::super::assembly_joint_dialog::handle_ok_apply_enabled(world)
+        || super::super::assembly_constraint_set::handle_ok_apply_enabled(world)
+    {
         return;
     }
     for button in ["Apply", "OK"] {

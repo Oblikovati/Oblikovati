@@ -28,6 +28,9 @@ fn then_place_joint_open(world: &mut ApplicationWorld, step: &cucumber::gherkin:
     regex = r#"^(?:the property window closes|Place Joint closes and the assembly returns to Ready|the window closes and the assembly returns to Ready|the software returns to Ready|the editor closes and the assembly returns to Ready without a validation dialog|the editor closes without a validation dialog|the editor closes without a solve conflict dialog|the editor closes and the component remains in the changed position|the editor closes and the component remains opaque in the previewed pose|the editor closes and the visible solids return to their pre-edit arrangement|the dialog closes and the components return to their pre-preview positions|both the warning and Place Joint close|the assembly returns to Ready with the components restored to their pre-preview positions)$"#
 )]
 fn then_joint_dialog_closed(world: &mut ApplicationWorld) {
+    if super::super::assembly_constraint_set::handle_window_closed(world) {
+        return;
+    }
     let aj = aj_state(world);
     assert!(aj.dialog.is_none(), "expected Joint dialog closed");
     assert!(aj.conflict.is_none(), "expected conflict dialog closed");

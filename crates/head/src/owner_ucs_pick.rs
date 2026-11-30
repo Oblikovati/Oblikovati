@@ -17,6 +17,7 @@ pub(super) fn build_triad(
     let z_dir = normalize_or(cross(x_dir, y_dir), [0.0, 0.0, 1.0]);
     GuiUcsTriad {
         feature,
+        occurrence: None,
         name,
         origin_world: origin,
         x_tip_world: add_scaled(origin, x_dir, reach),
@@ -27,7 +28,59 @@ pub(super) fn build_triad(
         y_pixel: None,
         z_pixel: None,
         stage,
+        highlighted: false,
     }
+}
+
+pub(super) fn is_ucs_ref_highlighted(
+    dialog: Option<&super::super::owner_assembly_constraint::ActiveConstraintDraft>,
+    occurrence: Option<&str>,
+    name: &str,
+) -> bool {
+    let Some(d) = dialog else {
+        return false;
+    };
+    let matches =
+        |r: &oblikovati_model::assembly_constraint::AssemblyConstraintRef| match (occurrence, r) {
+            (
+                None,
+                oblikovati_model::assembly_constraint::AssemblyConstraintRef::AssemblyUcs {
+                    name: n,
+                    ..
+                },
+            ) => n == name,
+            (
+                Some(occ),
+                oblikovati_model::assembly_constraint::AssemblyConstraintRef::OccurrenceUcs {
+                    occurrence: o,
+                    name: n,
+                    ..
+                },
+            ) => o == occ && n == name,
+            _ => false,
+        };
+    d.first_ref.as_ref().is_some_and(matches)
+        || d.second_refs.iter().any(matches)
+        || d.third_ref.as_ref().is_some_and(matches)
+}
+
+pub(super) fn transform_point(m: &[f64; 16], p: [f64; 3]) -> [f64; 3] {
+    [
+        m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3],
+        m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7],
+        m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11],
+    ]
+}
+
+pub(super) fn transform_dir(m: &[f64; 16], d: [f64; 3]) -> [f64; 3] {
+    normalize_or(
+        [
+            m[0] * d[0] + m[1] * d[1] + m[2] * d[2],
+            m[4] * d[0] + m[5] * d[1] + m[6] * d[2],
+            m[8] * d[0] + m[9] * d[1] + m[10] * d[2],
+        ],
+        d,
+    )
 }
 
 pub(super) fn compute_triad_reach(vertices: &[(Vec<u8>, [f64; 3])]) -> f64 {

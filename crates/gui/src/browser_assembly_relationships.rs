@@ -40,7 +40,7 @@ pub(crate) fn draw_root_relationships(
     }
 }
 
-/// Render assembly-level work planes in the browser when present.
+/// Render assembly-level work planes and coordinate systems in the browser when present.
 pub(crate) fn draw_assembly_work_planes(
     ui: &Ui,
     state: &GuiCommandState,
@@ -64,6 +64,46 @@ pub(crate) fn draw_assembly_work_planes(
                         offset_mm: wp.offset_mm,
                     },
                 ),
+            ));
+        }
+    }
+    for ucs in &ac.assembly_ucs {
+        let highlighted = ac.highlighted_refs.contains(&ucs.reference);
+        if ui
+            .selectable_config(format!("{}##asm-ucs-{}", ucs.name, ucs.name))
+            .selected(highlighted)
+            .build()
+        {
+            actions.push(GuiShellAction::AssemblyConstraint(
+                GuiAssemblyConstraintAction::PickReference(ucs.reference.clone()),
+            ));
+        }
+    }
+}
+
+/// Render an occurrence's User Coordinate System entries in the browser for Constraint Set picking.
+pub(crate) fn draw_occurrence_ucs(
+    ui: &Ui,
+    state: &GuiCommandState,
+    occurrence_name: &str,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(ac) = state.assembly_constraint.as_ref() else {
+        return;
+    };
+    for ucs in ac
+        .occurrence_ucs
+        .iter()
+        .filter(|entry| entry.occurrence.as_deref() == Some(occurrence_name))
+    {
+        let highlighted = ac.highlighted_refs.contains(&ucs.reference);
+        if ui
+            .selectable_config(format!("{}##{occurrence_name}-ucs-{}", ucs.name, ucs.name))
+            .selected(highlighted)
+            .build()
+        {
+            actions.push(GuiShellAction::AssemblyConstraint(
+                GuiAssemblyConstraintAction::PickReference(ucs.reference.clone()),
             ));
         }
     }

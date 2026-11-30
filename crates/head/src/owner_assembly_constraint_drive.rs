@@ -396,6 +396,9 @@ impl<
     }
 
     pub(super) fn apply_constraint_preview(&mut self, document: u64) -> Result<(), String> {
+        if self.apply_constraint_set_preview(document)? {
+            return Ok(());
+        }
         let preview_recipe = {
             let Some(d) = self.create_features.assembly_constraint.dialog.as_ref() else {
                 return Ok(());

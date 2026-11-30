@@ -18,7 +18,8 @@ pub(super) fn is_constraint_feature(world: &ApplicationWorld) -> bool {
     world.scenario_feature_path.as_ref().is_some_and(|p| {
         p.ends_with(
             "features/assembly/assembly-constraint-dialog/assembly-constraint-dialog.feature",
-        )
+        ) || p
+            .ends_with("features/assembly/assembly-constraint-set/assembly-constraint-set.feature")
     })
 }
 

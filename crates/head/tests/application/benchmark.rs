@@ -201,6 +201,8 @@ mod assembly_component_pattern;
 mod assembly_component_placement;
 #[path = "../assembly/assembly-constraint-dialog/steps.rs"]
 mod assembly_constraint_dialog;
+#[path = "../assembly/assembly-constraint-set/steps.rs"]
+mod assembly_constraint_set;
 #[path = "../assembly/assembly-document-basics/steps.rs"]
 mod assembly_document_basics;
 #[path = "../assembly/assembly-document-creation/steps.rs"]

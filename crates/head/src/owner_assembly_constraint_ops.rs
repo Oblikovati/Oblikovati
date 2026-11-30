@@ -28,6 +28,7 @@ impl<
         let session = self.files.workspace().session(document).ok()?;
         let rows = session.snapshot().assembly.as_ref()?;
         Some(build_gui_state(
+            &self.files,
             &self.create_features.assembly_constraint,
             document,
             rows,
@@ -149,6 +150,11 @@ impl<
             GuiAssemblyConstraintAction::SetSuppress(suppressed) => {
                 if let Some(d) = self.create_features.assembly_constraint.dialog.as_mut() {
                     d.suppress = suppressed;
+                }
+                if suppressed {
+                    self.restore_constraint_preview(document)?;
+                } else {
+                    self.apply_constraint_preview(document)?;
                 }
                 Ok(false)
             }

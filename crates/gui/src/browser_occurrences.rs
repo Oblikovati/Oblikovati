@@ -87,6 +87,9 @@ fn occurrence_branch(
             crate::browser_assembly_relationships::draw_occurrence_origin(
                 ui, state, &row.name, expansion, actions,
             );
+            crate::browser_assembly_relationships::draw_occurrence_ucs(
+                ui, state, &row.name, actions,
+            );
         } else {
             draw_occurrences(ui, state, browser, &row.children, expansion, actions);
         }

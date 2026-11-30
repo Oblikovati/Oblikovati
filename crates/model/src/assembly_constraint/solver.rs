@@ -1,7 +1,49 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Rigid-body solve and conflict detection for assembly relationships.
-use crate::assembly::{AssemblyRelationshipKind, AssemblyRelationshipRecipe};
+use crate::assembly::{
+    AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe,
+};
 use crate::assembly_constraint::AssemblyConstraintRef;
+
+/// Solve `movable_occurrence` taking other occurrences' transforms into account
+/// (used for UCS-generated Flush relationships between two occurrences or assembly UCS).
+pub fn solve_occurrence_transform_in_assembly(
+    rows: &[AssemblyOccurrenceRecipe],
+    base: &[f64; 16],
+    recipe: &AssemblyRelationshipRecipe,
+    movable_occurrence: &str,
+) -> [f64; 16] {
+    if recipe.suppressed {
+        return *base;
+    }
+    if recipe.kind == AssemblyRelationshipKind::Flush && recipe.references.len() == 2 {
+        let is_ucs_plane = recipe.references.iter().any(|r| match r {
+            AssemblyConstraintRef::AssemblyOriginPlane(p)
+            | AssemblyConstraintRef::OccurrenceOriginPlane { plane: p, .. } => p.starts_with("UCS"),
+            _ => false,
+        });
+        if is_ucs_plane {
+            let axis = plane_normal_axis(&recipe.plane, &recipe.references);
+            let mut out = *base;
+            let fixed_coord = recipe
+                .references
+                .iter()
+                .find_map(|r| {
+                    let occ_name = r.occurrence_name()?;
+                    if occ_name == movable_occurrence {
+                        return None;
+                    }
+                    rows.iter()
+                        .find(|o| o.name == occ_name && o.transform.len() == 16)
+                        .map(|o| o.transform[axis * 4 + 3])
+                })
+                .unwrap_or(0.0);
+            out[axis * 4 + 3] = fixed_coord + recipe.offset;
+            return out;
+        }
+    }
+    solve_occurrence_transform(base, recipe, movable_occurrence)
+}
 
 /// Compute the 4x4 row-major placement matrix for `movable_occurrence` after applying `recipe`.
 /// Example: `solve_occurrence_transform(&base, &recipe, "LayoutComponent:2")`.
