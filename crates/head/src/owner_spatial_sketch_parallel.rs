@@ -71,6 +71,7 @@ pub(in crate::owner) fn reset_constraint_tools(st: &mut SpatialLineToolState) {
     st.smooth.reset_for_sketch();
     st.on_face.reset_for_sketch();
     st.curve_on_face.reset_for_sketch();
+    st.intersection_curve.reset_for_sketch();
     st.trim.reset_for_sketch();
     st.extend.reset_for_sketch();
     st.split.reset_for_sketch();
@@ -163,7 +164,7 @@ pub(in crate::owner) fn cancel_active_constraint_tool(st: &mut SpatialLineToolSt
         st.coincident.reset_for_sketch();
         return true;
     }
-    st.curve_on_face.cancel_on_escape()
+    st.curve_on_face.cancel_on_escape() || st.intersection_curve.cancel_on_escape()
 }
 
 impl<

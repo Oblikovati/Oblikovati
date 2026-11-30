@@ -29,6 +29,9 @@ mod curve_on_face;
 pub use curve_on_face::{
     SpatialSketchCurveOnFace, has_adjoining_duplicate_points, sample_curve_on_face,
 };
+#[path = "spatial_sketch_intersection.rs"]
+mod intersection;
+pub use intersection::{SpatialSketchIntersectionCurve, intersect_planar_face_with_plane};
 #[path = "spatial_sketch_on_face.rs"]
 mod on_face;
 pub use on_face::{SpatialSketchOnFaceConstraint, project_point_onto_plane};
@@ -120,6 +123,7 @@ pub struct SpatialSketch {
     arcs: Vec<SpatialSketchArc>,
     splines: Vec<SpatialSketchControlVertexSpline>,
     curves_on_face: Vec<SpatialSketchCurveOnFace>,
+    intersection_curves: Vec<SpatialSketchIntersectionCurve>,
     center_points: Vec<SketchEntityId>,
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
@@ -152,6 +156,8 @@ pub struct SpatialSketchRecipe {
     pub splines: Vec<SpatialSketchControlVertexSpline>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub curves_on_face: Vec<SpatialSketchCurveOnFace>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub intersection_curves: Vec<SpatialSketchIntersectionCurve>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub center_points: Vec<SketchEntityId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -402,6 +408,7 @@ impl SpatialSketch {
             arcs,
             splines,
             curves_on_face: Vec::new(),
+            intersection_curves: Vec::new(),
             center_points,
             helices,
             constraints,

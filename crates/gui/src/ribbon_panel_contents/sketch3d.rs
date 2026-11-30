@@ -115,6 +115,25 @@ pub(super) fn draw_controls(
             ui.text("The curve is constrained to the part face.");
         });
     }
+    let (pos6, size6) = icons.appearance.cell(6);
+    icons.cursor(ui, origin, pos6);
+    icons.command_button(
+        ui,
+        "Intersection Curve",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartIntersectionCurve),
+        state,
+        size6,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Intersection Curve");
+            ui.separator();
+            ui.text(
+                "Creates a 3D sketch curve at the intersection of two faces, surfaces, or planes.",
+            );
+        });
+    }
 }
 
 pub(super) fn modify_controls(

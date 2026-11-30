@@ -250,6 +250,7 @@ fn click_cancel(world: &mut ApplicationWorld) {
 fn click_ok(world: &mut ApplicationWorld) {
     if super::assembly_constraint_dialog::handle_ok(world)
         || super::assembly_joint_dialog::handle_ok(world)
+        || super::sketch3d_intersection_curve::handle_ok(world)
     {
         return;
     }

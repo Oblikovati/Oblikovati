@@ -209,12 +209,32 @@ pub struct GuiSpatialCurveOnFaceState {
     pub selected_curve: Option<(DocumentSketchId, SketchEntityId)>,
 }
 
+/// Active geometry selector inside the 3D Intersection Curve dialog.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiSpatialIntersectionSelector {
+    #[default]
+    First,
+    Second,
+}
+
+/// Live UI state for the 3D Intersection Curve dialog and failure modal.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialIntersectionState {
+    pub active: bool,
+    pub active_selector: GuiSpatialIntersectionSelector,
+    pub first_selected: bool,
+    pub second_plane: Option<GuiOriginPlaneKind>,
+    pub can_ok: bool,
+    pub error_open: bool,
+}
+
 /// Live UI state published by DesktopOwner for active 3D Sketch Line/Arc tools.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSpatialLineState {
     pub active: bool,
     pub point: GuiSpatialPointState,
     pub curve_on_face: GuiSpatialCurveOnFaceState,
+    pub intersection_curve: GuiSpatialIntersectionState,
     pub arc_mode: Option<GuiSpatialArcMode>,
     pub arc_stage: u8,
     pub first_point: Option<[f64; 3]>,

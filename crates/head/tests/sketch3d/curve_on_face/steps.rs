@@ -203,8 +203,16 @@ fn error_dialog_closes(world: &mut ApplicationWorld) {
         "expected duplicate_error cleared after Cancel"
     );
     assert!(
+        !spatial_state(world).intersection_curve.error_open,
+        "expected intersection_curve error_open cleared"
+    );
+    assert!(
         diagnostics::window_geometry("Create Curve on Face").is_none(),
         "expected Create Curve on Face error dialog to close"
+    );
+    assert!(
+        diagnostics::window_geometry("Create Intersection Curve").is_none(),
+        "expected Create Intersection Curve error dialog to close"
     );
 }
 
