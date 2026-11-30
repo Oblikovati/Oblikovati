@@ -79,6 +79,9 @@ fn step_boundaries_are_upper_inclusive() {
     }
     assert!(fit_band(3.0_f64.next_up(), "H7").is_ok());
     assert!(fit_band(500.0, "H7").is_ok());
+    let cm_six = oblikovati_model::parameter::resolve_fit_tolerance(6.0 * 0.1, 1.0, "H7", "")
+        .expect("6 mm in cm working units");
+    assert!((cm_six.upper - 0.0012).abs() < 1e-12);
 }
 
 #[test]

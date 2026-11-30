@@ -44,9 +44,17 @@ impl Sketch2D {
             let PlanarConstraint::Coincident { points: [a, b] } = constraint.relation else {
                 continue;
             };
-            if first.contains(&a) && second.contains(&b) {
+            if first.contains(&a)
+                && !second.contains(&a)
+                && second.contains(&b)
+                && !first.contains(&b)
+            {
                 shared.insert(a);
-            } else if first.contains(&b) && second.contains(&a) {
+            } else if first.contains(&b)
+                && !second.contains(&b)
+                && second.contains(&a)
+                && !first.contains(&a)
+            {
                 shared.insert(b);
             }
         }

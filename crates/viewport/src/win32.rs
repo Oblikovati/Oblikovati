@@ -19,6 +19,7 @@ use windows_sys::Win32::{
     },
     UI::WindowsAndMessaging::*,
 };
+mod app_icon;
 mod clipboard;
 mod input;
 mod pixels;
@@ -98,6 +99,7 @@ impl NativeWindow {
         if hwnd.is_null() {
             return Err(win_error("create viewport window"));
         }
+        app_icon::apply(hwnd, dpi);
         let events = std::rc::Rc::<WindowEvents>::default();
         let window = Handle::new(AspectNeutralWindow::default());
         window.set_virtual(true);

@@ -45,7 +45,7 @@ pub fn fit_band(nominal_mm: f64, class: &str) -> Result<FitBand, FitError> {
     }
     let step = table::STEPS
         .iter()
-        .position(|step| nominal_mm <= step.upper_mm + 1e-9)
+        .position(|step| nominal_mm <= step.upper_mm)
         .ok_or_else(|| reject("a finite nominal size in (3, 500] mm"))?;
     let width = f64::from(table::STEPS[step].widths_um[grade - 5]);
     Ok(resolve_band(nominal_mm, letter, width, &table::STEPS[step]))
