@@ -453,6 +453,7 @@ impl GuiFrameEngine {
             self.document_tabs.previews.showing = None;
         }
         self.document_tabs.previews.enqueue_picture(&mut selected);
+        crate::loading_modal::draw(ui, request);
         let constraint_hover =
             crate::sketch::constraint_glyphs::unobstructed_hover(ui, constraint_hover);
         self.external_docks.observe_actions(&selected);

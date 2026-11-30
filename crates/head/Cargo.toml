@@ -88,3 +88,7 @@ path = "tests/selection_filter.rs"
 [[test]]
 name = "history_browser"
 path = "tests/history_browser.rs"
+
+[[test]]
+name = "piston_frame_perf"
+path = "tests/piston_frame_perf.rs"

@@ -44,21 +44,37 @@ impl<
             .session(document)
             .map_err(|cause| cause.to_string())?;
         let snapshot = session.snapshot();
-        let mut query = oblikovati_automation::FileQueryHost::new(&self.files)
-            .with_sketch_edit(self.sketch_inspection_edit());
-        if oblikovati_automation::requires_part_replay(snapshot) {
-            let resolver = self
-                .part_scenes
-                .sketch_continuity_resolver(&self.files, document)?;
-            query = query.with_part_sketch_continuity(resolver);
+        let all_cached = retained.is_some_and(|cache| {
+            snapshot
+                .sketches
+                .sketches()
+                .iter()
+                .all(|sketch| cache.inspection(sketch.id()).is_some())
+        });
+        if all_cached {
+            populate_browser(&mut browser, snapshot, |sketch, _| {
+                let inspection = retained
+                    .and_then(|cache| cache.inspection(sketch.id()))
+                    .ok_or_else(|| "expected cached sketch inspection".to_owned());
+                browser_sketch(snapshot, sketch, inspection)
+            })?;
+        } else {
+            let mut query = oblikovati_automation::FileQueryHost::new(&self.files)
+                .with_sketch_edit(self.sketch_inspection_edit());
+            if oblikovati_automation::requires_part_replay(snapshot) {
+                let resolver = self
+                    .part_scenes
+                    .sketch_continuity_resolver(&self.files, document)?;
+                query = query.with_part_sketch_continuity(resolver);
+            }
+            let client = Client::new(query);
+            populate_browser(&mut browser, snapshot, |sketch, index| {
+                let inspection = retained
+                    .and_then(|cache| cache.inspection(sketch.id()))
+                    .map_or_else(|| inspection_cache::sketch_inspection(&client, index), Ok);
+                browser_sketch(snapshot, sketch, inspection)
+            })?;
         }
-        let client = Client::new(query);
-        populate_browser(&mut browser, snapshot, |sketch, index| {
-            let inspection = retained
-                .and_then(|cache| cache.inspection(sketch.id()))
-                .map_or_else(|| inspection_cache::sketch_inspection(&client, index), Ok);
-            browser_sketch(snapshot, sketch, inspection)
-        })?;
         seeds::populate_blend_edit_seeds(&mut browser, snapshot, session.generation());
         self.populate_browser_edit_seeds(document, session, snapshot, &mut browser)?;
         occurrences::populate_browser_occurrences(&self.files, document, &mut browser)?;
@@ -445,7 +461,7 @@ fn browser_sketch(
         dimensions_shown: !sketch.line_style().dimensions_hidden,
         name: sketch.name().into(),
         inspection,
-        consumed_by: exclusive_sketch_consumer(snapshot, sketch.id()),
+        consumed_by: inspection_cache::exclusive_sketch_consumer(snapshot, sketch.id()),
     }
 }
 fn browser_spatial_sketch(
@@ -472,16 +488,6 @@ fn browser_spatial_sketch(
             healthy: true,
             ..Default::default()
         }),
-        consumed_by: exclusive_sketch_consumer(snapshot, spatial.id()),
+        consumed_by: inspection_cache::exclusive_sketch_consumer(snapshot, spatial.id()),
     }
-}
-
-fn exclusive_sketch_consumer(
-    snapshot: &oblikovati_model::history::DocumentSnapshot,
-    sketch: oblikovati_model::document_sketch::DocumentSketchId,
-) -> Option<oblikovati_model::feature::FeatureId> {
-    let mut consumers = snapshot.work_geometry.sketch_consumers(sketch);
-    let first = consumers.next()?;
-    // Go app/browser.go keeps a sketch at top level when several features share it.
-    consumers.next().is_none().then(|| first.id())
 }

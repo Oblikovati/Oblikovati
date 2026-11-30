@@ -9,6 +9,8 @@ use oblikovati_model::{
 };
 use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
 
+pub(super) type DatumBoundsCache = (u64, u64, Option<[[f64; 3]; 2]>);
+
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -132,7 +134,14 @@ impl<
         Ok(update)
     }
 
-    fn datum_body_bounds(&self, document: u64) -> Option<[[f64; 3]; 2]> {
+    fn datum_body_bounds(&mut self, document: u64) -> Option<[[f64; 3]; 2]> {
+        let generation = self.files.workspace().session(document).ok()?.generation();
+        if let Some((cached_doc, cached_gen, bounds)) = self.datum_bounds_cache
+            && cached_doc == document
+            && cached_gen == generation
+        {
+            return bounds;
+        }
         let workspace = self.files.workspace();
         let session = workspace.session(document).ok()?;
         let guid = workspace.identity(document).ok()?.internal_name;
@@ -152,7 +161,9 @@ impl<
                 }
             }
         }
-        any.then_some([lo, hi])
+        let bounds = any.then_some([lo, hi]);
+        self.datum_bounds_cache = Some((document, generation, bounds));
+        bounds
     }
 
     fn active_datum_part(&self) -> Result<Option<u64>, String> {
