@@ -7,6 +7,8 @@ use oblikovati_api::{
 };
 use serde_json::{Map, Value, json};
 
+mod geom;
+
 struct FieldSpec {
     name: &'static str,
     ty: &'static str,
@@ -475,6 +477,9 @@ fn schema_object(entry: &KindSchema) -> Value {
                 "type": field.ty,
                 "enum": field.allowed,
             }),
+            Some(field) if matches!(key, "toFaceGeom" | "fromFaceGeom") && field.ty == "object" => {
+                geom::face_selector_schema()
+            }
             Some(field) => json!({ "type": field.ty }),
             None => json!({}),
         };
