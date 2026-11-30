@@ -34,12 +34,26 @@ pub enum GuiSpatialLastCommand {
     ArcThreePoint,
     ArcCenterPoint,
     Bend,
+    Point,
+}
+
+/// Live UI state for interactive 3D Sketch Point placement and Center Point mode.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GuiSpatialPointState {
+    pub active: bool,
+    pub center_point_mode: bool,
+    pub coords_visible: bool,
+    pub coord_focus: u8,
+    pub coord_text: [String; 3],
+    pub coord_locked: [bool; 3],
+    pub coord_values_mm: [f64; 3],
 }
 
 /// Live UI state published by DesktopOwner for active 3D Sketch Line/Arc tools.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSpatialLineState {
     pub active: bool,
+    pub point: GuiSpatialPointState,
     pub arc_mode: Option<GuiSpatialArcMode>,
     pub arc_stage: u8,
     pub first_point: Option<[f64; 3]>,

@@ -79,6 +79,16 @@ pub(super) fn draw_controls(
         size3,
         actions,
     );
+    let (pos4, size4) = icons.appearance.cell(4);
+    icons.cursor(ui, origin, pos4);
+    icons.command_button(
+        ui,
+        "Point",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartPoint),
+        state,
+        size4,
+        actions,
+    );
 }
 
 pub(super) fn constrain_controls(
@@ -277,4 +287,33 @@ pub(super) fn format_controls(
         size0,
         actions,
     );
+    let (pos1, size1) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, pos1);
+    let active = state
+        .spatial_line
+        .as_ref()
+        .is_some_and(|l| l.point.center_point_mode);
+    let lit = ui.style_color(imgui::StyleColor::ButtonActive);
+    let _highlight = active.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
+    icons.command_button(
+        ui,
+        "Center Point",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::ToggleCenterPointMode),
+        state,
+        size1,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Point, Center Point");
+            ui.separator();
+            ui.text(
+                "The Point command creates a sketch point or center point according to the Center Point switch.",
+            );
+            ui.text(
+                "The switch also applies to points imported from Excel, and center points serve as hole locations.",
+            );
+            ui.text("Selecting an existing point and reversing the switch changes that point's type.");
+        });
+    }
 }

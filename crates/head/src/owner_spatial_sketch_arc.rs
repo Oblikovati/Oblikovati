@@ -149,6 +149,8 @@ impl<
     pub(in crate::owner) fn start_spatial_arc(&mut self, mode: GuiSpatialArcMode) -> bool {
         let st = &mut self.create_features.spatial_sketch.line;
         st.active = false;
+        st.point.active = false;
+        st.point.clear_coords();
         st.clear_pending_input();
         st.selected_line = None;
         st.reposition_preview = false;

@@ -217,11 +217,13 @@ impl<
                     if st.tool_active() {
                         st.hud_pixel = *position;
                         if let Ok(ray) = window.view_line(*position) {
-                            st.hover_point = Some(intersect_ray_with_plane(
+                            let pt = intersect_ray_with_plane(
                                 ray,
                                 st.triad_origin,
                                 plane_normal(st.plane_index),
-                            ));
+                            );
+                            st.hover_point = Some(pt);
+                            st.point.update_hover(pt);
                         }
                     }
                 }
@@ -284,6 +286,11 @@ impl<
             st.pick_cue = None;
             return true;
         }
+        if st.point.active {
+            st.point.active = false;
+            st.point.clear_coords();
+            return true;
+        }
         if st.active {
             st.active = false;
             st.clear_pending_input();
@@ -293,6 +300,11 @@ impl<
             st.reposition_preview = false;
             st.selected_line = None;
             st.bend.selected_annotation = None;
+            return true;
+        }
+        if st.arc.selected_point.is_some() {
+            st.arc.clear_selection();
+            st.pick_cue = None;
             return true;
         }
         false
@@ -332,12 +344,15 @@ impl<
             return Ok(false);
         }
         if key == ViewportPhysicalKey::Space && modifiers.shift {
-            if self.create_features.spatial_sketch.line.active {
-                self.create_features.spatial_sketch.line.plane_index =
-                    (self.create_features.spatial_sketch.line.plane_index + 1) % 4;
+            let st = &mut self.create_features.spatial_sketch.line;
+            if st.active || st.point.active {
+                st.plane_index = (st.plane_index + 1) % 4;
                 return Ok(true);
             }
             return Ok(false);
+        }
+        if self.create_features.spatial_sketch.line.point.active {
+            return self.handle_spatial_point_key(document, sketch_id, key, modifiers);
         }
         let st = &mut self.create_features.spatial_sketch.line;
         if !(st.active && st.first_point.is_some() && st.dynamic_input_enabled) {

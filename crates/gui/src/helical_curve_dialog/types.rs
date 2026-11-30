@@ -87,6 +87,9 @@ pub enum GuiSpatialSketchAction {
     StartLine,
     CancelLine,
     RepeatLine,
+    StartPoint,
+    RepeatPoint,
+    ToggleCenterPointMode,
     StartArcThreePoint,
     StartArcCenterPoint,
     RepeatArcThreePoint,
@@ -150,6 +153,9 @@ impl GuiSpatialSketchAction {
             | Self::StartLine
             | Self::CancelLine
             | Self::RepeatLine
+            | Self::StartPoint
+            | Self::RepeatPoint
+            | Self::ToggleCenterPointMode
             | Self::StartArcThreePoint
             | Self::StartArcCenterPoint
             | Self::RepeatArcThreePoint

@@ -37,6 +37,7 @@ pub(in crate::owner) struct SpatialCandidateEntry {
 
 pub(in crate::owner) struct SpatialLineToolState {
     pub active: bool,
+    pub point: super::point::SpatialPointToolState,
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
     pub coincident: SpatialCoincidentToolState,
@@ -74,6 +75,7 @@ pub(in crate::owner) struct SpatialLineToolState {
 impl SpatialLineToolState {
     pub(in crate::owner) fn reset_for_sketch(&mut self) {
         self.active = false;
+        self.point.reset_for_sketch();
         self.arc.reset_for_sketch();
         self.bend.reset_for_sketch();
         reset_constraint_tools(self);
@@ -91,6 +93,7 @@ impl SpatialLineToolState {
 
     pub(in crate::owner) fn tool_active(&self) -> bool {
         self.active
+            || self.point.active
             || self.arc.mode.is_some()
             || self.bend.active
             || self.coincident.active
@@ -168,6 +171,7 @@ impl<
             fix_gui_fields(sketch_id, st, spatial_snap);
         Some(GuiSpatialLineState {
             active: st.active,
+            point: st.point.gui_state(),
             arc_mode: st.arc.mode,
             arc_stage: st.arc.points.len() as u8,
             first_point: st.first_point.map(|(p, _, _)| p),
@@ -264,6 +268,8 @@ impl<
         match action {
             GuiSpatialSketchAction::StartLine | GuiSpatialSketchAction::RepeatLine => {
                 st.active = true;
+                st.point.active = false;
+                st.point.clear_coords();
                 st.arc.mode = None;
                 st.arc.points.clear();
                 st.arc.clear_selection();
@@ -279,6 +285,12 @@ impl<
                 st.last_command_was_line = true;
                 st.arc.last_command = GuiSpatialLastCommand::Line;
                 Ok(true)
+            }
+            GuiSpatialSketchAction::StartPoint | GuiSpatialSketchAction::RepeatPoint => {
+                Ok(self.start_spatial_point())
+            }
+            GuiSpatialSketchAction::ToggleCenterPointMode => {
+                self.toggle_spatial_center_point_mode(document)
             }
             GuiSpatialSketchAction::StartArcThreePoint
             | GuiSpatialSketchAction::RepeatArcThreePoint => {
@@ -336,6 +348,8 @@ impl<
             }
             GuiSpatialSketchAction::CancelLine => {
                 st.active = false;
+                st.point.active = false;
+                st.point.clear_coords();
                 st.arc.mode = None;
                 st.arc.points.clear();
                 st.bend.active = false;
@@ -416,6 +430,11 @@ impl<
         }
         if !self.create_features.spatial_sketch.line.tool_active() {
             return self.pick_spatial_ready_mode(document, sketch_id, ray, tol);
+        }
+        if self.create_features.spatial_sketch.line.point.active {
+            return self
+                .place_spatial_point(document, sketch_id, ray, tol)
+                .map(Some);
         }
         let snap = self.create_features.spatial_sketch.line.snap_object;
         let infer = self.create_features.spatial_sketch.line.infer_constraints;
