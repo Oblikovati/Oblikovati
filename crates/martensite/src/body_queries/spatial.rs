@@ -38,19 +38,18 @@ impl NamedSolid {
             ));
         }
         let filter = parse_entity_kind(entity_kind)?;
+        let offsets = super::evaluate::transient_key_offsets(self, history, document)?;
         let probe = make_vertex_shape(point)?;
         let mut best: Option<LocatedEntityInfo> = None;
 
         if matches!(filter, None | Some("vertex")) {
-            for (idx, key) in self
-                .subentity_reference_keys(history, document)?
-                .into_iter()
-                .enumerate()
-            {
+            let mut v_idx = 0_u64;
+            for key in self.subentity_reference_keys(history, document)? {
                 let env = ReferenceEnvelope::decode(&key).map_err(|cause| cause.to_string())?;
                 if env.kind != 3 {
                     continue;
                 }
+                v_idx += 1;
                 let pt = self.subentity_point(history, document, &key)?;
                 let dist = dist3(point, pt);
                 if dist <= proximity_tolerance {
@@ -59,7 +58,7 @@ impl NamedSolid {
                         LocatedEntityInfo {
                             kind: "vertex".into(),
                             key: hex_key(&key),
-                            transient_key: (idx as u64) + 1,
+                            transient_key: offsets.vertex_base + v_idx,
                             point: Some(pt.to_vec()),
                             distance: dist,
                         },
@@ -70,11 +69,13 @@ impl NamedSolid {
 
         if matches!(filter, None | Some("edge")) {
             let subkeys = self.subentity_reference_keys(history, document)?;
-            for (idx, key) in subkeys.into_iter().enumerate() {
+            let mut e_idx = 0_u64;
+            for key in subkeys {
                 let env = ReferenceEnvelope::decode(&key).map_err(|cause| cause.to_string())?;
                 if env.kind != 2 {
                     continue;
                 }
+                e_idx += 1;
                 let edge_shape = self.native_edge(history, document, &key)?;
                 if let Some((dist, closest)) = closest_point_on_shape(&probe, edge_shape)?
                     && dist <= proximity_tolerance
@@ -84,7 +85,7 @@ impl NamedSolid {
                         LocatedEntityInfo {
                             kind: "edge".into(),
                             key: hex_key(&key),
-                            transient_key: (idx as u64) + 1,
+                            transient_key: offsets.edge_base + e_idx,
                             point: Some(closest.to_vec()),
                             distance: dist,
                         },

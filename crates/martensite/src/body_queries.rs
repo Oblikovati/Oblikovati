@@ -29,7 +29,10 @@ use oblikovati_api::wire::{
 };
 use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 
+mod evaluate;
 mod spatial;
+mod strokes;
+pub(crate) use strokes::sample_edge_polyline;
 
 impl NamedSolid {
     /// Compute axis-aligned, optimal, or oriented bounding box for this body.
@@ -191,6 +194,7 @@ impl NamedSolid {
     ) -> Result<BodyShellsResult, String> {
         let shape = self.native_shape(history, document)?;
         let body_key = hex_key(self.body_reference_key(history, document)?);
+        let offsets = evaluate::transient_key_offsets(self, history, document)?;
         let shells = collect_unique_shapes(shape, ShapeEnum::Shell, ShapeEnum::Shape)?;
         let mut out = Vec::with_capacity(shells.len());
         for (index, shell_shape) in shells.iter().enumerate() {
@@ -227,7 +231,7 @@ impl NamedSolid {
                 volume: signed_vol.abs(),
                 range_box,
                 key: format!("{body_key}:shell:{index}"),
-                transient_key: (index as u64) + 1,
+                transient_key: offsets.shell_base + (index as u64) + 1,
             });
         }
         Ok(BodyShellsResult {
@@ -243,6 +247,7 @@ impl NamedSolid {
     ) -> Result<BodyWiresResult, String> {
         let shape = self.native_shape(history, document)?;
         let body_key = hex_key(self.body_reference_key(history, document)?);
+        let offsets = evaluate::transient_key_offsets(self, history, document)?;
         let wires = collect_unique_shapes(shape, ShapeEnum::Wire, ShapeEnum::Face)?;
         let mut out = Vec::with_capacity(wires.len());
         for (index, wire_shape) in wires.iter().enumerate() {
@@ -255,7 +260,7 @@ impl NamedSolid {
                 planar,
                 edges: edges as i64,
                 key: format!("{body_key}:wire:{index}"),
-                transient_key: (index as u64) + 1,
+                transient_key: offsets.wire_base + (index as u64) + 1,
             });
         }
         Ok(BodyWiresResult {
@@ -290,7 +295,7 @@ fn oriented_range_box(shape: &Shape) -> Result<BodyRangeBoxResult, String> {
     })
 }
 
-fn extract_facets(shape: &Shape, include_uv: bool) -> Result<FacetSetResult, String> {
+pub(crate) fn extract_facets(shape: &Shape, include_uv: bool) -> Result<FacetSetResult, String> {
     let faces = collect_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)?;
     let mut coords = Vec::new();
     let mut normals = Vec::new();

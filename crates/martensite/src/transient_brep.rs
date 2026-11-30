@@ -2,7 +2,7 @@
 //! Session-scoped transient B-Rep handle registry backed by Martensite (#4217).
 use crate::{
     NamedSolid,
-    body_queries::{count_unique_shapes, require_finite_point},
+    body_queries::{collect_unique_shapes, count_unique_shapes, hex_key, require_finite_point},
     checked_shape,
 };
 use martensite_tkbo::brep_algo_api::{BRepAlgoAPICommon, BRepAlgoAPICut, BRepAlgoAPIFuse};
@@ -22,11 +22,22 @@ use oblikovati_api::wire::{BrepBodyStats, BrepHandleResult, CreatePrimitiveArgs}
 use oblikovati_model::{history::DocumentEditHistory, identity::DocumentGuid};
 use std::collections::BTreeMap;
 
+mod definition;
+mod definition_validate;
+mod identical;
+mod ops;
+
+#[derive(Clone)]
+pub(crate) struct TransientBodyEntry {
+    pub(crate) shape: Shape,
+    pub(crate) face_keys: Vec<String>,
+}
+
 /// Ownerless transient B-Rep bodies addressed by 1-based handles.
 #[derive(Clone, Default)]
 pub struct TransientBrepRegistry {
     next_handle: i64,
-    bodies: BTreeMap<i64, Shape>,
+    bodies: BTreeMap<i64, TransientBodyEntry>,
 }
 
 impl TransientBrepRegistry {
@@ -63,11 +74,11 @@ impl TransientBrepRegistry {
 
     /// Detach a copy of an existing transient body into a new handle.
     pub fn copy_handle(&mut self, handle: i64) -> Result<BrepHandleResult, String> {
-        let source = self.shape(handle)?;
-        let mut copier =
-            checked_shape::copy_shape(source, "brep.copy").map_err(|cause| cause.to_string())?;
+        let entry = self.entry(handle)?.clone();
+        let mut copier = checked_shape::copy_shape(&entry.shape, "brep.copy")
+            .map_err(|cause| cause.to_string())?;
         let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
-        self.adopt(copied)
+        self.adopt_with_keys(copied, entry.face_keys)
     }
 
     /// Copy a document body into transient space under a new handle.
@@ -78,10 +89,22 @@ impl TransientBrepRegistry {
         document: DocumentGuid,
     ) -> Result<BrepHandleResult, String> {
         let source = solid.native_shape(history, document)?;
+        let src_faces = collect_unique_shapes(source, ShapeEnum::Face, ShapeEnum::Shape)?;
+        let mut face_keys: Vec<String> =
+            (0..src_faces.len()).map(|i| format!("face:{i}")).collect();
+        if let Ok(named_keys) = solid.face_reference_keys(history, document) {
+            for key in named_keys {
+                if let Ok(native_face) = solid.native_face(history, document, &key)
+                    && let Some(pos) = src_faces.iter().position(|f| f.is_same(native_face))
+                {
+                    face_keys[pos] = hex_key(&key);
+                }
+            }
+        }
         let mut copier =
             checked_shape::copy_shape(source, "brep.copy").map_err(|cause| cause.to_string())?;
         let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
-        self.adopt(copied)
+        self.adopt_with_keys(copied, face_keys)
     }
 
     /// Apply a 4x4 row-major rigid/uniform-scale transform to a transient body in place.
@@ -103,15 +126,15 @@ impl TransientBrepRegistry {
         ])
         .map_err(|cause| format!("brep transform matrix: {cause}"))?;
 
-        let source = self.shape(handle)?;
-        let mut op = BRepBuilderAPITransform::with_shape(source, trsf, true, false)
+        let entry = self.entry(handle)?.clone();
+        let mut op = BRepBuilderAPITransform::with_shape(&entry.shape, trsf, true, false)
             .map_err(|cause| format!("brep transform: {cause}"))?;
         let transformed = op
             .shape()
             .map_err(|cause| format!("brep transform result: {cause}"))?
             .clone();
         let stats = brep_stats(&transformed)?;
-        self.bodies.insert(handle, transformed);
+        self.replace_entry(handle, transformed, entry.face_keys)?;
         Ok(BrepHandleResult { handle, stats })
     }
 
@@ -164,6 +187,7 @@ impl TransientBrepRegistry {
                     "no transient body with handle {blank_handle} (the blank must be transient)"
                 )
             })?
+            .shape
             .clone();
 
         let result_shape = match operation {
@@ -190,14 +214,24 @@ impl TransientBrepRegistry {
         };
 
         let stats = brep_stats(&result_shape)?;
-        self.bodies.insert(blank_handle, result_shape);
+        let face_keys = default_face_keys(&result_shape)?;
+        self.replace_entry(blank_handle, result_shape, face_keys)?;
         Ok(BrepHandleResult {
             handle: blank_handle,
             stats,
         })
     }
 
-    fn adopt(&mut self, shape: Shape) -> Result<BrepHandleResult, String> {
+    pub(crate) fn adopt(&mut self, shape: Shape) -> Result<BrepHandleResult, String> {
+        let face_keys = default_face_keys(&shape)?;
+        self.adopt_with_keys(shape, face_keys)
+    }
+
+    pub(crate) fn adopt_with_keys(
+        &mut self,
+        shape: Shape,
+        face_keys: Vec<String>,
+    ) -> Result<BrepHandleResult, String> {
         let stats = brep_stats(&shape)?;
         let handle = if self.next_handle <= 0 {
             1
@@ -205,18 +239,42 @@ impl TransientBrepRegistry {
             self.next_handle
         };
         self.next_handle = handle + 1;
-        self.bodies.insert(handle, shape);
+        self.bodies
+            .insert(handle, TransientBodyEntry { shape, face_keys });
         Ok(BrepHandleResult { handle, stats })
     }
 
-    fn shape(&self, handle: i64) -> Result<&Shape, String> {
+    pub(crate) fn replace_entry(
+        &mut self,
+        handle: i64,
+        shape: Shape,
+        face_keys: Vec<String>,
+    ) -> Result<(), String> {
+        if !self.bodies.contains_key(&handle) {
+            return Err(format!("no transient body with handle {handle}"));
+        }
+        self.bodies
+            .insert(handle, TransientBodyEntry { shape, face_keys });
+        Ok(())
+    }
+
+    pub(crate) fn entry(&self, handle: i64) -> Result<&TransientBodyEntry, String> {
         self.bodies
             .get(&handle)
             .ok_or_else(|| format!("no transient body with handle {handle}"))
     }
+
+    pub(crate) fn shape(&self, handle: i64) -> Result<&Shape, String> {
+        Ok(&self.entry(handle)?.shape)
+    }
 }
 
-fn brep_stats(shape: &Shape) -> Result<BrepBodyStats, String> {
+fn default_face_keys(shape: &Shape) -> Result<Vec<String>, String> {
+    let count = count_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)?;
+    Ok((0..count).map(|i| format!("face:{i}")).collect())
+}
+
+pub(crate) fn brep_stats(shape: &Shape) -> Result<BrepBodyStats, String> {
     let solids = count_unique_shapes(shape, ShapeEnum::Solid, ShapeEnum::Shape)?;
     let faces = count_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)?;
     let edges = count_unique_shapes(shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
@@ -351,7 +409,7 @@ fn build_torus(args: &CreatePrimitiveArgs) -> Result<Shape, String> {
         .map_err(|cause| format!("brep torus solid: {cause}"))
 }
 
-fn xyz_arg(values: Option<&[f64]>, label: &str) -> Result<[f64; 3], String> {
+pub(crate) fn xyz_arg(values: Option<&[f64]>, label: &str) -> Result<[f64; 3], String> {
     let slice = values.ok_or_else(|| format!("{label}: expected 3 coordinates [x, y, z]"))?;
     if slice.len() != 3 {
         return Err(format!(
