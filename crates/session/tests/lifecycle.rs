@@ -83,6 +83,7 @@ fn recipe() -> DocumentSnapshot {
         assembly: None,
         drawing: None,
         body_names: Default::default(),
+        origin_visibility: Default::default(),
         export_objects: Default::default(),
         design_views: Default::default(),
         part_design_views: None,

@@ -114,4 +114,9 @@ pub enum GuiBrowserChoice {
         feature: oblikovati_model::feature::FeatureId,
         visible: bool,
     },
+    /// Change one built-in origin item's document-owned visibility.
+    OriginVisible {
+        item: oblikovati_model::origin_visibility::OriginItem,
+        visible: bool,
+    },
 }

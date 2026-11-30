@@ -298,20 +298,20 @@ impl WorkspaceLayout {
             .build(|| crate::widget_abi::workspace_panel_menu(ui))
             .flatten()
     }
-    /// Leave room for a docked ribbon; example: `layout.reserve_for_ribbon(196., 0.)`.
     /// Show which origin row is chosen, in the view; example: each frame, under the panels.
     pub(crate) fn draw_selected_origin(&mut self, ui: &Ui, request: &crate::GuiFrameRequest) {
         self.view.layout_scale = request.layout_scale();
-        let document = request.commands.document.unwrap_or(0);
-        let visible = self.view.visible_origin_rows.iter();
-        let shown = visible
-            .filter(|(owner, _)| *owner == document)
-            .map(|(_, row)| *row)
-            .filter(|row| self.object_visibility.shows_origin_row(*row));
+        let vis = &request.commands.origin_visibility;
+        let obj = &self.object_visibility;
+        let shown = oblikovati_model::origin_visibility::OriginItem::ALL
+            .into_iter()
+            .enumerate()
+            .filter(|(row, item)| vis.is_visible(*item) && obj.shows_origin_row(*row))
+            .map(|(row, _)| row);
         let selected = self
             .view
             .selected_origin_row
-            .filter(|row| self.object_visibility.shows_origin_row(*row));
+            .filter(|row| obj.shows_origin_row(*row));
         browser_origin::draw_selected_origin(ui, request, selected, shown, &self.view);
     }
     pub(crate) fn reserve_for_ribbon(&mut self, left: f32, right: f32) {

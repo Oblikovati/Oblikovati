@@ -296,3 +296,6 @@ mod two_axes;
 
 #[path = "datums_api/line_angle.rs"]
 mod line_angle;
+
+#[path = "datums_api/visibility.rs"]
+mod visibility;

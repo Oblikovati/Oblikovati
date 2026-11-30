@@ -19,10 +19,10 @@ impl<
         use oblikovati_gui::GuiBrowserChoice::{
             ActivateIpartMember, ActivateModelState, ActivatePartView, AddRigidRelationship, Body,
             BodyVisible, CopyModelState, CopyPartView, CreateModelState, DatumVisible,
-            LockPartView, Nothing, Occurrence, PartViewAnnotationScale, PartViewAutosave,
-            PartViewBodyVisibility, PublishPartView, RenameModelState, RenamePartView,
-            RestorePartViewCamera, Root, SavePartViewCamera, SelectOtherChoose, SelectOtherOpen,
-            SelectOtherToggleList, SetOccurrenceEnabled, SetOccurrenceGrounded,
+            LockPartView, Nothing, Occurrence, OriginVisible, PartViewAnnotationScale,
+            PartViewAutosave, PartViewBodyVisibility, PublishPartView, RenameModelState,
+            RenamePartView, RestorePartViewCamera, Root, SavePartViewCamera, SelectOtherChoose,
+            SelectOtherOpen, SelectOtherToggleList, SetOccurrenceEnabled, SetOccurrenceGrounded,
             SetOccurrenceSuppressed, SetOccurrenceVisible, ShowFeatureDimensions,
             SketchDimensionsShown, ToggleModelStateEditScope,
         };
@@ -242,6 +242,13 @@ impl<
         if let DatumVisible { feature, visible } = choice {
             return self.set_datum_visible(document, *feature, *visible);
         }
+        if let OriginVisible { item, visible } = choice {
+            return self
+                .files
+                .commands(document)
+                .map_err(|cause| cause.to_string())?
+                .set_origin_visibility(*item, *visible);
+        }
         if let BodyVisible { key, visible } = choice {
             use oblikovati_api::contract::PartDesignView as _;
             let active = self
@@ -293,6 +300,7 @@ impl<
             | ShowFeatureDimensions(_)
             | SketchDimensionsShown { .. }
             | DatumVisible { .. }
+            | OriginVisible { .. }
             | SetOccurrenceEnabled { .. }
             | SetOccurrenceGrounded { .. }
             | AddRigidRelationship { .. }

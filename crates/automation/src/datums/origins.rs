@@ -21,7 +21,7 @@ fn axis(index: i64, name: &str, reference: &str, direction: [f64; 3]) -> WorkAxi
         ..Default::default()
     }
 }
-pub(super) fn point() -> WorkPointInfo {
+pub(super) fn point(snapshot: &DocumentSnapshot) -> WorkPointInfo {
     // Go reports its immutable center as fixed; it is not a user constructor (#3741).
     WorkPointInfo {
         name: "Center Point".into(),
@@ -29,6 +29,9 @@ pub(super) fn point() -> WorkPointInfo {
         kind: "fixed".into(),
         position: Some(vec![0.0; 3]),
         is_origin: true,
+        visible: snapshot
+            .origin_visibility
+            .is_visible(oblikovati_model::origin_visibility::OriginItem::CenterPoint),
         healthy: true,
         ..Default::default()
     }
