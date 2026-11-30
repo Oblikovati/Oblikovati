@@ -245,6 +245,10 @@ fn then_viewport_preview_and_annotations(
     step: &cucumber::gherkin::Step,
 ) {
     if super::super::assembly_in_place_component::handle_joint_catchall(world, step.value.as_str())
+        || super::super::common_relationship_edit::handle_joint_preview_catchall(
+            world,
+            step.value.as_str(),
+        )
     {
         return;
     }
