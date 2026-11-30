@@ -160,6 +160,10 @@ pub(super) fn modify(
             GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start),
         ),
         (
+            "Extend",
+            GuiShellAction::SketchExtend(crate::GuiSketchExtendAction::Start),
+        ),
+        (
             "Offset",
             GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start),
         ),

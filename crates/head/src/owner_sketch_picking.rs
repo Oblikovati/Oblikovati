@@ -90,18 +90,17 @@ impl<
             Some(SketchToolState::Dimension(tool)) if tool.placed.is_none() => {
                 Some((tool.edit, SketchPickFilter::Dimension))
             }
-            Some(tool) if tool.transform_geometry_edit().is_some() => tool
-                .transform_geometry_edit()
-                .map(|edit| (edit, SketchPickFilter::Any)),
-            Some(SketchToolState::Trim(t)) => Some((t.edit, SketchPickFilter::Curves)),
-            Some(SketchToolState::BridgeCurve(t)) => Some((t.edit, SketchPickFilter::Curves)),
             Some(SketchToolState::Placement(tool))
                 if tool.tool == crate::SketchPlacementTool::TangentCircle =>
             {
                 self.active_sketch_edit()
                     .map(|edit| (edit, SketchPickFilter::Lines))
             }
-            _ => None,
+            Some(tool) => tool.direct_pick_edit().map(|(e, c)| {
+                let filters = [SketchPickFilter::Any, SketchPickFilter::Curves];
+                (e, filters[usize::from(c)])
+            }),
+            None => None,
         }
     }
     fn tool_accepts_candidate(

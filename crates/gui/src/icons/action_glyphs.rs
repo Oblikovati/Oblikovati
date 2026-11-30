@@ -72,6 +72,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         }
         GuiShellAction::Derive(crate::GuiDeriveAction::Open) => IconGlyph::Derive,
         GuiShellAction::ExtendSurface(crate::GuiExtendSurfaceAction::Open)
+        | GuiShellAction::SketchExtend(crate::GuiSketchExtendAction::Start)
         | GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartExtend) => {
             IconGlyph::ExtendSurface
         }

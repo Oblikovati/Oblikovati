@@ -376,7 +376,7 @@ impl GuiFrameEngine {
         Self::draw_sketch_editors(editors, ui, commands, &mut selected);
         crate::sketch::spline::draw_overlays(ui, commands, &mut selected);
         crate::sketch::line::command_menu(ui, commands, &mut selected);
-        crate::sketch::trim::command_menu(ui, commands, &mut selected);
+        crate::sketch::draw_command_menus(ui, commands, &mut selected);
         crate::sketch::offset_tool::command_menu(ui, commands, &mut selected);
         crate::sketch::constraint_menu::command_menu(ui, commands, &mut selected);
         self.precise_input

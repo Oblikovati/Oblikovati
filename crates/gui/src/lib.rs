@@ -127,6 +127,7 @@ pub use sketch::{
     dimension_properties::{
         GuiDimensionPropertiesEdit, GuiDimensionPropertiesSnapshot, GuiDocumentDimensionSettings,
     },
+    extend::GuiSketchExtendAction,
     inspect::*,
     line::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField},
     mirror_tool::{GuiSketchMirrorAction, GuiSketchMirrorStage, GuiSketchMirrorStatus},

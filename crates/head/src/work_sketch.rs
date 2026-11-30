@@ -2,9 +2,10 @@
 //! Sketch editing services called by the desktop frame loop.
 use oblikovati_gui::{
     GuiCurvatureAction, GuiDimensionAction, GuiPromptId, GuiPromptMode, GuiSketchChamferAction,
-    GuiSketchConstraint, GuiSketchCopyAction, GuiSketchMirrorAction, GuiSketchMoveAction,
-    GuiSketchOffsetAction, GuiSketchRotateAction, GuiSketchScaleAction, GuiSketchStretchAction,
-    GuiSketchTextAction, GuiSketchTool, GuiSketchTrimAction, GuiSplineAction,
+    GuiSketchConstraint, GuiSketchCopyAction, GuiSketchExtendAction, GuiSketchMirrorAction,
+    GuiSketchMoveAction, GuiSketchOffsetAction, GuiSketchRotateAction, GuiSketchScaleAction,
+    GuiSketchStretchAction, GuiSketchTextAction, GuiSketchTool, GuiSketchTrimAction,
+    GuiSplineAction,
 };
 /// Route sketch editing to its owner; example: `work.edit_sketch_from_gui(true)?`.
 pub trait HeadSketchWork {
@@ -400,9 +401,7 @@ pub trait HeadSketchWork {
         id: GuiPromptId,
         mode: GuiPromptMode,
     ) -> Result<bool, String> {
-        Err(format!(
-            "prompt mode {id:?} {mode:?}: expected an active owner"
-        ))
+        missing_sketch_owner(&format!("prompt mode {id:?} {mode:?}"))
     }
     /// Update or finish the 2D Sketch Chamfer tool; example: `work.sketch_chamfer_from_gui(action)?`.
     fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
@@ -411,6 +410,10 @@ pub trait HeadSketchWork {
     /// Start or cancel the sketch Trim tool; example: `work.sketch_trim_from_gui(action)?`.
     fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch trim {action:?}"))
+    }
+    /// Start or cancel the sketch Extend tool; example: `work.sketch_extend_from_gui(action)?`.
+    fn sketch_extend_from_gui(&mut self, action: GuiSketchExtendAction) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch extend {action:?}"))
     }
     /// Start, toggle, continue, or cancel the sketch Offset tool.
     fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
@@ -463,9 +466,7 @@ pub trait HeadSketchWork {
     }
     /// Enter or finish the owner sketch edit; example: `work.edit_sketch_from_gui(true)?`.
     fn edit_sketch_from_gui(&mut self, start: bool) -> Result<bool, String> {
-        Err(format!(
-            "GUI sketch start={start}: expected a sketch document owner"
-        ))
+        missing_sketch_owner(&format!("GUI sketch start={start}"))
     }
     /// Consume a committed authoring update; example: `work.take_sketch_scene()?` after polling history.
     fn take_sketch_scene(&mut self) -> Result<Option<crate::HeadSketchSceneUpdate>, String> {

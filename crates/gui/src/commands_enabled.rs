@@ -63,6 +63,7 @@ impl GuiShellAction {
             }
             Self::SketchText(action) => action.enabled(state),
             Self::SketchTrim(action) => action.enabled(state),
+            Self::SketchExtend(action) => action.enabled(state),
             Self::SketchOffset(action) => action.enabled(state),
             Self::SketchMove(action) => sketch_enabled::sketch_move(state, *action),
             Self::SketchCopy(action) => sketch_enabled::sketch_copy(state, *action),

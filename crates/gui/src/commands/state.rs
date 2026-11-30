@@ -317,6 +317,7 @@ pub struct GuiCommandState {
     pub auto_dimension: Option<crate::GuiAutoDimensionStatus>,
     /// True while the interactive sketch Trim command is active.
     pub sketch_trim_active: bool,
+    pub sketch_extend_active: bool,
     pub sketch_offset: Option<crate::GuiSketchOffsetStatus>,
     pub sketch_text: Option<crate::GuiSketchTextDraft>,
     pub sketch_text_existing: bool,

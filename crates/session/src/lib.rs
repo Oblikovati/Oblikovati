@@ -264,6 +264,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
 
 pub use sketch_dimension_delete::SketchDimensionDeleteProjectionInput;
 
+mod sketch_extend;
 mod sketch_split;
 mod sketch_trim;
 pub use sketch_split::SketchSplitProjectionInput;

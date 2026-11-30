@@ -118,6 +118,8 @@ mod equal_fixtures;
 mod explode_block;
 #[path = "explode-block/history.rs"]
 mod explode_block_history;
+#[path = "extend/steps.rs"]
+mod extend;
 #[cfg(target_os = "linux")]
 #[path = "fix/fixtures.rs"]
 mod fix_fixtures;
@@ -338,6 +340,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "dimension-radius",
     "ellipse",
     "equal",
+    "extend",
     "fix",
     "horizontal",
     "line",
