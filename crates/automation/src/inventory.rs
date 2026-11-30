@@ -3,6 +3,10 @@ use crate::*;
 use oblikovati_api::wire::METHOD_DOCUMENTS_LIST_ATTACHMENTS;
 const FILE_METHOD_GROUPS: &[&[&str]] = &[
     &DRAWING_COMMAND_METHODS,
+    &drawing_api::EXTENDED_DRAWING_VIEW_METHODS,
+    &drawing_api::DRAWING_DIMENSION_METHODS,
+    &drawing_api::EXTENDED_DRAWING_ANNOTATION_METHODS,
+    &drawing_api::DRAWING_SKETCH_METHODS,
     &drawing_sheets::SHEET_METHODS,
     &drawing_styles::STYLE_METHODS,
     &drawing_annotations::ANNOTATION_METHODS,
@@ -67,6 +71,10 @@ mod tests {
     fn assert_groups(methods: &[String]) {
         for group in [
             &DRAWING_COMMAND_METHODS[..],
+            &drawing_api::EXTENDED_DRAWING_VIEW_METHODS,
+            &drawing_api::DRAWING_DIMENSION_METHODS,
+            &drawing_api::EXTENDED_DRAWING_ANNOTATION_METHODS,
+            &drawing_api::DRAWING_SKETCH_METHODS,
             &drawing_sheets::SHEET_METHODS,
             &drawing_styles::STYLE_METHODS,
             &drawing_annotations::ANNOTATION_METHODS,

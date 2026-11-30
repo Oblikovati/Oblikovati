@@ -447,6 +447,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver> Caller for SessionQueryHost<'
 
 mod derived_edit;
 mod drawing_annotations;
+mod drawing_api;
 mod drawing_reference;
 mod drawing_sheets;
 pub use drawing_annotations::part_drawing_parts_lists;
