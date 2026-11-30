@@ -278,7 +278,7 @@ fn click_ok(world: &mut ApplicationWorld) {
     for window in "Boundary Patch|Trim Surface|Move Bodies|Box|Simplify|Plane|Crease|Uncrease|\
 Convert to Freeform|Insert Edge|Flatten|Subdivide|Weld Vertices|Frictionless Constraint|\
 Gravity|Moment|Bearing Load|Pressure|Pin Constraint|Fixed Constraint|Force|Symmetry Plane|\
-Preserve Region|Shape Generator Settings|Mesh Settings|Promote Shape|Report|Sweep|Helical Curve|Mirror Components|Pattern Component|Edit Component Pattern|Break Out|Format Text###drawing-leader-format-text|Constraint Visibility"
+Preserve Region|Shape Generator Settings|Mesh Settings|Promote Shape|Report|Sweep|Helical Curve|Mirror Components|Pattern Component|Edit Component Pattern|Break Out|Format Text###drawing-leader-format-text|Constraint Visibility|Project Curve to Surface"
         .split('|')
     {
         if diagnostics::window_geometry(window).is_some() {

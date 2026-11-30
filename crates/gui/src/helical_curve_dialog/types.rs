@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types and actions for 3D Sketch and Helical Curve authoring (#3918).
-use super::line_types::GuiSpatialMirrorPickMode;
+use super::line_types::{
+    GuiSpatialMirrorPickMode, GuiSpatialProjectOutputMode, GuiSpatialProjectPickMode,
+};
 use super::transform_types::{GuiSpatialTransformMode, GuiSpatialTransformSpace};
 use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
@@ -151,6 +153,17 @@ pub enum GuiSpatialSketchAction {
     StartSmooth,
     StartOnFace,
     StartCurveOnFace,
+    StartProjectToSurface,
+    OpenEditProjectToSurface {
+        sketch: DocumentSketchId,
+        feature: SketchEntityId,
+    },
+    SetProjectToSurfacePickMode(GuiSpatialProjectPickMode),
+    SetProjectToSurfaceOutputMode(GuiSpatialProjectOutputMode),
+    PickProjectToSurfaceDirection(oblikovati_model::feature::work_axis::WorkAxisReference),
+    AcceptProjectToSurface,
+    ApplyProjectToSurface,
+    CancelProjectToSurface,
     StartShowConstraints,
     OpenConstraintVisibilityDialog,
     ToggleConstraintVisibilityFilter(GuiSpatialConstraintFilter),
@@ -269,6 +282,14 @@ impl GuiSpatialSketchAction {
             | Self::StartSmooth
             | Self::StartOnFace
             | Self::StartCurveOnFace
+            | Self::StartProjectToSurface
+            | Self::OpenEditProjectToSurface { .. }
+            | Self::SetProjectToSurfacePickMode(_)
+            | Self::SetProjectToSurfaceOutputMode(_)
+            | Self::PickProjectToSurfaceDirection(_)
+            | Self::AcceptProjectToSurface
+            | Self::ApplyProjectToSurface
+            | Self::CancelProjectToSurface
             | Self::StartShowConstraints
             | Self::OpenConstraintVisibilityDialog
             | Self::ToggleConstraintVisibilityFilter(_)

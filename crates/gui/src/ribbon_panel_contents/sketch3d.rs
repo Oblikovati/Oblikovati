@@ -115,6 +115,23 @@ pub(super) fn draw_controls(
             ui.text("The curve is constrained to the part face.");
         });
     }
+    let (pos6, size6) = icons.appearance.cell(6);
+    icons.cursor(ui, origin, pos6);
+    icons.command_button(
+        ui,
+        "Project to Surface",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartProjectToSurface),
+        state,
+        size6,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Project to Surface");
+            ui.separator();
+            ui.text("Projects 2D or 3D sketch curves onto selected model faces.");
+        });
+    }
 }
 
 pub(super) fn modify_controls(

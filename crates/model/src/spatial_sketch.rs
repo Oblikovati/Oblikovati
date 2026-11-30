@@ -29,6 +29,12 @@ mod curve_on_face;
 pub use curve_on_face::{
     SpatialSketchCurveOnFace, has_adjoining_duplicate_points, sample_curve_on_face,
 };
+#[path = "spatial_sketch_project_to_surface.rs"]
+mod project_to_surface;
+pub use project_to_surface::{
+    SpatialProjectDirection, SpatialProjectFacePlane, SpatialProjectOutputMode,
+    SpatialSketchProjectedCurve, project_point_onto_plane_along_vector, project_segment_onto_plane,
+};
 #[path = "spatial_sketch_on_face.rs"]
 mod on_face;
 pub use on_face::{SpatialSketchOnFaceConstraint, project_point_onto_plane};
@@ -83,11 +89,9 @@ use crate::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 fn default_visible() -> bool {
     true
 }
-
 fn is_true(value: &bool) -> bool {
     *value
 }
-
 fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -120,6 +124,7 @@ pub struct SpatialSketch {
     arcs: Vec<SpatialSketchArc>,
     splines: Vec<SpatialSketchControlVertexSpline>,
     curves_on_face: Vec<SpatialSketchCurveOnFace>,
+    projected_curves: Vec<SpatialSketchProjectedCurve>,
     center_points: Vec<SketchEntityId>,
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
@@ -152,6 +157,8 @@ pub struct SpatialSketchRecipe {
     pub splines: Vec<SpatialSketchControlVertexSpline>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub curves_on_face: Vec<SpatialSketchCurveOnFace>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub projected_curves: Vec<SpatialSketchProjectedCurve>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub center_points: Vec<SketchEntityId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -197,7 +204,6 @@ impl SpatialSketch {
     ) -> Result<Self, String> {
         Self::with_geometry(id, name, points, lines, Vec::new(), true)
     }
-
     /// Validate a sketch including helical curves and visibility.
     /// Example: `SpatialSketch::with_geometry(id, Some("3D Sketch1".into()), pts, lines, helices, true)?`.
     pub fn with_geometry(
@@ -219,7 +225,6 @@ impl SpatialSketch {
             visible,
         )
     }
-
     /// Validate a sketch including constraints, length annotations, helices, and visibility.
     #[allow(clippy::too_many_arguments)]
     pub fn with_full_geometry(
@@ -402,6 +407,7 @@ impl SpatialSketch {
             arcs,
             splines,
             curves_on_face: Vec::new(),
+            projected_curves: Vec::new(),
             center_points,
             helices,
             constraints,
@@ -426,13 +432,11 @@ impl SpatialSketch {
         self.name = name;
         self
     }
-
     /// Set visibility without modifying geometry; example: `sketch.with_visible(false)`.
     pub fn with_visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
     }
-
     pub fn id(&self) -> DocumentSketchId {
         self.id
     }

@@ -66,6 +66,9 @@ mod sketch3d_perpendicular;
 #[path = "../sketch3d/point/steps.rs"]
 mod sketch3d_point;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/project_to_surface/steps.rs"]
+mod sketch3d_project_to_surface;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/show_constraints/steps.rs"]
 mod sketch3d_show_constraints;
 #[cfg(target_os = "linux")]

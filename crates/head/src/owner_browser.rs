@@ -195,6 +195,10 @@ fn populate_browser(
         super::owner_blend::owner_spatial_sketch::line::curve_on_face::browser_curves_on_face(
             snapshot,
         );
+    browser.projected_curves =
+        super::owner_blend::owner_spatial_sketch::line::project_to_surface::browser_projected_curves(
+            snapshot,
+        );
     browser.revolve_edits = super::owner_blend::owner_revolve::edit_seeds(snapshot);
     browser.coil_edits = super::owner_blend::owner_coil::edit_seeds(snapshot);
     browser.emboss_edits = super::owner_blend::owner_emboss::edit_seeds(snapshot);
