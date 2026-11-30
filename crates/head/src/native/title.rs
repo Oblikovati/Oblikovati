@@ -13,7 +13,7 @@ impl NativeHeadWindow {
         } else {
             self.document_scene_title()?
         };
-        self.view.set_title(&title)?;
+        self.view.publish_owned_title(&title)?;
         self.accessibility_title = title;
         Ok(())
     }
