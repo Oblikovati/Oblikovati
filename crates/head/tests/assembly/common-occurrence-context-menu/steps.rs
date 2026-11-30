@@ -9,6 +9,10 @@ thread_local! {
     static TARGET_OCCURRENCE: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
+pub(super) fn set_target_occurrence(name: &str) {
+    TARGET_OCCURRENCE.with(|cell| *cell.borrow_mut() = name.to_string());
+}
+
 fn target_name() -> String {
     TARGET_OCCURRENCE.with(|cell| {
         let name = cell.borrow().clone();
@@ -17,7 +21,7 @@ fn target_name() -> String {
     })
 }
 
-fn find_occurrence(
+pub(super) fn find_occurrence(
     world: &mut ApplicationWorld,
     name: &str,
 ) -> oblikovati_gui::GuiBrowserOccurrence {
@@ -32,7 +36,10 @@ fn find_occurrence(
         .unwrap_or_else(|| panic!("expected occurrence {name:?} in assembly browser"))
 }
 
-fn occurrence_row_run(world: &mut ApplicationWorld, name: &str) -> diagnostics::RenderedRun {
+pub(super) fn occurrence_row_run(
+    world: &mut ApplicationWorld,
+    name: &str,
+) -> diagnostics::RenderedRun {
     let wanted = norm(name);
     let (position, size) =
         diagnostics::window_geometry("Model").expect("expected visible Model browser window");
@@ -58,7 +65,7 @@ fn occurrence_row_run(world: &mut ApplicationWorld, name: &str) -> diagnostics::
         })
 }
 
-fn open_target_context_menu(world: &mut ApplicationWorld) {
+pub(super) fn open_target_context_menu(world: &mut ApplicationWorld) {
     let name = target_name();
     let row = occurrence_row_run(world, &name);
     let point = diagnostics::pointer_pixels(row.center());
@@ -77,7 +84,7 @@ fn choose_popup_command(world: &mut ApplicationWorld, command: &str) {
     settle(world);
 }
 
-fn assert_command_checked(world: &mut ApplicationWorld, command: &str, expected: bool) {
+pub(super) fn assert_command_checked(world: &mut ApplicationWorld, command: &str, expected: bool) {
     assert!(
         diagnostics::command_popup_open(),
         "expected occurrence context menu to be open when checking {command:?}"
