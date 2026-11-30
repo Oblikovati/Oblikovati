@@ -121,7 +121,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             }
             return crate::sketches::query(self.files, method, request, editing);
         }
-        if method == METHOD_RIBBON_LIST {
+        if method == METHOD_RIBBON_LIST || method == METHOD_COMMANDS_LIST {
             let document = self
                 .files
                 .workspace()
@@ -129,9 +129,17 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
                 .map(|id| self.files.document_type(id))
                 .transpose()
                 .map_err(|error| Error(error.to_string()))?;
-            return encode(&crate::ribbon::list(crate::ribbon::key_for_document(
-                document,
-            )));
+            let key = crate::ribbon::key_for_document(document);
+            return if method == METHOD_COMMANDS_LIST {
+                encode(&crate::commands_list::list(key))
+            } else {
+                encode(&crate::ribbon::list(key))
+            };
+        }
+        if method == METHOD_FEATURES_LIST {
+            return encode(&ListFeatureKindsResult {
+                kinds: Some(crate::feature_args_schema::feature_kind_infos()),
+            });
         }
         if method == METHOD_DOCUMENT_GET_END_OF_PART {
             return crate::end_of_part::query(self.files, request);

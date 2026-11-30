@@ -358,6 +358,7 @@ fn parse_request(request: wire::AddFeatureArgs) -> Result<Extrude, Error> {
             request.kind
         )));
     }
+    crate::feature_args_schema::validate_feature_args(&request.kind, &request.args.0)?;
     let value = request.args.0.unwrap_or_else(|| serde_json::json!({}));
     let input: Extrude = serde_json::from_value(value).map_err(|cause| {
         Error(format!(

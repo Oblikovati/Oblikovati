@@ -5,6 +5,7 @@ use super::*;
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext<'_, O, W, F> {
     pub(super) fn add_feature(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
         let args: AddFeatureArgs = decode(METHOD_FEATURES_ADD, request)?;
+        crate::feature_args_schema::validate_feature_args(&args.kind, &args.args.0)?;
         if [
             featureargs::KIND_MOVE_BODY,
             featureargs::KIND_HOLE,
