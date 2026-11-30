@@ -41,12 +41,12 @@ fn sheet_branch(sheet: &DrawingSheetRecipe, reference: &str) -> DrawingBranch {
                 _ => view.name.clone(),
             }),
     );
-    rows.extend(
-        sheet
-            .annotations
-            .iter()
-            .map(|annotation| annotation.name().to_owned()),
-    );
+    rows.extend(sheet.annotations.iter().map(|annotation| match annotation {
+        oblikovati_model::drawing::DrawingAnnotationDefinition::GeneralTable(table) => {
+            table.browser_label()
+        }
+        _ => annotation.name().to_owned(),
+    }));
     (sheet.name.clone(), rows)
 }
 
@@ -108,6 +108,8 @@ pub(crate) fn drawing_row_glyph(name: &str) -> crate::icons::IconGlyph {
         IconGlyph::DrawingWeld
     } else if name.contains("Surface") {
         IconGlyph::DrawingSurface
+    } else if name.contains("TABLE") || name.contains("Table") {
+        IconGlyph::DrawingGeneralTable
     } else {
         IconGlyph::DrawingBase
     }

@@ -46,6 +46,9 @@ impl GuiTemplateSheet {
                     | DrawingAnnotationDefinition::RevisionTable { x_mm, y_mm, .. } => {
                         Some(anchor(*x_mm, *y_mm))
                     }
+                    DrawingAnnotationDefinition::GeneralTable(table) => {
+                        Some(anchor(table.origin_mm[0], table.origin_mm[1]))
+                    }
                     DrawingAnnotationDefinition::Note { .. }
                     | DrawingAnnotationDefinition::RevisionTag { .. }
                     | DrawingAnnotationDefinition::DatumFeature { .. }

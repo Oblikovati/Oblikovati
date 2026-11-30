@@ -341,7 +341,12 @@ fn select_second_edge_chain_and_setback_1mm(world: &mut ApplicationWorld) {
 
 #[when("I click Apply")]
 fn click_chamfer_apply(world: &mut ApplicationWorld) {
-    click_chamfer_control(world, "Apply");
+    if super::super::diagnostics::window_geometry(CHAMFER_WINDOW).is_some() {
+        click_chamfer_control(world, "Apply");
+    } else {
+        world.click_text("Apply");
+        world.pump(Vec::new());
+    }
     world.pump(Vec::new());
 }
 

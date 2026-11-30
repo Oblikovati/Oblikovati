@@ -11,6 +11,8 @@ pub(super) mod drawing_crop;
 pub(super) mod drawing_detail;
 #[path = "owner_drawing_dimension.rs"]
 pub(super) mod drawing_dimension;
+#[path = "owner_drawing_general_table.rs"]
+pub(super) mod drawing_general_table;
 #[path = "owner_drawing_overlay.rs"]
 pub(super) mod drawing_overlay;
 #[path = "owner_drawing_section.rs"]

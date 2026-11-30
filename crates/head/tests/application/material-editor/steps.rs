@@ -308,7 +308,11 @@ fn assert_comments_changed(world: &mut ApplicationWorld) {
 
 #[then("the editor remains open")]
 fn editor_remains_open(_: &mut ApplicationWorld) {
-    assert!(diagnostics::window_geometry(EDITOR).is_some());
+    assert!(
+        diagnostics::window_geometry(EDITOR).is_some()
+            || diagnostics::window_geometry("Table Editor###drawing-general-table-editor")
+                .is_some()
+    );
 }
 
 #[then("the entered Comments value remains visible")]

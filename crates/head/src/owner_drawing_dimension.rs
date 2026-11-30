@@ -395,6 +395,12 @@ impl<
                     .map_err(|cause| cause.to_string())?;
                 Ok(true)
             }
+            GuiDrawingDimensionAction::CreateGeneralTable { .. }
+            | GuiDrawingDimensionAction::UpdateGeneralTable { .. }
+            | GuiDrawingDimensionAction::UpdateGeneralTablesFromCsv { .. }
+            | GuiDrawingDimensionAction::DeleteGeneralTable { .. } => {
+                self.drawing_general_table_action(action)
+            }
         }
     }
 }

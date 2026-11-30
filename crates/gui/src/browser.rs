@@ -9,6 +9,8 @@ mod browser_drawing_crop;
 mod browser_drawing_overlay;
 #[path = "browser_drawing_slice.rs"]
 mod browser_drawing_slice;
+#[path = "browser_drawing_table.rs"]
+mod browser_drawing_table;
 #[path = "browser_inline_edit.rs"]
 pub(crate) mod browser_inline_edit;
 #[path = "browser_model_state.rs"]
@@ -256,6 +258,18 @@ impl BrowserTree<'_> {
                         (branch, row),
                         name,
                         &children,
+                        view,
+                        actions,
+                    )
+                } else if let Some(table) = browser_drawing_table::find_table(drawing, branch, name)
+                {
+                    browser_drawing_table::draw_table_row(
+                        self.ui,
+                        self.state.document,
+                        table,
+                        (branch, row),
+                        name,
+                        selected,
                         view,
                         actions,
                     )

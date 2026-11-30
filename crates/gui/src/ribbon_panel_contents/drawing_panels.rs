@@ -366,3 +366,33 @@ pub(super) fn annotate_text(
     }
     drop(disabled);
 }
+
+pub(super) fn annotate_table(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+) {
+    let icons = owners.icons;
+    let (position, size) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, position);
+    let can_annotate = state.document.is_some() && !state.drawing_updates_deferred;
+    let table_active = owners
+        .workspaces
+        .crop_tools
+        .general_dimension
+        .general_table
+        .is_active();
+    let disabled = ui.begin_disabled(!can_annotate);
+    if icons.button(ui, "General Table", Glyph::DrawingGeneralTable, size) {
+        owners
+            .workspaces
+            .crop_tools
+            .general_dimension
+            .start_general_table(state);
+    }
+    if table_active {
+        draw_active_ribbon_highlight(ui);
+    }
+    drop(disabled);
+}

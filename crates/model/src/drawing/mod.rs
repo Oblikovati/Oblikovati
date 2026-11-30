@@ -33,6 +33,10 @@ mod dimension_ops;
 mod dimension_style;
 #[cfg(test)]
 mod dimension_tests;
+mod general_table;
+mod general_table_csv;
+mod general_table_layout;
+mod general_table_types;
 mod leader_text;
 mod ordinate_dimension;
 pub use dimension::{
@@ -41,6 +45,14 @@ pub use dimension::{
     FormattedDrawingDimension, iso_hole_fit_deviations_mm,
 };
 pub use dimension_style::{DrawingDimensionStyle, DrawingLinearUnit};
+pub use general_table::{
+    DrawingGeneralTableDefinition, TableAutoWrapMode, TableColumnDefinition, TableColumnUnitFormat,
+    TableDataSource, TableDecimalMarker, TableDirection, TableHeadingPlacement, TableJustification,
+    TableLengthUnit, TableNumberFormat, TableRowDefinition, TableSortKey, TableUnitType,
+    TableWrapDirection,
+};
+pub use general_table_csv::parse_csv_rows;
+pub use general_table_layout::{GeneralTableLayout, GeneralTableSectionLayout};
 pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};
 pub use ordinate_dimension::{
     DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingOrdinateSetOptions,

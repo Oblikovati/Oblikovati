@@ -342,6 +342,16 @@ impl DrawingCropTools {
             self.cancel_all();
             self.overlay_view.start(state);
         }
+        self.general_dimension.general_table.highlighted_table =
+            view.highlighted_drawing_table.take();
+        if let Some(selected) = view.selected_drawing_table.clone() {
+            self.general_dimension.general_table.selected_table = Some(selected);
+        }
+        if let Some(table_name) = view.edit_drawing_table.take() {
+            self.general_dimension
+                .general_table
+                .open_editor_for(state, &table_name);
+        }
     }
     pub(super) fn panel(
         &mut self,
