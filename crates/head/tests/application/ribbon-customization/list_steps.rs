@@ -378,5 +378,12 @@ fn empty_target(world: &mut ApplicationWorld) {
 
 #[then("Apply remains disabled")]
 fn apply_disabled(world: &mut ApplicationWorld) {
+    if let Some(mirror) = world.state().sketch_mirror {
+        assert!(
+            !mirror.apply_enabled,
+            "expected Sketch Mirror Apply disabled"
+        );
+        return;
+    }
     assert_ne!(world.run_in_window("Customize", "Apply").alpha, u8::MAX);
 }

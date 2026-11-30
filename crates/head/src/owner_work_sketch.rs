@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_gui::{
-    GuiCurvatureAction, GuiSketchChamferAction, GuiSketchOffsetAction, GuiSketchStretchAction,
-    GuiSketchTrimAction, GuiSplineAction,
+    GuiCurvatureAction, GuiSketchChamferAction, GuiSketchMirrorAction, GuiSketchOffsetAction,
+    GuiSketchStretchAction, GuiSketchTrimAction, GuiSplineAction,
 };
 use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
 impl<
@@ -356,6 +356,9 @@ impl<
     }
     fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
         self.sketch_offset_command(action)
+    }
+    fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
+        self.sketch_mirror_command(action)
     }
     fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         self.sketch_curvature_command(action)

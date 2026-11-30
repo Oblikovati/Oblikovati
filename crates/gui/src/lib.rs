@@ -129,6 +129,7 @@ pub use sketch::{
     },
     inspect::*,
     line::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField},
+    mirror_tool::{GuiSketchMirrorAction, GuiSketchMirrorStage, GuiSketchMirrorStatus},
     move_tool::{GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus},
     offset_tool::{GuiSketchOffsetAction, GuiSketchOffsetStage, GuiSketchOffsetStatus},
     precise_input::{GuiPreciseMode, GuiPrecisePoint, GuiPreciseTarget, GuiTriadCommand},

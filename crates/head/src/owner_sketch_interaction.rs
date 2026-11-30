@@ -2,6 +2,8 @@
 use super::*;
 #[path = "owner_sketch_copy.rs"]
 pub(crate) mod sketch_copy;
+#[path = "owner_sketch_mirror.rs"]
+pub(crate) mod sketch_mirror;
 #[path = "owner_sketch_offset.rs"]
 pub(crate) mod sketch_offset;
 #[path = "owner_sketch_offset_input.rs"]
@@ -75,6 +77,7 @@ impl<
             Some(SketchToolState::Stretch(tool)) => tool.edit,
             Some(SketchToolState::Trim(tool)) => tool.edit,
             Some(SketchToolState::Offset(tool)) => tool.edit,
+            Some(SketchToolState::Mirror(tool)) => tool.edit,
             _ => return Ok(()),
         };
         if !self.files.workspace().documents().contains(&edit.document) {
@@ -152,6 +155,7 @@ impl<
             }
             Some(SketchToolState::Trim(tool)) => self.process_sketch_trim(tool, event, window),
             Some(SketchToolState::Offset(tool)) => self.process_sketch_offset(tool, event, window),
+            Some(SketchToolState::Mirror(tool)) => self.process_sketch_mirror(tool, event, window),
             Some(SketchToolState::Placement(tool)) => {
                 self.process_placement_event(tool, event, window)
             }

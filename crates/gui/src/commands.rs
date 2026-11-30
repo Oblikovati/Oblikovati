@@ -84,6 +84,7 @@ pub enum GuiShellAction {
     SketchRotate(crate::GuiSketchRotateAction),
     SketchScale(crate::GuiSketchScaleAction),
     SketchStretch(crate::GuiSketchStretchAction),
+    SketchMirror(crate::GuiSketchMirrorAction),
     SetPromptMode {
         id: crate::GuiPromptId,
         mode: crate::GuiPromptMode,

@@ -2,9 +2,9 @@
 //! Sketch editing services called by the desktop frame loop.
 use oblikovati_gui::{
     GuiCurvatureAction, GuiDimensionAction, GuiPromptId, GuiPromptMode, GuiSketchChamferAction,
-    GuiSketchConstraint, GuiSketchCopyAction, GuiSketchMoveAction, GuiSketchOffsetAction,
-    GuiSketchRotateAction, GuiSketchScaleAction, GuiSketchStretchAction, GuiSketchTextAction,
-    GuiSketchTool, GuiSketchTrimAction, GuiSplineAction,
+    GuiSketchConstraint, GuiSketchCopyAction, GuiSketchMirrorAction, GuiSketchMoveAction,
+    GuiSketchOffsetAction, GuiSketchRotateAction, GuiSketchScaleAction, GuiSketchStretchAction,
+    GuiSketchTextAction, GuiSketchTool, GuiSketchTrimAction, GuiSplineAction,
 };
 /// Route sketch editing to its owner; example: `work.edit_sketch_from_gui(true)?`.
 pub trait HeadSketchWork {
@@ -416,6 +416,10 @@ pub trait HeadSketchWork {
     fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch offset {action:?}"))
     }
+    /// Start, pick, toggle Self Symmetric, apply, or close the sketch Mirror tool.
+    fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch mirror {action:?}"))
+    }
     /// Apply a curve display intent. Example: `work.sketch_curvature_from_gui(action)?`.
     fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch curvature {action:?}"))
@@ -434,9 +438,7 @@ pub trait HeadSketchWork {
     }
     /// Update the text tool draft, for example `work.sketch_text_from_gui(action)?`.
     fn sketch_text_from_gui(&mut self, action: GuiSketchTextAction) -> Result<bool, String> {
-        Err(format!(
-            "sketch text {action:?}: expected an active sketch owner"
-        ))
+        missing_sketch_owner(&format!("sketch text {action:?}"))
     }
     /// Delete checked editor picks through their owner; example: `work.delete_sketch_selection_from_gui()?`.
     fn delete_sketch_selection_from_gui(&mut self) -> Result<bool, String> {
@@ -444,7 +446,7 @@ pub trait HeadSketchWork {
     }
     /// Activate a supported placement engine; example: `work.place_sketch_tool_from_gui(GuiSketchTool::Circle)?`.
     fn place_sketch_tool_from_gui(&mut self, tool: GuiSketchTool) -> Result<bool, String> {
-        Err(format!("{tool:?}: expected an owner with an active sketch"))
+        missing_sketch_owner(&format!("{tool:?}"))
     }
     /// Read authored and preview labels without changing history; example: `work.sketch_dimension_annotations()?` before projection.
     fn sketch_dimension_annotations(&self) -> Result<crate::HeadDimensionAnnotations, String> {
@@ -452,16 +454,12 @@ pub trait HeadSketchWork {
     }
     /// Route a dimension intent to its checked owner draft; example: `work.dimension_tool_from_gui(&GuiDimensionAction::Start)?`.
     fn dimension_tool_from_gui(&mut self, action: &GuiDimensionAction) -> Result<bool, String> {
-        Err(format!(
-            "dimension action {action:?}: expected an owner with an active sketch"
-        ))
+        missing_sketch_owner(&format!("dimension action {action:?}"))
     }
     /// Start a checked geometric constraint tool on the active sketch.
     /// Example: `work.constrain_sketch_from_gui(GuiSketchConstraint::Horizontal)?;`.
     fn constrain_sketch_from_gui(&mut self, choice: GuiSketchConstraint) -> Result<bool, String> {
-        Err(format!(
-            "constraint {choice:?}: expected an owner with an active sketch"
-        ))
+        missing_sketch_owner(&format!("constraint {choice:?}"))
     }
     /// Enter or finish the owner sketch edit; example: `work.edit_sketch_from_gui(true)?`.
     fn edit_sketch_from_gui(&mut self, start: bool) -> Result<bool, String> {

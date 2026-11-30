@@ -22,6 +22,7 @@ pub(super) fn draw(
     );
     crate::sketch::scale_tool::panel(ui, state, precise, parameters, actions, &docks.sketch_scale);
     crate::sketch::stretch_tool::panel(ui, state, precise, actions, &docks.sketch_stretch);
+    crate::sketch::mirror_tool::panel(ui, state, actions, &docks.sketch_mirror);
     crate::sketch::chamfer::panel(ui, state, parameters, actions, &docks.sketch_chamfer);
     crate::sketch::auto_dimension::panel(ui, state, actions, &docks.auto_dimension);
     crate::sketch::inspect::measure_panel(ui, state, actions, &docks.measure);

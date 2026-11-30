@@ -82,6 +82,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         }
         GuiShellAction::Mirror(crate::GuiMirrorAction::Open)
         | GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open)
+        | GuiShellAction::SketchMirror(crate::GuiSketchMirrorAction::Start)
         | GuiShellAction::SpatialSketch(
             crate::GuiSpatialSketchAction::StartMirror
             | crate::GuiSpatialSketchAction::RepeatMirror,

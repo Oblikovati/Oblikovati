@@ -16,6 +16,7 @@ pub(crate) enum SketchToolState {
     Stretch(Box<crate::owner::sketch_interaction::sketch_stretch::SketchStretchState>),
     Trim(Box<crate::owner::sketch_interaction::sketch_trim::SketchTrimState>),
     Offset(Box<crate::owner::sketch_interaction::sketch_offset::SketchOffsetState>),
+    Mirror(Box<crate::owner::sketch_interaction::sketch_mirror::SketchMirrorState>),
     Placement(Box<SketchPlacementState>),
     Geometric(Box<SketchGeometricState>),
     Dimension(Box<crate::sketch_dimension::SketchDimensionState>),
@@ -35,6 +36,7 @@ impl SketchToolState {
             Self::Stretch(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Trim(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Offset(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::Mirror(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Placement(tool) => (tool.document, tool.sketch, tool.generation),
             Self::Text(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Fillet(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
@@ -60,6 +62,7 @@ impl SketchToolState {
             Self::Stretch(_) => "Stretch",
             Self::Trim(_) => "Trim",
             Self::Offset(_) => "Offset",
+            Self::Mirror(_) => "Mirror",
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",
             Self::Chamfer(_) => "Chamfer",
@@ -86,6 +89,7 @@ impl SketchToolState {
             Self::Rotate(tool) if tool.accepts_geometry() => Some(tool.edit),
             Self::Scale(tool) if tool.accepts_geometry() => Some(tool.edit),
             Self::Stretch(tool) if tool.accepts_geometry() => Some(tool.edit),
+            Self::Mirror(tool) if tool.accepts_geometry() => Some(tool.edit),
             _ => None,
         }
     }
@@ -99,6 +103,7 @@ impl SketchToolState {
                 | Self::Stretch(_)
                 | Self::Trim(_)
                 | Self::Offset(_)
+                | Self::Mirror(_)
         )
     }
     pub(crate) fn transform_preview(

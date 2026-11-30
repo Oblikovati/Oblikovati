@@ -113,4 +113,15 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
         self.session
             .offset_sketch_curves(sketch, curves, distance_cm, side_point, options)
     }
+    /// Mirror selected 2D sketch entities across `mirror_line` in one atomic history step.
+    pub fn mirror_sketch_entities(
+        &mut self,
+        sketch: DocumentSketchId,
+        entities: &[SketchEntityId],
+        mirror_line: SketchEntityId,
+        self_symmetric: bool,
+    ) -> Result<crate::SketchMirrorOutcome, CommandError<SketchError>> {
+        self.session
+            .mirror_sketch_entities(sketch, entities, mirror_line, self_symmetric)
+    }
 }
