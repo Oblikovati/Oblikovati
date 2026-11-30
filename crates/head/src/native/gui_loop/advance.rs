@@ -30,6 +30,16 @@ impl NativeGui {
         self.engine.reject_extrusion(request, cause);
         self.deadline = Some(Duration::ZERO);
     }
+    pub(super) fn refresh_gui_resources(&mut self) -> Result<(), String> {
+        let resources = self.engine.resources();
+        if &self.textures == resources {
+            return Ok(());
+        }
+        self.compiler = GuiFrameCompiler::with_resources(resources)?;
+        self.textures = resources.clone();
+        self.dirty = true;
+        Ok(())
+    }
 }
 
 #[cfg(target_os = "linux")]

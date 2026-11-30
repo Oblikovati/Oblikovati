@@ -61,6 +61,23 @@ fn monitor_density_change_rebuilds_the_gui_font_atlas() {
     assert!(gui.engine.atlas().rgba.len() > original.rgba.len());
 }
 #[test]
+fn backing_scale_change_triggers_redraw_without_a_resize_event() {
+    let mut gui = NativeGui::new(None).unwrap();
+    let commands = GuiCommandState::default();
+    gui.step_scaled(Duration::ZERO, [2160, 1350], 1.0, None, &commands, None)
+        .unwrap();
+    // Settle pending layout frames at 1.0x.
+    for tick in 1..6 {
+        gui.step_scaled(GUI_TICK * tick, [2160, 1350], 1.0, None, &commands, None)
+            .unwrap();
+    }
+    let atlas_1x = gui.engine.atlas().clone();
+    gui.step_scaled(GUI_TICK * 10, [2160, 1350], 1.5, None, &commands, None)
+        .unwrap();
+    assert_ne!(atlas_1x, *gui.engine.atlas());
+    assert!(gui.engine.atlas().rgba.len() > atlas_1x.rgba.len());
+}
+#[test]
 fn fit_area_requires_a_current_nonempty_layout() {
     let mut gui = NativeGui::new(None).unwrap();
     assert!(gui.document_area([640, 480]).is_err());
