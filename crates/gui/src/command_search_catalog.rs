@@ -130,6 +130,16 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         },
     },
     SearchableCommand {
+        label: "Y Parallel",
+        category: "3D Sketch > Constrain > Y Parallel",
+        keywords: "parallel with y axis",
+        action: || {
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
+                SpatialAxis::Y,
+            ))
+        },
+    },
+    SearchableCommand {
         label: "XY Parallel",
         category: "3D Sketch > Constrain > XY Parallel",
         keywords: "x parallel parallel with xy plane",
@@ -146,6 +156,16 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || {
             GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
                 SpatialAxis::Xz,
+            ))
+        },
+    },
+    SearchableCommand {
+        label: "YZ Parallel",
+        category: "3D Sketch > Constrain > YZ Parallel",
+        keywords: "y parallel parallel with yz plane",
+        action: || {
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
+                SpatialAxis::Yz,
             ))
         },
     },

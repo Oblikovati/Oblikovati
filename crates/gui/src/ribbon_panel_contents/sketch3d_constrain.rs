@@ -222,4 +222,21 @@ pub(crate) fn constrain_controls(
             actions,
         );
     }
+    icons.cursor(ui, origin, [c4, 22.0]);
+    icons.command_button(
+        ui,
+        "Y Parallel",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartParallelAxis(SpatialAxis::Y)),
+        state,
+        w4,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Parallel with Y Axis");
+            ui.separator();
+            ui.text("Constrains selected linear geometry parallel to the Y axis.");
+            ui.text("Select sketch geometry or spline handles.");
+        });
+    }
 }

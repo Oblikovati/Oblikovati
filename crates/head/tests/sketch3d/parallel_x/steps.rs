@@ -125,13 +125,27 @@ fn first_result_x_parallel(world: &mut ApplicationWorld) {
 
 #[then("the next command result appears under \"3D Sketch > Constrain > XY Parallel\"")]
 fn second_result_xy_parallel(world: &mut ApplicationWorld) {
-    let y_x = result_y(world, "3DSketch>Constrain>XParallel");
     let y_xy = result_y(world, "3DSketch>Constrain>XYParallel");
-    let y_xz = result_y(world, "3DSketch>Constrain>XZParallel");
-    assert!(
-        y_x < y_xy && y_xy < y_xz,
-        "expected XY Parallel between X Parallel and XZ Parallel ({y_x} < {y_xy} < {y_xz})"
-    );
+    if world
+        .frame
+        .runs
+        .iter()
+        .any(|run| run.text.contains("3DSketch>Constrain>XParallel"))
+    {
+        let y_x = result_y(world, "3DSketch>Constrain>XParallel");
+        let y_xz = result_y(world, "3DSketch>Constrain>XZParallel");
+        assert!(
+            y_x < y_xy && y_xy < y_xz,
+            "expected XY Parallel between X Parallel and XZ Parallel ({y_x} < {y_xy} < {y_xz})"
+        );
+    } else {
+        let y_y = result_y(world, "3DSketch>Constrain>YParallel");
+        let y_yz = result_y(world, "3DSketch>Constrain>YZParallel");
+        assert!(
+            y_y < y_xy && y_xy < y_yz,
+            "expected XY Parallel between Y Parallel and YZ Parallel ({y_y} < {y_xy} < {y_yz})"
+        );
+    }
 }
 
 #[then("the third command result appears under \"3D Sketch > Constrain > XZ Parallel\"")]
@@ -282,20 +296,39 @@ fn parallel_x_remains_active(world: &mut ApplicationWorld) {
 }
 
 #[then("the parallel relation remains applied to the line")]
-fn parallel_x_relation_remains_applied(world: &mut ApplicationWorld) {
+fn parallel_axis_relation_remains_applied(world: &mut ApplicationWorld) {
     let sketch = active_spatial_sketch(world);
     let line = &sketch.lines()[0];
-    assert!(
-        sketch
-            .axis_constraints()
-            .iter()
-            .any(|c| c.line == line.id && c.axis == SpatialAxis::X),
-        "expected SpatialAxis::X constraint on line {:?}",
-        line.id
-    );
+    let constraint = sketch
+        .axis_constraints()
+        .iter()
+        .find(|c| c.line == line.id)
+        .unwrap_or_else(|| panic!("expected axis-parallel constraint on line {:?}", line.id));
     let (a, b) = sketch.line_endpoints(line).expect("line endpoints");
-    assert!(
-        (b[1] - a[1]).abs() < 1e-6 && (b[2] - a[2]).abs() < 1e-6,
-        "expected line to remain parallel to X axis"
-    );
+    match constraint.axis {
+        SpatialAxis::X => assert!(
+            (b[1] - a[1]).abs() < 1e-6 && (b[2] - a[2]).abs() < 1e-6,
+            "expected line to remain parallel to X axis"
+        ),
+        SpatialAxis::Y => assert!(
+            (b[0] - a[0]).abs() < 1e-6 && (b[2] - a[2]).abs() < 1e-6,
+            "expected line to remain parallel to Y axis"
+        ),
+        SpatialAxis::Z => assert!(
+            (b[0] - a[0]).abs() < 1e-6 && (b[1] - a[1]).abs() < 1e-6,
+            "expected line to remain parallel to Z axis"
+        ),
+        SpatialAxis::Xy => assert!(
+            (b[2] - a[2]).abs() < 1e-6,
+            "expected line to remain parallel to XY plane"
+        ),
+        SpatialAxis::Yz => assert!(
+            (b[0] - a[0]).abs() < 1e-6,
+            "expected line to remain parallel to YZ plane"
+        ),
+        SpatialAxis::Xz => assert!(
+            (b[1] - a[1]).abs() < 1e-6,
+            "expected line to remain parallel to XZ plane"
+        ),
+    }
 }
