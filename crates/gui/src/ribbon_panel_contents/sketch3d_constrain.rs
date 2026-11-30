@@ -11,12 +11,13 @@ pub(crate) fn constrain_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let w0 = [54.0, 20.0];
-    let w1 = [70.0, 20.0];
-    let w2 = [82.0, 20.0];
-    let w3 = [102.0, 20.0];
-    let w4 = [108.0, 20.0];
-    let (c0, c1, c2, c3, c4) = (0.0, 57.0, 130.0, 215.0, 320.0);
+    let w0 = [48.0, 20.0];
+    let w1 = [60.0, 20.0];
+    let w2 = [72.0, 20.0];
+    let w3 = [86.0, 20.0];
+    let w4 = [90.0, 20.0];
+    let w5 = [62.0, 20.0];
+    let (c0, c1, c2, c3, c4, c5) = (0.0, 50.0, 112.0, 186.0, 274.0, 366.0);
 
     icons.cursor(ui, origin, [c1, 0.0]);
     icons.command_button(
@@ -254,6 +255,23 @@ pub(crate) fn constrain_controls(
             ui.separator();
             ui.text("Constrains selected linear geometry parallel to the Z axis.");
             ui.text("Select sketch geometry or spline handles.");
+        });
+    }
+    icons.cursor(ui, origin, [c5, 0.0]);
+    icons.command_button(
+        ui,
+        "XY Parallel",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartParallelAxis(SpatialAxis::Xy)),
+        state,
+        w5,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Parallel with XY Plane");
+            ui.separator();
+            ui.text("Constrains selected geometry parallel to the XY plane.");
+            ui.text("Select line, arc, or spline.");
         });
     }
 }

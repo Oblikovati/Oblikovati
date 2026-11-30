@@ -274,6 +274,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
             oblikovati_model::spatial_sketch::SpatialAxis::Z,
         )) => IconGlyph::ParallelZ,
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
+            oblikovati_model::spatial_sketch::SpatialAxis::Xy,
+        )) => IconGlyph::ParallelXy,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(_)) => {
             IconGlyph::Parallel
         }
