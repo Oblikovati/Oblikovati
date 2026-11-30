@@ -79,6 +79,7 @@ pub(in crate::owner) fn reset_constraint_tools(st: &mut SpatialLineToolState) {
     st.split.reset_for_sketch();
     st.transform.reset_for_sketch();
     st.mirror.reset_for_sketch();
+    st.silhouette.reset_for_sketch();
     st.dimension.reset_tool();
     st.fix.reset_tool();
 }
@@ -471,8 +472,7 @@ fn parallel_glyph_position(
     sketch: &SpatialSketch,
     rel: &SpatialSketchParallelConstraint,
 ) -> Option<[f64; 3]> {
-    let line = sketch.line(rel.first_line)?;
-    let (a, b) = sketch.line_endpoints(line)?;
+    let (a, b) = sketch.line_endpoints(sketch.line(rel.first_line)?)?;
     Some([
         (a[0] + b[0]) * 0.5,
         (a[1] + b[1]) * 0.5 + 0.30,

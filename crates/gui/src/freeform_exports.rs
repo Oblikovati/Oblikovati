@@ -107,6 +107,9 @@ pub use crate::helical_curve_dialog::line_types::{
     GuiSpatialPointState, GuiSpatialProjectOutputMode, GuiSpatialProjectPickMode,
     GuiSpatialProjectToSurfaceState,
 };
+pub use crate::helical_curve_dialog::silhouette_types::{
+    GuiSpatialSilhouettePickMode, GuiSpatialSilhouetteState,
+};
 pub use crate::helical_curve_dialog::transform_types::{
     GuiSpatialTransformInlineInput, GuiSpatialTransformMode, GuiSpatialTransformPickMode,
     GuiSpatialTransformSpace, GuiSpatialTransformState,

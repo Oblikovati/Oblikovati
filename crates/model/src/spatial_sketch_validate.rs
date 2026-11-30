@@ -156,6 +156,7 @@ impl SpatialSketch {
                 .iter()
                 .zip(&other.projected_curves)
                 .all(|(a, b)| a.same_recipe(b))
+            && self.silhouette_curves == other.silhouette_curves
             && self.center_points == other.center_points
             && self.arcs.len() == other.arcs.len()
             && self
@@ -221,6 +222,7 @@ impl SpatialSketch {
             included_curves: self.included_curves.clone(),
             intersection_curves: self.intersection_curves.clone(),
             projected_curves: self.projected_curves.clone(),
+            silhouette_curves: self.silhouette_curves.clone(),
             center_points: self.center_points.clone(),
             helices: self.helices.clone(),
             constraints: self.constraints.clone(),
@@ -270,6 +272,7 @@ impl SpatialSketch {
         built.set_validated_included_curves(recipe.included_curves.clone())?;
         built.set_validated_intersection_curves(recipe.intersection_curves.clone())?;
         built.set_validated_projected_curves(recipe.projected_curves.clone())?;
+        built.set_validated_silhouette_curves(recipe.silhouette_curves.clone())?;
         Ok(built)
     }
 
@@ -461,35 +464,6 @@ impl SpatialSketch {
             self.equal_constraints,
             parallel_constraints,
             self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
-    }
-
-    /// Replace points and perpendicular constraints while preserving all other sketch geometry.
-    pub fn with_points_and_perpendicular_constraints(
-        self,
-        points: Vec<SpatialSketchPoint>,
-        perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
-    ) -> Result<Self, String> {
-        Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            perpendicular_constraints,
             self.tangent_constraints,
             self.length_annotations,
             self.radius_annotations,

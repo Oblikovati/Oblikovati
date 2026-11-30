@@ -10,6 +10,8 @@ pub(in crate::owner) mod intersection;
 pub(in crate::owner) mod on_face;
 #[path = "owner_spatial_sketch_project_to_surface.rs"]
 pub(in crate::owner) mod project_to_surface;
+#[path = "owner_spatial_sketch_silhouette.rs"]
+pub(in crate::owner) mod silhouette;
 #[path = "owner_spatial_sketch_smooth.rs"]
 pub(in crate::owner) mod smooth;
 #[path = "owner_spatial_sketch_transform.rs"]
@@ -64,6 +66,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub split: super::split::SpatialSplitToolState,
     pub transform: transform::SpatialTransformToolState,
     pub mirror: super::mirror::SpatialMirrorToolState,
+    pub silhouette: silhouette::SpatialSilhouetteToolState,
     pub dimension: super::dimension::SpatialDimensionToolState,
     pub spline: SpatialSplineToolState,
     pub first_point: Option<([f64; 3], Option<SketchEntityId>, Option<SketchEntityId>)>,
@@ -213,6 +216,7 @@ impl<
             split_active: st.split.active,
             transform: st.transform.gui_state(),
             mirror: st.mirror.gui_state(),
+            silhouette: st.silhouette.gui_state(),
             dimension: st.dimension.gui_state(sketch_id, spatial_snap),
             coincident_active: st.coincident.active,
             coincident_has_first: st.coincident.first.is_some(),
@@ -262,7 +266,10 @@ impl<
         let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
             return Ok(false);
         };
-        if let Some(res) = self.dispatch_spatial_curve_on_face_action(document, &action) {
+        if let Some(res) = self
+            .dispatch_spatial_curve_on_face_action(document, &action)
+            .or_else(|| self.dispatch_spatial_silhouette_action(document, &action))
+        {
             return res;
         }
         if let Some(res) = self.dispatch_spatial_intersection_action(document, &action) {
@@ -443,6 +450,11 @@ impl<
         }
         if let Some(handled) =
             self.pick_spatial_draw_or_surface_tool(document, sketch_id, ray, tol)?
+        {
+            return Ok(Some(handled));
+        }
+        if let Some(handled) =
+            self.pick_spatial_silhouette_or_curve_on_face(document, sketch_id, ray)?
         {
             return Ok(Some(handled));
         }

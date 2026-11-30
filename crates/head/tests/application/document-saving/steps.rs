@@ -123,7 +123,7 @@ fn dialog_closes(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
     world.expect_no_text(SAVE_IN);
     world.expect_no_text("General Properties");
-    for title in "Customize|Edit Annotation Scale|Stitch|Trim Surface|Crease|Uncrease|Insert Edge|Symmetry|Subdivide|Weld Vertices|Make Uniform|Mirror Components|Create In-Place Component|Constraint Visibility|3D Intersection Curve|Project Curve to Surface".split('|') {
+    for title in "Customize|Edit Annotation Scale|Stitch|Trim Surface|Crease|Uncrease|Insert Edge|Symmetry|Subdivide|Weld Vertices|Make Uniform|Mirror Components|Create In-Place Component|Constraint Visibility|3D Intersection Curve|Project Curve to Surface|Create Silhouette Curve".split('|') {
         assert!(super::diagnostics::window_geometry(title).is_none());
     }
 }

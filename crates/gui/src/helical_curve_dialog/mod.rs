@@ -11,6 +11,8 @@ pub(crate) mod line_ui;
 pub(crate) mod mirror_ui;
 pub(crate) mod point_ui;
 pub(crate) mod project_to_surface_ui;
+pub mod silhouette_types;
+pub(crate) mod silhouette_ui;
 pub mod transform_types;
 pub(crate) mod transform_ui;
 pub mod types;

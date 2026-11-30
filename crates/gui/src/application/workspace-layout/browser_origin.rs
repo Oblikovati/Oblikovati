@@ -120,14 +120,23 @@ pub(crate) fn origin_row(
                 crate::GuiSpatialSketchAction::PickTransformOriginAxis(axis),
             ));
         }
-        if let Some(axis) = picked_axis
-            && state.spatial_line.as_ref().is_some_and(|l| {
+        if let Some(axis) = picked_axis {
+            if state.spatial_line.as_ref().is_some_and(|l| {
                 l.project_to_surface.active && l.project_to_surface.direction_enabled
-            })
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                crate::GuiSpatialSketchAction::PickProjectToSurfaceDirection(axis),
-            ));
+            }) {
+                actions.push(GuiShellAction::SpatialSketch(
+                    crate::GuiSpatialSketchAction::PickProjectToSurfaceDirection(axis.clone()),
+                ));
+            }
+            if state
+                .spatial_line
+                .as_ref()
+                .is_some_and(|l| l.silhouette.active && l.silhouette.update_error.is_none())
+            {
+                actions.push(GuiShellAction::SpatialSketch(
+                    crate::GuiSpatialSketchAction::PickSilhouetteOriginAxis(axis),
+                ));
+            }
         }
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {

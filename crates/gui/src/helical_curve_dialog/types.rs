@@ -229,6 +229,20 @@ pub enum GuiSpatialSketchAction {
         sketch: DocumentSketchId,
         curve: SketchEntityId,
     },
+    OpenSilhouetteCurve,
+    EditSilhouetteCurve {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    SetSilhouettePickMode(super::silhouette_types::GuiSpatialSilhouettePickMode),
+    PickSilhouetteOriginAxis(oblikovati_model::feature::work_axis::WorkAxisReference),
+    ToggleSilhouetteExcludeStraight,
+    ToggleSilhouetteExcludeInternal,
+    CommitSilhouetteCurve {
+        keep_open: bool,
+    },
+    CancelSilhouetteCurve,
+    EditSilhouetteAfterError,
     HideSelectedConstraint,
     ClearSelection,
     OpenHelicalCurve,
@@ -354,6 +368,15 @@ impl GuiSpatialSketchAction {
             | Self::ToggleCurveOnFaceClosed { .. }
             | Self::BreakCurveOnFaceLink { .. }
             | Self::DeleteCurveOnFace { .. }
+            | Self::OpenSilhouetteCurve
+            | Self::EditSilhouetteCurve { .. }
+            | Self::SetSilhouettePickMode(_)
+            | Self::PickSilhouetteOriginAxis(_)
+            | Self::ToggleSilhouetteExcludeStraight
+            | Self::ToggleSilhouetteExcludeInternal
+            | Self::CommitSilhouetteCurve { .. }
+            | Self::CancelSilhouetteCurve
+            | Self::EditSilhouetteAfterError
             | Self::HideSelectedConstraint
             | Self::ClearSelection
             | Self::OpenHelicalCurve => in_spatial,

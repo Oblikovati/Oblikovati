@@ -9,6 +9,15 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
     if super::super::sketch3d_intersection_curve::handle_cancel(world) {
         return;
     }
+    for title in ["Silhouette Curve Update Error", "Create Silhouette Curve"] {
+        if diagnostics::window_geometry(title).is_some() {
+            let at = diagnostics::pointer_pixels(world.run_in_window(title, "Cancel").center());
+            world.click(at);
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
+    }
     if world
         .state()
         .spatial_line
