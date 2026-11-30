@@ -285,6 +285,8 @@ mod parameter_bound;
 mod parameter_stamp;
 pub use parameter_bound::{ConditionalParameterBound, conditional_parameter_bound};
 
+mod extend;
 mod projected_center;
+pub use extend::SketchExtendEdit;
 mod trim;
 pub use trim::{SketchTrimEdit, SketchTrimReport};

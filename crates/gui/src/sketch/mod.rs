@@ -42,6 +42,7 @@ pub(crate) fn draw_viewport_overlays(
     constraint_glyphs::draw_constraint_glyphs(ui, request)
 }
 pub(crate) mod copy_tool;
+pub(crate) mod extend;
 pub(crate) mod mirror_tool;
 pub(crate) mod move_tool;
 pub(crate) mod offset_tool;
@@ -49,3 +50,13 @@ pub(crate) mod rotate_tool;
 pub(crate) mod scale_tool;
 pub(crate) mod stretch_tool;
 pub(crate) mod trim;
+
+/// Render active sketch modify command context menus (Trim, Extend).
+pub(crate) fn draw_command_menus(
+    ui: &imgui::Ui,
+    state: &crate::GuiCommandState,
+    actions: &mut Vec<crate::GuiShellAction>,
+) {
+    trim::command_menu(ui, state, actions);
+    extend::command_menu(ui, state, actions);
+}

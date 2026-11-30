@@ -353,6 +353,7 @@ mod tests {
     }
 }
 
+mod sketch_extend;
 mod sketch_split;
 mod sketch_trim;
 

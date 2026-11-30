@@ -254,6 +254,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SetPromptMode { id, mode } => owner.set_prompt_mode_from_gui(*id, *mode),
         GuiShellAction::SketchChamfer(action) => owner.sketch_chamfer_from_gui(action.clone()),
         GuiShellAction::SketchTrim(action) => owner.sketch_trim_from_gui(*action),
+        GuiShellAction::SketchExtend(action) => owner.sketch_extend_from_gui(*action),
         GuiShellAction::SketchOffset(action) => owner.sketch_offset_from_gui(*action),
         GuiShellAction::SketchMirror(action) => owner.sketch_mirror_from_gui(*action),
         GuiShellAction::SketchText(action) => owner.sketch_text_from_gui(action.clone()),

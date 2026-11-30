@@ -2,6 +2,8 @@
 use super::*;
 #[path = "owner_sketch_copy.rs"]
 pub(crate) mod sketch_copy;
+#[path = "owner_sketch_extend.rs"]
+pub(crate) mod sketch_extend;
 #[path = "owner_sketch_mirror.rs"]
 pub(crate) mod sketch_mirror;
 #[path = "owner_sketch_offset.rs"]
@@ -76,6 +78,7 @@ impl<
             Some(SketchToolState::Scale(tool)) => tool.edit,
             Some(SketchToolState::Stretch(tool)) => tool.edit,
             Some(SketchToolState::Trim(tool)) => tool.edit,
+            Some(SketchToolState::Extend(tool)) => tool.edit,
             Some(SketchToolState::Offset(tool)) => tool.edit,
             Some(SketchToolState::Mirror(tool)) => tool.edit,
             _ => return Ok(()),
@@ -154,6 +157,7 @@ impl<
                 self.process_sketch_stretch(tool, event, window)
             }
             Some(SketchToolState::Trim(tool)) => self.process_sketch_trim(tool, event, window),
+            Some(SketchToolState::Extend(tool)) => self.process_sketch_extend(tool, event, window),
             Some(SketchToolState::Offset(tool)) => self.process_sketch_offset(tool, event, window),
             Some(SketchToolState::Mirror(tool)) => self.process_sketch_mirror(tool, event, window),
             Some(SketchToolState::Placement(tool)) => {

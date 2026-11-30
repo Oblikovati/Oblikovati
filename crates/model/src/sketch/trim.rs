@@ -221,7 +221,7 @@ impl Sketch2D {
         })
     }
 
-    fn rewire_arc_endpoint(
+    pub(super) fn rewire_arc_endpoint(
         &mut self,
         arc_id: SketchEntityId,
         replace_start: bool,
@@ -243,7 +243,7 @@ impl Sketch2D {
         Ok(())
     }
 
-    fn prune_orphan_defining_points(&mut self) -> Result<(), SketchError> {
+    pub(super) fn prune_orphan_defining_points(&mut self) -> Result<(), SketchError> {
         let referenced: BTreeSet<SketchEntityId> = entity_geometry::catalogue(self)
             .into_values()
             .flat_map(|shape| shape.ownership_dependencies())
