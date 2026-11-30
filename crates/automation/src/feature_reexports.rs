@@ -4,10 +4,13 @@ pub use super::bend_part::{
     BendPartInputs, PreparedBendPart, build_bend_part_definition, prepare_bend_part_definition,
     replace_bend_part,
 };
+pub use super::body_commands::BODY_COMMAND_METHODS;
+pub use super::body_queries::BODY_EXTENDED_QUERY_METHODS;
 pub use super::boundary_patch::{
     BoundaryPatchInputs, PreparedBoundaryPatch, build_boundary_patch_definition,
     prepare_boundary_patch_definition, replace_boundary_patch,
 };
+pub use super::brep_host::BREP_METHODS;
 pub use super::chamfer::{PreparedChamfer, prepare_chamfer};
 pub use super::chamfer_v2::{
     ChamferV2Inputs, build_chamfer_v2_definition, prepare_chamfer_v2, replace_chamfer,
@@ -17,6 +20,7 @@ pub use super::circular_pattern::{
     prepare_circular_pattern_definition, replace_circular_pattern,
 };
 pub use super::coil::{CoilInputs, PreparedCoil, build_coil_definition, prepare_coil_definition};
+pub use super::color_schemes::COLOR_SCHEME_METHODS;
 pub use super::combine::{
     CombineInputs, PreparedCombine, build_combine_definition, prepare_combine_definition,
     replace_combine,
@@ -104,3 +108,4 @@ pub use super::sketch_driven_pattern::{
     PreparedSketchDrivenPattern, SketchDrivenPatternInputs, build_sketch_driven_pattern_definition,
     prepare_sketch_driven_pattern_definition, replace_sketch_driven_pattern,
 };
+pub use super::themes::{THEME_QUERY_METHODS, ThemeQueryHost};
