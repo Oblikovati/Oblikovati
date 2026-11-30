@@ -169,8 +169,8 @@ pub(crate) fn orientation_menu(
     };
     for (label, value) in [
         ("Aligned", "aligned"),
-        ("Horizontal", "horizontal"),
         ("Vertical", "vertical"),
+        ("Horizontal", "horizontal"),
     ] {
         let action = GuiShellAction::Dimension(GuiDimensionAction::SetOrientation(value.into()));
         if ui
@@ -181,6 +181,28 @@ pub(crate) fn orientation_menu(
         {
             actions.push(action);
         }
+    }
+    ui.separator();
+    let edit_checked = state
+        .document_sketch_settings
+        .as_ref()
+        .is_none_or(|settings| settings.edit_dimensions_when_created);
+    if ui
+        .menu_item_config("Edit Dimension")
+        .selected(edit_checked)
+        .enabled(state.document.is_some() && state.document_sketch_settings.is_some())
+        .build()
+        && let (Some(document), Some(expected)) =
+            (state.document, state.document_sketch_settings.clone())
+    {
+        let mut settings = expected.clone();
+        settings.edit_dimensions_when_created = !edit_checked;
+        actions.push(GuiShellAction::SetDocumentSketchSettings {
+            request_id: 0,
+            document,
+            expected,
+            settings,
+        });
     }
 }
 

@@ -91,6 +91,8 @@ mod copy_hourglass_steps;
 mod copy_precise_steps;
 #[path = "degrees-of-freedom/steps.rs"]
 mod degrees_of_freedom;
+#[path = "dimension-aligned/steps.rs"]
+mod dimension_aligned;
 #[path = "dimension-diameter/steps.rs"]
 mod dimension_diameter;
 #[path = "dimension-driven/steps.rs"]
@@ -400,6 +402,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "construction",
     "copy",
     "degrees-of-freedom",
+    "dimension-aligned",
     "dimension-diameter",
     "dimension-driven",
     "dimension-edit",

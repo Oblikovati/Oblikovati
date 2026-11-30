@@ -125,6 +125,7 @@ impl<
                                 control_vertices: added_ids,
                                 construction,
                                 polygon_visible: true,
+                                kind: Default::default(),
                             });
                         }
                         current.with_splines_and_points(points, splines)?

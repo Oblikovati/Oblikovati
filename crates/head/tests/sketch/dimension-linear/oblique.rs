@@ -37,8 +37,12 @@ fn click_horizontal_row(world: &mut ApplicationWorld) {
 #[when("the preview is placed")]
 fn place_preview(world: &mut ApplicationWorld) {
     let place = if world.edited_geometry().lines().len() == 1 {
+        let a = line_point_sketch(world, 0, 0.0);
+        let b = line_point_sketch(world, 0, 1.0);
+        let span = (b[0] - a[0]).hypot(b[1] - a[1]);
+        let d = (span * 0.35).clamp(0.15, 1.5);
         let p = line_point_sketch(world, 0, 0.5);
-        world.sketch_pixel_of([p[0] + 1.5, p[1] - 1.5])
+        world.sketch_pixel_of([p[0] + d, p[1] - d])
     } else {
         world.sketch_pixel_of([1.0, 2.0])
     };
