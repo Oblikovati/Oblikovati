@@ -44,6 +44,15 @@ const FILE_METHOD_GROUPS: &[&[&str]] = &[
     &DATUM_QUERY_METHODS,
     &DERIVED_COMMAND_METHODS,
     &[METHOD_DOCUMENTS_LIST_ATTACHMENTS],
+    &views_styles_api::STYLES_METHODS,
+    &views_styles_api::LIGHTING_METHODS,
+    &views_styles_api::VIEWS_METHODS,
+    &views_styles_api::VIEW_METHODS,
+    &views_styles_api::DISPLAY_METHODS,
+    &views_styles_api::DOCUMENT_DISPLAY_METHODS,
+    &views_styles_api::CLIENT_GRAPHICS_METHODS,
+    &views_styles_api::FONTS_METHODS,
+    &views_styles_api::MODEL_EXT_METHODS,
 ];
 /// Discover the ported file-owner routes in stable order; argument/owner preconditions still apply.
 /// Example: `ScriptProgram { methods: file_host_methods(), ..program }` builds its Lua groups from these names.
@@ -99,6 +108,15 @@ mod tests {
             &SKETCH_COMMAND_METHODS,
             &EDIT_METHODS,
             &QUERY_METHODS,
+            &views_styles_api::STYLES_METHODS,
+            &views_styles_api::LIGHTING_METHODS,
+            &views_styles_api::VIEWS_METHODS,
+            &views_styles_api::VIEW_METHODS,
+            &views_styles_api::DISPLAY_METHODS,
+            &views_styles_api::DOCUMENT_DISPLAY_METHODS,
+            &views_styles_api::CLIENT_GRAPHICS_METHODS,
+            &views_styles_api::FONTS_METHODS,
+            &views_styles_api::MODEL_EXT_METHODS,
         ] {
             assert!(
                 group

@@ -475,6 +475,7 @@ mod part_sketch_continuity;
 mod part_topology;
 mod part_update;
 mod themes;
+mod views_styles_api;
 
 #[cfg(test)]
 #[allow(dead_code)]
