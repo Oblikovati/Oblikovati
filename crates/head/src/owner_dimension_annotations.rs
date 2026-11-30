@@ -216,6 +216,9 @@ pub(super) fn dimension_annotation(
     parameter: u64,
 ) -> Result<Option<HeadDimensionAnnotation>, String> {
     let geometry = sketch.geometry();
+    if is_collapsed_arc_length(geometry, id) {
+        return Ok(None);
+    }
     let Some(position) = geometry
         .dimension_text_point(id)
         .map_err(|cause| cause.to_string())?
@@ -315,6 +318,21 @@ pub(super) fn dimension_annotation(
         role,
         edit,
     }))
+}
+fn is_collapsed_arc_length(
+    geometry: &oblikovati_model::sketch::Sketch2D,
+    id: oblikovati_model::sketch::SketchConstraintId,
+) -> bool {
+    geometry.constraints().iter().any(|row| {
+        row.id == id
+            && matches!(row.relation, oblikovati_model::sketch::PlanarConstraint::ArcLength { arc, .. }
+                if geometry.arc(arc).ok().is_some_and(|a| {
+                    let (Ok(c), Ok(s)) = (geometry.point(a.center), geometry.point(a.start)) else {
+                        return false;
+                    };
+                    (s.position[0] - c.position[0]).hypot(s.position[1] - c.position[1]) <= 1e-6
+                }))
+    })
 }
 fn is_linear_diameter(
     geometry: &oblikovati_model::sketch::Sketch2D,

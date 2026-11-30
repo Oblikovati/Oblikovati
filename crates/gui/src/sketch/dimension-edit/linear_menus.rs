@@ -9,6 +9,7 @@ use oblikovati_api::types::{
 const DUPLICATE_LINEAR_TITLE: &str = "Create Linear Dimension";
 const DUPLICATE_RADIAL_TITLE: &str = "Create Radial Dimension";
 const DUPLICATE_DIAMETER_TITLE: &str = "Create Diameter Dimension";
+const DUPLICATE_ARC_LENGTH_TITLE: &str = "Create Arc Length Dimension";
 const STYLE_ERROR_TITLE: &str = "Change Style of Multiple Sketch Objects";
 const ORIENTATION_MENU: &str = "##dimension-orientation-menu";
 const TYPE_MENU: &str = "##dimension-type-menu";
@@ -19,6 +20,8 @@ pub(super) fn modal_title(kind: &str) -> &'static str {
         DUPLICATE_DIAMETER_TITLE
     } else if kind == DIM_CONSTRAINT_RADIUS.0.as_ref() {
         DUPLICATE_RADIAL_TITLE
+    } else if kind == DIM_CONSTRAINT_ARC_LENGTH.0.as_ref() {
+        DUPLICATE_ARC_LENGTH_TITLE
     } else {
         DUPLICATE_LINEAR_TITLE
     }

@@ -14,19 +14,30 @@ pub(crate) fn duplicate_linear_dimension(geometry: &Sketch2D, request: &AddDimen
         .entities
         .as_deref()
         .and_then(|ids| <[u64; 1]>::try_from(ids).ok())
-        && (request.kind == DIM_CONSTRAINT_RADIUS.0.as_ref()
-            || request.kind == DIM_CONSTRAINT_DIAMETER.0.as_ref())
     {
         let target = SketchEntityId(curve);
-        return geometry.constraints().iter().any(|row| {
-            !geometry.dimension_is_reference(row.id).unwrap_or(false)
-                && matches!(
-                    row.relation,
-                    PlanarConstraint::Radius { curve, .. }
-                        | PlanarConstraint::Diameter { curve, .. }
-                        if curve == target
-                )
-        });
+        if request.kind == DIM_CONSTRAINT_RADIUS.0.as_ref()
+            || request.kind == DIM_CONSTRAINT_DIAMETER.0.as_ref()
+        {
+            return geometry.constraints().iter().any(|row| {
+                !geometry.dimension_is_reference(row.id).unwrap_or(false)
+                    && matches!(
+                        row.relation,
+                        PlanarConstraint::Radius { curve, .. }
+                            | PlanarConstraint::Diameter { curve, .. }
+                            if curve == target
+                    )
+            });
+        }
+        if request.kind == DIM_CONSTRAINT_ARC_LENGTH.0.as_ref() {
+            return geometry.constraints().iter().any(|row| {
+                !geometry.dimension_is_reference(row.id).unwrap_or(false)
+                    && matches!(
+                        row.relation,
+                        PlanarConstraint::ArcLength { arc, .. } if arc == target
+                    )
+            });
+        }
     }
     let Some([first, second]) = request
         .entities
@@ -98,6 +109,43 @@ pub(crate) fn line_midpoint_hit(
         let pa = geometry.point(a).map_err(|c| c.to_string())?.position;
         let pb = geometry.point(b).map_err(|c| c.to_string())?.position;
         let mid = [pa[0].midpoint(pb[0]), pa[1].midpoint(pb[1])];
+        if let Ok(mid_px) = window.sketch_pixel(plane, mid) {
+            let d = (f64::from(mid_px[0]) - f64::from(pixel[0]))
+                .hypot(f64::from(mid_px[1]) - f64::from(pixel[1]));
+            if d <= 3.5 && best.is_none_or(|(prev, _)| d < prev) {
+                best = Some((d, mid));
+            }
+        }
+    }
+    for arc in geometry.arcs() {
+        let center = geometry
+            .point(arc.center)
+            .map_err(|c| c.to_string())?
+            .position;
+        let start = geometry
+            .point(arc.start)
+            .map_err(|c| c.to_string())?
+            .position;
+        let end = geometry.point(arc.end).map_err(|c| c.to_string())?.position;
+        let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
+        if !radius.is_finite() || radius <= 1e-9 {
+            continue;
+        }
+        let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
+        let a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
+        let mut sweep = a1 - a0;
+        if arc.counter_clockwise {
+            if sweep <= 0. {
+                sweep += std::f64::consts::TAU;
+            }
+        } else if sweep >= 0. {
+            sweep -= std::f64::consts::TAU;
+        }
+        let mid_angle = a0 + sweep * 0.5;
+        let mid = [
+            center[0] + radius * mid_angle.cos(),
+            center[1] + radius * mid_angle.sin(),
+        ];
         if let Ok(mid_px) = window.sketch_pixel(plane, mid) {
             let d = (f64::from(mid_px[0]) - f64::from(pixel[0]))
                 .hypot(f64::from(mid_px[1]) - f64::from(pixel[1]));
