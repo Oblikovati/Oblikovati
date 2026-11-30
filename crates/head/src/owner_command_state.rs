@@ -492,6 +492,7 @@ impl<
                 .context_helix
                 .and_then(|(d, s, h)| (d == document).then_some((s, h))),
             spatial_line: self.gui_spatial_line_state(document),
+            document_loading: self.gui_document_loading(),
         })
     }
 }

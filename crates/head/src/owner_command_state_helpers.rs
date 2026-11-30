@@ -97,6 +97,7 @@ impl<
             template_sizes,
             template_size_issue,
             template_materials,
+            document_loading: self.gui_document_loading(),
             ..Default::default()
         }
     }

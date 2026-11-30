@@ -15,6 +15,8 @@ mod datum_overlay;
 mod datum_pick;
 #[path = "owner_documents.rs"]
 mod documents_gui;
+#[path = "owner_loading.rs"]
+mod loading;
 #[path = "owner_loft.rs"]
 mod loft;
 #[path = "owner_offset_plane.rs"]
@@ -145,6 +147,8 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     theme_store: Option<Box<dyn oblikovati_model::theme::ThemeSelectionStore>>,
     themes: Option<oblikovati_model::theme::ThemeLibrary>,
     datum_fallback_theme: Option<Result<oblikovati_model::theme::ThemeDefinition, String>>,
+    datum_bounds_cache: Option<datum_overlay::DatumBoundsCache>,
+    document_loading: Option<loading::DocumentLoadingOverlay>,
     work_plane_overlays_hidden: bool,
     window_captures: Option<crate::DesktopWindowCaptures>,
     model_state_table_cache: model_state_table::ModelStateTableCache,
@@ -279,6 +283,8 @@ impl<
             theme_store: None,
             themes: None,
             datum_fallback_theme: None,
+            datum_bounds_cache: None,
+            document_loading: None,
             work_plane_overlays_hidden: false,
             window_captures: None,
             files,
@@ -448,18 +454,6 @@ impl<
         self.dispatch
             .drain(budget, &host)
             .map_err(|error| error.to_string())
-    }
-    fn close_blockers(&self) -> Result<Vec<u64>, String> {
-        let workspace = self.files.workspace();
-        let mut blocked = Vec::new();
-        for id in workspace.documents() {
-            let session = workspace.session(*id).map_err(|e| e.to_string())?;
-            let dirty = workspace.needs_save(*id).map_err(|e| e.to_string())?;
-            if self.files.path(*id).is_err() || dirty || session.in_transaction() {
-                blocked.push(*id);
-            }
-        }
-        Ok(blocked)
     }
 }
 #[path = "owner_themes.rs"]

@@ -161,7 +161,13 @@ pub(crate) fn run_owner_frame(
     control.startup_ready = owner.startup_ready();
     control.pending |= activity.changed;
     control.pending |= publish_owner_sketches(window, owner)?;
-    control.pending |= publish_owner_scene(window, owner)?;
+    if control.options.frames != Some(1) && owner.defer_scene_for_loading() {
+        control.pending = true;
+        activity.pending = true;
+    } else {
+        control.pending |= publish_owner_scene(window, owner)?;
+        owner.clear_document_loading();
+    }
     control.pending |= window.set_datum_planes(&owner.datum_planes()?)?;
     control.pending |= synchronize_sketch_view(window, owner)?;
     control.pending |= publish_sketch_preview(window, owner)?;
