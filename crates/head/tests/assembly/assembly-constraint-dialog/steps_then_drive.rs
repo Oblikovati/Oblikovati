@@ -31,7 +31,9 @@ fn then_drive_open_5_15(world: &mut ApplicationWorld) {
 #[then("playback and position transport controls are visible")]
 #[then("Minimize dialog during recording is checked")]
 fn then_drive_defaults(world: &mut ApplicationWorld) {
-    if super::super::assembly_joint_dialog::handle_drive_minimize_checked(world) {
+    if super::super::common_relationship_drive::handle_drive_minimize_checked(world)
+        || super::super::assembly_joint_dialog::handle_drive_minimize_checked(world)
+    {
         return;
     }
     let d = drive_snap(world);
@@ -44,6 +46,9 @@ fn then_drive_defaults(world: &mut ApplicationWorld) {
 #[then("Repetitions offers Start/End and Start/End/Start")]
 #[then("an AVI rate field is visible")]
 fn then_drive_expanded_controls(world: &mut ApplicationWorld) {
+    if super::super::common_relationship_drive::handle_drive_expanded_controls(world) {
+        return;
+    }
     if super::super::assembly_joint_dialog::handle_drive_increment_offers(world) {
         let _ = super::super::assembly_joint_dialog::handle_drive_repetitions_offers(world);
         return;

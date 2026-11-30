@@ -76,6 +76,7 @@ pub(super) struct ActiveJointDriveDraft {
     pub(super) increment_steps_text: String,
     pub(super) repetition_mode: DriveRepetitionMode,
     pub(super) repetition_value_text: String,
+    pub(super) avi_rate_text: String,
 }
 
 #[derive(Clone, Debug)]

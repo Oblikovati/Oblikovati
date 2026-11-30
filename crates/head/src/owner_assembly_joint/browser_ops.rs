@@ -166,6 +166,7 @@ pub(super) fn drive_snapshot(d: &ActiveJointDriveDraft) -> GuiJointDriveSnapshot
         increment_steps_text: d.increment_steps_text.clone(),
         repetition_mode: d.repetition_mode,
         repetition_value_text: d.repetition_value_text.clone(),
+        avi_rate_text: d.avi_rate_text.clone(),
         ok_enabled: true,
     }
 }
