@@ -123,6 +123,7 @@ impl<
                             splines.push(SpatialSketchControlVertexSpline {
                                 id,
                                 control_vertices: added_ids,
+                                kind: oblikovati_model::spatial_sketch::SpatialSplineKind::ControlVertex,
                                 construction,
                                 polygon_visible: true,
                             });
