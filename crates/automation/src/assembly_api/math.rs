@@ -3,7 +3,7 @@
 
 use oblikovati_api::{Error, types::Matrix};
 
-pub(super) fn identity_matrix() -> Matrix {
+pub(crate) fn identity_matrix() -> Matrix {
     Matrix {
         cells: [
             1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
@@ -19,7 +19,7 @@ pub(super) fn matrix_or_identity(matrix: &Matrix) -> Matrix {
     }
 }
 
-pub(super) fn normalize_vec3(v: [f64; 3], method: &str, label: &str) -> Result<[f64; 3], Error> {
+pub(crate) fn normalize_vec3(v: [f64; 3], method: &str, label: &str) -> Result<[f64; 3], Error> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
     if !len.is_finite() || len <= 1e-12 {
         return Err(Error(format!("{method}: {label} {v:?} is not a direction")));
@@ -27,7 +27,7 @@ pub(super) fn normalize_vec3(v: [f64; 3], method: &str, label: &str) -> Result<[
     Ok([v[0] / len, v[1] / len, v[2] / len])
 }
 
-pub(super) fn mul_mat4(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
+pub(crate) fn mul_mat4(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
     let mut out = [0.0; 16];
     for r in 0..4 {
         for c in 0..4 {
@@ -40,7 +40,7 @@ pub(super) fn mul_mat4(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
     out
 }
 
-pub(super) fn translation_mat4(dx: f64, dy: f64, dz: f64) -> [f64; 16] {
+pub(crate) fn translation_mat4(dx: f64, dy: f64, dz: f64) -> [f64; 16] {
     [
         1.0, 0.0, 0.0, dx, 0.0, 1.0, 0.0, dy, 0.0, 0.0, 1.0, dz, 0.0, 0.0, 0.0, 1.0,
     ]
@@ -68,7 +68,7 @@ pub(super) fn reflection_mat4(origin: [f64; 3], n: [f64; 3]) -> [f64; 16] {
     ]
 }
 
-pub(super) fn rotation_about_axis_mat4(origin: [f64; 3], axis: [f64; 3], angle: f64) -> [f64; 16] {
+pub(crate) fn rotation_about_axis_mat4(origin: [f64; 3], axis: [f64; 3], angle: f64) -> [f64; 16] {
     let (s, c) = angle.sin_cos();
     let t = 1.0 - c;
     let [x, y, z] = axis;

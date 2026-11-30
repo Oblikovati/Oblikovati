@@ -160,6 +160,9 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 decode(method, request)
                     .and_then(|req| browser_panes::delete_pane(&mut self.ext.browser_panes, req)),
             ),
+            _ if crate::assembly_reps_api::handles(method) => {
+                Some(crate::assembly_reps_api::apply(self.files, method, request))
+            }
             _ => self
                 .ext
                 .views_styles
