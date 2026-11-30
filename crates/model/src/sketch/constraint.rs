@@ -54,6 +54,11 @@ pub enum PlanarConstraint {
         point: SketchEntityId,
         position: [f64; 2],
     },
+    FixCircle {
+        circle: SketchEntityId,
+        center: [f64; 2],
+        radius: f64,
+    },
     Ground {
         points: Vec<super::SketchPoint2D>,
     },
@@ -142,6 +147,12 @@ pub enum PlanarConstraint {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         signed: bool,
     },
+    CircleOffset {
+        source: SketchEntityId,
+        offset: SketchEntityId,
+        parameter: u64,
+        inward: bool,
+    },
     CornerSetback {
         points: [SketchEntityId; 3],
         parameter: u64,
@@ -174,6 +185,10 @@ pub enum PlanarConstraint {
         points: [SketchEntityId; 2],
         measure: DistanceMeasure,
         parameter: u64,
+    },
+    Symmetric {
+        elements: [SketchEntityId; 2],
+        axis: SketchEntityId,
     },
 }
 /// One ordered constraint with identity for diagnostics and later persistence.
@@ -218,6 +233,14 @@ impl Sketch2D {
         if let PlanarConstraint::Fix { position, .. } = relation {
             require_position(*position)?;
         }
+        if let PlanarConstraint::FixCircle { center, radius, .. } = relation {
+            require_position(*center)?;
+            if !radius.is_finite() || *radius <= 0.0 {
+                return Err(SketchError::Definition(format!(
+                    "fixed circle radius {radius:?}: expected a finite positive value"
+                )));
+            }
+        }
         Ok(())
     }
     pub(super) fn constraint_points(
@@ -232,6 +255,7 @@ impl Sketch2D {
             | PlanarConstraint::PointAngle { points, .. } => points.to_vec(),
             PlanarConstraint::CornerSetback { points, .. } => points.to_vec(),
             PlanarConstraint::Fix { point, .. } => vec![*point],
+            PlanarConstraint::FixCircle { circle, .. } => vec![self.circle(*circle)?.center],
             PlanarConstraint::Ground { points } => points.iter().map(|point| point.id).collect(),
             PlanarConstraint::LineHorizontal { line } | PlanarConstraint::LineVertical { line } => {
                 self.line(*line)?.endpoints.to_vec()
@@ -250,16 +274,27 @@ impl Sketch2D {
                 self.circular_frame(*curve)?;
                 vec![*point]
             }
-            PlanarConstraint::Concentric { curves }
-            | PlanarConstraint::EqualRadius { curves }
+            PlanarConstraint::Concentric { curves } => curves
+                .iter()
+                .map(|curve| self.centered_curve_center(*curve))
+                .collect::<Result<Vec<_>, _>>()?,
+            PlanarConstraint::EqualRadius { curves }
             | PlanarConstraint::CircularTangent { curves, .. } => {
                 for curve in curves {
                     self.circular_frame(*curve)?;
                 }
                 Vec::new()
             }
-            PlanarConstraint::LineTangent { line, curve, .. }
-            | PlanarConstraint::TangentDistance { line, curve, .. } => {
+            PlanarConstraint::LineTangent { line, curve, .. } => {
+                if let Ok(ellipse) = self.ellipse(*curve) {
+                    let endpoints = self.line(*line)?.endpoints;
+                    vec![endpoints[0], endpoints[1], ellipse.center()]
+                } else {
+                    self.circular_frame(*curve)?;
+                    self.line(*line)?.endpoints.to_vec()
+                }
+            }
+            PlanarConstraint::TangentDistance { line, curve, .. } => {
                 self.circular_frame(*curve)?;
                 self.line(*line)?.endpoints.to_vec()
             }
@@ -272,6 +307,11 @@ impl Sketch2D {
             }
             PlanarConstraint::OffsetSplineDistance { offset, .. } => {
                 self.offset_spline(*offset)?;
+                Vec::new()
+            }
+            PlanarConstraint::CircleOffset { source, offset, .. } => {
+                self.circle(*source)?;
+                self.circle(*offset)?;
                 Vec::new()
             }
             PlanarConstraint::EllipseRadius { ellipse, .. }
@@ -297,6 +337,58 @@ impl Sketch2D {
                 let second = self.line(lines[1])?.endpoints;
                 [first, second].concat()
             }
+            PlanarConstraint::Symmetric { elements, axis } => {
+                self.symmetric_points(*elements, *axis)?
+            }
         })
+    }
+    fn symmetric_points(
+        &self,
+        elements: [SketchEntityId; 2],
+        axis: SketchEntityId,
+    ) -> Result<Vec<SketchEntityId>, SketchError> {
+        let axis_ends = self.line(axis)?.endpoints;
+        let [a, b] = elements;
+        if self.point(a).is_ok() && self.point(b).is_ok() {
+            return Ok(vec![a, b, axis_ends[0], axis_ends[1]]);
+        }
+        if let (Ok(c1), Ok(c2)) = (self.circular_frame(a), self.circular_frame(b)) {
+            return Ok(vec![c1.center, c2.center, axis_ends[0], axis_ends[1]]);
+        }
+        if let (Ok(l1), Ok(l2)) = (self.line(a), self.line(b)) {
+            return Ok(vec![
+                l1.endpoints[0],
+                l1.endpoints[1],
+                l2.endpoints[0],
+                l2.endpoints[1],
+                axis_ends[0],
+                axis_ends[1],
+            ]);
+        }
+        if self.point(a).is_ok()
+            && let Ok(line) = self.line(b)
+        {
+            return Ok(vec![
+                a,
+                line.endpoints[0],
+                line.endpoints[1],
+                axis_ends[0],
+                axis_ends[1],
+            ]);
+        }
+        if self.point(b).is_ok()
+            && let Ok(line) = self.line(a)
+        {
+            return Ok(vec![
+                b,
+                line.endpoints[0],
+                line.endpoints[1],
+                axis_ends[0],
+                axis_ends[1],
+            ]);
+        }
+        Err(SketchError::Definition(format!(
+            "symmetric elements {elements:?} about axis {axis:?}: expected two points, two lines, two circular curves, or a point and a line"
+        )))
     }
 }

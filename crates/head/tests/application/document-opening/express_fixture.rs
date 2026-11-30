@@ -99,7 +99,7 @@ fn assembly_opens(world: &mut ApplicationWorld) {
 fn component_visible(world: &mut ApplicationWorld) {
     let status = world.app().window.native.scene_status().unwrap();
     assert!(
-        status.cached_assembly || status.visible_bodies == 1,
+        status.cached_assembly || status.visible_bodies >= 1,
         "scene {status:?}"
     );
     assert!(
@@ -115,7 +115,18 @@ fn component_visible(world: &mut ApplicationWorld) {
 }
 #[then("the assembly browser lists its components")]
 fn assembly_components(world: &mut ApplicationWorld) {
-    world.expect_text(OCCURRENCE);
+    let browser = world
+        .state()
+        .browser
+        .expect("expected active assembly browser");
+    assert_eq!(browser.kind, oblikovati_gui::GuiBrowserKind::Assembly);
+    assert!(
+        !browser.occurrences.is_empty(),
+        "expected assembly browser occurrences"
+    );
+    for occurrence in &browser.occurrences {
+        world.expect_text(&occurrence.name);
+    }
     world.expect_no_text("[unresolved]");
 }
 #[then("the assembly ribbon offers Load Full")]

@@ -89,9 +89,14 @@ impl WebDesktopHost {
         self.window.push_web_event(event);
     }
 
-    /// Resize the browser WebGPU canvas backing store and enqueue a resize event.
-    pub fn resize(&mut self, extent: [u32; 2]) -> Result<(), String> {
-        self.window.resize_web(extent)
+    /// Resize the browser WebGPU canvas backing store, update its DPR, and enqueue a resize event.
+    pub fn resize(&mut self, extent: [u32; 2], device_pixel_ratio: f64) -> Result<(), String> {
+        self.window.resize_web(extent, device_pixel_ratio)
+    }
+
+    /// Return the active backing scale factor (browser device pixel ratio).
+    pub fn backing_scale(&self) -> f32 {
+        self.window.backing_scale()
     }
 
     /// Advance the exact desktop owner/GUI/viewport frame loop without blocking the worker.

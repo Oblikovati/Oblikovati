@@ -34,9 +34,14 @@ pub(crate) fn draw_constraint_glyphs(
     request: &GuiFrameRequest,
 ) -> Option<GuiConstraintHover> {
     let scale = request.layout_scale();
+    let context_glyph = request
+        .commands
+        .sketch_context
+        .as_ref()
+        .and_then(|context| context.glyph);
     let mut hits = Vec::new();
     for glyph in &request.commands.constraint_glyphs {
-        if draw_glyph(ui, glyph, scale) {
+        if draw_glyph(ui, glyph, scale, context_glyph == Some(glyph.constraint)) {
             hits.push(glyph);
         }
     }
@@ -50,6 +55,7 @@ pub(crate) fn draw_constraint_glyphs(
         })
         .collect();
     candidates.sort_unstable_by_key(|candidate| candidate.constraint);
+    candidates.dedup_by_key(|candidate| candidate.constraint);
     Some(GuiConstraintHover {
         sketch: first.sketch,
         constraint: first.constraint,
@@ -62,21 +68,36 @@ pub(crate) fn draw_constraint_glyphs(
     })
 }
 
-fn draw_glyph(ui: &imgui::Ui, glyph: &GuiConstraintGlyph, scale: [f32; 2]) -> bool {
+fn draw_glyph(
+    ui: &imgui::Ui,
+    glyph: &GuiConstraintGlyph,
+    scale: [f32; 2],
+    highlighted: bool,
+) -> bool {
     let size = ui.calc_text_size(&glyph.text);
     let at = [
         glyph.pixel[0] as f32 / scale[0] + OFFSET,
         glyph.pixel[1] as f32 / scale[1] + OFFSET,
     ];
     let list = ui.get_background_draw_list();
+    let background = if highlighted {
+        [0.85, 0.16, 0.16, 1.0]
+    } else {
+        ui.style_color(imgui::StyleColor::PopupBg)
+    };
+    let text_color = if highlighted {
+        [1.0, 1.0, 1.0, 1.0]
+    } else {
+        ui.style_color(imgui::StyleColor::Text)
+    };
     list.add_rect(
         [at[0] - PADDING, at[1] - PADDING],
         [at[0] + size[0] + PADDING, at[1] + size[1] + PADDING],
-        ui.style_color(imgui::StyleColor::PopupBg),
+        background,
     )
     .filled(true)
     .build();
-    list.add_text(at, ui.style_color(imgui::StyleColor::Text), &glyph.text);
+    list.add_text(at, text_color, &glyph.text);
     !glyph.related.is_empty() && glyph_contains(glyph.pixel, size, scale, ui.io().mouse_pos)
 }
 

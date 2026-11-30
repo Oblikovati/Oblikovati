@@ -140,7 +140,9 @@ impl CurvaturePresentation {
         let last = CurveKey::new(edit, SketchEntityId(u64::MAX));
         self.curves
             .range(first..=last)
-            .filter(|(key, display)| display.shown && geometry.ellipse(key.2).is_ok())
+            .filter(|(key, display)| {
+                display.shown && (geometry.ellipse(key.2).is_ok() || geometry.spline(key.2).is_ok())
+            })
             .map(|(key, display)| {
                 let sliders = draft
                     .filter(|draft| draft.key == *key)
@@ -175,7 +177,11 @@ impl<
         geometry: &Sketch2D,
         curve: Option<SketchEntityId>,
     ) -> Option<bool> {
-        let curve = curve.filter(|curve| geometry.ellipse(*curve).is_ok())?;
+        let curve = curve.filter(|curve| {
+            geometry.ellipse(*curve).is_ok()
+                || geometry.arc(*curve).is_ok()
+                || geometry.spline(*curve).is_ok()
+        })?;
         Some(
             self.sketch_memory
                 .curvature
@@ -262,7 +268,10 @@ impl<
             .sketches
             .get(target.sketch)
             .map_err(|error| error.to_string())?;
-        if sketch.geometry().ellipse(entity).is_err() {
+        if sketch.geometry().ellipse(entity).is_err()
+            && sketch.geometry().arc(entity).is_err()
+            && sketch.geometry().spline(entity).is_err()
+        {
             return Ok(false);
         }
         let key = CurveKey(target.document, target.sketch.0, entity);

@@ -71,9 +71,24 @@ impl<
         let Some((sketch, tolerance)) = self.sweep_source(&request, true)?.zip(tolerance) else {
             return Ok(Some(false));
         };
-        let [start, end] = self.sweep_path_endpoints(document, sketch)?;
-        if !ray_hits_segment(ray, [start, end], tolerance) {
-            return Ok(Some(false));
+        let is_spatial = self
+            .files
+            .workspace()
+            .session(document)
+            .ok()
+            .and_then(|s| s.snapshot().sketches.spatial(sketch).cloned());
+        if let Some(spatial) = is_spatial {
+            let hit = spatial.helices().iter().any(|helix| {
+                super::super::owner_spatial_sketch::ray_hits_helix(ray, helix, tolerance)
+            });
+            if !hit {
+                return Ok(Some(false));
+            }
+        } else {
+            let [start, end] = self.sweep_path_endpoints(document, sketch)?;
+            if !ray_hits_segment(ray, [start, end], tolerance) {
+                return Ok(Some(false));
+            }
         }
         request.path_cleared = false;
         self.sweep_command(GuiSweepAction::Preview(request))
@@ -121,11 +136,16 @@ impl<
                     source.sketch_index
                 };
                 let index = usize::try_from(index).ok()?;
-                snapshot
-                    .sketches
-                    .sketches()
-                    .get(index)
-                    .map(|sketch| sketch.id())
+                let planar_len = snapshot.sketches.sketches().len();
+                if index < planar_len {
+                    snapshot.sketches.sketches().get(index).map(|s| s.id())
+                } else {
+                    snapshot
+                        .sketches
+                        .spatial_sketches()
+                        .get(index - planar_len)
+                        .map(|s| s.id())
+                }
             }),
         )
     }

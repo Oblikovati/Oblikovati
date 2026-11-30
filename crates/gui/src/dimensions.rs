@@ -13,10 +13,37 @@ pub struct GuiDimensionDraft {
     pub refusal: Option<String>,
     pub choice_required: bool,
 }
-/// UI intent for one owner draft; example: `GuiDimensionAction::Start`.
+/// Active circular-curve dimension type menu while General Dimension awaits placement.
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiDimensionTypeMenu {
+    pub current: String,
+    pub offers_arc_length: bool,
+}
+/// Canonical refusal text for a duplicate dimension attempt.
+pub const DUPLICATE_DIMENSION_REFUSAL: &str = "Sketch dimension already exists";
+
+/// Sketch-mode selection priority chosen from the Shift+F10 menu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiSketchSelectionPriority {
+    #[default]
+    Sketch,
+    Annotation,
+}
+
+/// UI intent for one owner draft; example: `GuiDimensionAction::Start`.
+#[derive(Clone, Debug, PartialEq)]
 pub enum GuiDimensionAction {
     Start,
+    AutoDimension(crate::GuiAutoDimensionAction),
+    SetOrientation(String),
+    SetType(String),
+    ToggleSelectedDriven,
+    DismissStyleError,
+    SetSelectionPriority(GuiSketchSelectionPriority),
+    OpenProperties,
+    CloseProperties,
+    ApplyProperties(crate::GuiDimensionPropertiesEdit),
+    ApplyDocumentSettings(crate::GuiDocumentDimensionSettings),
     Apply {
         id: u64,
         expression: String,
@@ -28,15 +55,19 @@ pub enum GuiDimensionAction {
 }
 pub(crate) fn validate_dimension_draft(state: &GuiCommandState) -> Result<(), String> {
     use oblikovati_api::types::{
-        DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_DISTANCE, DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,
-        DIM_CONSTRAINT_ELLIPSE_RADIUS, DIM_CONSTRAINT_RADIUS,
+        DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER,
+        DIM_CONSTRAINT_DISTANCE, DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,
+        DIM_CONSTRAINT_ELLIPSE_RADIUS, DIM_CONSTRAINT_OFFSET, DIM_CONSTRAINT_RADIUS,
     };
     let Some(draft) = state.dimension_draft.as_ref() else {
         return Ok(());
     };
     let kind_valid = [
         DIM_CONSTRAINT_ANGLE,
+        DIM_CONSTRAINT_ARC_LENGTH,
+        DIM_CONSTRAINT_DIAMETER,
         DIM_CONSTRAINT_DISTANCE,
+        DIM_CONSTRAINT_OFFSET,
         DIM_CONSTRAINT_RADIUS,
         DIM_CONSTRAINT_ELLIPSE_RADIUS,
         DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,

@@ -79,6 +79,7 @@ pub(crate) struct DesktopPartScenes {
     scene_failure: Option<(u64, u64, String)>,
     presentation_invalidated: bool,
     occurrence_selection: Option<oblikovati_gui::GuiOccurrencePath>,
+    occurrence_highlights: std::collections::BTreeMap<oblikovati_gui::GuiOccurrencePath, [f32; 4]>,
     face_selection: Option<face_display::FaceSelection>,
     face_mesh_cache: Option<face_display::FaceMeshCache>,
     #[cfg(test)]
@@ -181,7 +182,7 @@ impl DesktopPartScenes {
         self.ensure_current(files, document)?;
         self.present_current(files, document, AssemblyViewMode::Live)
     }
-    fn ensure_current<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn ensure_current<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         &mut self,
         files: &mut FileWorkspace<O, W, F>,
         document: u64,
@@ -282,7 +283,7 @@ impl DesktopPartScenes {
         }
         render_part_scene(evaluated, (document, session.generation()), style)
     }
-    fn empty(&mut self) -> HeadSceneUpdate {
+    pub(crate) fn empty(&mut self) -> HeadSceneUpdate {
         self.active_replay = None;
         self.face_mesh_cache = None;
         HeadSceneUpdate {
@@ -387,6 +388,15 @@ impl DesktopPartScenes {
             self.invalidate_presentation();
         }
     }
+    pub(crate) fn set_occurrence_highlights(
+        &mut self,
+        highlights: std::collections::BTreeMap<oblikovati_gui::GuiOccurrencePath, [f32; 4]>,
+    ) {
+        if self.occurrence_highlights != highlights {
+            self.occurrence_highlights = highlights;
+            self.invalidate_presentation();
+        }
+    }
     pub fn clear(&mut self) {
         self.active_replay = None;
         self.source = None;
@@ -445,34 +455,16 @@ fn resolved_body_color(
         .color;
     Ok([color.r, color.g, color.b, 1.])
 }
-pub(crate) fn render_part_scene(
-    evaluated: &oblikovati_model::feature::part::PartFeatureEvaluation<
-        NamedSolid,
-        oblikovati_martensite::EvaluationFailure,
-    >,
-    source: (u64, u64),
-    style: impl FnMut(&NamedSolid) -> Result<Option<[f32; 4]>, String>,
-) -> Result<HeadSceneUpdate, String> {
-    let presentation =
-        ViewportScene::from_part_evaluation_styled(evaluated, DISPLAY_MESH, [0., 0., 1.], style)?;
-    Ok(HeadSceneUpdate {
-        scene: presentation.scene,
-        status: HeadSceneStatus {
-            source: Some(source),
-            cached_assembly: false,
-            visible_bodies: presentation.visible_bodies,
-            health: evaluated.health().to_vec(),
-            presentation_declines: presentation.declines,
-            scene_errors: Vec::new(),
-        },
-    })
-}
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) use face_display::THREAD_OVERLAY_COLOR;
+pub(crate) use face_display::render_part_scene;
 
 mod preview_edit;
 pub(crate) use preview_edit::FeatureEditPreviewError;
 mod references;
 
 mod bodies;
+pub(crate) use bodies::BodyRow;
 
 mod measure;
 mod physical;

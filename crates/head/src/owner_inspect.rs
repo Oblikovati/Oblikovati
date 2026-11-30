@@ -79,10 +79,12 @@ impl<
             .as_ref()
             .is_none_or(|(_, original)| *original != value.expression)
         {
+            let auto_scale =
+                pending.is_some() && self.sketch_options.auto_scale_on_initial_dimension;
             self.files
                 .commands(edit.document)
                 .map_err(|cause| cause.to_string())?
-                .edit_sketch_dimension(
+                .edit_sketch_dimension_auto_scale(
                     oblikovati_model::document_sketch::DocumentSketchId(value.sketch),
                     oblikovati_model::sketch::SketchConstraintId(value.constraint),
                     &oblikovati_model::history::SketchDimensionEdit {
@@ -91,11 +93,23 @@ impl<
                         reference: None,
                         drive_limits: None,
                     },
+                    auto_scale,
                 )
                 .map_err(|cause| cause.to_string())?;
         }
         if let Some((id, _)) = pending {
+            let linear = self
+                .dimension_state()
+                .and_then(|tool| tool.proposal.as_ref())
+                .is_some_and(|proposal| {
+                    proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_DISTANCE.0.as_ref()
+                        || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_OFFSET.0.as_ref()
+                        || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_RADIUS.0.as_ref()
+                });
             self.reset_dimension_draft(id)?;
+            if !linear && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
+                tool.escape_once_after_accept = true;
+            }
         } else if self.dimension_state().is_some() {
             self.clear_geometric_picks(edit)?;
             let generation = self.capture_sketch_tool_context()?.1;
@@ -147,10 +161,7 @@ impl<
         }
         match key {
             ViewportPhysicalKey::D
-                if !modifiers.control
-                    && !modifiers.shift
-                    && !modifiers.alt
-                    && !modifiers.super_key =>
+                if modifiers == oblikovati_viewport::ViewportModifiers::default() =>
             {
                 self.apply_dimension_intent(&oblikovati_gui::GuiDimensionAction::Start)?;
             }
@@ -163,6 +174,7 @@ impl<
             ViewportPhysicalKey::M => self.start_measure()?,
             ViewportPhysicalKey::F8 => self.set_constraints_shown(true)?,
             ViewportPhysicalKey::F9 => self.set_constraints_shown(false)?,
+            ViewportPhysicalKey::F10 if modifiers.shift => self.open_selection_priority_menu(),
             _ => return Ok(false),
         }
         Ok(true)
@@ -170,11 +182,36 @@ impl<
     fn start_measure(&mut self) -> Result<(), String> {
         let (edit, generation) = self.capture_sketch_tool_context()?;
         self.retire_sketch_tool()?;
+        let session = self
+            .files
+            .workspace()
+            .session(edit.document)
+            .map_err(|cause| cause.to_string())?;
+        let snapshot = session.snapshot();
+        let sketch = snapshot
+            .sketches
+            .get(edit.sketch)
+            .map_err(|cause| cause.to_string())?
+            .geometry();
+        let picks = crate::sketch_inspect::measure::picks_from_selection(
+            sketch,
+            &session.selected_sketch_picks(edit.sketch),
+        );
+        let rows = if picks.is_empty() {
+            Vec::new()
+        } else {
+            let context = MeasureContext {
+                sketch,
+                plane: edit.plane,
+                units: snapshot.parameters.units(),
+            };
+            measure_rows(&context, &picks)?
+        };
         self.sketch_tool = Some(SketchToolState::Measure(Box::new(SketchMeasureState {
             edit,
             generation,
-            picks: Vec::new(),
-            rows: Vec::new(),
+            picks,
+            rows,
         })));
         self.placement_notice("Select geometry to measure".into());
         Ok(())
@@ -432,35 +469,28 @@ fn line_middle(
     let end = end.map_err(|cause| cause.to_string())?.position;
     Ok([(start[0] + end[0]) * 0.5, (start[1] + end[1]) * 0.5])
 }
-/// The point halfway along an arc, the way it runs.
 fn arc_middle(
     index: &oblikovati_model::sketch::SketchReadIndex<'_>,
     arc: &oblikovati_model::sketch::SketchArc2D,
 ) -> Result<[f64; 2], String> {
-    let position = |point| {
+    let pos = |p| {
         index
-            .point(point)
-            .map(|point| point.position)
-            .map_err(|cause| cause.to_string())
+            .point(p)
+            .map(|p| p.position)
+            .map_err(|e| e.to_string())
     };
-    let (center, start, end) = (
-        position(arc.center)?,
-        position(arc.start)?,
-        position(arc.end)?,
+    let (c, s, e) = (pos(arc.center)?, pos(arc.start)?, pos(arc.end)?);
+    let (from, to) = (
+        (s[1] - c[1]).atan2(s[0] - c[0]),
+        (e[1] - c[1]).atan2(e[0] - c[0]),
     );
-    let from = (start[1] - center[1]).atan2(start[0] - center[0]);
-    let to = (end[1] - center[1]).atan2(end[0] - center[0]);
     let turn = if arc.counter_clockwise {
         (to - from).rem_euclid(std::f64::consts::TAU)
     } else {
         -(from - to).rem_euclid(std::f64::consts::TAU)
     };
-    let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
-    let middle = from + turn * 0.5;
-    Ok([
-        center[0] + radius * middle.cos(),
-        center[1] + radius * middle.sin(),
-    ])
+    let (r, mid) = ((s[0] - c[0]).hypot(s[1] - c[1]), from + turn * 0.5);
+    Ok([c[0] + r * mid.cos(), c[1] + r * mid.sin()])
 }
 #[cfg(test)]
 #[path = "../tests/owner/measure_projection.rs"]

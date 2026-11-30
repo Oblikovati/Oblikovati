@@ -1,19 +1,169 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exercise the Loft command through native ribbon and viewport input.
+#[path = "../bend_part/steps.rs"]
+mod solid_bend_part;
+#[path = "../boundary_patch/steps.rs"]
+mod solid_boundary_patch;
+#[path = "../chamfer/steps.rs"]
+mod solid_chamfer;
+#[path = "../circular-pattern/steps.rs"]
+mod solid_circular_pattern;
 #[path = "../coil/steps.rs"]
 mod solid_coil;
+#[path = "../combine/steps.rs"]
+mod solid_combine;
+#[path = "../content-center-feature/steps.rs"]
+mod solid_content_center_feature;
+#[path = "../copy_object/steps.rs"]
+mod solid_copy_object;
+#[path = "../create_ipart/steps.rs"]
+mod solid_create_ipart;
 #[path = "../decal/steps.rs"]
 mod solid_decal;
+#[path = "../delete_face/steps.rs"]
+mod solid_delete_face;
 #[path = "../derive/steps.rs"]
 mod solid_derive;
+#[path = "../direct_edit/steps.rs"]
+mod solid_direct_edit;
+#[path = "../draft/steps.rs"]
+mod solid_draft;
+#[path = "../edit_factory_scope/steps.rs"]
+mod solid_edit_factory_scope;
 #[path = "../emboss/steps.rs"]
 mod solid_emboss;
+#[path = "../export-objects/steps.rs"]
+mod solid_export_objects;
+#[path = "../extend-surface/steps.rs"]
+mod solid_extend_surface;
+#[path = "../extract_ifeature/steps.rs"]
+mod solid_extract_ifeature;
+#[path = "../feature-properties/steps.rs"]
+mod solid_feature_properties;
+#[path = "../fillet/steps.rs"]
+mod solid_fillet;
+#[path = "../finish/steps.rs"]
+mod solid_finish;
+#[path = "../fit_mesh_face/steps.rs"]
+mod solid_fit_mesh_face;
+#[path = "../freeform-add-distance/steps.rs"]
+mod solid_freeform_add_distance;
+#[path = "../freeform-align-form/steps.rs"]
+mod solid_freeform_align_form;
+#[path = "../freeform-box/steps.rs"]
+mod solid_freeform_box;
+#[path = "../freeform-bridge/steps.rs"]
+mod solid_freeform_bridge;
+#[path = "../freeform-convert/steps.rs"]
+mod solid_freeform_convert;
+#[path = "../freeform-crease-edges/steps.rs"]
+mod solid_freeform_crease_edges;
+#[path = "../freeform-cylinder/steps.rs"]
+mod solid_freeform_cylinder;
+#[path = "../freeform-edit-form/steps.rs"]
+mod solid_freeform_edit_form;
+#[path = "../freeform-face/steps.rs"]
+mod solid_freeform_face;
+#[path = "../freeform-flatten/steps.rs"]
+mod solid_freeform_flatten;
+#[path = "../freeform-insert-edge/steps.rs"]
+mod solid_freeform_insert_edge;
+#[path = "../freeform-make-uniform/steps.rs"]
+mod solid_freeform_make_uniform;
+#[path = "../freeform-match-edge/steps.rs"]
+mod solid_freeform_match_edge;
+#[path = "../freeform-merge-edges/steps.rs"]
+mod solid_freeform_merge_edges;
+#[path = "../freeform-mirror/steps.rs"]
+mod solid_freeform_mirror;
+#[path = "../freeform-plane/steps.rs"]
+mod solid_freeform_plane;
+#[path = "../freeform-quadball/steps.rs"]
+mod solid_freeform_quadball;
+#[path = "../freeform-select-through/steps.rs"]
+mod solid_freeform_select_through;
+#[path = "../freeform-sphere/steps.rs"]
+mod solid_freeform_sphere;
+#[path = "../freeform-subdivide/steps.rs"]
+mod solid_freeform_subdivide;
+#[path = "../freeform-symmetry/steps.rs"]
+mod solid_freeform_symmetry;
+#[path = "../freeform-thicken/steps.rs"]
+mod solid_freeform_thicken;
+#[path = "../freeform-toggle-smooth/steps.rs"]
+mod solid_freeform_toggle_smooth;
+#[path = "../freeform-toggle-translucent/steps.rs"]
+mod solid_freeform_toggle_translucent;
+#[path = "../freeform-torus/steps.rs"]
+mod solid_freeform_torus;
+#[path = "../freeform-weld-vertices/steps.rs"]
+mod solid_freeform_weld_vertices;
+#[path = "../hole/steps.rs"]
+mod solid_hole;
+#[path = "../ifeature_boss_round/steps.rs"]
+mod solid_ifeature_boss_round;
+#[path = "../imate/steps.rs"]
+mod solid_imate;
 #[path = "../import/steps.rs"]
 mod solid_import;
+#[path = "../insert_ifeature/steps.rs"]
+mod solid_insert_ifeature;
+#[path = "../mark/steps.rs"]
+mod solid_mark;
+#[path = "../mirror/steps.rs"]
+mod solid_mirror;
+#[path = "../move_bodies/steps.rs"]
+mod solid_move_bodies;
+#[path = "../profile-selection/steps.rs"]
+mod solid_profile_selection;
+#[path = "../rectangular_pattern/steps.rs"]
+mod solid_rectangular_pattern;
+#[path = "../repair-bodies/steps.rs"]
+mod solid_repair_bodies;
+#[path = "../replace_face/steps.rs"]
+mod solid_replace_face;
 #[path = "../rib/steps.rs"]
 mod solid_rib;
+#[path = "../ruled-surface/steps.rs"]
+mod solid_ruled_surface;
+#[path = "../sculpt/steps.rs"]
+mod solid_sculpt;
+#[path = "../shape-generator/steps.rs"]
+mod solid_shape_generator;
+#[path = "../shell/steps.rs"]
+mod solid_shell;
+#[path = "../simplify/steps.rs"]
+mod solid_simplify;
+#[path = "../sketch-driven-pattern/steps.rs"]
+mod solid_sketch_driven_pattern;
+#[path = "../slot/steps.rs"]
+mod solid_slot;
+#[path = "../split/steps.rs"]
+mod solid_split;
+#[path = "../stitch/steps.rs"]
+mod solid_stitch;
+#[path = "../surface_trim/steps.rs"]
+mod solid_surface_trim;
+#[path = "../sweep-helical-spring/steps.rs"]
+mod solid_sweep_helical_spring;
+#[path = "../thicken-offset/steps.rs"]
+mod solid_thicken_offset;
+#[path = "../thread/steps.rs"]
+mod solid_thread;
+#[path = "../ucs/steps.rs"]
+mod solid_ucs;
 #[path = "../unwrap/steps.rs"]
 mod solid_unwrap;
+#[path = "../viewport-feature-interaction/steps.rs"]
+mod solid_viewport_feature_interaction;
+#[path = "../viewport-feature-picking/steps.rs"]
+mod solid_viewport_feature_picking;
+#[path = "../work_axis/steps.rs"]
+mod solid_work_axis;
+#[path = "../work-plane/steps.rs"]
+mod solid_work_plane;
+#[path = "../work_point/steps.rs"]
+mod solid_work_point;
 
 use super::*;
 use cucumber::{given, then, when};

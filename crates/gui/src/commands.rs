@@ -9,23 +9,16 @@ pub enum GuiShellAction {
     SetMarkingMenuPreferences(Vec<MarkingMenuView>, MarkingMenuDisplay),
     SetKeymap(oblikovati_model::keymap::KeymapPreferences),
     PlaceSketchBlock(String),
-    /// Enter or leave the Create Block geometry selection mode.
     SelectBlockGeometry(bool),
-    /// Open the active sketch's scope draft.
     OpenInferenceScope,
-    /// Restore or clear the scope draft's visible selection.
     SelectInferenceGeometry(Option<Vec<u64>>),
-    /// Apply the accepted scope through the typed host API.
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
-    /// Group the editor's current checked selection under this name.
     CreateSketchBlock(String),
-    /// Replace one placed block with its independent sketch members.
     ExplodeSketchBlock {
         document: u64,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
         instance: oblikovati_model::sketch::SketchEntityId,
     },
-    /// Explode the placed block hit by the current sketch context menu.
     ExplodeSketchContext {
         token: u64,
         instance: oblikovati_model::sketch::SketchEntityId,
@@ -34,26 +27,39 @@ pub enum GuiShellAction {
         document: u64,
         request: oblikovati_api::wire::SetDocumentUnitsArgs,
     },
-    CreateDrawingBaseView(GuiBaseViewRequest),
-    /// Place an open component in the active assembly.
+    CreateDrawingBaseView(Box<GuiBaseViewRequest>),
+    CreateDrawingProjectedViews(Box<GuiProjectedViewsCreateRequest>),
+    CreateDrawingAuxiliaryView(Box<GuiAuxiliaryViewRequest>),
+    CreateDrawingDetailView(Box<GuiDetailViewRequest>),
+    EditDrawingDetailProperties(GuiDetailPropertiesEditRequest),
+    DrawingSection(GuiDrawingSectionAction),
+    DrawingBreak(GuiDrawingBreakAction),
+    DrawingBreakOut(GuiDrawingBreakOutAction),
+    DrawingSlice(GuiDrawingSliceAction),
+    DrawingOverlay(GuiDrawingOverlayAction),
+    DrawingCrop(GuiDrawingCropAction),
+    DrawingDimension(GuiDrawingDimensionAction),
+    DrawingSheet(GuiDrawingSheetAction),
+    SetDrawingViewAlignment(GuiDrawingViewAlignmentRequest),
     PlaceComponent {
         assembly: u64,
         request: oblikovati_api::wire::PlaceOccurrenceArgs,
     },
-    /// Open a component file in the background and place it.
     PlaceComponentFile {
         assembly: u64,
         path: String,
         name: String,
     },
-    /// Show or clear a transient open-component placement preview.
+    AssemblyPlacement(crate::GuiAssemblyPlacementAction),
+    OpenAssemblyBom,
     PreviewComponent(Option<(u64, u64)>),
-    /// Show a transient preview of a component file.
     PreviewComponentFile {
         assembly: u64,
         path: String,
     },
-    PreviewDrawingBaseView(Option<GuiBaseViewRequest>),
+    PreviewDrawingBaseView(Option<Box<GuiBaseViewRequest>>),
+    PreviewDrawingProjectedViews(Option<Box<GuiProjectedViewsCreateRequest>>),
+    PreviewDrawingAuxiliaryView(Option<Box<GuiAuxiliaryViewRequest>>),
     SetUiScale(oblikovati_model::ui_scale::UiScaleOptions),
     SetPromptFrequency {
         prompt: oblikovati_model::application_prompts::ApplicationPrompt,
@@ -70,9 +76,26 @@ pub enum GuiShellAction {
     /// Hide or restore surrounding model bodies while a sketch is edited.
     SetSketchIsolation(bool),
     SetOverlayVisibility(crate::GuiOverlayCategory, bool),
+    ViewVisibility(crate::GuiViewVisibilityAction),
+    SectionView(crate::GuiSectionViewAction),
     SetPartOptions(oblikovati_model::application_options::PartApplicationOptions),
     SketchMove(crate::GuiSketchMoveAction),
+    SketchCopy(crate::GuiSketchCopyAction),
+    SketchRotate(crate::GuiSketchRotateAction),
+    SketchScale(crate::GuiSketchScaleAction),
+    SketchStretch(crate::GuiSketchStretchAction),
+    SketchMirror(crate::GuiSketchMirrorAction),
+    SetPromptMode {
+        id: crate::GuiPromptId,
+        mode: crate::GuiPromptMode,
+    },
+    SketchChamfer(crate::GuiSketchChamferAction),
+    SketchTrim(crate::GuiSketchTrimAction),
+    SketchExtend(crate::GuiSketchExtendAction),
+    SketchSplit(crate::GuiSketchSplitAction),
+    SketchOffset(crate::GuiSketchOffsetAction),
     SketchCurvature(crate::GuiCurvatureAction),
+    SketchSpline(crate::GuiSplineAction),
     SketchText(crate::GuiSketchTextAction),
     PreviewSketchPattern(Option<oblikovati_model::history::SketchRectangularPatternRequest>),
     CreateSketchPattern(oblikovati_model::history::SketchRectangularPatternRequest),
@@ -93,34 +116,36 @@ pub enum GuiShellAction {
     PreciseTriad(crate::GuiTriadCommand),
     /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
-    /// Change the role of the point the canvas menu was opened on.
     SetCenterPoint {
         point: u64,
         center: bool,
     },
-    /// Delete the stable relation selected in the sketch context menu.
     DeleteSketchRelation(u64),
-    /// Select one checked entity from the current sketch context menu.
+    DismissConstraintDialog,
+    DeleteContextConstraintGlyph {
+        token: u64,
+        glyph: oblikovati_model::sketch::SketchConstraintId,
+    },
     SelectSketchContextCandidate {
         token: u64,
         entity: oblikovati_model::sketch::SketchEntityId,
     },
-    /// Select one relation offered by the current glyph context.
+    SelectSketchContextDimension {
+        token: u64,
+        dimension: oblikovati_model::sketch::SketchConstraintId,
+    },
     SelectContextConstraintGlyph {
         token: u64,
         glyph: oblikovati_model::sketch::SketchConstraintId,
     },
-    /// Hide the constraint glyph captured by this context menu.
     HideContextConstraintGlyph {
         token: u64,
         glyph: oblikovati_model::sketch::SketchConstraintId,
     },
-    /// Set the global constraint glyph switch from this context menu.
     SetContextConstraintGlyphs {
         token: u64,
         shown: bool,
     },
-    /// Retire a dismissed sketch context menu.
     DismissSketchContext {
         token: u64,
     },
@@ -146,27 +171,22 @@ pub enum GuiShellAction {
     ActivateDocument(oblikovati_api::wire::ActivateDocumentArgs),
     CloseDocument(oblikovati_api::wire::CloseDocumentArgs),
     OpenDocument(oblikovati_api::wire::OpenDocumentArgs),
-    /// Load the components of an express assembly.
     LoadFullDocument(u64),
-    /// Open a drawing with its saved views and deferred updates.
     OpenDeferredDrawing(String),
     SaveDocumentAs(oblikovati_api::wire::SaveDocumentAsArgs),
     SelectBrowserFeature {
         document: u64,
         feature: oblikovati_model::feature::FeatureId,
     },
-    /// Change a feature's name and when it is suppressed; a saved, undoable change.
     EditFeature {
         document: u64,
         edit: crate::GuiFeatureEdit,
     },
-    /// Change how a sketch's lines are drawn; a saved, undoable change.
     SetSketchLineStyle {
         document: u64,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
         style: GuiSketchLineStyle,
     },
-    /// Choose a whole row of the browser, or change what it shows.
     BrowserChoice {
         document: u64,
         choice: GuiBrowserChoice,
@@ -175,29 +195,25 @@ pub enum GuiShellAction {
         document: u64,
         body: i64,
     },
-    /// Assign a catalog asset to the active part.
     AssignPartAsset {
         document: u64,
         kind: GuiPartAssetKind,
         id: String,
     },
     EditDocumentAppearance(crate::GuiAppearanceEdit),
-    /// Open the clear tool for the active document.
+    EditDocumentMaterial(Box<crate::GuiMaterialEdit>),
     OpenClearBodyAppearance {
         document: u64,
     },
-    /// Clear the exact currently selected face overrides.
     ClearSelectedFaceAppearance {
         document: u64,
         keys: Vec<String>,
     },
-    /// Clear selected body and face overrides together.
     ClearSelectedMixedAppearance {
         document: u64,
         body_keys: Vec<String>,
         face_keys: Vec<String>,
     },
-    /// Clear the selected solids' own appearance overrides.
     ClearSelectedBodyAppearance {
         document: u64,
         keys: Vec<String>,
@@ -207,27 +223,19 @@ pub enum GuiShellAction {
         key: String,
         appearance: String,
     },
-    /// Turn the view as the orientation control asks.
     OrientView {
         command: crate::GuiOrientCommand,
-        /// The options ask to fit the model to the new view.
         fit: bool,
-        /// The options ask the desktop to display intermediate camera frames.
         animate: bool,
     },
     SetViewProjection(crate::GuiViewProjection),
-    /// Persist the orientation control selection pivot preference.
     SetOrientationSelectionLock(bool),
-    /// The navigation bar's commands on the view and the status area.
     ViewCommand(crate::GuiViewCommand),
-    /// Read a closed file's stored properties, for the Open dialog's panes.
     InspectFile(String),
-    /// What this document's next save stores as its picture; `None` stores none.
     KeepDocumentPicture {
         document: u64,
         picture: Option<GuiPreviewImage>,
     },
-    /// A click on the view, off every panel: it chooses the face there, or nothing.
     ClickModel {
         document: u64,
         pixel: [i32; 2],
@@ -263,18 +271,13 @@ pub enum GuiShellAction {
         mutation: GuiParameterMutation,
         request: oblikovati_api::wire::ParameterSetArgs,
     },
-    /// Set a typed document property through the document owner.
     SetDocumentProperty(oblikovati_api::wire::SetPropertyArgs),
-    /// Open the metadata editor of the active document.
     OpenIProperties,
-    /// Open the active part model-state property table.
     OpenModelStateTable,
-    /// Check a model-state table draft without changing the document.
     VerifyModelStateTable {
         document: u64,
         request: oblikovati_api::wire::SetModelStateTableArgs,
     },
-    /// Apply one model-state table draft through the document owner.
     SetModelStateTable {
         document: u64,
         request_id: u64,
@@ -283,55 +286,59 @@ pub enum GuiShellAction {
     NewPart,
     CreateDocument(crate::GuiDocumentTemplate),
     CreateProjectTemplate(crate::GuiProjectTemplate),
-    /// Load or create a project from the Projects dialog.
     ProjectFile(GuiProjectAction),
     DrawingLayout(GuiDrawingLayoutAction),
-    /// Picture the active window for the Save As preview; the file is not changed.
     CaptureWindowPreview,
-    /// Render the active part from an isometric view for Save As.
     CaptureIsometricPreview {
         document: u64,
     },
-    /// Close the application through the window's own close policy.
     Exit,
-    /// Show the Home workspace in front of the active document.
     ShowHome,
     Recent(crate::GuiRecentAction),
     ActivateWindow(u64),
     NewDocumentWindow,
     CloseDocumentWindow(u64),
-    /// Show the origin planes; the sketch starts when one is chosen.
     ChooseSketchPlane,
-    /// Choose a sketch plane for a waiting extrusion.
     ChooseSketchPlaneForExtrude,
-    /// Measure the exact selected named face.
     MeasureSelectedFace {
         document: u64,
         key: String,
     },
-    /// Open analytic properties for the exact selected named face.
     OpenFaceProperties {
         document: u64,
         key: String,
     },
-    /// Close the face properties window.
     CloseFaceProperties,
-    /// Start an associative sketch on the one currently selected named face.
     StartSketchOnSelectedFace {
         document: u64,
         key: String,
     },
     StartSketchOn(crate::GuiOriginPlaneKind),
-    /// Start on a selected authored work plane.
     StartSketchOnWorkPlane(oblikovati_model::feature::FeatureId),
-    /// Open the offset-plane editor for the active part.
+    SpatialSketch(crate::GuiSpatialSketchAction),
     OpenOffsetPlane,
-    /// Validate an offset expression against the active document.
+    WorkAxis(crate::GuiWorkAxisAction),
+    WorkPlane(crate::GuiWorkPlaneAction),
+    FitMeshFace(crate::GuiFitMeshFaceAction),
+    CopyComponents(crate::GuiCopyComponentsAction),
+    CopyObject(crate::GuiCopyObjectAction),
+    BendPart(crate::GuiBendPartAction),
+    FreeformBox(crate::GuiFreeformBoxAction),
+    FreeformSphere(crate::GuiFreeformSphereAction),
+    FreeformCylinder(crate::GuiFreeformCylinderAction),
+    FreeformTorus(crate::GuiFreeformTorusAction),
+    FreeformQuadball(crate::GuiFreeformQuadballAction),
+    FreeformPlane(crate::GuiFreeformPlaneAction),
+    FreeformFace(crate::GuiFreeformFaceAction),
+    FreeformThicken(crate::GuiFreeformThickenAction),
+    FreeformFlatten(crate::GuiFreeformFlattenAction),
+    Freeform(crate::GuiFreeformAction),
+    Simplify(crate::GuiSimplifyAction),
+    Ipart(crate::GuiIpartAction),
     ValidateOffsetPlane {
         document: u64,
         offset: String,
     },
-    /// Create an offset plane through the document owner.
     CreateOffsetPlane {
         document: u64,
         base: GuiOffsetPlaneBase,
@@ -350,6 +357,7 @@ pub enum GuiShellAction {
     Loft(crate::GuiLoftAction),
     Coil(crate::GuiCoilAction),
     Emboss(crate::GuiEmbossAction),
+    ContentCenterFeature(crate::GuiContentCenterAction),
     Derive(crate::GuiDeriveAction),
     Rib(crate::GuiRibAction),
     Decal(crate::GuiDecalAction),
@@ -357,21 +365,54 @@ pub enum GuiShellAction {
     Unwrap(crate::GuiUnwrapAction),
     OpenFillet,
     OpenMoveBody,
+    OpenMoveBodyEdit(oblikovati_model::feature::FeatureId),
+    SetMoveBodyPickTarget(crate::GuiMoveBodyPickTarget),
     PreviewMoveBody(Option<GuiMoveBodyRequest>),
     CreateMoveBody(GuiMoveBodyRequest),
-    /// Open a straight-hole draft.
-    OpenHole,
-    /// Show or clear the private hole preview.
-    PreviewHole(Option<GuiHoleRequest>),
-    /// Create a hole from the selected face.
-    CreateHole(GuiHoleRequest),
-    /// Open the Shell properties draft.
+    /// Open, pick, preview, or commit Part Modify features (Hole, Slot, Combine, Draft, Thread, Delete Face, Thicken/Offset, Direct Edit, Split, Mark).
+    Hole(crate::GuiHoleAction),
+    Slot(crate::GuiSlotAction),
+    Combine(crate::GuiCombineAction),
+    Draft(crate::GuiDraftAction),
+    Thread(crate::GuiThreadAction),
+    DeleteFace(crate::GuiDeleteFaceAction),
+    ReplaceFace(crate::GuiReplaceFaceAction),
+    ThickenOffset(crate::GuiThickenOffsetAction),
+    Stitch(crate::GuiStitchAction),
+    DirectEdit(crate::GuiDirectEditAction),
+    Split(crate::GuiSplitAction),
+    SurfaceTrim(crate::GuiSurfaceTrimAction),
+    Sculpt(crate::GuiSculptAction),
+    Mark(crate::GuiMarkAction),
+    Finish(crate::GuiFinishAction),
+    IMate(crate::GuiIMateAction),
+    ExportObjects(crate::GuiExportObjectsAction),
+    ExtractIFeature(crate::GuiExtractIFeatureAction),
+    InsertIFeature(crate::GuiInsertIFeatureAction),
+    ShapeGenerator(crate::GuiShapeGeneratorAction),
+    RuledSurface(crate::GuiRuledSurfaceAction),
+    Ucs(crate::GuiUcsAction),
+    WorkPoint(crate::GuiWorkPointAction),
+    ExtendSurface(crate::GuiExtendSurfaceAction),
+    BoundaryPatch(crate::GuiBoundaryPatchAction),
+    CircularPattern(crate::GuiCircularPatternAction),
+    Mirror(crate::GuiMirrorAction),
+    AssemblyConstraint(crate::GuiAssemblyConstraintAction),
+    AssemblyJoint(Box<crate::GuiAssemblyJointAction>),
+    AssemblyInPlace(crate::GuiAssemblyInPlaceAction),
+    AssemblyMirror(crate::GuiAssemblyMirrorAction),
+    AssemblyPattern(crate::GuiAssemblyPatternAction),
+    RectangularPattern(crate::GuiRectangularPatternAction),
+    SketchDrivenPattern(crate::GuiSketchDrivenPatternAction),
+    RepairBodies(crate::GuiRepairBodiesAction),
+    /// Selection mode, preview, or commit for Part Modify Fillet v2.
+    FilletV2(crate::GuiFilletV2Action),
+    ChamferV2(crate::GuiChamferV2Action),
+    ShellV2(crate::GuiShellV2Action),
     OpenShellFeature,
-    /// Show or clear the exact Shell preview.
+    OpenShellEdit(oblikovati_model::feature::FeatureId),
     PreviewShellFeature(Option<GuiShellFeatureRequest>),
-    /// Commit the Shell draft.
     CreateShellFeature(GuiShellFeatureRequest),
-    /// Open an equal-distance chamfer draft for selected edges.
     OpenChamfer,
     OpenFilletEdit(oblikovati_model::feature::FeatureId),
     OpenChamferEdit(oblikovati_model::feature::FeatureId),
@@ -408,7 +449,6 @@ pub enum GuiShellAction {
     PreviewExtrude(Option<GuiExtrudePreview>),
     /// Accept a certified extrusion draft and its optional new body name.
     CommitExtrudeDraft(Box<GuiExtrudePreview>, Option<String>, bool),
-    /// Ask the document owner to validate the current extrusion expression.
     ValidateExtrudeDistance {
         document: u64,
         distance: String,
@@ -420,61 +460,40 @@ pub enum GuiShellAction {
     ConstrainSketch(crate::GuiSketchConstraint),
     Dimension(crate::GuiDimensionAction),
     Save,
-    /// Recompute the active part and report failed features.
     UpdatePart,
-    /// Set the ambient selection priority for viewport picks.
     SetSelectionMode(GuiSelectionMode),
-    /// Show the full selection filter.
     OpenSelectionFilter,
-    /// Show the complete transaction timelines.
     OpenHistoryBrowser,
-    /// Move a document's transaction cursor.
     JumpHistoryTo {
         document: u64,
         position: i64,
     },
-    /// Change one ambient pick category.
     SetSelectionEnabled {
         kind: crate::GuiSelectionKind,
         enabled: bool,
     },
-    /// Change the order of ambient pick categories.
     MoveSelectionKind {
         from: usize,
         to: usize,
     },
-    /// Restore the default ambient selection order and enabled categories.
     ResetSelectionFilter,
     Undo,
     Redo,
     Home,
 }
-mod misc;
-pub use misc::{GuiOffsetPlaneBase, GuiOffsetPlaneValidation, GuiSelectionMode};
-mod feature_requests;
-pub use feature_requests::{
-    GuiBaseViewRequest, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection,
-    GuiExtrudeDistanceValidation, GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfilePick,
-    GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest, GuiHoleRequest,
-    GuiLayoutComponent, GuiMoveBodyRequest, GuiShellFeatureRequest,
-};
-mod parameter_mutation;
-pub use parameter_mutation::GuiParameterMutation;
 mod asset_kind;
-pub use asset_kind::GuiPartAssetKind;
-mod line_style;
-pub use line_style::GuiSketchLineStyle;
 mod browser_choice;
-pub use browser_choice::GuiBrowserChoice;
-mod presentation;
-pub use presentation::{
-    GuiDocumentStorage, GuiPreviewImage, GuiProject, GuiProjectAction, GuiProjectGroup,
-    GuiProjectSettings,
-};
-mod state;
-pub use state::{GuiAuthoringContext, GuiCommandState, GuiWindowChrome};
+mod drawing_section;
 #[path = "commands_enabled.rs"]
 mod enabled;
+mod feature_requests;
+mod line_style;
+mod misc;
+mod parameter_mutation;
+mod presentation;
+mod reexports;
+mod state;
+pub use reexports::*;
 #[cfg(test)]
 #[path = "../tests/commands/unit.rs"]
 mod tests;

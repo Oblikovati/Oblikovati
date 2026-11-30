@@ -19,15 +19,35 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetUiScale(_)
         | GuiShellAction::SetDocumentUnits { .. }
         | GuiShellAction::CreateDrawingBaseView(_)
+        | GuiShellAction::CreateDrawingProjectedViews(_)
+        | GuiShellAction::CreateDrawingAuxiliaryView(_)
+        | GuiShellAction::CreateDrawingDetailView(_)
+        | GuiShellAction::EditDrawingDetailProperties(_)
+        | GuiShellAction::DrawingSection(_)
+        | GuiShellAction::DrawingBreak(_)
+        | GuiShellAction::DrawingBreakOut(_)
+        | GuiShellAction::DrawingSlice(_)
+        | GuiShellAction::DrawingOverlay(_)
+        | GuiShellAction::DrawingCrop(_)
+        | GuiShellAction::DrawingDimension(_)
+        | GuiShellAction::DrawingSheet(_)
+        | GuiShellAction::SetDrawingViewAlignment(_)
         | GuiShellAction::PlaceComponent { .. }
         | GuiShellAction::PlaceComponentFile { .. }
+        | GuiShellAction::AssemblyPlacement(_)
+        | GuiShellAction::OpenAssemblyBom
         | GuiShellAction::PreviewComponent(_)
         | GuiShellAction::PreviewComponentFile { .. }
         | GuiShellAction::PreviewDrawingBaseView(_)
+        | GuiShellAction::PreviewDrawingProjectedViews(_)
+        | GuiShellAction::PreviewDrawingAuxiliaryView(_)
         | GuiShellAction::SetSketchOptions(_)
         | GuiShellAction::SetDocumentSketchSettings { .. }
         | GuiShellAction::SetSketchIsolation(_)
         | GuiShellAction::SetOverlayVisibility(..)
+        | GuiShellAction::ViewVisibility(..)
+        | GuiShellAction::SectionView(..)
+        | GuiShellAction::CopyComponents(..)
         | GuiShellAction::SetPartOptions(_)
         | GuiShellAction::LineCommand(_)
         | GuiShellAction::PrecisePoint(_)
@@ -35,7 +55,10 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::ToggleCenterPointFormat
         | GuiShellAction::SetCenterPoint { .. }
         | GuiShellAction::DeleteSketchRelation(_)
+        | GuiShellAction::DismissConstraintDialog
+        | GuiShellAction::DeleteContextConstraintGlyph { .. }
         | GuiShellAction::SelectSketchContextCandidate { .. }
+        | GuiShellAction::SelectSketchContextDimension { .. }
         | GuiShellAction::DismissSketchContext { .. }
         | GuiShellAction::SelectContextConstraintGlyph { .. }
         | GuiShellAction::HideContextConstraintGlyph { .. }
@@ -100,6 +123,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::UpdateBodyProperties { .. }
         | GuiShellAction::AssignPartAsset { .. }
         | GuiShellAction::EditDocumentAppearance(_)
+        | GuiShellAction::EditDocumentMaterial(_)
         | GuiShellAction::SetBodyAppearance { .. }
         | GuiShellAction::ClearSelectedFaceAppearance { .. }
         | GuiShellAction::ClearSelectedMixedAppearance { .. }
@@ -113,7 +137,19 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::PreviewSketchPatternEdit { .. }
         | GuiShellAction::EditSketchPattern { .. }
         | GuiShellAction::SketchMove(_)
+        | GuiShellAction::SketchCopy(_)
+        | GuiShellAction::SketchRotate(_)
+        | GuiShellAction::SketchScale(_)
+        | GuiShellAction::SketchStretch(_)
+        | GuiShellAction::SetPromptMode { .. }
+        | GuiShellAction::SketchChamfer(_)
+        | GuiShellAction::SketchTrim(_)
+        | GuiShellAction::SketchExtend(_)
+        | GuiShellAction::SketchSplit(_)
+        | GuiShellAction::SketchOffset(_)
+        | GuiShellAction::SketchMirror(_)
         | GuiShellAction::SketchCurvature(_)
+        | GuiShellAction::SketchSpline(_)
         | GuiShellAction::SketchText(_)
         | GuiShellAction::ConstrainSketch(_)
         | GuiShellAction::PlaceSketchTool(_)
@@ -140,6 +176,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::Revolve(_)
         | GuiShellAction::Coil(_)
         | GuiShellAction::Emboss(_)
+        | GuiShellAction::ContentCenterFeature(_)
         | GuiShellAction::Derive(_)
         | GuiShellAction::Rib(_)
         | GuiShellAction::Decal(_)
@@ -148,14 +185,70 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::Sweep(_)
         | GuiShellAction::Loft(_)
         | GuiShellAction::OpenMoveBody
+        | GuiShellAction::OpenMoveBodyEdit(_)
+        | GuiShellAction::SetMoveBodyPickTarget(_)
         | GuiShellAction::PreviewMoveBody(_)
         | GuiShellAction::CreateMoveBody(_)
         | GuiShellAction::OpenShellFeature
+        | GuiShellAction::OpenShellEdit(_)
         | GuiShellAction::PreviewShellFeature(_)
         | GuiShellAction::CreateShellFeature(_)
-        | GuiShellAction::OpenHole
-        | GuiShellAction::PreviewHole(_)
-        | GuiShellAction::CreateHole(_)
+        | GuiShellAction::Hole(_)
+        | GuiShellAction::Slot(_)
+        | GuiShellAction::Combine(_)
+        | GuiShellAction::DirectEdit(_)
+        | GuiShellAction::Draft(_)
+        | GuiShellAction::Thread(_)
+        | GuiShellAction::DeleteFace(_)
+        | GuiShellAction::ReplaceFace(_)
+        | GuiShellAction::ThickenOffset(_)
+        | GuiShellAction::Stitch(_)
+        | GuiShellAction::Split(_)
+        | GuiShellAction::SurfaceTrim(_)
+        | GuiShellAction::Sculpt(_)
+        | GuiShellAction::Mark(_)
+        | GuiShellAction::Finish(_)
+        | GuiShellAction::IMate(_)
+        | GuiShellAction::ExportObjects(_)
+        | GuiShellAction::ExtractIFeature(_)
+        | GuiShellAction::InsertIFeature(_)
+        | GuiShellAction::RuledSurface(_)
+        | GuiShellAction::WorkAxis(_)
+        | GuiShellAction::Ucs(_)
+        | GuiShellAction::WorkPoint(_)
+        | GuiShellAction::WorkPlane(_)
+        | GuiShellAction::SpatialSketch(_)
+        | GuiShellAction::ExtendSurface(_)
+        | GuiShellAction::BoundaryPatch(_)
+        | GuiShellAction::Mirror(_)
+        | GuiShellAction::AssemblyConstraint(_)
+        | GuiShellAction::AssemblyJoint(_)
+        | GuiShellAction::AssemblyInPlace(_)
+        | GuiShellAction::AssemblyMirror(_)
+        | GuiShellAction::AssemblyPattern(_)
+        | GuiShellAction::FitMeshFace(_)
+        | GuiShellAction::Simplify(_)
+        | GuiShellAction::RectangularPattern(_)
+        | GuiShellAction::CircularPattern(_)
+        | GuiShellAction::SketchDrivenPattern(_)
+        | GuiShellAction::CopyObject(_)
+        | GuiShellAction::BendPart(_)
+        | GuiShellAction::FreeformBox(_)
+        | GuiShellAction::FreeformSphere(_)
+        | GuiShellAction::FreeformCylinder(_)
+        | GuiShellAction::FreeformTorus(_)
+        | GuiShellAction::FreeformQuadball(_)
+        | GuiShellAction::FreeformPlane(_)
+        | GuiShellAction::FreeformFace(_)
+        | GuiShellAction::FreeformThicken(_)
+        | GuiShellAction::FreeformFlatten(_)
+        | GuiShellAction::Freeform(_)
+        | GuiShellAction::RepairBodies(_)
+        | GuiShellAction::Ipart(_)
+        | GuiShellAction::ShapeGenerator(_)
+        | GuiShellAction::FilletV2(_)
+        | GuiShellAction::ChamferV2(_)
+        | GuiShellAction::ShellV2(_)
         | GuiShellAction::OpenFillet
         | GuiShellAction::OpenChamfer
         | GuiShellAction::OpenFilletEdit(_)

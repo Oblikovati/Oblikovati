@@ -59,6 +59,11 @@ pub(super) enum PreparedGeometry {
         base: oblikovati_model::feature::work_plane::WorkPlaneReference,
         expression: String,
     },
+    ExtendedAngle {
+        base: oblikovati_model::feature::work_plane::WorkPlaneReference,
+        edge: oblikovati_model::feature::work_plane::WorkPlaneEdgeReference,
+        expression: String,
+    },
     Definition(WorkGeometryDefinition),
     Offset {
         base: oblikovati_model::feature::work_plane::WorkPlaneReference,
@@ -174,19 +179,45 @@ impl DatumCollection {
             | WorkGeometryDefinition::Fillet(_)
             | WorkGeometryDefinition::Chamfer(_)
             | WorkGeometryDefinition::Hole(_)
+            | WorkGeometryDefinition::Slot(_)
+            | WorkGeometryDefinition::Combine(_)
+            | WorkGeometryDefinition::CopyObject(_)
+            | WorkGeometryDefinition::DirectEdit(_)
+            | WorkGeometryDefinition::Draft(_)
+            | WorkGeometryDefinition::Thread(_)
+            | WorkGeometryDefinition::DeleteFace(_)
+            | WorkGeometryDefinition::ReplaceFace(_)
+            | WorkGeometryDefinition::ThickenOffset(_)
+            | WorkGeometryDefinition::Stitch(_)
+            | WorkGeometryDefinition::Sculpt(_)
+            | WorkGeometryDefinition::Split(_)
+            | WorkGeometryDefinition::SurfaceTrim(_)
+            | WorkGeometryDefinition::Mark(_)
+            | WorkGeometryDefinition::Finish(_)
+            | WorkGeometryDefinition::IMate(_)
+            | WorkGeometryDefinition::RuledSurface(_)
+            | WorkGeometryDefinition::Ucs(_)
+            | WorkGeometryDefinition::ExtendSurface(_)
+            | WorkGeometryDefinition::BoundaryPatch(_)
+            | WorkGeometryDefinition::FitMeshFace(_)
+            | WorkGeometryDefinition::BendPart(_)
+            | WorkGeometryDefinition::Freeform(_)
+            | WorkGeometryDefinition::RepairBodies(_)
+            | WorkGeometryDefinition::Simplify(_)
             | WorkGeometryDefinition::Shell(_)
             | WorkGeometryDefinition::MoveBody(_)
             | WorkGeometryDefinition::Mirror(_)
             | WorkGeometryDefinition::CircularPattern(_)
-            | WorkGeometryDefinition::RectangularPattern(_) => {
+            | WorkGeometryDefinition::RectangularPattern(_)
+            | WorkGeometryDefinition::SketchDrivenPattern(_) => {
                 return false;
             }
             WorkGeometryDefinition::Axis(_) | WorkGeometryDefinition::AxisThroughPoints(_) => {
                 Self::Axes
             }
-            WorkGeometryDefinition::Point(_) | WorkGeometryDefinition::PointAtReference(_) => {
-                Self::Points
-            }
+            WorkGeometryDefinition::Point(_)
+            | WorkGeometryDefinition::PointAtReference(_)
+            | WorkGeometryDefinition::WorkPoint(_) => Self::Points,
             WorkGeometryDefinition::Fixed(_)
             | WorkGeometryDefinition::Offset { .. }
             | WorkGeometryDefinition::ParallelThroughPoint(_)
@@ -194,7 +225,8 @@ impl DatumCollection {
             | WorkGeometryDefinition::LineThroughPoint(_)
             | WorkGeometryDefinition::NormalToAxis(_)
             | WorkGeometryDefinition::ThroughTwoAxes(_)
-            | WorkGeometryDefinition::AtAngleAboutAxis(_) => Self::Planes,
+            | WorkGeometryDefinition::AtAngleAboutAxis(_)
+            | WorkGeometryDefinition::WorkPlaneExtended(_) => Self::Planes,
         };
         self == kind
     }

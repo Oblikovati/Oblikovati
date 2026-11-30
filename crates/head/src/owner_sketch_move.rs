@@ -2,35 +2,47 @@
 //! Canvas selection, solved preview, and typed commit for the sketch Move command.
 use super::*;
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
-use oblikovati_api::{client::Client, wire::TransformSketchArgs};
 use oblikovati_gui::{
     GuiPrecisePoint, GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus,
 };
-use oblikovati_model::sketch::{SketchEntityId, SketchSelectionTransform};
+use oblikovati_model::sketch::{SketchConstraintId, SketchEntityId};
 use oblikovati_session::selection::SelectionClickMode;
 use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
+#[path = "owner_sketch_move_constraints.rs"]
+mod constraints;
 #[path = "owner_sketch_move_input.rs"]
 mod input;
 use input::{is_cancel, move_pointer};
 
 #[derive(Clone, Copy, Debug)]
-enum MoveStage {
+pub(super) enum MoveStage {
     Geometry,
     Base,
+    ConfirmConstraintRemoval([f64; 2]),
     Target([f64; 2]),
     ZeroDisplacement,
+    ConstrainedRejection,
 }
 pub(crate) struct SketchMoveState {
     pub edit: HeadSketchEdit,
     pub generation: u64,
-    stage: MoveStage,
-    entities: Vec<SketchEntityId>,
-    pointer: Option<[f64; 2]>,
+    pub(super) stage: MoveStage,
+    pub(super) entities: Vec<SketchEntityId>,
+    pub(super) blocking_constraints: Vec<SketchConstraintId>,
+    pub(super) remove_constraints: bool,
+    pub(super) pointer: Option<[f64; 2]>,
     pub preview: Option<ViewportSketchPreview>,
 }
 impl SketchMoveState {
-    pub(super) fn accepts_geometry(&self) -> bool {
+    pub(crate) fn accepts_geometry(&self) -> bool {
         matches!(self.stage, MoveStage::Geometry)
+    }
+    pub(crate) fn suppressed_constraints(&self) -> &[SketchConstraintId] {
+        if self.remove_constraints {
+            &self.blocking_constraints
+        } else {
+            &[]
+        }
     }
 }
 impl<
@@ -51,6 +63,9 @@ impl<
             GuiSketchMoveAction::SetOptimizeSingle(value) => self.set_move_optimize_single(value),
             GuiSketchMoveAction::SetCopy(value) => self.set_move_copy(value),
             GuiSketchMoveAction::ChooseBase => self.choose_move_base(),
+            GuiSketchMoveAction::RespondConstraintRemoval(remove) => {
+                self.respond_move_constraint_removal(remove)
+            }
             GuiSketchMoveAction::CancelRejection => self.cancel_move_rejection(),
             GuiSketchMoveAction::Done => {
                 if !matches!(self.sketch_tool, Some(SketchToolState::Move(_))) {
@@ -73,6 +88,8 @@ impl<
             generation,
             stage: MoveStage::Geometry,
             entities: Vec::new(),
+            blocking_constraints: Vec::new(),
+            remove_constraints: false,
             pointer: None,
             preview: None,
         })));
@@ -80,7 +97,7 @@ impl<
         self.placement_notice("Move: Select geometry".into());
         Ok(true)
     }
-    fn require_move_transaction_clear(&self, document: u64) -> Result<(), String> {
+    pub(super) fn require_move_transaction_clear(&self, document: u64) -> Result<(), String> {
         let session = self
             .files
             .workspace()
@@ -103,8 +120,10 @@ impl<
         let stage = match tool.stage {
             MoveStage::Geometry => GuiSketchMoveStage::Geometry,
             MoveStage::Base => GuiSketchMoveStage::Base,
+            MoveStage::ConfirmConstraintRemoval(_) => GuiSketchMoveStage::ConfirmConstraintRemoval,
             MoveStage::Target(_) => GuiSketchMoveStage::Target,
             MoveStage::ZeroDisplacement => GuiSketchMoveStage::ZeroDisplacement,
+            MoveStage::ConstrainedRejection => GuiSketchMoveStage::ConstrainedRejection,
         };
         Some(GuiSketchMoveStatus {
             stage,
@@ -117,7 +136,10 @@ impl<
         let Some(SketchToolState::Move(tool)) = &self.sketch_tool else {
             return Err("move rejection: expected an active Move tool".into());
         };
-        if !matches!(tool.stage, MoveStage::ZeroDisplacement) {
+        if !matches!(
+            tool.stage,
+            MoveStage::ZeroDisplacement | MoveStage::ConstrainedRejection
+        ) {
             return Err(format!(
                 "move rejection {:?}: expected a rejected endpoint",
                 tool.stage
@@ -130,6 +152,8 @@ impl<
         };
         tool.stage = MoveStage::Geometry;
         tool.entities.clear();
+        tool.blocking_constraints.clear();
+        tool.remove_constraints = false;
         tool.pointer = None;
         tool.preview = None;
         self.placement_notice("Move: Select geometry".into());
@@ -190,7 +214,12 @@ impl<
             self.sketch_tool = Some(SketchToolState::Move(tool));
             return true;
         }
-        if is_cancel(event) && matches!(tool.stage, MoveStage::ZeroDisplacement) {
+        if is_cancel(event)
+            && matches!(
+                tool.stage,
+                MoveStage::ZeroDisplacement | MoveStage::ConstrainedRejection
+            )
+        {
             self.sketch_tool = Some(SketchToolState::Move(tool));
             if let Err(cause) = self.cancel_move_rejection() {
                 self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
@@ -199,6 +228,10 @@ impl<
         }
         if is_cancel(event) {
             return self.cancel_sketch_move(tool.edit);
+        }
+        if matches!(tool.stage, MoveStage::ConfirmConstraintRemoval(_)) {
+            self.sketch_tool = Some(SketchToolState::Move(tool));
+            return false;
         }
         let outcome = self.move_event(&mut tool, event, window);
         let changed = !matches!(outcome, Ok(false));
@@ -231,7 +264,9 @@ impl<
             MoveStage::Geometry if click => self.move_select(tool, position, window),
             MoveStage::Base => self.move_base(tool, position, click, window),
             MoveStage::Target(base) => self.move_target(tool, base, position, click, window),
-            MoveStage::ZeroDisplacement => Ok(false),
+            MoveStage::ConfirmConstraintRemoval(_)
+            | MoveStage::ZeroDisplacement
+            | MoveStage::ConstrainedRejection => Ok(false),
             _ => Ok(false),
         }
     }
@@ -287,9 +322,7 @@ impl<
         Ok(true)
     }
     fn set_move_base(&mut self, tool: &mut SketchMoveState, base: [f64; 2]) {
-        tool.stage = MoveStage::Target(base);
-        self.sketch_memory.triad = Some(base);
-        self.placement_notice("Move: Select end point".into());
+        self.enter_move_base_target(tool, base);
     }
     fn move_target(
         &mut self,
@@ -322,7 +355,29 @@ impl<
             }
             return Ok(true);
         }
-        tool.preview = Some(self.preview_sketch_move(tool, vector)?);
+        if !self.sketch_memory.move_copy
+            && !tool.remove_constraints
+            && !tool.blocking_constraints.is_empty()
+        {
+            if click {
+                tool.stage = MoveStage::ConstrainedRejection;
+                self.placement_notice("Move could not be completed".into());
+            }
+            return Ok(true);
+        }
+        match self.preview_move_with_constraints(tool, vector) {
+            Ok(preview) => tool.preview = Some(preview),
+            Err(cause) => {
+                if !self.sketch_memory.move_copy {
+                    if click {
+                        tool.stage = MoveStage::ConstrainedRejection;
+                        self.placement_notice("Move could not be completed".into());
+                    }
+                    return Ok(true);
+                }
+                return Err(cause);
+            }
+        }
         if click {
             self.commit_sketch_move(tool, vector)?;
         }
@@ -334,7 +389,10 @@ impl<
         };
         if matches!(
             tool.stage,
-            MoveStage::Geometry | MoveStage::ZeroDisplacement
+            MoveStage::Geometry
+                | MoveStage::ConfirmConstraintRemoval(_)
+                | MoveStage::ZeroDisplacement
+                | MoveStage::ConstrainedRejection
         ) || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
         {
             return None;
@@ -357,7 +415,10 @@ impl<
             MoveStage::Target(base) => {
                 self.move_to_point(tool, base, position, true)?;
             }
-            MoveStage::Geometry | MoveStage::ZeroDisplacement => {
+            MoveStage::Geometry
+            | MoveStage::ConfirmConstraintRemoval(_)
+            | MoveStage::ZeroDisplacement
+            | MoveStage::ConstrainedRejection => {
                 return Err(format!(
                     "precise move {point:?}: expected a base or end point"
                 ));
@@ -389,87 +450,13 @@ impl<
             (Some(TriadPick::Target), _) => "Select the triad's new position",
             (None, MoveStage::Geometry) => "Move: Select geometry",
             (None, MoveStage::Base) => "Move: Select base point",
+            (None, MoveStage::ConfirmConstraintRemoval(_)) => "Move: Remove constraints?",
             (None, MoveStage::Target(_)) => "Move: Select end point",
-            (None, MoveStage::ZeroDisplacement) => "Move could not be completed",
+            (None, MoveStage::ZeroDisplacement | MoveStage::ConstrainedRejection) => {
+                "Move could not be completed"
+            }
         };
         self.placement_notice(prompt.into());
-        Ok(())
-    }
-    fn preview_sketch_move(
-        &self,
-        tool: &SketchMoveState,
-        vector: [f64; 2],
-    ) -> Result<ViewportSketchPreview, String> {
-        self.require_move_transaction_clear(tool.edit.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|e| e.to_string())?;
-        let preview = if self.sketch_memory.move_copy {
-            session
-                .preview_sketch_copy(tool.edit.sketch, &tool.entities, vector)
-                .map_err(|e| e.to_string())?
-        } else {
-            session
-                .preview_sketch_transform(
-                    tool.edit.sketch,
-                    &tool.entities,
-                    SketchSelectionTransform::Move(vector),
-                )
-                .map_err(|e| e.to_string())?
-        };
-        Ok(ViewportSketchPreview::Resolved {
-            plane: tool.edit.plane,
-            geometry: Box::new(preview.geometry),
-            members: preview.members,
-        })
-    }
-    fn sketch_move_request(
-        &self,
-        edit: HeadSketchEdit,
-        entities: &[SketchEntityId],
-        vector: [f64; 2],
-    ) -> Result<TransformSketchArgs, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?;
-        let snapshot = session.snapshot();
-        let sketch_index =
-            crate::sketch_geometric::wire_sketch_index(&snapshot.sketches, edit.sketch)?;
-        let scale = snapshot.parameters.units().working_scale();
-        Ok(TransformSketchArgs {
-            sketch_index,
-            op: if self.sketch_memory.move_copy {
-                "copy"
-            } else {
-                "move"
-            }
-            .into(),
-            entities: Some(entities.iter().map(|id| id.0).collect()),
-            vector: Some(vector.map(|v| v * scale).to_vec()),
-            ..Default::default()
-        })
-    }
-    fn commit_sketch_move(
-        &mut self,
-        tool: &mut SketchMoveState,
-        vector: [f64; 2],
-    ) -> Result<(), String> {
-        let request = self.sketch_move_request(tool.edit, &tool.entities, vector)?;
-        Client::new(self.document_host())
-            .sketch()
-            .transform(&request)
-            .map_err(|e| e.to_string())?;
-        tool.generation = self.capture_sketch_tool_context()?.1;
-        self.clear_geometric_picks(tool.edit)?;
-        tool.stage = MoveStage::Geometry;
-        tool.entities.clear();
-        tool.preview = None;
-        tool.pointer = None;
-        self.placement_notice("Move: Select geometry".into());
         Ok(())
     }
 }

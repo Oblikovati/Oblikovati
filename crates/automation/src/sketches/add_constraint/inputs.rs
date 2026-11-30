@@ -22,6 +22,7 @@ pub(super) fn prepare(geometry: &Sketch2D, request: &AddConstraintArgs) -> Resul
     let input = match operands.as_slice() {
         [single] => single_input(&kind, single, request),
         [first, second] => pairs::classify(&kind, first, second, request),
+        [first, second, axis] => triple_input(&kind, first, second, axis),
         _ => None,
     };
     input.ok_or_else(|| Error(format!(
@@ -54,6 +55,9 @@ fn point_line_input(kind: &GeometricConstraintKind, operand: &Operand) -> Option
         (shape, kind) if *shape == SKETCH_ENTITY_POINT && *kind == GEO_CONSTRAINT_FIX => {
             Some(Creation::Fix { point: operand.id })
         }
+        (shape, kind) if *shape == SKETCH_ENTITY_CIRCLE && *kind == GEO_CONSTRAINT_FIX => {
+            Some(Creation::FixCircle { circle: operand.id })
+        }
         (shape, kind) if *shape == SKETCH_ENTITY_LINE && *kind == GEO_CONSTRAINT_HORIZONTAL => {
             relation(LineHorizontal { line: operand.id })
         }
@@ -68,6 +72,29 @@ fn relation(relation: PlanarConstraint) -> Option<Creation> {
 }
 fn circular(kind: &SketchEntityKind) -> bool {
     *kind == SKETCH_ENTITY_CIRCLE || *kind == SKETCH_ENTITY_ARC
+}
+fn triple_input(
+    kind: &GeometricConstraintKind,
+    first: &Operand,
+    second: &Operand,
+    axis: &Operand,
+) -> Option<Creation> {
+    if *kind != GEO_CONSTRAINT_SYMMETRY || axis.kind != SKETCH_ENTITY_LINE {
+        return None;
+    }
+    let valid = matches!(
+        (&first.kind, &second.kind),
+        (a, b)
+            if (*a == SKETCH_ENTITY_POINT && *b == SKETCH_ENTITY_POINT)
+                || (*a == SKETCH_ENTITY_LINE && *b == SKETCH_ENTITY_LINE)
+                || (circular(a) && circular(b))
+                || (*a == SKETCH_ENTITY_POINT && *b == SKETCH_ENTITY_LINE)
+                || (*a == SKETCH_ENTITY_LINE && *b == SKETCH_ENTITY_POINT)
+    );
+    valid.then_some(Creation::Relation(Symmetric {
+        elements: [first.id, second.id],
+        axis: axis.id,
+    }))
 }
 
 fn ellipse_alignment(

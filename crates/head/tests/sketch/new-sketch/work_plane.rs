@@ -41,7 +41,19 @@ fn face_work_plane(world: &mut ApplicationWorld) {
 #[when("the user preselect Work Plane1 and invoke Start 2D Sketch")]
 fn select_work_plane(world: &mut ApplicationWorld) {
     world.click_text("Work Plane1");
-    assert!(world.row_highlighted("Work Plane1"));
+    world.pump(Vec::new());
+    let browser = world.state().browser.expect("model browser");
+    let plane_id = browser
+        .features
+        .iter()
+        .find(|row| row.name == "Work Plane1")
+        .expect("Work Plane1 row")
+        .id;
+    assert_eq!(
+        browser.selected_feature,
+        Some(plane_id),
+        "expected Work Plane1 ({plane_id:?}) selected"
+    );
     world.click_text("Start 2D Sketch");
     world.pump(Vec::new());
 }

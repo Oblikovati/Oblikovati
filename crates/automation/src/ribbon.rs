@@ -129,11 +129,7 @@ fn assembly_tabs() -> Vec<RibbonTabInfo> {
                 ),
                 panel(
                     "BOM",
-                    vec![unavailable_large(
-                        "Assembly.BOM",
-                        "Bill of Materials",
-                        "bom",
-                    )],
+                    vec![large("Assembly.BOM", "Bill of Materials", "bom")],
                 ),
             ],
         ),

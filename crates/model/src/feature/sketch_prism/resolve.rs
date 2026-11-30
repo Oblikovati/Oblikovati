@@ -44,7 +44,7 @@ impl SketchPrismDefinition {
         ) {
             return snapshot
                 .effective_work_geometry()
-                .evaluate_work_geometry_unbound(&snapshot.parameters)
+                .evaluate_work_geometry_with_sketches(&snapshot.parameters, &snapshot.sketches)
                 .map_err(|cause| self.decline(SketchPrismCause::Definition(cause.to_string())));
         }
         Ok(WorkGeometryEvaluation::default())

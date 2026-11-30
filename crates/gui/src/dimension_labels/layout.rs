@@ -304,6 +304,7 @@ mod tests {
             witnesses: None,
             unit: None,
             text: "10".into(),
+            basic_box: false,
             role: crate::GuiDimensionLabelRole::Driving,
             edit: None,
         };

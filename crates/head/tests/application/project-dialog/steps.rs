@@ -176,6 +176,9 @@ fn open_wizard_on_file_page(world: &mut ApplicationWorld) {
     world.expect_text("Project File to be Created");
 }
 fn choose_button(world: &mut ApplicationWorld, label: &str) {
+    if super::assembly_component_mirror::click_dialog_if_open(world, label) {
+        return;
+    }
     world.click_text(label);
     world.pump(Vec::new());
     world.pump(Vec::new());
@@ -277,6 +280,9 @@ fn existing_active(world: &mut ApplicationWorld) {
 #[when("I choose New")]
 #[when("the user chooses New")]
 fn choose_new(world: &mut ApplicationWorld) {
+    if super::drawing_general_dimension::click_new_if_style_editor_open(world) {
+        return;
+    }
     choose_button(world, "New");
 }
 #[then("the new-project wizard opens on a project-type page")]

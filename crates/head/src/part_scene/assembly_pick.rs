@@ -24,6 +24,30 @@ impl DesktopPartScenes {
         }
     }
 
+    /// Return all visible assembly occurrences hit by `line`, ordered by depth then assembly order.
+    pub(crate) fn occurrences_on_line<
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &mut self,
+        files: &mut FileWorkspace<O, W, F>,
+        document: u64,
+        line: [[f64; 3]; 2],
+    ) -> Result<Vec<GuiOccurrencePath>, String> {
+        let mut candidates = PickCandidates::new(PickCoverage::NearestFacePerOccurrenceBody);
+        self.pick_occurrences(files, document, line, &[], &mut candidates)?;
+        let mut ordered = Vec::new();
+        for target in candidates.into_sorted_targets() {
+            if let PickTarget::Occurrence(path) = target
+                && !ordered.contains(&path)
+            {
+                ordered.push(path);
+            }
+        }
+        Ok(ordered)
+    }
+
     fn pick_occurrences<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         &mut self,
         files: &mut FileWorkspace<O, W, F>,
@@ -50,7 +74,7 @@ impl DesktopPartScenes {
         for (ordinal, row) in rows
             .iter()
             .enumerate()
-            .filter(|(_, row)| !row.suppressed && !row.virtual_)
+            .filter(|(_, row)| !row.suppressed && !row.hidden && !row.virtual_)
         {
             let Some(component) = files.document_reference(owner, &row.component) else {
                 continue;

@@ -25,11 +25,9 @@ pub trait HeadWindow {
         ))
     }
 
-    /// Open the system file manager at a directory, for example the saved Part's parent.
-    fn open_directory(&mut self, path: &std::path::Path) -> Result<(), String> {
-        Err(format!(
-            "directory {path:?}: expected a native file manager"
-        ))
+    /// Reveal a saved file in the system file manager, selecting it when supported.
+    fn reveal_file(&mut self, path: &std::path::Path) -> Result<(), String> {
+        Err(format!("file {path:?}: expected a native file manager"))
     }
 
     /// Observe the drawable used for capture metadata; example: `window.window_capture_extent()?`.
@@ -193,6 +191,7 @@ pub trait HeadWindow {
     fn request_revolve(&mut self) {}
     /// Return a rejected draft and its reason; example: `window.reject_dimension_edit(&value, "invalid")`.
     fn reject_dimension_edit(&mut self, _value: &oblikovati_gui::GuiDimensionValue, _cause: &str) {}
+    fn reject_dimension_properties(&mut self, _cause: &str) {}
     /// Restore a rejected offset-plane draft; example: `window.reject_offset_plane(document, base, offset, cause)`.
     fn reject_offset_plane(
         &mut self,
@@ -276,12 +275,14 @@ pub trait HeadWindow {
             )),
         }
     }
-
+    /// Return the active Extrude profile pick target when Extrude accepts viewport picks.
+    fn extrude_profile_target(&self) -> Option<oblikovati_gui::GuiExtrudeProfilePick> {
+        None
+    }
     /// Apply one view-only input before projecting that same event; example: `window.process_view_input(&event)?`.
     fn process_view_input(&mut self, _: &ViewportEvent) -> Result<bool, String> {
         Ok(false)
     }
-
     /// Project sketch witnesses; example: `window.sketch_pixels(plane, &points)?` for a pick pass.
     fn sketch_pixels(
         &self,
@@ -293,7 +294,6 @@ pub trait HeadWindow {
             .map(|point| self.sketch_pixel(plane, *point))
             .collect()
     }
-
     /// Project ordered picks with individual errors; example: `window.sketch_pixel_results(plane, &points)?`.
     fn sketch_pixel_results(
         &self,

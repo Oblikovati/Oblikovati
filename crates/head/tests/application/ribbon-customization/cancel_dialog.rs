@@ -12,6 +12,34 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if world.state().constraint_dialog.is_some() {
+        use oblikovati_viewport::{
+            ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers,
+        };
+        let at = diagnostics::pointer_pixels(
+            world.run_in_window("Create Constraint", "Cancel").center(),
+        );
+        let motion = ViewportEvent::Input(ViewportInput::Motion {
+            position: at,
+            modifiers: ViewportModifiers::default(),
+        });
+        let press = ViewportEvent::Input(ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: true,
+            position: at,
+            modifiers: ViewportModifiers::default(),
+        });
+        let release = ViewportEvent::Input(ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: false,
+            position: at,
+            modifiers: ViewportModifiers::default(),
+        });
+        world.pump(vec![motion, press]);
+        world.pump(vec![motion, release]);
+        world.pump(Vec::new());
+        return;
+    }
     for title in [
         "Import Customization Settings",
         "Export Customization Settings",
@@ -22,9 +50,40 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         "Save Search",
         "Open Search",
         "Extrude",
+        "Revolution",
+        "Chamfer",
+        "Fit Mesh Face",
         "Derived Part",
         "Import",
         "Unwrap",
+        "Mark",
+        "Finish",
+        "Simplify",
+        "Trim Surface",
+        "Sculpt",
+        "Box",
+        "Sphere",
+        "Cylinder",
+        "Torus",
+        "Quadball",
+        "Plane",
+        "Edit Form",
+        "Crease",
+        "Uncrease",
+        "Thicken",
+        "Bridge",
+        "Convert to Freeform",
+        "Merge Edge",
+        "Insert Edge",
+        "Symmetry",
+        "Flatten",
+        "Subdivide",
+        "Weld Vertices",
+        "Make Uniform",
+        "Align Form",
+        "Freeform Mirror",
+        "Create Line",
+        "Create Spline",
     ] {
         if let Some((position, size)) = diagnostics::window_geometry(title) {
             let center = world

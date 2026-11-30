@@ -45,10 +45,51 @@ fn type_default(world: &mut ApplicationWorld) {
 }
 #[then("Apply is disabled")]
 fn apply_off(world: &mut ApplicationWorld) {
+    if let Some(mirror) = world.state().sketch_mirror {
+        assert!(
+            !mirror.apply_enabled,
+            "expected Sketch Mirror Apply disabled"
+        );
+        return;
+    }
+    if let Some(scale) = world.state().sketch_scale {
+        assert!(!scale.apply_enabled, "expected Scale Apply disabled");
+        return;
+    }
+    if let Some(line) = world.state().spatial_line
+        && line.constraint_visibility.open
+    {
+        assert!(
+            !line.constraint_visibility.apply_enabled(),
+            "expected Constraint Visibility Apply disabled"
+        );
+        return;
+    }
+    if let Some(line) = world.state().spatial_line
+        && line.mirror.active
+    {
+        assert!(!line.mirror.can_apply, "expected Mirror Apply disabled");
+        return;
+    }
     assert!(!apply_enabled(world), "expected Apply disabled");
 }
 #[then("Apply is enabled")]
 fn apply_on(world: &mut ApplicationWorld) {
+    if let Some(line) = world.state().spatial_line
+        && line.constraint_visibility.open
+    {
+        assert!(
+            line.constraint_visibility.apply_enabled(),
+            "expected Constraint Visibility Apply enabled"
+        );
+        return;
+    }
+    if let Some(line) = world.state().spatial_line
+        && line.mirror.active
+    {
+        assert!(line.mirror.can_apply, "expected Mirror Apply enabled");
+        return;
+    }
     assert!(apply_enabled(world), "expected Apply enabled");
 }
 #[when("I choose Dashed as the line type")]

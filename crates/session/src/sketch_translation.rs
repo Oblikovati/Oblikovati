@@ -3,7 +3,10 @@ use crate::{CommandError, DocumentSession, TransactionObserver};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     history::DocumentSnapshot,
-    sketch::{Sketch2D, SketchEntityId, SketchError, SketchPoint2D, SketchSelectionTransform},
+    sketch::{
+        Sketch2D, SketchConstraintId, SketchEntityId, SketchError, SketchPoint2D,
+        SketchSelectionTransform,
+    },
 };
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 /// Solved private geometry and the selected entities for a transform preview.
@@ -24,9 +27,29 @@ impl<O: TransactionObserver> DocumentSession<O> {
         entities: &[SketchEntityId],
         transform: SketchSelectionTransform,
     ) -> Result<SketchTransformPreview, CommandError<SketchError>> {
+        self.preview_sketch_transform_without_constraints(sketch, entities, &[], transform)
+    }
+    /// Preview a transform after dropping blocking constraints, without changing history.
+    /// Example: `session.preview_sketch_transform_without_constraints(sketch, &[line], &[lock], transform)?`.
+    pub fn preview_sketch_transform_without_constraints(
+        &self,
+        sketch: DocumentSketchId,
+        entities: &[SketchEntityId],
+        remove_constraints: &[SketchConstraintId],
+        transform: SketchSelectionTransform,
+    ) -> Result<SketchTransformPreview, CommandError<SketchError>> {
         let options = self.sketch_options;
         self.preview_projected(
-            |snapshot, _| apply_pinned_transform(snapshot, sketch, entities, transform, options),
+            |snapshot, _| {
+                apply_pinned_transform(
+                    snapshot,
+                    sketch,
+                    entities,
+                    remove_constraints,
+                    transform,
+                    options,
+                )
+            },
             |snapshot, _| {
                 Ok(SketchTransformPreview {
                     geometry: snapshot.sketches.get(sketch)?.geometry().clone(),
@@ -72,8 +95,86 @@ impl<O: TransactionObserver> DocumentSession<O> {
         let options = self.sketch_options;
         self.run(transform.label(), |snapshot, _| {
             project(apply_pinned_transform(
-                snapshot, sketch, entities, transform, options,
+                snapshot,
+                sketch,
+                entities,
+                &[],
+                transform,
+                options,
             ))
+        })
+    }
+    /// Remove blocking constraints and apply a rigid edit in one history step.
+    /// Example: `session.transform_sketch_entities_without_constraints(sketch, &entities, &locks, transform)?;`.
+    pub fn transform_sketch_entities_without_constraints(
+        &mut self,
+        sketch: DocumentSketchId,
+        entities: &[SketchEntityId],
+        remove_constraints: &[SketchConstraintId],
+        transform: SketchSelectionTransform,
+    ) -> Result<Vec<SketchEntityId>, CommandError<SketchError>> {
+        let options = self.sketch_options;
+        self.run(transform.label(), |snapshot, _| {
+            apply_pinned_transform(
+                snapshot,
+                sketch,
+                entities,
+                remove_constraints,
+                transform,
+                options,
+            )
+        })
+    }
+    /// Preview a transform after dropping blocking constraints and detaching shared points.
+    /// Example: `session.preview_sketch_transform_detaching(sketch, &[line], &[lock], transform)?`.
+    pub fn preview_sketch_transform_detaching(
+        &self,
+        sketch: DocumentSketchId,
+        entities: &[SketchEntityId],
+        remove_constraints: &[SketchConstraintId],
+        transform: SketchSelectionTransform,
+    ) -> Result<SketchTransformPreview, CommandError<SketchError>> {
+        let options = self.sketch_options;
+        self.preview_projected(
+            |snapshot, reservations| {
+                apply_pinned_transform_detaching(
+                    snapshot,
+                    sketch,
+                    entities,
+                    remove_constraints,
+                    transform,
+                    options,
+                    Some(reservations),
+                )
+            },
+            |snapshot, _| {
+                Ok(SketchTransformPreview {
+                    geometry: snapshot.sketches.get(sketch)?.geometry().clone(),
+                    members: entities.to_vec(),
+                })
+            },
+        )
+    }
+    /// Remove blocking constraints, detach shared points, and apply a rigid edit in one history step.
+    /// Example: `session.transform_sketch_entities_detaching(sketch, &entities, &locks, transform)?;`.
+    pub fn transform_sketch_entities_detaching(
+        &mut self,
+        sketch: DocumentSketchId,
+        entities: &[SketchEntityId],
+        remove_constraints: &[SketchConstraintId],
+        transform: SketchSelectionTransform,
+    ) -> Result<Vec<SketchEntityId>, CommandError<SketchError>> {
+        let options = self.sketch_options;
+        self.run(transform.label(), |snapshot, reservations| {
+            apply_pinned_transform_detaching(
+                snapshot,
+                sketch,
+                entities,
+                remove_constraints,
+                transform,
+                options,
+                Some(reservations),
+            )
         })
     }
 }
@@ -82,10 +183,37 @@ fn apply_pinned_transform(
     snapshot: &mut DocumentSnapshot,
     sketch: DocumentSketchId,
     entities: &[SketchEntityId],
+    remove_constraints: &[SketchConstraintId],
     transform: SketchSelectionTransform,
     options: SolveOptions,
 ) -> Result<Vec<SketchEntityId>, SketchError> {
+    apply_pinned_transform_detaching(
+        snapshot,
+        sketch,
+        entities,
+        remove_constraints,
+        transform,
+        options,
+        None,
+    )
+}
+
+fn apply_pinned_transform_detaching(
+    snapshot: &mut DocumentSnapshot,
+    sketch: DocumentSketchId,
+    entities: &[SketchEntityId],
+    remove_constraints: &[SketchConstraintId],
+    transform: SketchSelectionTransform,
+    options: SolveOptions,
+    reservations: Option<&mut oblikovati_model::history::RecipeReservations<'_>>,
+) -> Result<Vec<SketchEntityId>, SketchError> {
     let mut geometry = snapshot.sketches.get(sketch)?.geometry().clone();
+    for id in remove_constraints {
+        geometry.remove_geometric_constraint(*id)?;
+    }
+    if let Some(ids) = reservations {
+        geometry.detach_shared_points(entities, &mut || ids.allocate_sketch_entity())?;
+    }
     let selected = geometry.transform_entities(entities, transform)?;
     let anchors = transform_anchors(snapshot, sketch, &geometry, &selected, transform)?;
     let solved =

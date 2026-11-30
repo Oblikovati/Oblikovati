@@ -83,16 +83,24 @@ impl<
         use crate::sketch_tool::SketchToolState;
         match self.sketch_tool.as_ref() {
             Some(SketchToolState::Fillet(tool)) => Some((tool.edit, SketchPickFilter::Lines)),
+            Some(SketchToolState::Chamfer(tool)) => Some((tool.edit, SketchPickFilter::Any)),
             Some(SketchToolState::Geometric(tool)) => {
                 Some((tool.edit, SketchPickFilter::Geometric(tool.choice)))
             }
             Some(SketchToolState::Dimension(tool)) if tool.placed.is_none() => {
                 Some((tool.edit, SketchPickFilter::Dimension))
             }
-            Some(SketchToolState::Move(tool)) if tool.accepts_geometry() => {
-                Some((tool.edit, SketchPickFilter::Any))
+            Some(SketchToolState::Placement(tool))
+                if tool.tool == crate::SketchPlacementTool::TangentCircle =>
+            {
+                self.active_sketch_edit()
+                    .map(|edit| (edit, SketchPickFilter::Lines))
             }
-            _ => None,
+            Some(tool) => tool.direct_pick_edit().map(|(e, c)| {
+                let filters = [SketchPickFilter::Any, SketchPickFilter::Curves];
+                (e, filters[usize::from(c)])
+            }),
+            None => None,
         }
     }
     fn tool_accepts_candidate(
@@ -109,7 +117,9 @@ impl<
         let picks = session.selected_sketch_picks(edit.sketch);
         match self.sketch_tool.as_ref() {
             Some(SketchToolState::Fillet(tool)) => Ok(tool.first != Some(entity)),
-            Some(SketchToolState::Move(_)) => Ok(true),
+            Some(SketchToolState::Chamfer(tool)) => Ok(tool.first != Some(entity)),
+            Some(SketchToolState::BridgeCurve(t)) => Ok(t.accepts_candidate(entity)),
+            Some(tool) if tool.is_move_copy_or_trim() => Ok(true),
             Some(SketchToolState::Geometric(_)) => Ok(!picks
                 .iter()
                 .any(|pick| pick.target() == SketchPickTarget::Entity(entity))),
@@ -120,6 +130,11 @@ impl<
                     .get(edit.sketch)
                     .map_err(|cause| cause.to_string())?;
                 tool.wants(sketch.geometry(), &picks, entity)
+            }
+            Some(SketchToolState::Placement(tool))
+                if tool.tool == crate::SketchPlacementTool::TangentCircle =>
+            {
+                Ok(!tool.tangent_circle_contains(entity))
             }
             _ => Ok(false),
         }
@@ -156,7 +171,17 @@ impl<
         } else {
             mode
         };
-        let picked = self.resolve_sketch_target(edit, position, window)?;
+        let picked = if self.block_selection != Some(edit)
+            && let Some((sketch, candidates)) = window.hovered_constraint_glyphs()
+            && sketch == edit.sketch
+            && candidates.len() == 1
+        {
+            Some(SketchPickTarget::GeometricConstraint(
+                candidates[0].constraint,
+            ))
+        } else {
+            self.resolve_sketch_target(edit, position, window)?
+        };
         self.store_sketch_target(edit, picked, mode)?;
         self.publish_selection_count(edit)?;
         Ok(true)
@@ -217,8 +242,58 @@ impl<
             .sketches
             .get(edit.sketch)
             .map_err(|cause| cause.to_string())?;
+        if let Some((sketch_id, candidates)) = window.hovered_constraint_glyphs()
+            && sketch_id == edit.sketch
+            && sketch.constraints_shown()
+        {
+            let visible: Vec<_> = candidates
+                .into_iter()
+                .filter(|candidate| {
+                    !sketch
+                        .hidden_constraint_glyphs()
+                        .contains(&candidate.constraint)
+                        && sketch
+                            .geometry()
+                            .has_geometric_relation(candidate.constraint)
+                })
+                .collect();
+            if let [single] = visible.as_slice() {
+                return Ok(Some(SketchPickTarget::GeometricConstraint(
+                    single.constraint,
+                )));
+            }
+        }
+        if let Some(dim) = self.annotation_priority_hit(edit, sketch.geometry(), pixel, window)? {
+            return Ok(Some(SketchPickTarget::Dimension(dim)));
+        }
         if loose.is_some_and(|hit| sketch.geometry().point(hit.entity).is_ok()) {
             return Ok(loose.map(|hit| SketchPickTarget::Entity(hit.entity)));
+        }
+        let handles_hidden = session
+            .selected_editor_picks()
+            .iter()
+            .any(|pick| matches!(pick.target(), SketchPickTarget::Dimension(_)));
+        if !handles_hidden
+            && let Some((parent, fit_index)) =
+                super::sketch_tools_gui::sketch_spline::hit_active_spline_handle(
+                    sketch.geometry(),
+                    edit.plane,
+                    pixel,
+                    window,
+                )?
+        {
+            return Ok(Some(SketchPickTarget::SplineHandle { parent, fit_index }));
+        }
+        if let Some((_, dim)) = super::owner_precise_input::sketch_context::dimension_hits(
+            sketch.geometry(),
+            edit.plane,
+            pixel,
+            window,
+        )?
+        .into_iter()
+        .next()
+        {
+            return Ok(Some(SketchPickTarget::Dimension(dim)));
         }
         let block = super::sketch_block_pick::nearest_block(snapshot, edit, pixel, window)?;
         let loose = loose
@@ -383,13 +458,13 @@ fn ordered_context_curves(
     query: &SketchPickQuery<'_>,
 ) -> Result<Vec<ContextCurve>, String> {
     let mut candidates: Vec<_> = reachable_witnesses(witnesses, projected, pixel).collect();
-    candidates.sort_by(compare_witnesses);
+    candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.entity.cmp(&b.1.entity)));
     candidates
         .into_iter()
         .map(|(_, witness)| {
             let kind = query
                 .entity_kind(witness.entity)
-                .map_err(|cause| cause.to_string())?;
+                .map_err(|e| e.to_string())?;
             Ok((witness, kind))
         })
         .collect()
@@ -400,7 +475,7 @@ fn closest_projected_witness(
     pixel: [i32; 2],
 ) -> Option<SketchEntityPickWitness> {
     reachable_witnesses(witnesses, projected, pixel)
-        .min_by(compare_witnesses)
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.entity.cmp(&b.1.entity)))
         .map(|(_, witness)| witness)
 }
 
@@ -416,16 +491,6 @@ fn reachable_witnesses(
             let distance = screen_distance(at, pixel);
             (distance <= SKETCH_PICK_REACH).then_some((distance, witness))
         })
-}
-
-fn compare_witnesses(
-    first: &(f64, SketchEntityPickWitness),
-    second: &(f64, SketchEntityPickWitness),
-) -> std::cmp::Ordering {
-    first
-        .0
-        .total_cmp(&second.0)
-        .then(first.1.entity.cmp(&second.1.entity))
 }
 
 pub(super) fn screen_distance(first: [i32; 2], second: [i32; 2]) -> f64 {

@@ -233,3 +233,12 @@ fn saved_single_letter_assignment_keeps_ownership_over_a_new_default() {
     );
     assert_eq!(map.export().chords.unwrap()["sketch-line"], "E");
 }
+
+#[test]
+fn free_move_default_shortcut_is_v() {
+    let map = Keymap::desktop_defaults();
+    assert_eq!(
+        map.resolve_chord(&parse_chord("V").unwrap()),
+        Some("Assemble.FreeMove")
+    );
+}

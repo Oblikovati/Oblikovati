@@ -15,12 +15,13 @@ pub(super) use drawing_windows::DrawingWindows;
 // Go head/cmd/oblikovati-head/main.go uses animationTickSeconds = 1/60.
 const GUI_TICK: Duration = Duration::from_nanos(1_000_000_000 / 60);
 pub(super) struct NativeGui {
-    engine: GuiFrameEngine,
+    engine: Box<GuiFrameEngine>,
     compiler: GuiFrameCompiler,
     textures: oblikovati_gui::GuiTextureResources,
     draws: Option<GuiFrame>,
+    backing_scale: Option<f32>,
     document_area: Option<([u32; 2], Option<[u32; 4]>)>,
-    commands: Option<GuiCommandState>,
+    commands: Option<Box<GuiCommandState>>,
     notice: Option<String>,
     last_frame: Option<Duration>,
     deadline: Option<Duration>,
@@ -36,6 +37,7 @@ pub(super) struct NativeGui {
     accessibility_popup_active: bool,
     accessibility_focus_frames: u8,
     clipboard: Option<GuiClipboard>,
+    extrude_profile_target: Option<oblikovati_gui::GuiExtrudeProfilePick>,
 }
 impl NativeGui {
     pub(super) fn save_workspace_layout(&mut self) -> Result<Vec<u8>, String> {
@@ -88,10 +90,6 @@ impl NativeGui {
             self.deadline = Some(Duration::ZERO);
         }
     }
-    pub(super) fn request_extrusion(&mut self) {
-        self.engine.request_extrusion();
-        self.deadline = Some(Duration::ZERO);
-    }
     pub(super) fn reject_dimension_edit(
         &mut self,
         value: &oblikovati_gui::GuiDimensionValue,
@@ -100,12 +98,8 @@ impl NativeGui {
         self.engine.reject_dimension_edit(value, cause);
         self.deadline = Some(Duration::ZERO);
     }
-    pub(super) fn reject_extrusion(
-        &mut self,
-        request: &oblikovati_gui::GuiExtrudePreview,
-        cause: &str,
-    ) {
-        self.engine.reject_extrusion(request, cause);
+    pub(super) fn reject_dimension_properties(&mut self, cause: &str) {
+        self.engine.reject_dimension_properties(cause);
         self.deadline = Some(Duration::ZERO);
     }
     pub(super) fn reject_offset_plane(
@@ -131,6 +125,10 @@ impl NativeGui {
         self.engine.request_save_path(document)?;
         self.deadline = Some(Duration::ZERO);
         Ok(())
+    }
+    pub(super) fn request_save_exit_environment(&mut self, document: u64) {
+        self.engine.request_save_exit_environment(document);
+        self.deadline = Some(Duration::ZERO);
     }
     pub(super) fn note_presented_frame(&mut self, capture: &ViewportCapture) {
         self.engine.note_presented_window_capture(capture);
@@ -205,25 +203,26 @@ impl NativeGui {
     pub(super) fn require_publication(&mut self) {
         self.dirty = true;
     }
-    fn new(clipboard: Option<GuiClipboard>) -> Result<Self, String> {
-        let engine = match &clipboard {
+    fn new(clipboard: Option<GuiClipboard>) -> Result<Box<Self>, String> {
+        let engine = Box::new(match &clipboard {
             Some(clipboard) => GuiFrameEngine::with_clipboard(clipboard.clone())?,
             None => GuiFrameEngine::new()?,
-        };
+        });
         let compiler = GuiFrameCompiler::with_resources(engine.resources())?;
         Ok(Self::with_compiler(engine, compiler, clipboard))
     }
     fn with_compiler(
-        engine: GuiFrameEngine,
+        engine: Box<GuiFrameEngine>,
         compiler: GuiFrameCompiler,
         clipboard: Option<GuiClipboard>,
-    ) -> Self {
+    ) -> Box<Self> {
         let textures = engine.resources().clone();
-        Self {
+        Box::new(Self {
             engine,
             textures,
             compiler,
             draws: None,
+            backing_scale: None,
             document_area: None,
             commands: None,
             notice: None,
@@ -236,12 +235,13 @@ impl NativeGui {
             mapped: true,
             pointer: Default::default(),
             last_capture: Default::default(),
+            extrude_profile_target: None,
             window_controls: None,
             close_prompt: None,
             accessibility_popup_active: false,
             accessibility_focus_frames: 0,
             clipboard,
-        }
+        })
     }
     fn step_scaled(
         &mut self,
@@ -253,7 +253,7 @@ impl NativeGui {
         notice: Option<&str>,
     ) -> Result<HeadGuiUpdate, String> {
         self.observe_lifecycle(event);
-        if !self.frame_due(now, extent, event, commands, notice) {
+        if !self.frame_due(now, extent, backing_scale, event, commands, notice) {
             return Ok(HeadGuiUpdate {
                 wake_after: self.wake_after(now),
                 ..Default::default()
@@ -264,13 +264,15 @@ impl NativeGui {
         self.refresh_gui_resources()?;
         self.dirty |= self.draws.as_ref() != Some(&output.draws);
         self.draws = Some(output.draws);
+        self.backing_scale = Some(backing_scale);
         self.document_area = Some((extent, output.document_area));
         self.parameter_changed = false;
-        self.commands = Some(commands.clone());
+        self.commands = Some(Box::new(commands.clone()));
         self.notice = notice.map(str::to_owned);
         self.last_frame = Some(now);
         self.activity = output.activity;
         self.last_capture = output.capture;
+        self.extrude_profile_target = output.extrude_profile_target;
         self.window_controls = Some(output.window_controls);
         self.close_prompt = output.close_prompt;
         self.accessibility_popup_active = output.accessibility_popup_active;
@@ -357,6 +359,7 @@ impl NativeGui {
         &self,
         now: Duration,
         extent: [u32; 2],
+        backing_scale: f32,
         event: Option<&ViewportEvent>,
         commands: &GuiCommandState,
         notice: Option<&str>,
@@ -367,7 +370,8 @@ impl NativeGui {
                 .draws
                 .as_ref()
                 .is_none_or(|draws| draws.extent != extent)
-            || self.commands.as_ref() != Some(commands)
+            || self.backing_scale != Some(backing_scale)
+            || self.commands.as_deref() != Some(commands)
             || self.notice.as_deref() != notice
             || self.wake_after(now) == Some(Duration::ZERO)
     }
@@ -484,16 +488,3 @@ mod provider_tests;
 #[cfg(test)]
 #[path = "../../../tests/gui_loop_clock.rs"]
 mod tests;
-
-impl NativeGui {
-    fn refresh_gui_resources(&mut self) -> Result<(), String> {
-        let resources = self.engine.resources();
-        if &self.textures == resources {
-            return Ok(());
-        }
-        self.compiler = GuiFrameCompiler::with_resources(resources)?;
-        self.textures = resources.clone();
-        self.dirty = true;
-        Ok(())
-    }
-}

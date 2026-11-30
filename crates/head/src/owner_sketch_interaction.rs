@@ -1,5 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+#[path = "owner_sketch_copy.rs"]
+pub(crate) mod sketch_copy;
+#[path = "owner_sketch_extend.rs"]
+pub(crate) mod sketch_extend;
+#[path = "owner_sketch_mirror.rs"]
+pub(crate) mod sketch_mirror;
+#[path = "owner_sketch_offset.rs"]
+pub(crate) mod sketch_offset;
+#[path = "owner_sketch_offset_input.rs"]
+pub(crate) mod sketch_offset_input;
+#[path = "owner_sketch_rotate.rs"]
+pub(crate) mod sketch_rotate;
+#[path = "owner_sketch_scale.rs"]
+pub(crate) mod sketch_scale;
+#[path = "owner_sketch_split.rs"]
+pub(crate) mod sketch_split;
+#[path = "owner_sketch_stretch.rs"]
+pub(crate) mod sketch_stretch;
+#[path = "owner_sketch_trim.rs"]
+pub(crate) mod sketch_trim;
 use crate::{HeadWindow, placement_input::SketchPlacementState, sketch_tool::SketchToolState};
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_viewport::ViewportEvent;
@@ -12,6 +32,26 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
+    pub(super) fn set_sketch_isolation(&mut self, isolated: bool) -> Result<bool, String> {
+        let edit = self
+            .active_sketch_edit()
+            .ok_or("sketch isolation: expected an active sketch")?;
+        if self
+            .files
+            .document_type(edit.document)
+            .map_err(|error| error.to_string())?
+            != oblikovati_api::types::DOCUMENT_PART
+        {
+            return Err(format!(
+                "sketch isolation document {}: expected a part",
+                edit.document
+            ));
+        }
+        self.files
+            .commands(edit.document)
+            .map_err(|error| error.to_string())?
+            .set_sketch_isolated(isolated)
+    }
     pub(super) fn capture_sketch_tool_context(
         &self,
     ) -> Result<(crate::HeadSketchEdit, u64), String> {
@@ -30,9 +70,20 @@ impl<
     pub(super) fn retire_sketch_tool(&mut self) -> Result<(), String> {
         let edit = match self.sketch_tool.take() {
             Some(SketchToolState::Fillet(tool)) => tool.edit,
+            Some(SketchToolState::Chamfer(tool)) => tool.edit,
+            Some(SketchToolState::BridgeCurve(tool)) => tool.edit,
             Some(SketchToolState::Geometric(tool)) => tool.edit,
             Some(SketchToolState::Dimension(tool)) => tool.edit,
             Some(SketchToolState::Move(tool)) => tool.edit,
+            Some(SketchToolState::Copy(tool)) => tool.edit,
+            Some(SketchToolState::Rotate(tool)) => tool.edit,
+            Some(SketchToolState::Scale(tool)) => tool.edit,
+            Some(SketchToolState::Stretch(tool)) => tool.edit,
+            Some(SketchToolState::Trim(tool)) => tool.edit,
+            Some(SketchToolState::Extend(tool)) => tool.edit,
+            Some(SketchToolState::Split(tool)) => tool.edit,
+            Some(SketchToolState::Offset(tool)) => tool.edit,
+            Some(SketchToolState::Mirror(tool)) => tool.edit,
             _ => return Ok(()),
         };
         if !self.files.workspace().documents().contains(&edit.document) {
@@ -83,15 +134,36 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if self.sketch_tool.is_some() || window.navigation_active() {
+        let keep_cue = matches!(
+            self.sketch_tool,
+            Some(SketchToolState::Dimension(ref tool)) if tool.placed.is_none()
+        );
+        if (!keep_cue && self.sketch_tool.is_some()) || window.navigation_active() {
             self.sketch_pick_cue = None;
         }
         // #3816: one press belongs to one tool, including the press that completes it.
         match self.sketch_tool.take() {
             Some(SketchToolState::Fillet(tool)) => self.process_sketch_fillet(tool, event, window),
+            Some(SketchToolState::Chamfer(tool)) => {
+                self.process_sketch_chamfer(tool, event, window)
+            }
+            Some(SketchToolState::BridgeCurve(tool)) => {
+                self.process_sketch_bridge_curve(tool, event, window)
+            }
             Some(SketchToolState::Text(tool)) => self.process_sketch_text(tool, event, window),
             Some(SketchToolState::Block(tool)) => self.process_block_placement(tool, event, window),
             Some(SketchToolState::Move(tool)) => self.process_sketch_move(tool, event, window),
+            Some(SketchToolState::Copy(tool)) => self.process_sketch_copy(tool, event, window),
+            Some(SketchToolState::Rotate(tool)) => self.process_sketch_rotate(tool, event, window),
+            Some(SketchToolState::Scale(tool)) => self.process_sketch_scale(tool, event, window),
+            Some(SketchToolState::Stretch(tool)) => {
+                self.process_sketch_stretch(tool, event, window)
+            }
+            Some(SketchToolState::Trim(tool)) => self.process_sketch_trim(tool, event, window),
+            Some(SketchToolState::Extend(tool)) => self.process_sketch_extend(tool, event, window),
+            Some(SketchToolState::Split(tool)) => self.process_sketch_split(tool, event, window),
+            Some(SketchToolState::Offset(tool)) => self.process_sketch_offset(tool, event, window),
+            Some(SketchToolState::Mirror(tool)) => self.process_sketch_mirror(tool, event, window),
             Some(SketchToolState::Placement(tool)) => {
                 self.process_placement_event(tool, event, window)
             }
@@ -101,12 +173,24 @@ impl<
             Some(SketchToolState::Dimension(tool)) => {
                 self.process_dimension_event(tool, event, window)
             }
+            Some(SketchToolState::AutoDimension(tool)) => {
+                self.process_auto_dimension_event(tool, event, window)
+            }
             Some(SketchToolState::Measure(tool)) => self.process_measure_event(tool, event, window),
             Some(SketchToolState::Region(tool)) => self.process_region_event(tool, event, window),
+            Some(SketchToolState::InsertSplinePoint(tool)) => {
+                self.process_insert_point_event(tool, event, window)
+            }
             None => match self
                 .note_sketch_context(event, window)
-                .and_then(|()| self.sketch_ready_key(event))
-            {
+                .and_then(|()| self.sketch_clipboard_event(event, window))
+                .and_then(|handled| {
+                    if handled {
+                        Ok(true)
+                    } else {
+                        self.sketch_ready_key(event)
+                    }
+                }) {
                 Ok(true) => true,
                 Ok(false) => {
                     let changed = self.process_sketch_pick(event, window);

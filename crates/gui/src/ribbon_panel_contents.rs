@@ -8,12 +8,16 @@ mod appearance_sketch;
 mod appearance_tools;
 pub(super) use appearance_tools::highlight_new;
 mod appearance_view;
+mod factory_scope;
+mod freeform;
 mod muted;
 pub(crate) use muted::{
     FLOATING_NOTES_HEIGHT, FLOATING_NOTES_WIDTH, compact_modify_commands, compact_modify_width,
     floating_notes,
 };
 mod sketch;
+mod sketch3d;
+mod view_visibility;
 use muted::{muted_icon_commands, part_modify_controls};
 
 /// Beside the format toggles, which fill the panel's height.
@@ -34,25 +38,8 @@ pub(crate) fn draw_panel_content(
     }
     match panel {
         RibbonPanel::Modify => {
-            if owners.icons.appearance != crate::ribbon_command_layout::RibbonAppearance::Normal {
-                appearance_sketch::modify(ui, origin, state, owners.icons, actions);
-                return false;
-            }
-            let (_, size) = owners.icons.appearance.cell(0);
-            let start = GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start);
-            crate::chrome::command_control(ui, "Move", start, state, actions, || {
-                owners
-                    .icons
-                    .button(ui, "Move", crate::icons::IconGlyph::Move, size)
-            });
-            let (position, size) = owners.icons.appearance.cell(1);
-            owners.icons.cursor(ui, origin, position);
-            let delete = GuiShellAction::DeleteSketchSelection;
-            crate::chrome::command_control(ui, "Delete", delete, state, actions, || {
-                owners
-                    .icons
-                    .button(ui, "Delete", crate::icons::IconGlyph::Delete, size)
-            });
+            appearance_sketch::modify(ui, origin, state, owners.icons, actions);
+            return false;
         }
         RibbonPanel::SketchPattern => {
             let opened = crate::sketch::rectangular_pattern::ribbon_button(
@@ -71,6 +58,16 @@ pub(crate) fn draw_panel_content(
                 size,
             );
             drop(unavailable);
+            let (position, size) = owners.icons.appearance.cell(2);
+            owners.icons.cursor(ui, origin, position);
+            owners.icons.command_button(
+                ui,
+                "Mirror",
+                GuiShellAction::SketchMirror(crate::GuiSketchMirrorAction::Start),
+                state,
+                size,
+                actions,
+            );
             return opened;
         }
         RibbonPanel::Insert => muted_icon_commands(
@@ -181,7 +178,12 @@ pub(crate) fn draw_panel_content(
             }
             return appearance_controls(ui, state, owners.editor, owners.icons, actions);
         }
-        RibbonPanel::Visibility => sketch::visibility_controls(ui, origin, state, owners, actions),
+        RibbonPanel::Visibility => {
+            view_visibility::draw_visibility_panel(ui, origin, state, owners, actions)
+        }
+        RibbonPanel::InspectAnalysis => {
+            view_visibility::draw_inspect_analysis_panel(ui, state, owners)
+        }
         RibbonPanel::Windows => appearance_view::windows(ui, origin, state, owners, actions),
         RibbonPanel::PartPrimitives => muted_icon_commands(
             ui,
@@ -200,71 +202,165 @@ pub(crate) fn draw_panel_content(
             part_modify_controls(ui, origin, state, actions, owners);
         }
         RibbonPanel::PartPattern => {
-            use crate::icons::IconGlyph;
-            muted_icon_commands(
-                ui,
-                origin,
-                owners.icons,
-                &[
-                    ("Rectangular", Some(IconGlyph::RectangularPattern)),
-                    ("Circular", Some(IconGlyph::CircularPattern)),
-                ],
-                false,
-            );
+            for (index, (label, action)) in [
+                (
+                    "Rectangular",
+                    GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::Open),
+                ),
+                (
+                    "Circular",
+                    GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::Open),
+                ),
+                (
+                    "Mirror",
+                    GuiShellAction::Mirror(crate::GuiMirrorAction::Open),
+                ),
+                (
+                    "Sketch Driven",
+                    GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::Open),
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let (pos, size) = owners.icons.appearance.cell(index);
+                owners.icons.cursor(ui, origin, pos);
+                owners
+                    .icons
+                    .command_button(ui, label, action, state, size, actions);
+            }
+        }
+        RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
+            muted::part_freeform_controls(ui, origin, state, owners.icons, actions);
+        }
+        RibbonPanel::FreeformEdit => {
+            freeform::freeform_edit_controls(ui, origin, state, owners.icons, actions);
+        }
+        RibbonPanel::FreeformModify => {
+            freeform::freeform_modify_controls(ui, origin, state, owners.icons, actions);
+        }
+        RibbonPanel::FreeformTools => {
+            freeform::freeform_tools_controls(ui, origin, state, owners.icons, actions);
+        }
+        RibbonPanel::PartSurface => {
+            repair_panels::part_surface(ui, origin, state, owners, actions);
+        }
+        RibbonPanel::RepairTools => {
+            repair_panels::repair_tools(ui, origin, state, owners.icons, actions);
+        }
+        RibbonPanel::RepairModify => {
+            repair_panels::repair_modify(ui, origin, state, owners.icons, actions);
         }
         RibbonPanel::PartSimplification => {
-            muted::muted_command(
+            owners.icons.command_button(
                 ui,
                 "Simplify",
+                GuiShellAction::Simplify(crate::GuiSimplifyAction::Open),
+                state,
+                owners.icons.appearance.single_cell(),
+                actions,
+            );
+        }
+        RibbonPanel::PartSimulation | RibbonPanel::PartPrint => {
+            let (label, glyph) = if panel == RibbonPanel::PartSimulation {
+                ("Stress Analysis", crate::icons::IconGlyph::Dimension)
+            } else {
+                ("Export STL", crate::icons::IconGlyph::Print)
+            };
+            muted::muted_command(
+                ui,
+                label,
                 NOT_PORTED,
                 owners.icons,
-                Some(crate::icons::IconGlyph::Simplify),
+                Some(glyph),
                 false,
                 owners.icons.appearance.single_cell(),
             );
         }
-        RibbonPanel::PartSimulation => muted::muted_command(
-            ui,
-            "Stress Analysis",
-            NOT_PORTED,
-            owners.icons,
-            Some(crate::icons::IconGlyph::Dimension),
-            false,
-            owners.icons.appearance.single_cell(),
-        ),
-        RibbonPanel::PartPrint => muted::muted_command(
-            ui,
-            "Export STL",
-            NOT_PORTED,
-            owners.icons,
-            Some(crate::icons::IconGlyph::Print),
-            false,
-            owners.icons.appearance.single_cell(),
-        ),
         RibbonPanel::PartWorkFeatures => {
             use crate::icons::IconGlyph;
             let (position, _) = owners.icons.appearance.cell(0);
             owners.icons.cursor(ui, origin, position);
             crate::ribbon_panels::builtin::draw(ui, panel, state, owners, actions, false);
-            for (index, (label, icon)) in [
-                ("Axis", IconGlyph::WorkAxis),
-                ("Point", IconGlyph::WorkPoint),
-                ("UCS", IconGlyph::WorkCoordinateSystem),
-            ]
-            .into_iter()
-            .enumerate()
+            let (axis_pos, axis_size) = crate::ribbon_panels::builtin::plane_neighbor_cell(
+                owners.icons,
+                state,
+                owners.customization,
+                0,
+            );
+            owners.icons.cursor(ui, origin, axis_pos);
+            crate::ribbon_axis_group::draw(ui, state, owners.icons, actions, axis_size);
+            for (index, (label, icon)) in [("Point", IconGlyph::WorkPoint)].into_iter().enumerate()
             {
                 let (position, size) = crate::ribbon_panels::builtin::plane_neighbor_cell(
                     owners.icons,
                     state,
                     owners.customization,
-                    index,
+                    index + 1,
                 );
                 owners.icons.cursor(ui, origin, position);
-                muted::muted_command(ui, label, NOT_PORTED, owners.icons, Some(icon), false, size);
+                if label == "Point" {
+                    crate::work_point::ribbon_menu::draw(ui, state, owners.icons, size, actions);
+                } else {
+                    muted::muted_command(
+                        ui,
+                        label,
+                        NOT_PORTED,
+                        owners.icons,
+                        Some(icon),
+                        false,
+                        size,
+                    );
+                }
+            }
+            let (position, size) = crate::ribbon_panels::builtin::plane_neighbor_cell(
+                owners.icons,
+                state,
+                owners.customization,
+                2,
+            );
+            owners.icons.cursor(ui, origin, position);
+            let ucs_action = GuiShellAction::Ucs(crate::GuiUcsAction::Start);
+            let _muted = ui.begin_disabled(!ucs_action.enabled(state));
+            if owners
+                .icons
+                .button(ui, "UCS", IconGlyph::WorkCoordinateSystem, size)
+            {
+                actions.push(ucs_action);
             }
         }
+        RibbonPanel::PartExplore => crate::shape_generator::ribbon::draw_part_explore(
+            ui,
+            origin,
+            state,
+            owners.icons,
+            actions,
+        ),
         RibbonPanel::Sketch => start_sketch_command(ui, state, owners, actions),
+        RibbonPanel::Sketch3DDraw => {
+            sketch3d::draw_controls(ui, origin, state, owners.icons, actions)
+        }
+        RibbonPanel::Sketch3DModify => {
+            sketch3d::modify_controls(ui, origin, state, owners.icons, actions)
+        }
+        RibbonPanel::Sketch3DPattern => {
+            sketch3d::pattern_controls(ui, origin, state, owners.icons, actions)
+        }
+        RibbonPanel::Sketch3DConstrain => {
+            sketch3d::constrain_controls(ui, origin, state, owners.icons, actions)
+        }
+        RibbonPanel::Sketch3DFormat => {
+            sketch3d::format_controls(ui, origin, state, owners.icons, actions)
+        }
+        other
+            if crate::shape_generator::ribbon::draw_panel(
+                ui,
+                origin,
+                other,
+                state,
+                owners.icons,
+                actions,
+            ) => {}
         other => single_command(ui, other, state, owners.icons, actions),
     }
     false
@@ -347,7 +443,7 @@ fn start_sketch_command(
     let _highlight = owners
         .plane_selection_active
         .then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
-    single_command(ui, RibbonPanel::Sketch, state, owners.icons, actions);
+    sketch::draw_start_sketch_split(ui, state, owners.icons, actions);
     if owners.sketch_tip {
         crate::ribbon_key_tips::badge(ui, "SK");
     }
@@ -370,6 +466,9 @@ fn single_command(
         );
     }
 }
+#[path = "ribbon_panel_contents_repair.rs"]
+mod repair_panels;
+
 fn appearance_controls(
     ui: &Ui,
     state: &GuiCommandState,

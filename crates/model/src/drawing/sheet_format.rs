@@ -33,6 +33,13 @@ impl DrawingSheetFormat {
         &self.0.name
     }
 
+    /// Construct a validated sheet format directly from a blank sheet prototype.
+    pub(super) fn from_blank_sheet(paper: DrawingSheetRecipe) -> Result<Self, DrawingError> {
+        let format = Self(paper);
+        format.validate()?;
+        Ok(format)
+    }
+
     pub(super) fn stamp(&self, name: &str) -> DrawingSheetRecipe {
         let mut sheet = self.0.clone();
         sheet.name = name.into();

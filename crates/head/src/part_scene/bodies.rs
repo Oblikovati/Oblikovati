@@ -68,16 +68,30 @@ impl DesktopPartScenes {
             let (name, _) = files
                 .body_display_metadata(document, &key)
                 .map_err(|cause| cause.to_string())?;
+            let repair_name = session
+                .snapshot()
+                .work_geometry
+                .features()
+                .iter()
+                .find(|feat| feat.id() == feature)
+                .and_then(|feat| match feat.definition() {
+                    oblikovati_model::feature::part::PartFeatureDefinition::RepairBodies(def) => {
+                        Some(def.effective_body_name().to_owned())
+                    }
+                    _ => None,
+                });
             let faces = body
                 .topology_summary(session.history(), guid, encoded)?
                 .faces;
             rows.push(BodyRow {
                 feature,
                 faces,
-                name: name.map_or_else(
-                    || format!("{}{}", if surface { "Srf" } else { "Solid" }, index + 1),
-                    Into::into,
-                ),
+                name: repair_name.unwrap_or_else(|| {
+                    name.map_or_else(
+                        || format!("{}{}", if surface { "Srf" } else { "Solid" }, index + 1),
+                        Into::into,
+                    )
+                }),
                 key,
                 index: api_count("body index", index)?,
                 surface,

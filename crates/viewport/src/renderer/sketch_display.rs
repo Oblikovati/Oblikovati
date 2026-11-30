@@ -11,6 +11,8 @@ use oblikovati_model::theme::Rgba;
 pub(super) mod blocks;
 #[path = "sketch_display/curvature.rs"]
 mod curvature;
+#[path = "sketch_display/spline_handles.rs"]
+mod spline_handles;
 type SketchTextIdentity = (
     oblikovati_model::document_sketch::DocumentSketchId,
     oblikovati_model::sketch::SketchEntityId,
@@ -151,6 +153,7 @@ impl SketchDisplayOverlay {
         for block in &sketch.blocks {
             self.append_block(viewer, sketch, block, deflection);
         }
+        self.append_spline_handles(viewer, sketch);
         self.append_curvature(viewer, sketch);
         Ok(())
     }

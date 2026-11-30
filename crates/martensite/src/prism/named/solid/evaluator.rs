@@ -1,12 +1,44 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bind ordered Part replay to the certified solid adapter.
 use super::*;
+use crate::{EvaluationEntity, EvaluationFailureKind, EvaluationPhase};
 use oblikovati_model::{
-    feature::part::{
-        PartBlendKind, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureProgramError,
+    feature::{
+        part::{
+            PartBlendKind, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureProgramError,
+        },
+        sketch_prism::PrismBoolean,
+        work_axis::WorkAxisLine,
     },
     history::DocumentSnapshot,
+    sketch::SketchPlane,
 };
+
+macro_rules! delegate_named_body_eval {
+    (@create $($method:ident($input:ty) => $target:ident;)+) => {
+        $(
+            fn $method(
+                &mut self,
+                feature: FeatureId,
+                input: $input,
+            ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+                self.$target(feature, input)
+            }
+        )+
+    };
+    ($($method:ident($input:ty) => $target:ident;)+) => {
+        $(
+            fn $method(
+                &mut self,
+                feature: FeatureId,
+                body: &NamedSolid,
+                input: $input,
+            ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+                self.$target(feature, body, input)
+            }
+        )+
+    };
+}
 
 impl CertifiedNamedSolidEvaluator<'_> {
     /// Replay a private candidate, recomputing sketches that depend on Part datums.
@@ -36,11 +68,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
                 .map(|_| ()),
         }
     }
-    fn resolve_planar_face(
-        &self,
-        body: &NamedSolid,
-        key: &[u8],
-    ) -> Result<oblikovati_model::sketch::SketchPlane, String> {
+    fn resolve_planar_face(&self, body: &NamedSolid, key: &[u8]) -> Result<SketchPlane, String> {
         match body {
             NamedSolid::Prism(body) => self.diagnostic.resolve_planar_face(body, key),
             NamedSolid::Derived(body) => body.face_plane(self.history, self.document, key),
@@ -49,127 +77,66 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     fn resolve_frame_origin(&self, body: &NamedSolid, key: &[u8]) -> Result<[f64; 3], String> {
         body.frame_origin(self.history, self.document, key)
     }
+    fn resolve_topology_point(&self, body: &NamedSolid, key: &[u8]) -> Result<[f64; 3], String> {
+        body.resolve_topology_point(self.history, self.document, key)
+    }
+    fn resolve_straight_edge(&self, body: &NamedSolid, key: &[u8]) -> Result<WorkAxisLine, String> {
+        body.resolve_straight_edge(self.history, self.document, key)
+    }
+    fn resolve_torus_midplane(&self, body: &NamedSolid, key: &[u8]) -> Result<SketchPlane, String> {
+        body.resolve_torus_midplane(self.history, self.document, key)
+    }
+    fn resolve_tangent_plane_through_point(
+        &self,
+        body: &NamedSolid,
+        k: &[u8],
+        p: [f64; 3],
+    ) -> Result<SketchPlane, String> {
+        body.resolve_tangent_plane_through_point(self.history, self.document, k, p)
+    }
+    fn resolve_tangent_plane_through_line(
+        &self,
+        body: &NamedSolid,
+        k: &[u8],
+        l: WorkAxisLine,
+    ) -> Result<SketchPlane, String> {
+        body.resolve_tangent_plane_through_line(self.history, self.document, k, l)
+    }
+    fn resolve_tangent_plane_parallel(
+        &self,
+        body: &NamedSolid,
+        k: &[u8],
+        p: SketchPlane,
+    ) -> Result<SketchPlane, String> {
+        body.resolve_tangent_plane_parallel(self.history, self.document, k, p)
+    }
     fn evaluate_loft(
         &mut self,
         feature: FeatureId,
         input: oblikovati_model::feature::sketch_loft::ResolvedSketchLoft,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let Some(prism) = &self.prism else {
-            return Err(PartFeatureFailure::Unsupported(
-                "loft: expected an explicit model resolution policy".into(),
-            ));
-        };
-        let failure =
-            |error: EvaluationFailure| PartFeatureFailure::Kernel(error.for_feature(feature));
-        let candidate =
-            crate::loft::build_loft(&input, prism.resolution_policy()).map_err(failure)?;
-        let topology = BlendNamedTopology::from_loft(
-            self.history,
-            self.document,
-            feature,
-            input.sections.map(|section| section.source),
-            input.center_line.map(|path| path.source),
-            candidate,
-        )
-        .map_err(|cause| {
-            failure(crate::EvaluationPhase::Naming.refused(
-                crate::EvaluationFailureKind::InvalidReference,
-                crate::EvaluationEntity::Body,
-                format!("loft topology: {cause}"),
-            ))
-        })?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        self.evaluate_named_loft(feature, input)
     }
     fn evaluate_revolve(
         &mut self,
         feature: FeatureId,
         input: oblikovati_model::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let Some(prism) = &self.prism else {
-            return Err(PartFeatureFailure::Unsupported(
-                "revolve: expected an explicit model resolution policy".into(),
-            ));
-        };
-        let sketch_id = input.sketch.sketch.id().0;
-        let policy = prism.resolution_policy();
-        let failure =
-            |error: EvaluationFailure| PartFeatureFailure::Kernel(error.for_feature(feature));
-        let topology = if input.surface {
-            let candidate =
-                crate::revolve::build_surface_revolve(input, policy).map_err(failure)?;
-            BlendNamedTopology::from_surface_revolve(
-                self.history,
-                self.document,
-                feature,
-                sketch_id,
-                candidate,
-            )
-        } else {
-            let candidate = crate::revolve::build_revolve(input, policy).map_err(failure)?;
-            BlendNamedTopology::from_revolve(
-                self.history,
-                self.document,
-                feature,
-                sketch_id,
-                candidate,
-            )
-        }
-        .map_err(|cause| {
-            failure(crate::EvaluationPhase::Naming.refused(
-                crate::EvaluationFailureKind::InvalidReference,
-                crate::EvaluationEntity::Body,
-                format!("revolve topology: {cause}"),
-            ))
-        })?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        self.evaluate_named_revolve(feature, input)
     }
     fn evaluate_revolve_boolean(
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
         input: oblikovati_model::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
-        operation: oblikovati_model::feature::sketch_prism::PrismBoolean,
+        operation: PrismBoolean,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        use super::super::blend::extrusion_boolean::BooleanFailure;
         let NamedSolid::Derived(tool) = self.evaluate_revolve(feature, input)? else {
             return Err(PartFeatureFailure::Unsupported(
                 "revolve Boolean: expected a named Revolve tool".into(),
             ));
         };
-        let failure = |kind, message| {
-            PartFeatureFailure::Kernel(
-                crate::EvaluationPhase::Prism
-                    .refused(kind, crate::EvaluationEntity::Body, message)
-                    .for_feature(feature),
-            )
-        };
-        let tool = tool
-            .sweep_boolean_tool(self.history, self.document)
-            .map_err(|message| failure(crate::EvaluationFailureKind::InvalidResult, message))?;
-        let candidate = body
-            .boolean_tools(
-                self.history,
-                self.document,
-                vec![tool],
-                operation,
-                &format!("revolve {operation}"),
-            )
-            .map_err(|decline| match decline {
-                BooleanFailure::UnchangedCut { faces, .. } => failure(
-                    crate::EvaluationFailureKind::UnchangedCut,
-                    format!("The feature did not change the number of faces ({faces})."),
-                ),
-                BooleanFailure::Refused(message) => {
-                    failure(crate::EvaluationFailureKind::InvalidResult, message)
-                }
-            })?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(|message| failure(crate::EvaluationFailureKind::InvalidResult, message))?;
-        let result = NamedSolid::Derived(Box::new(named));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.apply_derived_tool_boolean(feature, body, tool, operation, "revolve")
     }
     fn evaluate_coil(
         &mut self,
@@ -194,9 +161,9 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
             candidate,
         )
         .map_err(|cause| {
-            failure(crate::EvaluationPhase::Naming.refused(
-                crate::EvaluationFailureKind::InvalidReference,
-                crate::EvaluationEntity::Body,
+            failure(EvaluationPhase::Naming.refused(
+                EvaluationFailureKind::InvalidReference,
+                EvaluationEntity::Body,
                 format!("coil topology: {cause}"),
             ))
         })?;
@@ -207,94 +174,14 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         body: &NamedSolid,
         input: oblikovati_model::feature::sketch_coil::ResolvedSketchCoil<'_>,
-        operation: oblikovati_model::feature::sketch_prism::PrismBoolean,
+        operation: PrismBoolean,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        use super::super::blend::extrusion_boolean::BooleanFailure;
         let NamedSolid::Derived(tool) = self.evaluate_coil(feature, input)? else {
             return Err(PartFeatureFailure::Unsupported(
                 "coil Boolean: expected a named Coil tool".into(),
             ));
         };
-        let failure = |kind, message| {
-            PartFeatureFailure::Kernel(
-                crate::EvaluationPhase::Prism
-                    .refused(kind, crate::EvaluationEntity::Body, message)
-                    .for_feature(feature),
-            )
-        };
-        let tool = tool
-            .sweep_boolean_tool(self.history, self.document)
-            .map_err(|message| failure(crate::EvaluationFailureKind::InvalidResult, message))?;
-        let candidate = body
-            .boolean_tools(
-                self.history,
-                self.document,
-                vec![tool],
-                operation,
-                &format!("coil {operation}"),
-            )
-            .map_err(|decline| match decline {
-                BooleanFailure::UnchangedCut { faces, .. } => failure(
-                    crate::EvaluationFailureKind::UnchangedCut,
-                    format!("The feature did not change the number of faces ({faces})."),
-                ),
-                BooleanFailure::Refused(message) => {
-                    failure(crate::EvaluationFailureKind::InvalidResult, message)
-                }
-            })?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(|message| failure(crate::EvaluationFailureKind::InvalidResult, message))?;
-        let result = NamedSolid::Derived(Box::new(named));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
-    }
-    fn evaluate_derived_part(
-        &mut self,
-        feature: FeatureId,
-        input: oblikovati_model::feature::derived_part::ResolvedDerivedPart,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_derived_part(feature, input)
-    }
-    fn evaluate_imported_model(
-        &mut self,
-        feature: FeatureId,
-        input: oblikovati_model::feature::imported_model::ResolvedImportedModel,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_imported_model(feature, input)
-    }
-    fn evaluate_unwrap(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::unwrap::ResolvedUnwrap<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_unwrap(feature, body, input)
-    }
-    fn evaluate_emboss(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::sketch_emboss::ResolvedSketchEmboss<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_emboss(feature, body, input)
-    }
-    fn evaluate_rib(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::sketch_rib::ResolvedSketchRib<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_rib(feature, body, input)
-    }
-    fn evaluate_decal(
-        &mut self,
-        feature: FeatureId,
-        body: &NamedSolid,
-        input: oblikovati_model::feature::sketch_decal::ResolvedSketchDecal<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_decal(feature, body, input)
+        self.apply_derived_tool_boolean(feature, body, tool, operation, "coil")
     }
     fn evaluate_sweep(
         &mut self,
@@ -306,7 +193,7 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
                 "sweep: expected an explicit model resolution policy".into(),
             ));
         };
-        let sources = [input.profile.sketch.id().0, input.path.sketch.id().0];
+        let sources = [input.profile.sketch.id().0, input.path.sketch_id().0];
         let policy = prism.resolution_policy();
         let failure =
             |error: EvaluationFailure| PartFeatureFailure::Kernel(error.for_feature(feature));
@@ -343,46 +230,12 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         input: oblikovati_model::feature::sketch_sweep::ResolvedSketchSweep<'_>,
         operation: oblikovati_model::feature::sketch_prism::PrismBoolean,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        use super::super::blend::extrusion_boolean::BooleanFailure;
         let NamedSolid::Derived(tool) = self.evaluate_sweep(feature, input)? else {
             return Err(PartFeatureFailure::Unsupported(
                 "sweep Boolean: expected a named Sweep tool".into(),
             ));
         };
-        let failure = |kind, message| {
-            PartFeatureFailure::Kernel(
-                crate::EvaluationPhase::Sweep
-                    .refused(kind, crate::EvaluationEntity::Body, message)
-                    .for_feature(feature),
-            )
-        };
-        let tool = tool
-            .sweep_boolean_tool(self.history, self.document)
-            .map_err(|message| failure(crate::EvaluationFailureKind::InvalidResult, message))?;
-        let candidate = body
-            .boolean_tools(
-                self.history,
-                self.document,
-                vec![tool],
-                operation,
-                &format!("sweep {operation}"),
-            )
-            .map_err(|decline| match decline {
-                BooleanFailure::UnchangedCut { faces, .. } => failure(
-                    crate::EvaluationFailureKind::UnchangedCut,
-                    format!("The feature did not change the number of faces ({faces})."),
-                ),
-                BooleanFailure::Refused(message) => {
-                    failure(crate::EvaluationFailureKind::InvalidResult, message)
-                }
-            })?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(|message| failure(crate::EvaluationFailureKind::InvalidResult, message))?;
-        let result = NamedSolid::Derived(Box::new(named));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.evaluate_named_sweep_boolean(feature, body, tool, operation)
     }
     fn evaluate_prism_outputs(
         &mut self,
@@ -441,6 +294,25 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_extrusion_pattern(feature, body, sources, occurrences)
     }
+    fn evaluate_mirror_solid(
+        &mut self,
+        feature: FeatureId,
+        solid: &NamedSolid,
+        surfaces: &[&NamedSolid],
+        input: oblikovati_model::feature::mirror::ResolvedMirrorSolid,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_mirror_solid(feature, solid, surfaces, input)
+    }
+    fn evaluate_feature_pattern(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        sources: &[oblikovati_model::feature::extrusion_pattern::PatternFeatureSource<'_>],
+        occurrences: &[oblikovati_model::feature::extrusion_pattern::ExtrusionPatternOccurrence],
+        boundary: Option<&oblikovati_model::feature::extrusion_pattern::ResolvedPatternBoundary>,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_feature_pattern(feature, body, sources, occurrences, boundary)
+    }
     fn evaluate_blend(
         &mut self,
         kind: PartBlendKind,
@@ -449,22 +321,25 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         edges: &[Vec<u8>],
         distance: f64,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let result = match kind {
-            PartBlendKind::Fillet => self.evaluate_fillet(feature, body, edges, distance),
-            PartBlendKind::Chamfer => self.evaluate_chamfer(feature, body, edges, distance),
-        }
-        .map_err(PartFeatureFailure::Kernel)?;
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.evaluate_named_blend(kind, feature, body, edges, distance)
     }
-    fn evaluate_move_body(
+    fn evaluate_fillet_v2(
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
-        motions: &[oblikovati_model::feature::move_body::ResolvedBodyMotion],
+        edges: &[Vec<u8>],
+        input: oblikovati_model::feature::fillet_options::ResolvedFillet,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_move_body(feature, body, motions)
+        self.evaluate_named_fillet_v2(feature, body, edges, input)
+    }
+    fn evaluate_chamfer_v2(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        edges: &[Vec<u8>],
+        input: oblikovati_model::feature::chamfer_options::ResolvedChamfer,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_chamfer_v2(feature, body, edges, input)
     }
     fn evaluate_hole(
         &mut self,
@@ -475,13 +350,125 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.evaluate_named_hole(feature, body, face, input)
     }
-    fn evaluate_shell(
+    fn evaluate_slot(
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
-        openings: &[Vec<u8>],
-        input: oblikovati_model::feature::shell::ResolvedShell,
+        face: &[u8],
+        input: oblikovati_model::feature::slot::ResolvedSlot,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        self.evaluate_named_shell(feature, body, openings, input)
+        self.evaluate_named_slot(feature, body, face, input)
+    }
+    fn evaluate_combine(
+        &mut self,
+        feature: FeatureId,
+        base: &NamedSolid,
+        tools: &[&NamedSolid],
+        input: oblikovati_model::feature::combine::ResolvedCombine,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_combine(feature, base, tools, input)
+    }
+    fn evaluate_copy_object(
+        &mut self,
+        feature: FeatureId,
+        sources: &[&NamedSolid],
+        target: Option<&NamedSolid>,
+        input: oblikovati_model::feature::copy_object::ResolvedCopyObject,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_copy_object(feature, sources, target, input)
+    }
+    fn evaluate_replace_face(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        new_bodies: &[&NamedSolid],
+        input: oblikovati_model::feature::replace_face::ResolvedReplaceFace,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_replace_face(feature, body, new_bodies, input)
+    }
+    delegate_named_body_eval! {
+        evaluate_move_body(&[oblikovati_model::feature::move_body::ResolvedBodyMotion]) => evaluate_named_move_body;
+        evaluate_draft(oblikovati_model::feature::draft::ResolvedDraft) => evaluate_named_draft;
+        evaluate_thread(oblikovati_model::feature::thread::ResolvedThread) => evaluate_named_thread;
+        evaluate_delete_face(oblikovati_model::feature::delete_face::ResolvedDeleteFace) => evaluate_named_delete_face;
+        evaluate_mirror_feature(oblikovati_model::feature::mirror::ResolvedMirrorFeature<'_>) => evaluate_named_mirror_feature;
+        evaluate_circular_pattern_feature(oblikovati_model::feature::circular_pattern::ResolvedCircularPatternFeature<'_>) => evaluate_named_circular_pattern_feature;
+        evaluate_thicken_offset(oblikovati_model::feature::thicken_offset::ResolvedThickenOffset) => evaluate_named_thicken_offset;
+        evaluate_direct_edit(oblikovati_model::feature::direct_edit::ResolvedDirectEdit) => evaluate_named_direct_edit;
+        evaluate_mark(oblikovati_model::feature::mark::ResolvedMark) => evaluate_named_mark;
+        evaluate_finish(oblikovati_model::feature::finish::ResolvedFinish) => evaluate_named_finish;
+        evaluate_imate(oblikovati_model::feature::imate::ResolvedIMate) => evaluate_named_imate;
+        evaluate_extend_surface(oblikovati_model::feature::extend_surface::ResolvedExtendSurface) => evaluate_named_extend_surface;
+        evaluate_ruled_surface(oblikovati_model::feature::ruled_surface::ResolvedRuledSurface) => evaluate_named_ruled_surface;
+        evaluate_fit_mesh_face(oblikovati_model::feature::fit_mesh_face::ResolvedFitMeshFace) => evaluate_named_fit_mesh_face;
+        evaluate_sketch_driven_pattern(oblikovati_model::feature::sketch_driven_pattern::ResolvedSketchDrivenPattern<'_>) => evaluate_named_sketch_driven_pattern;
+        evaluate_bend_part(oblikovati_model::feature::bend_part::ResolvedBendPart) => evaluate_named_bend_part;
+        evaluate_repair_bodies(oblikovati_model::feature::repair_bodies::ResolvedRepairBodies) => evaluate_named_repair_bodies;
+        evaluate_unwrap(oblikovati_model::feature::unwrap::ResolvedUnwrap<'_>) => evaluate_named_unwrap;
+        evaluate_emboss(oblikovati_model::feature::sketch_emboss::ResolvedSketchEmboss<'_>) => evaluate_named_emboss;
+        evaluate_rib(oblikovati_model::feature::sketch_rib::ResolvedSketchRib<'_>) => evaluate_named_rib;
+        evaluate_decal(oblikovati_model::feature::sketch_decal::ResolvedSketchDecal<'_>) => evaluate_named_decal;
+    }
+    delegate_named_body_eval! {
+        @create
+        evaluate_derived_part(oblikovati_model::feature::derived_part::ResolvedDerivedPart) => evaluate_named_derived_part;
+        evaluate_imported_model(oblikovati_model::feature::imported_model::ResolvedImportedModel) => evaluate_named_imported_model;
+        evaluate_boundary_patch(oblikovati_model::feature::boundary_patch::ResolvedBoundaryPatch<'_>) => evaluate_named_boundary_patch;
+        evaluate_freeform(oblikovati_model::feature::freeform::ResolvedFreeform) => evaluate_named_freeform;
+    }
+    fn evaluate_stitch(
+        &mut self,
+        feature: FeatureId,
+        surfaces: &[&NamedSolid],
+        input: oblikovati_model::feature::stitch::ResolvedStitch,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_stitch(feature, surfaces, input)
+    }
+    fn evaluate_split(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        input: oblikovati_model::feature::split::ResolvedSplit,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_split(feature, body, input)
+    }
+    fn evaluate_surface_trim(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        tool_body: Option<&NamedSolid>,
+        input: oblikovati_model::feature::surface_trim::ResolvedSurfaceTrim,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_surface_trim(feature, body, tool_body, input)
+    }
+    fn evaluate_sculpt(
+        &mut self,
+        feature: FeatureId,
+        target: Option<&NamedSolid>,
+        surfaces: &[&NamedSolid],
+        input: oblikovati_model::feature::sculpt::ResolvedSculpt,
+    ) -> Result<Option<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_sculpt(feature, target, surfaces, input)
+    }
+    fn evaluate_shell(
+        &mut self,
+        f: FeatureId,
+        b: &NamedSolid,
+        openings: &[Vec<u8>],
+        i: oblikovati_model::feature::shell::ResolvedShell,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_shell(f, b, openings, i)
+    }
+    fn body_bounding_diagonal(&self, body: &NamedSolid) -> Result<f64, String> {
+        self.named_body_bounding_diagonal(body)
+    }
+    fn evaluate_simplify_envelope(
+        &mut self,
+        f: FeatureId,
+        b: &[&NamedSolid],
+        o: u32,
+        t: oblikovati_model::feature::simplify::SimplifyEnvelopeType,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_simplify_envelope(f, b, o, t)
     }
 }

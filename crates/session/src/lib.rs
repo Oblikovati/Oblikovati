@@ -43,17 +43,28 @@ mod sketch_dimension_placement;
 mod sketch_line;
 mod sketch_relation_create;
 mod sketch_relation_delete;
+mod sketch_spline;
 mod sketch_visibility;
 pub use sketch_relation_create::SketchGeometricCreationProjectionInput;
 pub use sketch_relation_delete::SketchRelationDeleteProjectionInput;
 mod sketch_copy;
+mod sketch_mirror;
 mod sketch_primitive;
 pub use sketch_line::SketchLineProjectionInput;
+pub use sketch_mirror::{SketchMirrorOutcome, is_self_symmetric_eligible};
+mod sketch_offset;
+mod sketch_offset_geom;
+pub mod sketch_offset_math;
+mod sketch_scale;
+mod sketch_stretch;
 mod sketch_translation;
 pub use sketch_construction::SketchConstructionProjectionInput;
 pub use sketch_copy::{SketchCopyBatchProjectionInput, SketchCopyProjectionInput};
 pub use sketch_create::{PartSketchCreateError, SketchCreationProjectionInput};
+pub use sketch_offset::{SketchOffsetOptions, SketchOffsetOutcome};
 pub use sketch_primitive::SketchPrimitiveProjectionInput;
+pub use sketch_scale::SketchScaleOptions;
+pub use sketch_stretch::SketchStretchOptions;
 pub use sketch_translation::{SketchTransformPreview, SketchTransformProjectionInput};
 mod sketch_delete;
 pub mod sketch_policy;
@@ -253,7 +264,9 @@ impl<O: TransactionObserver> DocumentSession<O> {
 
 pub use sketch_dimension_delete::SketchDimensionDeleteProjectionInput;
 
+mod sketch_extend;
 mod sketch_split;
+mod sketch_trim;
 pub use sketch_split::SketchSplitProjectionInput;
 
 mod sketch_polyline;

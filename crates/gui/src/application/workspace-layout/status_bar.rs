@@ -39,10 +39,29 @@ pub(crate) fn status_bar(
         imgui::Condition::Always,
     );
     ui.window("##status-bar").flags(flags()).build(|| {
+        let copy_prompt = request
+            .commands
+            .copy_components
+            .as_ref()
+            .filter(|copy| copy.stage == crate::GuiCopyComponentsStage::Placing)
+            .map(|_| "Place components");
+        let spatial_prompt = request
+            .commands
+            .spatial_line
+            .as_ref()
+            .and_then(|line| line.status_prompt.as_deref())
+            .or_else(|| request.commands.active_spatial_sketch.map(|_| "Ready"));
         let prompt = if home {
             command_status(request.status.as_deref(), None)
         } else {
-            command_status(tool_prompt.or(request.status.as_deref()), alias)
+            command_status(
+                copy_prompt
+                    .or(spatial_prompt)
+                    .or(tool_prompt)
+                    .or(request.commands.work_axis_prompt.as_deref())
+                    .or(request.status.as_deref()),
+                alias,
+            )
         };
         let origin = ui.window_pos();
         let y = ((STATUS_BAR_HEIGHT - ui.current_font_size()) * 0.5).floor();

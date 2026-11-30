@@ -100,30 +100,41 @@ pub type FilletHistoryRecord = BlendHistoryRecord;
 /// Compatibility name for a shared named blend result.
 pub type FilletNamedTopology = BlendNamedTopology;
 pub use prism::{
-    BlendCandidate, BlendHistoryRecord, BlendNamedTopology, BodyPresentationSource,
-    CapturedNamedSolid, CertifiedNamedSolidEvaluator, CertifiedPrismEvidence,
-    CertifiedPrismSnapshot, DisplayTriangle, DrawingBaseProjection, DrawingProjectedCurve,
-    DrawingProjection, DrawingProjectionCurveKind, DrawingProjectionFrame, FaceProbe, NamedEdgeHit,
-    NamedFaceMesh, NamedPrismSnapshot, NamedSolid, PlanarProfileLoop, PrismAchievedTolerance,
+    AnalyticEdgeAxis, AnalyticEdgeAxisKind, BlendCandidate, BlendHistoryRecord, BlendNamedTopology,
+    BodyPresentationSource, CapturedNamedSolid, CertifiedNamedSolidEvaluator,
+    CertifiedPrismEvidence, CertifiedPrismSnapshot, DisplayTriangle, DrawingBaseProjection,
+    DrawingProjectedCurve, DrawingProjection, DrawingProjectionCurveKind, DrawingProjectionFrame,
+    FaceProbe, MarkEligibility, NamedEdgeHit, NamedFaceMesh, NamedKeyedVertexHit,
+    NamedPrismSnapshot, NamedSolid, NamedVertexHit, PlanarProfileLoop, PrismAchievedTolerance,
     PrismFaceMesh, PrismFaceProbe, PrismFaceRole, PrismFaceTopology, PrismHistoryRelation,
     PrismHistorySource, PrismMeshOptions, PrismPresentation, PrismPresentationSource,
     PrismProbeDefinition, PrismProbeLoop, PrismProbeReport, PrismProbeSnapshot, PrismResolution,
     PrismResolutionPolicy, PrismSubentityHistory, PrismSubentityProvenance, PrismSubentityRole,
-    PrismSurfaceKind, PrismTopologySummary, RigidMotion, TopologySummary,
-    capture_full_named_candidate, complete_named_candidate, complete_named_checkpoints,
-    drawing_base_view_bodies, drawing_base_view_solids, drawing_projection_bodies,
-    drawing_projection_solids, named_part_properties, named_solid_part_properties,
-    prepare_dependent_named_publication, prepare_full_named_publication, probe_planar_prism,
+    PrismSurfaceKind, PrismTopologySummary, RepairBodyDiagnostic, RepairFaceNormalArrow,
+    RigidMotion, RuledSurfaceArrow, SculptPreviewReport, SharedFilletVertex, SolidFilletEdgeGroups,
+    StitchAnalysisReport, StitchFreeEdgeReport, SurfaceTrimRegionPreview, ThreadableFaceInfo,
+    TopologySummary, analyze_stitch_surfaces, capture_full_named_candidate, check_mark_eligibility,
+    complete_named_candidate, complete_named_checkpoints, drawing_base_view_bodies,
+    drawing_base_view_solids, drawing_projection_bodies, drawing_projection_solids,
+    finish_appearance_rgb_u8, finish_appearance_rgba, named_part_properties,
+    named_solid_part_properties, prepare_dependent_named_publication,
+    prepare_full_named_publication, preview_sculpt_curves, probe_planar_prism,
     retain_certified_named_sketch_prism, retain_certified_profile_prism,
     retain_certified_profile_prisms, retain_named_sketch_prism, retain_planar_prism,
     retain_prism_on_plane, validate_full_named_snapshot,
 };
 mod loft;
 pub use loft::check_loft_guide_closure;
+mod bend_part;
+mod boundary_patch;
 pub mod coil;
+mod copy_object;
+pub use boundary_patch::{chain_sketch_boundary_loop, is_interior_diagonal_curve};
 mod decal;
 mod derive;
 mod emboss;
+mod fit_mesh_face;
+mod freeform;
 pub mod import;
 mod revolve;
 mod rib;
@@ -141,13 +152,14 @@ pub use region_identity::{
 mod stored_prism;
 pub use sketch_prism::{
     ConditionalProfileLine, ConditionalProfileMapping, ConditionalProfileVertex,
-    SketchDirectedCurve, SketchPrismSelection, SketchProfileExtent, SketchRegionBoundary,
-    SketchRegionCurveUse, SketchRegionMeasure, certified_sketch_region_measures,
-    certified_sketch_regions, certified_sketch_regions_with_datums,
-    certified_sketch_regions_with_policy, conditional_profile_mapping, offset_sketch_profile,
-    pick_sketch_region, pick_sketch_region_index, retain_certified_sketch_prism,
-    retain_resolved_sketch_prism, retain_selected_sketch_prism, retain_sketch_prism_definition,
-    sketch_profile_extent,
+    SketchDirectedCurve, SketchPrismSelection, SketchProfileExtent, SketchProfilePickTarget,
+    SketchRegionBoundary, SketchRegionCurveUse, SketchRegionMeasure,
+    certified_sketch_region_measures, certified_sketch_regions,
+    certified_sketch_regions_with_datums, certified_sketch_regions_with_policy,
+    conditional_profile_mapping, offset_sketch_profile, pick_sketch_profile,
+    pick_sketch_profile_with_triangles, pick_sketch_region, pick_sketch_region_index,
+    retain_certified_sketch_prism, retain_resolved_sketch_prism, retain_selected_sketch_prism,
+    retain_sketch_prism_definition, sketch_profile_extent, sketch_profile_region_triangles,
 };
 pub use stored_prism::retain_stored_sketch_prism;
 

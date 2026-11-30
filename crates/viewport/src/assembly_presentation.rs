@@ -28,6 +28,8 @@ pub trait AssemblyPresentationSource {
     ) -> Result<(), String>;
     /// Apply transient selection styling; example: `source.select(scene)`.
     fn select(&self, scene: &mut Self::Output);
+    /// Apply optional per-occurrence highlight styling; example: Copy Components blue/turquoise or hover green.
+    fn style_occurrence(&self, _path: &[(u64, u64, usize)], _scene: &mut Self::Output) {}
     /// Append a completed child in occurrence order; example: `source.append(parent, child)`.
     fn append(&self, parent: &mut Self::Output, child: Self::Output);
     /// Retain a local failure; example: `source.fail(parent, message)`.
@@ -61,7 +63,7 @@ fn present_nested<S: AssemblyPresentationSource>(
     for (ordinal, occurrence) in occurrences
         .iter()
         .enumerate()
-        .filter(|(_, item)| !item.suppressed && !item.virtual_)
+        .filter(|(_, item)| !item.suppressed && !item.hidden && !item.virtual_)
     {
         append_occurrence(
             source,
@@ -110,6 +112,7 @@ fn present_occurrence<S: AssemblyPresentationSource>(
     if selection == Some(path) {
         source.select(&mut result);
     }
+    source.style_occurrence(path, &mut result);
     Ok(result)
 }
 

@@ -16,29 +16,231 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
             .context
             .try_borrow_mut()
             .map_err(|_| busy("set_occurrence_suppressed"))?;
-        set_suppressed(context.files, root, path, suppressed)
+        set_occurrence_flag(
+            context.files,
+            root,
+            path,
+            suppression_label(suppressed),
+            |row| {
+                let changed = row.suppressed != suppressed;
+                row.suppressed = suppressed;
+                changed
+            },
+        )
+    }
+
+    /// Set display visibility on a top-level occurrence of the identified assembly.
+    /// Example: `host.set_occurrence_visible(root, &path, false)?;`.
+    pub fn set_occurrence_visible(
+        &self,
+        root: u64,
+        path: &[(u64, u64, usize)],
+        visible: bool,
+    ) -> Result<(), Error> {
+        let mut context = self
+            .context
+            .try_borrow_mut()
+            .map_err(|_| busy("set_occurrence_visible"))?;
+        let label = if visible {
+            "Show Component"
+        } else {
+            "Hide Component"
+        };
+        set_occurrence_flag(context.files, root, path, label, |row| {
+            let hidden = !visible;
+            let changed = row.hidden != hidden;
+            row.hidden = hidden;
+            changed
+        })
+    }
+
+    /// Set enabled state on a top-level occurrence of the identified assembly.
+    /// Example: `host.set_occurrence_enabled(root, &path, false)?;`.
+    pub fn set_occurrence_enabled(
+        &self,
+        root: u64,
+        path: &[(u64, u64, usize)],
+        enabled: bool,
+    ) -> Result<(), Error> {
+        let mut context = self
+            .context
+            .try_borrow_mut()
+            .map_err(|_| busy("set_occurrence_enabled"))?;
+        let label = if enabled {
+            "Enable Component"
+        } else {
+            "Disable Component"
+        };
+        set_occurrence_flag(context.files, root, path, label, |row| {
+            let disabled = !enabled;
+            let changed = row.disabled != disabled;
+            row.disabled = disabled;
+            changed
+        })
+    }
+
+    /// Set grounded state on a top-level occurrence of the identified assembly.
+    /// Example: `host.set_occurrence_grounded(root, &path, true)?;`.
+    pub fn set_occurrence_grounded(
+        &self,
+        root: u64,
+        path: &[(u64, u64, usize)],
+        grounded: bool,
+    ) -> Result<(), Error> {
+        let mut context = self
+            .context
+            .try_borrow_mut()
+            .map_err(|_| busy("set_occurrence_grounded"))?;
+        let label = if grounded {
+            "Ground Component"
+        } else {
+            "Unground Component"
+        };
+        set_occurrence_flag(context.files, root, path, label, |row| {
+            let changed = row.grounded != grounded;
+            row.grounded = grounded;
+            changed
+        })
+    }
+
+    /// Attach a Flush relationship between the assembly and a top-level occurrence origin plane.
+    /// Example: `host.add_occurrence_flush_relationship(root, &path, "XY Plane", 0.0)?;`.
+    pub fn add_occurrence_flush_relationship(
+        &self,
+        root: u64,
+        path: &[(u64, u64, usize)],
+        plane: &str,
+        offset: f64,
+    ) -> Result<String, Error> {
+        let mut context = self
+            .context
+            .try_borrow_mut()
+            .map_err(|_| busy("add_occurrence_flush_relationship"))?;
+        add_flush_relationship(context.files, root, path, plane, offset)
+    }
+
+    /// Attach a Rigid relationship between two top-level occurrences in the assembly.
+    /// Example: `host.add_occurrence_rigid_relationship(root, &first_path, &second_path)?;`.
+    pub fn add_occurrence_rigid_relationship(
+        &self,
+        root: u64,
+        first_path: &[(u64, u64, usize)],
+        second_path: &[(u64, u64, usize)],
+    ) -> Result<String, Error> {
+        let mut context = self
+            .context
+            .try_borrow_mut()
+            .map_err(|_| busy("add_occurrence_rigid_relationship"))?;
+        add_rigid_relationship(context.files, root, first_path, second_path)
     }
 }
 
-fn set_suppressed<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+fn set_occurrence_flag<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     root: u64,
     path: &[(u64, u64, usize)],
-    suppressed: bool,
+    label: &str,
+    update: impl FnOnce(&mut AssemblyOccurrenceRecipe) -> bool,
 ) -> Result<(), Error> {
     let (owner, ordinal, row) = validate_occurrence_path(files, root, path)?;
-    if row.suppressed == suppressed {
+    let mut candidate = row.clone();
+    if !update(&mut candidate) {
         return Ok(());
     }
+    commit_occurrence(files, owner, ordinal, candidate, label)
+}
+
+fn add_flush_relationship<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    root: u64,
+    path: &[(u64, u64, usize)],
+    plane: &str,
+    offset: f64,
+) -> Result<String, Error> {
+    let (owner, ordinal, row) = validate_occurrence_path(files, root, path)?;
+    let existing_count = files
+        .workspace()
+        .session(owner)
+        .map_err(|cause| Error(cause.to_string()))?
+        .snapshot()
+        .assembly
+        .iter()
+        .flatten()
+        .flat_map(|item| item.relationships.iter())
+        .filter(|rel| rel.kind == oblikovati_model::assembly::AssemblyRelationshipKind::Flush)
+        .count();
+    let name = format!("Flush:{}", existing_count + 1);
     let mut candidate = row.clone();
-    candidate.suppressed = suppressed;
-    commit_occurrence(
-        files,
-        owner,
-        ordinal,
-        candidate,
-        suppression_label(suppressed),
-    )
+    candidate
+        .relationships
+        .push(oblikovati_model::assembly::AssemblyRelationshipRecipe {
+            name: name.clone(),
+            kind: oblikovati_model::assembly::AssemblyRelationshipKind::Flush,
+            plane: plane.into(),
+            offset,
+            ..Default::default()
+        });
+    commit_occurrence(files, owner, ordinal, candidate, "Add Flush Constraint")?;
+    Ok(name)
+}
+
+fn add_rigid_relationship<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    root: u64,
+    first_path: &[(u64, u64, usize)],
+    second_path: &[(u64, u64, usize)],
+) -> Result<String, Error> {
+    let (owner, first_ord, first_row) = validate_occurrence_path(files, root, first_path)?;
+    let (_, second_ord, second_row) = validate_occurrence_path(files, root, second_path)?;
+    if first_ord == second_ord {
+        return Err(Error(format!(
+            "rigid joint occurrences {first_ord} and {second_ord}: expected two distinct occurrences"
+        )));
+    }
+    let existing_names: std::collections::BTreeSet<&str> = files
+        .workspace()
+        .session(owner)
+        .map_err(|cause| Error(cause.to_string()))?
+        .snapshot()
+        .assembly
+        .iter()
+        .flatten()
+        .flat_map(|item| item.relationships.iter())
+        .filter(|rel| rel.kind == oblikovati_model::assembly::AssemblyRelationshipKind::Rigid)
+        .map(|rel| rel.name.as_str())
+        .collect();
+    let name = format!("Rigid:{}", existing_names.len() + 1);
+    let recipe = oblikovati_model::assembly::AssemblyRelationshipRecipe {
+        name: name.clone(),
+        kind: oblikovati_model::assembly::AssemblyRelationshipKind::Rigid,
+        plane: format!("{} <-> {}", first_row.name, second_row.name),
+        offset: 0.0,
+        ..Default::default()
+    };
+    let (first_id, second_id) = (first_row.session_id, second_row.session_id);
+    files
+        .commands(owner)
+        .map_err(|cause| Error(cause.to_string()))?
+        .run("Add Rigid Joint", |snapshot, _| {
+            let rows = snapshot
+                .assembly
+                .as_mut()
+                .ok_or_else(|| Error(format!("document {owner}: expected an assembly")))?;
+            for (ordinal, expected_id) in [(first_ord, first_id), (second_ord, second_id)] {
+                let row = rows
+                    .get_mut(ordinal)
+                    .filter(|row| row.session_id == expected_id)
+                    .ok_or_else(|| {
+                        Error(format!(
+                            "assembly {owner} index {ordinal}: expected occurrence {expected_id}"
+                        ))
+                    })?;
+                row.relationships.push(recipe.clone());
+            }
+            Ok::<(), Error>(())
+        })
+        .map_err(|cause| Error(cause.to_string()))?;
+    Ok(name)
 }
 
 fn suppression_label(suppressed: bool) -> &'static str {

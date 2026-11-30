@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+mod arc_radius;
 mod corner;
 use super::{
     PlanarConstraint, Sketch2D, SketchConstraint, SketchError, SketchRelationId,
@@ -28,7 +29,7 @@ pub(super) fn prepare(
         values: sketch.variable_values(),
         parameter_dependencies: sketch.parameter_dependencies(),
     };
-    append_arc_sources(sketch, &mut prepared)?;
+    append_arc_sources(sketch, parameters, &mut prepared)?;
     append_pattern_point_sources(sketch, parameters, &mut prepared)?;
     append_pattern_radius_sources(sketch, &mut prepared)?;
     Ok(prepared)
@@ -71,13 +72,21 @@ fn authored_sources(
         .collect::<Result<Vec<_>, SketchError>>()
         .map(|sources| sources.into_iter().unzip())
 }
-fn append_arc_sources(sketch: &Sketch2D, prepared: &mut PreparedSketch) -> Result<(), SketchError> {
+fn append_arc_sources(
+    sketch: &Sketch2D,
+    parameters: &ParameterCollection<u64>,
+    prepared: &mut PreparedSketch,
+) -> Result<(), SketchError> {
     for arc in &sketch.arcs {
-        prepared.sources.push(PreparedConstraint {
-            equation: PlanarEquation::ArcCircularity,
-            projection: None,
-            variables: sketch.arc_columns(arc)?,
-        });
+        let source = match arc_radius::collapsed_arc_source(sketch, parameters, arc)? {
+            Some(collapsed) => collapsed,
+            None => PreparedConstraint {
+                equation: PlanarEquation::ArcCircularity,
+                projection: None,
+                variables: sketch.arc_columns(arc)?,
+            },
+        };
+        prepared.sources.push(source);
         prepared
             .origins
             .push(SketchRelationId::ArcCircularity(arc.id));
@@ -158,6 +167,9 @@ fn prepared_source(
     if let Some(source) = corner_tangent_source(sketch, constraint)? {
         return Ok(source);
     }
+    if let Some(source) = arc_radius::arc_radius_source(sketch, constraint, parameters)? {
+        return Ok(source);
+    }
     let equation = equation(sketch, constraint, parameters)?;
     super::circular_compile::prepare_relation(sketch, &constraint.relation, equation)
 }
@@ -172,6 +184,9 @@ fn equation(
             PlanarEquation::Coincident
         }
         PlanarConstraint::PointOnCircularCurve { .. } => PlanarEquation::PointOnCircle,
+        PlanarConstraint::LineTangent { curve, side, .. } if sketch.ellipse(curve).is_ok() => {
+            PlanarEquation::LineEllipseTangent(side)
+        }
         PlanarConstraint::LineTangent { side, .. } => PlanarEquation::LineTangent(side),
         PlanarConstraint::CircularTangent { contact, .. } => PlanarEquation::CircleTangent(contact),
         PlanarConstraint::TangentDistance { .. } => {
@@ -206,6 +221,12 @@ fn equation(
                 side
             }),
         },
+        PlanarConstraint::CircleOffset {
+            parameter, inward, ..
+        } => PlanarEquation::CircleOffset {
+            target: positive_length_target(constraint, parameter, parameters, "circle offset")?,
+            inward,
+        },
         PlanarConstraint::EqualRadius { .. } => PlanarEquation::EqualRadius,
         PlanarConstraint::Diameter { parameter, .. } => PlanarEquation::ScalarLength {
             target: diameter_radius(constraint, parameter, parameters)?,
@@ -239,6 +260,9 @@ fn equation(
             quarter_turn: major_axis == vertical,
         },
         PlanarConstraint::Fix { position, .. } => PlanarEquation::Fix(position),
+        PlanarConstraint::FixCircle { center, radius, .. } => {
+            PlanarEquation::FixCircle { center, radius }
+        }
         PlanarConstraint::Ground { ref points } => {
             PlanarEquation::Ground(points.iter().map(|point| point.position).collect())
         }
@@ -277,7 +301,12 @@ fn equation(
             layouts: axes.map(super::axis_operand::SketchAxisOperand::layout),
             perpendicular,
         },
-        PlanarConstraint::Lines { lines, relation } => line_equation(sketch, lines, relation)?,
+        PlanarConstraint::Lines { lines, relation } => {
+            super::line_residual::line_equation(sketch, lines, relation)?
+        }
+        PlanarConstraint::Symmetric { elements, .. } => {
+            super::symmetric_residual::equation_for(sketch, elements)?
+        }
         PlanarConstraint::Distance {
             measure, parameter, ..
         } => PlanarEquation::Distance {
@@ -460,22 +489,4 @@ pub(super) fn half_dimension(
         )));
     }
     Ok(half)
-}
-
-fn line_equation(
-    sketch: &Sketch2D,
-    lines: [super::SketchEntityId; 2],
-    relation: super::LineRelation,
-) -> Result<PlanarEquation, SketchError> {
-    let first = sketch.line(lines[0])?.endpoints;
-    let second = sketch.line(lines[1])?.endpoints;
-    // #3837: identity supplies incidence exactly; never normalize its cancelled AD row.
-    let shared_endpoints = first
-        .iter()
-        .filter(|endpoint| second.contains(endpoint))
-        .count();
-    Ok(PlanarEquation::Lines {
-        relation,
-        shared_endpoints,
-    })
 }

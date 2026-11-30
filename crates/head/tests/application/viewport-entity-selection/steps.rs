@@ -18,6 +18,19 @@ fn part_modeling_workspace(world: &mut ApplicationWorld) {
 
 #[given("no command or modal dialog is active")]
 fn viewport_ready(world: &mut ApplicationWorld) {
+    #[cfg(target_os = "linux")]
+    if world
+        .state()
+        .spatial_line
+        .as_ref()
+        .is_some_and(|s| s.active || s.arc_mode.is_some() || s.bend_active)
+    {
+        world
+            .app()
+            .owner
+            .dispatch_spatial_action_for_test(oblikovati_gui::GuiSpatialSketchAction::CancelLine);
+        world.pump(Vec::new());
+    }
     world.expect_ready();
     assert!(!world.state().transaction_open);
 }
@@ -58,7 +71,19 @@ pub(super) fn click_visible_face(world: &mut ApplicationWorld) {
 
 fn left_click(world: &mut ApplicationWorld, at: [i32; 2]) {
     #[cfg(target_os = "linux")]
-    super::desktop_input::click(world, at);
+    if world.app().window.native.view.uses_wayland()
+        && std::env::var_os("OBK_BDD_WESTON_NESTED_X11").is_none()
+    {
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+            oblikovati_viewport::ViewportInput::Motion {
+                position: at,
+                modifiers: Default::default(),
+            },
+        )]);
+        world.click(at);
+    } else {
+        super::desktop_input::click(world, at);
+    }
     #[cfg(not(target_os = "linux"))]
     world.click(at);
     world.pump(Vec::new());
@@ -119,6 +144,10 @@ fn standard_face_context_menu(world: &mut ApplicationWorld) {
 
 #[then("a radial shortcut menu appears near the pointer")]
 fn radial_face_context_menu(world: &mut ApplicationWorld) {
+    if world.state().document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY) {
+        super::assembly_occurrence_selection::assert_assembly_radial_menu(world);
+        return;
+    }
     let top = expect_context_menu_row(world, "New Sketch").center();
     let side = expect_context_menu_row(world, "Extrude").center();
     assert!(

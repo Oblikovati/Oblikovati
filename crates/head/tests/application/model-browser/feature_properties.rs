@@ -212,6 +212,11 @@ fn check_adaptive(world: &mut ApplicationWorld) {
 }
 #[then("both options are checked")]
 fn adaptive_on(world: &mut ApplicationWorld) {
+    if let Some(status) = world.state().sketch_offset {
+        assert!(status.loop_select, "expected Loop Select checked");
+        assert!(status.constrain_offset, "expected Constrain Offset checked");
+        return;
+    }
     assert!(world.checked("Sketch"), "expected Sketch checked");
     assert!(world.checked("Parameters"), "expected Parameters checked");
 }

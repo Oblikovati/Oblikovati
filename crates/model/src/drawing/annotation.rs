@@ -191,6 +191,18 @@ pub enum DrawingAnnotationDefinition {
         )]
         material_removal: Option<String>,
     },
+    #[serde(rename = "generalDimension")]
+    Dimension(Box<super::DrawingDimensionDefinition>),
+    #[serde(rename = "ordinateOrigin")]
+    OrdinateOrigin(Box<super::DrawingOrdinateOrigin>),
+    #[serde(rename = "ordinateDimension")]
+    OrdinateDimension(Box<super::DrawingOrdinateDimension>),
+    #[serde(rename = "leaderText")]
+    LeaderText(Box<super::DrawingLeaderTextDefinition>),
+    #[serde(rename = "generalTable")]
+    GeneralTable(Box<super::DrawingGeneralTableDefinition>),
+    #[serde(rename = "textNote")]
+    TextNote(Box<super::DrawingTextNoteDefinition>),
 }
 impl DrawingAnnotationDefinition {
     /// Define a parts list without inventing BOM rows; example: `DrawingAnnotationDefinition::parts_list("Parts", [40., 200.])?`.
@@ -218,6 +230,12 @@ impl DrawingAnnotationDefinition {
             | Self::SurfaceTexture { name, .. }
             | Self::FeatureControlFrame { name, .. }
             | Self::Centerlines { name, .. } => name,
+            Self::Dimension(dim) => &dim.name,
+            Self::OrdinateOrigin(origin) => &origin.name,
+            Self::OrdinateDimension(dim) => &dim.name,
+            Self::LeaderText(leader) => &leader.name,
+            Self::GeneralTable(table) => &table.name,
+            Self::TextNote(note) => &note.name,
         }
     }
     /// Check whether a definition requires a model, as a parts list does.
@@ -311,6 +329,14 @@ impl DrawingAnnotationDefinition {
                 characteristic.as_deref(),
                 material_removal.as_deref(),
             ),
+            Self::Dimension(dim) => (dim.text_position_mm, dim.anchor_start_mm, None, None),
+            Self::OrdinateOrigin(origin) => (origin.origin_mm, [0., 0.], None, None),
+            Self::OrdinateDimension(dim) => (dim.text_position_mm, dim.target_mm, None, None),
+            Self::LeaderText(leader) => {
+                (leader.text_anchor_mm(), leader.arrow_tip_mm(), None, None)
+            }
+            Self::GeneralTable(table) => (table.origin_mm, [0., 0.], None, None),
+            Self::TextNote(note) => (note.position_mm, [0., 0.], None, None),
         };
         validate_recipe_defaults(characteristic, material_removal)?;
         if point
@@ -354,6 +380,33 @@ impl DrawingAnnotationDefinition {
             } => {
                 super::revision_cloud::validate_cloud([*x_mm, *y_mm], [*width_mm, *height_mm], tag)
             }
+            Self::Dimension(dim) => {
+                require_label("dimension view name", &dim.view_name)?;
+                if !dim.model_value_mm.is_finite() || dim.model_value_mm < 0.0 {
+                    return Err(DrawingError(format!(
+                        "dimension {:?} model value {}: expected finite non-negative mm",
+                        dim.name, dim.model_value_mm
+                    )));
+                }
+                Ok(())
+            }
+            Self::OrdinateOrigin(origin) => {
+                require_label("ordinate origin view name", &origin.view_name)
+            }
+            Self::OrdinateDimension(dim) => {
+                require_label("ordinate dimension view name", &dim.view_name)?;
+                require_label("ordinate origin name", &dim.origin_name)?;
+                if !dim.model_value_mm.is_finite() || dim.model_value_mm < 0.0 {
+                    return Err(DrawingError(format!(
+                        "ordinate dimension {:?} model value {}: expected finite non-negative mm",
+                        dim.name, dim.model_value_mm
+                    )));
+                }
+                Ok(())
+            }
+            Self::LeaderText(leader) => leader.validate(),
+            Self::GeneralTable(table) => table.validate(),
+            Self::TextNote(note) => note.validate(),
         }
     }
 }

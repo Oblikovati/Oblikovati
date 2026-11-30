@@ -35,6 +35,7 @@ fn register_model_windows(engine: &mut GuiFrameEngine) -> Result<(), String> {
         .properties
         .register_dockable(registry)?;
     engine.dimension_value_editor.register_dockables(registry)?;
+    engine.dimension_properties.register_dockable(registry)?;
     engine.sketch_pattern.register_dockable(registry)?;
     engine.theme_editor.register_dockable(registry)?;
     engine.clear_appearance.register_dockable(registry)?;
@@ -44,6 +45,13 @@ fn register_model_windows(engine: &mut GuiFrameEngine) -> Result<(), String> {
     engine.extrude_dialog.register_dockable(registry)?;
     engine.blend_dialog.register_dockables(registry)?;
     engine.hole_dialog.register_dockable(registry)?;
+    engine.slot_dialog.register_dockable(registry)?;
+    engine.combine_dialog.register_dockable(registry)?;
+    engine.direct_edit_dialog.register_dockable(registry)?;
+    engine.draft_dialog.register_dockable(registry)?;
+    engine.delete_face_dialog.register_dockable(registry)?;
+    engine.thicken_offset_dialog.register_dockable(registry)?;
+    engine.split_dialog.register_dockable(registry)?;
     engine.shell_feature_dialog.register_dockable(registry)?;
     engine.create_dialogs.register_dockables(registry)?;
     engine.move_body_dialog.register_dockable(registry)?;
@@ -79,7 +87,9 @@ impl GuiFrameEngine {
     }
 
     pub(super) fn dock_editor_consumed_escape(&self) -> bool {
-        self.sketch_text.escape_consumed() || self.dimension_value_editor.had_keyboard()
+        self.sketch_text.escape_consumed()
+            || self.dimension_value_editor.had_keyboard()
+            || self.dimension_properties.had_keyboard()
     }
 
     pub(super) fn prepare_dock_owners(
@@ -114,6 +124,14 @@ impl GuiFrameEngine {
         self.create_dialogs.synchronize(state, actions);
         self.blend_dialog.sync_before_docking(state, actions);
         self.hole_dialog.sync_before_docking(state, actions);
+        self.slot_dialog.sync_before_docking(state, actions);
+        self.combine_dialog.sync_before_docking(state, actions);
+        self.direct_edit_dialog.sync_before_docking(state, actions);
+        self.draft_dialog.sync_before_docking(state, actions);
+        self.delete_face_dialog.sync_before_docking(state, actions);
+        self.thicken_offset_dialog
+            .sync_before_docking(state, actions);
+        self.split_dialog.sync_before_docking(state, actions);
         self.shell_feature_dialog
             .sync_before_docking(state, actions);
         self.move_body_dialog.sync_before_docking(state, actions);
@@ -124,6 +142,7 @@ impl GuiFrameEngine {
         self.offset_plane.sync_before_docking(state);
         self.extrude_dialog.sync_before_docking(state);
         self.dimension_value_editor.sync_before_docking(state);
+        self.dimension_properties.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
         self.orientation.set_suspended(self.home.active);
         self.preferences

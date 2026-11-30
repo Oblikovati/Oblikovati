@@ -6,10 +6,32 @@ pub(super) fn classify(
     second: &Operand,
     request: &AddConstraintArgs,
 ) -> Option<Creation> {
+    if *kind == GEO_CONSTRAINT_CONCENTRIC && centered(&first.kind) && centered(&second.kind) {
+        return relation(Concentric {
+            curves: [first.id, second.id],
+        });
+    }
     if first.kind == SKETCH_ENTITY_ELLIPSE || second.kind == SKETCH_ENTITY_ELLIPSE {
+        if *kind == GEO_CONSTRAINT_TANGENT {
+            if first.kind == SKETCH_ENTITY_LINE && second.kind == SKETCH_ENTITY_ELLIPSE {
+                return Some(Creation::LineTangent {
+                    line: first.id,
+                    curve: second.id,
+                });
+            }
+            if first.kind == SKETCH_ENTITY_ELLIPSE && second.kind == SKETCH_ENTITY_LINE {
+                return Some(Creation::LineTangent {
+                    line: second.id,
+                    curve: first.id,
+                });
+            }
+        }
         return super::axes::pair(kind, first, second, request);
     }
     ordinary_pair(kind, first, second)
+}
+fn centered(kind: &SketchEntityKind) -> bool {
+    circular(kind) || *kind == SKETCH_ENTITY_ELLIPSE
 }
 fn ordinary_pair(
     kind: &GeometricConstraintKind,
@@ -28,6 +50,12 @@ fn ordinary_pair(
             Some(Creation::LineTangent {
                 line: first.id,
                 curve: second.id,
+            })
+        }
+        (a, b) if circular(a) && *b == SKETCH_ENTITY_LINE && *kind == GEO_CONSTRAINT_TANGENT => {
+            Some(Creation::LineTangent {
+                line: second.id,
+                curve: first.id,
             })
         }
         (a, b) if circular(a) && circular(b) => circles(kind, refs),

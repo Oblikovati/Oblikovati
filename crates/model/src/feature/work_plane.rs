@@ -3,8 +3,14 @@
 
 mod collection;
 mod construction;
+mod extended;
 mod face_reference;
 mod go_prism_frame;
+pub use extended::{
+    WorkPlaneEdgeReference, WorkPlaneExtendedDefinition, WorkPlaneExtendedRecipe,
+    WorkPlaneExtendedResolver, WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
+    WorkPlaneVertexReference,
+};
 pub use face_reference::WorkPlaneFaceReference;
 mod recipe;
 pub use super::work_geometry::WorkGeometryError as WorkPlaneError;
@@ -50,6 +56,22 @@ pub trait WorkPlaneResolver {
     }
     /// Resolve one available current position; example: `resolver.point(FeatureId(2))?`.
     fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkPlaneError>;
+    /// Resolve a named vertex or circular edge center; example: `resolver.topology_origin(&reference)?`.
+    fn topology_origin(
+        &self,
+        reference: &crate::document_sketch::SketchFrameTopologyOrigin,
+    ) -> Result<[f64; 3], WorkPlaneError> {
+        Err(unavailable_topology_origin(reference))
+    }
+}
+
+pub(crate) fn unavailable_topology_origin(
+    reference: &crate::document_sketch::SketchFrameTopologyOrigin,
+) -> WorkPlaneError {
+    WorkPlaneError::BodyReference(format!(
+        "topology origin key {:?}: expected a current named-topology resolver",
+        reference.key()
+    ))
 }
 
 pub(crate) fn unavailable_face(reference: &WorkPlaneFaceReference) -> WorkPlaneError {
@@ -92,6 +114,7 @@ impl WorkPlaneDefinition {
                 source.base.frame(resolver)?,
                 source.point.position(resolver)?,
             ),
+            Self::WorkPlaneExtended(definition) => definition.evaluate_plain(parameters, resolver),
             _ => Err(WorkPlaneError::NonPlane(Box::new(self))),
         }
     }

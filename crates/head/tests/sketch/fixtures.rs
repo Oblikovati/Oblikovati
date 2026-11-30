@@ -88,24 +88,24 @@ impl ApplicationWorld {
     pub fn choose_from_flyout(&mut self, caption: &str, choice: &str) {
         let caption = self.run(caption).clone();
         let arrow = if caption.text.ends_with('▼') {
-            [caption.maximum[0] as i32 - 2, caption.center()[1] as i32]
+            diagnostics::pointer_pixels([caption.maximum[0] - 2., caption.center()[1]])
         } else {
-            self.frame
+            let center = self
+                .frame
                 .runs
                 .iter()
-                .find(|run| {
-                    run.text == "▼"
-                        && run.minimum[0] > caption.maximum[0]
-                        && (run.center()[1] - caption.center()[1]).abs() < 4.
+                .find(|r| {
+                    r.text == "▼"
+                        && r.minimum[0] > caption.maximum[0]
+                        && (r.center()[1] - caption.center()[1]).abs() < 4.
                 })
                 .expect("expected a dropdown beside the caption")
-                .center()
-                .map(|value| value as i32)
+                .center();
+            diagnostics::pointer_pixels(center)
         };
-        self.click(arrow);
-        self.pump(Vec::new());
-        self.click_text(choice);
-        self.pump(Vec::new());
+        self.focus_click(arrow);
+        let choice_at = diagnostics::pointer_pixels(self.run(choice).center());
+        self.focus_click(choice_at);
     }
     pub fn window_text(&self, title: &str) -> String {
         let Some((position, size)) = diagnostics::window_geometry(title) else {
@@ -435,10 +435,9 @@ fn point_mark(
     if !changed(0, 0) {
         return PointMark::Absent;
     }
-    let cross = changed(CROSS_ARM, 0)
-        && changed(-CROSS_ARM, 0)
-        && changed(0, CROSS_ARM)
-        && changed(0, -CROSS_ARM);
+    let horizontal = changed(CROSS_ARM, 0) && changed(-CROSS_ARM, 0);
+    let vertical = changed(0, CROSS_ARM) && changed(0, -CROSS_ARM);
+    let cross = horizontal || vertical;
     if cross {
         PointMark::Cross
     } else {

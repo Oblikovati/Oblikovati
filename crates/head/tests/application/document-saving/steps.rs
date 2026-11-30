@@ -25,7 +25,6 @@ const SUBFOLDER: &str = "src/";
 /// A folder inside `src`: the list shows folders whatever its file type filter.
 const NESTED_FOLDER: &str = "application/";
 const VIEWPORT_CENTRE: [usize; 2] = [700, 450];
-
 fn modified_part(world: &mut ApplicationWorld) -> u64 {
     let id = world.add_part();
     world.add_finished_sketch();
@@ -98,7 +97,7 @@ fn dialog_contents(world: &mut ApplicationWorld) {
 #[when("I cancel Save As")]
 #[when("the user cancels Save As")]
 fn cancel_dialog(world: &mut ApplicationWorld) {
-    world.click_text("Cancel");
+    super::assembly_document_saving::click_dialog_cancel(world);
 }
 #[then("the Save As dialog closes")]
 fn save_as_closed(world: &mut ApplicationWorld) {
@@ -124,8 +123,9 @@ fn dialog_closes(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
     world.expect_no_text(SAVE_IN);
     world.expect_no_text("General Properties");
-    assert!(super::diagnostics::window_geometry("Customize").is_none());
-    assert!(super::diagnostics::window_geometry("Edit Annotation Scale").is_none());
+    for title in "Customize|Edit Annotation Scale|Stitch|Trim Surface|Crease|Uncrease|Insert Edge|Symmetry|Subdivide|Weld Vertices|Make Uniform|Mirror Components|Create In-Place Component|Constraint Visibility".split('|') {
+        assert!(super::diagnostics::window_geometry(title).is_none());
+    }
 }
 #[then("the active document tab displays the saved file name")]
 fn tab_has_file_name(world: &mut ApplicationWorld) {
@@ -203,9 +203,11 @@ fn create_rectangle(world: &mut ApplicationWorld) {
 #[when("I finish the sketch")]
 #[when("the user finishes the sketch")]
 fn finish(world: &mut ApplicationWorld) {
-    world.finish_sketch();
-    let path = world.saved_path.as_ref().expect("expected a saved file");
-    world.bytes_before_save = Some(std::fs::read(path).unwrap());
+    if !super::drawing_crop_view::finish_drawing_sketch_if_open(world) {
+        world.finish_sketch();
+        let path = world.saved_path.as_ref().expect("expected a saved file");
+        world.bytes_before_save = Some(std::fs::read(path).unwrap());
+    }
 }
 #[then("the existing document remains open without a Save As dialog")]
 fn no_dialog(world: &mut ApplicationWorld) {
@@ -409,7 +411,14 @@ fn prompt_cancel(world: &mut ApplicationWorld) {
     if world.application_close_requested {
         return super::application_closing::cancel_application_close(world);
     }
-    world.click_text("Cancel");
+    if !(super::assembly_constraint_dialog::handle_cancel(world)
+        || super::assembly_in_place_component::handle_cancel(world)
+        || super::assembly_component_mirror::click_dialog_if_open(world, "Cancel")
+        || super::assembly_component_pattern::click_dialog_if_open(world, "Cancel")
+        || super::drawing_break_out::click_dialog_if_open(world, "Cancel"))
+    {
+        world.click_text("Cancel");
+    }
 }
 #[then("the part remains active")]
 fn part_remains(world: &mut ApplicationWorld) {
@@ -469,8 +478,7 @@ fn document_closes(world: &mut ApplicationWorld) {
 }
 #[then("another open document becomes active")]
 fn other_active(world: &mut ApplicationWorld) {
-    let other = world.other_document.expect("expected another document");
-    world.expect_active(other);
+    world.expect_active(world.other_document.expect("expected another document"));
 }
 #[given("a part with a rectangular sketch is saved in the MCAD Software")]
 fn saved_sketch_part(world: &mut ApplicationWorld) {
@@ -479,15 +487,13 @@ fn saved_sketch_part(world: &mut ApplicationWorld) {
     world.draw_rectangle();
     world.finish_sketch();
     world.pump(Vec::new());
-    let path = world.save_part_to_file(id, "saved part.opd");
-    world.saved_path = Some(path);
+    world.saved_path = Some(world.save_part_to_file(id, "saved part.opd"));
 }
 #[given("the part uses the observed preview configuration for a sketch thumbnail")]
 fn stored_picture(world: &mut ApplicationWorld) {
     let path = world.saved_path.clone().expect("expected a saved part");
-    let picture = oblikovati_persistence::package::preview_picture_of_file(&path);
     assert!(
-        picture.is_some(),
+        oblikovati_persistence::package::preview_picture_of_file(&path).is_some(),
         "saved file {path:?}: expected a picture in it"
     );
 }

@@ -20,6 +20,8 @@ const BOUNDARY: [[i32; 2]; 4] = [FIRST_AXIS, MINOR_AXIS, OPPOSITE_AXIS, OPPOSITE
 
 fn choose_ellipse(world: &mut ApplicationWorld) {
     world.choose_from_flyout("Circle", "Ellipse");
+    world.pump(Vec::new());
+    world.expect_status("Select center");
 }
 fn count_ellipses(world: &mut ApplicationWorld) -> usize {
     world.edited_geometry().ellipses().len()
@@ -187,3 +189,5 @@ mod curvature_settings;
 mod dimension_lifecycle;
 #[path = "dimension_major.rs"]
 mod dimension_major;
+#[path = "selection.rs"]
+mod selection;

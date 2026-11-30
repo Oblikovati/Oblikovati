@@ -40,6 +40,7 @@ fn request() -> GuiFrameRequest {
             constraint_glyphs: Vec::new(),
             precise_target: None,
             dimension_tool_active: false,
+            dimension_orientation: None,
             takes_command_alias: false,
             center_point_format: false,
             sketch_context: None,

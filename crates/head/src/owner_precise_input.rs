@@ -3,7 +3,9 @@
 #[path = "owner_relation_marks.rs"]
 mod relation_marks;
 #[path = "owner_sketch_context.rs"]
-mod sketch_context;
+pub(in crate::owner) mod sketch_context;
+#[path = "owner_sketch_memory.rs"]
+mod sketch_memory;
 use super::*;
 use crate::HeadWindow;
 use crate::{placement_input::SketchPlacementState, sketch_tool::SketchToolState};
@@ -12,12 +14,12 @@ use oblikovati_model::{
     quantity::Dimension,
     sketch::{Sketch2D, SketchEntityId, SketchPlane},
 };
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-};
-use relation_marks::relation_marks;
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
+pub(in crate::owner) use relation_marks::relation_marks;
 pub(super) use sketch_context::SketchContextTarget;
 use sketch_context::context_target;
+pub use sketch_memory::HeadConstraintMark;
+pub(super) use sketch_memory::{SketchCommandMemory, TriadPick};
 
 impl<
     O: TransactionObserver,
@@ -37,20 +39,11 @@ impl<
             ));
         };
         let (tool, result) = match tool {
-            SketchToolState::Placement(mut tool) => {
-                let result = self.place_precise_point(&mut tool, point);
-                (SketchToolState::Placement(tool), result)
+            SketchToolState::Placement(mut t) => {
+                let r = self.place_precise_point(&mut t, point);
+                (SketchToolState::Placement(t), r)
             }
-            SketchToolState::Move(mut tool) => {
-                let result = self.precise_move_point(&mut tool, point);
-                (SketchToolState::Move(tool), result)
-            }
-            other => (
-                other,
-                Err(format!(
-                    "precise point {point:?}: expected a point-taking command"
-                )),
-            ),
+            other => self.precise_transform_point(other, point),
         };
         self.sketch_tool = Some(tool);
         result.map(|()| true)
@@ -153,7 +146,7 @@ impl<
         if let Some(tool) = self.placement_state() {
             return Some(self.precise_target_at(tool.document, tool.pointer_position()));
         }
-        let (edit, pointer) = self.move_precise_target()?;
+        let (edit, pointer) = self.transform_precise_target()?;
         Some(self.precise_target_at(edit.document, pointer))
     }
     fn precise_target_at(
@@ -204,14 +197,14 @@ impl<
         let plane = if let Some(tool) = self.placement_state() {
             tool.plane
         } else {
-            self.move_precise_target()?.0.plane
+            self.transform_precise_target()?.0.plane
         };
         Some((plane, self.sketch_memory.triad.unwrap_or_default()))
     }
     /// Move the triad by two picks, or put it back; example: from the toolbar's buttons.
     pub fn precise_triad_from_gui(&mut self, command: GuiTriadCommand) -> Result<bool, String> {
         match command {
-            GuiTriadCommand::ResetToOrigin => self.sketch_memory.triad = None,
+            GuiTriadCommand::ResetToOrigin => self.reset_precise_triad(),
             GuiTriadCommand::Reposition => {
                 self.sketch_memory.triad_pick = Some(TriadPick::Source);
                 self.placement_notice("Select the triad's origin".into());
@@ -266,6 +259,9 @@ impl<
     }
     /// Change what the next points are; a running Point command asks accordingly.
     pub fn toggle_center_point_format_from_gui(&mut self) -> Result<bool, String> {
+        if self.toggle_selected_center_point()? {
+            return Ok(true);
+        }
         self.sketch_memory.center_point = !self.sketch_memory.center_point;
         let center = self.sketch_memory.center_point;
         let Some(SketchToolState::Placement(tool)) = self.sketch_tool.as_mut() else {
@@ -355,7 +351,13 @@ impl<
                 .into_iter()
                 .filter(|candidate| {
                     sketch_id == edit.sketch
-                        && sketch.constraints_shown()
+                        && (sketch.constraints_shown()
+                            || candidate.text == "Fix"
+                            || self
+                                .sketch_memory
+                                .recent_constraints
+                                .contains(&(edit.sketch, candidate.constraint))
+                            || relation_marks::is_fix_constraint(geometry, candidate.constraint))
                         && !sketch
                             .hidden_constraint_glyphs()
                             .contains(&candidate.constraint)
@@ -372,124 +374,118 @@ impl<
                 target.candidates.clear();
             }
         }
+        let handles_hidden = session.selected_editor_picks().iter().any(|pick| {
+            matches!(
+                pick.target(),
+                oblikovati_session::selection::SketchPickTarget::Dimension(_)
+            )
+        });
+        let direct_pick = super::sketch_tools_gui::sketch_spline::resolve_context_direct_pick(
+            &mut target,
+            geometry,
+            edit.plane,
+            position,
+            window,
+            handles_hidden,
+        )?;
+        let picks = session.selected_sketch_picks(edit.sketch);
+        let select_target = if let Some(glyph) = target.glyph {
+            Some(oblikovati_session::selection::SketchPickTarget::GeometricConstraint(glyph))
+        } else if target.block.is_none() && target.text.is_none() {
+            target
+                .point
+                .or(target.curve)
+                .map(oblikovati_session::selection::SketchPickTarget::Entity)
+                .filter(|hit| !picks.iter().any(|pick| pick.target() == *hit))
+        } else {
+            None
+        };
+        let annotation_priority = self.sketch_memory.selection_priority
+            == oblikovati_gui::GuiSketchSelectionPriority::Annotation;
+        let auto_dimension = (annotation_priority
+            || (target.point.is_none()
+                && target.curve.is_none()
+                && target.block.is_none()
+                && target.text.is_none()
+                && target.glyph.is_none()))
+        .then(|| target.dimension_candidates.first().copied())
+        .flatten();
+        if auto_dimension.is_none() {
+            sketch_context::apply_selection_context(&mut target, geometry, &picks);
+        }
         target.token = token;
         self.sketch_memory.context_serial = token;
+        use oblikovati_session::selection::{SelectionClickMode::Replace, SketchPickTarget};
+        if let Some(dimension) = auto_dimension {
+            self.store_sketch_target(edit, Some(SketchPickTarget::Dimension(dimension)), Replace)?;
+            target.selection_kind = Some(oblikovati_gui::GuiSketchSelectionContext::Dimension);
+        } else if let Some(picked) = select_target {
+            self.store_sketch_target(edit, Some(picked), Replace)?;
+            self.publish_selection_count(edit)?;
+        }
         self.sketch_memory.context = Some(target);
+        if let Some(pick) = direct_pick {
+            let _ = self.store_sketch_target(edit, Some(pick), Replace);
+        }
         Ok(())
     }
-    /// Show or hide the edited sketch's relation marks; the choice is a history step.
     pub(super) fn set_constraints_shown(&mut self, shown: bool) -> Result<(), String> {
+        self.sketch_memory.recent_constraints.clear();
         let edit = self
             .active_sketch_edit()
             .ok_or_else(|| format!("constraints shown {shown}: expected an edited sketch"))?;
-        let index = self.sketch_glyph_wire_index(edit)?;
+        let _ = self.clear_geometric_picks(edit);
+        let args = oblikovati_api::wire::AllConstraintGlyphsVisibilityArgs {
+            sketch_index: self.sketch_glyph_wire_index(edit)?,
+            visible: shown,
+        };
         oblikovati_api::client::Client::new(self.document_host())
             .constrain()
-            .set_all_glyphs_visible(&oblikovati_api::wire::AllConstraintGlyphsVisibilityArgs {
-                sketch_index: index,
-                visible: shown,
-            })
+            .set_all_glyphs_visible(&args)
             .map(|_| ())
             .map_err(|cause| cause.to_string())
     }
-    /// Each shown relation with the sketch point its mark sits at, for the frame to project.
     pub fn sketch_constraint_marks(&self) -> Vec<HeadConstraintMark> {
-        let Some(edit) = self.active_sketch_edit() else {
+        let Some((edit, sketch)) = self.active_sketch_edit().and_then(|edit| {
+            let session = self.files.workspace().session(edit.document).ok()?;
+            let sketch = session.snapshot().sketches.get(edit.sketch).ok()?.clone();
+            Some((edit, sketch))
+        }) else {
             return Vec::new();
         };
-        let Ok(session) = self.files.workspace().session(edit.document) else {
-            return Vec::new();
+        let show_all = sketch.constraints_shown();
+        let recent = &self.sketch_memory.recent_constraints;
+        let suppressed = match self.sketch_tool.as_ref() {
+            Some(crate::sketch_tool::SketchToolState::Move(tool)) => tool.suppressed_constraints(),
+            _ => &[],
         };
-        let Ok(sketch) = session.snapshot().sketches.get(edit.sketch) else {
-            return Vec::new();
-        };
-        if !sketch.constraints_shown() {
-            return Vec::new();
-        }
-        relation_marks(sketch.geometry())
+        let mut marks: Vec<_> = relation_marks(sketch.geometry())
             .into_iter()
-            .filter(|mark| !sketch.hidden_constraint_glyphs().contains(&mark.id))
-            .map(|mark| HeadConstraintMark {
+            .filter(|m| {
+                !sketch.hidden_constraint_glyphs().contains(&m.id)
+                    && !suppressed.contains(&m.id)
+                    && (show_all
+                        || recent.contains(&(edit.sketch, m.id))
+                        || relation_marks::is_fix_constraint(sketch.geometry(), m.id))
+            })
+            .collect();
+        if show_all {
+            marks.extend(relation_marks::origin_projection_marks(&sketch));
+        }
+        marks
+            .into_iter()
+            .map(|m| HeadConstraintMark {
                 sketch: edit.sketch,
-                constraint: mark.id,
+                constraint: m.id,
                 plane: edit.plane,
-                at: mark.at,
-                text: mark.text,
-                related: mark.related,
+                at: m.at,
+                text: m.text,
+                related: m.related,
             })
             .collect()
     }
 }
-/// What the running sketch commands remember between events.
-pub(super) struct SketchCommandMemory {
-    /// New points are center points, unless a person turned that off.
-    pub center_point: bool,
-    pub repeat_command: Option<oblikovati_gui::GuiSketchRepeat>,
-    pub move_optimize_single: bool,
-    pub move_copy: bool,
-    /// Where relative values are measured from; none means the sketch origin.
-    pub triad: Option<[f64; 2]>,
-    pub triad_pick: Option<TriadPick>,
-    pub context: Option<SketchContextTarget>,
-    pub context_serial: u64,
-    pub curvature: super::sketch_curvature::CurvaturePresentation,
-}
-impl Default for SketchCommandMemory {
-    fn default() -> Self {
-        Self {
-            center_point: true,
-            repeat_command: None,
-            move_optimize_single: true,
-            move_copy: false,
-            triad: None,
-            triad_pick: None,
-            context: None,
-            context_serial: 0,
-            curvature: Default::default(),
-        }
-    }
-}
-/// The two picks that move the triad.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum TriadPick {
-    Source,
-    Target,
-}
-fn cancels_pick(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        }) | ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        })
-    )
-}
-fn left_press(event: ViewportEvent) -> Option<[i32; 2]> {
-    match event {
-        ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            ..
-        }) => Some(position),
-        _ => None,
-    }
-}
-/// One relation's mark as a sketch point on its plane, ready for a window to project.
-#[derive(Clone, Debug, PartialEq)]
-pub struct HeadConstraintMark {
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
-    pub constraint: oblikovati_model::sketch::SketchConstraintId,
-    pub plane: oblikovati_model::sketch::SketchPlane,
-    pub at: [f64; 2],
-    pub text: String,
-    pub related: Vec<SketchEntityId>,
-}
-
+use relation_marks::{cancels_pick, left_press};
 #[cfg(test)]
 #[path = "../tests/owner/sketch_context_other.rs"]
 mod context_other_tests;

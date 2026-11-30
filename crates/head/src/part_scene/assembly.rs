@@ -78,7 +78,7 @@ fn collect_revisions<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFi
     if let Some(occurrences) = &session.snapshot().assembly {
         for occurrence in occurrences
             .iter()
-            .filter(|item| !item.suppressed && !item.virtual_)
+            .filter(|item| !item.suppressed && !item.hidden && !item.virtual_)
         {
             match component_document(files, document, occurrence) {
                 Ok(component) => collect_revisions(files, component, source, depth + 1)?,
@@ -119,6 +119,22 @@ impl DesktopPartScenes {
         component: u64,
         placement: &oblikovati_api::types::Matrix,
     ) -> Result<ViewportScene, String> {
+        self.component_preview_tinted(files, component, placement, [1., 0.65, 0.1, 1.])
+    }
+
+    /// Build a transient component presentation with an explicit tint color.
+    /// Example: `scenes.component_preview_tinted(files, source, &placement, [0.22, 0.24, 0.27, 1.])?`.
+    pub(crate) fn component_preview_tinted<
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &mut self,
+        files: &mut FileWorkspace<O, W, F>,
+        component: u64,
+        placement: &oblikovati_api::types::Matrix,
+        tint: [f32; 4],
+    ) -> Result<ViewportScene, String> {
         let nested = files
             .workspace()
             .session(component)
@@ -142,7 +158,7 @@ impl DesktopPartScenes {
         }
         let mut scene = result.scene.placed(placement)?;
         for triangle in &mut scene.triangles {
-            triangle.color = [1., 0.65, 0.1, 1.];
+            triangle.color = tint;
         }
         Ok(scene)
     }
@@ -296,11 +312,38 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
         occurrence: &AssemblyOccurrenceRecipe,
     ) -> Result<(), String> {
         scene.scene = scene.scene.placed(&occurrence.placement()?)?;
+        if occurrence.disabled {
+            for triangle in &mut scene.scene.triangles {
+                triangle.color = [
+                    triangle.color[0] * 0.55 + 0.18,
+                    triangle.color[1] * 0.55 + 0.18,
+                    triangle.color[2] * 0.55 + 0.18,
+                    triangle.color[3] * 0.45,
+                ];
+            }
+        }
         Ok(())
     }
     fn select(&self, scene: &mut Self::Output) {
         for triangle in &mut scene.scene.triangles {
             triangle.color = CHOSEN_BODY_COLOR;
+        }
+    }
+    fn style_occurrence(&self, path: &[(u64, u64, usize)], scene: &mut Self::Output) {
+        if self.mode != AssemblyViewMode::Live {
+            return;
+        }
+        if let Some(&color) = self.scenes.occurrence_highlights.get(path) {
+            const HIGHLIGHT_NUDGE: f32 = 5e-5;
+            for triangle in &mut scene.scene.triangles {
+                triangle.color = color;
+                let normal = triangle_normal(triangle);
+                for vertex in &mut triangle.positions {
+                    for axis in 0..3 {
+                        vertex[axis] += normal[axis] * HIGHLIGHT_NUDGE;
+                    }
+                }
+            }
         }
     }
     fn append(&self, result: &mut Self::Output, scene: Self::Output) {
@@ -315,5 +358,33 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
     }
     fn fail(&self, result: &mut Self::Output, message: String) {
         result.status.scene_errors.push(message);
+    }
+}
+
+fn triangle_normal(triangle: &oblikovati_viewport::ViewportTriangle) -> [f32; 3] {
+    if let Some(normals) = triangle.normals {
+        let sum = [
+            normals[0][0] + normals[1][0] + normals[2][0],
+            normals[0][1] + normals[1][1] + normals[2][1],
+            normals[0][2] + normals[1][2] + normals[2][2],
+        ];
+        let len = (sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]).sqrt();
+        if len > 1e-6 {
+            return [sum[0] / len, sum[1] / len, sum[2] / len];
+        }
+    }
+    let [a, b, c] = triangle.positions;
+    let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let cross = [
+        ab[1] * ac[2] - ab[2] * ac[1],
+        ab[2] * ac[0] - ab[0] * ac[2],
+        ab[0] * ac[1] - ab[1] * ac[0],
+    ];
+    let len = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
+    if len > 1e-6 {
+        [cross[0] / len, cross[1] / len, cross[2] / len]
+    } else {
+        [0.0, 0.0, 0.0]
     }
 }

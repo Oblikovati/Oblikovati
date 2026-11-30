@@ -3,6 +3,7 @@
 use crate::{GuiAssetChoice, GuiAssetLibrary};
 use imgui::Ui;
 
+mod row;
 mod thumbnail;
 pub(crate) use thumbnail::{
     PreviewLight, paint_cube_preview, paint_preview as paint_appearance_preview,
@@ -31,6 +32,8 @@ struct AssetRows<'a> {
     selected: &'a mut Option<String>,
     library_assignment_enabled: Option<bool>,
     assignment: Option<String>,
+    allow_document_edit: bool,
+    edit_requested: Option<String>,
 }
 
 impl AssetBrowserView {
@@ -55,10 +58,23 @@ impl AssetBrowserView {
         selected: &mut Option<String>,
         library_assignment_enabled: Option<bool>,
     ) -> Option<String> {
+        self.draw_with_edit(ui, choices, selected, library_assignment_enabled, None)
+    }
+
+    pub(crate) fn draw_with_edit(
+        &mut self,
+        ui: &Ui,
+        choices: &[GuiAssetChoice],
+        selected: &mut Option<String>,
+        library_assignment_enabled: Option<bool>,
+        edit_requested: Option<&mut Option<String>>,
+    ) -> Option<String> {
         let mut selection = AssetRows {
             selected,
             library_assignment_enabled: None,
             assignment: None,
+            allow_document_edit: edit_requested.is_some(),
+            edit_requested: None,
         };
         self.search(ui);
         let query = self.query.trim().to_lowercase();
@@ -84,8 +100,12 @@ impl AssetBrowserView {
             .filter(|row| row.library.is_some())
             .filter(matches)
             .collect();
+        selection.allow_document_edit = false;
         selection.library_assignment_enabled = library_assignment_enabled;
         self.library_region(ui, &library, &mut selection, !query.is_empty());
+        if let Some(target) = edit_requested {
+            *target = selection.edit_requested;
+        }
         selection.assignment
     }
 
@@ -430,30 +450,7 @@ impl DisplayOptions {
     }
 
     fn asset_row(&self, ui: &Ui, asset: &GuiAssetChoice, selection: &mut AssetRows<'_>) {
-        let _id = ui.push_id(&asset.id);
-        if self.presentation == 1
-            && let Some([r, g, b]) = asset.swatch
-        {
-            let size = THUMBNAIL_SIZES[self.thumbnail].min(ui.content_region_avail()[0].max(16.));
-            if ui
-                .color_button_config(
-                    "##swatch",
-                    [r as f32 / 255., g as f32 / 255., b as f32 / 255., 1.],
-                )
-                .size([size, size])
-                .build()
-            {
-                *selection.selected = Some(asset.id.clone());
-            }
-        }
-        if ui
-            .selectable_config(&asset.name)
-            .selected(selection.selected.as_deref() == Some(&asset.id))
-            .build()
-        {
-            *selection.selected = Some(asset.id.clone());
-        }
-        selection.library_context_menu(ui, asset);
+        row::draw_asset_row(ui, self.presentation, self.thumbnail, asset, selection);
     }
 }
 

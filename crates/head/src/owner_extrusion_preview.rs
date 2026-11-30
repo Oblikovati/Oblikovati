@@ -343,6 +343,13 @@ impl<
         {
             self.clear_extrusion_preview();
         }
+        if self
+            .extrusion_profile_hover
+            .as_ref()
+            .is_some_and(|hover| Some((hover.document, hover.generation)) != current)
+        {
+            self.clear_extrude_profile_hover();
+        }
         let stale = self.component_preview.as_ref().is_some_and(|preview| {
             current.map(|(document, _)| document) != Some(preview.assembly)
                 || preview.generations != self.component_preview_generations()
@@ -359,18 +366,10 @@ impl<
                     .map(|_| path.clone())
             });
         self.part_scenes.set_occurrence_selection(selected);
-        let selected_faces = current.and_then(|(document, generation)| {
-            let faces: Vec<_> = self
-                .current_face_appearance_picks(document)
-                .iter()
-                .map(|pick| (pick.face.feature, pick.face.key.clone()))
-                .collect();
-            if faces.is_empty() || self.active_sketch_edit().is_some() {
-                return None;
-            }
-            let color = &self.color_schemes.active().secondary_select;
-            Some((document, generation, faces, [color.r, color.g, color.b]))
-        });
+        let highlights = self.active_occurrence_highlights(current);
+        self.part_scenes.set_occurrence_highlights(highlights);
+        let selected_faces = current
+            .and_then(|(document, generation)| self.active_face_selection(document, generation));
         self.part_scenes.set_selected_faces(selected_faces);
         let Some(mut update) = self.part_scenes.refresh(&mut self.files)? else {
             return Ok(None);
@@ -385,11 +384,30 @@ impl<
                     .extend(preview.triangles.iter().copied());
             }
         }
+        if let Some(hover) = &self.extrusion_profile_hover {
+            update
+                .scene
+                .triangles
+                .extend(hover.scene.triangles.iter().copied());
+        }
         if let Some(preview) = &self.component_preview {
             update
                 .scene
                 .triangles
                 .extend(preview.scene.triangles.iter().copied());
+        }
+        if let Some(preview) = &self.create_features.copy_components.placement_preview {
+            update
+                .scene
+                .triangles
+                .extend(preview.triangles.iter().copied());
+        }
+        if let Some((document, _)) = current {
+            self.append_finished_freeform_bridges(document, &mut update.scene.triangles)?;
+            if let Some((mode, planes)) = self.active_section_for_scene(document) {
+                update.scene =
+                    oblikovati_viewport::clip_scene_with_section(&update.scene, mode, &planes);
+            }
         }
         Ok(Some(update))
     }

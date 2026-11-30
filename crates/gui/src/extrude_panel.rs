@@ -3,7 +3,7 @@
 use super::{ExtrudeDialog, GuiCommandState, GuiShellAction};
 use imgui::{Key, StyleColor, Ui};
 
-const WIDTH: f32 = 304.;
+const WIDTH: f32 = 280.;
 const CLEAR_WIDTH: f32 = 44.;
 pub(super) const FOOTER_HEIGHT: f32 = 44.;
 const DEFAULT_HEIGHT: f32 = 340.;
@@ -128,9 +128,14 @@ impl ExtrudeDialog {
     ) {
         let (edited, shortcuts) = interaction;
         let preview = self.valid_preview_request(state, document, edited);
-        let enabled = preview
-            .as_ref()
-            .is_some_and(|request| self.creation_action(request, false).dispatchable(state));
+        let has_preview = self.edit_feature.is_some()
+            || self.preview_hidden
+            || !state.extrude_available
+            || state.extrude_preview_active;
+        let enabled = has_preview
+            && preview
+                .as_ref()
+                .is_some_and(|request| self.creation_action(request, false).dispatchable(state));
         let request = preview.as_ref().filter(|_| enabled);
         ui.separator();
         let enter = shortcuts

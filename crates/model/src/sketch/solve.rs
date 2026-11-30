@@ -268,8 +268,17 @@ impl Sketch2D {
         cancelled: impl FnMut() -> bool,
     ) -> Result<SketchSolveOutcome, SketchError> {
         let prepared = grounded::prepare(self, parameters, anchors)?;
-        let numerical = self.solve_prepared_grounded(&prepared, options, cancelled)?;
-        let candidate = self.candidate_values(&prepared.restore(&numerical.values)?)?;
+        let mut numerical = self.solve_prepared_grounded(&prepared, options, cancelled)?;
+        let mut candidate = self.candidate_values(&prepared.restore(&numerical.values)?)?;
+        if let Some(adjusted) = super::arc_sweep_preserve::preserve_free_arc_sweeps(
+            self,
+            &candidate,
+            &prepared,
+            anchors,
+            &mut numerical,
+        ) {
+            candidate = adjusted;
+        }
         let operands = residual_operands(self, &prepared, &numerical.values, anchors)?;
         let equations = prepared.equation_evidence(self);
         let parameter_stamp = super::parameter_stamp::ParameterStamp::capture(

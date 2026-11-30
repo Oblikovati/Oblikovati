@@ -6,6 +6,7 @@ impl Sketch2D {
         self.owned_relations == other.owned_relations
             && self.entity_formats == other.entity_formats
             && self.same_rectangular_patterns(other)
+            && self.same_circular_patterns(other)
             && self.same_pattern_offsets(other)
             && self.pattern_radius_links == other.pattern_radius_links
             && self.pattern_point_links.len() == other.pattern_point_links.len()
@@ -69,6 +70,22 @@ pub(super) fn same_relation(first: &PlanarConstraint, second: &PlanarConstraint)
                 position: second,
             },
         ) => first_point == second_point && same_components(*first, *second),
+        (
+            PlanarConstraint::FixCircle {
+                circle: first_circle,
+                center: first_center,
+                radius: first_radius,
+            },
+            PlanarConstraint::FixCircle {
+                circle: second_circle,
+                center: second_center,
+                radius: second_radius,
+            },
+        ) => {
+            first_circle == second_circle
+                && same_components(*first_center, *second_center)
+                && same_components([*first_radius, 0.], [*second_radius, 0.])
+        }
         _ => first == second,
     }
 }
@@ -103,6 +120,23 @@ impl Sketch2D {
                             .into_iter()
                             .zip(b.definition.directions)
                             .all(|(x, y)| same_components(x, y))
+                })
+    }
+    fn same_circular_patterns(&self, other: &Self) -> bool {
+        self.circular_patterns.len() == other.circular_patterns.len()
+            && self
+                .circular_patterns
+                .iter()
+                .zip(&other.circular_patterns)
+                .all(|(a, b)| {
+                    a.id == b.id
+                        && a.members == b.members
+                        && a.definition.seed == b.definition.seed
+                        && a.definition.count == b.definition.count
+                        && a.definition.suppressed == b.definition.suppressed
+                        && same_components(a.definition.center, b.definition.center)
+                        && a.definition.sweep_radians.to_bits()
+                            == b.definition.sweep_radians.to_bits()
                 })
     }
     fn same_pattern_offsets(&self, other: &Self) -> bool {

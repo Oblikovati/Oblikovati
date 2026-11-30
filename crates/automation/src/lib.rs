@@ -4,11 +4,20 @@
 pub mod conditional_prism;
 mod datums;
 mod extrusion_pattern;
+mod rectangular_pattern;
+pub use rectangular_pattern::{
+    PreparedRectangularPattern, RectangularIrregularInput, RectangularPatternInputs,
+    build_rectangular_pattern_definition, parse_pattern_length_cm,
+    prepare_rectangular_pattern_definition, replace_rectangular_pattern,
+};
 pub mod legacy_profile;
 mod move_body;
 mod part_feature_transaction;
 mod part_owner;
-pub use move_body::{PreparedMoveBody, prepare_move_body};
+pub use move_body::{
+    PreparedMoveBody, build_move_body_definition, prepare_move_body,
+    prepare_move_body_with_metadata, replace_move_body,
+};
 mod reference_bytes;
 pub use datums::{
     DATUM_COMMAND_METHODS, DATUM_QUERY_METHODS, requires_part_replay, work_plane_reference,
@@ -17,53 +26,80 @@ mod clients;
 pub use clients::CLIENT_COMMAND_METHODS;
 mod attachments;
 mod attributes;
+mod bend_part;
+mod boundary_patch;
 mod chamfer;
-pub use chamfer::{PreparedChamfer, prepare_chamfer};
+mod chamfer_v2;
+mod circular_pattern;
 mod coil;
+mod combine;
 mod command_owner;
+mod copy_object;
 mod decal;
+mod delete_face;
 mod derive;
+mod direct_edit;
+mod draft;
 mod edit;
 mod emboss;
+mod extend_surface;
+mod extract_ifeature;
 mod extrusion;
+mod feature_reexports;
 mod feature_suppression;
 mod file_host;
 mod fillet;
+mod fillet_v2;
+mod finish;
+mod fit_mesh_face;
+mod freeform;
 mod hole;
+mod imate;
 mod import;
+mod insert_ifeature;
 mod loft;
+mod mark;
+mod mirror;
+mod repair_bodies;
+mod replace_face;
 mod revolve;
 mod rib;
+mod ruled_surface;
+mod sculpt;
 mod shell;
+mod shell_v2;
+mod simplify;
+mod sketch_driven_pattern;
+mod slot;
+mod split;
+mod stitch;
+mod surface_trim;
 mod sweep;
+mod thicken_offset;
+mod thread;
 mod unwrap;
-pub use coil::{CoilInputs, PreparedCoil, build_coil_definition, prepare_coil_definition};
-pub use decal::{
-    DecalInputs, PreparedDecal, build_decal_definition, prepare_decal_definition, replace_decal,
+pub use feature_reexports::*;
+pub use hole::{
+    HoleFeatureInputs, HoleSeatInput, HoleTerminationInput, PreparedHole, build_hole_definition,
+    prepare_hole, prepare_hole_definition, replace_hole,
 };
-pub use derive::{
-    DeriveInputs, PreparedDerivedPart, build_derived_part_definition,
-    prepare_derived_part_definition, replace_derived_part,
-};
-pub use emboss::{
-    EmbossInputs, PreparedEmboss, build_emboss_definition, prepare_emboss_definition,
-};
-pub use extrusion::{
-    CapturedExtrudeCandidate, ExtrudePrefixReplay, ExtrudeRegionAccess, ExtrudeReplayPrefix,
-    PreparedExtrusion, commit_prepared_extrusion, evaluated_extrude_distance, prepare_extrusion,
-    prepare_owned_extrusion, prepare_owned_extrusion_profiles, validate_extrude_distance,
-};
-pub use fillet::{
-    CertifiedFilletAccess, CertifiedFilletValidation, FilletAccess, FilletValidation,
-    PreparedFillet, prepare_fillet,
-};
-pub use hole::{PreparedHole, prepare_hole};
 pub use import::{
     ImportInputs, PreparedImport, build_import_definition, prepare_import_definition,
     replace_imported_model,
 };
 pub use loft::{
     PreparedLoft, loft_definition, prepare_loft, replace_loft_section, replace_loft_takeoff,
+};
+pub use mark::{
+    MarkFeatureInputs, PreparedMark, build_mark_definition, prepare_mark_definition, replace_mark,
+};
+pub use repair_bodies::{
+    PreparedRepairBodies, RepairBodiesInputs, build_repair_bodies_definition,
+    prepare_repair_bodies_definition, replace_repair_bodies,
+};
+pub use replace_face::{
+    PreparedReplaceFace, ReplaceFaceFeatureInputs, build_replace_face_definition,
+    prepare_replace_face_definition, replace_replace_face,
 };
 pub use revolve::{
     PreparedRevolve, REVOLVE_ANGLE_ROLE, REVOLVE_SECOND_ANGLE_ROLE, RevolveInputs,
@@ -74,10 +110,45 @@ pub use rib::{
     PreparedRib, RibInputs, build_rib_definition, open_profile_lines, prepare_rib_definition,
     replace_rib,
 };
+pub use ruled_surface::{
+    PreparedRuledSurface, RuledSurfaceInputs, build_ruled_surface_definition,
+    prepare_ruled_surface_definition, replace_ruled_surface,
+};
+pub use sculpt::{
+    PreparedSculpt, SculptFeatureInputs, build_sculpt_definition, prepare_sculpt_definition,
+    replace_sculpt,
+};
 pub use shell::{PreparedShell, prepare_shell};
+pub use shell_v2::{
+    ShellV2Inputs, ShellV2OverrideInput, build_shell_v2_definition, prepare_shell_v2, replace_shell,
+};
+pub use slot::{
+    PreparedSlot, SlotFeatureInputs, SlotSeatInput, build_slot_definition, prepare_slot_definition,
+    replace_slot,
+};
+pub use split::{
+    PreparedSplit, SplitFeatureInputs, build_split_definition, prepare_split_definition,
+    replace_split,
+};
+pub use stitch::{
+    PreparedStitch, StitchInputs, build_stitch_definition, prepare_stitch_definition,
+    replace_stitch,
+};
+pub use surface_trim::{
+    PreparedSurfaceTrim, SurfaceTrimFeatureInputs, build_surface_trim_definition,
+    prepare_surface_trim_definition, replace_surface_trim,
+};
 pub use sweep::{
     PreparedSweep, automatic_sweep, prepare_surface_sweep, prepare_sweep, prepare_sweep_for_target,
     prepare_sweep_taper, prepare_sweep_twist, sweep_boolean_target,
+};
+pub use thicken_offset::{
+    PreparedThickenOffset, ThickenOffsetInputs, build_thicken_offset_definition,
+    prepare_thicken_offset_definition, replace_thicken_offset,
+};
+pub use thread::{
+    PreparedThread, ThreadFeatureInputs, build_thread_definition, prepare_thread_definition,
+    replace_thread,
 };
 pub use unwrap::{
     PreparedUnwrap, UnwrapInputs, build_unwrap_definition, prepare_unwrap_definition,
@@ -374,16 +445,12 @@ pub use drawing_views::{
 mod wire_json;
 pub use wire_json::{decode_wire_arguments, encode_wire_reply};
 pub(crate) use wire_json::{decode_wire_arguments as decode, encode_wire_reply as encode};
-
 mod inventory;
 pub use inventory::file_host_methods;
-
 mod assets;
 pub use assets::ASSET_QUERY_METHODS;
-
 mod asset_commands;
 pub use asset_commands::ASSET_COMMAND_METHODS;
-
 mod asset_assignments;
 pub use asset_assignments::ASSET_ASSIGNMENT_METHODS;
 mod part_topology;
@@ -401,13 +468,10 @@ pub use part_update::{
     part_replay_is_stale, preview_part_datums, refresh_part_sketches, resolve_slot_face,
     slot_datums_for_face,
 };
-
 mod body_commands;
 pub use body_commands::BODY_COMMAND_METHODS;
-
 mod themes;
 pub use themes::{THEME_QUERY_METHODS, ThemeQueryHost};
-
 mod color_schemes;
 mod keymap;
 mod marking_menu;

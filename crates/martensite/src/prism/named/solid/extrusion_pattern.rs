@@ -93,7 +93,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         Ok(current)
     }
 
-    fn apply_pattern_tools(
+    pub(super) fn apply_pattern_tools(
         &self,
         feature: FeatureId,
         body: &NamedSolid,
@@ -117,7 +117,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 }
 
-fn pattern_failure(feature: FeatureId, cause: String) -> PartFeatureFailure<EvaluationFailure> {
+pub(super) fn pattern_failure(
+    feature: FeatureId,
+    cause: String,
+) -> PartFeatureFailure<EvaluationFailure> {
     PartFeatureFailure::Kernel(
         Phase::Prism
             .refused(
@@ -129,7 +132,7 @@ fn pattern_failure(feature: FeatureId, cause: String) -> PartFeatureFailure<Eval
     )
 }
 
-fn occurrence_name(
+pub(super) fn occurrence_name(
     document: DocumentGuid,
     feature: FeatureId,
     source: FeatureId,

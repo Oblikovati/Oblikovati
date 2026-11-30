@@ -89,6 +89,12 @@ fn display_mode_checked(world: &mut ApplicationWorld, label: String) {
 
 #[when(expr = "the user selects {string}")]
 fn select_display_mode(world: &mut ApplicationWorld, label: String) {
+    if super::super::assembly_document_creation::select_template_if_chooser_open(world, &label) {
+        return;
+    }
+    if super::super::assembly_simplify::select_simplify_item_if_open(world, &label) {
+        return;
+    }
     world.click_text(&label);
 }
 

@@ -3,20 +3,60 @@
 use super::*;
 #[path = "arc-center-point/steps.rs"]
 mod arc_center_point;
+#[path = "arc-tangent/steps.rs"]
+mod arc_tangent;
 #[path = "arc-three-point/steps.rs"]
 mod arc_three_point;
+#[path = "auto-dimension/steps.rs"]
+mod auto_dimension;
+#[path = "bridge-curve/steps.rs"]
+mod bridge_curve;
+#[path = "centerline/steps.rs"]
+mod centerline;
+#[cfg(target_os = "linux")]
+#[path = "chamfer/advanced_steps.rs"]
+mod chamfer_advanced_steps;
+#[cfg(target_os = "linux")]
+#[path = "chamfer/core_steps.rs"]
+mod chamfer_core_steps;
+#[cfg(target_os = "linux")]
+#[path = "chamfer/helpers.rs"]
+mod chamfer_helpers;
 #[path = "circle-center-point/steps.rs"]
 mod circle_center_point;
+#[path = "circle-tangent/steps.rs"]
+mod circle_tangent;
 #[path = "coincident/context.rs"]
 mod coincident_context;
+#[path = "coincident/fixtures.rs"]
+mod coincident_fixtures;
+#[path = "coincident/junction.rs"]
+mod coincident_junction;
 #[path = "coincident/move_relation.rs"]
 mod coincident_move_relation;
 #[path = "coincident/multi_move.rs"]
 mod coincident_multi_move;
+#[path = "coincident/overlap.rs"]
+mod coincident_overlap;
 #[path = "coincident/points.rs"]
 mod coincident_points;
 #[path = "coincident/segments.rs"]
 mod coincident_segments;
+#[cfg(target_os = "linux")]
+#[path = "collinear/ellipse.rs"]
+mod collinear_ellipse;
+#[cfg(target_os = "linux")]
+#[path = "collinear/fixtures.rs"]
+mod collinear_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "concentric/circles.rs"]
+mod concentric_circles;
+#[cfg(target_os = "linux")]
+#[path = "concentric/curves.rs"]
+mod concentric_curves;
+#[cfg(target_os = "linux")]
+#[path = "concentric/fixtures.rs"]
+mod concentric_fixtures;
 #[cfg(target_os = "linux")]
 #[path = "constraint_fixture.rs"]
 mod constraint_fixture;
@@ -36,27 +76,85 @@ mod constraint_settings_inference;
 mod constraint_settings_inference_native;
 #[path = "constraint-settings/relax.rs"]
 mod constraint_settings_relax;
+#[path = "construction/steps.rs"]
+mod construction;
+#[path = "copy/circle_steps.rs"]
+mod copy_circle_steps;
+#[path = "copy/ellipse_steps.rs"]
+mod copy_ellipse_steps;
+#[path = "copy/helpers.rs"]
+mod copy_helpers;
+#[path = "copy/hourglass_steps.rs"]
+mod copy_hourglass_steps;
+#[path = "copy/precise_steps.rs"]
+mod copy_precise_steps;
+#[path = "dimension-diameter/steps.rs"]
+mod dimension_diameter;
+#[path = "dimension-driven/steps.rs"]
+mod dimension_driven;
+#[path = "dimension-edit/steps.rs"]
+mod dimension_edit;
 #[path = "dimension-expression/steps.rs"]
 mod dimension_expression;
 #[cfg(target_os = "linux")]
 #[path = "dimension-label-overlap/native.rs"]
 pub(super) mod dimension_label_overlap;
+#[path = "dimension-linear/steps.rs"]
+mod dimension_linear;
+#[path = "dimension-radius/steps.rs"]
+mod dimension_radius;
 #[path = "ellipse/steps.rs"]
 mod ellipse;
+#[cfg(target_os = "linux")]
+#[path = "equal/arc_circle.rs"]
+mod equal_arc_circle;
+#[cfg(target_os = "linux")]
+#[path = "equal/circles.rs"]
+mod equal_circles;
+#[cfg(target_os = "linux")]
+#[path = "equal/fixtures.rs"]
+mod equal_fixtures;
 #[path = "explode-block/steps.rs"]
 mod explode_block;
 #[path = "explode-block/history.rs"]
 mod explode_block_history;
+#[path = "extend/steps.rs"]
+mod extend;
+#[cfg(target_os = "linux")]
+#[path = "fix/fixtures.rs"]
+mod fix_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "fix/move_steps.rs"]
+mod fix_move_steps;
 #[path = "fixtures.rs"]
 pub(super) mod fixtures;
 #[path = "fixtures_midpoint.rs"]
 mod fixtures_midpoint;
+#[cfg(target_os = "linux")]
+#[path = "horizontal/fixtures.rs"]
+mod horizontal_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "horizontal/points.rs"]
+mod horizontal_points;
+#[cfg(target_os = "linux")]
+#[path = "horizontal/targets.rs"]
+mod horizontal_targets;
 #[path = "line/steps.rs"]
 mod line;
 #[path = "line-midpoint/native.rs"]
 mod line_midpoint;
 #[path = "measure-entity-picking/steps.rs"]
 mod measure_entity_picking;
+#[path = "mirror/circle_measure_steps.rs"]
+mod mirror_circle_measure_steps;
+#[path = "mirror/core_steps.rs"]
+mod mirror_core_steps;
+#[path = "mirror/helpers.rs"]
+mod mirror_helpers;
+#[path = "mirror/multi_and_spline_steps.rs"]
+mod mirror_multi_and_spline_steps;
+#[path = "mirror/persistence_steps.rs"]
+mod mirror_persistence_steps;
 #[path = "move/cancel.rs"]
 mod move_cancel;
 #[path = "move/close.rs"]
@@ -77,12 +175,42 @@ mod move_reset;
 mod new_sketch;
 #[path = "new-sketch/face.rs"]
 mod new_sketch_face;
+#[path = "new-sketch/fixtures.rs"]
+mod new_sketch_fixtures;
 #[path = "new-sketch/startup_preference.rs"]
 mod new_sketch_startup_preference;
 #[path = "new-sketch/view_preference.rs"]
 mod new_sketch_view_preference;
 #[path = "new-sketch/work_plane.rs"]
 mod new_sketch_work_plane;
+#[path = "offset/circle_validation_steps.rs"]
+mod offset_circle_validation_steps;
+#[path = "offset/ellipse_steps.rs"]
+mod offset_ellipse_steps;
+#[path = "offset/helpers.rs"]
+mod offset_helpers;
+#[path = "offset/profile_steps.rs"]
+mod offset_profile_steps;
+#[path = "offset/projected_and_circle_steps.rs"]
+mod offset_projected_and_circle_steps;
+#[cfg(target_os = "linux")]
+#[path = "parallel/ellipse.rs"]
+mod parallel_ellipse;
+#[cfg(target_os = "linux")]
+#[path = "parallel/fixtures.rs"]
+mod parallel_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "parallel/history.rs"]
+mod parallel_history;
+#[cfg(target_os = "linux")]
+#[path = "perpendicular/ellipse.rs"]
+mod perpendicular_ellipse;
+#[cfg(target_os = "linux")]
+#[path = "perpendicular/fixtures.rs"]
+mod perpendicular_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "perpendicular/lines.rs"]
+mod perpendicular_lines;
 #[path = "point/steps.rs"]
 mod point;
 #[path = "precise-input/steps.rs"]
@@ -95,28 +223,150 @@ mod rectangle_three_point;
 mod rectangle_three_point_center;
 #[path = "rectangle-two-point/steps.rs"]
 mod rectangle_two_point;
+#[path = "rotate/constraint_steps.rs"]
+mod rotate_constraint_steps;
+#[path = "rotate/core_steps.rs"]
+mod rotate_core_steps;
+#[path = "rotate/helpers.rs"]
+mod rotate_helpers;
+#[path = "rotate/multi_policy_steps.rs"]
+mod rotate_multi_policy_steps;
+#[path = "scale/core_steps.rs"]
+mod scale_core_steps;
+#[path = "scale/ellipse_steps.rs"]
+mod scale_ellipse_steps;
+#[path = "scale/extra_steps.rs"]
+mod scale_extra_steps;
+#[path = "scale/helpers.rs"]
+mod scale_helpers;
+#[path = "scale/measure_steps.rs"]
+mod scale_measure_steps;
+#[path = "scale/policy_steps.rs"]
+mod scale_policy_steps;
+#[path = "scale/prompt_steps.rs"]
+mod scale_prompt_steps;
 #[path = "sketch-preferences/axes.rs"]
 mod sketch_preferences_axes;
 #[path = "sketch-preferences/hud.rs"]
 mod sketch_preferences_hud;
 #[path = "sketch-visibility/steps.rs"]
 mod sketch_visibility;
+#[path = "spline-interpolation/steps.rs"]
+mod spline_interpolation;
+#[path = "split/steps.rs"]
+mod split;
+#[path = "stretch/core_steps.rs"]
+mod stretch_core_steps;
+#[path = "stretch/detached_steps.rs"]
+mod stretch_detached_steps;
+#[path = "stretch/dimension_steps.rs"]
+mod stretch_dimension_steps;
+#[path = "stretch/expression_steps.rs"]
+mod stretch_expression_steps;
+#[path = "stretch/geometry_helpers.rs"]
+mod stretch_geometry_helpers;
+#[path = "stretch/helpers.rs"]
+mod stretch_helpers;
+#[path = "stretch/measure_steps.rs"]
+mod stretch_measure_steps;
+#[path = "stretch/multi_steps.rs"]
+mod stretch_multi_steps;
+#[path = "stretch/policy_steps.rs"]
+mod stretch_policy_steps;
+#[path = "stretch/precise_steps.rs"]
+mod stretch_precise_steps;
+#[path = "stretch/prompt_steps.rs"]
+mod stretch_prompt_steps;
+#[path = "stretch/triad_steps.rs"]
+mod stretch_triad_steps;
+#[cfg(target_os = "linux")]
+#[path = "symmetric/circles.rs"]
+mod symmetric_circles;
+#[cfg(target_os = "linux")]
+#[path = "symmetric/fixtures.rs"]
+mod symmetric_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "symmetric/lines.rs"]
+mod symmetric_lines;
+#[cfg(target_os = "linux")]
+#[path = "symmetric/points.rs"]
+mod symmetric_points;
+#[cfg(target_os = "linux")]
+#[path = "tangent/circles.rs"]
+mod tangent_circles;
+#[cfg(target_os = "linux")]
+#[path = "tangent/ellipse.rs"]
+mod tangent_ellipse;
+#[cfg(target_os = "linux")]
+#[path = "tangent/fixtures.rs"]
+mod tangent_fixtures;
+#[path = "trim/steps.rs"]
+mod trim;
+#[cfg(target_os = "linux")]
+#[path = "vertical/fixtures.rs"]
+mod vertical_fixtures;
+#[cfg(target_os = "linux")]
+#[path = "vertical/lines.rs"]
+mod vertical_lines;
+#[cfg(target_os = "linux")]
+#[path = "vertical/points.rs"]
+mod vertical_points;
+#[cfg(target_os = "linux")]
+#[path = "vertical/targets.rs"]
+mod vertical_targets;
 
 #[path = "viewport-entity-interaction/steps.rs"]
 mod viewport_entity_interaction;
 
 /// Features the gate requires; each is one finished folder under `features/sketch`.
 const ACCEPTED_FEATURES: &[&str] = &[
+    "arc-center-point",
+    "arc-tangent",
     "arc-three-point",
+    "auto-dimension",
+    "bridge-curve",
+    "centerline",
+    "chamfer",
     "circle-center-point",
+    "circle-tangent",
+    "coincident",
+    "collinear",
+    "concentric",
+    "construction",
+    "copy",
+    "dimension-diameter",
+    "dimension-driven",
+    "dimension-edit",
     "dimension-expression",
+    "dimension-linear",
+    "dimension-radius",
+    "ellipse",
+    "equal",
+    "extend",
+    "fix",
+    "horizontal",
     "line",
+    "line-midpoint",
+    "mirror",
+    "new-sketch",
+    "offset",
+    "parallel",
+    "perpendicular",
     "point",
     "precise-input",
     "rectangle-center",
     "rectangle-three-point",
     "rectangle-three-point-center",
     "rectangle-two-point",
+    "rotate",
+    "scale",
+    "spline-interpolation",
+    "split",
+    "stretch",
+    "symmetric",
+    "tangent",
+    "trim",
+    "vertical",
 ];
 #[test]
 fn sketch_step_binding_diagnostic() {

@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Populate Model Browser feature edit seeds for active Part documents.
+use super::super::*;
+use oblikovati_gui::GuiModelBrowser;
+use oblikovati_model::history::DocumentSnapshot;
+use oblikovati_session::DocumentSession;
+
+impl<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+    G: GuidSource,
+    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
+    S: DispatchWakeup,
+> DesktopOwner<O, W, F, G, R, S>
+{
+    pub(super) fn populate_browser_edit_seeds(
+        &self,
+        document: u64,
+        session: &DocumentSession<O>,
+        snapshot: &DocumentSnapshot,
+        browser: &mut GuiModelBrowser,
+    ) -> Result<(), String> {
+        let generation = session.generation();
+        browser.fillet_v2_edits = owner_blend::owner_fillet_v2::edit_seeds(snapshot, generation);
+        browser.chamfer_v2_edits = owner_blend::owner_chamfer_v2::edit_seeds(snapshot, generation);
+        browser.shell_v2_edits = owner_blend::owner_shell_v2::edit_seeds(snapshot, generation);
+        let current_eval = self.part_scenes.current(session).ok();
+        let history = session.history();
+        if let Ok(identity) = self.files.workspace().identity(document) {
+            let name = identity.internal_name;
+            browser.thread_edits =
+                owner_blend::owner_thread::edit_seeds(snapshot, current_eval, history, name);
+            browser.finish_edits =
+                owner_blend::owner_finish::edit_seeds(snapshot, current_eval, history, name);
+            browser.imate_edits =
+                owner_blend::owner_imate::edit_seeds(snapshot, current_eval, history, name);
+        }
+        let name = self
+            .files
+            .workspace()
+            .identity(document)
+            .map_err(|cause| cause.to_string())?
+            .internal_name;
+        browser.boundary_patch_edits = owner_blend::owner_boundary_patch::edit_seeds(snapshot);
+        browser.circular_pattern_edits = owner_blend::owner_circular_pattern::edit_seeds(snapshot);
+        browser.mirror_edits =
+            owner_blend::owner_mirror::edit_seeds(snapshot, current_eval, history, name);
+        browser.sketch_driven_pattern_edits = owner_blend::owner_sketch_driven_pattern::edit_seeds(
+            snapshot,
+            current_eval,
+            history,
+            name,
+        );
+        browser.sketch_driven_pattern_auto_points =
+            owner_blend::owner_sketch_driven_pattern::auto_point_sketch(snapshot);
+        browser.fit_mesh_face_edits = owner_blend::owner_fit_mesh_face::edit_seeds(snapshot);
+        browser.simplify_edits = owner_blend::owner_simplify::edit_seeds(snapshot);
+        browser.bend_part_edits = owner_blend::owner_bend_part::edit_seeds(snapshot);
+        browser.copy_object_edits = owner_blend::owner_copy_object::edit_seeds(snapshot);
+        browser.move_body_edits =
+            owner_blend::owner_move_body::edit_seeds(snapshot, current_eval, history, name);
+        browser.freeform_features = owner_blend::owner_freeform::freeform_feature_ids(snapshot);
+        browser.part_rectangular_pattern_edits =
+            owner_blend::owner_rectangular_pattern::edit_seeds(snapshot);
+        browser.split_edits =
+            owner_blend::owner_split::edit_seeds(snapshot, current_eval, history, name);
+        browser.circular_patterns = browser_circular_patterns(snapshot);
+        Ok(())
+    }
+}
+
+fn browser_circular_patterns(
+    snapshot: &oblikovati_model::history::DocumentSnapshot,
+) -> Vec<oblikovati_gui::GuiBrowserCircularPattern> {
+    let mut rows = Vec::new();
+    for sketch in snapshot.sketches.sketches() {
+        for (index, pattern) in sketch.geometry().circular_patterns().iter().enumerate() {
+            rows.push(oblikovati_gui::GuiBrowserCircularPattern {
+                sketch: sketch.id(),
+                ordinal: index + 1,
+                pattern: pattern.clone(),
+            });
+        }
+    }
+    rows
+}

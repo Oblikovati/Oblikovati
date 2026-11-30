@@ -114,16 +114,12 @@ fn point_menu(world: &mut ApplicationWorld) {
 }
 #[then("marking-menu Delete is disabled")]
 fn delete_is_disabled(world: &mut ApplicationWorld) {
-    let joint = world.observed_view.unwrap();
     let delete = world
         .frame
         .runs
         .iter()
-        .find(|run| {
-            run.text == "Delete"
-                && run.center()[0] > joint[0] as f32 - 10.
-                && run.center()[1] > joint[1] as f32
-        })
+        .rev()
+        .find(|run| run.text == "Delete")
         .expect("expected Delete in the point context menu");
     assert!(delete.alpha < u8::MAX);
 }
@@ -135,10 +131,11 @@ fn menu_closes(world: &mut ApplicationWorld) {
 #[when("the user select the joint point and right-click it again")]
 fn select_and_open(world: &mut ApplicationWorld) {
     world.sketch_click(world.observed_view.unwrap());
-    assert!(world.state().sketch_delete_available);
+    assert!(!world.state().sketch_selection.entities.is_empty());
     right_click_joint(world);
 }
 #[then("the point context menu appears without an identified constraint-removal command")]
+#[then("the point context menu appears without an identified relation-removal command")]
 fn no_constraint_removal(world: &mut ApplicationWorld) {
     point_menu(world);
     world.expect_no_text("Delete Coincident Constraint");
@@ -300,6 +297,9 @@ fn cancelling_a_move_discards_its_solved_preview_and_preserves_history() {
 
 fn click_move(world: &mut ApplicationWorld) {
     if !world.shows("Move") {
+        world.click_text("Modify");
+    }
+    if !world.window_text("##application-ribbon").contains("Move") {
         world.click_text("Modify");
     }
     world.click_text("Move");

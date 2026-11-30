@@ -192,7 +192,7 @@ impl ApplicationWorld {
     /// Replace an input field's text through the keyboard, then press Enter.
     pub fn enter_in_field(&mut self, label: &str, text: &str) {
         let run = self.run(label).clone();
-        let field = [run.maximum[0] as i32 + 60, run.center()[1] as i32];
+        let field = diagnostics::pointer_pixels([run.maximum[0] + 60., run.center()[1]]);
         self.click(field);
         self.type_text(text);
         self.key(ViewportPhysicalKey::Enter, false);
@@ -225,7 +225,7 @@ impl ApplicationWorld {
     pub fn click_tab(&mut self, id: u64) {
         let name = self.document_name(id);
         let center = self.expect_tab(&name).center();
-        self.click(center.map(|value| value as i32));
+        self.click(diagnostics::pointer_pixels(center));
     }
     pub fn open_tab_menu(&mut self, id: u64) {
         let name = self.document_name(id);
@@ -383,10 +383,12 @@ impl ApplicationWorld {
 
     /// Check a particular run when more than one field has the same value.
     pub fn text_run_is_selected(&mut self, run: &diagnostics::RenderedRun) -> bool {
-        let y = run.center()[1] as usize;
-        let field = self.pixel_at([run.minimum[0] as usize - 3, y]);
+        let min = diagnostics::pointer_pixels(run.minimum);
+        let max = diagnostics::pointer_pixels(run.maximum);
+        let y = diagnostics::pointer_pixels(run.center())[1] as usize;
+        let field = self.pixel_at([(min[0] - 3).max(0) as usize, y]);
         let mut counts = std::collections::BTreeMap::new();
-        for x in run.minimum[0] as usize..run.maximum[0] as usize {
+        for x in (min[0].max(0) as usize)..(max[0].max(0) as usize) {
             *counts.entry(self.pixel_at([x, y])).or_insert(0) += 1;
         }
         let common = counts.into_iter().max_by_key(|(_, count)| *count);
@@ -464,7 +466,7 @@ impl ApplicationWorld {
         self.click_text("Open...");
         let folder = path.parent().unwrap().to_str().unwrap().to_string();
         self.enter_in_field("Look in", &folder);
-        self.click_text(path.file_name().unwrap().to_str().unwrap());
+        super::document_opening::select_row(self, path.file_name().unwrap().to_str().unwrap());
         self.click_text("Open");
         self.expect_no_text("Look in");
     }

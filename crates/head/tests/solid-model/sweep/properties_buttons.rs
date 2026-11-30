@@ -18,7 +18,13 @@ fn help_and_ok(world: &mut ApplicationWorld) {
 
 #[when("OK is clicked")]
 pub(super) fn accept(world: &mut ApplicationWorld) {
+    if super::super::diagnostics::window_geometry("Edit Dimension Value").is_some() {
+        world.click_text("OK");
+        world.pump(Vec::new());
+        return;
+    }
     click_button(world, active_tool(), "OK");
+    world.pump(Vec::new());
 }
 
 fn click_button(world: &mut ApplicationWorld, tool: &str, label: &str) {
@@ -29,8 +35,23 @@ fn click_button(world: &mut ApplicationWorld, tool: &str, label: &str) {
 }
 
 fn active_tool() -> &'static str {
-    ["Extrude", "Loft", "Sweep", "Revolution"]
-        .into_iter()
-        .find(|tool| super::super::diagnostics::window_geometry(tool).is_some())
-        .expect("expected a Part Create properties window")
+    [
+        "Extrude",
+        "Loft",
+        "Sweep",
+        "Revolution",
+        "Replace Face",
+        "Fit Mesh Face",
+        "Copy Object",
+        "Create iMate",
+        "Punch Placement Sketch",
+        "Add Distance",
+        "Match Edge",
+        "Make Uniform",
+        "Align Form",
+        "Freeform Mirror",
+    ]
+    .into_iter()
+    .find(|tool| super::super::diagnostics::window_geometry(tool).is_some())
+    .expect("expected a Part Create properties window")
 }

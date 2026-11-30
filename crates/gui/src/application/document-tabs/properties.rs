@@ -106,10 +106,13 @@ impl DocumentProperties {
         let mut open = true;
         let mut closed = false;
         Self::dockable_window(ui, &title, &mut open).build(|| {
-            if let Some(_pages) = ui.tab_bar("##property-pages")
-                && let Some(_general) = ui.tab_item("General")
-            {
-                general_page(ui, state, target, row);
+            if let Some(_pages) = ui.tab_bar("##property-pages") {
+                if let Some(_general) = ui.tab_item("General") {
+                    general_page(ui, state, target, row);
+                }
+                if let Some(_custom) = ui.tab_item("Custom") {
+                    custom_page(ui, state);
+                }
             }
             closed = crate::widget_abi::button(ui, "Close", [80., 0.])
                 || ui.is_window_focused() && ui.is_key_pressed(imgui::Key::Escape);
@@ -121,6 +124,27 @@ impl DocumentProperties {
         Ok(())
     }
 }
+fn custom_page(ui: &Ui, state: &GuiCommandState) {
+    let rows: Vec<_> = state
+        .document_properties
+        .iter()
+        .filter(|prop| prop.set == oblikovati_model::property::USER_DEFINED)
+        .collect();
+    if rows.is_empty() {
+        ui.text("(none)");
+        return;
+    }
+    for prop in rows {
+        use oblikovati_api::types::VariantValue;
+        let (kind, text) = match &prop.value.value {
+            VariantValue::String(s) => ("Text", s.clone()),
+            VariantValue::Boolean(b) => ("Yes or No", b.to_string()),
+            other => ("Number", format!("{other:?}")),
+        };
+        ui.text(format!("{} | {} | {}", prop.name, kind, text));
+    }
+}
+
 fn general_page(
     ui: &Ui,
     state: &GuiCommandState,

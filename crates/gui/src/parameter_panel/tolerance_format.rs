@@ -65,8 +65,11 @@ pub(super) fn bounds_editable(kind: ToleranceType) -> bool {
 pub(super) fn validate_band(band: &Tolerance) -> Result<(), String> {
     let fit = is_fit(band.type_);
     let annotations = !band.hole_tolerance.is_empty() || !band.shaft_tolerance.is_empty();
+    let inverted_allowed = band.type_ == TOLERANCE_LIMIT_LINEAR;
     let bounds_valid = if fit || bounds_editable(band.type_) {
-        band.upper.is_finite() && band.lower.is_finite() && band.upper >= band.lower
+        band.upper.is_finite()
+            && band.lower.is_finite()
+            && (inverted_allowed || band.upper >= band.lower)
     } else {
         band.upper == 0. && band.lower == 0.
     };

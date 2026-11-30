@@ -140,7 +140,7 @@ fn expect_row_and_edges_highlighted(world: &mut ApplicationWorld) {
     );
 }
 pub(in super::super) fn right_click_row(world: &mut ApplicationWorld, label: &str) {
-    let at = world.run(label).center().map(|value| value as i32);
+    let at = diagnostics::pointer_pixels(world.run(label).center());
     world.right_click(at);
     world.pump(Vec::new());
     world.pump(Vec::new());

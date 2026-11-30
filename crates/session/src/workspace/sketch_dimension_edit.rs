@@ -17,6 +17,17 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
     ) -> Result<(), CommandError<SketchError>> {
         self.session.edit_sketch_dimension(sketch, dimension, edit)
     }
+    /// Edit dimension state, optionally scaling ungrounded sketch geometry on the initial driving dimension.
+    pub fn edit_sketch_dimension_auto_scale(
+        &mut self,
+        sketch: DocumentSketchId,
+        dimension: SketchConstraintId,
+        edit: &SketchDimensionEdit,
+        auto_scale_initial: bool,
+    ) -> Result<(), CommandError<SketchError>> {
+        self.session
+            .edit_sketch_dimension_auto_scale(sketch, dimension, edit, auto_scale_initial)
+    }
     /// Prepare the canonical reply before adoption of the dimension edit.
     /// Example: `commands.edit_sketch_dimension_projected(sketch, dimension, &edit, |reply| encode(reply?))?;`.
     pub fn edit_sketch_dimension_projected<R, E>(

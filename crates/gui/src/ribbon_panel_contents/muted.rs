@@ -20,14 +20,34 @@ pub(super) fn manage_insert_commands(
         size,
         actions,
     );
-    for (slot, (label, glyph)) in [
-        (1, ("Feature", Some(IconGlyph::Feature))),
-        (2, ("Insert iFeature", Some(IconGlyph::InsertIFeature))),
-        (3, ("Insert Object", Some(IconGlyph::InsertModel))),
-    ] {
-        let size = muted_command_position(ui, origin, icons, slot);
-        muted_command(ui, label, NOT_PORTED, icons, glyph, false, size);
-    }
+    let size = muted_command_position(ui, origin, icons, 1);
+    icons.command_button(
+        ui,
+        "Feature",
+        crate::GuiShellAction::ContentCenterFeature(crate::GuiContentCenterAction::Open),
+        state,
+        size,
+        actions,
+    );
+    let size = muted_command_position(ui, origin, icons, 2);
+    icons.command_button(
+        ui,
+        "Insert iFeature",
+        crate::GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open),
+        state,
+        size,
+        actions,
+    );
+    let size = muted_command_position(ui, origin, icons, 3);
+    muted_command(
+        ui,
+        "Insert Object",
+        NOT_PORTED,
+        icons,
+        Some(IconGlyph::InsertModel),
+        false,
+        size,
+    );
     let size = muted_command_position(ui, origin, icons, 4);
     icons.command_button(
         ui,
@@ -49,7 +69,7 @@ pub(super) fn part_modify_controls(
     let large_shell = crate::shell_ribbon::large_in_main(owners.customization);
     use crate::icons::IconGlyph;
     let size = muted_command_position(ui, origin, icons, 0);
-    let action = crate::GuiShellAction::OpenHole;
+    let action = crate::GuiShellAction::Hole(crate::GuiHoleAction::Open);
     let disabled = ui.begin_disabled(!action.dispatchable(state));
     if icons.button(ui, "Hole", IconGlyph::Hole, size) {
         actions.push(action);
@@ -215,5 +235,57 @@ pub(crate) fn floating_notes(ui: &Ui, icons: &crate::icons::GuiRibbonIcons) {
             false,
             [FLOATING_NOTES_WIDTH, 20.],
         );
+    }
+}
+
+pub(super) fn part_freeform_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &crate::GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<crate::GuiShellAction>,
+) {
+    for (index, (label, action)) in [
+        (
+            "Box",
+            crate::GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open),
+        ),
+        (
+            "Sphere",
+            crate::GuiShellAction::FreeformSphere(crate::GuiFreeformSphereAction::Open),
+        ),
+        (
+            "Cylinder",
+            crate::GuiShellAction::FreeformCylinder(crate::GuiFreeformCylinderAction::Open),
+        ),
+        (
+            "Torus",
+            crate::GuiShellAction::FreeformTorus(crate::GuiFreeformTorusAction::Open),
+        ),
+        (
+            "Quadball",
+            crate::GuiShellAction::FreeformQuadball(crate::GuiFreeformQuadballAction::Open),
+        ),
+        (
+            "Plane",
+            crate::GuiShellAction::FreeformPlane(crate::GuiFreeformPlaneAction::Open),
+        ),
+        (
+            "Face",
+            crate::GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open),
+        ),
+        (
+            "Convert",
+            crate::GuiShellAction::Freeform(crate::GuiFreeformAction::Convert(
+                crate::GuiFreeformConvertAction::Open,
+            )),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (position, size) = icons.appearance.cell(index);
+        icons.cursor(ui, origin, position);
+        icons.command_button(ui, label, action, state, size, actions);
     }
 }

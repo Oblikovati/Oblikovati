@@ -24,6 +24,9 @@ fn missing_warning(world: &mut ApplicationWorld) {
 }
 #[when("the user acknowledges the warning")]
 fn acknowledge_warning(world: &mut ApplicationWorld) {
+    if super::super::assembly_constraint_dialog::handle_acknowledge_warning(world) {
+        return;
+    }
     let active: Vec<_> = ["File Not Found", "Text Width"]
         .into_iter()
         .filter(|title| diagnostics::window_geometry(title).is_some())
@@ -50,6 +53,10 @@ fn filename_selected(world: &mut ApplicationWorld) {
 }
 #[when("the user cancels the file picker")]
 fn cancel_picker(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Open").is_some() {
+        super::super::assembly_document_saving::click_dialog_cancel(world);
+        return;
+    }
     let target = transaction_steps::target_label(world).to_owned();
     cancel_customization(world);
     assert_eq!(transaction_steps::target_label(world), target);

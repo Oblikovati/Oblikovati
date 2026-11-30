@@ -25,19 +25,22 @@ const PREVIEW_HEIGHT: f32 = 110.;
 pub(crate) enum PreviewSource {
     #[default]
     ActiveComponentIso,
+    ActiveWindowOnSave,
     ActiveWindow,
     ImportFromFile,
 }
 impl PreviewSource {
-    const ALL: [Self; 3] = [
+    const ALL: [Self; 4] = [
         Self::ActiveComponentIso,
+        Self::ActiveWindowOnSave,
         Self::ActiveWindow,
         Self::ImportFromFile,
     ];
     fn label(self) -> &'static str {
         match self {
             Self::ActiveComponentIso => "Active Component Iso View on Save",
-            Self::ActiveWindow => "Active Window on Save",
+            Self::ActiveWindowOnSave => "Active Window on Save",
+            Self::ActiveWindow => "Active Window",
             Self::ImportFromFile => "Import From File",
         }
     }
@@ -52,6 +55,7 @@ struct SaveAsDraft {
     source: PreviewSource,
     image: Option<String>,
     image_name: String,
+    image_file_type: usize,
     window_preview: Option<crate::GuiPreviewImage>,
     isometric_preview: Option<crate::GuiPreviewImage>,
     isometric_error: Option<String>,
@@ -61,6 +65,7 @@ struct SaveAsDraft {
     image_escape: DialogEscape,
     escape: DialogEscape,
     opening: bool,
+    preview_redraw: bool,
 }
 pub(crate) struct SaveAsDialog {
     folders: Rc<dyn GuiFolders>,
@@ -102,6 +107,7 @@ impl SaveAsDialog {
             source: PreviewSource::default(),
             image: None,
             image_name: String::new(),
+            image_file_type: 0,
             window_preview: None,
             isometric_preview: None,
             isometric_error: None,
@@ -110,6 +116,7 @@ impl SaveAsDialog {
             image_escape: DialogEscape::default(),
             escape: DialogEscape::default(),
             opening: true,
+            preview_redraw: false,
         });
     }
     /// Show the image the owner captured for the active window.
@@ -141,7 +148,10 @@ impl SaveAsDialog {
     /// A frame must follow so the popup opens without waiting for an event.
     pub(crate) fn is_opening(&self) -> bool {
         self.draft.as_ref().is_some_and(|draft| {
-            draft.opening || self.browser.selection_redraw || draft.images.selection_redraw
+            draft.opening
+                || draft.preview_redraw
+                || self.browser.selection_redraw
+                || draft.images.selection_redraw
         })
     }
     pub(crate) fn is_open(&self) -> bool {
@@ -180,10 +190,13 @@ impl SaveAsDialog {
         let draft = self.draft.as_mut()?;
         if std::mem::take(&mut draft.opening) {
             if state.document == Some(draft.document)
-                && state
-                    .browser
-                    .as_ref()
-                    .is_some_and(|browser| browser.bodies.iter().any(|body| body.visible))
+                && state.browser.as_ref().is_some_and(|browser| {
+                    browser.bodies.iter().any(|body| body.visible)
+                        || browser
+                            .occurrences
+                            .iter()
+                            .any(|occ| !occ.suppressed && !occ.hidden && !occ.virtual_)
+                })
             {
                 actions.push(GuiShellAction::CaptureIsometricPreview {
                     document: draft.document,
@@ -191,7 +204,7 @@ impl SaveAsDialog {
             }
             ui.open_popup(TITLE);
         }
-        center_dialog(ui, [1040., 450.]);
+        center_dialog(ui, [1040., 480.]);
         let _dialog = ui.begin_modal_popup(TITLE)?;
         let end = self.contents(ui, state, actions);
         if end.is_some() {
@@ -250,7 +263,7 @@ fn preview_text(draft: &SaveAsDraft) -> &str {
     match (draft.source, &draft.image) {
         (PreviewSource::ImportFromFile, Some(image)) => image,
         (PreviewSource::ImportFromFile | PreviewSource::ActiveWindow, _) => NO_PREVIEW,
-        (PreviewSource::ActiveComponentIso, _) => {
+        (PreviewSource::ActiveComponentIso | PreviewSource::ActiveWindowOnSave, _) => {
             draft.isometric_error.as_deref().unwrap_or(CAPTURED_ON_SAVE)
         }
     }
@@ -261,7 +274,9 @@ fn shown_preview(draft: &SaveAsDraft) -> Option<&crate::GuiPreviewImage> {
     }
     match draft.source {
         PreviewSource::ActiveWindow => draft.window_preview.as_ref(),
-        PreviewSource::ActiveComponentIso => draft.isometric_preview.as_ref(),
+        PreviewSource::ActiveComponentIso | PreviewSource::ActiveWindowOnSave => {
+            draft.isometric_preview.as_ref()
+        }
         PreviewSource::ImportFromFile => None,
     }
 }
@@ -293,6 +308,7 @@ pub(crate) fn draw_preview_cells(
     }
 }
 fn preview_options(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellAction>) {
+    let previous = (draft.save_preview, draft.source);
     ui.child_window("##save-preview")
         .size([0., PREVIEW_HEIGHT])
         .border(true)
@@ -306,6 +322,7 @@ fn preview_options(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellA
     } else {
         draft.images.selection_redraw = false;
     }
+    draft.preview_redraw = previous != (draft.save_preview, draft.source);
 }
 fn source_choices(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellAction>) {
     for source in PreviewSource::ALL {
@@ -334,7 +351,7 @@ fn source_control(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellAc
                 ui.open_popup(IMAGE_CHOOSER);
             }
         }
-        PreviewSource::ActiveComponentIso => {}
+        PreviewSource::ActiveComponentIso | PreviewSource::ActiveWindowOnSave => {}
     }
 }
 fn image_chooser(ui: &Ui, draft: &mut SaveAsDraft) {
@@ -343,13 +360,15 @@ fn image_chooser(ui: &Ui, draft: &mut SaveAsDraft) {
         draft.images.selection_redraw = false;
         return;
     };
+    let types = FileTypeList::appearance_images();
     if let Some(name) = draft
         .images
-        .controls(ui, "Look in", FileTypeList::any().filter(0))
+        .controls(ui, "Look in", types.filter(draft.image_file_type))
     {
         draft.image_name = name;
     }
     let entered = file_name_field(ui, &mut draft.image_name);
+    file_type_field(ui, &types, &mut draft.image_file_type);
     let can_open = !draft.image_name.is_empty();
     let end = dialog_buttons(ui, "Open", can_open, entered, &mut draft.image_escape);
     if end == Some(DialogEnd::Accepted) {

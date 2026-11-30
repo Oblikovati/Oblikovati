@@ -9,49 +9,88 @@ pub(crate) struct SketchGeometricState {
     pub generation: u64,
     pub choice: GuiSketchConstraint,
     pub midpoint_lines: BTreeSet<SketchEntityId>,
+    pub shift_held: bool,
+    pub hovered_ellipse: Option<SketchEntityId>,
 }
 
 use crate::sketch_operands as operands;
 use oblikovati_api::{types::*, wire::AddConstraintArgs};
 use oblikovati_model::sketch::Sketch2D;
 use oblikovati_session::selection::SketchPick;
-use operands::OperandCategory::{Circular, Line, Point};
+use operands::OperandCategory::{Circular, Elliptical, Line, Point};
 
 pub(crate) fn accepts(choice: GuiSketchConstraint, kind: &SketchEntityKind) -> bool {
     match choice {
         GuiSketchConstraint::Parallel
         | GuiSketchConstraint::Perpendicular
-        | GuiSketchConstraint::Collinear => operands::category(kind) == Some(Line),
-        GuiSketchConstraint::Concentric => operands::category(kind) == Some(Circular),
-        GuiSketchConstraint::Equal | GuiSketchConstraint::Tangent => {
-            matches!(operands::category(kind), Some(Line | Circular))
+        | GuiSketchConstraint::Collinear => {
+            matches!(operands::category(kind), Some(Line | Elliptical))
+        }
+        GuiSketchConstraint::Concentric => {
+            matches!(operands::category(kind), Some(Circular | Elliptical))
+        }
+        GuiSketchConstraint::Equal => matches!(operands::category(kind), Some(Line | Circular)),
+        GuiSketchConstraint::Tangent => {
+            matches!(operands::category(kind), Some(Line | Circular | Elliptical))
+        }
+        GuiSketchConstraint::Symmetric => {
+            matches!(operands::category(kind), Some(Point | Line | Circular))
+        }
+        GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
+            matches!(operands::category(kind), Some(Point | Line | Elliptical))
         }
         _ => matches!(
             (choice, operands::category(kind)),
-            (_, Some(Point | Line)) | (GuiSketchConstraint::Coincident, Some(Circular))
+            (_, Some(Point | Line))
+                | (GuiSketchConstraint::Coincident, Some(Circular))
+                | (GuiSketchConstraint::Fix, Some(Circular))
         ),
     }
 }
-impl SketchGeometricState {
-    pub(crate) fn prompt(&self, has_pick: bool) -> &'static str {
-        match self.choice {
-            GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
-                "Select a line or two points. Escape cancels."
-            }
-            GuiSketchConstraint::Parallel
-            | GuiSketchConstraint::Perpendicular
-            | GuiSketchConstraint::Collinear => "Select two lines. Escape cancels.",
-            GuiSketchConstraint::Equal => "Select two lines, or two circles/arcs. Escape cancels.",
-            GuiSketchConstraint::Concentric => "Select two circles or arcs. Escape cancels.",
-            GuiSketchConstraint::Tangent => {
-                "Select a line and circle/arc, or two circles/arcs. Escape cancels."
-            }
-            GuiSketchConstraint::Fix => "Select a point or line to fix. Escape cancels.",
-            GuiSketchConstraint::Coincident if has_pick => {
-                "Select second curve or point. Escape cancels."
-            }
-            GuiSketchConstraint::Coincident => "Select first curve or point. Escape cancels.",
+pub(crate) fn prompt_for(choice: GuiSketchConstraint, pick_count: usize) -> &'static str {
+    let has_pick = pick_count > 0;
+    match choice {
+        GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical if has_pick => {
+            "Select second point. Escape cancels."
         }
+        GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
+            "Select a line or two points (hold Shift to switch modes). Escape cancels."
+        }
+        GuiSketchConstraint::Parallel
+        | GuiSketchConstraint::Perpendicular
+        | GuiSketchConstraint::Collinear
+            if has_pick =>
+        {
+            "Select second line or ellipse axis. Escape cancels."
+        }
+        GuiSketchConstraint::Parallel
+        | GuiSketchConstraint::Perpendicular
+        | GuiSketchConstraint::Collinear => "Select first line or ellipse axis. Escape cancels.",
+        GuiSketchConstraint::Equal if has_pick => {
+            "Select second line, circle or arc. Escape cancels."
+        }
+        GuiSketchConstraint::Equal => "Select first line, circle or arc. Escape cancels.",
+        GuiSketchConstraint::Concentric if has_pick => {
+            "Select second arc, circle, or ellipse. Escape cancels."
+        }
+        GuiSketchConstraint::Concentric => "Select first arc, circle, or ellipse. Escape cancels.",
+        GuiSketchConstraint::Tangent if has_pick => "Select second curve. Escape cancels.",
+        GuiSketchConstraint::Tangent => "Select first curve. Escape cancels.",
+        GuiSketchConstraint::Symmetric => match pick_count {
+            0 => "Select first sketch element. Escape cancels.",
+            1 => "Select second sketch element. Escape cancels.",
+            _ => "Select symmetry line. Escape cancels.",
+        },
+        GuiSketchConstraint::Fix => "Select a curve or point to fix. Escape cancels.",
+        GuiSketchConstraint::Coincident if has_pick => {
+            "Select second curve or point. Escape cancels."
+        }
+        GuiSketchConstraint::Coincident => "Select first curve or point. Escape cancels.",
+    }
+}
+impl SketchGeometricState {
+    pub(crate) fn prompt(&self, pick_count: usize) -> &'static str {
+        prompt_for(self.choice, pick_count)
     }
     pub(crate) fn request(
         &self,
@@ -63,21 +102,68 @@ impl SketchGeometricState {
         let points = operands::ids(&operands, Point);
         let lines = operands::ids(&operands, Line);
         let circular = operands::ids(&operands, Circular);
+        let elliptical = operands::ids(&operands, Elliptical);
         if self.choice == GuiSketchConstraint::Fix {
-            return fixed_point_requests(sketch, &points, &lines, index);
+            return fixed_point_requests(sketch, &points, &lines, &circular, index);
         }
+        if matches!(
+            self.choice,
+            GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical
+        ) && let Some(ellipse) = elliptical.first()
+        {
+            let kind = if self.choice == GuiSketchConstraint::Horizontal {
+                GEO_CONSTRAINT_HORIZONTAL
+            } else {
+                GEO_CONSTRAINT_VERTICAL
+            };
+            return Ok(vec![AddConstraintArgs {
+                sketch_index: index,
+                kind: kind.0.to_string(),
+                entities: Some(vec![ellipse.0]),
+                use_ellipse_major_axis: Some(std::boxed::Box::new(true)),
+                ..Default::default()
+            }]);
+        }
+        if self.choice == GuiSketchConstraint::Parallel {
+            return Ok(axis_relation_requests(
+                GEO_CONSTRAINT_PARALLEL,
+                &operands,
+                index,
+            ));
+        }
+        if self.choice == GuiSketchConstraint::Perpendicular {
+            return Ok(axis_relation_requests(
+                GEO_CONSTRAINT_PERPENDICULAR,
+                &operands,
+                index,
+            ));
+        }
+        if self.choice == GuiSketchConstraint::Collinear {
+            return Ok(axis_relation_requests(
+                GEO_CONSTRAINT_COLLINEAR,
+                &operands,
+                index,
+            ));
+        }
+        let centered: Vec<SketchEntityId> = operands
+            .iter()
+            .filter(|operand| matches!(operand.category, Circular | Elliptical))
+            .map(|operand| operand.id)
+            .collect();
         let recipe = match self.choice {
             GuiSketchConstraint::Horizontal | GuiSketchConstraint::Vertical => {
                 self.alignment_recipe(&points, &lines)
             }
             GuiSketchConstraint::Coincident => self.coincident_recipe(&points, &lines, &circular),
-            GuiSketchConstraint::Parallel
-            | GuiSketchConstraint::Perpendicular
-            | GuiSketchConstraint::Collinear => self.line_pair_recipe(&lines),
-            GuiSketchConstraint::Equal
-            | GuiSketchConstraint::Concentric
-            | GuiSketchConstraint::Tangent => curve_relation_recipe(self.choice, &lines, &circular),
-            GuiSketchConstraint::Fix => None,
+            GuiSketchConstraint::Perpendicular | GuiSketchConstraint::Collinear => {
+                self.line_pair_recipe(&lines)
+            }
+            GuiSketchConstraint::Concentric => pair_recipe(GEO_CONSTRAINT_CONCENTRIC, &centered),
+            GuiSketchConstraint::Equal | GuiSketchConstraint::Tangent => {
+                curve_relation_recipe(self.choice, &lines, &circular, &elliptical)
+            }
+            GuiSketchConstraint::Symmetric => symmetric_recipe(&operands),
+            GuiSketchConstraint::Fix | GuiSketchConstraint::Parallel => None,
         };
         Ok(recipe
             .into_iter()
@@ -99,7 +185,10 @@ impl SketchGeometricState {
             GuiSketchConstraint::Vertical => GEO_CONSTRAINT_VERTICAL,
             _ => return None,
         };
-        if let Some(line) = lines.first() {
+        if let Some(line) = lines
+            .iter()
+            .find(|line| !self.midpoint_lines.contains(line))
+        {
             return Some((kind, vec![line.0]));
         }
         let [first, second, ..] = points else {
@@ -183,6 +272,7 @@ fn fixed_point_requests(
     sketch: &Sketch2D,
     points: &[SketchEntityId],
     lines: &[SketchEntityId],
+    circular: &[SketchEntityId],
     index: i64,
 ) -> Result<Vec<AddConstraintArgs>, String> {
     let mut fixed = points.to_vec();
@@ -195,7 +285,7 @@ fn fixed_point_requests(
         );
     }
     let mut seen = BTreeSet::new();
-    Ok(fixed
+    let mut requests: Vec<_> = fixed
         .into_iter()
         .filter(|point| seen.insert(*point))
         .map(|point| AddConstraintArgs {
@@ -204,7 +294,42 @@ fn fixed_point_requests(
             entities: Some(vec![point.0]),
             ..Default::default()
         })
-        .collect())
+        .collect();
+    for curve in circular {
+        if sketch.circle(*curve).is_ok() && seen.insert(*curve) {
+            requests.push(AddConstraintArgs {
+                sketch_index: index,
+                kind: GEO_CONSTRAINT_FIX.0.to_string(),
+                entities: Some(vec![curve.0]),
+                ..Default::default()
+            });
+        }
+    }
+    Ok(requests)
+}
+
+fn axis_relation_requests(
+    kind: GeometricConstraintKind,
+    operands: &[operands::SketchOperand],
+    index: i64,
+) -> Vec<AddConstraintArgs> {
+    let axes: Vec<_> = operands
+        .iter()
+        .filter(|op| matches!(op.category, Line | Elliptical))
+        .take(2)
+        .collect();
+    let [first, second] = axes.as_slice() else {
+        return Vec::new();
+    };
+    let has_ellipse = first.category == Elliptical || second.category == Elliptical;
+    vec![AddConstraintArgs {
+        sketch_index: index,
+        kind: kind.0.to_string(),
+        entities: Some(vec![first.id.0, second.id.0]),
+        use_ellipse_one_major_axis: has_ellipse.then(|| std::boxed::Box::new(true)),
+        use_ellipse_two_major_axis: has_ellipse.then(|| std::boxed::Box::new(true)),
+        ..Default::default()
+    }]
 }
 
 fn pair_recipe(
@@ -220,6 +345,7 @@ fn curve_relation_recipe(
     choice: GuiSketchConstraint,
     lines: &[SketchEntityId],
     circular: &[SketchEntityId],
+    elliptical: &[SketchEntityId],
 ) -> Option<(GeometricConstraintKind, Vec<u64>)> {
     match choice {
         GuiSketchConstraint::Equal if lines.len() >= 2 => {
@@ -230,7 +356,30 @@ fn curve_relation_recipe(
         GuiSketchConstraint::Tangent if !lines.is_empty() && !circular.is_empty() => {
             Some((GEO_CONSTRAINT_TANGENT, vec![lines[0].0, circular[0].0]))
         }
+        GuiSketchConstraint::Tangent if !lines.is_empty() && !elliptical.is_empty() => {
+            Some((GEO_CONSTRAINT_TANGENT, vec![lines[0].0, elliptical[0].0]))
+        }
         GuiSketchConstraint::Tangent => pair_recipe(GEO_CONSTRAINT_TANGENT, circular),
         _ => None,
     }
+}
+fn symmetric_recipe(
+    operands: &[operands::SketchOperand],
+) -> Option<(GeometricConstraintKind, Vec<u64>)> {
+    let [first, second, axis, ..] = operands else {
+        return None;
+    };
+    if axis.category != Line {
+        return None;
+    }
+    let valid = matches!(
+        (first.category, second.category),
+        (Point, Point) | (Line, Line) | (Circular, Circular) | (Point, Line) | (Line, Point)
+    );
+    valid.then(|| {
+        (
+            GEO_CONSTRAINT_SYMMETRY,
+            vec![first.id.0, second.id.0, axis.id.0],
+        )
+    })
 }

@@ -77,6 +77,17 @@ impl BodyLineageIndex {
             .get(&source)
             .is_some_and(|outputs| outputs.grouped)
     }
+    pub(super) fn carry_forward_delta(&mut self, before: &Self, after: &Self) {
+        for (producer, outputs) in &after.owners {
+            let changed = before
+                .owners
+                .get(producer)
+                .is_none_or(|prev| prev.grouped != outputs.grouped || prev.slots != outputs.slots);
+            if changed {
+                self.owners.insert(*producer, outputs.clone());
+            }
+        }
+    }
     pub(super) fn candidates(&self, source: FeatureId) -> impl Iterator<Item = BodySlot> + '_ {
         self.owners
             .get(&source)
@@ -102,10 +113,54 @@ impl BodyLineageIndex {
         }
         Ok(())
     }
+    pub(super) fn replace_with_outputs(
+        &mut self,
+        current: BodySlot,
+        next: FeatureId,
+        slots: BTreeSet<BodySlot>,
+    ) -> Result<(), String> {
+        if self.owners.contains_key(&next)
+            || slots.is_empty()
+            || slots.iter().any(|slot| slot.feature != next)
+            || !self
+                .owners
+                .values()
+                .any(|owners| owners.slots.contains(&current))
+        {
+            return Err(format!(
+                "body replacement {current:?} -> {next:?} ({slots:?}): expected a live source and unused multi-output target"
+            ));
+        }
+        self.register_outputs(next, slots.clone())?;
+        let grouped = slots.len() > 1;
+        for (owner, outputs) in &mut self.owners {
+            if *owner != next && outputs.slots.remove(&current) {
+                outputs.slots.extend(slots.iter().copied());
+                outputs.grouped |= grouped || outputs.slots.len() > 1;
+            }
+        }
+        Ok(())
+    }
     pub(super) fn retire(&mut self, current: BodySlot) {
         self.owners.retain(|_, owners| {
             owners.slots.remove(&current);
             !owners.slots.is_empty()
         });
+    }
+    pub(super) fn replace_many(
+        &mut self,
+        replacements: &[(BodySlot, BodySlot)],
+        next: FeatureId,
+        new_slots: BTreeSet<BodySlot>,
+    ) -> Result<(), String> {
+        self.register_outputs(next, new_slots)?;
+        for &(current, replacement) in replacements {
+            for (owner, outputs) in &mut self.owners {
+                if *owner != next && outputs.slots.remove(&current) {
+                    outputs.slots.insert(replacement);
+                }
+            }
+        }
+        Ok(())
     }
 }

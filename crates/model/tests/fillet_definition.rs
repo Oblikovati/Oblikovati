@@ -182,6 +182,8 @@ fn chamfer_rejects_bad_inputs_and_recipe_versions() {
     }
     let definition = ChamferDefinition::new(body(), vec![edge], DatumLength::Constant(1.)).unwrap();
     let mut recipe = definition.recipe();
-    recipe.version = 2;
+    recipe.version = 3;
+    assert!(ChamferDefinition::from_recipe(&recipe).is_err());
+    recipe.version = 0;
     assert!(ChamferDefinition::from_recipe(&recipe).is_err());
 }

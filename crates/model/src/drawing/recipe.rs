@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{DrawingAnnotationDefinition, DrawingBaseViewDefinition, DrawingSheetFormat, spelling};
+use super::{
+    DrawingAnnotationDefinition, DrawingBaseViewDefinition, DrawingDimensionStyle,
+    DrawingSheetFormat, spelling,
+};
 use oblikovati_api::types::{
     BorderLabelMode, DraftingStandard, SheetOrientation, SheetSize, TitleBlockLocation,
 };
@@ -18,6 +21,8 @@ pub struct DrawingRecipe {
     pub sheets: Vec<DrawingSheetRecipe>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sheet_formats: Vec<DrawingSheetFormat>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dimension_styles: Vec<DrawingDimensionStyle>,
 }
 /// One owned sheet definition; view definitions do not claim an evaluated projection.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -58,10 +63,20 @@ pub struct DrawingSheetRecipe {
     pub title_block_at: TitleBlockLocation,
     #[serde(default)]
     pub revision: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub size_preset: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub exclude_from_count: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub exclude_from_printing: bool,
     #[serde(default)]
     pub views: Vec<DrawingBaseViewDefinition>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub annotations: Vec<DrawingAnnotationDefinition>,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 fn zero_zones(count: &i64) -> bool {

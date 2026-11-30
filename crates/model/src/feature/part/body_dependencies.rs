@@ -90,11 +90,75 @@ fn track_replacement(
         PartFeatureDefinition::Fillet(fillet) => fillet.body_source(),
         PartFeatureDefinition::Chamfer(chamfer) => chamfer.body_source(),
         PartFeatureDefinition::Hole(hole) => hole.body_source(),
+        PartFeatureDefinition::Slot(slot) => slot.body_source(),
+        PartFeatureDefinition::Combine(combine) => combine.base_source(),
+        PartFeatureDefinition::CopyObject(copy) => {
+            if copy.replaces_target_body()
+                && let Some(target) = copy.existing_target_source()
+            {
+                target
+            } else {
+                owners.insert(id, id);
+                return;
+            }
+        }
+        PartFeatureDefinition::DirectEdit(direct) => direct.body_source(),
+        PartFeatureDefinition::Draft(draft) => draft.body_source(),
+        PartFeatureDefinition::Thread(thread) => thread.body_source(),
+        PartFeatureDefinition::DeleteFace(delete_face) => delete_face.body_source(),
+        PartFeatureDefinition::ReplaceFace(replace_face) => replace_face.body_source(),
+        PartFeatureDefinition::ThickenOffset(thicken) => {
+            if thicken.replaces_target_body() {
+                thicken.body_source()
+            } else {
+                owners.insert(id, id);
+                return;
+            }
+        }
+        PartFeatureDefinition::Stitch(_) => {
+            owners.insert(id, id);
+            return;
+        }
+        PartFeatureDefinition::Sculpt(sculpt) => {
+            if let Some(source) = sculpt.target_solid_source() {
+                source
+            } else {
+                owners.insert(id, id);
+                return;
+            }
+        }
+        PartFeatureDefinition::Split(split) => split.body_source(),
+        PartFeatureDefinition::SurfaceTrim(trim) => trim.body_source(),
+        PartFeatureDefinition::Mark(mark) => mark.body_source(),
+        PartFeatureDefinition::Finish(finish) => finish.body_source(),
+        PartFeatureDefinition::IMate(imate) => imate.body_source(),
+        PartFeatureDefinition::ExtendSurface(extend) => extend.body_source(),
+        PartFeatureDefinition::RuledSurface(_)
+        | PartFeatureDefinition::FitMeshFace(_)
+        | PartFeatureDefinition::Freeform(_) => {
+            owners.insert(id, id);
+            return;
+        }
+        PartFeatureDefinition::RepairBodies(repair) => repair.body_source(),
         PartFeatureDefinition::Shell(shell) => shell.body_source(),
+        PartFeatureDefinition::BendPart(bend) => bend.body_source(),
         PartFeatureDefinition::MoveBody(motion) => motion.body_source(),
-        PartFeatureDefinition::Mirror(mirror) => mirror.recipe().sources[0],
+        PartFeatureDefinition::Mirror(mirror) => match mirror.mode() {
+            crate::feature::mirror::MirrorMode::Features => mirror.recipe().sources[0],
+            crate::feature::mirror::MirrorMode::Solid => {
+                if mirror.replaces_target_body()
+                    && let Some(source) = mirror.solid_body_source()
+                {
+                    source
+                } else {
+                    owners.insert(id, id);
+                    return;
+                }
+            }
+        },
         PartFeatureDefinition::CircularPattern(pattern) => pattern.recipe().sources[0],
         PartFeatureDefinition::RectangularPattern(pattern) => pattern.recipe().sources[0],
+        PartFeatureDefinition::SketchDrivenPattern(pattern) => pattern.recipe().sources[0],
         PartFeatureDefinition::DeleteBody(delete) => delete.source(),
         _ => return,
     };

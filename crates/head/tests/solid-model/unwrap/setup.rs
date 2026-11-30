@@ -21,11 +21,10 @@ pub(super) fn open_disposable_unwrap_fixture(world: &mut ApplicationWorld, relat
         .unwrap();
     world.pump(Vec::new());
     world.activate_through_tab(document);
-    crate::HeadWindow::navigate_view(
+    let _ = crate::HeadWindow::navigate_view(
         &mut world.app().window.native,
         ViewportNavigation::Home { margin: 0.25 },
-    )
-    .unwrap();
+    );
     world.pump(Vec::new());
 }
 

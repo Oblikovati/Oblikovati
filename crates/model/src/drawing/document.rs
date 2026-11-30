@@ -24,6 +24,7 @@ impl DrawingDocument {
                 active_sheet: 0,
                 sheets: vec![DrawingSheetRecipe::a3_landscape("Sheet:1")],
                 sheet_formats: Vec::new(),
+                dimension_styles: Vec::new(),
             },
         }
     }
@@ -36,6 +37,9 @@ impl DrawingDocument {
     /// Read the complete immutable recipe; example: `drawing.recipe()` before persistence.
     pub fn recipe(&self) -> &DrawingRecipe {
         &self.recipe
+    }
+    pub(super) fn recipe_mut(&mut self) -> &mut DrawingRecipe {
+        &mut self.recipe
     }
     /// Read the active built-in preset. Example: `drawing.standard_style().visible_line_mm`.
     pub fn standard_style(&self) -> &'static DrawingStandardPreset {
@@ -266,6 +270,164 @@ impl DrawingDocument {
         let index = view_index(target, name)?;
         target.views[index].set_label(edit)
     }
+    /// Update an existing base view and cascade scale/orientation changes to projected children.
+    pub fn edit_base_view(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        edit: super::DrawingBaseViewEdit<'_>,
+    ) -> Result<(), DrawingError> {
+        let standard = self.recipe.standard;
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        let mut updated = target.views[index].clone();
+        let old_name = updated.name.clone();
+        let old_orientation = updated.orientation;
+        let base_center = [updated.center_x_mm, updated.center_y_mm];
+        if let Some(next_name) = edit.name
+            && !next_name.trim().is_empty()
+        {
+            if let Some(detail) = updated.detail.as_mut() {
+                detail.identifier = next_name.trim().into();
+            } else if let Some(section) = updated.section.as_mut() {
+                section.identifier = next_name.trim().into();
+            } else if next_name != old_name {
+                if target
+                    .views
+                    .iter()
+                    .any(|candidate| candidate.name == next_name)
+                {
+                    return Err(DrawingError(format!(
+                        "view {next_name:?}: expected a unique name within sheet {sheet}"
+                    )));
+                }
+                updated.name = next_name.into();
+            }
+        }
+        if let Some(orientation) = edit.orientation {
+            updated.orientation = orientation;
+        }
+        if let Some(scale) = edit.scale {
+            updated.scale = scale;
+        }
+        if let Some(linked) = edit.scale_from_base
+            && let Some(parent_name) = updated.parent_view.as_deref()
+        {
+            updated.independent_scale = !linked;
+            if let Some(detail) = updated.detail.as_mut() {
+                detail.scale_from_base = linked;
+            }
+            if let Some(section) = updated.section.as_mut() {
+                section.scale_from_base = linked;
+            }
+            if linked && let Some(parent) = target.views.iter().find(|v| v.name == parent_name) {
+                updated.scale = parent.scale;
+            }
+        }
+        if let Some(style) = edit.style {
+            updated.style = style;
+        }
+        if edit.show_label.is_some() || edit.label_text.is_some() {
+            updated.set_label(super::DrawingViewLabelEdit {
+                text: edit.label_text,
+                show_label: edit.show_label,
+                ..Default::default()
+            })?;
+        }
+        updated.validate()?;
+        let new_name = updated.name.clone();
+        let new_orientation = updated.orientation;
+        let new_scale = updated.scale;
+        target.views[index] = updated;
+        for child in &mut target.views {
+            if child.parent_view.as_deref() != Some(old_name.as_str()) {
+                continue;
+            }
+            child.parent_view = Some(new_name.clone());
+            if child.scale_from_base() {
+                child.scale = new_scale;
+            }
+            if new_orientation != old_orientation {
+                if child.detail.is_some() {
+                    child.orientation = new_orientation;
+                } else if child.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED {
+                    let direction = super::ProjectedDirection::from_offset(
+                        base_center,
+                        [child.center_x_mm, child.center_y_mm],
+                    );
+                    child.orientation =
+                        super::projected_orientation(new_orientation, direction, standard);
+                }
+            }
+        }
+        Ok(())
+    }
+    /// Update fence/cutout properties of an existing detail view on one sheet.
+    pub fn edit_detail_properties(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        edit: super::DrawingDetailPropertiesEdit,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        let Some(existing) = target.views[index].detail.clone() else {
+            return Err(DrawingError(format!(
+                "drawing view {name:?}: expected a detail view"
+            )));
+        };
+        let mut next = existing;
+        if let Some(shape) = edit.fence_shape {
+            next.fence_shape = shape;
+        }
+        if let Some(cutout) = edit.cutout_shape {
+            next.cutout_shape = cutout;
+        }
+        if let Some(attach) = edit.attach_fence {
+            next.attach_fence = attach;
+        }
+        if let Some(full) = edit.full_boundary {
+            next.full_boundary = full;
+        }
+        if let Some(conn) = edit.connection_line {
+            next.connection_line = conn;
+        }
+        target.views[index].detail = Some(next.normalized()?);
+        Ok(())
+    }
+    /// Update section-specific properties of an existing section view on one sheet.
+    pub fn edit_section_properties(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        edit: super::DrawingSectionPropertiesEdit,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        let parent_orientation = target.views[index].orientation;
+        let Some(mut next) = target.views[index].section.clone() else {
+            return Err(DrawingError(format!(
+                "drawing view {name:?}: expected a section view"
+            )));
+        };
+        next.apply_edit(edit)?;
+        let frame = super::section_frame_from_cutting_line(parent_orientation, &next)?;
+        target.views[index].auxiliary_frame = Some(frame);
+        target.views[index].section = Some(next);
+        Ok(())
+    }
+    /// Break or restore parent alignment for a projected view on one sheet.
+    pub fn set_projected_view_alignment(
+        &mut self,
+        sheet: usize,
+        view_name: &str,
+        broken: bool,
+        mode: &str,
+        base_view: Option<&str>,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        projected::set_projected_view_alignment(target, view_name, broken, mode, base_view)
+    }
     /// Append an authored annotation; example: `drawing.add_annotation_definition(0, annotation)?`.
     pub fn add_annotation_definition(
         &mut self,
@@ -312,25 +474,20 @@ impl DrawingDocument {
         }
         self.sheet_mut(sheet)
     }
-    fn sheet_mut(&mut self, sheet: usize) -> Result<&mut DrawingSheetRecipe, DrawingError> {
+    pub(super) fn sheet_mut(
+        &mut self,
+        sheet: usize,
+    ) -> Result<&mut DrawingSheetRecipe, DrawingError> {
         let count = self.recipe.sheets.len();
-        self.recipe.sheets.get_mut(sheet).ok_or_else(|| {
-            DrawingError(format!(
-                "sheet index {sheet}: expected an index below {count}"
-            ))
-        })
+        self.recipe
+            .sheets
+            .get_mut(sheet)
+            .ok_or_else(|| DrawingError(format!("sheet index {sheet}: expected below {count}")))
     }
 }
-
-fn view_index(sheet: &DrawingSheetRecipe, name: &str) -> Result<usize, DrawingError> {
-    sheet
-        .views
-        .iter()
-        .position(|view| view.name == name)
-        .ok_or_else(|| {
-            DrawingError(format!(
-                "drawing view {name:?}: expected a view on sheet {:?}",
-                sheet.name
-            ))
-        })
-}
+pub(super) use super::break_view::view_index;
+#[cfg(test)]
+#[path = "auxiliary_tests.rs"]
+mod auxiliary_tests;
+#[path = "projected.rs"]
+mod projected;

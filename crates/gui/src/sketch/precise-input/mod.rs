@@ -3,6 +3,7 @@
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui, WindowFlags, WindowHoveredFlags};
+mod tool_contexts;
 
 /// How the two typed values name a point.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -105,6 +106,16 @@ pub(crate) struct PreciseInputBar {
     open: crate::dockable_lifecycle::DockableState,
     move_option: bool,
     move_active: bool,
+    copy_option: bool,
+    copy_active: bool,
+    copy_base_generation: u64,
+    rotate_option: bool,
+    rotate_active: bool,
+    scale_option: bool,
+    scale_active: bool,
+    stretch_option: bool,
+    stretch_active: bool,
+    stretch_base_generation: u64,
     first: PreciseField,
     second: PreciseField,
     mode: GuiPreciseMode,
@@ -153,25 +164,6 @@ impl PreciseInputBar {
             self.toggle_visibility();
         }
     }
-    pub(crate) fn sync_move_context(&mut self, active: bool) {
-        if active && !self.move_active {
-            self.move_option = self.open.is_requested();
-        }
-        self.move_active = active;
-    }
-    pub(crate) fn move_option(&self) -> bool {
-        self.move_option
-    }
-    pub(crate) fn set_move_option(&mut self, enabled: bool) {
-        self.move_option = enabled;
-        self.open.set_open(enabled);
-    }
-    fn toggle_visibility(&mut self) {
-        self.open.set_open(!self.open.is_requested());
-        if self.move_active {
-            self.move_option = self.open.is_requested();
-        }
-    }
     /// Draw while open and a command takes points; a command that ends drops what was typed.
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
         self.open.set_suspended(state.precise_target.is_none());
@@ -210,6 +202,16 @@ impl PreciseInputBar {
                 WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_ACTIVE_ITEM,
             );
             let expanded = self.show_full_controls(hovered);
+            if self.stretch_active
+                && self.popup_open
+                && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
+            {
+                self.popup_open = false;
+                actions.push(GuiShellAction::SketchStretch(
+                    crate::GuiSketchStretchAction::Done,
+                ));
+                return;
+            }
             self.popup_open = false;
             if expanded {
                 self.reference_control(ui);
@@ -227,7 +229,7 @@ impl PreciseInputBar {
             }
         });
         if !open {
-            self.open.set_open(false);
+            self.handle_toolbar_close(actions);
         }
     }
     fn show_full_controls(&self, hovered: bool) -> bool {
@@ -239,9 +241,12 @@ impl PreciseInputBar {
         target: &GuiPreciseTarget,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        triad_controls(ui, actions);
+        if triad_controls(ui, actions) {
+            self.first = PreciseField::default();
+            self.second = PreciseField::default();
+        }
         ui.same_line();
-        self.options(ui);
+        self.options(ui, actions);
         let second_unit = if self.mode == GuiPreciseMode::XAndY {
             &target.units[0]
         } else {
@@ -278,14 +283,22 @@ impl PreciseInputBar {
         ui.same_line_with_spacing(0., 12.);
         let second = coordinate_field(ui, second_label, &mut self.second);
         if (first || second) && valid_number(&self.first.text) && valid_number(&self.second.text) {
+            let (first_val, second_val) = if self.rotate_active {
+                (self.first.text.clone(), self.second.text.clone())
+            } else {
+                self.first.typed = false;
+                self.second.typed = false;
+                (
+                    std::mem::take(&mut self.first.text),
+                    std::mem::take(&mut self.second.text),
+                )
+            };
             actions.push(GuiShellAction::PrecisePoint(GuiPrecisePoint {
-                first: std::mem::take(&mut self.first.text),
-                second: std::mem::take(&mut self.second.text),
+                first: first_val,
+                second: second_val,
                 mode: self.mode,
                 relative: self.relative,
             }));
-            self.first.typed = false;
-            self.second.typed = false;
         }
     }
     fn reference_control(&mut self, ui: &Ui) {
@@ -339,7 +352,7 @@ impl PreciseInputBar {
             }
         }
     }
-    fn options(&mut self, ui: &Ui) {
+    fn options(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
         if ui.button("...##precise-input-options-button") {
             ui.open_popup(OPTIONS);
         }
@@ -347,6 +360,13 @@ impl PreciseInputBar {
             return;
         };
         self.popup_open = true;
+        if self.stretch_active && ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+            ui.close_current_popup();
+            actions.push(GuiShellAction::SketchStretch(
+                crate::GuiSketchStretchAction::Done,
+            ));
+            return;
+        }
         if ui
             .menu_item_config("Pin Mini-Toolbar Position")
             .selected(self.pinned)
@@ -362,18 +382,20 @@ impl PreciseInputBar {
             self.auto_fade = !self.auto_fade;
         }
         if ui.menu_item("Close") {
-            self.open.set_open(false);
+            self.handle_toolbar_close(actions);
         }
     }
 }
-fn triad_controls(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+fn triad_controls(ui: &Ui, actions: &mut Vec<GuiShellAction>) -> bool {
     if ui.button("Reposition Triad") {
         actions.push(GuiShellAction::PreciseTriad(GuiTriadCommand::Reposition));
     }
     ui.same_line();
     if ui.button("Reset to Origin") {
         actions.push(GuiShellAction::PreciseTriad(GuiTriadCommand::ResetToOrigin));
+        return true;
     }
+    false
 }
 fn draw_triad(ui: &Ui, target: &GuiPreciseTarget, relative: bool) {
     let Some([origin, x_tip, y_tip]) = target.displayed_triad(relative) else {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Go chrome_ribbon.go button styles through the existing scalar widget ABI.
-use super::{GuiRibbonIcons, IconGlyph, IconSize};
-use crate::{GuiCommandState, GuiShellAction, GuiSketchConstraint, GuiSketchTool};
+use super::{GuiRibbonIcons, IconGlyph, IconSize, action_glyph};
+use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
 pub(crate) const FLYOUT_ROW_HEIGHT: f32 = 28.;
@@ -209,68 +209,5 @@ impl GuiRibbonIcons {
                 None => crate::widget_abi::button(ui, label, self.cell(size)),
             }
         });
-    }
-}
-pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
-    Some(match action {
-        GuiShellAction::NewPart => IconGlyph::NewPart,
-        GuiShellAction::NewDocumentWindow => IconGlyph::NewWindow,
-        GuiShellAction::DeleteSketchSelection => IconGlyph::Delete,
-        GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start) => IconGlyph::Move,
-        GuiShellAction::ChooseSketchPlane => IconGlyph::CreateSketch,
-        GuiShellAction::FinishSketch => IconGlyph::FinishSketch,
-        GuiShellAction::PlaceSketchTool(tool) => tool_glyph(*tool),
-        GuiShellAction::ConstrainSketch(constraint) => constraint_glyph(*constraint),
-        GuiShellAction::Dimension(crate::GuiDimensionAction::Start) => IconGlyph::Dimension,
-        GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure) => IconGlyph::Measure,
-        GuiShellAction::Home => IconGlyph::Home,
-        GuiShellAction::Save => IconGlyph::Save,
-        GuiShellAction::UpdatePart => IconGlyph::Update,
-        GuiShellAction::OpenIProperties => IconGlyph::Preferences,
-        GuiShellAction::Undo => IconGlyph::Undo,
-        GuiShellAction::Redo => IconGlyph::Redo,
-        GuiShellAction::OpenShellFeature => IconGlyph::Shell,
-        GuiShellAction::Revolve(crate::GuiRevolveAction::Open) => IconGlyph::Revolve,
-        GuiShellAction::Sweep(crate::GuiSweepAction::Open) => IconGlyph::Sweep,
-        GuiShellAction::Loft(crate::GuiLoftAction::Open) => IconGlyph::Loft,
-        GuiShellAction::Coil(crate::GuiCoilAction::Open) => IconGlyph::Coil,
-        GuiShellAction::Emboss(crate::GuiEmbossAction::Open) => IconGlyph::Emboss,
-        GuiShellAction::Rib(crate::GuiRibAction::Open) => IconGlyph::Rib,
-        GuiShellAction::Decal(crate::GuiDecalAction::Open) => IconGlyph::Decal,
-        GuiShellAction::Import(crate::GuiImportAction::Open) => IconGlyph::Import,
-        GuiShellAction::Unwrap(crate::GuiUnwrapAction::Open) => IconGlyph::Unwrap,
-        GuiShellAction::Derive(crate::GuiDeriveAction::Open) => IconGlyph::Derive,
-        _ => return None,
-    })
-}
-fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
-    match tool {
-        GuiSketchTool::Line => IconGlyph::Line,
-        GuiSketchTool::MidpointLine => IconGlyph::MidpointLine,
-        GuiSketchTool::Rectangle => IconGlyph::Rectangle,
-        GuiSketchTool::CenterRectangle => IconGlyph::CenterRectangle,
-        GuiSketchTool::ThreePointRectangle => IconGlyph::ThreePointRectangle,
-        GuiSketchTool::ThreePointCenterRectangle => IconGlyph::ThreePointCenterRectangle,
-        GuiSketchTool::Circle | GuiSketchTool::ThreePointCircle => IconGlyph::Circle,
-        GuiSketchTool::CenterPointArc => IconGlyph::CenterPointArc,
-        GuiSketchTool::ThreePointArc => IconGlyph::Arc,
-        GuiSketchTool::Point => IconGlyph::Point,
-        GuiSketchTool::Ellipse => IconGlyph::Ellipse,
-        GuiSketchTool::Fillet => IconGlyph::SketchFillet,
-        GuiSketchTool::Text => IconGlyph::SketchText,
-    }
-}
-fn constraint_glyph(constraint: GuiSketchConstraint) -> IconGlyph {
-    match constraint {
-        GuiSketchConstraint::Horizontal => IconGlyph::Horizontal,
-        GuiSketchConstraint::Vertical => IconGlyph::Vertical,
-        GuiSketchConstraint::Coincident => IconGlyph::Coincident,
-        GuiSketchConstraint::Fix => IconGlyph::Fix,
-        GuiSketchConstraint::Parallel => IconGlyph::Parallel,
-        GuiSketchConstraint::Perpendicular => IconGlyph::Perpendicular,
-        GuiSketchConstraint::Collinear => IconGlyph::Collinear,
-        GuiSketchConstraint::Equal => IconGlyph::Equal,
-        GuiSketchConstraint::Concentric => IconGlyph::Concentric,
-        GuiSketchConstraint::Tangent => IconGlyph::Tangent,
     }
 }

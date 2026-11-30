@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Apply desktop extrusion requests through the public typed feature command.
 use super::*;
-use oblikovati_automation::PartUpdateAccess;
+#[path = "owner_extrusion_profile_hover.rs"]
+pub(crate) mod owner_extrusion_profile_hover;
+pub(super) use owner_extrusion_profile_hover::ExtrusionProfileHover as ProfileHover;
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -22,47 +24,6 @@ impl<
         self.extrusion_access = Some(crate::part_scene::extrusion::CertifiedExtrudeAccess(policy));
         self.fillet_access = Some(oblikovati_automation::CertifiedFilletAccess::new(policy)?);
         Ok(self)
-    }
-    pub(super) fn select_extrude_profile(
-        &mut self,
-        pick: oblikovati_gui::GuiExtrudeProfilePick,
-        line: [[f64; 3]; 2],
-    ) -> Result<bool, String> {
-        self.extrusion_profile_pick = None;
-        if self.files.workspace().active_document() != Some(pick.document) {
-            return Ok(false);
-        }
-        let Some(backend) = &self.extrusion_access else {
-            return Ok(false);
-        };
-        let datums = self
-            .part_scenes
-            .datum_evaluation(&mut self.files, pick.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(pick.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != pick.generation || session.in_transaction() {
-            return Ok(false);
-        }
-        let source = session
-            .snapshot()
-            .require_converged_resolved_sketch_with_datums(pick.sketch, &datums)
-            .map_err(|cause| cause.to_string())?;
-        if !source.sketch.visible() {
-            return Ok(false);
-        }
-        let Some(index) = oblikovati_martensite::pick_sketch_region_index(source, backend.0, line)
-            .map_err(|cause| cause.to_string())?
-        else {
-            return Ok(false);
-        };
-        self.extrusion_profile_pick = Some((
-            pick,
-            i32::try_from(index).map_err(|cause| cause.to_string())?,
-        ));
-        Ok(true)
     }
 
     pub(super) fn validate_extrusion_distance_from_gui(

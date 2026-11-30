@@ -79,6 +79,9 @@ fn slider_labels(world: &mut ApplicationWorld) {
 #[then("OK and Apply are initially disabled")]
 #[then("OK and Apply are disabled")]
 fn buttons_disabled(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_ok_apply_disabled(world) {
+        return;
+    }
     for button in ["Apply", "OK"] {
         assert!(
             world.run(button).alpha < u8::MAX,
@@ -134,6 +137,11 @@ fn expect_denser(world: &mut ApplicationWorld) {
 #[then("OK and Apply become enabled")]
 #[then("OK and Apply are enabled")]
 fn buttons_enabled(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_ok_apply_enabled(world)
+        || super::super::assembly_constraint_set::handle_ok_apply_enabled(world)
+    {
+        return;
+    }
     for button in ["Apply", "OK"] {
         assert_eq!(
             world.run(button).alpha,
@@ -149,10 +157,23 @@ fn buttons_enabled(world: &mut ApplicationWorld) {
 #[when("the user click Cancel")]
 #[when("the user click Cancel without making changes")]
 fn cancel(world: &mut ApplicationWorld) {
+    if world.state().constraint_dialog.is_some() {
+        let pos = super::super::diagnostics::pointer_pixels(
+            world.run_in_window("Create Constraint", "Cancel").center(),
+        );
+        #[cfg(target_os = "linux")]
+        super::super::horizontal_fixtures::synthetic_click(world, pos);
+        #[cfg(not(target_os = "linux"))]
+        world.click(pos);
+        return;
+    }
     let curvature_open = world.state().curvature_settings.is_some();
-    native_click_text(world, "Cancel");
     if curvature_open {
+        native_click_text(world, "Cancel");
         dialog_closed(world);
+    } else {
+        world.click_text("Cancel");
+        world.pump(Vec::new());
     }
 }
 

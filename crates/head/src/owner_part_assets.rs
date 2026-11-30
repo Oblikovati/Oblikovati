@@ -14,6 +14,9 @@ use oblikovati_model::assets::{
     MaterialAsset, MetalAppearance, ScopedAssets,
 };
 
+#[path = "owner_part_material_edit.rs"]
+mod material_edit;
+
 macro_rules! owned_part_asset_work_methods {
     () => {
         fn edit_document_appearance_from_gui(
@@ -21,6 +24,12 @@ macro_rules! owned_part_asset_work_methods {
             edit: &oblikovati_gui::GuiAppearanceEdit,
         ) -> Result<bool, String> {
             self.edit_document_appearance(edit)
+        }
+        fn edit_document_material_from_gui(
+            &mut self,
+            edit: &oblikovati_gui::GuiMaterialEdit,
+        ) -> Result<bool, String> {
+            self.edit_document_material(edit)
         }
         fn assign_part_asset_from_gui(
             &mut self,
@@ -84,16 +93,27 @@ impl<
                     project.is_some_and(|p| p.assets.materials().get(&id).is_some()),
                     catalog.materials().get(&id).is_some(),
                 );
+                let document_owned = document.materials().get(&id).is_some();
                 GuiMaterialChoice {
                     category: catalog.material_category(&id),
-                    document: document.materials().get(&id).is_some() || used.contains(id.as_str()),
+                    document: document_owned || used.contains(id.as_str()),
                     used: used.contains(id.as_str()),
                     library,
-                    id,
                     name: asset.display_name(),
                     swatch: look_up(&asset.appearance_id()),
                     appearance_preview: None,
                     appearance_metadata: None,
+                    material_data: Some(oblikovati_gui::GuiMaterialData {
+                        document_owned,
+                        appearance_id: asset.appearance_id(),
+                        density: asset.density(),
+                        isotropy_class: asset.isotropy_class().0.into_owned(),
+                        mechanical: asset.mechanical(),
+                        thermal: asset.thermal(),
+                        anisotropic: asset.anisotropic(),
+                        metadata: document.material_metadata(&id).cloned().unwrap_or_default(),
+                    }),
+                    id,
                 }
             },
         ))
@@ -168,6 +188,40 @@ impl<
             .map_err(|err| err.to_string())?
             .run(label, |snapshot, _| {
                 commit_appearance_edit(&mut snapshot.assets, &edit.change, created.as_ref())
+            })
+            .map_err(|err| err.to_string())?;
+        Ok(true)
+    }
+
+    pub(super) fn edit_document_material(
+        &mut self,
+        edit: &oblikovati_gui::GuiMaterialEdit,
+    ) -> Result<bool, String> {
+        let document = edit.document;
+        self.require_browser_document(document)?;
+        if self
+            .files
+            .document_type(document)
+            .map_err(|err| err.to_string())?
+            != oblikovati_api::types::DOCUMENT_PART
+        {
+            return Err(format!(
+                "material edit in document {document}: expected an active Part"
+            ));
+        }
+        if edit.name.trim().is_empty() {
+            return Err(format!(
+                "material name {:?}: expected a non-empty name",
+                edit.name
+            ));
+        }
+        self.files
+            .commands(document)
+            .map_err(|err| err.to_string())?
+            .run("Edit document material", |snapshot, _| {
+                material_edit::commit_material_edit(&mut snapshot.assets, edit, |assets, change| {
+                    commit_appearance_edit(assets, change, None)
+                })
             })
             .map_err(|err| err.to_string())?;
         Ok(true)

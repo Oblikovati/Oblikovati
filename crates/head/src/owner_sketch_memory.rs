@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Transient sketch command memory and constraint mark payloads.
+use super::SketchContextTarget;
+use oblikovati_model::{
+    document_sketch::DocumentSketchId,
+    sketch::{SketchConstraintId, SketchEntityId, SketchPlane},
+};
+
+/// What the running sketch commands remember between events.
+pub(in crate::owner) struct SketchCommandMemory {
+    /// New points are center points, unless a person turned that off.
+    pub center_point: bool,
+    pub repeat_command: Option<oblikovati_gui::GuiSketchRepeat>,
+    pub move_optimize_single: bool,
+    pub move_copy: bool,
+    pub copy_optimize_single: bool,
+    pub rotate_optimize_single: bool,
+    pub rotate_copy: bool,
+    pub rotate_dim_policy: oblikovati_gui::GuiSketchRotateDimPolicy,
+    pub rotate_geom_policy: oblikovati_gui::GuiSketchRotateGeomPolicy,
+    pub rotate_recent_angles: Vec<String>,
+    pub scale_optimize_single: bool,
+    pub scale_dim_policy: oblikovati_gui::GuiSketchScaleDimPolicy,
+    pub scale_geom_policy: oblikovati_gui::GuiSketchScaleGeomPolicy,
+    pub scale_recent_factors: Vec<String>,
+    pub scale_dim_prompt_mode: oblikovati_gui::GuiPromptMode,
+    pub scale_dim_prompt_response: Option<bool>,
+    pub scale_geom_prompt_mode: oblikovati_gui::GuiPromptMode,
+    pub scale_geom_prompt_response: Option<bool>,
+    pub stretch_optimize_single: bool,
+    pub stretch_dim_policy: oblikovati_gui::GuiSketchStretchDimPolicy,
+    pub stretch_geom_policy: oblikovati_gui::GuiSketchStretchGeomPolicy,
+    pub stretch_dim_prompt_mode: oblikovati_gui::GuiPromptMode,
+    pub stretch_dim_prompt_response: Option<bool>,
+    pub stretch_geom_prompt_mode: oblikovati_gui::GuiPromptMode,
+    pub stretch_geom_prompt_response: Option<bool>,
+    pub offset_loop_select: bool,
+    pub offset_constrain_offset: bool,
+    pub clipboard: Option<crate::owner::sketch_interaction::sketch_copy::SketchClipboardPayload>,
+    pub last_pointer: Option<[f64; 2]>,
+    /// Where relative values are measured from; none means the sketch origin.
+    pub triad: Option<[f64; 2]>,
+    pub triad_pick: Option<TriadPick>,
+    pub context: Option<SketchContextTarget>,
+    pub context_serial: u64,
+    pub curvature: crate::owner::sketch_curvature::CurvaturePresentation,
+    pub spline_tension: Option<crate::owner::sketch_tools_gui::sketch_spline::SplineTensionDraft>,
+    pub recent_constraints: Vec<(DocumentSketchId, SketchConstraintId)>,
+    pub constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
+    pub driven_style_error: Option<String>,
+    pub selection_priority: oblikovati_gui::GuiSketchSelectionPriority,
+    pub selection_priority_menu: u64,
+    pub chamfer: crate::owner::sketch_fillet::sketch_chamfer::SketchChamferSession,
+}
+
+impl Default for SketchCommandMemory {
+    fn default() -> Self {
+        Self {
+            center_point: true,
+            repeat_command: None,
+            move_optimize_single: true,
+            move_copy: false,
+            copy_optimize_single: false,
+            rotate_optimize_single: false,
+            rotate_copy: false,
+            rotate_dim_policy: Default::default(),
+            rotate_geom_policy: Default::default(),
+            rotate_recent_angles: Vec::new(),
+            scale_optimize_single: false,
+            scale_dim_policy: Default::default(),
+            scale_geom_policy: Default::default(),
+            scale_recent_factors: Vec::new(),
+            scale_dim_prompt_mode: Default::default(),
+            scale_dim_prompt_response: None,
+            scale_geom_prompt_mode: Default::default(),
+            scale_geom_prompt_response: None,
+            stretch_optimize_single: false,
+            stretch_dim_policy: Default::default(),
+            stretch_geom_policy: Default::default(),
+            stretch_dim_prompt_mode: Default::default(),
+            stretch_dim_prompt_response: None,
+            stretch_geom_prompt_mode: Default::default(),
+            stretch_geom_prompt_response: None,
+            offset_loop_select: true,
+            offset_constrain_offset: true,
+            clipboard: None,
+            last_pointer: None,
+            triad: None,
+            triad_pick: None,
+            context: None,
+            context_serial: 0,
+            curvature: Default::default(),
+            spline_tension: None,
+            recent_constraints: Vec::new(),
+            constraint_dialog: None,
+            driven_style_error: None,
+            selection_priority: oblikovati_gui::GuiSketchSelectionPriority::Sketch,
+            selection_priority_menu: 0,
+            chamfer: Default::default(),
+        }
+    }
+}
+
+/// The two picks that move the triad.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::owner) enum TriadPick {
+    Source,
+    Target,
+}
+
+/// One relation's mark as a sketch point on its plane, ready for a window to project.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeadConstraintMark {
+    pub sketch: DocumentSketchId,
+    pub constraint: SketchConstraintId,
+    pub plane: SketchPlane,
+    pub at: [f64; 2],
+    pub text: String,
+    pub related: Vec<SketchEntityId>,
+}

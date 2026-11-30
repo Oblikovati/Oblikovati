@@ -1,0 +1,387 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Ready-mode picking, right-click hover/selection, and constraint hiding for 3D Sketches.
+use super::bend::{ray_hits_axis_constraint, ray_hits_bend_annotation};
+use super::pick::{point_distance_to_segment, ray_distance_to_point};
+use super::spline::ray_hits_spline;
+use super::*;
+use oblikovati_model::{
+    document_sketch::DocumentSketchId,
+    spatial_sketch::{SpatialSketch, SpatialSketchArc},
+};
+
+impl<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+    G: GuidSource,
+    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
+    S: DispatchWakeup,
+> DesktopOwner<O, W, F, G, R, S>
+{
+    pub(in crate::owner) fn apply_spatial_candidate(
+        &mut self,
+        document: u64,
+        sketch_id: DocumentSketchId,
+        index: usize,
+    ) -> Result<bool, String> {
+        let Some(entry) = self
+            .create_features
+            .spatial_sketch
+            .line
+            .candidates
+            .get(index)
+            .cloned()
+        else {
+            return Ok(false);
+        };
+        self.create_features.spatial_sketch.line.candidates.clear();
+        if !self.create_features.spatial_sketch.line.tool_active() {
+            let st = &mut self.create_features.spatial_sketch.line;
+            st.selected_line = None;
+            st.reposition_preview = false;
+            st.selected_constraint = None;
+            st.arc.clear_selection();
+            st.bend.clear_selection();
+            if let Some(cid) = entry.constraint_id {
+                st.selected_constraint = Some((entry.sketch_id, cid));
+            } else if let Some(pid) = entry.point_id {
+                st.arc.selected_point = Some((entry.sketch_id, pid));
+            } else if let Some(aid) = entry.arc_id {
+                st.arc.selected_arc = Some((entry.sketch_id, aid));
+            } else if let Some(lid) = entry.line_id {
+                st.selected_line = Some((entry.sketch_id, lid));
+            }
+            return Ok(true);
+        }
+        let existing_pt = (entry.sketch_id == sketch_id)
+            .then_some(entry.point_id)
+            .flatten();
+        if self.create_features.spatial_sketch.line.arc.mode.is_some() {
+            return self.place_spatial_arc_point(
+                document,
+                sketch_id,
+                entry.position,
+                existing_pt,
+                None,
+            );
+        }
+        self.place_spatial_line_point(document, sketch_id, entry.position, existing_pt, None, None)
+    }
+
+    pub(in crate::owner) fn hide_selected_spatial_constraint(
+        &mut self,
+        document: u64,
+    ) -> Result<bool, String> {
+        let st = &self.create_features.spatial_sketch.line;
+        if let Some((sketch_id, axis_id)) = st.bend.selected_axis_constraint {
+            self.files
+                .commands(document)
+                .map_err(|cause| cause.to_string())?
+                .run("Hide Constraint", |snapshot, _| {
+                    let current = snapshot
+                        .sketches
+                        .spatial(sketch_id)
+                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
+                        .clone();
+                    let mut axis_constraints = current.axis_constraints().to_vec();
+                    if let Some(slot) = axis_constraints.iter_mut().find(|c| c.id == axis_id) {
+                        slot.hidden = true;
+                    }
+                    let updated = current.with_axis_constraints(axis_constraints)?;
+                    snapshot
+                        .sketches
+                        .replace_spatial(updated)
+                        .map_err(|cause| cause.to_string())
+                })
+                .map_err(|cause| cause.to_string())?;
+            self.create_features
+                .spatial_sketch
+                .line
+                .bend
+                .selected_axis_constraint = None;
+            return Ok(true);
+        }
+        let Some((sketch_id, constraint_id)) =
+            self.create_features.spatial_sketch.line.selected_constraint
+        else {
+            return Ok(false);
+        };
+        self.files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run("Hide Constraint", |snapshot, _| {
+                let current = snapshot
+                    .sketches
+                    .spatial(sketch_id)
+                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
+                    .clone();
+                let points = current.points().to_vec();
+                let lines = current.lines().to_vec();
+                let mut constraints = current.constraints().to_vec();
+                let annotations = current.length_annotations().to_vec();
+                if let Some(slot) = constraints.iter_mut().find(|c| c.id == constraint_id) {
+                    slot.hidden = true;
+                }
+                let updated =
+                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
+                snapshot
+                    .sketches
+                    .replace_spatial(updated)
+                    .map_err(|cause| cause.to_string())
+            })
+            .map_err(|cause| cause.to_string())?;
+        self.create_features.spatial_sketch.line.selected_constraint = None;
+        Ok(true)
+    }
+
+    pub(in crate::owner) fn pick_spatial_ready_mode(
+        &mut self,
+        document: u64,
+        sketch_id: DocumentSketchId,
+        ray: [[f64; 3]; 2],
+        tol: f64,
+    ) -> Result<Option<bool>, String> {
+        let session = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
+            return Ok(Some(false));
+        };
+        let sketch_name = spatial.name().unwrap_or("3D Sketch").to_owned();
+        let show_constraints = self.create_features.spatial_sketch.line.show_constraints;
+        let hit_rad = spatial
+            .radius_annotations()
+            .iter()
+            .find_map(|ann| ray_hits_bend_annotation(ray, spatial, ann, tol).map(|_| ann.id));
+        let hit_axis = show_constraints.then(|| {
+            spatial
+                .axis_constraints()
+                .iter()
+                .find(|axis| ray_hits_axis_constraint(ray, spatial, axis, tol))
+                .map(|axis| axis.id)
+        });
+        let hit_axis = hit_axis.flatten();
+        let point_tol = tol.min(0.28);
+        let hit_point = spatial
+            .points()
+            .iter()
+            .find(|pt| ray_distance_to_point(ray, pt.position) <= point_tol)
+            .map(|pt| (pt.id, pt.position));
+        let hit_arc = spatial
+            .arcs()
+            .iter()
+            .find_map(|arc| ray_hits_arc(ray, spatial, arc, tol).map(|pos| (arc.id, pos)));
+        let hit_spline = spatial
+            .splines()
+            .iter()
+            .find_map(|sp| ray_hits_spline(ray, spatial, sp, tol).map(|pos| (sp.id, pos)));
+        let hit_line = spatial
+            .lines()
+            .iter()
+            .find(|line| {
+                spatial
+                    .line_endpoints(line)
+                    .is_some_and(|(a, b)| super::owner_sweep::ray_hits_segment(ray, [a, b], tol))
+            })
+            .map(|l| (l.id, spatial.is_entity_fixed(l.id)));
+        let st = &mut self.create_features.spatial_sketch.line;
+        st.selected_line = None;
+        st.reposition_preview = false;
+        st.selected_constraint = None;
+        st.arc.clear_selection();
+        st.bend.clear_selection();
+        st.spline.clear_selection();
+        st.candidates.clear();
+        if let Some(ann_id) = hit_rad {
+            st.bend.selected_annotation = Some((sketch_id, ann_id));
+            st.pick_cue = None;
+            return Ok(Some(true));
+        }
+        if let Some(axis_id) = hit_axis {
+            st.bend.selected_axis_constraint = Some((sketch_id, axis_id));
+            st.pick_cue = None;
+            return Ok(Some(true));
+        }
+        if let Some((pid, pos)) = hit_point {
+            st.arc.selected_point = Some((sketch_id, pid));
+            st.arc.last_pick_pos = Some(pos);
+            st.pick_cue = Some(format!("1. Point ({sketch_name})"));
+            return Ok(Some(true));
+        }
+        if let Some((aid, pos)) = hit_arc {
+            st.arc.selected_arc = Some((sketch_id, aid));
+            st.arc.last_pick_pos = Some(pos);
+            st.pick_cue = None;
+            return Ok(Some(true));
+        }
+        if let Some((spid, _)) = hit_spline {
+            st.spline.selected_spline = Some((sketch_id, spid));
+            st.pick_cue = None;
+            return Ok(Some(true));
+        }
+        if let Some((lid, fixed)) = hit_line {
+            st.selected_line = Some((sketch_id, lid));
+            st.reposition_preview = !fixed;
+            st.pick_cue = None;
+            return Ok(Some(true));
+        }
+        st.pick_cue = None;
+        Ok(Some(true))
+    }
+
+    pub(in crate::owner) fn context_click_spatial_sketch(
+        &mut self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        tolerance: Option<f64>,
+    ) -> Result<bool, String> {
+        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
+            return Ok(false);
+        };
+        if self.create_features.spatial_sketch.line.tool_active() {
+            return Ok(false);
+        }
+        let session = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
+            return Ok(false);
+        };
+        let tol = tolerance.unwrap_or(0.35).max(0.25);
+        let show_constraints = self.create_features.spatial_sketch.line.show_constraints;
+        let hit_rad = spatial.radius_annotations().iter().find_map(|ann| {
+            ray_hits_bend_annotation(ray, spatial, ann, tol).map(|is_text| (ann.id, is_text))
+        });
+        let hit_axis = show_constraints
+            .then(|| {
+                spatial
+                    .axis_constraints()
+                    .iter()
+                    .find(|axis| ray_hits_axis_constraint(ray, spatial, axis, tol))
+                    .map(|axis| axis.id)
+            })
+            .flatten();
+        let point_tol = tol.min(0.28);
+        let hit_point = spatial
+            .points()
+            .iter()
+            .find(|pt| ray_distance_to_point(ray, pt.position) <= point_tol)
+            .map(|pt| (pt.id, pt.position));
+        let hit_arc = spatial
+            .arcs()
+            .iter()
+            .find_map(|arc| ray_hits_arc(ray, spatial, arc, tol).map(|pos| (arc.id, pos)));
+        let hit_line_id = spatial
+            .lines()
+            .iter()
+            .find(|line| {
+                spatial
+                    .line_endpoints(line)
+                    .is_some_and(|(a, b)| super::owner_sweep::ray_hits_segment(ray, [a, b], tol))
+            })
+            .map(|l| l.id);
+        let overlap_pos = hit_point.and_then(|(_, pt_pos)| {
+            let on_arc = spatial
+                .arcs()
+                .iter()
+                .any(|arc| point_distance_to_arc(pt_pos, spatial, arc) <= tol);
+            let on_line = spatial.lines().iter().any(|line| {
+                spatial
+                    .line_endpoints(line)
+                    .is_some_and(|(a, b)| point_distance_to_segment(pt_pos, a, b) <= tol)
+            });
+            (on_arc || on_line).then_some(pt_pos)
+        });
+        let st = &mut self.create_features.spatial_sketch.line;
+        st.arc.context_overlap_pos = overlap_pos;
+        if let Some((ann_id, is_text)) = hit_rad {
+            st.selected_line = None;
+            st.selected_constraint = None;
+            st.arc.clear_selection();
+            st.bend.clear_selection();
+            st.bend.selected_annotation = Some((sketch_id, ann_id));
+            st.reposition_preview = is_text;
+            return Ok(true);
+        }
+        if let Some(axis_id) = hit_axis {
+            st.selected_line = None;
+            st.selected_constraint = None;
+            st.reposition_preview = false;
+            st.arc.clear_selection();
+            st.bend.clear_selection();
+            st.bend.selected_axis_constraint = Some((sketch_id, axis_id));
+            return Ok(true);
+        }
+        let has_selection = st.selected_line.is_some()
+            || st.selected_constraint.is_some()
+            || st.arc.selected_arc.is_some()
+            || st.arc.selected_point.is_some()
+            || st.spline.selected_spline.is_some()
+            || st.bend.selected_annotation.is_some()
+            || st.bend.selected_axis_constraint.is_some();
+        if has_selection {
+            st.spline.construction_just_enabled = false;
+            st.arc.hovered_arc = None;
+            st.arc.hovered_point = None;
+            if let Some((aid, _)) = hit_arc
+                && hit_point.is_none()
+                && st.arc.selected_arc != Some((sketch_id, aid))
+            {
+                st.arc.hovered_arc = Some((sketch_id, aid));
+            } else if let Some((pid, _)) = hit_point
+                && st.arc.selected_point != Some((sketch_id, pid))
+            {
+                st.arc.hovered_point = Some((sketch_id, pid));
+            }
+            return Ok(true);
+        }
+        if let Some((pid, pos)) = hit_point {
+            st.arc.selected_point = Some((sketch_id, pid));
+            st.arc.last_pick_pos = Some(pos);
+        } else if let Some((aid, pos)) = hit_arc {
+            st.arc.selected_arc = Some((sketch_id, aid));
+            st.arc.last_pick_pos = Some(pos);
+        } else if let Some(lid) = hit_line_id {
+            st.selected_line = Some((sketch_id, lid));
+        }
+        Ok(true)
+    }
+}
+
+pub(in crate::owner) fn ray_hits_arc(
+    ray: [[f64; 3]; 2],
+    sketch: &SpatialSketch,
+    arc: &SpatialSketchArc,
+    tol: f64,
+) -> Option<[f64; 3]> {
+    let (center, start, _) = sketch.arc_points(arc)?;
+    let pts = arc.sample_points(center, start, 24);
+    for seg in pts.windows(2) {
+        if super::owner_sweep::ray_hits_segment(ray, [seg[0], seg[1]], tol) {
+            return Some([
+                (seg[0][0] + seg[1][0]) * 0.5,
+                (seg[0][1] + seg[1][1]) * 0.5,
+                (seg[0][2] + seg[1][2]) * 0.5,
+            ]);
+        }
+    }
+    None
+}
+
+pub(in crate::owner) fn point_distance_to_arc(
+    p: [f64; 3],
+    sketch: &SpatialSketch,
+    arc: &SpatialSketchArc,
+) -> f64 {
+    let Some((center, start, _)) = sketch.arc_points(arc) else {
+        return f64::INFINITY;
+    };
+    let pts = arc.sample_points(center, start, 24);
+    pts.windows(2)
+        .map(|seg| point_distance_to_segment(p, seg[0], seg[1]))
+        .fold(f64::INFINITY, f64::min)
+}

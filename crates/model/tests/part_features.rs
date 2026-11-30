@@ -165,5 +165,7 @@ mod face_plane;
 mod fillet;
 #[path = "part_features/hole.rs"]
 mod hole;
+#[path = "part_features/incremental_sketch_replay.rs"]
+mod incremental_sketch_replay;
 #[path = "part_features/shell.rs"]
 mod shell;

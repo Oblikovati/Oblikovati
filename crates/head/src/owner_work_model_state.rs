@@ -39,5 +39,35 @@ macro_rules! model_state_table_work_methods {
         ) -> Result<bool, String> {
             self.set_typed_document_property(request)
         }
+        fn assembly_constraint_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyConstraintAction,
+        ) -> Result<bool, String> {
+            self.assembly_constraint_command(action)
+        }
+        fn assembly_joint_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyJointAction,
+        ) -> Result<bool, String> {
+            self.assembly_joint_command(action)
+        }
+        fn assembly_in_place_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyInPlaceAction,
+        ) -> Result<bool, String> {
+            self.assembly_in_place_command(action)
+        }
+        fn assembly_mirror_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyMirrorAction,
+        ) -> Result<bool, String> {
+            self.assembly_mirror_command(action)
+        }
+        fn assembly_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyPatternAction,
+        ) -> Result<bool, String> {
+            self.assembly_pattern_command(action)
+        }
     };
 }

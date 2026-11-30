@@ -10,6 +10,14 @@ macro_rules! appearance_work_methods {
             Err(format!("appearance edit {edit:?}: expected a Part owner"))
         }
 
+        /// Edit a document material through the current Part owner.
+        /// Example: `work.edit_document_material_from_gui(&edit)?`.
+        fn edit_document_material_from_gui(
+            &mut self, edit: &oblikovati_gui::GuiMaterialEdit,
+        ) -> Result<bool, String> {
+            Err(format!("material edit {edit:?}: expected a Part owner"))
+        }
+
         /// Clear selected faces' exact overrides.
         /// Example: `work.clear_selected_face_appearances_from_gui(document, keys)?`.
         fn clear_selected_face_appearances_from_gui(

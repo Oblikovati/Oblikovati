@@ -19,19 +19,22 @@ fn dialog_open_on_empty_part(world: &mut ApplicationWorld) {
     }
     world.expect_text(SAVE_IN);
 }
+const ACTIVE_WINDOW: &str = "Active Window";
 #[when("I choose Active Window as the preview source")]
 #[when("the user chooses Active Window as the preview source")]
 fn choose_active_window(world: &mut ApplicationWorld) {
-    choose_window(world);
+    world.click_text(ACTIVE_WINDOW);
+    assert!(world.radio_selected(ACTIVE_WINDOW));
+    assert!(!world.radio_selected(ICONIC));
 }
 #[then("a capture control appears beside Active Window")]
 fn capture_beside(world: &mut ApplicationWorld) {
-    preview_controls::position(world, WINDOW, "Capture");
+    preview_controls::position(world, ACTIVE_WINDOW, "Capture");
 }
 #[when("I activate the capture control")]
 #[when("the user activates the capture control")]
 fn activate_capture(world: &mut ApplicationWorld) {
-    let position = preview_controls::position(world, WINDOW, "Capture");
+    let position = preview_controls::position(world, ACTIVE_WINDOW, "Capture");
     world.click(position);
     world.pump(Vec::new());
 }
@@ -253,7 +256,12 @@ fn pane_recent(world: &mut ApplicationWorld) {
 }
 fn proposed_name_of(world: &mut ApplicationWorld) -> String {
     let id = world.active_id();
-    format!("{}.opd", world.document_name(id))
+    let ext = if world.state().document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY) {
+        "oad"
+    } else {
+        "opd"
+    };
+    format!("{}.{ext}", world.document_name(id))
 }
 #[given("the dialog displays a current folder and proposed file name")]
 #[given("a proposed file name is displayed")]
@@ -436,27 +444,6 @@ fn replace_asked(world: &mut ApplicationWorld) {
     world.expect_text("already exists");
     world.expect_text(existing_part());
     world.expect_text("replace it");
-}
-#[then("the confirmation offers Yes and No")]
-fn replace_choices(world: &mut ApplicationWorld) {
-    for label in ["Yes", "No"] {
-        world.expect_text(label);
-        assert!(
-            world.run_is_enabled(label),
-            "{label}: expected an enabled choice"
-        );
-    }
-}
-#[when("I choose No")]
-#[when("the user chooses No")]
-fn choose_no(world: &mut ApplicationWorld) {
-    world.click_text("No");
-    world.pump(Vec::new());
-}
-#[then("the confirmation closes")]
-fn replace_closed(world: &mut ApplicationWorld) {
-    world.expect_no_text("already exists");
-    assert!(super::super::diagnostics::window_geometry("Reset Ribbon").is_none());
 }
 #[then("Save As remains open with the existing file name displayed")]
 fn save_as_remains(world: &mut ApplicationWorld) {

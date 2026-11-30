@@ -3,10 +3,10 @@
 use super::*;
 
 use crate::GuiSketchConstraint::{
-    Coincident, Collinear, Concentric, Equal, Fix, Horizontal, Parallel, Perpendicular, Tangent,
-    Vertical,
+    Coincident, Collinear, Concentric, Equal, Fix, Horizontal, Parallel, Perpendicular, Symmetric,
+    Tangent, Vertical,
 };
-pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 10] = [
+pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 11] = [
     (Horizontal, [0.0, 0.0]),
     (Vertical, [0.0, 22.0]),
     (Coincident, [0.0, 44.0]),
@@ -17,6 +17,7 @@ pub(super) const CONSTRAINT_CONTROLS: [(crate::GuiSketchConstraint, [f32; 2]); 1
     (Equal, [348.0, 0.0]),
     (Concentric, [348.0, 22.0]),
     (Tangent, [348.0, 44.0]),
+    (Symmetric, [464.0, 0.0]),
 ];
 pub(super) fn sketch_constraint_controls(
     ui: &Ui,
@@ -46,7 +47,18 @@ pub(super) fn sketch_constraint_controls(
         "Dimension",
         GuiShellAction::Dimension(crate::GuiDimensionAction::Start),
         state,
-        [108., 42.],
+        [108., 20.],
+        actions,
+    );
+    icons.cursor(ui, origin, [116., 22.]);
+    icons.command_button(
+        ui,
+        "Auto Dimension",
+        GuiShellAction::Dimension(crate::GuiDimensionAction::AutoDimension(
+            crate::GuiAutoDimensionAction::Start,
+        )),
+        state,
+        [108., 20.],
         actions,
     );
 }
@@ -81,13 +93,12 @@ pub(super) fn sketch_create_controls(
         crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, tool, icons);
     }
     icons.cursor(ui, origin, [356., 0.]);
-    icons.command_button(
+    crate::sketch_flyouts::sketch_tool_flyout_button(
         ui,
-        "Fillet",
-        GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Fillet),
         state,
-        [108., 20.],
         actions,
+        crate::GuiSketchTool::Fillet,
+        icons,
     );
     icons.cursor(ui, origin, [356., 22.]);
     icons.command_button(
@@ -116,61 +127,40 @@ pub(super) fn sketch_create_controls(
     );
     drop(disabled);
 }
-
-/// The View checklist and the existing command to show or hide every sketch.
-pub(super) fn visibility_controls(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let icons = owners.icons;
-    let (_, mut size) = icons.appearance.cell(0);
-    if icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal {
-        size[0] = 140.;
-    }
-    let disabled = ui.begin_disabled(state.document.is_none());
-    owners.workspace.pending_layout |= owners
-        .workspace
-        .object_visibility
-        .ribbon(ui, icons, size, actions);
-    drop(disabled);
-    let (position, size) = icons.appearance.cell(1);
-    icons.cursor(ui, origin, position);
-    sketch_visibility(ui, state, icons, size, actions);
-}
-
-fn sketch_visibility(
+pub(super) fn draw_start_sketch_split(
     ui: &Ui,
     state: &GuiCommandState,
     icons: &crate::icons::GuiRibbonIcons,
-    size: [f32; 2],
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let sketches = state
-        .browser
-        .as_ref()
-        .map_or(&[][..], |browser| &browser.sketches);
-    let hide = sketches.iter().any(|row| row.visible);
-    let disabled = ui.begin_disabled(sketches.is_empty() || state.transaction_open);
-    let label = if hide {
-        "Hide Sketches"
-    } else {
-        "Show Sketches"
-    };
-    let pressed = icons.button(ui, label, crate::icons::IconGlyph::SketchVisibility, size);
-    drop(disabled);
-    let Some(document) = state.document.filter(|_| pressed) else {
+    let host = icons.appearance.single_cell();
+    icons.command_button(
+        ui,
+        "Start 2D Sketch",
+        GuiShellAction::ChooseSketchPlane,
+        state,
+        crate::ribbon_split::primary_size(host),
+        actions,
+    );
+    if crate::ribbon_split::trigger(ui, icons, "##sketch-variants", host[1]) {
+        ui.open_popup("##sketch-variant-menu");
+    }
+    let Some(_popup) = ui.begin_popup("##sketch-variant-menu") else {
         return;
     };
-    actions.extend(
-        sketches
-            .iter()
-            .map(|row| GuiShellAction::SetSketchVisibility {
-                document,
-                sketch: row.id,
-                visible: !hide,
-            }),
-    );
+    let items = [
+        ("Start 2D Sketch", GuiShellAction::ChooseSketchPlane),
+        (
+            "Start 3D Sketch",
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Start),
+        ),
+    ];
+    for (label, action) in items {
+        let disabled = ui.begin_disabled(!action.dispatchable(state));
+        if crate::widget_abi::button(ui, label, [150., 24.]) {
+            actions.push(action);
+            ui.close_current_popup();
+        }
+        drop(disabled);
+    }
 }

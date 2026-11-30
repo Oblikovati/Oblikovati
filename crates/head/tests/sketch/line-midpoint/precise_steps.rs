@@ -4,6 +4,25 @@ use super::ApplicationWorld;
 use cucumber::{then, when};
 use oblikovati_viewport::ViewportPhysicalKey;
 
+#[cucumber::given("a separate target point lies 7.673 mm along positive sketch X from the origin")]
+fn target_point_exists(world: &mut ApplicationWorld) {
+    let geometry = world.edited_geometry();
+    assert!(
+        geometry.points().iter().any(
+            |point| (point.position[0] - 0.7673).abs() < 1e-6 && point.position[1].abs() < 1e-6
+        ),
+        "expected target point at (0.7673, 0.0) cm in {:?}",
+        geometry.points()
+    );
+}
+
+#[when("the user select the sketch origin as the midpoint and the target point as the endpoint")]
+fn choose_origin_and_target_point(world: &mut ApplicationWorld) {
+    super::click_sketch_origin(world);
+    let target = world.sketch_pixel_of([0.7673, 0.]);
+    world.sketch_click(target);
+}
+
 #[when(
     "the user select the sketch origin as the midpoint and a point 7.673 mm along positive sketch X as the endpoint"
 )]

@@ -1,36 +1,79 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What a drawing or a presentation shows around the viewport once it is created.
-use crate::application::document_saving::folder_browser::{
-    DialogEscape, FileTypeList, FolderBrowser, dialog_buttons, file_name_field, file_type_field,
-};
-use crate::application::file_system::NativeFolders;
 use crate::{GuiCommandState, GuiShellAction};
-use imgui::{Condition, Ui};
+use imgui::Ui;
 use oblikovati_api::types::{DOCUMENT_DRAWING, DOCUMENT_PRESENTATION};
-use std::rc::Rc;
 #[path = "assembly_place_dialog.rs"]
 mod assembly_place_dialog;
+#[path = "auxiliary_view_dialog.rs"]
+mod auxiliary_view_dialog;
 #[path = "base_view_dialog.rs"]
 mod base_view_dialog;
+#[path = "base_view_modals.rs"]
+mod base_view_modals;
+#[path = "base_view_tabs.rs"]
+mod base_view_tabs;
+#[path = "break_out_dialog.rs"]
+mod break_out_dialog;
+#[path = "break_view_dialog.rs"]
+mod break_view_dialog;
+#[path = "crop_view_tool.rs"]
+mod crop_view_tool;
+#[path = "detail_view_dialog.rs"]
+mod detail_view_dialog;
 #[path = "drawing_border_zones.rs"]
 mod drawing_border_zones;
+#[path = "drawing_break_out_overlay.rs"]
+mod drawing_break_out_overlay;
+#[path = "drawing_break_overlay.rs"]
+mod drawing_break_overlay;
+#[path = "drawing_crop_overlay.rs"]
+mod drawing_crop_overlay;
+#[path = "drawing_detail_overlay.rs"]
+mod drawing_detail_overlay;
+#[path = "drawing-dimension/mod.rs"]
+pub(crate) mod drawing_dimension;
 #[path = "drawing_lines.rs"]
 mod drawing_lines;
 #[path = "drawing_markup.rs"]
 mod drawing_markup;
+#[path = "drawing_projected_overlay.rs"]
+mod drawing_projected_overlay;
+#[path = "drawing_section_overlay.rs"]
+mod drawing_section_overlay;
+#[path = "drawing_sheet_hit_test.rs"]
+mod drawing_sheet_hit_test;
+#[path = "drawing_sheet_interaction.rs"]
+mod drawing_sheet_interaction;
+#[path = "drawing-sheets/mod.rs"]
+pub(crate) mod drawing_sheets;
+#[path = "drawing_sketch_tool.rs"]
+mod drawing_sketch_tool;
+#[path = "drawing_slice_overlay.rs"]
+mod drawing_slice_overlay;
+use drawing_break_overlay::SheetOverlays;
 #[path = "drawing_view_labels.rs"]
 mod drawing_view_labels;
+#[path = "insert_dialog.rs"]
+mod insert_dialog;
+#[path = "overlay_view_dialog.rs"]
+mod overlay_view_dialog;
+#[path = "presentation_panels.rs"]
+mod presentation_panels;
+#[path = "projected_view_tool.rs"]
+mod projected_view_tool;
+#[path = "section_view_dialog.rs"]
+mod section_view_dialog;
+#[path = "slice_view_dialog.rs"]
+mod slice_view_dialog;
+use insert_dialog::InsertDialog;
 
-const INSERT: &str = "Insert";
 /// An A3 landscape sheet: the built-in drawing template's only format.
 #[cfg(test)]
 const SHEET_RATIO: f32 = 420. / 297.;
 const SHEET_MARGIN: f32 = 12.;
-const TITLE_BLOCK_SIZE: [f32; 2] = [280., 70.];
 pub(super) const SHEET_COLOR: [f32; 4] = [248. / 255., 249. / 255., 251. / 255., 1.];
 pub(super) const LINE_COLOR: [f32; 4] = [0.1, 0.1, 0.12, 1.];
-const SNAPSHOT_WIDTH: f32 = 220.;
-const STORYBOARD_HEIGHT: f32 = 128.;
 
 /// The screen area around the viewport that a workspace may use.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,7 +101,16 @@ impl WorkspaceArea {
 pub(crate) struct DocumentWorkspaces {
     insert: InsertDialog,
     base_view: base_view_dialog::BaseViewDialog,
+    projected_view: projected_view_tool::ProjectedViewTool,
+    auxiliary_view: auxiliary_view_dialog::AuxiliaryViewDialog,
+    detail_view: detail_view_dialog::DetailViewDialog,
+    section_view: section_view_dialog::SectionViewDialog,
+    break_view: break_view_dialog::BreakViewDialog,
+    pub(crate) crop_tools: crop_view_tool::DrawingCropTools,
+    sheet_interaction: drawing_sheet_interaction::DrawingSheetInteraction,
     assembly_place: assembly_place_dialog::AssemblyPlaceDialog,
+    selected_drawing_view: Option<String>,
+    highlighted_drawing_break: Option<(String, String)>,
     expecting_presentation: bool,
     last_document: Option<u64>,
 }
@@ -67,7 +119,16 @@ impl Default for DocumentWorkspaces {
         Self {
             insert: InsertDialog::new(),
             base_view: Default::default(),
+            projected_view: Default::default(),
+            auxiliary_view: Default::default(),
+            detail_view: Default::default(),
+            section_view: Default::default(),
+            break_view: Default::default(),
+            crop_tools: Default::default(),
+            sheet_interaction: Default::default(),
             assembly_place: Default::default(),
+            selected_drawing_view: None,
+            highlighted_drawing_break: None,
             expecting_presentation: false,
             last_document: None,
         }
@@ -79,7 +140,11 @@ impl DocumentWorkspaces {
         registry: &mut crate::dockable_lifecycle::DockRegistry,
     ) -> Result<(), String> {
         self.base_view.register_dockable(registry)?;
-        self.assembly_place.register_dockable(registry)
+        self.auxiliary_view.register_dockable(registry)?;
+        self.detail_view.register_dockable(registry)?;
+        self.section_view.register_dockable(registry)?;
+        self.break_view.register_dockable(registry)?;
+        self.crop_tools.register_dockable(registry)
     }
     pub(crate) fn sync_before_docking(
         &mut self,
@@ -87,13 +152,142 @@ impl DocumentWorkspaces {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.base_view.sync_before_docking(state, actions);
-        self.assembly_place.sync_before_docking(state, actions);
+        self.projected_view.sync_before_docking(state, actions);
+        self.auxiliary_view.sync_before_docking(state, actions);
+        self.detail_view.sync_before_docking(state);
+        self.section_view.sync_before_docking(state, actions);
+        self.break_view.sync_before_docking(state);
+        self.crop_tools.sync_before_docking(state);
+        self.assembly_place.sync_before_docking(state);
+    }
+    pub(crate) fn set_selected_drawing_view(&mut self, view: Option<&str>) {
+        self.selected_drawing_view = view.map(str::to_owned);
+    }
+    pub(crate) fn set_highlighted_drawing_break(&mut self, target: Option<(String, String)>) {
+        self.highlighted_drawing_break = target;
+    }
+    pub(crate) fn selected_drawing_view(&self) -> Option<&str> {
+        self.selected_drawing_view.as_deref()
     }
     pub(crate) fn request_assembly_place(&mut self) {
         self.assembly_place.request();
     }
     pub(crate) fn request_base_view(&mut self) {
+        self.detail_view.cancel();
         self.base_view.request();
+    }
+    pub(crate) fn request_projected_view(
+        &mut self,
+        state: &GuiCommandState,
+        selected_view: Option<&str>,
+    ) {
+        self.detail_view.cancel();
+        self.projected_view.start_from_ribbon(state, selected_view);
+    }
+    pub(crate) fn request_view_alignment(
+        &mut self,
+        state: &GuiCommandState,
+        view_name: &str,
+        mode: crate::GuiDrawingViewAlignmentMode,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        self.detail_view.cancel();
+        self.projected_view
+            .start_alignment(state, view_name, mode, actions);
+    }
+    pub(crate) fn request_auxiliary_view(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.auxiliary_view.request(state);
+    }
+    pub(crate) fn request_detail_view(&mut self) {
+        self.detail_view.start(&GuiCommandState {
+            document: self.last_document,
+            ..Default::default()
+        });
+    }
+    pub(crate) fn request_section_view(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.break_view.cancel();
+        self.section_view.start(state);
+    }
+    pub(crate) fn request_break_view(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.crop_tools.cancel_all();
+        self.break_view.start(state);
+    }
+    pub(crate) fn request_crop_view(
+        &mut self,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        self.detail_view.cancel();
+        self.break_view.cancel();
+        self.crop_tools.break_out.cancel();
+        self.crop_tools.drawing_sketch.cancel();
+        let sketch = self
+            .crop_tools
+            .selected_sketch
+            .as_ref()
+            .map(|(v, s)| (v.as_str(), s.as_str()));
+        self.crop_tools.crop_view.start(state, sketch, actions);
+    }
+    pub(crate) fn request_break_out(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.break_view.cancel();
+        self.crop_tools.crop_view.cancel();
+        self.crop_tools.slice_view.cancel();
+        self.crop_tools.drawing_sketch.cancel();
+        let sketch = self
+            .crop_tools
+            .selected_sketch
+            .as_ref()
+            .map(|(v, s)| (v.as_str(), s.as_str()));
+        self.crop_tools.break_out.start(state, sketch);
+    }
+    pub(crate) fn request_slice_view(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.break_view.cancel();
+        self.crop_tools.cancel_all();
+        let selected = self.selected_drawing_view.as_deref();
+        self.crop_tools.slice_view.start(state, selected);
+    }
+    pub(crate) fn request_overlay_view(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.break_view.cancel();
+        self.crop_tools.cancel_all();
+        self.crop_tools.overlay_view.start(state);
+    }
+    pub(crate) fn request_drawing_sketch(&mut self, state: &GuiCommandState) {
+        self.detail_view.cancel();
+        self.break_view.cancel();
+        self.crop_tools.crop_view.cancel();
+        let selected = self.selected_drawing_view.as_deref();
+        self.crop_tools.drawing_sketch.start(state, selected);
+    }
+    pub(crate) fn open_edit_drawing_break(
+        &mut self,
+        state: &GuiCommandState,
+        view_name: &str,
+        break_name: &str,
+    ) {
+        self.detail_view.cancel();
+        self.break_view.open_edit(state, view_name, break_name);
+    }
+    pub(crate) fn open_edit_drawing_view(&mut self, state: &GuiCommandState, view_name: &str) {
+        self.detail_view.cancel();
+        self.base_view.open_edit(state, view_name);
+    }
+    pub(crate) fn status_prompt(&self) -> Option<&'static str> {
+        self.projected_view
+            .status_prompt()
+            .or_else(|| self.auxiliary_view.status_prompt())
+            .or_else(|| self.detail_view.status_prompt())
+            .or_else(|| self.section_view.status_prompt())
+            .or_else(|| self.break_view.status_prompt())
+            .or_else(|| self.crop_tools.status_prompt())
+    }
+    pub(crate) fn take_selected_drawing_view(&mut self) -> Option<String> {
+        self.sheet_interaction.take_selected_view()
     }
     /// Open the assembly chooser; example: the ribbon's Insert Model button.
     pub(crate) fn request_insert(&mut self) {
@@ -114,6 +308,12 @@ impl DocumentWorkspaces {
         self.expecting_presentation
             || self.insert.opening
             || self.base_view.needs_frame()
+            || self.projected_view.needs_frame()
+            || self.auxiliary_view.needs_frame()
+            || self.detail_view.needs_frame()
+            || self.section_view.needs_frame()
+            || self.break_view.needs_frame()
+            || self.crop_tools.needs_frame()
             || self.assembly_place.needs_frame()
     }
     /// Draw the active document's surroundings; example: `workspaces.panel(ui, &state, area)`.
@@ -133,14 +333,70 @@ impl DocumentWorkspaces {
         }
         match state.document_type {
             Some(DOCUMENT_DRAWING) if !detached => {
-                draw_active_sheet(ui, state, area);
+                let highlighted = self
+                    .highlighted_drawing_break
+                    .as_ref()
+                    .map(|(v, b)| (v.as_str(), b.as_str()));
+                let sketch_overlay = state
+                    .document
+                    .and_then(|id| state.drawing_documents.get(&id))
+                    .and_then(|doc| {
+                        self.crop_tools
+                            .drawing_sketch
+                            .overlay(&doc.sheets()[doc.active_sheet()].views)
+                    });
+                let break_out_preview = state
+                    .document
+                    .and_then(|id| state.drawing_documents.get(&id))
+                    .and_then(|doc| {
+                        self.crop_tools
+                            .break_out
+                            .preview_overlay(&doc.sheets()[doc.active_sheet()].views)
+                    });
+                let overlays = SheetOverlays {
+                    detail_fence: self.detail_view.preview_fence(),
+                    section_line: self.section_view.preview_line(),
+                    break_guide: self.break_view.preview_guide(),
+                    highlighted_break: highlighted,
+                    break_out_preview,
+                    crop_rect: self.crop_tools.crop_view.preview_rect(),
+                    highlighted_crop: self.crop_tools.highlighted_crop.as_deref(),
+                    sketch_overlay,
+                    selected_view: self.selected_drawing_view.as_deref(),
+                    general_dimension: Some(&self.crop_tools.general_dimension),
+                };
+                draw_active_sheet_with_preview(ui, state, area, overlays);
+                self.sheet_interaction.handle(
+                    ui,
+                    state,
+                    area,
+                    &mut self.base_view,
+                    &mut self.projected_view,
+                    &mut self.auxiliary_view,
+                    &mut self.detail_view,
+                    &mut self.section_view,
+                    &mut self.break_view,
+                    &mut self.crop_tools,
+                    actions,
+                );
             }
-            Some(DOCUMENT_PRESENTATION) => presentation_panels(ui, area),
+            Some(DOCUMENT_PRESENTATION) => presentation_panels::draw(ui, area),
             _ => {}
         }
         self.insert.panel(ui);
         self.base_view.panel(ui, state, actions);
+        self.projected_view.panel(ui, state, actions);
+        self.auxiliary_view.panel(ui, state, actions);
+        self.detail_view.panel(ui, state, actions);
+        self.section_view.panel(ui, state, actions);
+        self.break_view.panel(ui, state, actions);
+        self.crop_tools.panel(ui, state, actions);
         self.assembly_place.panel(ui, state, actions);
+        let menu =
+            crate::assembly_placement::context_menu::assembly_canvas_menu(ui, state, area, actions);
+        if menu.request_place {
+            self.assembly_place.request();
+        }
     }
 }
 fn active_name(state: &GuiCommandState) -> &str {
@@ -152,13 +408,21 @@ fn active_name(state: &GuiCommandState) -> &str {
 }
 
 pub(crate) fn draw_active_sheet(ui: &Ui, state: &GuiCommandState, area: WorkspaceArea) -> bool {
+    draw_active_sheet_with_preview(ui, state, area, SheetOverlays::default())
+}
+fn draw_active_sheet_with_preview(
+    ui: &Ui,
+    state: &GuiCommandState,
+    area: WorkspaceArea,
+    overlays: SheetOverlays<'_>,
+) -> bool {
     let Some(id) = state.document else {
         return false;
     };
     let Some(drawing) = state.drawing_documents.get(&id) else {
         return false;
     };
-    sheet_on_list(
+    drawing_break_overlay::sheet_on_list(
         ui,
         &ui.get_background_draw_list(),
         active_name(state),
@@ -166,11 +430,12 @@ pub(crate) fn draw_active_sheet(ui: &Ui, state: &GuiCommandState, area: Workspac
         drawing,
         state.drawing_projections.get(&id),
         sheet_color(ui),
+        overlays,
     );
     true
 }
 /// The largest sheet of the template's ratio inside the area, centred.
-fn sheet_rectangle(area: WorkspaceArea, dimensions: [f64; 2]) -> ([f32; 2], [f32; 2]) {
+pub(super) fn sheet_rectangle(area: WorkspaceArea, dimensions: [f64; 2]) -> ([f32; 2], [f32; 2]) {
     let ratio = dimensions[0] / dimensions[1];
     let available = [
         (area.right - area.left - 2. * SHEET_MARGIN).max(1.),
@@ -204,7 +469,7 @@ pub(crate) fn draw_sheet_in_window(
         bottom: minimum[1] + height,
     };
     if height > 0. {
-        sheet_on_list(
+        drawing_break_overlay::sheet_on_list(
             ui,
             &ui.get_window_draw_list(),
             name,
@@ -212,6 +477,7 @@ pub(crate) fn draw_sheet_in_window(
             drawing,
             projection,
             sheet_color(ui),
+            SheetOverlays::default(),
         );
     }
     ui.dummy([0., height]);
@@ -223,218 +489,8 @@ fn sheet_color(ui: &Ui) -> [f32; 4] {
         SHEET_COLOR
     }
 }
-fn sheet_on_list(
-    ui: &Ui,
-    list: &imgui::DrawListMut<'_>,
-    name: &str,
-    area: WorkspaceArea,
-    drawing: &oblikovati_model::drawing::DrawingDocument,
-    projection: Option<&crate::GuiDrawingProjection>,
-    paper: [f32; 4],
-) {
-    let sheet = &drawing.sheets()[drawing.active_sheet()];
-    let Ok(dimensions) = sheet.dimensions_mm() else {
-        return;
-    };
-    let (minimum, maximum) = sheet_rectangle(area, dimensions);
-    list.add_rect(minimum, maximum, paper).filled(true).build();
-    let (border_minimum, border_maximum) =
-        sheet_inner_bounds(minimum, maximum, dimensions, sheet.border_margins_mm());
-    let zoned = sheet.border_h_zones > 0;
-    if zoned {
-        drawing_border_zones::draw(
-            ui,
-            list,
-            sheet,
-            [minimum, maximum],
-            [border_minimum, border_maximum],
-        );
-    }
-    if let Some(projection) = projection {
-        drawing_lines::draw(
-            ui,
-            list,
-            projection,
-            minimum,
-            maximum,
-            dimensions,
-            drawing.standard_style().visible_line_mm,
-        );
-    }
-    drawing_view_labels::draw(
-        ui,
-        list,
-        &sheet.views,
-        &sheet.annotations,
-        projection,
-        [minimum, maximum],
-        dimensions,
-    );
-    drawing_markup::draw(
-        ui,
-        list,
-        &sheet.annotations,
-        projection,
-        [minimum, maximum],
-        dimensions,
-    );
-    list.with_clip_rect_intersect(minimum, maximum, || {
-        for table in sheet.annotations.iter().filter_map(
-            oblikovati_model::drawing::DrawingAnnotationDefinition::authored_table_presentation,
-        ) {
-            drawing_lines::draw_table(ui, list, &table, [minimum, maximum], dimensions);
-        }
-    });
-    if sheet.border {
-        list.add_rect(border_minimum, border_maximum, LINE_COLOR)
-            .build();
-    }
-    if sheet.title_block.is_empty() {
-        return;
-    }
-    let (title_minimum, title_maximum) =
-        title_bounds(border_minimum, border_maximum, sheet.title_block_at);
-    if zoned {
-        list.add_rect(title_minimum, title_maximum, paper)
-            .filled(true)
-            .build();
-    }
-    list.add_rect(title_minimum, title_maximum, LINE_COLOR)
-        .build();
-    let divider = (title_minimum[1] + title_maximum[1]) * 0.5;
-    list.add_line(
-        [title_minimum[0], divider],
-        [title_maximum[0], divider],
-        LINE_COLOR,
-    )
-    .build();
-    let inset = title_minimum[0] + 8.;
-    list.add_text(
-        [inset, title_minimum[1] + 10.],
-        LINE_COLOR,
-        format!("Title: {name}"),
-    );
-    list.add_text(
-        [inset, divider + 10.],
-        LINE_COLOR,
-        format!(
-            "Scale 1:1   Sheet {} of {}",
-            drawing.active_sheet() + 1,
-            drawing.sheets().len()
-        ),
-    );
-}
-fn title_bounds(
-    minimum: [f32; 2],
-    maximum: [f32; 2],
-    location: oblikovati_api::types::TitleBlockLocation,
-) -> ([f32; 2], [f32; 2]) {
-    use oblikovati_api::types::{
-        BOTTOM_LEFT_TITLE_BLOCK, TOP_LEFT_TITLE_BLOCK, TOP_RIGHT_TITLE_BLOCK,
-    };
-    let width = TITLE_BLOCK_SIZE[0].min(maximum[0] - minimum[0]);
-    let height = TITLE_BLOCK_SIZE[1].min(maximum[1] - minimum[1]);
-    let left = matches!(location, BOTTOM_LEFT_TITLE_BLOCK | TOP_LEFT_TITLE_BLOCK);
-    let top = matches!(location, TOP_LEFT_TITLE_BLOCK | TOP_RIGHT_TITLE_BLOCK);
-    let x = if left { minimum[0] } else { maximum[0] - width };
-    let y = if top { minimum[1] } else { maximum[1] - height };
-    ([x, y], [x + width, y + height])
-}
-fn sheet_inner_bounds(
-    minimum: [f32; 2],
-    maximum: [f32; 2],
-    dimensions: [f64; 2],
-    margins: Option<[f64; 4]>,
-) -> ([f32; 2], [f32; 2]) {
-    let Some([left, right, top, bottom]) = margins else {
-        return (minimum, maximum);
-    };
-    let scale_x = f64::from(maximum[0] - minimum[0]) / dimensions[0];
-    let scale_y = f64::from(maximum[1] - minimum[1]) / dimensions[1];
-    (
-        [
-            minimum[0] + (left * scale_x) as f32,
-            minimum[1] + (top * scale_y) as f32,
-        ],
-        [
-            maximum[0] - (right * scale_x) as f32,
-            maximum[1] - (bottom * scale_y) as f32,
-        ],
-    )
-}
-fn presentation_panels(ui: &Ui, area: WorkspaceArea) {
-    let snapshot_x = area.right - SNAPSHOT_WIDTH;
-    fixed_panel(
-        ui,
-        "Snapshot Views",
-        [snapshot_x, area.top],
-        [SNAPSHOT_WIDTH, area.bottom - area.top],
-        "No snapshots",
-    );
-    fixed_panel(
-        ui,
-        "Storyboard",
-        [area.left, area.bottom - STORYBOARD_HEIGHT],
-        [snapshot_x - area.left - 8., STORYBOARD_HEIGHT],
-        "Storyboard1: no actions",
-    );
-}
-fn fixed_panel(ui: &Ui, title: &str, position: [f32; 2], size: [f32; 2], empty: &str) {
-    crate::widget_abi::window_geometry(ui, position, size, Condition::Always);
-    ui.window(title)
-        // `flags` replaces the flags set so far, so it comes first.
-        .flags(imgui::WindowFlags::NO_DOCKING | imgui::WindowFlags::NO_FOCUS_ON_APPEARING)
-        .movable(false)
-        .resizable(false)
-        .collapsible(false)
-        .build(|| ui.text_disabled(empty));
-}
-/// Choosing an assembly is real; placing it is not, and the dialog says so instead of pretending.
-struct InsertDialog {
-    browser: FolderBrowser,
-    name: String,
-    file_type: usize,
-    types: FileTypeList,
-    escape: DialogEscape,
-    opening: bool,
-}
-impl InsertDialog {
-    fn new() -> Self {
-        Self {
-            browser: FolderBrowser::new(Rc::new(NativeFolders)),
-            name: String::new(),
-            file_type: 0,
-            types: FileTypeList::assemblies(),
-            escape: DialogEscape::default(),
-            opening: false,
-        }
-    }
-    fn request(&mut self) {
-        self.browser.refresh();
-        self.name.clear();
-        self.opening = true;
-    }
-    fn panel(&mut self, ui: &Ui) {
-        if std::mem::take(&mut self.opening) {
-            ui.open_popup(INSERT);
-        }
-        crate::application::document_saving::folder_browser::center_dialog(ui, [640., 480.]);
-        let Some(_dialog) = ui.begin_modal_popup(INSERT) else {
-            return;
-        };
-        let filter = self.types.filter(self.file_type);
-        if let Some(name) = self.browser.controls(ui, "Look in", filter) {
-            self.name = name;
-        }
-        ui.separator();
-        file_name_field(ui, &mut self.name);
-        file_type_field(ui, &self.types, &mut self.file_type);
-        ui.text_disabled("Inserting a model is not available in this build.");
-        if dialog_buttons(ui, "Open", false, false, &mut self.escape).is_some() {
-            ui.close_current_popup();
-        }
-    }
-}
+#[cfg(test)]
+use drawing_view_labels::{sheet_inner_bounds, title_bounds};
 #[cfg(test)]
 #[path = "../../../tests/application/document-creation/workspaces.rs"]
 mod tests;

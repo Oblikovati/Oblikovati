@@ -81,11 +81,12 @@ pub(super) fn draw(
                     .as_ref()
                     .is_none_or(|action| !action.dispatchable(context.state)),
         );
-        let clicked = context.owners.icons.flyout_button(ui, label, glyph)
-            || bend && display.context_tab_press(ui);
+        let bend_context_click =
+            bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
+        let clicked = context.owners.icons.flyout_button(ui, label, glyph) || bend_context_click;
         if clicked && coordinate {
             coordinate_restriction::open(ui);
-        } else if clicked && bend {
+        } else if bend_context_click {
             bend_notice.request(context.state);
         } else if clicked && let Some(action) = action.as_ref() {
             context.actions.push(action.clone());
@@ -165,10 +166,12 @@ fn additional_icons(
                     .as_ref()
                     .is_none_or(|action| !action.dispatchable(context.state)),
         );
-        let clicked = icons.button(ui, label, glyph, size) || bend && display.context_tab_press(ui);
+        let bend_context_click =
+            bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
+        let clicked = icons.button(ui, label, glyph, size) || bend_context_click;
         if clicked && coordinate {
             coordinate_restriction::open(ui);
-        } else if clicked && bend {
+        } else if bend_context_click {
             bend_notice.request(context.state);
         } else if clicked && let Some(action) = action.as_ref() {
             context.actions.push(action.clone());
@@ -206,6 +209,16 @@ fn additional_icon_entries(
             ("Bend Part", Glyph::BendPart),
             ("Copy Object", Glyph::CopyObject),
             ("Shell", Glyph::Shell),
+            ("Slot", Glyph::Hole),
+            ("Combine", Glyph::ExtrudeJoin),
+            ("Draft", Glyph::Chamfer),
+            ("Thread", Glyph::Thread),
+            ("Delete Face", Glyph::DeleteFace),
+            ("Thicken/Offset", Glyph::Shell),
+            ("Direct Edit", Glyph::DirectEdit),
+            ("Split", Glyph::Split),
+            ("Mark", Glyph::Mark),
+            ("Finish", Glyph::Finish),
         ],
         RibbonPanel::PartSimplification => &[
             ("Remove Details", Glyph::Simplify),
@@ -282,6 +295,13 @@ fn create_commands(
     drop(disabled);
 }
 
+fn has_visible_sketch(state: &GuiCommandState) -> bool {
+    state
+        .browser
+        .as_ref()
+        .is_some_and(|browser| browser.sketches.iter().any(|sketch| sketch.visible))
+}
+
 fn additional_action(label: &str) -> Option<GuiShellAction> {
     match label {
         "Coil" => Some(GuiShellAction::Coil(crate::GuiCoilAction::Open)),
@@ -290,7 +310,21 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
         "Decal" => Some(GuiShellAction::Decal(crate::GuiDecalAction::Open)),
         "Unwrap" => Some(GuiShellAction::Unwrap(crate::GuiUnwrapAction::Open)),
         "Move Bodies" => Some(GuiShellAction::OpenMoveBody),
+        "Copy Object" => Some(GuiShellAction::CopyObject(crate::GuiCopyObjectAction::Open)),
+        "Bend Part" => Some(GuiShellAction::BendPart(crate::GuiBendPartAction::Open)),
         crate::shell_ribbon::LABEL => Some(GuiShellAction::OpenShellFeature),
+        "Slot" => Some(GuiShellAction::Slot(crate::GuiSlotAction::Open)),
+        "Combine" => Some(GuiShellAction::Combine(crate::GuiCombineAction::Open)),
+        "Draft" => Some(GuiShellAction::Draft(crate::GuiDraftAction::Open)),
+        "Thread" => Some(GuiShellAction::Thread(crate::GuiThreadAction::Open)),
+        "Delete Face" => Some(GuiShellAction::DeleteFace(crate::GuiDeleteFaceAction::Open)),
+        "Thicken/Offset" => Some(GuiShellAction::ThickenOffset(
+            crate::GuiThickenOffsetAction::Open,
+        )),
+        "Direct Edit" => Some(GuiShellAction::DirectEdit(crate::GuiDirectEditAction::Open)),
+        "Split" => Some(GuiShellAction::Split(crate::GuiSplitAction::Open)),
+        "Mark" => Some(GuiShellAction::Mark(crate::GuiMarkAction::Open)),
+        "Finish" => Some(GuiShellAction::Finish(crate::GuiFinishAction::Open)),
         "Constraint Inference Scope" => Some(GuiShellAction::OpenInferenceScope),
         _ => None,
     }
@@ -313,6 +347,9 @@ mod tests {
             additional_action("Constraint Inference Scope"),
             Some(GuiShellAction::OpenInferenceScope)
         );
-        assert_eq!(additional_action("Bend Part"), None);
+        assert_eq!(
+            additional_action("Bend Part"),
+            Some(GuiShellAction::BendPart(crate::GuiBendPartAction::Open))
+        );
     }
 }

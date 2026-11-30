@@ -56,7 +56,7 @@ pub struct NativeHeadWindow {
     saved_views: std::collections::BTreeMap<u64, SavedWindowView>,
     wire_camera_stamp: Option<saved_view::WireCameraStamp>,
     command_notice: Option<crate::DesktopCommandNotice>,
-    gui: Option<gui_loop::NativeGui>,
+    gui: Option<Box<gui_loop::NativeGui>>,
     #[cfg(target_os = "linux")]
     accessibility: crate::accessibility::unix::UnixFrameAccessibility,
     #[cfg(target_os = "windows")]
@@ -67,6 +67,7 @@ pub struct NativeHeadWindow {
     injected_events: std::collections::VecDeque<ViewportEvent>,
     ribbon_settings_directory: Option<std::path::PathBuf>,
     gui_epoch: crate::clock::Instant,
+    input_batch_now: Option<std::time::Duration>,
     clipboard: std::rc::Rc<clipboard::NativeClipboardChannel>,
     // Last so the GUI context drops before another test acquires the lease.
     #[cfg(test)]

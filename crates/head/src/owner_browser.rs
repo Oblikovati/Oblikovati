@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#[path = "owner_browser_seeds.rs"]
+mod seeds;
 use super::*;
 use oblikovati_api::{
     client::Client,
@@ -40,47 +42,13 @@ impl<
             query = query.with_part_sketch_continuity(resolver);
         }
         populate_browser(&mut browser, snapshot, &Client::new(query))?;
-        for feature in snapshot.work_geometry.features() {
-            use oblikovati_model::feature::part::PartFeatureDefinition;
-            let (length, edge_count, chamfer) = match feature.definition() {
-                PartFeatureDefinition::Fillet(definition) => {
-                    (definition.radius(), definition.edges().len(), false)
-                }
-                PartFeatureDefinition::Chamfer(definition) => {
-                    (definition.distance(), definition.edges().len(), true)
-                }
-                _ => continue,
-            };
-            let radius = match length {
-                oblikovati_model::feature::work_geometry::DatumLength::Constant(value) => {
-                    format!("{value} cm")
-                }
-                oblikovati_model::feature::work_geometry::DatumLength::Parameter(id) => {
-                    let Some(parameter) = snapshot.parameters.get(id) else {
-                        continue;
-                    };
-                    parameter.name.clone()
-                }
-            };
-            let seed = oblikovati_gui::GuiFilletEditSeed {
-                generation: session.generation(),
-                radius,
-                edge_count,
-            };
-            if chamfer {
-                browser.chamfer_edits.insert(feature.id(), seed);
-            } else {
-                browser.fillet_edits.insert(feature.id(), seed);
-            }
-        }
-        browser.occurrences = occurrences::browser_occurrences(&self.files, document)?;
-        browser.selected_occurrence =
-            self.selected_occurrence.as_ref().and_then(|(owner, path)| {
-                (*owner == document && occurrences::contains_occurrence(&browser.occurrences, path))
-                    .then(|| path.clone())
-            });
+        populate_blend_edit_seeds(&mut browser, snapshot, session.generation());
+        self.populate_browser_edit_seeds(document, session, snapshot, &mut browser)?;
+        occurrences::populate_browser_occurrences(&self.files, document, &mut browser)?;
+        self.populate_assembly_selection_browser(document, &mut browser);
         browser.selected_sketches = self.selected_browser_sketches(document);
         (browser.bodies, browser.surface_bodies) = self.gui_browser_bodies(document);
+        browser.analyses = self.gui_browser_analyses(document);
         if matches!(
             browser.kind,
             oblikovati_gui::GuiBrowserKind::Part | oblikovati_gui::GuiBrowserKind::SheetMetal
@@ -153,6 +121,7 @@ fn populate_browser<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     client: &Client<oblikovati_automation::FileQueryHost<'_, O, W, F>>,
 ) -> Result<(), String> {
     browser.model_states = snapshot.model_states.clone();
+    super::owner_blend::owner_ipart::populate_ipart_browser(browser, snapshot);
     browser.part_design_views = snapshot.part_design_views.clone();
     browser.block_definitions = snapshot
         .sketches
@@ -168,6 +137,14 @@ fn populate_browser<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .iter()
         .enumerate()
         .map(|(index, sketch)| browser_sketch(snapshot, sketch, index, client))
+        .chain(
+            snapshot
+                .sketches
+                .spatial_sketches()
+                .iter()
+                .enumerate()
+                .map(|(index, spatial)| browser_spatial_sketch(snapshot, spatial, index)),
+        )
         .collect();
     browser.features = snapshot
         .work_geometry
@@ -183,8 +160,17 @@ fn populate_browser<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             kind: feature_kind_name(feature.definition()),
         })
         .collect();
+    browser.hidden_datums = snapshot
+        .work_geometry
+        .features()
+        .iter()
+        .filter(|feature| !feature.is_visible())
+        .map(|feature| feature.id())
+        .collect();
     browser.loft_edits = super::loft::loft_edits(snapshot);
     browser.sweep_edits = super::owner_blend::owner_sweep::edit_seeds(snapshot);
+    browser.helical_curve_edits =
+        super::owner_blend::owner_spatial_sketch::spatial_helix_edit_seeds(snapshot);
     browser.revolve_edits = super::owner_blend::owner_revolve::edit_seeds(snapshot);
     browser.coil_edits = super::owner_blend::owner_coil::edit_seeds(snapshot);
     browser.emboss_edits = super::owner_blend::owner_emboss::edit_seeds(snapshot);
@@ -193,6 +179,23 @@ fn populate_browser<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     browser.decal_edits = super::owner_blend::owner_decal::edit_seeds(snapshot);
     browser.import_edits = super::owner_blend::owner_import::edit_seeds(snapshot);
     browser.unwrap_edits = super::owner_blend::owner_unwrap::edit_seeds(snapshot);
+    browser.hole_edits = super::owner_blend::owner_hole::edit_seeds(snapshot);
+    browser.slot_edits = super::owner_blend::owner_slot::edit_seeds(snapshot);
+    browser.combine_edits = super::owner_blend::owner_combine::edit_seeds(snapshot);
+    browser.direct_edit_edits = super::owner_blend::owner_direct_edit::edit_seeds(snapshot);
+    browser.draft_edits = super::owner_blend::owner_draft::edit_seeds(snapshot);
+    browser.delete_face_edits = super::owner_blend::owner_delete_face::edit_seeds(snapshot);
+    browser.replace_face_edits = super::owner_blend::owner_replace_face::edit_seeds(snapshot);
+    browser.thicken_offset_edits = super::owner_blend::owner_thicken_offset::edit_seeds(snapshot);
+    browser.stitch_edits = super::owner_blend::owner_stitch::edit_seeds(snapshot);
+    browser.surface_trim_edits = super::owner_blend::owner_surface_trim::edit_seeds(snapshot);
+    browser.sculpt_edits = super::owner_blend::owner_sculpt::edit_seeds(snapshot);
+    browser.mark_edits = super::owner_blend::owner_mark::edit_seeds(snapshot);
+    browser.ruled_surface_edits = super::owner_blend::owner_ruled_surface::edit_seeds(snapshot);
+    browser.ucs_features = super::owner_blend::owner_ucs::browser_entries(snapshot);
+    browser.extend_surface_edits = super::owner_blend::owner_extend_surface::edit_seeds(snapshot);
+    browser.repair_bodies_entries =
+        super::owner_blend::owner_repair_bodies::browser_entries(snapshot);
     browser.third_party_entries = super::owner_blend::owner_import::third_party_entries(snapshot);
     browser.extrusion_edits = snapshot
         .work_geometry
@@ -352,45 +355,9 @@ fn browser_block_instances(
     }
     Ok(rows)
 }
-/// What a search calls this kind of feature.
-fn feature_kind_name(
-    definition: &oblikovati_model::feature::part::PartFeatureDefinition,
-) -> &'static str {
-    use oblikovati_model::feature::part::PartFeatureDefinition::{
-        Chamfer, DeleteBody, DerivedPart, Fillet, ImportedModel, SketchCoil, SketchDecal,
-        SketchEmboss, SketchLoft, SketchPrism, SketchRevolve, SketchRib, SketchSweep, Unwrap,
-    };
-    match definition {
-        SketchPrism(_) => "Extrusion",
-        SketchRevolve(_) => "Revolution",
-        SketchCoil(_) => "Coil",
-        SketchEmboss(_) => "Emboss",
-        SketchRib(_) => "Rib",
-        SketchDecal(_) => "Decal",
-        DerivedPart(_) => "Derived Part",
-        ImportedModel(def) => match def.import_mode() {
-            oblikovati_model::feature::imported_model::ImportMode::ReferenceModel => {
-                "Imported Reference"
-            }
-            oblikovati_model::feature::imported_model::ImportMode::ConvertModel => "Imported Model",
-        },
-        Unwrap(_) => "Unwrap",
-        SketchSweep(_) => "Sweep",
-        SketchLoft(_) => "Loft",
-        Fillet(_) => "Fillet",
-        Chamfer(_) => "Chamfer",
-        DeleteBody(_) => "Delete Body",
-        oblikovati_model::feature::part::PartFeatureDefinition::Fixed(_)
-        | oblikovati_model::feature::part::PartFeatureDefinition::Offset { .. }
-        | oblikovati_model::feature::part::PartFeatureDefinition::ParallelThroughPoint(_)
-        | oblikovati_model::feature::part::PartFeatureDefinition::ThroughThreePoints(_)
-        | oblikovati_model::feature::part::PartFeatureDefinition::LineThroughPoint(_)
-        | oblikovati_model::feature::part::PartFeatureDefinition::NormalToAxis(_)
-        | oblikovati_model::feature::part::PartFeatureDefinition::AtAngleAboutAxis(_)
-        | oblikovati_model::feature::part::PartFeatureDefinition::ThroughTwoAxes(_) => "Work Plane",
-        _ => "Work Feature",
-    }
-}
+#[path = "owner_browser_kind.rs"]
+mod owner_browser_kind;
+use owner_browser_kind::feature_kind_name;
 /// What a long row adds to a feature's name: its operation and depth.
 fn extended_feature_name(
     snapshot: &oblikovati_model::history::DocumentSnapshot,
@@ -458,6 +425,34 @@ fn browser_sketch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
         consumed_by: exclusive_sketch_consumer(snapshot, sketch.id()),
     }
 }
+fn browser_spatial_sketch(
+    snapshot: &oblikovati_model::history::DocumentSnapshot,
+    spatial: &oblikovati_model::spatial_sketch::SpatialSketch,
+    index: usize,
+) -> GuiBrowserSketch {
+    let name = spatial
+        .name()
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("3D Sketch{}", index + 1));
+    let entity_count =
+        (spatial.points().len() + spatial.lines().len() + spatial.helices().len()) as i64;
+    GuiBrowserSketch {
+        id: spatial.id(),
+        visible: spatial.visible(),
+        line_style: oblikovati_gui::GuiSketchLineStyle::default(),
+        dimensions_shown: false,
+        name: name.clone(),
+        inspection: Ok(oblikovati_api::wire::SketchInfo {
+            name,
+            plane: "3D".into(),
+            entity_count,
+            healthy: true,
+            ..Default::default()
+        }),
+        consumed_by: exclusive_sketch_consumer(snapshot, spatial.id()),
+    }
+}
+
 fn exclusive_sketch_consumer(
     snapshot: &oblikovati_model::history::DocumentSnapshot,
     sketch: oblikovati_model::document_sketch::DocumentSketchId,
@@ -466,4 +461,35 @@ fn exclusive_sketch_consumer(
     let first = consumers.next()?;
     // Go app/browser.go keeps a sketch at top level when several features share it.
     consumers.next().is_none().then(|| first.id())
+}
+fn populate_blend_edit_seeds(
+    browser: &mut GuiModelBrowser,
+    snapshot: &oblikovati_model::history::DocumentSnapshot,
+    generation: u64,
+) {
+    use oblikovati_model::feature::{part::PartFeatureDefinition, work_geometry::DatumLength};
+    for feature in snapshot.work_geometry.features() {
+        let (length, edge_count, chamfer) = match feature.definition() {
+            PartFeatureDefinition::Fillet(d) => (d.radius(), d.edges().len(), false),
+            PartFeatureDefinition::Chamfer(d) => (d.distance(), d.edges().len(), true),
+            _ => continue,
+        };
+        let radius = match length {
+            DatumLength::Constant(value) => format!("{value} cm"),
+            DatumLength::Parameter(id) => match snapshot.parameters.get(id) {
+                Some(parameter) => parameter.name.clone(),
+                None => continue,
+            },
+        };
+        let seed = oblikovati_gui::GuiFilletEditSeed {
+            generation,
+            radius,
+            edge_count,
+        };
+        if chamfer {
+            browser.chamfer_edits.insert(feature.id(), seed);
+        } else {
+            browser.fillet_edits.insert(feature.id(), seed);
+        }
+    }
 }

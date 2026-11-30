@@ -43,7 +43,13 @@ recipe_spelling!(view_style, DrawingViewStyle, {
 
 recipe_spelling!(drafting_standard, DraftingStandard, { DRAFTING_ISO => "ISO", DRAFTING_ANSI => "ANSI" });
 
-recipe_spelling!(view_kind, DrawingViewType, { DRAWING_VIEW_BASE => "base" });
+recipe_spelling!(view_kind, DrawingViewType, {
+    DRAWING_VIEW_BASE => "base",
+    DRAWING_VIEW_PROJECTED => "projected",
+    DRAWING_VIEW_AUXILIARY => "auxiliary",
+    DRAWING_VIEW_SECTION => "section",
+    DRAWING_VIEW_DETAIL => "detail"
+});
 
 recipe_spelling!(title_block_location, TitleBlockLocation, {
     BOTTOM_RIGHT_TITLE_BLOCK => "bottomRight", BOTTOM_LEFT_TITLE_BLOCK => "bottomLeft",

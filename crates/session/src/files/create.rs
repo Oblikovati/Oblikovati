@@ -114,6 +114,9 @@ fn initial_history(package: &DocumentPackage) -> Result<DocumentEditHistory, Fil
         model_states: package
             .restore_model_states()
             .map_err(FileWorkspaceError::Package)?,
+        ipart_factory: package
+            .restore_ipart_factory()
+            .map_err(FileWorkspaceError::Package)?,
         drawing: package
             .restore_drawing()
             .map_err(FileWorkspaceError::Package)?,
@@ -122,6 +125,9 @@ fn initial_history(package: &DocumentPackage) -> Result<DocumentEditHistory, Fil
             .map_err(FileWorkspaceError::Package)?,
         body_names: package
             .restore_body_names()
+            .map_err(FileWorkspaceError::Package)?,
+        export_objects: package
+            .restore_export_objects()
             .map_err(FileWorkspaceError::Package)?,
         design_views: if part_design_views.is_some() {
             Vec::new()

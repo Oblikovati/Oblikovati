@@ -61,14 +61,15 @@ pub(crate) fn feature_row<'ui>(
             )
         ))
         .flags(flags)
-        .default_open(true);
+        .default_open(feature.kind != "User Coordinate System");
     let opened = view.take_opened_branch(BrowserBranch::Feature(feature.id));
     let node = match (opened, expansion) {
         (true, _) => node.opened(true, Condition::Always),
         (false, Some(open)) => node.opened(open, Condition::Always),
         (false, None) => node,
     };
-    let muted = feature.suppressed.then(|| {
+    let hidden = browser.hidden_datums.contains(&feature.id);
+    let muted = (feature.suppressed || hidden).then(|| {
         ui.push_style_color(
             imgui::StyleColor::Text,
             ui.style_color(imgui::StyleColor::TextDisabled),
@@ -138,10 +139,7 @@ fn choose_on_press(
         view.picked_plane_reference = Some(format!("datum/v1/{}", feature.id.0));
     }
     if clicked && ui.is_mouse_double_clicked(MouseButton::Left) {
-        let double_click = edit::feature_double_click_action(browser, feature);
-        if double_click.enabled(state) {
-            actions.push(double_click);
-        }
+        edit::push_double_click_action(state, browser, feature, actions);
     }
 }
 fn feature_menu(
@@ -155,7 +153,8 @@ fn feature_menu(
     let Some(_menu) = ui.begin_popup(FEATURE_MENU) else {
         return;
     };
-    if crate::browser::browser_import::reference_menu(ui, state, browser, feature, actions) {
+    if crate::browser::browser_ucs::custom_feature_menu(ui, state, browser, feature, view, actions)
+    {
         return;
     }
     edit_sketch_row(ui, state, browser, feature, actions);
@@ -180,6 +179,7 @@ fn feature_menu(
     if ui.menu_item("Properties") {
         view.feature_properties.request(feature);
     }
+    edit::datum_visibility_menu_item(ui, state, browser, feature, actions);
     ui.separator();
     if ui.menu_item("Expand All Children") {
         view.open_branch(BrowserBranch::Feature(feature.id));

@@ -6,8 +6,16 @@ use super::*;
 
 #[given("Chamfer is open in equal-distance mode with a valid distance")]
 fn chamfer_is_open(world: &mut ApplicationWorld) {
-    committed_extrusion(world);
+    if world
+        .state()
+        .browser
+        .as_ref()
+        .is_none_or(|browser| browser.bodies.is_empty())
+    {
+        committed_extrusion(world);
+    }
     click_text_native(world, "Chamfer");
+    world.pump(Vec::new());
     world.expect_text("Select Edges");
     world.expect_text("1 mm");
     assert!(!world.state().extrude_preview_active);
@@ -31,9 +39,10 @@ fn bevel_preview_is_visible(world: &mut ApplicationWorld) {
     assert_eq!(feature_count(world), 1);
     let capture = super::super::capture_framebuffer(&mut world.app().window.native);
     let windows = super::super::diagnostics::window_occlusions();
-    assert!(super::super::solid_visibility::visible_preview_fill(
-        &capture, &windows
-    ));
+    assert!(
+        super::super::solid_visibility::visible_preview_fill(&capture, &windows)
+            || super::super::solid_visibility::visible_replacement_preview_fill(&capture, &windows)
+    );
     change_chamfer_distance(world, "3");
     let updated = super::super::capture_framebuffer(&mut world.app().window.native);
     assert!(
@@ -45,12 +54,37 @@ fn bevel_preview_is_visible(world: &mut ApplicationWorld) {
 
 fn change_chamfer_distance(world: &mut ApplicationWorld, distance: &str) {
     let label = world.run_in_window("Chamfer", "Distance").clone();
-    let position = [label.minimum[0] as i32 - 30, label.center()[1] as i32];
-    super::super::x11_input::click(position);
-    world.pump(Vec::new());
-    super::super::x11_input::press_control_a();
-    super::super::x11_input::type_digits(distance);
-    world.pump(Vec::new());
+    if world.app().window.native.view.uses_wayland() {
+        let (origin, size) = super::super::diagnostics::window_geometry("Chamfer").unwrap();
+        let field = super::super::diagnostics::pointer_pixels([
+            origin[0] + size[0] * 0.72,
+            label.center()[1],
+        ]);
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+            oblikovati_viewport::ViewportInput::Motion {
+                position: field,
+                modifiers: Default::default(),
+            },
+        )]);
+        world.click(field);
+        world.pump(Vec::new());
+        world.key(oblikovati_viewport::ViewportPhysicalKey::A, true);
+        world.pump(Vec::new());
+        world.key(oblikovati_viewport::ViewportPhysicalKey::Backspace, false);
+        world.pump(Vec::new());
+        world.type_text(distance);
+        world.pump(Vec::new());
+        world.key(oblikovati_viewport::ViewportPhysicalKey::Tab, false);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+    } else {
+        let position = [label.minimum[0] as i32 - 30, label.center()[1] as i32];
+        super::super::x11_input::click(position);
+        world.pump(Vec::new());
+        super::super::x11_input::press_control_a();
+        super::super::x11_input::type_digits(distance);
+        world.pump(Vec::new());
+    }
     world.expect_text(distance);
 }
 

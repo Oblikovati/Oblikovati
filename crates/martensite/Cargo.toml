@@ -14,7 +14,7 @@ martensite-tkgeomalgo = { git = "https://github.com/Oblikovati/Martensite", rev 
 martensite-tkgeombase = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.4.1" }
 martensite-tkernel = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.5.3" }
 martensite-tkmath = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.4.2" }
-oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "c8200b2da97c9a7dde43afb25debc977ff23b2fd", version = "=0.166.0" }
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "609c679a880b991b165c2fbc6e2cc020d511cdd4", version = "=0.167.0" }
 oblikovati-solve = { path = "../solve" }
 oblikovati-model = { path = "../model" }
 martensite-tkhlr = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.4.1" }
@@ -110,6 +110,10 @@ name = "coil"
 path = "tests/coil.rs"
 
 [[test]]
+name = "sweep_helical_spring"
+path = "tests/sweep_helical_spring.rs"
+
+[[test]]
 name = "emboss"
 path = "tests/emboss.rs"
 
@@ -132,3 +136,51 @@ path = "tests/import.rs"
 [[test]]
 name = "unwrap"
 path = "tests/unwrap.rs"
+
+[[test]]
+name = "mirror_replay"
+path = "tests/mirror_replay.rs"
+
+[[test]]
+name = "circular_pattern_replay"
+path = "tests/circular_pattern_replay.rs"
+
+[[test]]
+name = "sketch_driven_pattern_replay"
+path = "tests/sketch_driven_pattern_replay.rs"
+
+[[test]]
+name = "freeform_box_replay"
+path = "tests/freeform_box_replay.rs"
+
+[[test]]
+name = "freeform_torus_replay"
+path = "tests/freeform_torus_replay.rs"
+
+[[test]]
+name = "freeform_quadball_replay"
+path = "tests/freeform_quadball_replay.rs"
+
+[[test]]
+name = "freeform_plane_replay"
+path = "tests/freeform_plane_replay.rs"
+
+[[test]]
+name = "freeform_thicken_replay"
+path = "tests/freeform_thicken_replay.rs"
+
+[[test]]
+name = "imate_replay"
+path = "tests/imate_replay.rs"
+
+[[test]]
+name = "repair_bodies"
+path = "tests/repair_bodies.rs"
+
+[[test]]
+name = "freeform_sphere_replay"
+path = "tests/freeform_sphere_replay.rs"
+
+[[test]]
+name = "freeform_cylinder_replay"
+path = "tests/freeform_cylinder_replay.rs"

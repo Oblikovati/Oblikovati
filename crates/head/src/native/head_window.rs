@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Head window operations and lifecycle.
 use super::*;
+use oblikovati_gui::GuiConstraintCandidate;
+use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchConstraintId};
+
+impl NativeHeadWindow {
+    fn with_gui(&mut self, f: impl FnOnce(&mut gui_loop::NativeGui)) {
+        if let Some(gui) = self.gui.as_mut() {
+            f(gui);
+        }
+    }
+}
 
 impl HeadWindow for NativeHeadWindow {
-    fn open_directory(&mut self, path: &std::path::Path) -> Result<(), String> {
-        crate::frames::resource_browser::open_directory(path)
+    fn reveal_file(&mut self, path: &std::path::Path) -> Result<(), String> {
+        crate::frames::resource_browser::reveal_file(path)
     }
     fn synchronize_projection_extent(&mut self) -> Result<bool, String> {
         self.view.synchronize_projection_extent()
     }
-    fn hovered_constraint_glyph(
-        &self,
-    ) -> Option<(
-        oblikovati_model::document_sketch::DocumentSketchId,
-        oblikovati_model::sketch::SketchConstraintId,
-    )> {
+    fn hovered_constraint_glyph(&self) -> Option<(DocumentSketchId, SketchConstraintId)> {
         self.glyph_target
     }
-    fn hovered_constraint_glyphs(
-        &self,
-    ) -> Option<(
-        oblikovati_model::document_sketch::DocumentSketchId,
-        Vec<oblikovati_gui::GuiConstraintCandidate>,
-    )> {
+    fn hovered_constraint_glyphs(&self) -> Option<(DocumentSketchId, Vec<GuiConstraintCandidate>)> {
         self.glyph_candidates.clone()
     }
     fn capture_window(&self) -> Result<oblikovati_viewport::ViewportCapture, String> {
@@ -215,10 +215,13 @@ impl HeadWindow for NativeHeadWindow {
             gui.request_extrusion();
         }
     }
+    fn extrude_profile_target(&self) -> Option<oblikovati_gui::GuiExtrudeProfilePick> {
+        self.gui
+            .as_ref()
+            .and_then(|gui| gui.extrude_profile_target())
+    }
     fn request_revolve(&mut self) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.request_revolve();
-        }
+        self.with_gui(gui_loop::NativeGui::request_revolve);
     }
     fn has_pending_ribbon_model_pick(&self) -> bool {
         self.gui
@@ -226,24 +229,19 @@ impl HeadWindow for NativeHeadWindow {
             .is_some_and(|gui| gui.has_pending_ribbon_model_pick())
     }
     fn resolve_ribbon_model_pick(&mut self, face: bool) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.resolve_ribbon_model_pick(face);
-        }
+        self.with_gui(|gui| gui.resolve_ribbon_model_pick(face));
     }
     fn resolve_extrusion_model_pick(&mut self, hit: &mut dyn FnMut() -> Option<(u64, String)>) {
-        self.gui
-            .iter_mut()
-            .for_each(|gui| gui.resolve_extrusion_model_pick(&mut *hit));
+        self.with_gui(|gui| gui.resolve_extrusion_model_pick(&mut *hit));
     }
     fn reject_dimension_edit(&mut self, value: &oblikovati_gui::GuiDimensionValue, cause: &str) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.reject_dimension_edit(value, cause);
-        }
+        self.with_gui(|gui| gui.reject_dimension_edit(value, cause));
+    }
+    fn reject_dimension_properties(&mut self, cause: &str) {
+        self.with_gui(|gui| gui.reject_dimension_properties(cause));
     }
     fn reject_extrusion(&mut self, request: &oblikovati_gui::GuiExtrudePreview, cause: &str) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.reject_extrusion(request, cause);
-        }
+        self.with_gui(|gui| gui.reject_extrusion(request, cause));
     }
     fn reject_offset_plane(
         &mut self,
@@ -252,27 +250,24 @@ impl HeadWindow for NativeHeadWindow {
         offset: &str,
         cause: &str,
     ) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.reject_offset_plane(document, base, offset, cause);
-        }
+        self.with_gui(|gui| gui.reject_offset_plane(document, base, offset, cause));
     }
     fn reject_extrusion_edit(
         &mut self,
         request: &oblikovati_gui::GuiExtrudeEditRequest,
         cause: &str,
     ) {
-        if let Some(gui) = self.gui.as_mut() {
-            gui.reject_extrusion_edit(request, cause);
-        }
+        self.with_gui(|gui| gui.reject_extrusion_edit(request, cause));
     }
     fn set_datum_planes(&mut self, update: &crate::HeadDatumPlaneUpdate) -> Result<bool, String> {
         let changed = self.view.set_datum_planes(&update.planes)?;
+        let axes_changed = self.view.set_datum_axes(&update.axes)?;
         let declined = self.datum_declines != update.declines;
         if declined {
             self.datum_declines.clone_from(&update.declines);
             self.refresh_title()?;
         }
-        Ok(changed || declined)
+        Ok(changed || axes_changed || declined)
     }
     fn submit_sketch_scene(&mut self, update: crate::HeadSketchSceneUpdate) -> Result<(), String> {
         self.update_sketch_scene(update)
@@ -407,16 +402,23 @@ impl HeadWindow for NativeHeadWindow {
     }
 
     fn show_command_notice(&mut self, notice: crate::DesktopCommandNotice) -> Result<(), String> {
-        if let (crate::DesktopCommandNotice::SavePathRequired { document }, Some(gui)) =
-            (&notice, &mut self.gui)
-        {
-            gui.request_save_path(*document)?;
+        use crate::DesktopCommandNotice::{SavePathRequired, SaveRequiresExitEnvironment};
+        if let Some(gui) = &mut self.gui {
+            match &notice {
+                SavePathRequired { document } => gui.request_save_path(*document)?,
+                SaveRequiresExitEnvironment { document } => {
+                    gui.request_save_exit_environment(*document);
+                }
+                _ => {
+                    self.command_notice =
+                        (notice != crate::DesktopCommandNotice::Ready).then_some(notice);
+                    return self.refresh_title();
+                }
+            }
             self.command_notice = None;
             return self.refresh_title();
         }
-        if self.gui.is_none() {
-            self.view.set_status_text(&notice.message())?;
-        }
+        self.view.set_status_text(&notice.message())?;
         self.command_notice = (notice != crate::DesktopCommandNotice::Ready).then_some(notice);
         self.refresh_title()
     }
@@ -447,9 +449,10 @@ impl HeadWindow for NativeHeadWindow {
         self.publish_isometric_preview(document)
     }
     fn request_application_close_confirmation(&mut self) -> Result<(), String> {
-        let gui = self.gui.as_mut().ok_or_else(|| {
-            "application close confirmation: expected an initialized GUI".to_string()
-        })?;
+        let gui = self
+            .gui
+            .as_mut()
+            .ok_or("application close confirmation: expected an initialized GUI")?;
         gui.request_application_close();
         Ok(())
     }
@@ -462,18 +465,18 @@ impl HeadWindow for NativeHeadWindow {
     }
     fn wait(&mut self, timeout: Option<std::time::Duration>) -> Result<bool, String> {
         #[cfg(target_arch = "wasm32")]
-        {
+        return {
             let _ = timeout;
             self.wake.consume()
-        }
+        };
         #[cfg(not(target_arch = "wasm32"))]
         {
             let windows = self.drawing_windows.targets();
             #[cfg(target_os = "linux")]
             let ready = match self.clipboard.endpoint() {
-                Some(clipboard) => self.view.wait_events_for_windows_with_clipboard(
-                    &windows, &self.wake, clipboard, timeout,
-                ),
+                Some(cb) => self
+                    .view
+                    .wait_events_for_windows_with_clipboard(&windows, &self.wake, cb, timeout),
                 None => self
                     .view
                     .wait_events_for_windows(&windows, &self.wake, timeout),

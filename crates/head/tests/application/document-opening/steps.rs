@@ -116,14 +116,6 @@ pub(super) fn open_dialog(world: &mut ApplicationWorld) {
     settle(world);
     world.expect_text("Look in");
 }
-pub(super) fn browse_assembly_component(world: &mut ApplicationWorld) {
-    let browse = world.run("Browse...");
-    // The draw packet can group the preceding Component label with the button.
-    let glyph_height = browse.maximum[1] - browse.minimum[1];
-    let point = [browse.maximum[0] - glyph_height, browse.center()[1]];
-    world.click(super::diagnostics::pointer_pixels(point));
-    world.expect_text("Look in");
-}
 pub(super) fn look_in(world: &mut ApplicationWorld, folder: &Path) {
     world.enter_in_field("Look in", folder.to_str().unwrap());
     settle(world);
@@ -137,7 +129,7 @@ pub(super) fn choose_open(world: &mut ApplicationWorld) {
         .find(|run| run.text == "Open")
         .cloned()
         .expect("expected the dialog's Open");
-    world.click(open.center().map(|value| value as i32));
+    world.click(super::diagnostics::pointer_pixels(open.center()));
     settle(world);
     world.pump(Vec::new());
 }
@@ -334,6 +326,9 @@ fn drawing_details(world: &mut ApplicationWorld) {
 #[when("I choose Options")]
 #[when("the user chooses Options")]
 fn choose_options(world: &mut ApplicationWorld) {
+    if super::drawing_general_dimension::click_options_if_style_editor_open(world) {
+        return;
+    }
     choose_pane(world, "Options");
 }
 #[then("the drawing options include Load in Defer Mode and Skip all unresolved files")]

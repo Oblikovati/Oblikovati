@@ -10,6 +10,9 @@ pub enum SketchGeometricConstraintCreation {
     Fix {
         point: SketchEntityId,
     },
+    FixCircle {
+        circle: SketchEntityId,
+    },
     Ground {
         entity: SketchEntityId,
     },
@@ -41,6 +44,14 @@ impl SketchGeometricConstraintCreation {
                 point: *point,
                 position: geometry.point(*point)?.position,
             },
+            Self::FixCircle { circle } => {
+                let shape = geometry.circle(*circle)?;
+                PlanarConstraint::FixCircle {
+                    circle: *circle,
+                    center: geometry.point(shape.center)?.position,
+                    radius: shape.radius,
+                }
+            }
             Self::LineTangent { line, curve } => PlanarConstraint::LineTangent {
                 line: *line,
                 curve: *curve,
@@ -75,6 +86,18 @@ impl SketchGeometricConstraintCreation {
                     },
                 )
             }
+            Self::FixCircle { circle } => {
+                let shape = geometry.circle(*circle)?;
+                let center = geometry.point(shape.center)?.position;
+                geometry.add_constraint(
+                    id,
+                    PlanarConstraint::FixCircle {
+                        circle: *circle,
+                        center,
+                        radius: shape.radius,
+                    },
+                )
+            }
             Self::LineTangent { line, curve } => geometry.add_line_tangent(id, *line, *curve),
             Self::CircularTangent { curves } => geometry.add_circular_tangent(id, *curves),
         }
@@ -85,6 +108,7 @@ fn require_direct_relation(relation: &PlanarConstraint) -> Result<(), SketchErro
         || matches!(
             relation,
             PlanarConstraint::Fix { .. }
+                | PlanarConstraint::FixCircle { .. }
                 | PlanarConstraint::Ground { .. }
                 | PlanarConstraint::LineTangent { .. }
                 | PlanarConstraint::CircularTangent { .. }

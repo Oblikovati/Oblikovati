@@ -162,6 +162,7 @@ fn opening_an_assembly_displays_its_referenced_part() {
     );
     let before = neutral_assembly_bounds(&mut world);
     occurrence_menu(&mut world, "Part:1", "Suppress");
+    world.click_text("OK");
     assert_eq!(
         world
             .app()
@@ -200,7 +201,8 @@ fn opening_an_assembly_displays_its_referenced_part() {
             .visible_bodies,
         1
     );
-    occurrence_menu(&mut world, "Part:1", "Unsuppress");
+    occurrence_menu(&mut world, "Part:1", "Suppress");
+    world.click_text("OK");
     assert_eq!(
         world
             .app()

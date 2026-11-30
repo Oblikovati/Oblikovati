@@ -64,8 +64,17 @@ fn generic_fields(world: &mut ApplicationWorld) {
 #[then("OK and Apply are disabled before edits")]
 #[then("OK and Apply are disabled until another edit")]
 fn clean_dialog(world: &mut ApplicationWorld) {
+    let window = active_asset_editor();
     for label in ["OK", "Apply"] {
-        assert!(world.run_in_window(EDITOR, label).alpha < u8::MAX);
+        assert!(world.run_in_window(window, label).alpha < u8::MAX);
+    }
+}
+
+fn active_asset_editor() -> &'static str {
+    if diagnostics::window_geometry("###material-editor").is_some() {
+        "###material-editor"
+    } else {
+        EDITOR
     }
 }
 
@@ -162,7 +171,7 @@ fn rename(world: &mut ApplicationWorld, name: String) {
 
 #[when("I choose Apply")]
 fn apply(world: &mut ApplicationWorld) {
-    click_in(world, EDITOR, "Apply");
+    click_in(world, active_asset_editor(), "Apply");
 }
 
 #[then(expr = "the Appearance Editor remains open with {string} in its title")]

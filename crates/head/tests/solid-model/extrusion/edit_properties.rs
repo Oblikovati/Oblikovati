@@ -96,6 +96,27 @@ fn depth_preview(world: &mut ApplicationWorld) {
 
 #[when("the user cancels the edit")]
 fn cancel_edit(world: &mut ApplicationWorld) {
+    if super::super::assembly_joint_dialog::handle_cancel_edit(world)
+        || super::super::common_relationship_edit::handle_cancel_edit(world)
+    {
+        return;
+    }
+    for window in ["Shell", "Split", "Move Bodies", "Simplify"] {
+        if diagnostics::window_geometry(window).is_some() {
+            let center = world.run_in_window(window, "Cancel").center();
+            world.click(diagnostics::pointer_pixels(center));
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
+    }
+    if diagnostics::window_geometry("Thread").is_some() {
+        let cancel = diagnostics::pointer_pixels(world.run_in_window("Thread", "Cancel").center());
+        world.click(cancel);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     super::cancel_extrusion(world);
 }
 

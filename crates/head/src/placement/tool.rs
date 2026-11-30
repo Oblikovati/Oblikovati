@@ -47,6 +47,7 @@ pub enum SketchPlacementTool {
     ThreePointCircle {
         options: CircumcircleOptions,
     },
+    TangentCircle,
     Rectangle,
     CenterRectangle,
     CenterPointArc,
@@ -54,8 +55,10 @@ pub enum SketchPlacementTool {
     ThreePointArc {
         options: CircumcircleOptions,
     },
+    TangentArc,
     ThreePointRectangle,
     ThreePointCenterRectangle,
+    SplineInterpolation,
 }
 #[cfg(any(
     target_os = "linux",
@@ -103,11 +106,14 @@ impl SketchPlacementTool {
             Self::Ellipse => "Ellipse",
             Self::CenterPointArc => "Centre-point arc",
             Self::ThreePointArc { .. } => "Three-point arc",
+            Self::TangentArc => "Tangent arc",
             Self::ThreePointCircle { .. } => "Three-point circle",
+            Self::TangentCircle => "Tangent circle",
             Self::Rectangle => "Rectangle",
             Self::CenterRectangle => "Center rectangle",
             Self::ThreePointRectangle => "Three-point rectangle",
             Self::ThreePointCenterRectangle => "Three-point center rectangle",
+            Self::SplineInterpolation => "Spline Interpolation",
         }
     }
     pub(crate) fn point_count(self) -> usize {
@@ -119,10 +125,13 @@ impl SketchPlacementTool {
             | Self::MidpointLine
             | Self::Rectangle
             | Self::CenterRectangle
+            | Self::TangentArc
+            | Self::SplineInterpolation
             | Self::Polygon { .. } => 2,
             Self::ThreePointRectangle
             | Self::ThreePointCenterRectangle
             | Self::ThreePointCircle { .. }
+            | Self::TangentCircle
             | Self::ThreePointArc { .. }
             | Self::CenterPointArc
             | Self::Ellipse
@@ -176,8 +185,14 @@ impl SketchPlacementTool {
             Self::ThreePointArc { options } => {
                 circular_recipe([first, cursor, next], Circular::Arc, options, service)
             }
+            Self::TangentArc => {
+                return Err("tangent arc requires a picked curve endpoint".into());
+            }
             Self::ThreePointCircle { options } => {
                 circular_recipe([first, next, cursor], Circular::Circle, options, service)
+            }
+            Self::TangentCircle => {
+                return Err("tangent circle requires three picked support lines".into());
             }
             Self::Ellipse => ellipse_recipe::from_clicks([first, next, cursor]),
             Self::Polygon { sides } => {
@@ -196,6 +211,9 @@ impl SketchPlacementTool {
                 Recipe::three_point_center_rectangle([first, next], cursor)
             }
             Self::ThreePointRectangle => Recipe::three_point_rectangle([first, next], cursor),
+            Self::SplineInterpolation => {
+                return Err("spline interpolation commits fit points directly".into());
+            }
         };
         result.map_err(|cause| cause.to_string())
     }
@@ -229,6 +247,7 @@ impl SketchPlacementTool {
             // The end's distance and direction become its point; only the radius outlives them.
             (Self::ThreePointArc { .. }, 1) => 0..2,
             (Self::ThreePointArc { .. }, 2) => 0..1,
+            (Self::TangentArc, 1) => 0..1,
             _ if stage + 1 == self.point_count() => 0..self.typed_field_count(),
             _ => 0..0,
         }
@@ -301,6 +320,15 @@ impl SketchPlacementTool {
             (Self::ThreePointArc { .. }, 0) => return "Select start of arc".into(),
             (Self::ThreePointArc { .. }, 1) => return "Select end of arc".into(),
             (Self::ThreePointArc { .. }, _) => return "Select point on arc".into(),
+            (Self::TangentArc, 0) => return "Select start point".into(),
+            (Self::TangentArc, _) => return "Select end point".into(),
+            (Self::TangentCircle, 0) => return "Select first line".into(),
+            (Self::TangentCircle, 1) => return "Select second line".into(),
+            (Self::TangentCircle, _) => return "Select third line to create a circle".into(),
+            (Self::SplineInterpolation, 0) => {
+                return "Select first point of spline or drag off an existing endpoint for tangent connection".into();
+            }
+            (Self::SplineInterpolation, _) => return "Select next point".into(),
             _ => {}
         }
         let labels = self.point_labels();
@@ -325,12 +353,14 @@ impl SketchPlacementTool {
                 "the second circumference point",
                 "the third circumference point",
             ],
+            Self::TangentCircle => &["the first line", "the second line", "the third line"],
             Self::CenterPointArc | Self::CenterPointArcSlot { .. } => {
                 &["the centre point", "the start point", "the end point"]
             }
             Self::ThreePointArc { .. } | Self::ThreePointArcSlot { .. } => {
                 &["the start point", "the end point", "a point on the arc"]
             }
+            Self::TangentArc => &["the start point", "the end point"],
             Self::Rectangle => &["the first corner", "the opposite corner"],
             Self::CenterRectangle => &["the centre point", "a corner"],
             Self::ThreePointCenterRectangle => {
@@ -341,6 +371,7 @@ impl SketchPlacementTool {
                 "the second base point",
                 "the height point",
             ],
+            Self::SplineInterpolation => &["the first point", "the next point"],
         }
     }
 }

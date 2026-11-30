@@ -68,6 +68,10 @@ impl PickCandidates {
         self.coverage = PickCoverage::NamedEdgesAndFaces;
     }
 
+    pub(crate) fn retain_targets(&mut self, mut keep: impl FnMut(&PickTarget) -> bool) {
+        self.candidates.retain(|candidate| keep(&candidate.target));
+    }
+
     pub(crate) fn push(&mut self, target: PickTarget, line_parameter: f64) -> Result<(), String> {
         if !line_parameter.is_finite() {
             return Err(format!(
@@ -153,6 +157,12 @@ impl PickCandidates {
             return Ok(None);
         };
         select_ranked(accepted, ambient, depth, window, self.coverage)
+    }
+
+    pub(crate) fn into_sorted_targets(mut self) -> Vec<PickTarget> {
+        self.candidates
+            .sort_by(|a, b| a.line_parameter.total_cmp(&b.line_parameter));
+        self.candidates.into_iter().map(|hit| hit.target).collect()
     }
 }
 

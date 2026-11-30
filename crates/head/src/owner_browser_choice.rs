@@ -17,14 +17,34 @@ impl<
         choice: &oblikovati_gui::GuiBrowserChoice,
     ) -> Result<bool, String> {
         use oblikovati_gui::GuiBrowserChoice::{
-            ActivateModelState, ActivatePartView, Body, BodyVisible, CopyModelState, CopyPartView,
-            CreateModelState, LockPartView, Nothing, Occurrence, PartViewAnnotationScale,
-            PartViewAutosave, PartViewBodyVisibility, PublishPartView, RenameModelState,
-            RenamePartView, RestorePartViewCamera, Root, SavePartViewCamera,
-            SetOccurrenceSuppressed, ShowFeatureDimensions, SketchDimensionsShown,
-            ToggleModelStateEditScope,
+            ActivateIpartMember, ActivateModelState, ActivatePartView, AddRigidRelationship, Body,
+            BodyVisible, CopyModelState, CopyPartView, CreateModelState, DatumVisible,
+            LockPartView, Nothing, Occurrence, PartViewAnnotationScale, PartViewAutosave,
+            PartViewBodyVisibility, PublishPartView, RenameModelState, RenamePartView,
+            RestorePartViewCamera, Root, SavePartViewCamera, SelectOtherChoose, SelectOtherOpen,
+            SelectOtherToggleList, SetOccurrenceEnabled, SetOccurrenceGrounded,
+            SetOccurrenceSuppressed, SetOccurrenceVisible, ShowFeatureDimensions,
+            SketchDimensionsShown, ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
+        if let Body { key, feature, .. } = choice
+            && let Some(changed) = self.handle_mirror_browser_body(document, *feature, key)?
+        {
+            return Ok(changed);
+        }
+        if let Body { key, .. } = choice
+            && let Some(changed) = self.handle_sketch_driven_pattern_browser_body(document, key)?
+        {
+            return Ok(changed);
+        }
+        if let Body { key, .. } = choice {
+            let _ = self.handle_move_body_browser_body(document, key)?;
+        }
+        if self.create_features.repair_bodies.dialog_active
+            && let Body { feature, .. } = choice
+        {
+            return self.try_select_repair_body_feature(document, *feature);
+        }
         if matches!(choice, Body { toggle: true, .. })
             && self.chosen_model_face(document).is_some()
             && self.current_face_appearance_picks(document).is_empty()
@@ -33,29 +53,75 @@ impl<
                 "document {document}: expected a named face before extending the selection"
             ));
         }
+        if let SetOccurrenceEnabled { path, enabled } = choice {
+            self.document_host()
+                .set_occurrence_enabled(document, path, *enabled)
+                .map_err(|cause| cause.to_string())?;
+            return Ok(true);
+        }
+        if let SetOccurrenceGrounded { path, grounded } = choice {
+            self.document_host()
+                .set_occurrence_grounded(document, path, *grounded)
+                .map_err(|cause| cause.to_string())?;
+            return Ok(true);
+        }
+        if let AddRigidRelationship { first, second } = choice {
+            self.document_host()
+                .add_occurrence_rigid_relationship(document, first, second)
+                .map_err(|cause| cause.to_string())?;
+            return Ok(true);
+        }
+        if matches!(choice, SelectOtherOpen) {
+            return self.handle_select_other_open(document);
+        }
+        if matches!(choice, SelectOtherToggleList) {
+            return self.handle_select_other_toggle_list(document);
+        }
+        if let SelectOtherChoose(path) = choice {
+            return self.handle_select_other_choose(document, path);
+        }
+        if let SetOccurrenceVisible { path, visible } = choice {
+            self.document_host()
+                .set_occurrence_visible(document, path, *visible)
+                .map_err(|cause| cause.to_string())?;
+            if !visible && self.selected_occurrence.as_ref() == Some(&(document, path.clone())) {
+                self.selected_occurrence = None;
+                self.clear_assembly_selection_focus();
+            }
+            return Ok(true);
+        }
         if let SetOccurrenceSuppressed { path, suppressed } = choice {
             self.document_host()
                 .set_occurrence_suppressed(document, path, *suppressed)
                 .map_err(|cause| cause.to_string())?;
             self.selected_occurrence = None;
+            self.clear_assembly_selection_focus();
             self.model_face = None;
             self.model_edges.clear();
             self.face_appearance_picks.clear();
             return Ok(true);
         }
         if let Occurrence(path) = choice {
+            if let Some(changed) = self.copy_components_select_occurrence(document, path)? {
+                return Ok(changed);
+            }
             let browser = self.gui_browser_snapshot(document)?;
             if !super::model_browser::occurrences::contains_occurrence(&browser.occurrences, path) {
                 return Err(format!(
                     "occurrence path {path:?}: expected a current assembly occurrence"
                 ));
             }
+            let _ = self.handle_assembly_mirror_browser_occurrence(document, path)?;
+            let _ = self.handle_assembly_pattern_browser_occurrence(document, path)?;
             self.files
                 .commands(document)
                 .map_err(|cause| cause.to_string())?
                 .set_browser_sketch_selection(None, SelectionClickMode::Replace, false)
                 .map_err(|cause| cause.to_string())?;
             self.selected_occurrence = Some((document, path.clone()));
+            self.create_features.assembly_selection.focused_occurrence =
+                Some((document, path.clone()));
+            self.create_features.assembly_selection.viewport_picked = false;
             self.model_face = None;
             self.model_edges.clear();
             self.face_appearance_picks.clear();
@@ -163,12 +229,18 @@ impl<
                 .map_err(|cause| cause.to_string())?;
             return Ok(true);
         }
+        if let ActivateIpartMember(id) = choice {
+            return self.activate_ipart_member(document, *id);
+        }
         if let ShowFeatureDimensions(feature) = choice {
             self.shown_feature_dimensions = feature.map(|feature| (document, feature));
             return Ok(true);
         }
         if let SketchDimensionsShown { sketch, shown } = choice {
             return self.set_sketch_dimensions_shown(document, *sketch, *shown);
+        }
+        if let DatumVisible { feature, visible } = choice {
+            return self.set_datum_visible(document, *feature, *visible);
         }
         if let BodyVisible { key, visible } = choice {
             use oblikovati_api::contract::PartDesignView as _;
@@ -182,8 +254,8 @@ impl<
                 .as_ref()
                 .and_then(|views| views.active())
                 .map(|view| view.id());
-            if let Some(id) = active {
-                oblikovati_api::client::Client::new(self.document_host())
+            if let Some(id) = active
+                && oblikovati_api::client::Client::new(self.document_host())
                     .part_design_views()
                     .set_body_visibility(
                         &oblikovati_api::wire::SetPartDesignViewBodyVisibilityArgs {
@@ -192,7 +264,8 @@ impl<
                             visible: *visible,
                         },
                     )
-                    .map_err(|cause| cause.to_string())?;
+                    .is_ok()
+            {
                 return Ok(true);
             }
         }
@@ -215,10 +288,19 @@ impl<
             | RenameModelState { .. }
             | RenamePartView { .. }
             | ActivateModelState(_)
+            | ActivateIpartMember(_)
             | ToggleModelStateEditScope
             | ShowFeatureDimensions(_)
             | SketchDimensionsShown { .. }
+            | DatumVisible { .. }
+            | SetOccurrenceEnabled { .. }
+            | SetOccurrenceGrounded { .. }
+            | AddRigidRelationship { .. }
+            | SelectOtherOpen
+            | SelectOtherToggleList
+            | SelectOtherChoose(_)
             | SetOccurrenceSuppressed { .. }
+            | SetOccurrenceVisible { .. }
             | Occurrence(_) => {}
             Nothing => {
                 commands
@@ -243,11 +325,22 @@ impl<
                 commands.set_body_visible(key, *visible)?;
             }
         }
+        if let Body { key, .. } = choice
+            && self.pick_stitch_browser_body(document, key)?
+        {
+            return Ok(true);
+        }
         if matches!(choice, Nothing | Root | Body { toggle: false, .. }) {
             self.model_face = None;
             self.model_edges.clear();
             self.face_appearance_picks.clear();
             self.selected_occurrence = None;
+            if matches!(choice, Root | Body { toggle: false, .. }) {
+                self.clear_assembly_selection_focus();
+            } else {
+                self.create_features.assembly_selection.viewport_picked = false;
+                self.create_features.assembly_selection.select_other = None;
+            }
         }
         Ok(true)
     }

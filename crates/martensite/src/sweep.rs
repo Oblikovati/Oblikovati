@@ -2,6 +2,7 @@
 //! Build a solid from a current sketch region and directed planar path.
 mod fixed;
 mod path;
+mod spatial;
 mod surface;
 mod taper;
 use crate::{
@@ -71,6 +72,10 @@ pub fn build_sweep(
     policy: PrismResolutionPolicy,
 ) -> Result<SweepCandidate, EvaluationFailure> {
     let resolution = policy.for_sketch(&input.profile)?;
+    if let oblikovati_model::feature::sketch_sweep::ResolvedSweepPath::Spatial(spatial) = input.path
+    {
+        return spatial::build_spatial_sweep(input, spatial, resolution);
+    }
     if input.orientation == oblikovati_model::feature::sketch_sweep::SketchSweepOrientation::Fixed {
         let (shape, faces) = fixed::build(input, resolution)?;
         return checked_candidate(shape, faces, 0., resolution);
@@ -82,9 +87,16 @@ pub fn build_sweep(
         let (shape, faces) = taper::build(input, resolution)?;
         return checked_candidate(shape, faces, 0., resolution);
     }
+    let Some(planar_path) = input.path.into_planar() else {
+        return Err(Phase::Input.refused(
+            Kind::InvalidInput,
+            Entity::Body,
+            "sweep: expected a planar path sketch".into(),
+        ));
+    };
     let regions = resolved_regions(input.profile, PrismResolutionPolicy::Fixed(resolution))?;
     let region = selected_region(regions.as_ref(), input.boundary)?;
-    let path = path::build_path(input.path, input.traversal)?;
+    let path = path::build_path(planar_path, input.traversal)?;
     let mut maker =
         BRepOffsetAPIMakePipe::new(&path.wire, region.face().as_ref()).map_err(|cause| {
             sweep_failure("expected a sweep from the supplied region and path", cause)

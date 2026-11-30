@@ -37,17 +37,18 @@ pub fn fit_band(nominal_mm: f64, class: &str) -> Result<FitBand, FitError> {
         class: class.into(),
         expected,
     };
-    let (letter, grade) = parse_class(class)
-        .ok_or_else(|| reject("d/D, f/F, g/G, h/H, or js/JS followed by grade 5 through 11"))?;
+    let (letter, grade) = parse_class(class).ok_or_else(|| {
+        reject("d/D, f/F, g/G, h/H, js/JS, or zc/ZC followed by grade 5 through 11")
+    })?;
     if !nominal_mm.is_finite() || nominal_mm <= 3.0 || nominal_mm > 500.0 {
         return Err(reject("a finite nominal size in (3, 500] mm"));
     }
     let step = table::STEPS
         .iter()
         .position(|step| nominal_mm <= step.upper_mm)
-        .expect("bounded nominal size");
+        .ok_or_else(|| reject("a finite nominal size in (3, 500] mm"))?;
     let width = f64::from(table::STEPS[step].widths_um[grade - 5]);
-    Ok(resolve_band(letter, width, &table::STEPS[step]))
+    Ok(resolve_band(nominal_mm, letter, width, &table::STEPS[step]))
 }
 
 fn parse_class(class: &str) -> Option<(&str, usize)> {
@@ -55,7 +56,7 @@ fn parse_class(class: &str) -> Option<(&str, usize)> {
     let (letter, grade) = class.split_at(digit);
     if !matches!(
         letter,
-        "d" | "D" | "f" | "F" | "g" | "G" | "h" | "H" | "js" | "JS"
+        "d" | "D" | "f" | "F" | "g" | "G" | "h" | "H" | "js" | "JS" | "zc" | "ZC"
     ) {
         return None;
     }
@@ -66,12 +67,29 @@ fn parse_class(class: &str) -> Option<(&str, usize)> {
     Some((letter, numeric))
 }
 
-fn resolve_band(letter: &str, width: f64, step: &table::FitStep) -> FitBand {
+fn resolve_band(nominal_mm: f64, letter: &str, width: f64, step: &table::FitStep) -> FitBand {
     if matches!(letter, "js" | "JS") {
         // #3573: preserve half-micrometres; Go rounded these bands outward.
         return FitBand {
             upper_mm: width / 2000.0,
             lower_mm: -width / 2000.0,
+        };
+    }
+    if matches!(letter, "zc" | "ZC") {
+        let ei = f64::from(
+            table::ZC_SHAFT_EI_UM
+                .iter()
+                .find(|(upper, _)| nominal_mm <= *upper)
+                .map_or(2500, |(_, ei)| *ei),
+        );
+        let (upper, lower) = if letter == "zc" {
+            (ei + width, ei)
+        } else {
+            (-ei, -ei - width)
+        };
+        return FitBand {
+            upper_mm: upper / 1000.0,
+            lower_mm: lower / 1000.0,
         };
     }
     let upper = shaft_deviation(letter, step);

@@ -79,13 +79,30 @@ macro_rules! desktop_part_view_work {
         ) -> Result<bool, String> {
             self.jump_history_action_with_window(document, position, window)
         }
+        fn view_visibility_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiViewVisibilityAction,
+        ) -> Result<bool, String> {
+            self.view_visibility_command(action)
+        }
         fn process_live_window_inputs(
             &mut self,
             inputs: &[oblikovati_viewport::ViewportEvent],
             window: &mut dyn crate::HeadWindow,
         ) -> Result<bool, String> {
             let cue_changed = self.update_model_pick_cue(inputs, window);
-            Ok(self.process_live_placement_inputs(inputs, window)? || cue_changed)
+            let ucs_changed = self.process_ucs_inputs(inputs);
+            let wp_cancelled = self.handle_work_point_escape(inputs);
+            let copy_changed = self.process_copy_components_inputs(inputs, window)?;
+            let free_move_changed = self.process_assembly_free_move_inputs(inputs);
+            let spatial_line_changed = self.process_spatial_line_inputs(inputs, window)?;
+            Ok(self.process_live_placement_inputs(inputs, window)?
+                || cue_changed
+                || ucs_changed
+                || wp_cancelled
+                || copy_changed
+                || free_move_changed
+                || spatial_line_changed)
         }
         fn poll_window(
             &mut self,

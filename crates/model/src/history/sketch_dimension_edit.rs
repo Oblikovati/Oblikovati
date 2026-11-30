@@ -17,6 +17,9 @@ pub struct SketchDimensionEdit {
     pub reference: Option<bool>,
     pub drive_limits: Option<SketchDimensionLimits>,
 }
+/// Collapsed arc diameter in working units (cm): displays as 0 mm while keeping positive solver radius.
+const COLLAPSED_ARC_DIAMETER_CM: f64 = 1e-6;
+
 impl DocumentSnapshot {
     /// Edit one dimension on an isolated candidate, retaining its expression unless limits clamp it.
     /// Example: `snapshot.edit_sketch_dimension(sketch, dimension, &edit)?;` inside an edit.
@@ -27,16 +30,54 @@ impl DocumentSnapshot {
         edit: &SketchDimensionEdit,
     ) -> Result<(), SketchError> {
         let mut candidate = self.clone();
-        candidate.apply_dimension_edit(sketch, dimension, edit)?;
+        candidate.apply_dimension_edit(sketch, dimension, edit, false)?;
         self.parameters = candidate.parameters;
         self.sketches = candidate.sketches;
         Ok(())
+    }
+    /// Edit one dimension, optionally scaling ungrounded sketch geometry when it is the first driving dimension.
+    pub fn edit_sketch_dimension_auto_scale(
+        &mut self,
+        sketch: DocumentSketchId,
+        dimension: SketchConstraintId,
+        edit: &SketchDimensionEdit,
+        auto_scale_initial: bool,
+    ) -> Result<(), SketchError> {
+        let mut candidate = self.clone();
+        candidate.apply_dimension_edit(sketch, dimension, edit, auto_scale_initial)?;
+        self.parameters = candidate.parameters;
+        self.sketches = candidate.sketches;
+        Ok(())
+    }
+    /// Check whether converting a driven dimension to driving (Normal) would over-constrain the sketch.
+    /// Example: `snapshot.driving_dimension_would_overconstrain(sketch, dimension)?;`.
+    pub fn driving_dimension_would_overconstrain(
+        &self,
+        sketch: DocumentSketchId,
+        dimension: SketchConstraintId,
+    ) -> Result<bool, SketchError> {
+        let geometry = self.sketches.get(sketch)?.geometry();
+        if !geometry.dimension_is_reference(dimension)? {
+            return Ok(false);
+        }
+        let anchors = self.resolve_sketch_projected_points(sketch)?;
+        let tol = SolveOptions::default().rank_tolerance;
+        let prior = geometry
+            .analyze_with_grounded_points(&self.parameters, &anchors, tol)?
+            .redundant_equations;
+        let mut candidate = geometry.clone();
+        candidate.set_dimension_reference(dimension, false)?;
+        let after = candidate
+            .analyze_with_grounded_points(&self.parameters, &anchors, tol)?
+            .redundant_equations;
+        Ok(after > prior)
     }
     fn apply_dimension_edit(
         &mut self,
         sketch: DocumentSketchId,
         dimension: SketchConstraintId,
         edit: &SketchDimensionEdit,
+        auto_scale_initial: bool,
     ) -> Result<(), SketchError> {
         self.sketches
             .get(sketch)?
@@ -53,12 +94,58 @@ impl DocumentSnapshot {
         let Some(source) = &edit.target_expression else {
             return Ok(());
         };
+        if auto_scale_initial {
+            self.scale_for_initial_dimension(sketch, dimension, source)?;
+        }
         self.drive_dimension_target(sketch, dimension, source, edit.resolve_once)?;
         self.sketches
             .get(sketch)?
             .geometry()
             .validate_driving_dimension(dimension, &self.parameters)?;
         self.hold_measured_start(sketch, dimension)
+    }
+    fn scale_for_initial_dimension(
+        &mut self,
+        sketch: DocumentSketchId,
+        dimension: SketchConstraintId,
+        source: &str,
+    ) -> Result<(), SketchError> {
+        let geometry = self.sketches.get(sketch)?.geometry();
+        if geometry.dimension_is_reference(dimension)? {
+            return Ok(());
+        }
+        let driving_count = geometry
+            .dimensional_constraints()
+            .filter(|(c, _)| !geometry.dimension_is_reference(c.id).unwrap_or(true))
+            .count();
+        if driving_count != 1 {
+            return Ok(());
+        }
+        let (_, category) = geometry.dimension_source(dimension)?;
+        if category != crate::quantity::Dimension::Length {
+            return Ok(());
+        }
+        let Ok(target) = self.parameters.evaluate_scalar_expression(source, category) else {
+            return Ok(());
+        };
+        let old = geometry.measure_dimension(dimension)?.value;
+        if old <= 1e-12 || target.value <= 1e-12 || (target.value - old).abs() <= 1e-12 {
+            return Ok(());
+        }
+        let scale = target.value / old;
+        let mut grounded: Vec<SketchEntityId> = self
+            .resolve_sketch_projected_points(sketch)?
+            .into_iter()
+            .map(|p| p.id)
+            .collect();
+        for constraint in geometry.constraints() {
+            if let PlanarConstraint::Fix { point, .. } = constraint.relation {
+                grounded.push(point);
+            }
+        }
+        let mut scaled = geometry.clone();
+        scaled.scale_ungrounded(scale, &grounded)?;
+        self.sketches.replace_geometry(sketch, scaled)
     }
     /// A distance grows from its first point, an arc's turn from its center and start, a radius
     /// from its center: those hold, and what hangs off the rest follows. With them held the
@@ -135,8 +222,23 @@ impl DocumentSnapshot {
             .parameters
             .evaluate_scalar_expression(source, category)
             .map_err(|cause| drive_error(parameter, source, cause))?;
+        let collapsed_arc_zero = target.value == 0.0
+            && category == crate::quantity::Dimension::Length
+            && geometry.constraints().iter().any(|c| {
+                c.id == dimension
+                    && matches!(
+                        c.relation,
+                        PlanarConstraint::Diameter { curve, .. } if geometry.arc(curve).is_ok()
+                    )
+            });
         let limits = geometry.dimension_limits(dimension)?;
-        if resolve_once {
+        if collapsed_arc_zero {
+            let mut value = target;
+            value.value = COLLAPSED_ARC_DIAMETER_CM;
+            self.parameters
+                .set_value(parameter, value)
+                .map_err(|cause| drive_error(parameter, source, cause))?;
+        } else if resolve_once {
             self.parameters
                 .set_value(parameter, target)
                 .map_err(|cause| drive_error(parameter, source, cause))?;
@@ -200,7 +302,7 @@ fn arc_ends_at_radius(
         .find(|known| known.id == dimension)
         .map(|constraint| &constraint.relation);
     let (curve, radius) = match relation {
-        Some(PlanarConstraint::Radius { curve, .. }) => (*curve, value),
+        Some(PlanarConstraint::Radius { curve, .. }) => (*curve, value.abs()),
         Some(PlanarConstraint::Diameter { curve, .. }) => (*curve, value / 2.),
         _ => return Vec::new(),
     };

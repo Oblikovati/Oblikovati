@@ -314,12 +314,9 @@ pub(super) fn dispatch_action(
             return report(window, resource_browser::open(url).map(|()| true));
         }
         GuiShellAction::OpenDocumentFolder(document) => {
-            let result = owner.saved_document_path(*document).and_then(|file| {
-                let directory = file
-                    .parent()
-                    .ok_or_else(|| format!("file {file:?} has no parent"))?;
-                window.open_directory(directory).map(|()| true)
-            });
+            let result = owner
+                .saved_document_path(*document)
+                .and_then(|file| window.reveal_file(file).map(|()| true));
             return report(window, result);
         }
         GuiShellAction::OrientView {
@@ -380,25 +377,25 @@ pub(super) fn dispatch_action(
         return dispatch_frame_input(window, owner, &event);
     }
     let result = authoring::apply(owner, action);
-    if let Err(cause) = &result
-        && let GuiShellAction::CreateOffsetPlane {
-            document,
-            base,
-            offset,
-        } = action
-    {
-        window.reject_offset_plane(*document, *base, offset, cause);
-    }
-    if let Err(cause) = &result
-        && let GuiShellAction::EditDimensionValue(value) = action
-    {
-        window.reject_dimension_edit(value, cause);
-    }
-    if let Err(cause) = &result
-        && let GuiShellAction::EditExtrudeDistance(request)
-        | GuiShellAction::PreviewExtrudeEdit(request) = action
-    {
-        window.reject_extrusion_edit(request, cause);
+    if let Err(cause) = &result {
+        match action {
+            GuiShellAction::CreateOffsetPlane {
+                document,
+                base,
+                offset,
+            } => {
+                window.reject_offset_plane(*document, *base, offset, cause);
+            }
+            GuiShellAction::EditDimensionValue(value) => window.reject_dimension_edit(value, cause),
+            GuiShellAction::Dimension(oblikovati_gui::GuiDimensionAction::ApplyProperties(_)) => {
+                window.reject_dimension_properties(cause);
+            }
+            GuiShellAction::EditExtrudeDistance(request)
+            | GuiShellAction::PreviewExtrudeEdit(request) => {
+                window.reject_extrusion_edit(request, cause);
+            }
+            _ => {}
+        }
     }
     if let (Err(cause), GuiShellAction::CommitExtrudeDraft(draft, _, _)) = (&result, action) {
         let mut submitted = draft.clone();

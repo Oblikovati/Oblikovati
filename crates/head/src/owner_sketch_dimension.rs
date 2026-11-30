@@ -8,6 +8,10 @@ use crate::{
 use oblikovati_gui::GuiDimensionAction;
 use oblikovati_session::selection::SelectionClickMode;
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey};
+#[path = "owner_dimension_properties.rs"]
+mod dimension_properties;
+#[path = "owner_sketch_dimension_placement.rs"]
+mod placement_choice;
 
 impl<
     O: TransactionObserver,
@@ -30,6 +34,22 @@ impl<
         }
         match action {
             GuiDimensionAction::Start => self.start_dimension_tool(),
+            GuiDimensionAction::AutoDimension(sub) => self.auto_dimension_command(*sub),
+            GuiDimensionAction::SetOrientation(orientation) => {
+                self.set_dimension_orientation(orientation)
+            }
+            GuiDimensionAction::SetType(kind) => self.set_dimension_type(kind),
+            GuiDimensionAction::ToggleSelectedDriven => self.toggle_selected_dimension_driven(),
+            GuiDimensionAction::DismissStyleError => Ok(self.dismiss_driven_style_error()),
+            GuiDimensionAction::SetSelectionPriority(priority) => {
+                Ok(self.set_sketch_selection_priority(*priority))
+            }
+            GuiDimensionAction::OpenProperties => self.open_dimension_properties(),
+            GuiDimensionAction::CloseProperties => self.close_dimension_properties(),
+            GuiDimensionAction::ApplyProperties(edit) => self.apply_dimension_properties(edit),
+            GuiDimensionAction::ApplyDocumentSettings(settings) => {
+                self.apply_document_dimension_settings(settings)
+            }
             GuiDimensionAction::Apply {
                 id,
                 expression,
@@ -37,78 +57,6 @@ impl<
             } => self.accept_dimension_draft(*id, expression, *driven),
             GuiDimensionAction::Cancel { id } => self.cancel_dimension_draft(*id),
         }
-    }
-    fn resolve_placement_dimension(&mut self, action: &GuiDimensionAction) -> Result<bool, String> {
-        let (id, accept) = match action {
-            GuiDimensionAction::Apply {
-                id, driven: true, ..
-            } => (*id, true),
-            GuiDimensionAction::Cancel { id } => (*id, false),
-            _ => {
-                return Err(format!(
-                    "dimension choice {action:?}: expected driven or cancel"
-                ));
-            }
-        };
-        let valid = self
-            .placement_state()
-            .is_some_and(|tool| self.placement_context_valid(tool));
-        if !valid {
-            return Err(format!(
-                "dimension choice {id}: expected the current active sketch generation"
-            ));
-        }
-        let Some(SketchToolState::Placement(mut tool)) = self.sketch_tool.take() else {
-            return Err("dimension choice: expected an active placement".into());
-        };
-        let result = self.apply_placement_dimension_choice(&mut tool, id, accept);
-        self.sketch_tool = Some(SketchToolState::Placement(tool));
-        result
-    }
-    fn apply_placement_dimension_choice(
-        &mut self,
-        tool: &mut crate::placement_input::SketchPlacementState,
-        id: u64,
-        accept: bool,
-    ) -> Result<bool, String> {
-        if !tool
-            .pending_dimension
-            .as_ref()
-            .is_some_and(|choice| choice.id == id)
-        {
-            return Err(format!(
-                "dimension choice {id}: expected the current choice"
-            ));
-        }
-        let Some(choice) = tool.pending_dimension.take() else {
-            return Err(format!("dimension choice {id}: expected a pending choice"));
-        };
-        if accept {
-            let original = choice.clone();
-            if let Err(error) = self.accept_placement_dimension(tool, choice) {
-                tool.pending_dimension = Some(original);
-                return Err(error);
-            }
-        }
-        Ok(true)
-    }
-    fn accept_placement_dimension(
-        &mut self,
-        tool: &mut crate::placement_input::SketchPlacementState,
-        choice: crate::placement_input::PendingDimensionChoice,
-    ) -> Result<(), String> {
-        use crate::placement_input::PendingDimensionPlacement;
-        match choice.placement {
-            PendingDimensionPlacement::Recipe { recipe, mut locks } => {
-                placement_reference_lock(&mut locks, choice.index)?;
-                self.commit_pending_recipe(tool, recipe, locks)?;
-            }
-            PendingDimensionPlacement::Line { mut input, pixel } => {
-                placement_reference_lock(&mut input.locks, choice.index)?;
-                self.commit_line_input(tool, &input, pixel)?;
-            }
-        }
-        Ok(())
     }
     fn start_dimension_tool(&mut self) -> Result<bool, String> {
         self.synchronize_sketch_edit();
@@ -128,12 +76,27 @@ impl<
             serial,
             placed: None,
             cursor: None,
+            orientation_override: None,
+            curve_kind_override: None,
+            hovered_midpoint: None,
+            picked_midpoint: None,
             proposal: None,
             committed: None,
             refusal: None,
             choice_required: false,
+            duplicate_warning: false,
+            escape_once_after_accept: false,
         })));
+        self.sketch_pick_cue = None;
         self.dimension_prompt(false);
+        Ok(true)
+    }
+    fn set_dimension_orientation(&mut self, orientation: &str) -> Result<bool, String> {
+        let measure = crate::sketch_dimension::parse_orientation(orientation)?;
+        let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() else {
+            return Err("dimension orientation: expected an active dimension command".into());
+        };
+        tool.orientation_override = Some(measure);
         Ok(true)
     }
     fn accept_dimension_draft(
@@ -149,6 +112,7 @@ impl<
             .proposal
             .clone()
             .ok_or_else(|| "dimension proposal None: expected a placed request".to_string())?;
+        let edited_placed = committed.is_some();
         if let Some(owned) = committed {
             self.edit_placed_dimension(edit, &owned, expression, driven)?;
         } else {
@@ -163,6 +127,9 @@ impl<
                 .map_err(|cause| cause.to_string())?;
         }
         self.reset_dimension_draft(id)?;
+        if edited_placed && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
+            tool.escape_once_after_accept = true;
+        }
         Ok(true)
     }
     fn edit_placed_dimension(
@@ -178,10 +145,11 @@ impl<
         if target.is_none() && reference.is_none() {
             return Ok(());
         }
+        let auto_scale = self.sketch_options.auto_scale_on_initial_dimension;
         self.files
             .commands(edit.document)
             .map_err(|cause| cause.to_string())?
-            .edit_sketch_dimension(
+            .edit_sketch_dimension_auto_scale(
                 edit.sketch,
                 oblikovati_model::sketch::SketchConstraintId(owned.constraint),
                 &oblikovati_model::history::SketchDimensionEdit {
@@ -190,13 +158,40 @@ impl<
                     reference,
                     drive_limits: None,
                 },
+                auto_scale,
             )
             .map_err(|cause| cause.to_string())?;
         Ok(())
     }
     fn cancel_dimension_draft(&mut self, id: u64) -> Result<bool, String> {
-        self.checked_dimension_draft(id)?;
+        let tool = self.checked_dimension_draft(id)?;
+        let duplicate = tool.duplicate_warning;
+        let had_committed = tool.committed.is_some();
+        let linear = tool.proposal.as_ref().is_some_and(|proposal| {
+            proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_DISTANCE.0.as_ref()
+                || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_OFFSET.0.as_ref()
+                || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_RADIUS.0.as_ref()
+        });
+        if duplicate {
+            let edit = tool.edit;
+            let _ = self.clear_geometric_picks(edit);
+            if let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
+                tool.placed = None;
+                tool.proposal = None;
+                tool.refusal = None;
+                tool.duplicate_warning = false;
+                tool.curve_kind_override = None;
+            }
+            self.dimension_prompt(false);
+            return Ok(true);
+        }
         self.reset_dimension_draft(id)?;
+        if had_committed
+            && !linear
+            && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut()
+        {
+            tool.escape_once_after_accept = true;
+        }
         Ok(true)
     }
     pub(super) fn reset_dimension_draft(&mut self, id: u64) -> Result<(), String> {
@@ -262,6 +257,29 @@ impl<
                 ..
             })
         ) {
+            if tool.escape_once_after_accept {
+                tool.escape_once_after_accept = false;
+                self.dimension_prompt(false);
+                self.sketch_tool = Some(SketchToolState::Dimension(tool));
+                return true;
+            }
+            let partial = tool.picked_midpoint.take().is_some()
+                || (!self.dimension_ready(&tool).unwrap_or(false)
+                    && self
+                        .files
+                        .workspace()
+                        .session(tool.edit.document)
+                        .is_ok_and(|s| !s.selected_sketch_picks(tool.edit.sketch).is_empty()));
+            if partial {
+                let _ = self.clear_geometric_picks(tool.edit);
+                self.sketch_pick_cue = None;
+                tool.orientation_override = None;
+                tool.curve_kind_override = None;
+                self.dimension_prompt(false);
+                self.sketch_tool = Some(SketchToolState::Dimension(tool));
+                return true;
+            }
+            self.sketch_pick_cue = None;
             self.command_notice = Some(match self.clear_geometric_picks(tool.edit) {
                 Ok(()) => DesktopCommandNotice::Ready,
                 Err(cause) => DesktopCommandNotice::AuthoringFailed { cause },
@@ -289,8 +307,11 @@ impl<
         }
         if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event {
             let previous = tool.cursor.take();
+            tool.hovered_midpoint = None;
             if self.dimension_ready(tool)? {
                 tool.cursor = window.sketch_point(position, tool.edit.plane)?;
+            } else {
+                self.dimension_hover_cue(tool, position, window)?;
             }
             return Ok(previous != tool.cursor);
         }
@@ -320,6 +341,22 @@ impl<
             }
         };
         tool.proposal = Some(request.clone());
+        let is_duplicate = self
+            .files
+            .workspace()
+            .session(tool.edit.document)
+            .ok()
+            .and_then(|s| {
+                s.snapshot().sketches.get(tool.edit.sketch).ok().map(|sk| {
+                    crate::sketch_dimension::duplicate_linear_dimension(sk.geometry(), &request)
+                })
+            })
+            .unwrap_or(false);
+        if is_duplicate {
+            tool.refusal = Some(oblikovati_gui::DUPLICATE_DIMENSION_REFUSAL.into());
+            tool.duplicate_warning = true;
+            return Ok(());
+        }
         if self.dimension_choice_required(tool, &request)? {
             tool.refusal = Some("This dimension would over-constrain the sketch.".into());
             tool.choice_required = true;
@@ -353,6 +390,11 @@ impl<
                     }
                 }
                 tool.refusal = None;
+            }
+            Err(cause) if cause.contains("redundant equations") => {
+                tool.refusal = Some("This dimension would over-constrain the sketch.".into());
+                tool.choice_required = true;
+                return Ok(());
             }
             Err(cause) => tool.refusal = Some(cause),
         }
@@ -394,7 +436,7 @@ impl<
     }
     fn pick_dimension_operand(
         &mut self,
-        tool: &SketchDimensionState,
+        tool: &mut SketchDimensionState,
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
@@ -403,50 +445,53 @@ impl<
         else {
             return Ok(false);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
-        let picks = session.selected_sketch_picks(tool.edit.sketch);
-        if !tool.wants(geometry, &picks, hit.entity)? {
+        let (wants, mode, is_point, midpoint) = {
+            let session = self
+                .files
+                .workspace()
+                .session(tool.edit.document)
+                .map_err(|cause| cause.to_string())?;
+            let geometry = session
+                .snapshot()
+                .sketches
+                .get(tool.edit.sketch)
+                .map_err(|cause| cause.to_string())?
+                .geometry();
+            let picks = session.selected_sketch_picks(tool.edit.sketch);
+            let is_point = geometry.point(hit.entity).is_ok();
+            let midpoint = if !is_point && picks.is_empty() && tool.hovered_midpoint.is_some() {
+                crate::sketch_dimension::line_midpoint_hit(
+                    geometry,
+                    tool.edit.plane,
+                    pixel,
+                    window,
+                )?
+            } else {
+                None
+            };
+            let wants = tool.wants(geometry, &picks, hit.entity)?;
+            let mode = if picks.is_empty() {
+                SelectionClickMode::Replace
+            } else {
+                SelectionClickMode::Toggle
+            };
+            (wants, mode, is_point, midpoint)
+        };
+        if let Some(mid) = midpoint {
+            tool.picked_midpoint = Some(mid);
+            self.record_dimension_pick_cue(tool.edit, pixel, mid, "Middle Point");
+            return Ok(true);
+        }
+        if !wants {
             return Ok(false);
         }
-        let mode = if picks.is_empty() {
-            SelectionClickMode::Replace
-        } else {
-            SelectionClickMode::Toggle
-        };
         self.store_sketch_click(tool.edit, Some(hit.entity), mode)?;
+        if is_point && !self.dimension_ready(tool)? {
+            self.record_dimension_pick_cue(tool.edit, pixel, hit.position, "Point");
+        } else {
+            self.sketch_pick_cue = None;
+        }
         self.dimension_prompt(self.dimension_ready(tool)?);
         Ok(true)
     }
-    fn dimension_prompt(&mut self, ready: bool) {
-        let message = if ready {
-            "Dimension: click to place the label, or select a second line for an angle."
-        } else {
-            "Dimension: select points, a line, a circle, an arc, an ellipse, or two lines. Escape cancels."
-        };
-        self.command_notice = Some(DesktopCommandNotice::PlacementPrompt {
-            message: message.into(),
-        });
-    }
-}
-
-fn placement_reference_lock(
-    locks: &mut [Option<oblikovati_model::history::SketchPlacementFieldLock>],
-    index: usize,
-) -> Result<(), String> {
-    let lock = locks
-        .get_mut(index)
-        .and_then(Option::as_mut)
-        .ok_or_else(|| format!("dimension choice field {index}: expected a lock"))?;
-    lock.reference = true;
-    Ok(())
 }

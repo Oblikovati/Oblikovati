@@ -2,24 +2,38 @@
 //! Draw sheet-space samples without giving display geometry back to the model.
 use crate::GuiDrawingProjection;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn draw(
     ui: &imgui::Ui,
     list: &imgui::DrawListMut<'_>,
     projection: &GuiDrawingProjection,
+    clip: [[f32; 2]; 2],
     minimum: [f32; 2],
     maximum: [f32; 2],
     dimensions: [f64; 2],
     weight_mm: f64,
 ) {
     let thickness = projected_line_width(weight_mm, minimum, maximum, dimensions);
-    list.with_clip_rect_intersect(minimum, maximum, || {
+    list.with_clip_rect_intersect(clip[0], clip[1], || {
+        for tri in &projection.shaded_triangles {
+            let p0 = screen_point(tri.points[0], minimum, maximum, dimensions);
+            let p1 = screen_point(tri.points[1], minimum, maximum, dimensions);
+            let p2 = screen_point(tri.points[2], minimum, maximum, dimensions);
+            let s = tri.shade.clamp(0.2, 0.95);
+            let color = if tri.preview {
+                [0.45 * s, 0.62 * s, 0.88 * s, 0.85]
+            } else {
+                [0.64 * s, 0.72 * s, 0.80 * s, 1.0]
+            };
+            list.add_triangle(p0, p1, p2, color).filled(true).build();
+        }
         for line in &projection.lines {
             for segment in line.points.windows(2) {
-                let Some([a, b]) = clip_segment(segment[0], segment[1], dimensions) else {
+                if segment[0].iter().chain(&segment[1]).any(|v| !v.is_finite()) {
                     continue;
-                };
-                let a = screen_point(a, minimum, maximum, dimensions);
-                let b = screen_point(b, minimum, maximum, dimensions);
+                }
+                let a = screen_point(segment[0], minimum, maximum, dimensions);
+                let b = screen_point(segment[1], minimum, maximum, dimensions);
                 let color = if line.preview {
                     [0.1, 0.35, 0.85, 1.]
                 } else {

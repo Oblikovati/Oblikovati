@@ -28,6 +28,8 @@ mod test_context;
 mod test_context;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod view_orientation;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+mod zebra_bands;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use native_services::NativeAddInDesktop;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -218,7 +220,7 @@ mod placement_tool;
 pub use placement_tool::SketchPlacementTool;
 
 mod datum_scene;
-pub use datum_scene::HeadDatumPlaneUpdate;
+pub use datum_scene::{HeadDatumPlaneUpdate, HeadWorkAxisSegment};
 mod sketch_scene;
 pub use sketch_scene::HeadSketchSceneUpdate;
 

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#[path = "owner_sketch_geometric_checks.rs"]
+mod checks;
+#[path = "owner_sketch_geometric_symmetric.rs"]
+mod symmetric;
 use super::sketch_picking::{SketchPickFilter, ordinary_click};
 use super::*;
 use crate::{
@@ -24,7 +28,9 @@ impl<
     ) -> Result<bool, String> {
         self.synchronize_sketch_edit();
         self.retire_sketch_tool()?;
-        let tool = self.geometric_state(choice)?;
+        self.sketch_memory.constraint_dialog = None;
+        let mut tool = self.geometric_state(choice)?;
+        let _ = self.try_preselected_spline_handle(&mut tool)?;
         self.clear_geometric_picks(tool.edit)?;
         self.geometric_prompt(&tool)?;
         self.sketch_tool = Some(SketchToolState::Geometric(Box::new(tool)));
@@ -37,6 +43,8 @@ impl<
             generation,
             choice,
             midpoint_lines: Default::default(),
+            shift_held: false,
+            hovered_ellipse: None,
         })
     }
     pub(super) fn process_geometric_event(
@@ -45,6 +53,18 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
+        if let ViewportEvent::Input(ViewportInput::PhysicalKey {
+            key:
+                oblikovati_viewport::ViewportPhysicalKey::LeftShift
+                | oblikovati_viewport::ViewportPhysicalKey::RightShift,
+            pressed,
+            ..
+        }) = event
+        {
+            tool.shift_held = pressed;
+            self.sketch_tool = Some(SketchToolState::Geometric(tool));
+            return true;
+        }
         if matches!(
             event,
             ViewportEvent::Input(ViewportInput::Key {
@@ -53,6 +73,17 @@ impl<
             })
         ) {
             return self.cancel_geometric_tool(&tool);
+        }
+        if self.sketch_memory.constraint_dialog.is_some() {
+            self.sketch_tool = Some(SketchToolState::Geometric(tool));
+            return false;
+        }
+        if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event {
+            let next_ellipse = self.hovered_ellipse_at(&tool, position, window);
+            let changed = tool.hovered_ellipse != next_ellipse;
+            tool.hovered_ellipse = next_ellipse;
+            self.sketch_tool = Some(SketchToolState::Geometric(tool));
+            return changed;
         }
         let outcome = self.geometric_pick(&mut tool, event, window);
         let changed = !matches!(&outcome, Ok(None));
@@ -66,6 +97,36 @@ impl<
         self.sketch_tool = Some(SketchToolState::Geometric(tool));
         changed
     }
+    fn hovered_ellipse_at(
+        &self,
+        tool: &SketchGeometricState,
+        pixel: [i32; 2],
+        window: &dyn HeadWindow,
+    ) -> Option<oblikovati_model::sketch::SketchEntityId> {
+        if window.navigation_active()
+            || !matches!(
+                tool.choice,
+                GuiSketchConstraint::Horizontal
+                    | GuiSketchConstraint::Vertical
+                    | GuiSketchConstraint::Parallel
+                    | GuiSketchConstraint::Perpendicular
+                    | GuiSketchConstraint::Collinear
+            )
+        {
+            return None;
+        }
+        let hit = self
+            .resolve_sketch_hit(tool.edit, pixel, window, SketchPickFilter::Curves)
+            .ok()??;
+        let session = self.files.workspace().session(tool.edit.document).ok()?;
+        let geometry = session
+            .snapshot()
+            .sketches
+            .get(tool.edit.sketch)
+            .ok()?
+            .geometry();
+        geometry.ellipse(hit.entity).ok().map(|_| hit.entity)
+    }
     fn geometric_pick(
         &mut self,
         tool: &mut SketchGeometricState,
@@ -78,31 +139,45 @@ impl<
         let Some((pixel, _)) = ordinary_click(event) else {
             return Ok(None);
         };
-        let Some(hit) = self.resolve_sketch_hit(
-            tool.edit,
-            pixel,
-            window,
-            SketchPickFilter::Geometric(tool.choice),
-        )?
-        else {
-            return Ok(None);
+        let entity = if let Some(ellipse) = self.hovered_ellipse_at(tool, pixel, window) {
+            ellipse
+        } else {
+            let Some(hit) = self.resolve_sketch_hit(
+                tool.edit,
+                pixel,
+                window,
+                SketchPickFilter::Geometric(tool.choice),
+            )?
+            else {
+                return Ok(None);
+            };
+            hit.entity
         };
-        if !self.append_geometric_pick(tool, hit.entity, pixel, window)? {
+        if !self.append_geometric_pick(tool, entity, pixel, window)? {
             return Ok(None);
         }
         self.finish_geometric_pick(tool).map(Some)
     }
     fn finish_geometric_pick(&mut self, tool: &mut SketchGeometricState) -> Result<bool, String> {
+        if tool.choice == GuiSketchConstraint::Symmetric
+            && self.check_early_symmetric_duplicate(tool)?
+        {
+            return Ok(false);
+        }
         let requests = self.geometric_request(tool)?;
         if requests.is_empty() {
             self.geometric_prompt(tool)?;
             return Ok(false);
         };
-        self.apply_geometric_requests(tool, &requests)?;
-        tool.generation = self.capture_sketch_tool_context()?.1;
-        self.clear_geometric_picks(tool.edit)?;
-        tool.midpoint_lines.clear();
-        self.geometric_prompt(tool)?;
+        let applied = self.apply_geometric_with_feedback(tool, &requests)?;
+        if applied {
+            tool.generation = self.capture_sketch_tool_context()?.1;
+        }
+        if applied || self.sketch_memory.constraint_dialog.is_none() {
+            self.clear_geometric_picks(tool.edit)?;
+            tool.midpoint_lines.clear();
+            self.geometric_prompt(tool)?;
+        }
         Ok(false)
     }
     fn geometric_midpoint_hit(
@@ -112,7 +187,12 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        if tool.choice != GuiSketchConstraint::Coincident {
+        if !matches!(
+            tool.choice,
+            GuiSketchConstraint::Coincident
+                | GuiSketchConstraint::Horizontal
+                | GuiSketchConstraint::Vertical
+        ) {
             return Ok(false);
         }
         let session = self
@@ -193,17 +273,16 @@ impl<
         Ok(session.selected_sketch_picks(tool.edit.sketch))
     }
     fn geometric_prompt(&mut self, tool: &SketchGeometricState) -> Result<(), String> {
-        let has_pick = !self.current_geometric_picks(tool)?.is_empty();
+        let pick_count = self.current_geometric_picks(tool)?.len();
         self.command_notice = Some(DesktopCommandNotice::PlacementPrompt {
-            message: format!("{}: {}", tool.choice.label(), tool.prompt(has_pick)),
+            message: format!("{}: {}", tool.choice.label(), tool.prompt(pick_count)),
         });
         Ok(())
     }
     fn cancel_geometric_tool(&mut self, tool: &SketchGeometricState) -> bool {
+        self.sketch_memory.constraint_dialog = None;
         self.command_notice = Some(match self.clear_geometric_picks(tool.edit) {
-            Ok(()) => DesktopCommandNotice::PlacementPrompt {
-                message: format!("{} canceled.", tool.choice.label()),
-            },
+            Ok(()) => DesktopCommandNotice::Ready,
             Err(cause) => DesktopCommandNotice::AuthoringFailed { cause },
         });
         true

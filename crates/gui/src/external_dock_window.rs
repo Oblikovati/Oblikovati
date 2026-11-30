@@ -33,6 +33,13 @@ pub(crate) struct ExternalDockWindows {
     pub measure: ExternalDockWindow,
     pub region: ExternalDockWindow,
     pub sketch_move: ExternalDockWindow,
+    pub sketch_copy: ExternalDockWindow,
+    pub sketch_rotate: ExternalDockWindow,
+    pub sketch_scale: ExternalDockWindow,
+    pub sketch_stretch: ExternalDockWindow,
+    pub sketch_mirror: ExternalDockWindow,
+    pub sketch_chamfer: ExternalDockWindow,
+    pub auto_dimension: ExternalDockWindow,
 }
 impl Default for ExternalDockWindows {
     fn default() -> Self {
@@ -41,6 +48,13 @@ impl Default for ExternalDockWindows {
             measure: ExternalDockWindow::new("Measure"),
             region: ExternalDockWindow::new("Region Properties"),
             sketch_move: ExternalDockWindow::new("Move"),
+            sketch_copy: ExternalDockWindow::new("Copy"),
+            sketch_rotate: ExternalDockWindow::new("Rotate"),
+            sketch_scale: ExternalDockWindow::new("Scale"),
+            sketch_stretch: ExternalDockWindow::new("Stretch"),
+            sketch_mirror: ExternalDockWindow::new(crate::sketch::mirror_tool::MIRROR_WINDOW_TITLE),
+            sketch_chamfer: ExternalDockWindow::new("2D Chamfer"),
+            auto_dimension: ExternalDockWindow::new("Auto Dimension"),
         }
     }
 }
@@ -50,6 +64,18 @@ impl ExternalDockWindows {
         self.measure.synchronize(state.measure.is_some());
         self.region.synchronize(state.region_properties.is_some());
         self.sketch_move.synchronize(state.sketch_move.is_some());
+        self.sketch_copy.synchronize(state.sketch_copy.is_some());
+        self.sketch_rotate
+            .synchronize(state.sketch_rotate.is_some());
+        self.sketch_scale.synchronize(state.sketch_scale.is_some());
+        self.sketch_stretch
+            .synchronize(state.sketch_stretch.is_some());
+        self.sketch_mirror
+            .synchronize(state.sketch_mirror.is_some());
+        self.sketch_chamfer
+            .synchronize(state.sketch_chamfer.is_some());
+        self.auto_dimension
+            .synchronize(state.auto_dimension.is_some());
     }
     pub(crate) fn observe_actions(&self, actions: &[crate::GuiShellAction]) {
         for action in actions {
@@ -64,6 +90,27 @@ impl ExternalDockWindows {
                 crate::GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Done) => {
                     self.sketch_move.synchronize(false)
                 }
+                crate::GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Done) => {
+                    self.sketch_copy.synchronize(false)
+                }
+                crate::GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Done) => {
+                    self.sketch_rotate.synchronize(false)
+                }
+                crate::GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Done) => {
+                    self.sketch_scale.synchronize(false)
+                }
+                crate::GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Done) => {
+                    self.sketch_stretch.synchronize(false)
+                }
+                crate::GuiShellAction::SketchMirror(crate::GuiSketchMirrorAction::Done) => {
+                    self.sketch_mirror.synchronize(false)
+                }
+                crate::GuiShellAction::SketchChamfer(
+                    crate::GuiSketchChamferAction::Ok | crate::GuiSketchChamferAction::Cancel,
+                ) => self.sketch_chamfer.synchronize(false),
+                crate::GuiShellAction::Dimension(crate::GuiDimensionAction::AutoDimension(
+                    crate::GuiAutoDimensionAction::Done,
+                )) => self.auto_dimension.synchronize(false),
                 _ => {}
             }
         }
@@ -75,7 +122,14 @@ impl ExternalDockWindows {
         self.face.register_dockable(registry)?;
         self.measure.register_dockable(registry)?;
         self.region.register_dockable(registry)?;
-        self.sketch_move.register_dockable(registry)
+        self.sketch_move.register_dockable(registry)?;
+        self.sketch_copy.register_dockable(registry)?;
+        self.sketch_rotate.register_dockable(registry)?;
+        self.sketch_scale.register_dockable(registry)?;
+        self.sketch_stretch.register_dockable(registry)?;
+        self.sketch_mirror.register_dockable(registry)?;
+        self.sketch_chamfer.register_dockable(registry)?;
+        self.auto_dimension.register_dockable(registry)
     }
 }
 

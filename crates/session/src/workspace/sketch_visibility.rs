@@ -75,4 +75,11 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
     pub fn create_design_view(&mut self, name: &str) -> Result<(), CommandError<SketchError>> {
         self.session.create_design_view(name)
     }
+    /// Store or clear the active part design view's section view.
+    pub fn set_active_part_section_view(
+        &mut self,
+        section: Option<oblikovati_model::part_design_view::PartDesignViewSection>,
+    ) -> Result<(), CommandError<SketchError>> {
+        self.session.set_active_part_section_view(section)
+    }
 }

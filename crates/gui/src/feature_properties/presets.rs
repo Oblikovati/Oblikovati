@@ -30,14 +30,22 @@ struct PresetEntry<F> {
     modified: u64,
 }
 
+struct PresetNaming {
+    name: String,
+    rename: bool,
+    focus: bool,
+}
+
 /// Reusable preset row and management menu for any Properties-based Part command.
 pub(crate) struct SessionPresets<F> {
     pub(crate) shown: bool,
+    pub(crate) popup_open: bool,
     entries: Vec<Option<PresetEntry<F>>>,
     selected: Option<usize>,
     sort: SortOrder,
     initial: NewDefault,
     last: Option<F>,
+    naming: Option<PresetNaming>,
     order: u64,
 }
 
@@ -45,11 +53,13 @@ impl<F> Default for SessionPresets<F> {
     fn default() -> Self {
         Self {
             shown: false,
+            popup_open: false,
             entries: Vec::new(),
             selected: None,
             sort: SortOrder::Recent,
             initial: NewDefault::None,
             last: None,
+            naming: None,
             order: 0,
         }
     }
@@ -58,6 +68,7 @@ impl<F> Default for SessionPresets<F> {
 impl<F: Clone> SessionPresets<F> {
     pub(crate) fn clear_selection(&mut self) {
         self.selected = None;
+        self.naming = None;
     }
 
     pub(crate) fn record_accepted(&mut self, fields: F) {
@@ -130,18 +141,13 @@ impl<F: Clone> SessionPresets<F> {
         ui.same_line();
         {
             let _disabled = ui.begin_disabled(current_fields.is_none());
-            if widget_abi::button(ui, "+", button_size)
-                && let Some(fields) = current_fields.clone()
-            {
-                self.order += 1;
-                let index = self.entries.len();
-                self.entries.push(Some(PresetEntry {
-                    name: default_name.to_owned(),
-                    fields,
-                    recent: self.order,
-                    modified: self.order,
-                }));
-                self.selected = Some(index);
+            let add_id = format!("+##{id_prefix}-preset-add");
+            if widget_abi::button(ui, &add_id, button_size) {
+                self.naming = Some(PresetNaming {
+                    name: String::new(),
+                    rename: false,
+                    focus: true,
+                });
             }
         }
         ui.same_line();
@@ -156,8 +162,70 @@ impl<F: Clone> SessionPresets<F> {
         if widget_abi::icon_button(ui, "Preset Settings", gear) {
             ui.open_popup(&settings_popup);
         }
-        self.draw_settings_popup(ui, &settings_popup, new_default_label, current_fields);
+        self.draw_settings_popup(
+            ui,
+            &settings_popup,
+            new_default_label,
+            current_fields.clone(),
+        );
+        self.draw_naming(ui, current_fields, default_name);
         chosen
+    }
+
+    fn draw_naming(&mut self, ui: &Ui, current_fields: Option<F>, default_name: &str) {
+        let Some(mut naming) = self.naming.take() else {
+            return;
+        };
+        if std::mem::take(&mut naming.focus) {
+            ui.set_keyboard_focus_here();
+        }
+        ui.input_text("Preset name", &mut naming.name)
+            .hint(default_name)
+            .build();
+        let candidate = naming.name.trim();
+        let effective = if candidate.is_empty() && !naming.rename {
+            default_name.trim()
+        } else {
+            candidate
+        };
+        let duplicate = self.entries.iter().enumerate().any(|(index, entry)| {
+            !(naming.rename && Some(index) == self.selected)
+                && entry
+                    .as_ref()
+                    .is_some_and(|entry| entry.name.eq_ignore_ascii_case(effective))
+        });
+        let valid =
+            !effective.is_empty() && !duplicate && !effective.eq_ignore_ascii_case(NO_PRESET);
+        let save = {
+            let _disabled =
+                ui.begin_disabled(!valid || (!naming.rename && current_fields.is_none()));
+            widget_abi::button(ui, "Save preset", [0.; 2])
+        };
+        ui.same_line();
+        if save {
+            self.save_named(effective, naming.rename, current_fields);
+        } else if !widget_abi::button(ui, "Cancel preset", [0.; 2]) {
+            self.naming = Some(naming);
+        }
+    }
+
+    fn save_named(&mut self, name: &str, rename: bool, current_fields: Option<F>) {
+        self.order += 1;
+        if rename {
+            if let Some(Some(entry)) = self.selected.and_then(|index| self.entries.get_mut(index)) {
+                entry.name = name.to_owned();
+                entry.modified = self.order;
+            }
+        } else if let Some(fields) = current_fields {
+            let index = self.entries.len();
+            self.entries.push(Some(PresetEntry {
+                name: name.to_owned(),
+                fields,
+                recent: self.order,
+                modified: self.order,
+            }));
+            self.selected = Some(index);
+        }
     }
 
     fn draw_settings_popup(
@@ -168,8 +236,10 @@ impl<F: Clone> SessionPresets<F> {
         current_fields: Option<F>,
     ) {
         let Some(_popup) = ui.begin_popup(popup_id) else {
+            self.popup_open = false;
             return;
         };
+        self.popup_open = true;
         let has_selected = self
             .selected
             .and_then(|i| self.entries.get(i)?.as_ref())
@@ -185,10 +255,18 @@ impl<F: Clone> SessionPresets<F> {
             entry.fields = fields;
             entry.modified = self.order;
         }
-        let _ = ui
+        if ui
             .menu_item_config("Rename Current")
             .enabled(has_selected)
-            .build();
+            .build()
+            && let Some(Some(entry)) = self.selected.and_then(|i| self.entries.get(i))
+        {
+            self.naming = Some(PresetNaming {
+                name: entry.name.clone(),
+                rename: true,
+                focus: true,
+            });
+        }
         if ui
             .menu_item_config("Delete Current")
             .enabled(has_selected)
@@ -201,47 +279,49 @@ impl<F: Clone> SessionPresets<F> {
             }
         }
         ui.separator();
-        if let Some(_menu) = ui.begin_menu("Sort Order") {
-            for (order, label) in [
-                (SortOrder::Recent, "Recently Used"),
-                (SortOrder::Created, "Created"),
-                (SortOrder::Alphabetical, "Alphabetical"),
-                (SortOrder::Modified, "Modified"),
-            ] {
-                if ui
-                    .menu_item_config(label)
-                    .selected(self.sort == order)
-                    .build()
-                {
-                    self.sort = order;
-                }
+        ui.text("Sort Order");
+        for (order, label) in [
+            (SortOrder::Recent, "Recently Used"),
+            (SortOrder::Created, "Date Created"),
+            (SortOrder::Alphabetical, "Alphanumeric"),
+            (SortOrder::Modified, "Last Modified"),
+        ] {
+            if ui
+                .menu_item_config(label)
+                .selected(self.sort == order)
+                .build()
+            {
+                self.sort = order;
             }
         }
-        if let Some(_menu) = ui.begin_menu(new_default_label) {
-            if ui
-                .menu_item_config(NO_PRESET)
-                .selected(self.initial == NewDefault::None)
-                .build()
-            {
-                self.initial = NewDefault::None;
-            }
-            if ui
-                .menu_item_config("Last Used")
-                .selected(self.initial == NewDefault::LastUsed)
-                .build()
-            {
-                self.initial = NewDefault::LastUsed;
-            }
-            for index in self.ordered_indices() {
-                if let Some(entry) = &self.entries[index]
-                    && ui
-                        .menu_item_config(&entry.name)
-                        .selected(self.initial == NewDefault::Named(index))
-                        .build()
-                {
-                    self.initial = NewDefault::Named(index);
-                }
-            }
+        ui.separator();
+        ui.text(new_default_label);
+        if ui
+            .menu_item_config("Last Used")
+            .selected(self.initial == NewDefault::LastUsed)
+            .build()
+        {
+            self.initial = NewDefault::LastUsed;
+        }
+        let selected_named = self
+            .selected
+            .filter(|_| has_selected)
+            .map(NewDefault::Named);
+        if ui
+            .menu_item_config("Use Current Preset")
+            .selected(selected_named.as_ref() == Some(&self.initial))
+            .enabled(has_selected)
+            .build()
+            && let Some(named) = selected_named
+        {
+            self.initial = named;
+        }
+        if ui
+            .menu_item_config(NO_PRESET)
+            .selected(self.initial == NewDefault::None)
+            .build()
+        {
+            self.initial = NewDefault::None;
         }
     }
 
@@ -271,5 +351,41 @@ impl<F: Clone> SessionPresets<F> {
             }),
         }
         indices
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_rename_delete_and_new_command_defaults_work_across_presets() {
+        let mut presets: SessionPresets<i32> = SessionPresets::default();
+        assert_eq!(presets.initial_fields(), None);
+
+        presets.save_named("Alpha", false, Some(90));
+        presets.save_named("Beta", false, Some(45));
+        assert_eq!(presets.ordered_indices(), vec![1, 0]);
+
+        presets.selected = Some(0);
+        presets.save_named("AlphaRenamed", true, None);
+        assert_eq!(
+            presets.entries[0].as_ref().map(|e| e.name.as_str()),
+            Some("AlphaRenamed")
+        );
+
+        presets.initial = NewDefault::Named(0);
+        assert_eq!(presets.initial_fields(), Some(90));
+
+        presets.record_accepted(180);
+        presets.initial = NewDefault::LastUsed;
+        assert_eq!(presets.initial_fields(), Some(180));
+
+        presets.initial = NewDefault::None;
+        assert_eq!(presets.initial_fields(), None);
+
+        presets.entries[0] = None;
+        presets.selected = None;
+        assert_eq!(presets.ordered_indices(), vec![1]);
     }
 }

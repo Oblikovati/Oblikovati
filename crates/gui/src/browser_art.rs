@@ -3,6 +3,9 @@ use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::icons::{IconGlyph, IconSize};
 use imgui::{StyleColor, TextureId, Ui};
 
+#[path = "browser_repair.rs"]
+pub(crate) mod browser_repair;
+
 pub(crate) fn tree_label_anchor(ui: &Ui) -> [f32; 2] {
     let [left, top] = ui.item_rect_min();
     [
@@ -67,12 +70,42 @@ pub(crate) fn feature_glyph(kind: &str) -> Option<IconGlyph> {
         "Fillet" => IconGlyph::Fillet,
         "Chamfer" => IconGlyph::Chamfer,
         "Shell" => IconGlyph::Shell,
+        "Split" => IconGlyph::Split,
+        "Trim" | "Surface Trim" => IconGlyph::TrimSurface,
+        "Sculpt" => IconGlyph::Sculpt,
+        "Finish" => IconGlyph::Finish,
+        "iMate" => IconGlyph::IMate,
+        "Extend Surface" => IconGlyph::ExtendSurface,
+        "Boundary Patch" => IconGlyph::BoundaryPatch,
+        "Circular Pattern" => IconGlyph::CircularPattern,
+        "Mirror" => IconGlyph::Mirror,
+        "Fit Mesh Face" => IconGlyph::FitMeshFace,
+        "Freeform" => IconGlyph::FreeformBox,
+        "Simplify" => IconGlyph::Simplify,
+        "Rectangular Pattern" => IconGlyph::RectangularPattern,
+        "Sketch Driven Pattern" => IconGlyph::SketchDrivenPattern,
+        "Copy Object" | "Composite" => IconGlyph::CopyObject,
+        "Bend Part" => IconGlyph::BendPart,
+        "Repair Bodies" => IconGlyph::RepairBodies,
+        "Delete Face" => IconGlyph::DeleteFace,
+        "Replace Face" => IconGlyph::ReplaceFace,
         "Move Body" => IconGlyph::MoveBodies,
+        "Direct Edit" => IconGlyph::DirectEdit,
         "Work Plane" => IconGlyph::WorkPlane,
         "Work Axis" => IconGlyph::WorkAxis,
         "Work Point" => IconGlyph::WorkPoint,
         "Delete Body" => IconGlyph::Delete,
-        "Work Feature" => IconGlyph::WorkCoordinateSystem,
+        "Work Feature" | "User Coordinate System" => IconGlyph::WorkCoordinateSystem,
         _ => return None,
     })
 }
+
+pub(crate) const ORIGIN_ROWS: [&str; 7] = [
+    "YZ Plane",
+    "XZ Plane",
+    "XY Plane",
+    "X Axis",
+    "Y Axis",
+    "Z Axis",
+    "Center Point",
+];

@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion methods on the desktop work boundary.
+macro_rules! delegate_gui_commands {
+    ($(($method:ident, $action:ident, $target:ident)),* $(,)?) => {
+        $(
+            fn $method(&mut self, action: oblikovati_gui::$action) -> Result<bool, String> {
+                self.$target(action)
+            }
+        )*
+    };
+}
+
 macro_rules! desktop_extrusion_work {
     () => {
         fn preview_fillet_edit(
@@ -31,9 +41,15 @@ macro_rules! desktop_extrusion_work {
             request: Option<&oblikovati_gui::GuiMoveBodyRequest>,
         ) -> Result<bool, String> {
             let Some(request) = request else {
-                return Ok(self.clear_extrusion_preview());
+                return self.clear_move_body_preview();
             };
             self.preview_move_body(request)
+        }
+        fn set_move_body_pick_target_from_gui(
+            &mut self,
+            target: oblikovati_gui::GuiMoveBodyPickTarget,
+        ) -> Result<bool, String> {
+            self.set_move_body_pick_target(target)
         }
         fn commit_move_body_from_gui(
             &mut self,
@@ -58,6 +74,15 @@ macro_rules! desktop_extrusion_work {
             action: oblikovati_gui::GuiEmbossAction,
         ) -> Result<bool, String> {
             self.emboss_command(action)
+        }
+        fn content_center_feature_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiContentCenterAction,
+        ) -> Result<bool, String> {
+            match action {
+                oblikovati_gui::GuiContentCenterAction::Open
+                | oblikovati_gui::GuiContentCenterAction::Clear => Ok(false),
+            }
         }
         fn derive_from_gui(
             &mut self,
@@ -107,21 +132,240 @@ macro_rules! desktop_extrusion_work {
         ) -> Result<bool, String> {
             self.commit_selected_shell(request)
         }
-        fn preview_hole_from_gui(
-            &mut self,
-            request: Option<&oblikovati_gui::GuiHoleRequest>,
-        ) -> Result<bool, String> {
-            let Some(request) = request else {
-                return Ok(self.clear_extrusion_preview());
-            };
-            self.preview_selected_hole(request)
+        fn hole_from_gui(&mut self, action: oblikovati_gui::GuiHoleAction) -> Result<bool, String> {
+            self.hole_command(action)
         }
-        fn commit_hole_from_gui(
-            &mut self,
-            request: &oblikovati_gui::GuiHoleRequest,
-        ) -> Result<bool, String> {
-            self.commit_selected_hole(request)
+        fn slot_from_gui(&mut self, action: oblikovati_gui::GuiSlotAction) -> Result<bool, String> {
+            self.slot_command(action)
         }
+        fn combine_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiCombineAction,
+        ) -> Result<bool, String> {
+            self.combine_command(action)
+        }
+        fn draft_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiDraftAction,
+        ) -> Result<bool, String> {
+            self.draft_command(action)
+        }
+        fn thread_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiThreadAction,
+        ) -> Result<bool, String> {
+            self.thread_command(action)
+        }
+        fn delete_face_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiDeleteFaceAction,
+        ) -> Result<bool, String> {
+            self.delete_face_command(action)
+        }
+        fn replace_face_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiReplaceFaceAction,
+        ) -> Result<bool, String> {
+            self.replace_face_command(action)
+        }
+        fn thicken_offset_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiThickenOffsetAction,
+        ) -> Result<bool, String> {
+            self.thicken_offset_command(action)
+        }
+        fn stitch_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiStitchAction,
+        ) -> Result<bool, String> {
+            self.stitch_command(action)
+        }
+        fn direct_edit_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiDirectEditAction,
+        ) -> Result<bool, String> {
+            self.direct_edit_command(action)
+        }
+        fn split_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSplitAction,
+        ) -> Result<bool, String> {
+            self.split_command(action)
+        }
+        fn surface_trim_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSurfaceTrimAction,
+        ) -> Result<bool, String> {
+            self.surface_trim_command(action)
+        }
+        fn sculpt_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSculptAction,
+        ) -> Result<bool, String> {
+            self.sculpt_command(action)
+        }
+        fn mark_from_gui(&mut self, action: oblikovati_gui::GuiMarkAction) -> Result<bool, String> {
+            self.mark_command(action)
+        }
+        fn finish_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFinishAction,
+        ) -> Result<bool, String> {
+            self.finish_command(action)
+        }
+        fn imate_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiIMateAction,
+        ) -> Result<bool, String> {
+            self.imate_command(action)
+        }
+        delegate_gui_commands!(
+            (
+                export_objects_from_gui,
+                GuiExportObjectsAction,
+                export_objects_command
+            ),
+            (
+                extract_ifeature_from_gui,
+                GuiExtractIFeatureAction,
+                extract_ifeature_command
+            ),
+            (
+                insert_ifeature_from_gui,
+                GuiInsertIFeatureAction,
+                insert_ifeature_command
+            ),
+            (
+                ruled_surface_from_gui,
+                GuiRuledSurfaceAction,
+                ruled_surface_command
+            ),
+            (ucs_from_gui, GuiUcsAction, ucs_command),
+            (work_plane_from_gui, GuiWorkPlaneAction, work_plane_command),
+            (
+                spatial_sketch_from_gui,
+                GuiSpatialSketchAction,
+                spatial_sketch_command
+            ),
+        );
+        fn extend_surface_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiExtendSurfaceAction,
+        ) -> Result<bool, String> {
+            self.extend_surface_command(action)
+        }
+        fn boundary_patch_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiBoundaryPatchAction,
+        ) -> Result<bool, String> {
+            self.boundary_patch_command(action)
+        }
+        fn mirror_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiMirrorAction,
+        ) -> Result<bool, String> {
+            self.mirror_command(action)
+        }
+        fn fit_mesh_face_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFitMeshFaceAction,
+        ) -> Result<bool, String> {
+            self.fit_mesh_face_command(action)
+        }
+        fn simplify_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSimplifyAction,
+        ) -> Result<bool, String> {
+            self.simplify_command(action)
+        }
+        fn rectangular_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiRectangularPatternAction,
+        ) -> Result<bool, String> {
+            self.rectangular_pattern_command(action)
+        }
+        fn circular_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiCircularPatternAction,
+        ) -> Result<bool, String> {
+            self.circular_pattern_command(action)
+        }
+        fn sketch_driven_pattern_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchDrivenPatternAction,
+        ) -> Result<bool, String> {
+            self.sketch_driven_pattern_command(action)
+        }
+        fn copy_object_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiCopyObjectAction,
+        ) -> Result<bool, String> {
+            self.copy_object_command(action)
+        }
+        fn bend_part_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiBendPartAction,
+        ) -> Result<bool, String> {
+            self.bend_part_command(action)
+        }
+        fn freeform_box_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiFreeformBoxAction,
+        ) -> Result<bool, String> {
+            self.freeform_box_command(action)
+        }
+        delegate_gui_commands!(
+            (
+                freeform_sphere_from_gui,
+                GuiFreeformSphereAction,
+                freeform_sphere_command
+            ),
+            (
+                freeform_cylinder_from_gui,
+                GuiFreeformCylinderAction,
+                freeform_cylinder_command
+            ),
+            (
+                freeform_torus_from_gui,
+                GuiFreeformTorusAction,
+                freeform_torus_command
+            ),
+            (
+                freeform_quadball_from_gui,
+                GuiFreeformQuadballAction,
+                freeform_quadball_command
+            ),
+            (
+                freeform_plane_from_gui,
+                GuiFreeformPlaneAction,
+                freeform_plane_command
+            ),
+            (
+                freeform_thicken_from_gui,
+                GuiFreeformThickenAction,
+                freeform_thicken_command
+            ),
+            (
+                freeform_flatten_from_gui,
+                GuiFreeformFlattenAction,
+                freeform_flatten_command
+            ),
+            (freeform_from_gui, GuiFreeformAction, freeform_command),
+            (
+                repair_bodies_from_gui,
+                GuiRepairBodiesAction,
+                repair_bodies_command
+            ),
+            (ipart_from_gui, GuiIpartAction, ipart_command),
+            (
+                shape_generator_from_gui,
+                GuiShapeGeneratorAction,
+                shape_generator_command
+            ),
+            (fillet_v2_from_gui, GuiFilletV2Action, fillet_v2_command),
+            (chamfer_v2_from_gui, GuiChamferV2Action, chamfer_v2_command),
+            (shell_v2_from_gui, GuiShellV2Action, shell_v2_command),
+        );
         fn preview_fillet_from_gui(
             &mut self,
             request: Option<&oblikovati_gui::GuiFilletRequest>,

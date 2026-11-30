@@ -439,6 +439,26 @@ fn field_reports_out_of_range(world: &mut ApplicationWorld) {
 #[then("the error indicator clears and OK is enabled")]
 #[then("the indicator clears and OK is enabled")]
 fn indicator_clears_ok_enabled(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Rectangular Pattern##part").is_some() {
+        let text = super::super::world::squeezed(&world.window_text("Rectangular Pattern##part"));
+        assert!(
+            !text.contains('!'),
+            "expected validation indicator cleared, saw {text}"
+        );
+        assert!(world.run_is_enabled("OK"));
+        return;
+    }
+    if diagnostics::window_geometry("Circular Pattern").is_some() {
+        let text = world::squeezed(&world.window_text("Circular Pattern"));
+        assert!(!text.contains("Invalidcount"), "expected cleared: {text}");
+        let preview = world.state().circular_pattern_preview.unwrap();
+        assert_eq!(
+            preview.result,
+            oblikovati_gui::GuiCircularPatternPreview::Ready
+        );
+        assert!(world.run_is_enabled("OK"));
+        return;
+    }
     let preview = world.state().revolve_preview.unwrap();
     assert_eq!(preview.result, GuiRevolvePreview::Ready);
     assert!(world.run_is_enabled("OK"));
@@ -446,6 +466,15 @@ fn indicator_clears_ok_enabled(world: &mut ApplicationWorld) {
 
 #[then("a validation indicator appears and OK is disabled")]
 fn validation_indicator_ok_disabled(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Hole").is_some() {
+        let text = world.window_text("Hole");
+        assert!(
+            text.contains('!'),
+            "expected validation indicator in Hole window, saw {text}"
+        );
+        assert!(!world.run_is_enabled("OK"));
+        return;
+    }
     red_error_marker_appears(world);
     assert!(!world.run_is_enabled("OK"));
 }

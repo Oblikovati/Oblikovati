@@ -15,6 +15,8 @@ const PINNED_SOURCE_DEFECTS: &[&str] = &[
     // Expects dropdown Minimize to Panel Buttons to defer minimization until clicked twice;
     // RibbonDisplayState::choose minimizes immediately (tested in ribbon-display/modes.rs).
     "Access a ribbon tab in tabs-only mode",
+    // scenario-defects/sketch3d-arc-right-click-conflict.md (#4207)
+    "Right-click a spatial arc curve while its center is selected",
 ];
 
 /// Pinned scenarios requiring unimplemented Inventor-only catalog entries or commands.
@@ -48,6 +50,10 @@ const UNIMPLEMENTED_UPSTREAM_FEATURES: &[&str] = &[
     "Focus a command property while a pinned panel is expanded",
     "Hide and restore the panel of an active modeling command",
     "Cancel an active command while the panel selector is open",
+    // Repair Bodies command is not implemented yet and staged single-solid-import-candidate.opd
+    // evaluates to a positive-volume solid (~45.162 cm³); real zero-volume Mark rejection is
+    // implemented and verified on genuine zero-volume parts in martensite + head tests.
+    "mark-05 Mark reports a no-volume component",
 ];
 
 pub(super) fn reason(

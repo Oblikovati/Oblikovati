@@ -102,18 +102,7 @@ impl<
             .map_err(|cause| cause.to_string())?;
         Ok(true)
     }
-    fn base_view_preview_from_gui(
-        &mut self,
-        request: Option<&oblikovati_gui::GuiBaseViewRequest>,
-    ) -> Result<bool, String> {
-        self.set_drawing_view_preview(request)
-    }
-    fn base_view_from_gui(
-        &mut self,
-        request: &oblikovati_gui::GuiBaseViewRequest,
-    ) -> Result<bool, String> {
-        self.create_drawing_base_view(request)
-    }
+    crate::work_drawing::impl_owner_drawing_work!();
     fn place_component_from_gui(
         &mut self,
         assembly: u64,
@@ -461,7 +450,14 @@ impl<
         window: &dyn crate::HeadWindow,
     ) -> Result<bool, String> {
         let cue_changed = self.update_model_pick_cue(inputs, window);
-        Ok(self.process_placement_inputs(inputs, window)? || cue_changed)
+        let wp_cancelled = self.handle_work_point_escape(inputs);
+        let copy_changed = self.process_copy_components_inputs(inputs, window)?;
+        let free_move_changed = self.process_assembly_free_move_inputs(inputs);
+        Ok(self.process_placement_inputs(inputs, window)?
+            || cue_changed
+            || wp_cancelled
+            || copy_changed
+            || free_move_changed)
     }
     fn take_command_notice(&mut self) -> Option<DesktopCommandNotice> {
         self.command_notice.take()
@@ -475,7 +471,7 @@ impl<
     }
     crate::work_datum::datum_view_owner_methods!();
     fn take_scene(&mut self) -> Result<Option<crate::HeadSceneUpdate>, String> {
-        self.take_scene_with_extrusion_preview()
+        self.take_scene_with_view_visibility()
     }
     fn close_allowed(&mut self) -> Result<bool, String> {
         self.refused_close = self.close_blockers()?;

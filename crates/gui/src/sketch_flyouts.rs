@@ -14,6 +14,7 @@ pub(crate) fn sketch_tool_flyout_button(
         GuiSketchTool::Circle => Some(GuiSketchTool::ThreePointCircle),
         GuiSketchTool::CenterPointArc => Some(GuiSketchTool::ThreePointArc),
         GuiSketchTool::ThreePointRectangle => Some(GuiSketchTool::ThreePointCenterRectangle),
+        GuiSketchTool::Fillet => Some(GuiSketchTool::Chamfer),
         _ => None,
     };
     let size = match icons.appearance {
@@ -55,8 +56,14 @@ fn circular_tool_menu(
     }
     drop(disabled);
     let mut choices = vec![primary, alternate];
-    if primary == GuiSketchTool::Circle {
+    if primary == GuiSketchTool::Line {
+        choices.push(GuiSketchTool::SplineInterpolation);
+        choices.push(GuiSketchTool::BridgeCurve);
+    } else if primary == GuiSketchTool::Circle {
+        choices.push(GuiSketchTool::TangentCircle);
         choices.push(GuiSketchTool::Ellipse);
+    } else if primary == GuiSketchTool::CenterPointArc {
+        choices.push(GuiSketchTool::TangentArc);
     }
     circular_tool_choices(ui, state, actions, &identity, &choices);
 }

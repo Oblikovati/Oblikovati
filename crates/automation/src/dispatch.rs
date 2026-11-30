@@ -7,6 +7,7 @@ use std::{
     rc::Rc,
     sync::{
         Arc, Condvar, Mutex, MutexGuard,
+        atomic::{AtomicU8, Ordering},
         mpsc::{self, Receiver, Sender},
     },
     thread::{self, ThreadId},
@@ -29,13 +30,20 @@ impl DispatchWakeup for PollingDispatchWakeup {
         Ok(())
     }
 }
+const STATE_QUEUED: u8 = 0;
+const STATE_RUNNING: u8 = 1;
+const STATE_CANCELLED: u8 = 2;
+
 struct QueuedRequest {
+    id: u64,
     method: String,
     arguments: Vec<u8>,
     reply: Sender<Result<Vec<u8>, Error>>,
+    state: Arc<AtomicU8>,
 }
 struct QueueStatus {
     closed: bool,
+    next_id: u64,
     requests: VecDeque<QueuedRequest>,
 }
 struct SharedQueue<W> {
@@ -67,6 +75,7 @@ pub fn owner_dispatch<W: DispatchWakeup>(
     let shared = Arc::new(SharedQueue {
         status: Mutex::new(QueueStatus {
             closed: false,
+            next_id: 1,
             requests: VecDeque::new(),
         }),
         capacity_available: Condvar::new(),

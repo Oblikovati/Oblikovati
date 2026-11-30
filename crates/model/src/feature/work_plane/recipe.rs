@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use super::{WorkPlaneDefinition, WorkPlaneDistance, WorkPlaneError, WorkPlaneReference};
-use crate::sketch::{SketchPlane, SketchPlaneOptions, SketchPlaneRecipe};
+use crate::sketch::{SketchPlaneOptions, SketchPlaneRecipe};
+#[path = "recipe_helpers.rs"]
+mod recipe_helpers;
+use recipe_helpers::{
+    fixed_frame_recipe, offset_source_recipe, restore_frame, restore_line_angle, restore_line_axis,
+    restore_prism_inputs,
+};
 
 /// Versioned authored construction data; no evaluated caches are stored.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -19,11 +25,37 @@ pub enum WorkPlaneDefinitionRecipe {
     Chamfer(crate::feature::chamfer::ChamferRecipe),
     Fillet(crate::feature::fillet::FilletRecipe),
     Hole(crate::feature::hole::HoleRecipe),
+    Slot(crate::feature::slot::SlotRecipe),
+    Combine(crate::feature::combine::CombineRecipe),
+    CopyObject(crate::feature::copy_object::CopyObjectRecipe),
+    DirectEdit(crate::feature::direct_edit::DirectEditRecipe),
+    Draft(crate::feature::draft::DraftRecipe),
+    Thread(crate::feature::thread::ThreadRecipe),
+    DeleteFace(crate::feature::delete_face::DeleteFaceRecipe),
+    ReplaceFace(crate::feature::replace_face::ReplaceFaceRecipe),
+    ThickenOffset(crate::feature::thicken_offset::ThickenOffsetRecipe),
+    Stitch(crate::feature::stitch::StitchRecipe),
+    Sculpt(crate::feature::sculpt::SculptRecipe),
+    Split(crate::feature::split::SplitRecipe),
+    SurfaceTrim(crate::feature::surface_trim::SurfaceTrimRecipe),
+    Mark(crate::feature::mark::MarkRecipe),
+    Finish(crate::feature::finish::FinishRecipe),
+    IMate(crate::feature::imate::IMateRecipe),
+    RuledSurface(crate::feature::ruled_surface::RuledSurfaceRecipe),
+    Ucs(crate::feature::ucs::UcsRecipe),
+    ExtendSurface(crate::feature::extend_surface::ExtendSurfaceRecipe),
+    BoundaryPatch(crate::feature::boundary_patch::BoundaryPatchRecipe),
+    FitMeshFace(crate::feature::fit_mesh_face::FitMeshFaceRecipe),
+    BendPart(crate::feature::bend_part::BendPartRecipe),
+    Freeform(crate::feature::freeform::FreeformRecipe),
+    RepairBodies(crate::feature::repair_bodies::RepairBodiesRecipe),
+    Simplify(crate::feature::simplify::SimplifyRecipe),
     MoveBody(crate::feature::move_body::MoveBodyRecipe),
     Shell(crate::feature::shell::ShellRecipe),
     Mirror(crate::feature::mirror::MirrorRecipe),
     CircularPattern(crate::feature::circular_pattern::CircularPatternRecipe),
     RectangularPattern(crate::feature::rectangular_pattern::RectangularPatternRecipe),
+    SketchDrivenPattern(crate::feature::sketch_driven_pattern::SketchDrivenPatternRecipe),
     SketchPrism(crate::feature::sketch_prism::SketchPrismRecipe),
     SketchLoft(crate::feature::sketch_loft::SketchLoftRecipe),
     SketchRevolve(crate::feature::sketch_revolve::SketchRevolveRecipe),
@@ -41,10 +73,12 @@ pub enum WorkPlaneDefinitionRecipe {
     LineThroughPoint(crate::feature::work_geometry::WorkPlaneLinePoint),
     ThroughThreePoints([crate::feature::work_geometry::WorkPointReference; 3]),
     ParallelThroughPoint(crate::feature::work_geometry::WorkPlaneThroughPoint),
+    WorkPlaneExtended(Box<super::extended::WorkPlaneExtendedRecipe>),
     Axis(crate::feature::work_axis::WorkAxisLineRecipe),
     Point([crate::feature::work_geometry::DatumLength; 3]),
     AxisThroughPoints(crate::feature::work_geometry::WorkAxisPoints),
     PointAtReference(crate::feature::work_geometry::WorkPointReference),
+    WorkPoint(crate::feature::work_point::WorkPointRecipe),
     Fixed {
         frame: SketchPlaneRecipe,
         options: SketchPlaneOptions,
@@ -72,12 +106,40 @@ impl WorkPlaneDefinition {
             Self::Chamfer(definition) => Source::Chamfer(definition.recipe()),
             Self::Fillet(definition) => Source::Fillet(definition.recipe()),
             Self::Hole(definition) => Source::Hole(definition.recipe()),
+            Self::Slot(definition) => Source::Slot(definition.recipe()),
+            Self::Combine(definition) => Source::Combine(definition.recipe()),
+            Self::CopyObject(definition) => Source::CopyObject(definition.recipe()),
+            Self::DirectEdit(definition) => Source::DirectEdit(definition.recipe()),
+            Self::Draft(definition) => Source::Draft(definition.recipe()),
+            Self::Thread(definition) => Source::Thread(definition.recipe()),
+            Self::DeleteFace(definition) => Source::DeleteFace(definition.recipe()),
+            Self::ReplaceFace(definition) => Source::ReplaceFace(definition.recipe()),
+            Self::ThickenOffset(definition) => Source::ThickenOffset(definition.recipe()),
+            Self::Stitch(definition) => Source::Stitch(definition.recipe()),
+            Self::Sculpt(definition) => Source::Sculpt(definition.recipe()),
+            Self::Split(definition) => Source::Split(definition.recipe()),
+            Self::SurfaceTrim(definition) => Source::SurfaceTrim(definition.recipe()),
+            Self::Mark(definition) => Source::Mark(definition.recipe()),
+            Self::Finish(definition) => Source::Finish(definition.recipe()),
+            Self::IMate(definition) => Source::IMate(definition.recipe()),
+            Self::RuledSurface(definition) => Source::RuledSurface(definition.recipe()),
+            Self::Ucs(definition) => Source::Ucs(definition.recipe()),
+            Self::ExtendSurface(definition) => Source::ExtendSurface(definition.recipe()),
+            Self::BoundaryPatch(definition) => Source::BoundaryPatch(definition.recipe()),
+            Self::FitMeshFace(definition) => Source::FitMeshFace(definition.recipe()),
+            Self::BendPart(definition) => Source::BendPart(definition.recipe()),
+            Self::Freeform(definition) => Source::Freeform(definition.recipe()),
+            Self::RepairBodies(definition) => Source::RepairBodies(definition.recipe()),
+            Self::Simplify(definition) => Source::Simplify(definition.recipe()),
             Self::MoveBody(definition) => Source::MoveBody(definition.recipe()),
             Self::Shell(definition) => Source::Shell(definition.recipe()),
             Self::Mirror(mirror) => Source::Mirror(mirror.recipe().clone()),
             Self::CircularPattern(pattern) => Source::CircularPattern(pattern.recipe().clone()),
             Self::RectangularPattern(pattern) => {
                 Source::RectangularPattern(pattern.recipe().clone())
+            }
+            Self::SketchDrivenPattern(pattern) => {
+                Source::SketchDrivenPattern(pattern.recipe().clone())
             }
             Self::SketchLoft(definition) => Source::SketchLoft(definition.recipe().clone()),
             Self::SketchRevolve(definition) => Source::SketchRevolve(definition.recipe()),
@@ -96,9 +158,13 @@ impl WorkPlaneDefinition {
             Self::LineThroughPoint(source) => Source::LineThroughPoint(*source),
             Self::ThroughThreePoints(points) => Source::ThroughThreePoints(*points),
             Self::ParallelThroughPoint(source) => Source::ParallelThroughPoint(source.clone()),
+            Self::WorkPlaneExtended(definition) => {
+                Source::WorkPlaneExtended(Box::new(definition.recipe()))
+            }
             Self::Axis(axis) => Source::Axis(axis.recipe()),
             Self::Point(coordinates) => Source::Point(*coordinates),
             Self::PointAtReference(reference) => Source::PointAtReference(*reference),
+            Self::WorkPoint(definition) => Source::WorkPoint(definition.recipe()),
             Self::AxisThroughPoints(points) => Source::AxisThroughPoints(*points),
             Self::Fixed(plane) => fixed_frame_recipe(*plane),
             Self::Offset { base, distance } => offset_source_recipe(base.clone(), *distance),
@@ -133,6 +199,11 @@ fn restore_definition(
                 .map(|definition| WorkPlaneDefinition::RectangularPattern(Box::new(definition)))
                 .map_err(WorkPlaneError::BodyReference)
         }
+        SketchDrivenPattern(recipe) => {
+            crate::feature::sketch_driven_pattern::SketchDrivenPatternDefinition::new(recipe)
+                .map(|definition| WorkPlaneDefinition::SketchDrivenPattern(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
         Shell(recipe) => crate::feature::shell::ShellDefinition::from_recipe(&recipe)
             .map(|definition| WorkPlaneDefinition::Shell(Box::new(definition)))
             .map_err(WorkPlaneError::BodyReference),
@@ -142,6 +213,79 @@ fn restore_definition(
         Hole(recipe) => crate::feature::hole::HoleDefinition::from_recipe(recipe)
             .map(|definition| WorkPlaneDefinition::Hole(Box::new(definition)))
             .map_err(WorkPlaneError::BodyReference),
+        Slot(recipe) => crate::feature::slot::SlotDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Slot(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        Combine(recipe) => crate::feature::combine::CombineDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Combine(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        DirectEdit(recipe) => {
+            crate::feature::direct_edit::DirectEditDefinition::from_recipe(recipe)
+                .map(|definition| WorkPlaneDefinition::DirectEdit(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
+        Draft(recipe) => crate::feature::draft::DraftDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Draft(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        Thread(recipe) => crate::feature::thread::ThreadDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Thread(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        DeleteFace(recipe) => {
+            crate::feature::delete_face::DeleteFaceDefinition::from_recipe(recipe)
+                .map(|definition| WorkPlaneDefinition::DeleteFace(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
+        ReplaceFace(recipe) => {
+            crate::feature::replace_face::ReplaceFaceDefinition::from_recipe(recipe)
+                .map(|definition| WorkPlaneDefinition::ReplaceFace(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
+        ThickenOffset(recipe) => {
+            crate::feature::thicken_offset::ThickenOffsetDefinition::from_recipe(recipe)
+                .map(|definition| WorkPlaneDefinition::ThickenOffset(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
+        Stitch(recipe) => crate::feature::stitch::StitchDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Stitch(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        Sculpt(recipe) => crate::feature::sculpt::SculptDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Sculpt(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        Split(recipe) => crate::feature::split::SplitDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Split(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        SurfaceTrim(recipe) => {
+            crate::feature::surface_trim::SurfaceTrimDefinition::from_recipe(recipe)
+                .map(|definition| WorkPlaneDefinition::SurfaceTrim(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
+        Mark(recipe) => crate::feature::mark::MarkDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Mark(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        Finish(recipe) => crate::feature::finish::FinishDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Finish(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        IMate(recipe) => crate::feature::imate::restore_definition(recipe),
+        RuledSurface(recipe) => {
+            crate::feature::ruled_surface::RuledSurfaceDefinition::from_recipe(recipe)
+                .map(|definition| WorkPlaneDefinition::RuledSurface(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
+        Ucs(recipe) => crate::feature::ucs::UcsDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::Ucs(Box::new(definition)))
+            .map_err(WorkPlaneError::BodyReference),
+        ExtendSurface(recipe) => crate::feature::extend_surface::restore_definition(recipe),
+        FitMeshFace(recipe) => crate::feature::fit_mesh_face::restore_definition(recipe),
+        CopyObject(recipe) => crate::feature::copy_object::restore_definition(recipe),
+        BendPart(recipe) => crate::feature::bend_part::restore_definition(recipe),
+        Freeform(recipe) => crate::feature::freeform::restore_definition(recipe),
+        Simplify(recipe) => crate::feature::simplify::restore_definition(recipe),
+        BoundaryPatch(recipe) => {
+            crate::feature::boundary_patch::BoundaryPatchDefinition::from_recipe(recipe)
+                .map(|definition| WorkPlaneDefinition::BoundaryPatch(Box::new(definition)))
+                .map_err(WorkPlaneError::BodyReference)
+        }
+        RepairBodies(recipe) => crate::feature::repair_bodies::restore_definition(recipe),
         Chamfer(recipe) => crate::feature::chamfer::ChamferDefinition::from_recipe(&recipe)
             .map(|definition| WorkPlaneDefinition::Chamfer(Box::new(definition)))
             .map_err(WorkPlaneError::BodyReference),
@@ -204,11 +348,17 @@ fn restore_definition(
         LineThroughPoint(source) => Ok(WorkPlaneDefinition::LineThroughPoint(source)),
         ThroughThreePoints(points) => Ok(WorkPlaneDefinition::ThroughThreePoints(points)),
         ParallelThroughPoint(source) => Ok(WorkPlaneDefinition::ParallelThroughPoint(source)),
+        WorkPlaneExtended(recipe) => {
+            super::extended::WorkPlaneExtendedDefinition::from_recipe(*recipe)
+                .map(|definition| WorkPlaneDefinition::WorkPlaneExtended(Box::new(definition)))
+        }
         Axis(axis) => restore_line_axis(axis),
         Fixed { frame, options } => restore_frame(frame, options),
         Offset { base, distance } => validate_offset(base, distance),
         Point(coordinates) => restore_point(coordinates),
         PointAtReference(reference) => Ok(WorkPlaneDefinition::PointAtReference(reference)),
+        WorkPoint(recipe) => crate::feature::work_point::WorkPointDefinition::from_recipe(recipe)
+            .map(|definition| WorkPlaneDefinition::WorkPoint(Box::new(definition))),
         AxisThroughPoints(points) => Ok(WorkPlaneDefinition::AxisThroughPoints(points)),
     }
 }
@@ -246,167 +396,7 @@ impl WorkPlaneDefinitionRecipe {
     fn has_face_reference(&self) -> bool {
         matches!(self.base_reference(), Some(WorkPlaneReference::Face(_)))
     }
-    pub(super) fn source_version(&self) -> u32 {
-        if self.has_go_face_reference() {
-            return 14;
-        }
-        if self.has_face_reference() {
-            return 13;
-        }
-        match self {
-            Self::Chamfer(_) => 16,
-            Self::Hole(_) => 17,
-            Self::MoveBody(_) => 18,
-            Self::Shell(_) => 19,
-            Self::SketchLoft(recipe) if recipe.placed.is_some() => 33,
-            Self::SketchLoft(recipe) if recipe.center_line.is_some() => 32,
-            Self::SketchLoft(recipe) => match recipe.output {
-                crate::feature::sketch_loft::SketchLoftOutput::Solid => 30,
-                crate::feature::sketch_loft::SketchLoftOutput::Surface => 31,
-            },
-            Self::SketchRevolve(_) => 38,
-            Self::SketchCoil(_) => 39,
-            Self::SketchEmboss(_) => 40,
-            Self::DerivedPart(_) => 41,
-            Self::SketchRib(_) => 42,
-            Self::SketchDecal(_) => 43,
-            Self::ImportedModel(_) => 44,
-            Self::Unwrap(_) => 45,
-            Self::SketchSweep(recipe) => match recipe.version {
-                7 => 29,
-                6 => 28,
-                5 => 27,
-                4 => 26,
-                3 => 25,
-                2 => 24,
-                _ => 23,
-            },
-            Self::Mirror(_) => 22,
-            Self::CircularPattern(_) => 21,
-            Self::RectangularPattern(_) => 20,
-            Self::Fillet(_) => 15,
-            Self::DeleteBody(_) => 12,
-            Self::SketchPrism(recipe) if recipe.version == 5 => 37,
-            Self::SketchPrism(recipe) if recipe.version == 4 => 36,
-            Self::SketchPrism(recipe) if recipe.intersection_target.is_some() => 35,
-            Self::SketchPrism(recipe) if recipe.taper.is_some() => 34,
-            Self::SketchPrism(_) => 11,
-            Self::AtAngleAboutAxis(_) => 10,
-            Self::ThroughTwoAxes(_) => 9,
-            Self::NormalToAxis(_) => 8,
-            Self::LineThroughPoint(_) => 7,
-            Self::ThroughThreePoints(_) => 6,
-            Self::ParallelThroughPoint(_) => 5,
-            Self::PointAtReference(_) => 4,
-            Self::Axis(_) => 2,
-            Self::Point(_) | Self::AxisThroughPoints(_) => 3,
-            _ => 1,
-        }
-    }
-    pub(super) fn minimum_program_version(&self) -> u32 {
-        if self.has_go_face_reference() {
-            return 19;
-        }
-        if self.has_face_reference() {
-            return 18;
-        }
-        match self {
-            Self::Chamfer(_) => 21,
-            Self::Hole(_) => 22,
-            Self::MoveBody(_) => 23,
-            Self::Shell(_) => 24,
-            Self::SketchLoft(recipe) if recipe.takeoff.is_some() => 39,
-            Self::SketchLoft(recipe) if recipe.placed.is_some() => 38,
-            Self::SketchLoft(recipe) if recipe.center_line.is_some() => 37,
-            Self::SketchLoft(recipe) => match recipe.output {
-                crate::feature::sketch_loft::SketchLoftOutput::Solid => 35,
-                crate::feature::sketch_loft::SketchLoftOutput::Surface => 36,
-            },
-            Self::SketchRevolve(_) => 44,
-            Self::SketchCoil(_) => 45,
-            Self::SketchEmboss(_) => 46,
-            Self::DerivedPart(_) => 47,
-            Self::SketchRib(_) => 48,
-            Self::SketchDecal(_) => 49,
-            Self::ImportedModel(_) => 50,
-            Self::Unwrap(_) => 51,
-            Self::SketchSweep(recipe) => match recipe.version {
-                7 => 34,
-                6 => 33,
-                5 => 32,
-                4 => 31,
-                3 => 30,
-                2 => 29,
-                _ => 28,
-            },
-            Self::Mirror(_) => 27,
-            Self::CircularPattern(_) => 26,
-            Self::RectangularPattern(_) => 25,
-            Self::Fillet(_) => 20,
-            Self::DeleteBody(_) => 17,
-            Self::SketchPrism(recipe) if recipe.version == 5 => 43,
-            Self::SketchPrism(recipe) if recipe.version == 4 => 42,
-            Self::SketchPrism(recipe) if recipe.intersection_target.is_some() => 41,
-            Self::SketchPrism(recipe) if recipe.taper.is_some() => 40,
-            Self::SketchPrism(_) => 16,
-            Self::AtAngleAboutAxis(_) => 15,
-            Self::ThroughTwoAxes(_) => 14,
-            Self::NormalToAxis(_) => 13,
-            Self::LineThroughPoint(_) => 12,
-            Self::ThroughThreePoints(_) => 11,
-            Self::ParallelThroughPoint(_) => 10,
-            Self::PointAtReference(_) => 6,
-            Self::Axis(_) => 3,
-            Self::Point(_) | Self::AxisThroughPoints(_) => 4,
-            _ => 1,
-        }
-    }
 }
 
-fn restore_line_axis(
-    recipe: crate::feature::work_axis::WorkAxisLineRecipe,
-) -> Result<WorkPlaneDefinition, WorkPlaneError> {
-    crate::feature::work_axis::WorkAxisLine::from_recipe(recipe)
-        .map(WorkPlaneDefinition::Axis)
-        .map_err(WorkPlaneError::Axis)
-}
-
-fn fixed_frame_recipe(plane: SketchPlane) -> WorkPlaneDefinitionRecipe {
-    WorkPlaneDefinitionRecipe::Fixed {
-        frame: plane.recipe(),
-        options: plane.options(),
-    }
-}
-
-fn restore_frame(
-    frame: SketchPlaneRecipe,
-    options: SketchPlaneOptions,
-) -> Result<WorkPlaneDefinition, WorkPlaneError> {
-    SketchPlane::from_recipe(frame, options)
-        .map(WorkPlaneDefinition::Fixed)
-        .map_err(WorkPlaneError::Frame)
-}
-
-fn restore_line_angle(
-    source: crate::feature::work_geometry::WorkPlaneLineAngle,
-) -> Result<WorkPlaneDefinition, WorkPlaneError> {
-    source.angle.validate_source()?;
-    Ok(WorkPlaneDefinition::AtAngleAboutAxis(source))
-}
-
-fn restore_prism_inputs(
-    recipe: crate::feature::sketch_prism::SketchPrismRecipe,
-) -> Result<WorkPlaneDefinition, WorkPlaneError> {
-    {
-        crate::feature::sketch_prism::SketchPrismDefinition::from_recipe(&recipe)
-            .map(|definition| WorkPlaneDefinition::SketchPrism(Box::new(definition)))
-            .map_err(WorkPlaneError::Prism)
-    }
-}
-
-fn offset_source_recipe(
-    base: WorkPlaneReference,
-    distance: WorkPlaneDistance,
-) -> WorkPlaneDefinitionRecipe {
-    WorkPlaneDefinitionRecipe::Offset { base, distance }
-}
+#[path = "recipe_versions.rs"]
+mod recipe_versions;

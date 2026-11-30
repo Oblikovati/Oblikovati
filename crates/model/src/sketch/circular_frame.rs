@@ -32,6 +32,23 @@ impl Sketch2D {
             "sketch circular curve {id:?}: expected an owned circle or arc"
         )))
     }
+    pub(super) fn centered_curve_center(
+        &self,
+        id: SketchEntityId,
+    ) -> Result<SketchEntityId, SketchError> {
+        if let Some(circle) = self.circles.iter().find(|circle| circle.id == id) {
+            return Ok(circle.center);
+        }
+        if let Some(arc) = self.arcs.iter().find(|arc| arc.id == id) {
+            return Ok(arc.center);
+        }
+        if let Some(ellipse) = self.ellipses.iter().find(|ellipse| ellipse.id() == id) {
+            return Ok(ellipse.center());
+        }
+        Err(SketchError::Definition(format!(
+            "sketch concentric curve {id:?}: expected an owned circle, arc, or ellipse"
+        )))
+    }
     pub(super) fn frame_variables(&self, frame: CircularFrame) -> Vec<SketchVariable> {
         let mut variables = self.point_variables(&[frame.center]);
         match frame.radius {

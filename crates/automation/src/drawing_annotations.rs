@@ -324,6 +324,23 @@ fn annotation_details<'a>(
                 .map_or(0, |note| note.leader_segments_mm.len());
             ("drawingNote", text, curves, 0)
         }
+        DrawingAnnotationDefinition::Dimension(dim) => ("generalDimension", &dim.name, 3, 0),
+        DrawingAnnotationDefinition::OrdinateOrigin(origin) => {
+            ("ordinateOrigin", &origin.name, 2, 0)
+        }
+        DrawingAnnotationDefinition::OrdinateDimension(dim) => {
+            ("ordinateDimension", &dim.name, 1, 0)
+        }
+        DrawingAnnotationDefinition::LeaderText(leader) => {
+            ("leaderText", &leader.text, leader.segment_count(), 0)
+        }
+        DrawingAnnotationDefinition::GeneralTable(table) => (
+            "generalTable",
+            &table.title,
+            table.columns.len(),
+            table.rows.len(),
+        ),
+        DrawingAnnotationDefinition::TextNote(note) => ("textNote", &note.text, 0, 0),
     }
 }
 

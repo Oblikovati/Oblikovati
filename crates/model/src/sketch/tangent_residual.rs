@@ -17,6 +17,31 @@ pub(super) fn line_tangent(
     };
     Ok(vec![signed_distance.scaled(sign)?.minus(&variables[6])?])
 }
+pub(super) fn line_ellipse_tangent(
+    variables: &[DualNumber],
+    side: LineContactSide,
+) -> Result<Vec<DualNumber>, ResidualError> {
+    positive_radius(&variables[6])?;
+    positive_radius(&variables[7])?;
+    let direction = unit_direction(&point(variables, 2)?.minus(&point(variables, 0)?)?)?;
+    let dx = &direction.components()[0];
+    let dy = &direction.components()[1];
+    let neg_dy = dy.scaled(-1.0)?;
+    let cos_t = variables[8].cos()?;
+    let sin_t = variables[8].sin()?;
+    // Unit left normal n = (-dy, dx); ellipse major u = (cos_t, sin_t), minor v = (-sin_t, cos_t).
+    let n_dot_u = neg_dy.product(&cos_t)?.plus(&dx.product(&sin_t)?)?;
+    let n_dot_v = dy.product(&sin_t)?.plus(&dx.product(&cos_t)?)?;
+    let major_term = variables[6].product(&n_dot_u)?;
+    let minor_term = variables[7].product(&n_dot_v)?;
+    let support = major_term.hypot(&minor_term)?;
+    let signed_distance = signed_line_distance(variables)?;
+    let sign = match side {
+        LineContactSide::Left => 1.0,
+        LineContactSide::Right => -1.0,
+    };
+    Ok(vec![signed_distance.scaled(sign)?.minus(&support)?])
+}
 pub(super) fn signed_line_distance(variables: &[DualNumber]) -> Result<DualNumber, ResidualError> {
     super::line_residual::signed_offset(variables, 0, 4)
 }
@@ -121,7 +146,6 @@ fn require_shared_circular_branch(
 ) -> Result<(), ResidualError> {
     positive_radius(&variables[4])?;
     positive_radius(&variables[5])?;
-    contact_distance(&variables[4], &variables[5], contact)?;
     let dot = radial_contact_dot(variables)?.value();
     if (contact == CircleContact::External && dot > 0.0)
         || (contact != CircleContact::External && dot < 0.0)

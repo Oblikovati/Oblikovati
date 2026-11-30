@@ -42,6 +42,12 @@ fn click_empty_viewport(world: &mut ApplicationWorld) {
         super::super::viewport_entity_selection::click_empty_viewport_space(world);
         return;
     }
+    if world.scenario_feature_path.as_ref().is_some_and(|path| {
+        path.ends_with("features/assembly/occurrence-selection/occurrence-selection.feature")
+    }) {
+        super::super::assembly_occurrence_selection::click_empty_assembly_viewport(world);
+        return;
+    }
     let [left, top, right, bottom] = world.viewport_bounds().map(|axis| axis as i32);
     let x = (right - left) / 8;
     let y = (bottom - top) / 8;

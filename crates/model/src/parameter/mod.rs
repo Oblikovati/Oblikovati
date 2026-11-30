@@ -35,7 +35,11 @@ mod rename;
 mod service;
 mod settings;
 mod state;
-pub use settings::CollectionSettings;
+pub use settings::{
+    CollectionSettings, StandardToleranceRow, format_standard_tolerance_rows,
+    parse_precision_label, parse_standard_tolerance_rows, precision_label,
+    standard_tolerance_for_precision,
+};
 mod sweep;
 mod tolerance;
 pub use reads::ParameterReads;

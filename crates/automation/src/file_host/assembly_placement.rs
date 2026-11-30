@@ -20,11 +20,47 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
         name: &str,
         transform: oblikovati_api::types::Matrix,
     ) -> Result<(), Error> {
+        self.place_component_file_with_grounded(path, name, transform, None)
+    }
+
+    /// Place a file with an explicit grounded setting; example: `host.place_component_file_with_grounded(path, "Copy:1", matrix, Some(true))?`.
+    pub fn place_component_file_with_grounded(
+        &self,
+        path: &Path,
+        name: &str,
+        transform: oblikovati_api::types::Matrix,
+        grounded: Option<bool>,
+    ) -> Result<(), Error> {
         let mut context = self
             .context
             .try_borrow_mut()
-            .map_err(|_| busy("place_component_file"))?;
-        context.place_component_file(path, name, transform)
+            .map_err(|_| busy("place_component_file_with_grounded"))?;
+        context.place_component_file(path, name, transform, grounded)
+    }
+
+    /// Place another occurrence of an already-open component with an explicit grounded setting.
+    /// Example: `host.place_reused_component_with_grounded(component, "Component:3", matrix, false)?`.
+    pub fn place_reused_component_with_grounded(
+        &self,
+        component: u64,
+        name: &str,
+        transform: oblikovati_api::types::Matrix,
+        grounded: bool,
+    ) -> Result<(), Error> {
+        let mut context = self
+            .context
+            .try_borrow_mut()
+            .map_err(|_| busy("place_reused_component_with_grounded"))?;
+        place_with_grounded(
+            context.files,
+            PlaceOccurrenceArgs {
+                document: component,
+                name: name.into(),
+                transform,
+            },
+            Some(grounded),
+        )?;
+        Ok(())
     }
 }
 
@@ -80,6 +116,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         path: &Path,
         name: &str,
         transform: oblikovati_api::types::Matrix,
+        grounded: Option<bool>,
     ) -> Result<(), Error> {
         let owner = self
             .files
@@ -99,7 +136,8 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             .map_err(|cause| Error(cause.to_string()))?;
         let component = outcome.session_id();
         let newly_opened = matches!(outcome, FileOpenOutcome::Opened(_));
-        let result = self.place_opened_component(owner, component, name, transform, newly_opened);
+        let result =
+            self.place_opened_component(owner, component, name, transform, grounded, newly_opened);
         if result.is_err() && newly_opened {
             self.files
                 .close_discarding_changes(component)
@@ -117,6 +155,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         component: u64,
         name: &str,
         transform: oblikovati_api::types::Matrix,
+        grounded: Option<bool>,
         newly_opened: bool,
     ) -> Result<(), Error> {
         if newly_opened {
@@ -135,13 +174,14 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         {
             self.resolve_assembly_references(component)?;
         }
-        place(
+        place_with_grounded(
             self.files,
             PlaceOccurrenceArgs {
                 document: component,
                 name: name.into(),
                 transform,
             },
+            grounded,
         )?;
         if newly_opened {
             let reference = self
@@ -163,17 +203,30 @@ pub(super) fn place<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     files: &mut FileWorkspace<O, W, F>,
     args: PlaceOccurrenceArgs,
 ) -> Result<Vec<u8>, Error> {
+    place_with_grounded(files, args, None)
+}
+
+pub(super) fn place_with_grounded<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
+    files: &mut FileWorkspace<O, W, F>,
+    args: PlaceOccurrenceArgs,
+    grounded: Option<bool>,
+) -> Result<Vec<u8>, Error> {
     let owner = files
         .workspace()
         .active_document()
         .ok_or_else(|| Error("assembly.place: expected an active assembly".into()))?;
     let children = component_children(files, args.document)?;
     files
-        .place_occurrence(
+        .place_occurrence_with_grounded(
             owner,
             args.document,
             &args.name,
             args.transform,
+            grounded,
             oblikovati_martensite::validate_occurrence_placement,
             |snapshot, id| {
                 let record = snapshot

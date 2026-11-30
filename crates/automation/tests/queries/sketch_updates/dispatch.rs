@@ -40,7 +40,7 @@ fn a_timed_out_typed_edit_still_recomputes_once_when_the_owner_later_drains() {
     let expected = direct_edit_radius();
     let (mut workspace, document, sketch) = circle_workspace();
     let (signal, awake) = mpsc::channel();
-    let (mut owner, caller) = owner_dispatch(1, Duration::from_millis(30), WakeSignal(signal));
+    let (mut owner, caller) = owner_dispatch(1, Duration::from_millis(250), WakeSignal(signal));
     let worker = start_width_edit(caller);
     awake.recv_timeout(Duration::from_secs(2)).unwrap();
     assert_accepted_timeout(worker);

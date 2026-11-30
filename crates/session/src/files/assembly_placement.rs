@@ -16,6 +16,24 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
         validate: impl FnOnce(&Matrix) -> Result<(), String>,
         project: impl FnOnce(&DocumentSnapshot, u64) -> Result<T, String>,
     ) -> Result<T, String> {
+        self.place_occurrence_with_grounded(
+            owner, component, name, transform, None, validate, project,
+        )
+    }
+
+    /// Place a bound component with an optional explicit grounded override.
+    /// Example: `files.place_occurrence_with_grounded(owner, component, "Part:1", matrix, Some(true), validate, |_, id| Ok(id))?`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn place_occurrence_with_grounded<T>(
+        &mut self,
+        owner: u64,
+        component: u64,
+        name: &str,
+        transform: Matrix,
+        grounded_override: Option<bool>,
+        validate: impl FnOnce(&Matrix) -> Result<(), String>,
+        project: impl FnOnce(&DocumentSnapshot, u64) -> Result<T, String>,
+    ) -> Result<T, String> {
         if name.trim().is_empty() {
             return Err(format!(
                 "occurrence name {name:?}: expected a nonempty name"
@@ -44,7 +62,8 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
                                 let id = ids
                                     .allocate_occurrence()
                                     .map_err(|error| error.to_string())?;
-                                let grounded = ground_first && records.is_empty();
+                                let grounded =
+                                    grounded_override.unwrap_or(ground_first && records.is_empty());
                                 records.push(AssemblyOccurrenceRecipe {
                                     session_id: id,
                                     name: name.into(),

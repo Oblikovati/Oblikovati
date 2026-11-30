@@ -7,11 +7,35 @@ pub(super) fn update_tool_candidate(
     event: &ViewportEvent,
 ) -> Result<bool, String> {
     let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event else {
-        return window.set_tool_feedback(None);
+        let should_clear = matches!(
+            event,
+            ViewportEvent::Input(
+                ViewportInput::Button { pressed: true, .. } | ViewportInput::Wheel { .. }
+            ) | ViewportEvent::Mapped(false)
+                | ViewportEvent::Resized(_)
+        );
+        if should_clear {
+            let cleared = owner.clear_extrude_profile_hover();
+            return Ok(window.set_tool_feedback(None)? || cleared);
+        }
+        return Ok(false);
     };
     if window.navigation_active() {
-        return window.set_tool_feedback(None);
+        let cleared = owner.clear_extrude_profile_hover();
+        return Ok(window.set_tool_feedback(None)? || cleared);
     }
+    if let Some(pick) = window.extrude_profile_target() {
+        let tolerance = super::model_click::profile_perimeter_tolerance(window)?;
+        let line = window.view_line(*position)?;
+        let feedback = owner.hover_extrude_profile(pick, line, *position, tolerance)?;
+        let updated = if feedback.is_some() {
+            super::super::publish_owner_sketches(window, owner)?
+        } else {
+            false
+        };
+        return Ok(window.set_tool_feedback(feedback.as_ref())? || updated || true);
+    }
+    let cleared = owner.clear_extrude_profile_hover();
     let candidate = match owner.sketch_tool_feedback(*position, window) {
         Ok(candidate) => candidate,
         Err(cause) => {
@@ -26,7 +50,7 @@ pub(super) fn update_tool_candidate(
     } else {
         false
     };
-    Ok(window.set_tool_feedback(candidate.as_ref())? || updated)
+    Ok(window.set_tool_feedback(candidate.as_ref())? || updated || cleared)
 }
 
 pub(super) fn semantic_command_event(event: ViewportEvent) -> ViewportEvent {

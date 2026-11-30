@@ -5,7 +5,7 @@ use oblikovati_api::{
     wire::{AppearanceInfo, MaterialInfo},
 };
 use oblikovati_model::assets::{
-    AppearanceAsset, AppearanceMetadata, DocumentAssets, MaterialAsset,
+    AppearanceAsset, AppearanceMetadata, DocumentAssets, MaterialAsset, MaterialMetadata,
 };
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::{Mapping, Value};
@@ -23,6 +23,12 @@ pub(super) struct AssetRecipe {
     pub appearance_metadata: BTreeMap<String, AppearanceMetadata>,
     #[serde(deserialize_with = "null_record")]
     pub materials: Vec<Value>,
+    #[serde(
+        rename = "materialMetadata",
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "null_record"
+    )]
+    pub material_metadata: BTreeMap<String, MaterialMetadata>,
     pub assignments: Option<AssignmentRecipe>,
 }
 impl AssetRecipe {
@@ -36,6 +42,9 @@ impl AssetRecipe {
         }
         for (id, metadata) in &self.appearance_metadata {
             assets.set_appearance_metadata(id, metadata.clone())?;
+        }
+        for (id, metadata) in &self.material_metadata {
+            assets.set_material_metadata(id, metadata.clone())?;
         }
         if let Some(assignments) = &self.assignments {
             assets.assignments = assignments.restore(schema)?;
@@ -56,6 +65,10 @@ impl AssetRecipe {
                 .collect::<Result<_, _>>()?,
             appearance_metadata: assets
                 .appearance_metadata_entries()
+                .map(|(id, metadata)| (id.to_owned(), metadata.clone()))
+                .collect(),
+            material_metadata: assets
+                .material_metadata_entries()
                 .map(|(id, metadata)| (id.to_owned(), metadata.clone()))
                 .collect(),
             assignments: Some(AssignmentRecipe::capture(&assets.assignments)?),

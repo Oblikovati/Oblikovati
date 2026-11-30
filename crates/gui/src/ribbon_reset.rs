@@ -57,12 +57,22 @@ impl DocumentRibbon {
         self.panels = Default::default();
         self.tips = Default::default();
         let sketch = state.authoring == GuiAuthoringContext::Sketch;
+        let sketch3d = state.active_spatial_sketch.is_some();
+        let freeform = state.authoring == GuiAuthoringContext::Freeform;
+        let analysis = state.authoring == GuiAuthoringContext::ShapeGenerator;
+        let repair = state.repair_environment.is_some();
         let tabs = document_tabs(
             &document_ribbon_key(state),
             sketch,
+            sketch3d,
+            freeform,
+            analysis,
             active_sheet_metal(state),
+            repair,
         );
-        self.select_tab(contextual_tab(&tabs, sketch));
+        self.select_tab(contextual_tab(
+            &tabs, sketch, sketch3d, freeform, analysis, repair,
+        ));
         Ok(())
     }
 }

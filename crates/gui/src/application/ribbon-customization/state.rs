@@ -50,12 +50,17 @@ impl Command {
                 GuiSketchTool::CenterPointArc => "sketch-center-arc",
                 GuiSketchTool::Ellipse => "sketch-ellipse",
                 GuiSketchTool::Fillet => "sketch-fillet",
+                GuiSketchTool::Chamfer => "sketch-chamfer",
                 GuiSketchTool::Text => "sketch-text",
                 GuiSketchTool::CenterRectangle => "sketch-center-rectangle",
                 GuiSketchTool::ThreePointRectangle => "sketch-three-point-rectangle",
                 GuiSketchTool::ThreePointCenterRectangle => "sketch-three-point-center-rectangle",
                 GuiSketchTool::ThreePointCircle => "sketch-three-point-circle",
+                GuiSketchTool::TangentCircle => "sketch-tangent-circle",
                 GuiSketchTool::ThreePointArc => "sketch-three-point-arc",
+                GuiSketchTool::TangentArc => "sketch-tangent-arc",
+                GuiSketchTool::SplineInterpolation => "sketch-spline-interpolation",
+                GuiSketchTool::BridgeCurve => "sketch-bridge-curve",
             },
             Self::Constraint(constraint) => match constraint {
                 GuiSketchConstraint::Horizontal => "constraint-horizontal",
@@ -68,6 +73,7 @@ impl Command {
                 GuiSketchConstraint::Equal => "constraint-equal",
                 GuiSketchConstraint::Concentric => "constraint-concentric",
                 GuiSketchConstraint::Tangent => "constraint-tangent",
+                GuiSketchConstraint::Symmetric => "constraint-symmetric",
             },
         }
     }

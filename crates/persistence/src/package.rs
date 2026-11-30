@@ -19,6 +19,7 @@ mod drawing_view_snapshot;
 pub use drawing_view_snapshot::{SavedDrawingLine, SavedDrawingView, SavedDrawingViews};
 mod empty;
 mod interests;
+mod ipart_factory;
 mod legacy_cap_stage;
 pub use legacy_cap_stage::{
     LegacyCapStageVerifier, LegacyPartStageVerifier, LegacyStagedFeatureIdentity,
@@ -50,6 +51,7 @@ mod save;
 mod sketches;
 mod work_planes;
 pub use work_planes::{RestoredWorkGeometry, RestoredWorkGeometry as RestoredWorkPlanes};
+mod shape_generator;
 mod sketch_settings;
 mod snapshot;
 pub use sketches::RestoredDocumentSketches;
@@ -193,6 +195,7 @@ mod body_display;
 
 mod body_names;
 mod design_views;
+mod export_objects;
 pub use design_views::{design_view_names_of_file, property_rows_of_file};
 mod preview_picture;
 pub use preview_picture::{SavedPicture, preview_picture_of_file};

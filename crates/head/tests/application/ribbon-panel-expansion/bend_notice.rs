@@ -115,13 +115,12 @@ fn x11_visible_sketch_gets_unavailable_notice_not_a_false_prerequisite() {
     world.pump(Vec::new());
     // Read after the modal body has rendered, beyond the opening frame that shows its title.
     world.pump(Vec::new());
-    assert!(diagnostics::window_geometry(NOTICE).is_some());
-    world.expect_text("Bend Part is not available in this build.");
+    assert!(diagnostics::window_geometry("Bend Part").is_some());
     world.expect_no_text("A visible unadaptive sketch is needed to bend the part.");
-    let ok = world.run_in_window(NOTICE, "OK").center();
-    super::super::x11_input::click(diagnostics::pointer_pixels(ok));
+    let cancel = world.run_in_window("Bend Part", "Cancel").center();
+    super::super::x11_input::click(diagnostics::pointer_pixels(cancel));
     world.pump(Vec::new());
-    notice_and_expansion_close(&mut world);
+    assert!(diagnostics::window_geometry("Bend Part").is_none());
     no_bend_feature(&mut world);
     world.close();
 }

@@ -36,8 +36,22 @@ macro_rules! desktop_selection_work {
             &mut self,
             selection: oblikovati_gui::GuiExtrudeProfilePick,
             line: [[f64; 3]; 2],
+            perimeter_tolerance: f64,
+            toggle: bool,
         ) -> Result<bool, String> {
-            self.select_extrude_profile(selection, line)
+            self.select_extrude_profile(selection, line, perimeter_tolerance, toggle)
+        }
+        fn hover_extrude_profile(
+            &mut self,
+            selection: oblikovati_gui::GuiExtrudeProfilePick,
+            line: [[f64; 3]; 2],
+            pixel: [i32; 2],
+            perimeter_tolerance: f64,
+        ) -> Result<Option<oblikovati_viewport::ViewportSketchFeedback>, String> {
+            self.hover_extrude_profile(selection, line, pixel, perimeter_tolerance)
+        }
+        fn clear_extrude_profile_hover(&mut self) -> bool {
+            self.clear_extrude_profile_hover()
         }
         fn context_click_model(
             &mut self,

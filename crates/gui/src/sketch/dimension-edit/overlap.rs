@@ -181,6 +181,7 @@ mod tests {
             witnesses: None,
             unit: None,
             text: id.to_string(),
+            basic_box: false,
             role: GuiDimensionLabelRole::Driving,
             edit: Some(GuiDimensionEdit {
                 sketch: 1,

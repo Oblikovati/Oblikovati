@@ -46,7 +46,9 @@ mod sketch_dimension_edit;
 pub use sketch_dimension_edit::SketchDimensionEdit;
 mod sketch_copy;
 mod sketch_pattern_expressions;
-pub use sketch_pattern_expressions::SketchRectangularPatternRequest;
+pub use sketch_pattern_expressions::{
+    SketchCircularPatternRequest, SketchRectangularPatternRequest,
+};
 mod sketch_corner;
 mod sketch_line;
 mod sketch_point;
@@ -54,17 +56,17 @@ mod sketch_primitive;
 pub use sketch_corner::{SketchCornerCreation, SketchCornerCreationReport};
 mod sketch_relation_create;
 mod sketch_relation_delete;
+mod sketch_spline_edit;
 mod sketch_spline_handle;
 pub use sketch_create::{DocumentSketchCreation, DocumentSketchCreationError};
-pub use sketch_line::{
-    SketchAppliedLineDirection, SketchLineChainCreation, SketchLineChainCreationReport,
-    SketchLineCreation, SketchLineCreationError, SketchLineCreationReport,
-    SketchTangentArcCreation, SketchTangentArcReport,
-};
+pub use sketch_line::*;
 pub use sketch_point::SketchPointPlacement;
 pub use sketch_primitive::{SketchPrimitiveCreationError, SketchPrimitiveCreationReport};
 pub use sketch_relation_create::{SketchGeometricCreationError, SketchGeometricCreationReport};
-pub use sketch_spline_handle::{SketchSplineHandleEdit, SketchSplineHandleReport};
+pub use sketch_spline_edit::SketchSplinePropertyEdit;
+pub use sketch_spline_handle::{
+    SketchSplineHandleEdit, SketchSplineHandleEditError, SketchSplineHandleReport,
+};
 mod sketch_delete;
 pub use datum_delete::{DocumentDatumDeleteError, DocumentDatumDeleteReport};
 mod dimension_names;
@@ -114,7 +116,9 @@ pub struct DocumentSnapshot {
     /// Drawing content belongs to the document history, not to a GUI window.
     pub drawing: Option<crate::drawing::DrawingDocument>,
     pub model_states: Option<crate::model_state::ModelStateMembers>,
+    pub ipart_factory: Option<crate::ipart_factory::IpartFactory>,
     pub body_names: std::collections::BTreeMap<String, String>,
+    pub export_objects: std::collections::BTreeMap<String, bool>,
     /// Named design views, in the order they were made.
     pub design_views: Vec<String>,
     /// Part view recipes use the document's permanent identity reservations.
@@ -451,7 +455,6 @@ impl DocumentEditHistory {
             .checked_add(1)
             .ok_or(HistoryError::Exhausted("evaluation generations"))
     }
-
     fn validate_candidate_ids(
         &self,
         candidate: &DocumentSnapshot,
@@ -469,15 +472,16 @@ impl DocumentEditHistory {
         Ok(())
     }
 }
-
 mod metadata_recipe;
 mod model_state_ids;
 mod model_state_parameter_validation;
 mod model_state_suppression;
 mod sketch_endpoint;
+mod sketch_extend;
 mod sketch_polyline;
 mod sketch_split;
 mod sketch_text;
+mod sketch_trim;
 #[cfg(test)]
 mod tests;
 pub use sketch_polyline::{SketchPolylineCreation, SketchPolylineCreationReport};
@@ -488,12 +492,6 @@ pub use sketch_polygon::{
 mod sketch_slot;
 pub use sketch_slot::{SketchSlotCreation, SketchSlotCreationReport};
 mod sketch_placement_recipe;
-pub use sketch_placement_recipe::{
-    SketchPlacementContext, SketchPlacementCreationError, SketchPlacementCreationReport,
-    SketchPlacementFieldLock,
-};
+pub use sketch_placement_recipe::*;
 mod conditional_projection;
-pub use conditional_projection::{
-    ConditionalFrameSource, ConditionalOriginProjection, ConditionalPointDisplacement,
-    ConditionalProjectedSketchRoot, ConditionalSegmentError, SketchFrameInputBounds,
-};
+pub use conditional_projection::*;

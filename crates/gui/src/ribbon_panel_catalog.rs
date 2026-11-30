@@ -37,8 +37,17 @@ pub(crate) enum RibbonPanel {
     Navigate,
     Appearance,
     Visibility,
+    InspectAnalysis,
     Windows,
     Component,
+    AssemblePosition,
+    AssembleRelationships,
+    AssembleManage,
+    AssemblyPattern,
+    AssembleWorkFeatures,
+    AssembleAppearance,
+    AssembleSimplification,
+    InPlaceReturn,
     SheetMetalTools,
     DrawingViews,
     DrawingModify,
@@ -47,6 +56,7 @@ pub(crate) enum RibbonPanel {
     AnnotateDimension,
     AnnotateText,
     AnnotateSymbols,
+    AnnotateTable,
     PartPrimitives,
     PartCreate,
     PartModify,
@@ -59,6 +69,19 @@ pub(crate) enum RibbonPanel {
     PartNotes,
     PartShapeGenerator,
     PartFreeform,
+    FreeformCreate,
+    FreeformEdit,
+    FreeformModify,
+    FreeformTools,
+    FreeformExit,
+    AnalysisManage,
+    AnalysisGeometry,
+    AnalysisConstraints,
+    AnalysisLoads,
+    AnalysisMesh,
+    AnalysisGenerate,
+    AnalysisResult,
+    AnalysisExit,
     PartSurface,
     PartPlastic,
     PartHarness,
@@ -69,6 +92,15 @@ pub(crate) enum RibbonPanel {
     PartAnnotationManage,
     PartToleranceAnalysis,
     PresentationModel,
+    RepairTools,
+    RepairModify,
+    RepairExit,
+    Sketch3DDraw,
+    Sketch3DModify,
+    Sketch3DPattern,
+    Sketch3DConstrain,
+    Sketch3DFormat,
+    Sketch3DExit,
 }
 impl RibbonPanel {
     pub(crate) fn label(self) -> &'static str {
@@ -101,10 +133,18 @@ impl RibbonPanel {
             Self::ToolTutorials => "Tutorials",
             Self::ToolTeamWeb => "Team Web",
             Self::Navigate => "Navigate",
-            Self::Appearance => "Appearance",
+            Self::Appearance | Self::AssembleAppearance => "Appearance",
             Self::Visibility => "Visibility",
+            Self::InspectAnalysis => "Analysis",
             Self::Windows => "Windows",
             Self::Component => "Component",
+            Self::AssemblePosition => "Position",
+            Self::AssembleRelationships => "Relationships",
+            Self::AssembleManage => "Manage",
+            Self::AssemblyPattern => "Pattern",
+            Self::AssembleWorkFeatures => "Work Features",
+            Self::AssembleSimplification => "Simplification",
+            Self::InPlaceReturn => "Return",
             Self::SheetMetalTools => "Sheet Metal",
             Self::PartPrimitives => "Primitives",
             Self::DrawingViews | Self::PartCreate => "Create",
@@ -114,6 +154,19 @@ impl RibbonPanel {
             Self::PartNotes => "Notes",
             Self::PartShapeGenerator => "Shape Generator",
             Self::PartFreeform => "Create Freeform",
+            Self::FreeformCreate => "Create",
+            Self::FreeformEdit => "Edit",
+            Self::FreeformModify => "Modify",
+            Self::FreeformTools => "Tools",
+            Self::FreeformExit => "Return",
+            Self::AnalysisManage => "Manage",
+            Self::AnalysisGeometry => "Geometry",
+            Self::AnalysisConstraints => "Constraints",
+            Self::AnalysisLoads => "Loads",
+            Self::AnalysisMesh => "Mesh",
+            Self::AnalysisGenerate => "Generate",
+            Self::AnalysisResult => "Export",
+            Self::AnalysisExit => "Return",
             Self::PartSurface => "Surface",
             Self::PartPlastic => "Plastic Part",
             Self::PartHarness => "Harness",
@@ -132,7 +185,17 @@ impl RibbonPanel {
             Self::AnnotateDimension => "Dimension",
             Self::AnnotateText => "Text",
             Self::AnnotateSymbols => "Symbols",
+            Self::AnnotateTable => "Table",
             Self::PresentationModel => "Workshop",
+            Self::RepairTools => "Repair",
+            Self::RepairModify => "Modify",
+            Self::RepairExit => "Exit",
+            Self::Sketch3DDraw => "Draw",
+            Self::Sketch3DModify => "Modify",
+            Self::Sketch3DPattern => "Pattern",
+            Self::Sketch3DConstrain => "Constrain",
+            Self::Sketch3DFormat => "Format",
+            Self::Sketch3DExit => "Exit",
         }
     }
     pub(crate) fn command(self) -> Option<(&'static str, GuiShellAction)> {
@@ -140,6 +203,26 @@ impl RibbonPanel {
             Self::Launch => ("New Part", GuiShellAction::NewPart),
             Self::Sketch => ("Start 2D Sketch", GuiShellAction::ChooseSketchPlane),
             Self::Exit => ("Finish Sketch", GuiShellAction::FinishSketch),
+            Self::Sketch3DExit => (
+                "Finish 3D Sketch",
+                GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Finish),
+            ),
+            Self::FreeformExit => (
+                "Finish Freeform",
+                GuiShellAction::Freeform(crate::GuiFreeformAction::Finish),
+            ),
+            Self::RepairExit => (
+                "Finish Repair",
+                GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::FinishRepair),
+            ),
+            Self::AnalysisExit => (
+                "Finish Analysis",
+                GuiShellAction::ShapeGenerator(crate::GuiShapeGeneratorAction::FinishAnalysis),
+            ),
+            Self::InPlaceReturn => (
+                "Return",
+                GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::ReturnToParent),
+            ),
             Self::Modify => ("Delete", GuiShellAction::DeleteSketchSelection),
             Self::Navigate => ("Home", GuiShellAction::Home),
             Self::ManageUpdate => ("Update", GuiShellAction::UpdatePart),
@@ -148,62 +231,7 @@ impl RibbonPanel {
                 "Measure",
                 GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure),
             ),
-            Self::SketchPattern
-            | Self::Insert
-            | Self::ManageInsert
-            | Self::ManageStyles
-            | Self::ManagePointCloud
-            | Self::ManageLayout
-            | Self::ManageAuthor
-            | Self::ManageRules
-            | Self::ManageContentCenter
-            | Self::Create
-            | Self::Constrain
-            | Self::Layout
-            | Self::UserCommands
-            | Self::Format
-            | Self::Parameters
-            | Self::ToolOptions
-            | Self::ToolAssets
-            | Self::ToolFind
-            | Self::ToolClipboard
-            | Self::ToolTutorials
-            | Self::ToolTeamWeb
-            | Self::Appearance
-            | Self::Visibility
-            | Self::Windows
-            | Self::Component
-            | Self::SheetMetalTools
-            | Self::DrawingViews
-            | Self::DrawingModify
-            | Self::DrawingSketch
-            | Self::DrawingSheets
-            | Self::AnnotateDimension
-            | Self::AnnotateText
-            | Self::AnnotateSymbols
-            | Self::PartPrimitives
-            | Self::PartCreate
-            | Self::PartModify
-            | Self::PartWorkFeatures
-            | Self::PartPattern
-            | Self::PartSimplification
-            | Self::PartSimulation
-            | Self::PartPrint
-            | Self::PartNotes
-            | Self::PartShapeGenerator
-            | Self::PartFreeform
-            | Self::PartSurface
-            | Self::PartPlastic
-            | Self::PartHarness
-            | Self::PartFactory
-            | Self::PartConvert
-            | Self::PartGeometricAnnotation
-            | Self::PartGeneralAnnotation
-            | Self::PartAnnotationManage
-            | Self::PartToleranceAnalysis
-            | Self::PresentationModel => {
-                return None;
-            }
+            _ => return None,
         })
     }
 }
@@ -252,13 +280,13 @@ pub(crate) fn panels_for_placement(
 fn side_model_groups(panel: RibbonPanel) -> impl Iterator<Item = RibbonPanel> {
     use RibbonPanel::*;
     let extra: &[RibbonPanel] = match panel {
-        PartPattern => &[PartFreeform, PartSurface, Parameters],
+        PartSurface => &[Parameters],
         PartSimplification => &[PartPlastic, ToolMeasure, Insert, PartHarness, PartFactory],
         PartSimulation => &[PartConvert],
         _ => &[],
     };
-    // Parameters is placed above Simplification on the side ribbon.
-    (panel != Parameters)
+    // Parameters and PartSurface are placed explicitly on the side ribbon.
+    (!matches!(panel, Parameters | PartSurface))
         .then_some(panel)
         .into_iter()
         .chain(extra.iter().copied())
@@ -267,7 +295,6 @@ fn floating_groups(panel: RibbonPanel) -> impl Iterator<Item = RibbonPanel> {
     use RibbonPanel::*;
     let entries = match panel {
         PartModify => [Some(panel), Some(PartShapeGenerator), None, None, None],
-        PartPattern => [Some(panel), Some(PartFreeform), None, None, None],
         PartNotes => [
             Some(PartGeometricAnnotation),
             Some(PartGeneralAnnotation),
@@ -280,34 +307,92 @@ fn floating_groups(panel: RibbonPanel) -> impl Iterator<Item = RibbonPanel> {
     entries.into_iter().flatten()
 }
 
+fn in_place_editing(state: &GuiCommandState) -> bool {
+    state
+        .assembly_in_place
+        .as_ref()
+        .is_some_and(|s| s.editing_occurrence.is_some())
+}
+
 /// Every panel a tab offers, hidden ones included.
 pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonPanel> {
     use RibbonPanel::*;
     let mut panels = match tab {
         RibbonTab::GetStarted => vec![Launch],
-        RibbonTab::Model => vec![
-            Sketch,
-            PartPrimitives,
-            PartCreate,
-            PartModify,
-            PartExplore,
-            PartWorkFeatures,
-            PartPattern,
-            PartSimplification,
-            Parameters,
-            PartSimulation,
-            PartPrint,
-        ],
-        RibbonTab::SheetMetal => vec![SheetMetalTools, Sketch],
-        RibbonTab::Assemble => vec![Component],
+        RibbonTab::Model => {
+            let mut list = vec![
+                Sketch,
+                PartPrimitives,
+                PartCreate,
+                PartModify,
+                PartExplore,
+                PartWorkFeatures,
+                PartPattern,
+                PartFreeform,
+                PartSurface,
+                PartSimplification,
+                Parameters,
+                PartSimulation,
+                PartPrint,
+            ];
+            if in_place_editing(state) {
+                list.insert(1, InPlaceReturn);
+            }
+            list
+        }
+        RibbonTab::SheetMetal => {
+            let mut list = vec![Sketch, SheetMetalTools];
+            if in_place_editing(state) {
+                list.insert(1, InPlaceReturn);
+            }
+            list
+        }
+        RibbonTab::Assemble => {
+            let mut list = vec![
+                Component,
+                AssemblePosition,
+                AssembleRelationships,
+                AssemblyPattern,
+                AssembleManage,
+                AssembleWorkFeatures,
+                AssembleAppearance,
+                AssembleSimplification,
+            ];
+            if in_place_editing(state) {
+                list.insert(1, InPlaceReturn);
+            }
+            list
+        }
         RibbonTab::PlaceViews => vec![DrawingViews, DrawingModify, DrawingSketch, DrawingSheets],
         RibbonTab::Annotate
             if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) =>
         {
             vec![PartNotes]
         }
-        RibbonTab::Annotate => vec![AnnotateDimension, AnnotateText, AnnotateSymbols],
+        RibbonTab::Annotate => vec![
+            AnnotateDimension,
+            AnnotateText,
+            AnnotateSymbols,
+            AnnotateTable,
+        ],
         RibbonTab::Presentation => vec![PresentationModel],
+        RibbonTab::Freeform => vec![
+            FreeformCreate,
+            FreeformEdit,
+            FreeformModify,
+            FreeformTools,
+            FreeformExit,
+        ],
+        RibbonTab::Analysis => vec![
+            AnalysisManage,
+            AnalysisGeometry,
+            AnalysisConstraints,
+            AnalysisLoads,
+            AnalysisMesh,
+            AnalysisGenerate,
+            AnalysisResult,
+            AnalysisExit,
+        ],
         RibbonTab::Sketch => {
             let mut panels = vec![
                 Create, Constrain, Layout, Modify, Insert, Format, Parameters, Exit,
@@ -317,6 +402,16 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             }
             panels
         }
+        RibbonTab::Sketch3D => vec![
+            Sketch3DDraw,
+            Sketch3DModify,
+            Sketch3DPattern,
+            Sketch3DConstrain,
+            Sketch3DFormat,
+            Sketch3DExit,
+        ],
+        RibbonTab::Repair => vec![RepairTools, RepairModify, RepairExit],
+        RibbonTab::Inspect => vec![ToolMeasure, InspectAnalysis],
         RibbonTab::Manage if state.document_type == Some(oblikovati_api::types::DOCUMENT_PART) => {
             vec![
                 ManageUpdate,
@@ -353,3 +448,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
     }
     panels
 }
+
+#[cfg(test)]
+#[path = "ribbon_panel_catalog_tests.rs"]
+mod tests;

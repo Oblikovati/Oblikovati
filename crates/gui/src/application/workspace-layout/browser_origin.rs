@@ -57,12 +57,59 @@ pub(crate) fn origin_row(
     crate::browser::browser_art::prefix(ui, view, glyph, ui.cursor_screen_pos());
     ui.dummy([16., ui.text_line_height()]);
     ui.same_line_with_spacing(0., 4.);
-    let selected = view.selected_origin_row == Some(row);
+    let selected =
+        view.selected_origin_row == Some(row) || view.extra_origin_highlights.contains(&row);
     if ui.selectable_config(label).selected(selected).build() {
         choose_origin_row(state, view, row, actions);
-        view.picked_plane_reference =
-            origin_plane_at_row(row).map(|plane| plane.work_reference().to_owned());
-        view.picked_axis_reference = origin_axis_at_row(row);
+        let picked_plane = origin_plane_at_row(row);
+        let picked_axis = origin_axis_at_row(row);
+        view.picked_plane_reference = picked_plane.map(|plane| plane.work_reference().to_owned());
+        view.picked_axis_reference = picked_axis;
+        if state.work_axis_prompt.is_some() {
+            if let Some(plane) = picked_plane {
+                actions.push(GuiShellAction::WorkAxis(
+                    crate::GuiWorkAxisAction::PickOriginPlane(plane),
+                ));
+            } else if let Some(axis) = picked_axis {
+                actions.push(GuiShellAction::WorkAxis(
+                    crate::GuiWorkAxisAction::PickOriginAxis(axis),
+                ));
+            } else {
+                actions.push(GuiShellAction::WorkAxis(
+                    crate::GuiWorkAxisAction::PickOriginPoint,
+                ));
+            }
+        }
+        forward_origin_pick_to_work_point(state, picked_plane, picked_axis, row, actions);
+        if state.rectangular_pattern_active {
+            if let Some(axis) = picked_axis {
+                actions.push(GuiShellAction::RectangularPattern(
+                    crate::GuiRectangularPatternAction::PickOriginAxis(axis),
+                ));
+            } else if *crate::browser::ORIGIN_ROWS.get(row).unwrap_or(&"") == "Center Point" {
+                actions.push(GuiShellAction::RectangularPattern(
+                    crate::GuiRectangularPatternAction::PickOriginCenter,
+                ));
+            }
+        }
+        forward_origin_pick_to_circular_pattern(picked_axis, row, actions);
+        crate::assembly_pattern_dialog::forward_origin_pick(state, picked_axis, row, actions);
+        crate::assembly_in_place_dialog::forward_origin_pick(
+            state,
+            picked_plane.is_some(),
+            label,
+            actions,
+        );
+        if let Some(plane) = picked_plane {
+            super::browser_origin_plane::forward_origin_plane_picks(state, plane, actions);
+        }
+        if state.freeform_thicken_active
+            && let Some(axis) = picked_axis
+        {
+            actions.push(GuiShellAction::FreeformThicken(
+                crate::GuiFreeformThickenAction::PickOriginAxis(axis),
+            ));
+        }
     }
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         choose_origin_row(state, view, row, actions);
@@ -237,9 +284,13 @@ pub(crate) fn follow_view_click(
     if !on_view
         || !on_document
         || view.view_clicks_taken
-        || (assembly && context_click && !left_click)
-        || (state.authoring != crate::GuiAuthoringContext::Part && !assembly)
+        || (assembly && context_click && !left_click && state.assembly_placement.is_some())
+        || (!matches!(
+            state.authoring,
+            crate::GuiAuthoringContext::Part | crate::GuiAuthoringContext::Freeform
+        ) && !assembly)
     {
+        crate::work_axis_action::cancel_on_escape(ui, state, actions);
         return;
     }
     view.selected_origin_row = None;
@@ -247,7 +298,7 @@ pub(crate) fn follow_view_click(
     let scale = view.layout_scale;
     let document = state.document.unwrap_or(0);
     let pixel = [(x * scale[0]) as i32, (y * scale[1]) as i32];
-    if context_click && !assembly {
+    if context_click && (!assembly || state.assembly_placement.is_none()) {
         actions.push(GuiShellAction::ContextClickModel { document, pixel });
     } else if left_click {
         actions.push(GuiShellAction::ClickModel {
@@ -266,11 +317,46 @@ pub(crate) fn draw_selected_origin(
     visible: impl Iterator<Item = usize>,
     view: &BrowserView,
 ) {
+    crate::work_axis_action::draw_work_axes(ui, request);
     for row in visible {
         draw_origin_row(ui, request, row, MUTED_FILL, MUTED_LINE, view);
     }
     if let Some(row) = selected {
         draw_origin_row(ui, request, row, PLANE_FILL, ACCENT, view);
+    }
+    for &row in &view.extra_origin_highlights {
+        draw_origin_row(ui, request, row, PLANE_FILL, ACCENT, view);
+    }
+    crate::work_point::overlay::draw_viewport_overlays(ui, request);
+}
+fn forward_origin_pick_to_work_point(
+    state: &GuiCommandState,
+    plane: Option<crate::GuiOriginPlaneKind>,
+    axis: Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+    row: usize,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(wp) = state.work_point.as_ref() else {
+        return;
+    };
+    if let Some(plane) = plane
+        && wp.mode.accepts_plane()
+    {
+        actions.push(GuiShellAction::WorkPoint(
+            crate::GuiWorkPointAction::PickOriginPlane(plane),
+        ));
+    } else if let Some(axis) = axis
+        && wp.mode.accepts_axis()
+    {
+        actions.push(GuiShellAction::WorkPoint(
+            crate::GuiWorkPointAction::PickOriginAxis(axis),
+        ));
+    } else if *crate::browser::ORIGIN_ROWS.get(row).unwrap_or(&"") == "Center Point"
+        && wp.mode.accepts_point()
+    {
+        actions.push(GuiShellAction::WorkPoint(
+            crate::GuiWorkPointAction::PickOriginCenter,
+        ));
     }
 }
 fn draw_origin_row(
@@ -317,6 +403,32 @@ fn draw_origin_row(
         list.add_line(logical(ends[0]), logical(ends[1]), line)
             .thickness(AXIS_THICKNESS)
             .build();
+    }
+}
+
+fn forward_origin_pick_to_circular_pattern(
+    picked_axis: Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+    row: usize,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    use crate::GuiCircularPatternOriginAxis;
+    use oblikovati_model::feature::work_axis::WorkAxisReference::{OriginX, OriginY, OriginZ};
+    if let Some(axis) = picked_axis {
+        let origin_axis = match axis {
+            OriginX => Some(GuiCircularPatternOriginAxis::X),
+            OriginY => Some(GuiCircularPatternOriginAxis::Y),
+            OriginZ => Some(GuiCircularPatternOriginAxis::Z),
+            _ => None,
+        };
+        if let Some(origin_axis) = origin_axis {
+            actions.push(GuiShellAction::CircularPattern(
+                crate::GuiCircularPatternAction::PickOriginAxis(origin_axis),
+            ));
+        }
+    } else if *ORIGIN_ROWS.get(row).unwrap_or(&"") == "Center Point" {
+        actions.push(GuiShellAction::CircularPattern(
+            crate::GuiCircularPatternAction::PickOriginCenter,
+        ));
     }
 }
 

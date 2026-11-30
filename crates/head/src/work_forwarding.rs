@@ -54,18 +54,7 @@ macro_rules! forward_owner_view_work {
         ) -> Result<bool, String> {
             self.$owner.set_document_units_from_gui(document, request)
         }
-        fn base_view_preview_from_gui(
-            &mut self,
-            request: Option<&oblikovati_gui::GuiBaseViewRequest>,
-        ) -> Result<bool, String> {
-            self.$owner.base_view_preview_from_gui(request)
-        }
-        fn base_view_from_gui(
-            &mut self,
-            request: &oblikovati_gui::GuiBaseViewRequest,
-        ) -> Result<bool, String> {
-            self.$owner.base_view_from_gui(request)
-        }
+        crate::work_drawing::forward_drawing_work!($owner);
         fn place_component_from_gui(
             &mut self,
             assembly: u64,
@@ -141,6 +130,12 @@ macro_rules! forward_owner_view_work {
         ) -> Result<bool, String> {
             self.$owner.preview_move_body_from_gui(request)
         }
+        fn set_move_body_pick_target_from_gui(
+            &mut self,
+            target: oblikovati_gui::GuiMoveBodyPickTarget,
+        ) -> Result<bool, String> {
+            self.$owner.set_move_body_pick_target_from_gui(target)
+        }
         fn commit_move_body_from_gui(
             &mut self,
             request: &oblikovati_gui::GuiMoveBodyRequest,
@@ -160,18 +155,7 @@ macro_rules! forward_owner_view_work {
         ) -> Result<bool, String> {
             self.$owner.commit_shell_from_gui(request)
         }
-        fn preview_hole_from_gui(
-            &mut self,
-            request: Option<&oblikovati_gui::GuiHoleRequest>,
-        ) -> Result<bool, String> {
-            self.$owner.preview_hole_from_gui(request)
-        }
-        fn commit_hole_from_gui(
-            &mut self,
-            request: &oblikovati_gui::GuiHoleRequest,
-        ) -> Result<bool, String> {
-            self.$owner.commit_hole_from_gui(request)
-        }
+        crate::work_hole::forward_hole_work_methods!($owner);
         fn preview_fillet_from_gui(
             &mut self,
             request: Option<&oblikovati_gui::GuiFilletRequest>,
@@ -307,6 +291,12 @@ macro_rules! forward_owner_view_work {
         ) -> Result<bool, String> {
             self.$owner.edit_document_appearance_from_gui(edit)
         }
+        fn edit_document_material_from_gui(
+            &mut self,
+            edit: &oblikovati_gui::GuiMaterialEdit,
+        ) -> Result<bool, String> {
+            self.$owner.edit_document_material_from_gui(edit)
+        }
         fn assign_part_asset_from_gui(
             &mut self,
             document: u64,
@@ -392,13 +382,7 @@ macro_rules! forward_owner_view_work {
             self.$owner
                 .click_model_with_modifiers(document, line, window, toggle)
         }
-        fn pick_extrude_profile(
-            &mut self,
-            selection: oblikovati_gui::GuiExtrudeProfilePick,
-            line: [[f64; 3]; 2],
-        ) -> Result<bool, String> {
-            self.$owner.pick_extrude_profile(selection, line)
-        }
+        crate::work_extrusion::forward_extrusion_profile_work!($owner);
         fn context_click_model(
             &mut self,
             document: u64,
@@ -462,12 +446,7 @@ macro_rules! forward_owner_view_work {
         fn select_block_geometry_from_gui(&mut self, active: bool) -> Result<bool, String> {
             self.$owner.select_block_geometry_from_gui(active)
         }
-        fn datum_planes(&mut self) -> Result<$crate::HeadDatumPlaneUpdate, String> {
-            self.$owner.datum_planes()
-        }
-        fn set_work_plane_overlays(&mut self, visible: bool) -> bool {
-            self.$owner.set_work_plane_overlays(visible)
-        }
+        $crate::work_datum::forward_datum_work_methods!($owner);
         fn take_scene(&mut self) -> Result<Option<$crate::HeadSceneUpdate>, String> {
             self.$owner.take_scene()
         }

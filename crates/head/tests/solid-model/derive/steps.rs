@@ -377,4 +377,12 @@ fn derived_dialog_closes(_world: &mut ApplicationWorld) {
         super::super::diagnostics::window_geometry(PICKER_WINDOW).is_none(),
         "expected {PICKER_WINDOW} picker to close"
     );
+    assert!(
+        super::super::diagnostics::window_geometry("Repair Bodies").is_none(),
+        "expected Repair Bodies dialog to close"
+    );
+    assert!(
+        super::super::diagnostics::window_geometry("Sculpt").is_none(),
+        "expected Sculpt dialog to close"
+    );
 }

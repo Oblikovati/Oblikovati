@@ -35,6 +35,142 @@ impl<
         toggle: bool,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
+        if let Some(changed) = self.pick_helical_curve_point(document, line)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_spatial_line_viewport(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_section_view_geometry(document, line)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_work_axis_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_work_point_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_work_plane_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_hole_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_slot_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_combine_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_copy_object_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_draft_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_thread_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_delete_face_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_replace_face_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_thicken_offset_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_stitch_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_direct_edit_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_split_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_surface_trim_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_sculpt_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_mark_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_finish_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_imate_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_extract_ifeature_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_insert_ifeature_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_ruled_surface_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_ucs_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_extend_surface_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_boundary_patch_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_mirror_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_move_body_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_fit_mesh_face_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_simplify_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) =
+            self.pick_rectangular_pattern_geometry(document, line, depth_window)?
+        {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_circular_pattern_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) =
+            self.pick_sketch_driven_pattern_geometry(document, line, depth_window)?
+        {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_bend_part_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_repair_bodies_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_active_freeform_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_freeform_mirror_geometry(document, line)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_shape_generator_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_fillet_v2_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_chamfer_v2_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.pick_shell_v2_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_revolve_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
@@ -77,6 +213,23 @@ impl<
         depth_window: Option<f64>,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
+        if self.context_click_spatial_helix(document, line, depth_window)? {
+            return Ok(true);
+        }
+        if self.context_click_spatial_sketch(document, line, depth_window)? {
+            return Ok(true);
+        }
+        if self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?
+            .snapshot()
+            .assembly
+            .is_some()
+        {
+            return self.handle_assembly_viewport_context_click(document, line);
+        }
         self.click_part_with_window(document, line, depth_window, false, true)
     }
     fn click_part_with_window(
@@ -309,17 +462,15 @@ impl<
         Ok(true)
     }
     fn click_assembly(&mut self, document: u64, line: [[f64; 3]; 2]) -> Result<bool, String> {
-        let picked = self
-            .part_scenes
-            .occurrence_on_line(&mut self.files, document, line);
-        let choice = match picked {
-            Ok(Some(path)) => oblikovati_gui::GuiBrowserChoice::Occurrence(path),
-            Ok(None) => oblikovati_gui::GuiBrowserChoice::Nothing,
-            Err(cause) => {
-                self.command_notice = Some(crate::DesktopCommandNotice::SelectionFailed { cause });
-                return Ok(true);
-            }
-        };
-        self.browser_choice(document, &choice)
+        if let Some(changed) = self.pick_assembly_simplify_occurrence(document, line)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.commit_assembly_placement_click(document, line)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.commit_copy_components_placement(document, line)? {
+            return Ok(changed);
+        }
+        self.handle_assembly_viewport_click(document, line)
     }
 }

@@ -124,3 +124,29 @@ fn each_mode_names_its_two_values() {
         ["Distance", "Angle"]
     );
 }
+#[test]
+fn copy_context_preserves_option_and_resets_reference_on_base_accept() {
+    let mut bar = PreciseInputBar::default();
+    let base = crate::GuiSketchCopyStatus {
+        stage: crate::GuiSketchCopyStage::Base,
+        selection_count: 1,
+        optimize_single: true,
+        clipboard: false,
+        base_generation: 0,
+    };
+    bar.sync_copy_context(Some(base));
+    bar.set_copy_option(true);
+    assert!(bar.copy_option() && bar.open.is_open());
+    bar.set_reference(false);
+    assert!(!bar.relative);
+    let target = crate::GuiSketchCopyStatus {
+        stage: crate::GuiSketchCopyStage::Target,
+        base_generation: 1,
+        ..base
+    };
+    bar.sync_copy_context(Some(target));
+    assert!(bar.relative);
+    bar.sync_copy_context(None);
+    bar.sync_copy_context(Some(base));
+    assert!(bar.copy_option());
+}

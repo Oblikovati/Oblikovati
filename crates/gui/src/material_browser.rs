@@ -13,6 +13,7 @@ pub(crate) struct MaterialBrowser {
     appearance: Option<String>,
     browser_view: crate::asset_browser_view::AssetBrowserView,
     editor: crate::appearance_editor::AppearanceEditor,
+    material_editor: crate::material_editor::MaterialEditor,
 }
 impl DockableWindow for MaterialBrowser {}
 impl MaterialBrowser {
@@ -28,6 +29,8 @@ impl MaterialBrowser {
         registry.register::<Self>(title, &self.open)?;
         if self.appearance_browser {
             self.editor.register_dockables(registry)?;
+        } else {
+            self.material_editor.register_dockable(registry)?;
         }
         Ok(())
     }
@@ -62,6 +65,8 @@ impl MaterialBrowser {
         self.open.set_suspended(unavailable || home_in_front);
         if self.appearance_browser {
             self.editor.sync_docking(state, home_in_front);
+        } else {
+            self.material_editor.sync_docking(state, home_in_front);
         }
     }
     /// Draw the current part's asset choices and queue explicit assignments.
@@ -74,8 +79,12 @@ impl MaterialBrowser {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.sync_before_docking(state, home_in_front);
-        if !home_in_front && self.appearance_browser {
-            self.editor.panel(ui, state, &mut self.appearance, actions);
+        if !home_in_front {
+            if self.appearance_browser {
+                self.editor.panel(ui, state, &mut self.appearance, actions);
+            } else {
+                self.material_editor.panel(ui, state, actions);
+            }
         }
         if !self.is_open() {
             return;
@@ -145,16 +154,23 @@ impl MaterialBrowser {
             self.editor
                 .create_menu(ui, state, &mut self.appearance, actions);
         } else {
-            if let Some(id) =
-                self.browser_view
-                    .draw(ui, &browser.materials, &mut self.material, Some(can_assign))
-            {
+            let mut edit_requested = None;
+            if let Some(id) = self.browser_view.draw_with_edit(
+                ui,
+                &browser.materials,
+                &mut self.material,
+                Some(can_assign),
+                Some(&mut edit_requested),
+            ) {
                 crate::ribbon_part_assets::queue_asset(
                     state,
                     GuiPartAssetKind::Material,
                     &id,
                     actions,
                 );
+            }
+            if let (Some(document), Some(id)) = (state.document, edit_requested) {
+                self.material_editor.open(document, id);
             }
             asset_tab(
                 ui,

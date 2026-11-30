@@ -8,11 +8,16 @@ impl Sketch2D {
         curve: SketchEntityId,
     ) -> Result<Option<bool>, SketchError> {
         let line_points = self.line(line)?.endpoints;
+        if self.ellipse(curve).is_ok() {
+            return Ok(None);
+        }
         let frame = self.circular_frame(curve)?;
         let Some(endpoints) = frame.endpoints else {
             return Ok(None);
         };
-        Ok(unique_contact(&line_points, &endpoints)?.map(|touch| touch == line_points[1]))
+        Ok(self
+            .contact_point(&line_points, &endpoints)?
+            .map(|touch| touch == line_points[1]))
     }
     pub(super) fn shared_circular_contact(
         &self,
@@ -23,7 +28,42 @@ impl Sketch2D {
         let (Some(first), Some(second)) = (first, second) else {
             return Ok(None);
         };
-        unique_contact(&first, &second)
+        self.contact_point(&first, &second)
+    }
+    fn contact_point(
+        &self,
+        first: &[SketchEntityId; 2],
+        second: &[SketchEntityId; 2],
+    ) -> Result<Option<SketchEntityId>, SketchError> {
+        let mut shared: BTreeSet<SketchEntityId> = first
+            .iter()
+            .copied()
+            .filter(|point| second.contains(point))
+            .collect();
+        for constraint in self.constraints() {
+            let PlanarConstraint::Coincident { points: [a, b] } = constraint.relation else {
+                continue;
+            };
+            if first.contains(&a)
+                && !second.contains(&a)
+                && second.contains(&b)
+                && !first.contains(&b)
+            {
+                shared.insert(a);
+            } else if first.contains(&b)
+                && !second.contains(&b)
+                && second.contains(&a)
+                && !first.contains(&a)
+            {
+                shared.insert(b);
+            }
+        }
+        if shared.len() > 1 {
+            return Err(SketchError::Definition(format!(
+                "tangent shared points {shared:?}: expected at most one defining contact identity"
+            )));
+        }
+        Ok(shared.into_iter().next())
     }
     pub(super) fn validate_contact_ownership(
         &self,
@@ -53,20 +93,4 @@ impl Sketch2D {
         }
         Ok(())
     }
-}
-fn unique_contact(
-    first: &[SketchEntityId; 2],
-    second: &[SketchEntityId; 2],
-) -> Result<Option<SketchEntityId>, SketchError> {
-    let shared = first
-        .iter()
-        .copied()
-        .filter(|point| second.contains(point))
-        .collect::<BTreeSet<_>>();
-    if shared.len() > 1 {
-        return Err(SketchError::Definition(format!(
-            "tangent shared points {shared:?}: expected at most one defining contact identity"
-        )));
-    }
-    Ok(shared.into_iter().next())
 }

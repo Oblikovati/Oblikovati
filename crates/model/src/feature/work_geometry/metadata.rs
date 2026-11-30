@@ -20,11 +20,17 @@ impl AuthoredFeature<WorkGeometryDefinition> {
                     | WorkGeometryDefinition::Fillet(_)
                     | WorkGeometryDefinition::Chamfer(_)
                     | WorkGeometryDefinition::Hole(_)
+                    | WorkGeometryDefinition::DeleteFace(_)
+                    | WorkGeometryDefinition::ReplaceFace(_)
+                    | WorkGeometryDefinition::Split(_)
+                    | WorkGeometryDefinition::Sculpt(_)
+                    | WorkGeometryDefinition::SurfaceTrim(_)
                     | WorkGeometryDefinition::Shell(_)
                     | WorkGeometryDefinition::MoveBody(_)
                     | WorkGeometryDefinition::Mirror(_)
                     | WorkGeometryDefinition::CircularPattern(_)
                     | WorkGeometryDefinition::RectangularPattern(_)
+                    | WorkGeometryDefinition::SketchDrivenPattern(_)
             )
         {
             return Err(WorkGeometryError::Kind(super::WorkGeometryKindMismatch {

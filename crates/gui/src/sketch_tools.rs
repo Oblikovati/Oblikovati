@@ -10,12 +10,17 @@ pub enum GuiSketchTool {
     CenterPointArc,
     Ellipse,
     Fillet,
+    Chamfer,
     Text,
     CenterRectangle,
     ThreePointRectangle,
     ThreePointCenterRectangle,
     ThreePointCircle,
+    TangentCircle,
     ThreePointArc,
+    TangentArc,
+    SplineInterpolation,
+    BridgeCurve,
 }
 pub(crate) const SECONDARY_SKETCH_TOOLS: [GuiSketchTool; 6] = [
     GuiSketchTool::Circle,
@@ -33,6 +38,8 @@ impl GuiSketchTool {
             Self::ThreePointRectangle => "Three Point Rectangle",
             Self::ThreePointCenterRectangle => "Three Point Center Rectangle",
             Self::ThreePointArc => "Three Point Arc",
+            Self::TangentArc => "Tangent Arc",
+            Self::SplineInterpolation => "Spline Interpolation",
             other => other.label(),
         }
     }
@@ -47,12 +54,17 @@ impl GuiSketchTool {
             Self::CenterPointArc => "Center Arc",
             Self::Ellipse => "Ellipse",
             Self::Fillet => "Fillet",
+            Self::Chamfer => "Chamfer",
             Self::Text => "Text",
             Self::CenterRectangle => "Center Rect.",
             Self::ThreePointRectangle => "3-Pt Rect.",
             Self::ThreePointCenterRectangle => "3-Pt Center Rect.",
             Self::ThreePointCircle => "3-Point Circle",
+            Self::TangentCircle => "Tangent Circle",
             Self::ThreePointArc => "3-Point Arc",
+            Self::TangentArc => "Tangent Arc",
+            Self::SplineInterpolation => "Spline",
+            Self::BridgeCurve => "Bridge Curve",
         }
     }
 }

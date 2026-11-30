@@ -69,7 +69,9 @@ pub(crate) struct RevolveDialog {
     angle: String,
     second_angle: String,
     output: FeatureOutputMode,
+    match_shape: bool,
     preview_hidden: bool,
+    apply_and_new: bool,
     direction_style: SelectorStyle,
     boolean_style: SelectorStyle,
     presets: SessionPresets<RevolvePresetFields>,
@@ -202,8 +204,14 @@ impl RevolveDialog {
                 angle: request.angle,
                 second_angle: request.second_angle,
             });
-            self.document = None;
-            self.dock.set_open(false);
+            if std::mem::take(&mut self.apply_and_new) {
+                self.axis = None;
+                self.profile_cleared = true;
+                self.attempted = None;
+            } else {
+                self.document = None;
+                self.dock.set_open(false);
+            }
         }
     }
 
@@ -228,6 +236,7 @@ impl RevolveDialog {
         let mut keep_open = true;
         let mut close_now = false;
         let mut commit_now = false;
+        let mut apply_new = false;
         let preview = state.revolve_preview.as_ref();
         let current = self.build_request(document, generation);
         let current_result = preview
@@ -235,73 +244,86 @@ impl RevolveDialog {
             .map(|entry| &entry.result);
         let ok_enabled = matches!(current_result, Some(GuiRevolvePreview::Ready));
 
-        if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        if !widget_abi::any_popup_open(ui)
+            && !self.presets.popup_open
+            && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
+        {
             self.close(actions);
             return;
         }
 
-        crate::widget_abi::fit_viewport_properties(ui, "Revolution", area, [280., 440.]);
+        crate::widget_abi::fit_viewport_properties(ui, "Revolution", area, [280., 530.]);
         let _border = crate::theme::property_window_border(ui);
-        Self::dockable_window(ui, "Revolution", &mut keep_open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let title = self
-                .feature
-                .and_then(|id| {
-                    state
-                        .browser
-                        .as_ref()?
-                        .features
-                        .iter()
-                        .find(|row| row.id == id)
-                        .map(|row| row.name.as_str())
-                })
-                .unwrap_or("New Revolution");
-            let header = draw_properties_header(
-                ui,
-                icons,
-                title,
-                "##revolve-advanced-settings",
-                &mut self.presets.shown,
-                Some((self.preview_hidden, ok_enabled || self.preview_hidden)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            let preset_fields = ok_enabled.then(|| RevolvePresetFields {
-                extent: self.extent,
-                direction: self.direction,
-                angle: self.angle.clone(),
-                second_angle: self.second_angle.clone(),
+        Self::dockable_window(ui, "Revolution", &mut keep_open)
+            .scroll_bar(false)
+            .scrollable(false)
+            .build(|| {
+                crate::theme::floating_property_shadow(ui);
+                {
+                    let region = widget_abi::child_region(
+                        ui,
+                        "##revolve-properties",
+                        [0., -44.],
+                        0.,
+                        imgui::WindowFlags::empty(),
+                    );
+                    if region.visible {
+                        let title = self.header_title(state);
+                        let header = draw_properties_header(
+                            ui,
+                            icons,
+                            &title,
+                            "##revolve-advanced-settings",
+                            &mut self.presets.shown,
+                            Some((self.preview_hidden, ok_enabled || self.preview_hidden)),
+                            |_| {},
+                        );
+                        if header.toggle_preview {
+                            self.preview_hidden = !self.preview_hidden;
+                        }
+                        let preset_fields = ok_enabled.then(|| RevolvePresetFields {
+                            extent: self.extent,
+                            direction: self.direction,
+                            angle: self.angle.clone(),
+                            second_angle: self.second_angle.clone(),
+                        });
+                        let default_name =
+                            format!("{}_{}", direction_name(self.direction), self.angle);
+                        if let Some(chosen) = self.presets.draw(
+                            ui,
+                            icons,
+                            "revolve",
+                            "New Revolve Default",
+                            preset_fields,
+                            &default_name,
+                        ) {
+                            self.extent = chosen.extent;
+                            self.direction = chosen.direction;
+                            self.angle = chosen.angle;
+                            self.second_angle = chosen.second_angle;
+                        }
+                        self.draw_input_geometry(ui, preview);
+                        self.draw_behavior(ui, icons, current_result, document, parameters);
+                        self.draw_output(ui, icons, state);
+                        self.draw_advanced_properties(ui);
+                    }
+                }
+                let footer = draw_properties_footer(ui, ok_enabled);
+                commit_now = footer.ok;
+                close_now = footer.cancel;
+                let right = ui.window_content_region_max()[0];
+                ui.same_line_with_pos((right - 28.).max(0.));
+                apply_new =
+                    crate::theme::property_apply_new(ui, ok_enabled && self.feature.is_none());
             });
-            let default_name = format!("{}_{}", direction_name(self.direction), self.angle);
-            if let Some(chosen) = self.presets.draw(
-                ui,
-                icons,
-                "revolve",
-                "New Revolve Default",
-                preset_fields,
-                &default_name,
-            ) {
-                self.extent = chosen.extent;
-                self.direction = chosen.direction;
-                self.angle = chosen.angle;
-                self.second_angle = chosen.second_angle;
-            }
-            self.draw_input_geometry(ui, preview);
-            self.draw_behavior(ui, icons, current_result, document, parameters);
-            self.draw_output(ui, icons, state);
-            let footer = draw_properties_footer(ui, ok_enabled);
-            commit_now = footer.ok;
-            close_now = footer.cancel;
-        });
 
         if !keep_open || close_now {
             self.close(actions);
             return;
         }
         let next = self.build_request(document, generation);
-        if commit_now && ok_enabled && next == current {
+        if (commit_now || apply_new) && ok_enabled && next == current {
+            self.apply_and_new = apply_new;
             self.submitted = Some(next.clone());
             actions.push(GuiShellAction::Revolve(GuiRevolveAction::Commit(next)));
             return;
@@ -395,6 +417,27 @@ impl RevolveDialog {
             boolean_available,
             (&solid_name, &surface_name),
         );
+    }
+
+    fn header_title(&self, state: &GuiCommandState) -> String {
+        let Some(id) = self.feature else {
+            return "New Revolution".into();
+        };
+        let browser = state.browser.as_ref();
+        let feature = browser
+            .and_then(|b| b.features.iter().find(|row| row.id == id))
+            .map_or("Revolution1", |row| row.name.as_str());
+        let sketch = browser
+            .and_then(|b| b.sketches.first())
+            .map_or("Sketch1", |row| row.name.as_str());
+        format!("{feature} › {sketch}")
+    }
+
+    fn draw_advanced_properties(&mut self, ui: &Ui) {
+        if !ui.collapsing_header("Advanced Properties", imgui::TreeNodeFlags::DEFAULT_OPEN) {
+            return;
+        }
+        ui.checkbox("Match Shape", &mut self.match_shape);
     }
 
     fn build_request(&self, document: u64, generation: u64) -> GuiRevolveRequest {

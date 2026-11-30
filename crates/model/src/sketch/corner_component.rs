@@ -111,6 +111,7 @@ impl Sketch2D {
         // #4026: retained point links carry the solver equations and their offset sources.
         // Pattern records validate the full sketch and can depend on a disconnected sick source.
         self.rectangular_patterns.clear();
+        self.circular_patterns.clear();
         Ok(())
     }
 }

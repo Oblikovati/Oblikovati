@@ -99,6 +99,21 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.hide_context_constraint_glyph(token, glyph)
         }
+        fn delete_context_constraint_glyph(
+            &mut self,
+            token: u64,
+            glyph: oblikovati_model::sketch::SketchConstraintId,
+        ) -> Result<bool, String> {
+            self.$owner.delete_context_constraint_glyph(token, glyph)
+        }
+        fn dismiss_constraint_dialog(&mut self) -> Result<bool, String> {
+            self.$owner.dismiss_constraint_dialog()
+        }
+        fn sketch_ellipse_axis_preview(
+            &self,
+        ) -> Option<(oblikovati_model::sketch::SketchPlane, [[f64; 2]; 2])> {
+            self.$owner.sketch_ellipse_axis_preview()
+        }
         fn set_context_constraint_glyphs(
             &mut self,
             token: u64,
@@ -115,6 +130,14 @@ macro_rules! forward_owner_sketch_work {
             entity: oblikovati_model::sketch::SketchEntityId,
         ) -> Result<bool, String> {
             self.$owner.select_sketch_context_candidate(token, entity)
+        }
+        fn select_sketch_context_dimension(
+            &mut self,
+            token: u64,
+            dimension: oblikovati_model::sketch::SketchConstraintId,
+        ) -> Result<bool, String> {
+            self.$owner
+                .select_sketch_context_dimension(token, dimension)
         }
         fn preview_sketch_pattern_from_gui(
             &mut self,
@@ -162,6 +185,73 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_move_from_gui(action)
         }
+        fn sketch_copy_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchCopyAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_copy_from_gui(action)
+        }
+        fn sketch_rotate_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchRotateAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_rotate_from_gui(action)
+        }
+        fn sketch_scale_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchScaleAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_scale_from_gui(action)
+        }
+        fn sketch_stretch_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchStretchAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_stretch_from_gui(action)
+        }
+        fn set_prompt_mode_from_gui(
+            &mut self,
+            id: oblikovati_gui::GuiPromptId,
+            mode: oblikovati_gui::GuiPromptMode,
+        ) -> Result<bool, String> {
+            self.$owner.set_prompt_mode_from_gui(id, mode)
+        }
+        fn sketch_chamfer_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchChamferAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_chamfer_from_gui(action)
+        }
+        fn sketch_trim_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchTrimAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_trim_from_gui(action)
+        }
+        fn sketch_extend_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchExtendAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_extend_from_gui(action)
+        }
+        fn sketch_split_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchSplitAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_split_from_gui(action)
+        }
+        fn sketch_offset_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchOffsetAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_offset_from_gui(action)
+        }
+        fn sketch_mirror_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchMirrorAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_mirror_from_gui(action)
+        }
         fn delete_sketch_selection_from_gui(&mut self) -> Result<bool, String> {
             self.$owner.delete_sketch_selection_from_gui()
         }
@@ -170,6 +260,12 @@ macro_rules! forward_owner_sketch_work {
             action: oblikovati_gui::GuiCurvatureAction,
         ) -> Result<bool, String> {
             self.$owner.sketch_curvature_from_gui(action)
+        }
+        fn sketch_spline_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSplineAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_spline_from_gui(action)
         }
         fn create_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
             self.$owner.create_sketch_block_from_gui(name)

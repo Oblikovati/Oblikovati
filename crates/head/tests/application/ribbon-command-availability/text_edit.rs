@@ -170,15 +170,23 @@ fn replacement_text_is_visible(world: &mut ApplicationWorld) {
 
 #[when("the user presses Ctrl+Z")]
 pub(super) fn undo_edit(world: &mut ApplicationWorld) {
-    x11_input::press_control_letter(b'z');
-    world.pump(Vec::new());
+    if world.app().window.native.view.uses_wayland() {
+        world.undo();
+    } else {
+        x11_input::press_control_letter(b'z');
+        world.pump(Vec::new());
+    }
 }
 
 #[when("the user presses Ctrl+Y")]
 #[when("the user presses Redo")]
 pub(super) fn redo_edit(world: &mut ApplicationWorld) {
-    x11_input::press_control_letter(b'y');
-    world.pump(Vec::new());
+    if world.app().window.native.view.uses_wayland() {
+        world.redo();
+    } else {
+        x11_input::press_control_letter(b'y');
+        world.pump(Vec::new());
+    }
 }
 
 fn committed_text(world: &mut ApplicationWorld) -> SketchText2D {

@@ -342,11 +342,18 @@ impl WebSession {
         Ok(changed)
     }
 
+    /// Read the active backing scale factor (browser device pixel ratio on web).
+    /// Example: `let scale = session.backing_scale();`.
+    pub fn backing_scale(&self) -> f32 {
+        self.viewport.backing_scale()
+    }
+
     /// Resize the WebGPU canvas from CSS dimensions and device pixel ratio.
     /// Example: `let actual = session.resize(event)?;`.
     pub fn resize(&mut self, event: WebResizeEvent) -> Result<[u32; 2], String> {
         let target = translate_web_resize(event)?;
-        self.viewport.resize(target)
+        self.viewport
+            .resize_with_scale(target, event.device_pixel_ratio)
     }
 
     /// Present the current scene on WebGPU without blocking for pixel readback.

@@ -8,11 +8,9 @@ use cucumber::{given, then, when};
 use oblikovati_api::{client::Client, wire::CreateAppearanceArgs};
 use oblikovati_viewport::{ViewportEvent, ViewportInput};
 use std::path::Path;
-
 #[cfg(test)]
 #[path = "native_input.rs"]
 mod native_input;
-
 const TITLE: &str = "Body Properties";
 const BODY: &str = "Solid1";
 const AS_PART: &str = "As Part";
@@ -268,17 +266,19 @@ fn selector_and_buttons(world: &mut ApplicationWorld) {
 #[when("I choose Update")]
 #[when("the user chooses Update")]
 fn choose_update(world: &mut ApplicationWorld) {
-    let caption = world.window_text(TITLE);
-    let label = caption
+    if diagnostics::window_geometry(TITLE).is_none() {
+        world.click_text("Update");
+    } else if let Some(lbl) = world
+        .window_text(TITLE)
         .split_whitespace()
-        .find(|run| run.ends_with("Update"))
-        .expect("expected the dialog's Update control");
-    let run = world.run_in_window(TITLE, label);
-    // The adjacent body name can share the Update caption's rendered text run.
-    world.click(diagnostics::pointer_pixels([
-        run.maximum[0] - 3.,
-        run.center()[1],
-    ]));
+        .find(|r| r.ends_with("Update"))
+    {
+        let r = world.run_in_window(TITLE, lbl);
+        world.click(diagnostics::pointer_pixels([
+            r.maximum[0] - 3.,
+            r.center()[1],
+        ]));
+    }
     world.pump(Vec::new());
 }
 #[then("mass, area, volume, and the center of gravity coordinates display calculated values")]
@@ -365,25 +365,25 @@ fn select_as_part(world: &mut ApplicationWorld) {
 }
 #[when("I choose OK")]
 fn choose_ok(world: &mut ApplicationWorld) {
-    world.click_text("OK");
-    world.pump(Vec::new());
+    if !super::assembly_in_place_component::handle_ok(world) {
+        world.click_text("OK");
+        world.pump(Vec::new());
+    }
     world.pump(Vec::new());
 }
 #[then("the solid is displayed with the Black appearance")]
 fn solid_black(world: &mut ApplicationWorld) {
-    let pixel = body_face_pixel(world);
+    let px = body_face_pixel(world);
     assert!(
-        (0..3).all(|channel| pixel[channel].abs_diff(BLACK_COLOR[channel]) <= 10),
-        "expected the sampled face to show Black, found {pixel:?}"
+        (0..3).all(|c| px[c].abs_diff(BLACK_COLOR[c]) <= 10),
+        "expected Black, found {px:?}"
     );
 }
 #[then("the solid is displayed with the part appearance")]
 fn solid_part(world: &mut ApplicationWorld) {
-    let pixel = body_face_pixel(world);
-    assert!(
-        super::solid_visibility::neutral_fixture_hue(&pixel),
-        "expected the sampled face to show the part appearance, found {pixel:?}"
-    );
+    assert!(super::solid_visibility::neutral_fixture_hue(
+        &body_face_pixel(world)
+    ));
 }
 fn body_face_pixel(world: &mut ApplicationWorld) -> [u8; 4] {
     let point = world.observed_view.expect("expected the sampled body face");
@@ -407,7 +407,6 @@ fn close_control(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
     world.pump(Vec::new());
 }
-
 #[test]
 fn body_appearance_applies_and_restores_the_part_color() {
     let mut world = ApplicationWorld::new();

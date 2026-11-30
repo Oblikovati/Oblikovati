@@ -2,6 +2,7 @@
 use super::*;
 use crate::{sketch_dimension::SketchDimensionState, sketch_tool::SketchToolState};
 use oblikovati_gui::GuiDimensionDraft;
+type PreviewSegment = [[f64; 2]; 2];
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -16,6 +17,42 @@ impl<
             SketchToolState::Dimension(tool) => Some(tool),
             _ => None,
         }
+    }
+    pub(super) fn gui_dimension_orientation(&self) -> Option<String> {
+        let tool = self.dimension_state()?;
+        if tool.placed.is_some()
+            || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
+        {
+            return None;
+        }
+        let session = self.files.workspace().session(tool.edit.document).ok()?;
+        let geometry = session
+            .snapshot()
+            .sketches
+            .get(tool.edit.sketch)
+            .ok()?
+            .geometry();
+        tool.linear_orientation(geometry, &session.selected_sketch_picks(tool.edit.sketch))
+            .ok()
+            .flatten()
+    }
+    pub(super) fn gui_dimension_type(&self) -> Option<oblikovati_gui::GuiDimensionTypeMenu> {
+        let tool = self.dimension_state()?;
+        if tool.placed.is_some()
+            || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
+        {
+            return None;
+        }
+        let session = self.files.workspace().session(tool.edit.document).ok()?;
+        let geometry = session
+            .snapshot()
+            .sketches
+            .get(tool.edit.sketch)
+            .ok()?
+            .geometry();
+        tool.circular_type_menu(geometry, &session.selected_sketch_picks(tool.edit.sketch))
+            .ok()
+            .flatten()
     }
     pub(super) fn gui_dimension_draft(&self) -> Result<Option<GuiDimensionDraft>, String> {
         if let Some(draft) = self.pending_placement_dimension()? {
@@ -91,16 +128,102 @@ impl<
             return Ok(None);
         };
         let request = self.dimension_request_at(tool, position)?;
+        let (line, text) = self.preview_shape_and_text(tool, &request, position)?;
         Ok(Some(crate::HeadDimensionAnnotation {
             plane: tool.edit.plane,
             position,
-            line: None,
+            line,
             witnesses: None,
             unit: None,
-            text: format!("{} = {}", request.kind, request.expression),
+            text,
+            basic_box: false,
             edit: None,
             role: oblikovati_gui::GuiDimensionLabelRole::Preview,
         }))
+    }
+    fn preview_shape_and_text(
+        &self,
+        tool: &SketchDimensionState,
+        request: &oblikovati_api::wire::AddDimensionArgs,
+        position: [f64; 2],
+    ) -> Result<(Option<PreviewSegment>, String), String> {
+        use oblikovati_api::types::{DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_RADIUS};
+        let is_diameter = request.kind == DIM_CONSTRAINT_DIAMETER.0.as_ref();
+        let is_radial = request.kind == DIM_CONSTRAINT_RADIUS.0.as_ref() || is_diameter;
+        if !is_radial && !request.linear_diameter {
+            return Ok((None, format!("{} = {}", request.kind, request.expression)));
+        }
+        let session = self
+            .files
+            .workspace()
+            .session(tool.edit.document)
+            .map_err(|cause| cause.to_string())?;
+        let snapshot = session.snapshot();
+        let geometry = snapshot
+            .sketches
+            .get(tool.edit.sketch)
+            .map_err(|cause| cause.to_string())?
+            .geometry();
+        let line = if request.linear_diameter {
+            request
+                .entities
+                .as_deref()
+                .and_then(|ids| <[u64; 2]>::try_from(ids).ok())
+                .and_then(|[point, axis]| {
+                    super::dimension_annotations::dimension_line::offset_line(
+                        geometry,
+                        oblikovati_model::sketch::SketchEntityId(point),
+                        oblikovati_model::sketch::SketchEntityId(axis),
+                        position,
+                        true,
+                    )
+                })
+                .map(|shape| shape.line)
+        } else {
+            request
+                .entities
+                .as_deref()
+                .and_then(|ids| <[u64; 1]>::try_from(ids).ok())
+                .and_then(|[curve]| {
+                    let id = oblikovati_model::sketch::SketchEntityId(curve);
+                    if is_diameter {
+                        super::dimension_annotations::dimension_line::diameter_line(
+                            geometry, id, position,
+                        )
+                    } else {
+                        super::dimension_annotations::dimension_line::radial_line(
+                            geometry, id, position,
+                        )
+                    }
+                })
+                .map(|shape| shape.line)
+        };
+        let input = crate::sketch_dimension::dimension_measurement_input(
+            &request.kind,
+            request.entities.as_deref().unwrap_or_default(),
+            &request.orientation,
+            request.linear_diameter,
+        )?;
+        let measured = geometry
+            .measure_dimension_input(&input)
+            .map_err(|cause| cause.to_string())?;
+        let shown = snapshot
+            .parameters
+            .units()
+            .format_display(measured)
+            .map_err(|cause| cause.to_string())?;
+        let bare = shown.split_whitespace().next().unwrap_or(&shown);
+        let rounded = if bare.contains('.') {
+            bare.trim_end_matches('0').trim_end_matches('.')
+        } else {
+            bare
+        };
+        let text = if request.linear_diameter {
+            format!("\u{2300}{rounded}")
+        } else {
+            format!("{} = {rounded}", request.kind)
+        };
+        Ok((line, text))
     }
     pub(super) fn dimension_request(
         &self,
@@ -161,6 +284,7 @@ impl<
             &request.kind,
             request.entities.as_deref().unwrap_or_default(),
             &request.orientation,
+            request.linear_diameter,
         )?;
         let snapshot = self
             .files
@@ -200,7 +324,7 @@ impl<
             .snapshot()
             .effective_sketch_settings()
             .over_constrained_behavior
-            != oblikovati_api::types::OVER_CONSTRAINED_PROMPT
+            == oblikovati_api::types::OVER_CONSTRAINED_APPLY_DRIVING
         {
             return Ok(false);
         }
@@ -208,6 +332,7 @@ impl<
             &request.kind,
             request.entities.as_deref().unwrap_or_default(),
             &request.orientation,
+            request.linear_diameter,
         )?;
         let input = SketchDimensionCreation {
             operands,
@@ -215,12 +340,15 @@ impl<
             reference: request.driven,
             text_point: tool.placed,
         };
-        Ok(matches!(
-            session.preview_sketch_dimension(tool.edit.sketch, &input),
-            Err(EditError::Mutation(
-                SketchDimensionCreationError::ChoiceRequired
-            ))
-        ))
+        Ok(
+            match session.preview_sketch_dimension(tool.edit.sketch, &input) {
+                Err(EditError::Mutation(SketchDimensionCreationError::ChoiceRequired)) => true,
+                Err(EditError::Mutation(SketchDimensionCreationError::Sketch(
+                    oblikovati_model::sketch::SketchError::Definition(message),
+                ))) => message.contains("redundant equations"),
+                _ => false,
+            },
+        )
     }
     pub(super) fn dimension_ready(&self, tool: &SketchDimensionState) -> Result<bool, String> {
         let session = self

@@ -36,8 +36,10 @@ pub(super) fn row_widths(
     // Keep the scrollable ribbon when the groups would have too little room for captions.
     let caption_floor = count * (minimum + context.ui.calc_text_size("M...")[0]);
     if widths_without_exit(panels, normal).sum::<f32>() <= room || room < caption_floor {
-        let expanded = layout.expanded_count(tab, panels, natural, available, factor);
-        return (panels.iter().copied().map(normal).collect(), expanded);
+        let normal_widths: Vec<f32> = panels.iter().copied().map(normal).collect();
+        let expanded =
+            layout.expanded_count(tab, panels, natural, &normal_widths, available, factor);
+        return (normal_widths, expanded);
     }
     (
         compressed_group_widths(context, panels, room, minimum, count),
@@ -51,7 +53,7 @@ fn normal_group_width(
     panel: RibbonPanel,
     natural: f32,
 ) -> f32 {
-    if tab == RibbonTab::Manage {
+    if matches!(tab, RibbonTab::Manage | RibbonTab::Model) {
         caption_width(context, tab, panel)
     } else {
         natural
@@ -134,7 +136,7 @@ fn caption_padding(context: &PanelDrawContext<'_>) -> f32 {
 pub(super) fn minimum_width(tab: RibbonTab) -> f32 {
     match tab {
         RibbonTab::Sketch => 64.,
-        RibbonTab::Model => 92.,
+        RibbonTab::Model => 76.,
         _ => 108.,
     }
 }
@@ -211,14 +213,25 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
     use crate::icons::IconGlyph;
     match panel {
         RibbonPanel::Launch => IconGlyph::NewPart,
-        RibbonPanel::Create | RibbonPanel::Sketch | RibbonPanel::DrawingSketch => {
-            IconGlyph::CreateSketch
-        }
-        RibbonPanel::Exit => IconGlyph::FinishSketch,
-        RibbonPanel::Constrain => IconGlyph::Coincident,
+        RibbonPanel::Create
+        | RibbonPanel::Sketch
+        | RibbonPanel::DrawingSketch
+        | RibbonPanel::Sketch3DDraw => IconGlyph::CreateSketch,
+        RibbonPanel::Exit
+        | RibbonPanel::FreeformExit
+        | RibbonPanel::RepairExit
+        | RibbonPanel::AnalysisExit
+        | RibbonPanel::InPlaceReturn
+        | RibbonPanel::Sketch3DExit => IconGlyph::FinishSketch,
+        RibbonPanel::RepairTools | RibbonPanel::RepairModify => IconGlyph::RepairBodies,
+        RibbonPanel::Constrain | RibbonPanel::Sketch3DConstrain => IconGlyph::Coincident,
         RibbonPanel::Layout => IconGlyph::CreateBlock,
-        RibbonPanel::Modify | RibbonPanel::PresentationModel => IconGlyph::Move,
-        RibbonPanel::SketchPattern | RibbonPanel::PartPattern => IconGlyph::RectangularPattern,
+        RibbonPanel::Modify | RibbonPanel::Sketch3DModify | RibbonPanel::PresentationModel => {
+            IconGlyph::Move
+        }
+        RibbonPanel::SketchPattern | RibbonPanel::PartPattern | RibbonPanel::Sketch3DPattern => {
+            IconGlyph::RectangularPattern
+        }
         RibbonPanel::Insert => IconGlyph::InsertImage,
         RibbonPanel::ManageUpdate => IconGlyph::Update,
         RibbonPanel::ManageDocument => IconGlyph::Preferences,
@@ -228,7 +241,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::ManageLayout => IconGlyph::NewAssembly,
         RibbonPanel::ManageAuthor => IconGlyph::NewPart,
         RibbonPanel::ManageRules => IconGlyph::Parameters,
-        RibbonPanel::Format => IconGlyph::Construction,
+        RibbonPanel::Format | RibbonPanel::Sketch3DFormat => IconGlyph::Construction,
         RibbonPanel::Parameters => IconGlyph::Parameters,
         RibbonPanel::ToolOptions => IconGlyph::Preferences,
         RibbonPanel::ToolAssets => IconGlyph::Materials,
@@ -240,8 +253,16 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::Navigate => IconGlyph::Home,
         RibbonPanel::Appearance => IconGlyph::AppearanceBrowser,
         RibbonPanel::Visibility => IconGlyph::SketchVisibility,
+        RibbonPanel::InspectAnalysis => IconGlyph::SurfaceAnalysis,
         RibbonPanel::Windows => IconGlyph::SwitchWindow,
         RibbonPanel::Component => IconGlyph::PlaceComponent,
+        RibbonPanel::AssemblePosition => IconGlyph::Move,
+        RibbonPanel::AssembleRelationships => IconGlyph::ConstraintScope,
+        RibbonPanel::AssembleManage => IconGlyph::BillOfMaterials,
+        RibbonPanel::AssemblyPattern => IconGlyph::Mirror,
+        RibbonPanel::AssembleWorkFeatures => IconGlyph::WorkPlane,
+        RibbonPanel::AssembleAppearance => IconGlyph::Finish,
+        RibbonPanel::AssembleSimplification => IconGlyph::Simplify,
         RibbonPanel::SheetMetalTools => IconGlyph::SheetFlange,
         RibbonPanel::DrawingViews => IconGlyph::DrawingBase,
         RibbonPanel::DrawingModify => IconGlyph::DrawingBreak,
@@ -255,12 +276,24 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::AnnotateSymbols
         | RibbonPanel::PartGeometricAnnotation
         | RibbonPanel::PartSurface => IconGlyph::DrawingSurface,
+        RibbonPanel::AnnotateTable => IconGlyph::DrawingGeneralTable,
         RibbonPanel::PartCreate => IconGlyph::Extrude,
         RibbonPanel::PartPrimitives => IconGlyph::CreateBlock,
         RibbonPanel::PartModify => IconGlyph::Fillet,
         RibbonPanel::PartWorkFeatures => IconGlyph::WorkPlane,
-        RibbonPanel::PartSimplification | RibbonPanel::PartShapeGenerator => IconGlyph::Simplify,
-        RibbonPanel::PartFreeform => IconGlyph::Envelope,
+        RibbonPanel::PartSimplification => IconGlyph::Simplify,
+        RibbonPanel::PartShapeGenerator
+        | RibbonPanel::AnalysisManage
+        | RibbonPanel::AnalysisGeometry
+        | RibbonPanel::AnalysisConstraints
+        | RibbonPanel::AnalysisLoads
+        | RibbonPanel::AnalysisMesh
+        | RibbonPanel::AnalysisGenerate
+        | RibbonPanel::AnalysisResult => IconGlyph::ShapeGenerator,
+        RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => IconGlyph::FreeformBox,
+        RibbonPanel::FreeformEdit => IconGlyph::FreeformEditForm,
+        RibbonPanel::FreeformModify => IconGlyph::FreeformCreaseEdges,
+        RibbonPanel::FreeformTools => IconGlyph::FreeformToggleSmooth,
         RibbonPanel::PartPlastic => IconGlyph::Shell,
         RibbonPanel::PartHarness => IconGlyph::WorkAxis,
         RibbonPanel::PartFactory => IconGlyph::NewAssembly,

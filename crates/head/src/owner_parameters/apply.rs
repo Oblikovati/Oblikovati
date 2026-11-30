@@ -20,6 +20,14 @@ pub(crate) fn apply_owner_parameter<
     if let GuiParameterAction::Add(creation) = action {
         return super::create::create_owner_parameter(files, creation);
     }
+    if let GuiParameterAction::ExportXml {
+        document,
+        filename,
+        key_only,
+    } = action
+    {
+        return export_parameters_xml(files, *document, filename, *key_only);
+    }
     if let GuiParameterAction::Choices(edit) = action {
         edit.validate()?;
     }
@@ -144,6 +152,9 @@ fn apply_parameter_value(
             "GUI parameter creation {:?}: expected creation dispatch before row mutation",
             creation.name
         )),
+        GuiParameterAction::ExportXml { .. } => {
+            Err("GUI parameter XML export: expected document-level dispatch".into())
+        }
         GuiParameterAction::Text(edit) => apply_parameter_text(parameters, id, edit),
         GuiParameterAction::Choices(edit) => apply_parameter_choices(parameters, id, &edit.choices),
         GuiParameterAction::Tolerance(edit) => apply_parameter_tolerance(parameters, id, edit),
@@ -372,4 +383,57 @@ fn apply_parameter_group(
     parameters
         .add_to_group(id, key)
         .map_err(|cause| cause.to_string())
+}
+
+fn export_parameters_xml<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    document: u64,
+    filename: &str,
+    key_only: bool,
+) -> Result<bool, String> {
+    let session = files
+        .workspace()
+        .session(document)
+        .map_err(|cause| cause.to_string())?;
+    let parameters = &session.snapshot().parameters;
+    let target = {
+        let candidate = std::path::PathBuf::from(filename);
+        if candidate.is_absolute() {
+            candidate
+        } else if let Some(dir) = files
+            .path(document)
+            .ok()
+            .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
+        {
+            dir.join(candidate)
+        } else {
+            candidate
+        }
+    };
+    let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<parameters>\n");
+    for id in parameters.ids() {
+        let Some(state) = parameters.get(*id) else {
+            continue;
+        };
+        if key_only && !state.annotations.is_key {
+            continue;
+        }
+        let kind = oblikovati_model::parameter::kind_name(state.kind).unwrap_or("model");
+        xml.push_str(&format!(
+            "  <parameter name=\"{}\" kind=\"{}\" expression=\"{}\"/>\n",
+            escape_xml(&state.name),
+            kind,
+            escape_xml(&state.source),
+        ));
+    }
+    xml.push_str("</parameters>\n");
+    std::fs::write(&target, xml).map_err(|cause| format!("export XML {target:?}: {cause}"))?;
+    Ok(true)
+}
+
+fn escape_xml(raw: &str) -> String {
+    raw.replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }

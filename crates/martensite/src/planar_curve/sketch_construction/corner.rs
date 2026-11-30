@@ -17,11 +17,14 @@ pub(super) fn construct(
 ) -> Result<SketchCornerSeed, PlanarCurveFailure> {
     require_bound(bound)?;
     let frame = frame(points)?;
-    let (distances, radius) = match size {
-        SketchCornerSize::Chamfer(distances) => (distances, None),
-        SketchCornerSize::Fillet(radius) => ([fillet_setback(&frame, radius)?; 2], Some(radius)),
+    let (distances, radius, allow_extended) = match size {
+        SketchCornerSize::Chamfer(distances) => (distances, None, false),
+        SketchCornerSize::ExtendedChamfer(distances) => (distances, None, true),
+        SketchCornerSize::Fillet(radius) => {
+            ([fillet_setback(&frame, radius)?; 2], Some(radius), false)
+        }
     };
-    require_setbacks(distances, frame.lengths)?;
+    require_setbacks(distances, frame.lengths, allow_extended)?;
     let endpoints =
         std::array::from_fn(|i| add_scaled(frame.origin, frame.directions[i], distances[i]));
     let arc = radius.map(|radius| arc_seed(&frame, endpoints[0], radius));
@@ -81,9 +84,13 @@ fn fillet_setback(frame: &CornerFrame, radius: f64) -> Result<f64, PlanarCurveFa
     }
     Ok(value)
 }
-fn require_setbacks(distances: [f64; 2], lengths: [f64; 2]) -> Result<(), PlanarCurveFailure> {
+fn require_setbacks(
+    distances: [f64; 2],
+    lengths: [f64; 2],
+    allow_extended: bool,
+) -> Result<(), PlanarCurveFailure> {
     for (distance, length) in distances.into_iter().zip(lengths) {
-        if !distance.is_finite() || distance <= 0.0 || distance >= length {
+        if !distance.is_finite() || distance <= 0.0 || (!allow_extended && distance >= length) {
             return Err(PlanarCurveFailure::input(format!(
                 "corner setback {distance} on segment {length}: expected a finite positive distance less than its segment length"
             )));

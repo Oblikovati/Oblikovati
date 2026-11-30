@@ -10,11 +10,32 @@ pub(super) fn open(url: &str) -> Result<(), String> {
         .map_err(|error| format!("Team Web {url:?}: expected a working system browser: {error}"))
 }
 
-pub(crate) fn open_directory(directory: &Path) -> Result<(), String> {
-    let command = directory_command(directory, directory_opener()?)?;
-    spawn_reaped(command).map_err(|error| {
-        format!("directory {directory:?}: expected a working file manager: {error}")
-    })
+pub(crate) fn reveal_file(file: &Path) -> Result<(), String> {
+    let command = reveal_command(file, directory_opener()?)?;
+    spawn_reaped(command)
+        .map_err(|error| format!("file {file:?}: expected a working file manager: {error}"))
+}
+
+fn reveal_command(file: &Path, opener: PathBuf) -> Result<Command, String> {
+    if !file.is_absolute() {
+        return Err(format!("file {file:?}: expected an absolute file path"));
+    }
+    let directory = file
+        .parent()
+        .ok_or_else(|| format!("file {file:?}: expected a parent directory"))?;
+    if !directory.is_dir() {
+        return Err(format!(
+            "directory {directory:?}: expected an existing absolute directory"
+        ));
+    }
+    if cfg!(target_os = "windows") {
+        let mut command = Command::new(opener);
+        let mut arg = std::ffi::OsString::from("/select,");
+        arg.push(file.as_os_str());
+        command.arg(arg);
+        return Ok(command);
+    }
+    directory_command(directory, opener)
 }
 
 fn directory_command(directory: &Path, opener: PathBuf) -> Result<Command, String> {
@@ -126,4 +147,26 @@ fn file_manager_receives_the_directory_as_one_argument() {
     let missing = folder.path().join("missing");
     assert!(directory_command(&missing, "file-manager".into()).is_err());
     assert!(directory_command(Path::new("relative"), "file-manager".into()).is_err());
+}
+
+#[cfg(test)]
+#[test]
+fn reveal_command_targets_saved_file_location() {
+    let folder = tempfile::Builder::new()
+        .prefix("Assembly (metric) ")
+        .tempdir()
+        .unwrap();
+    let file = folder.path().join("suppression-two-occurrences.oad");
+    let command = reveal_command(&file, "file-manager".into()).unwrap();
+    let args: Vec<_> = command.get_args().collect();
+    if cfg!(target_os = "windows") {
+        let mut expected = std::ffi::OsString::from("/select,");
+        expected.push(file.as_os_str());
+        assert_eq!(args, [expected.as_os_str()]);
+    } else {
+        assert_eq!(args, [folder.path().as_os_str()]);
+    }
+    assert!(reveal_command(Path::new("relative/file.oad"), "file-manager".into()).is_err());
+    let missing_dir = folder.path().join("missing").join("file.oad");
+    assert!(reveal_command(&missing_dir, "file-manager".into()).is_err());
 }

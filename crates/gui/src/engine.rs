@@ -65,6 +65,7 @@ pub struct GuiFrameOutput {
     pub actions: Vec<GuiShellAction>,
     pub parameter_actions: Vec<crate::GuiParameterAction>,
     pub constraint_hover: Option<crate::GuiConstraintHover>,
+    pub extrude_profile_target: Option<crate::GuiExtrudeProfilePick>,
     pub capture: GuiInputCapture,
     pub sketch_double_click: bool,
     pub activity: GuiFrameActivity,
@@ -87,10 +88,17 @@ pub struct GuiFrameEngine {
     icons: crate::icons::GuiIconCache,
     raster_scale: f32,
     preferences: crate::ui_scale::GuiScalePreferences,
-    create_dialogs: create_dialogs::CreateFeatureDialogs,
+    create_dialogs: Box<create_dialogs::CreateFeatureDialogs>,
     extrude_dialog: crate::extrude_dialog::ExtrudeDialog,
     blend_dialog: crate::blend_dialog::BlendDialog,
     hole_dialog: crate::hole_dialog::HoleDialog,
+    slot_dialog: crate::slot_dialog::SlotDialog,
+    combine_dialog: crate::combine_dialog::CombineDialog,
+    direct_edit_dialog: crate::direct_edit_dialog::DirectEditDialog,
+    draft_dialog: crate::draft_dialog::DraftDialog,
+    delete_face_dialog: crate::delete_face_dialog::DeleteFaceDialog,
+    thicken_offset_dialog: crate::thicken_offset_dialog::ThickenOffsetDialog,
+    split_dialog: crate::split_dialog::SplitDialog,
     shell_feature_dialog: crate::shell_feature_dialog::ShellFeatureDialog,
     move_body_dialog: crate::move_body_dialog::MoveBodyDialog,
     part_context_open: bool,
@@ -100,6 +108,7 @@ pub struct GuiFrameEngine {
     window_frame_interaction: crate::window_frame::FrameInteraction,
     accessible_focus: Option<crate::GuiAccessibleFocus>,
     dimension_value_editor: crate::sketch::dimension_edit::GuiDimensionValueEditor,
+    dimension_properties: crate::sketch::dimension_properties::GuiDimensionPropertiesDialog,
     precise_input: crate::sketch::precise_input::PreciseInputBar,
     create_block: crate::sketch::create_block::CreateBlockDialog,
     sketch_text: crate::sketch::text::SketchTextDialog,
@@ -107,6 +116,7 @@ pub struct GuiFrameEngine {
     inference_scope: crate::sketch::inference_scope::InferenceScopeDialog,
     sketch_pattern: crate::sketch::rectangular_pattern::RectangularPatternDialog,
     command_alias: crate::sketch::command_alias::CommandAliasBox,
+    command_search: crate::command_search::CommandSearch,
     /// A popup was open last frame: Escape closes it, and the frame that opens is already too
     /// late to ask, since Dear ImGui acts on the key as the frame begins.
     popup_was_open: bool,
@@ -184,6 +194,13 @@ impl GuiFrameEngine {
             extrude_dialog: Default::default(),
             blend_dialog: Default::default(),
             hole_dialog: Default::default(),
+            slot_dialog: Default::default(),
+            combine_dialog: Default::default(),
+            direct_edit_dialog: Default::default(),
+            draft_dialog: Default::default(),
+            delete_face_dialog: Default::default(),
+            thicken_offset_dialog: Default::default(),
+            split_dialog: Default::default(),
             shell_feature_dialog: Default::default(),
             move_body_dialog: Default::default(),
             part_context_open: false,
@@ -193,6 +210,7 @@ impl GuiFrameEngine {
             window_frame_interaction: Default::default(),
             accessible_focus: None,
             dimension_value_editor: Default::default(),
+            dimension_properties: Default::default(),
             precise_input: Default::default(),
             create_block: Default::default(),
             sketch_text: Default::default(),
@@ -200,6 +218,7 @@ impl GuiFrameEngine {
             inference_scope: Default::default(),
             sketch_pattern: Default::default(),
             command_alias: Default::default(),
+            command_search: Default::default(),
             popup_was_open: false,
             sketch_popup_token: None,
             widget_keys: Vec::new(),
@@ -354,6 +373,10 @@ impl GuiFrameEngine {
     pub fn reject_dimension_edit(&mut self, value: &crate::GuiDimensionValue, cause: &str) {
         self.dimension_value_editor.reject(value, cause);
     }
+    /// Report a failed Dimension Properties command; example: `engine.reject_dimension_properties("Variable name d63 is already used.")`.
+    pub fn reject_dimension_properties(&mut self, cause: &str) {
+        self.dimension_properties.report_failure(cause.to_owned());
+    }
     /// Restore an extrusion draft when the owner rejects it; example: `engine.reject_extrusion(&request, "profile missing")`.
     pub fn reject_extrusion(&mut self, request: &crate::GuiExtrudePreview, cause: &str) {
         self.extrude_dialog.reject(request, cause);
@@ -379,6 +402,10 @@ impl GuiFrameEngine {
         let name = self.document_name(document);
         self.document_files
             .request_save_path(document, &name, self.known_document_type)
+    }
+    /// Prompt to exit the active sketch environment before saving.
+    pub fn request_save_exit_environment(&mut self, document: u64) {
+        self.document_files.request_save_exit_environment(document);
     }
 }
 pub(crate) fn configure_owner_context(context: &mut Context) -> Result<GuiAtlas, String> {

@@ -82,10 +82,11 @@ fn split_names(
             entries.push((parent, shape.clone()));
             continue;
         }
-        let witnesses = descendants
+        let mut witnesses = descendants
             .iter()
             .map(|shape| incident_sources(shape, history, upper, kind))
             .collect::<Result<Vec<_>, _>>()?;
+        disambiguate_identical_siblings(&descendants, &mut witnesses, document, feature, kind)?;
         let mut child_names = encode_split_names(&parent, &witnesses, document, feature, kind)?;
         entries.extend(child_names.iter().cloned().zip(descendants));
         child_names.sort();
@@ -93,6 +94,50 @@ fn split_names(
     }
     require_unique(&entries)?;
     Ok(entries)
+}
+
+fn disambiguate_identical_siblings(
+    descendants: &[Shape],
+    witnesses: &mut [BTreeSet<Vec<u8>>],
+    document: DocumentGuid,
+    feature: FeatureId,
+    kind: u32,
+) -> Result<(), String> {
+    if kind == 1 || witnesses.iter().any(BTreeSet::is_empty) {
+        return Ok(());
+    }
+    let unique: BTreeSet<&BTreeSet<Vec<u8>>> = witnesses.iter().collect();
+    if unique.len() == witnesses.len() {
+        return Ok(());
+    }
+    let mut keys: Vec<(usize, [i64; 6])> = descendants
+        .iter()
+        .enumerate()
+        .map(|(index, shape)| Ok((index, geometric_sort_key(shape)?)))
+        .collect::<Result<_, String>>()?;
+    keys.sort_by_key(|(_, key)| *key);
+    for (rank, (index, _)) in keys.into_iter().enumerate() {
+        let tag = oblikovati_model::identity::SemanticReferenceName::new(
+            document,
+            feature.0,
+            kind,
+            "split",
+            "ordinal",
+            &[(rank + 1) as u64],
+        )?
+        .encode()?;
+        witnesses[index].insert(tag);
+    }
+    Ok(())
+}
+
+pub(super) fn geometric_sort_key(shape: &Shape) -> Result<[i64; 6], String> {
+    use martensite_tkmath::bnd::BoundingBox3;
+    use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
+    let mut bounds = BoundingBox3::default();
+    BRepBndLib::add_optimal(shape, &mut bounds, false, false).map_err(|cause| cause.to_string())?;
+    let coords = bounds.get().map_err(|cause| cause.to_string())?;
+    Ok(coords.map(|value| (value * 10_000.0).round() as i64))
 }
 
 fn encode_split_names(

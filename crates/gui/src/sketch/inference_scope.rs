@@ -16,6 +16,7 @@ pub(crate) struct InferenceScopeDialog {
     dock_state: crate::dockable_lifecycle::DockableState,
     pending: Option<SketchInferenceScopeView>,
     owner: Option<(u64, oblikovati_model::document_sketch::DocumentSketchId)>,
+    pub(crate) constraint_dialog: crate::sketch::constraint_dialog::ConstraintDialogUi,
 }
 impl DockableWindow for InferenceScopeDialog {}
 impl InferenceScopeDialog {

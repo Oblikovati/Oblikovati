@@ -54,7 +54,14 @@ pub fn build_surface_sweep(
     let region = selected_region(regions.as_ref(), input.boundary)?;
     let profile = outer_wire(region.face())
         .map_err(|cause| sweep_failure("surface requires a closed profile wire", cause))?;
-    let path = path::build_path(input.path, input.traversal)?;
+    let Some(planar_path) = input.path.into_planar() else {
+        return Err(Phase::Input.refused(
+            Kind::InvalidInput,
+            Entity::Body,
+            "surface sweep: expected a planar path sketch".into(),
+        ));
+    };
+    let path = path::build_path(planar_path, input.traversal)?;
     let mut maker = BRepOffsetAPIMakePipe::new(&path.wire, profile.as_ref())
         .map_err(|cause| sweep_failure("expected a sweep of the profile wire", cause))?;
     let shell = maker

@@ -13,6 +13,33 @@ impl NativeGui {
         self.engine.request_revolve();
         self.deadline = Some(Duration::ZERO);
     }
+    pub(in crate::native) fn request_extrusion(&mut self) {
+        self.engine.request_extrusion();
+        self.deadline = Some(Duration::ZERO);
+    }
+    pub(in crate::native) fn extrude_profile_target(
+        &self,
+    ) -> Option<oblikovati_gui::GuiExtrudeProfilePick> {
+        self.extrude_profile_target
+    }
+    pub(in crate::native) fn reject_extrusion(
+        &mut self,
+        request: &oblikovati_gui::GuiExtrudePreview,
+        cause: &str,
+    ) {
+        self.engine.reject_extrusion(request, cause);
+        self.deadline = Some(Duration::ZERO);
+    }
+    pub(super) fn refresh_gui_resources(&mut self) -> Result<(), String> {
+        let resources = self.engine.resources();
+        if &self.textures == resources {
+            return Ok(());
+        }
+        self.compiler = GuiFrameCompiler::with_resources(resources)?;
+        self.textures = resources.clone();
+        self.dirty = true;
+        Ok(())
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -69,7 +96,21 @@ impl NativeHeadWindow {
         self.publish_status_telemetry(event, extent, commands);
         let backing_scale = desktop_gui_scale(self.view.backing_scale(), commands.ui_scale);
         self.ensure_native_gui()?;
-        let now = self.gui_epoch.elapsed();
+        let elapsed = self.gui_epoch.elapsed();
+        let now = match event {
+            Some(_) => {
+                let batch = match self.input_batch_now {
+                    Some(previous) => previous + Duration::from_millis(1),
+                    None => elapsed,
+                };
+                self.input_batch_now = Some(batch);
+                batch
+            }
+            None => self
+                .input_batch_now
+                .take()
+                .map_or(elapsed, |previous| elapsed.max(previous)),
+        };
         let notice = self.native_gui_notice()?;
         let gui = self.gui.as_mut().expect("initialized GUI");
         let previous_area = gui.document_area;

@@ -14,6 +14,14 @@ pub struct GuiMeasurePanel {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiSketchRepeat {
     Move,
+    Copy,
+    Rotate,
+    Scale,
+    Stretch,
+    Trim,
+    Extend,
+    Split,
+    Offset,
     Placement(crate::GuiSketchTool),
     Constraint(crate::GuiSketchConstraint),
 }
@@ -27,7 +35,7 @@ pub enum GuiInspectAction {
     FinishRegionProperties,
 }
 const CANVAS_MENU: &str = "##sketch-canvas-menu";
-const MEASURE_SIZE: [f32; 2] = [300., 300.];
+const MEASURE_SIZE: [f32; 2] = [300., 380.];
 
 /// Draw the open measurement; example: rows of a selected curve, with Done below them.
 pub(crate) fn measure_panel(
@@ -81,6 +89,15 @@ fn measure_width(ui: &Ui, panel: &GuiMeasurePanel) -> f32 {
         .max(MEASURE_SIZE[0])
         .min((ui.io().display_size[0] - 32.).max(1.))
 }
+/// Selection category driving the sketch right-click marking menu on empty space.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiSketchSelectionContext {
+    Curve,
+    SplineCurve,
+    SplineHandle,
+    Point,
+    Dimension,
+}
 /// The empty canvas's menu while a sketch waits at Ready; a running command has its own.
 /// What was under the pointer when the canvas menu was asked for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -100,10 +117,28 @@ pub struct GuiSketchContext {
     /// Whether curvature is shown for the curve under the pointer, when supported.
     pub curvature: Option<bool>,
     pub center_point: bool,
+    /// Whether the curve under the context pointer or selection is construction geometry.
+    pub construction: bool,
+    /// Whether the curve under the context pointer or selection is a centerline.
+    pub centerline: bool,
+    /// Whether Centerline applies to the curve under the context pointer or selection.
+    pub centerline_applicable: bool,
+    /// Whether the selected or targeted dimension is currently driven (reference).
+    pub driven_dimension: bool,
+    /// Dimensions within reach; listed before curves in Select Other.
+    pub dimension_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
     /// Every entity within reach; two or more is what Select Other is for.
     pub candidates: Vec<GuiSketchCandidate>,
+    /// Nearby visible constraint glyphs offered alongside entities in Select Other.
+    pub constraint_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
     /// Geometric relations owned by the curve under the context pointer.
     pub relations: Vec<GuiSketchRelation>,
+    /// Active selection kind when right-clicking empty sketch space.
+    pub selection_kind: Option<GuiSketchSelectionContext>,
+    /// Whether Close Loop applies to the curve under pointer or selection.
+    pub close_loop: bool,
+    /// Interpolation-spline curve or fit-point/handle actions for this context.
+    pub spline: crate::GuiSplineContext,
 }
 /// One identifiable selectable under the sketch context pointer.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -126,7 +161,45 @@ fn repeat_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction
             "Move",
             GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start),
         ),
-        GuiSketchRepeat::Placement(tool) => (tool.label(), GuiShellAction::PlaceSketchTool(tool)),
+        GuiSketchRepeat::Copy => (
+            "Copy",
+            GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Start),
+        ),
+        GuiSketchRepeat::Rotate => (
+            "Rotate",
+            GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start),
+        ),
+        GuiSketchRepeat::Scale => (
+            "Scale",
+            GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start),
+        ),
+        GuiSketchRepeat::Stretch => (
+            "Stretch",
+            GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Start),
+        ),
+        GuiSketchRepeat::Trim => (
+            "Trim",
+            GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start),
+        ),
+        GuiSketchRepeat::Extend => (
+            "Extend",
+            GuiShellAction::SketchExtend(crate::GuiSketchExtendAction::Start),
+        ),
+        GuiSketchRepeat::Split => (
+            "Split",
+            GuiShellAction::SketchSplit(crate::GuiSketchSplitAction::Start),
+        ),
+        GuiSketchRepeat::Offset => (
+            "Offset",
+            GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start),
+        ),
+        GuiSketchRepeat::Placement(tool) => (
+            match tool {
+                crate::GuiSketchTool::ThreePointArc => tool.menu_label(),
+                _ => tool.label(),
+            },
+            GuiShellAction::PlaceSketchTool(tool),
+        ),
         GuiSketchRepeat::Constraint(choice) => {
             (choice.label(), GuiShellAction::ConstrainSketch(choice))
         }
@@ -177,11 +250,16 @@ fn relation_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAct
     };
     for relation in &context.relations {
         let action = GuiShellAction::DeleteSketchRelation(relation.id);
-        if ui
-            .menu_item_config(format!(
+        let label = if relation.label == "Fix" || relation.label == "Ground" {
+            format!("Remove Fix Constraints##relation-{}", relation.id)
+        } else {
+            format!(
                 "Delete {} Constraint##relation-{}",
                 relation.label, relation.id
-            ))
+            )
+        };
+        if ui
+            .menu_item_config(label)
             .enabled(action.enabled(state))
             .build()
         {
@@ -190,14 +268,23 @@ fn relation_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAct
     }
 }
 fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    let Some(context) = state
-        .sketch_context
-        .as_ref()
-        .filter(|context| context.candidates.len() > 1)
-    else {
+    let Some(context) = state.sketch_context.as_ref().filter(|context| {
+        context.dimension_candidates.len()
+            + context.candidates.len()
+            + context.constraint_candidates.len()
+            > 1
+    }) else {
         return;
     };
     ui.menu("Select Other", || {
+        for (index, dimension) in context.dimension_candidates.iter().enumerate() {
+            if ui.menu_item(format!("Dimension##dim-candidate-{index}")) {
+                actions.push(GuiShellAction::SelectSketchContextDimension {
+                    token: context.token,
+                    dimension: *dimension,
+                });
+            }
+        }
         for (index, candidate) in context.candidates.iter().enumerate() {
             if ui.menu_item(format!("{}##candidate-{index}", candidate.label)) {
                 actions.push(GuiShellAction::SelectSketchContextCandidate {
@@ -206,7 +293,24 @@ fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
                 });
             }
         }
+        for (index, constraint) in context.constraint_candidates.iter().enumerate() {
+            if ui.menu_item(format!("Constraint##constraint-candidate-{index}")) {
+                actions.push(GuiShellAction::SelectContextConstraintGlyph {
+                    token: context.token,
+                    glyph: *constraint,
+                });
+            }
+        }
     });
+}
+fn close_loop_row(ui: &Ui, state: &GuiCommandState) {
+    if state
+        .sketch_context
+        .as_ref()
+        .is_some_and(|context| context.close_loop)
+    {
+        let _ = ui.menu_item_config("Close Loop").enabled(false).build();
+    }
 }
 pub(crate) fn canvas_menu(
     ui: &Ui,
@@ -228,11 +332,35 @@ pub(crate) fn canvas_menu(
         retire_closed_context(open_token, actions);
         return;
     };
+    if ui.is_key_pressed(imgui::Key::Escape) {
+        ui.close_current_popup();
+        retire_closed_context(open_token, actions);
+        return;
+    }
     *open_token = state.sketch_context.as_ref().map(|context| context.token);
     if constraint_glyph_rows(ui, state, actions) {
         return;
     }
-    if let Some(menu) = &state.sketch_marking_menu {
+    if let Some(selection_kind) = state
+        .sketch_context
+        .as_ref()
+        .and_then(|context| context.selection_kind)
+    {
+        super::marking_menu::draw_selection(
+            ui,
+            selection_kind,
+            state,
+            actions,
+            crate::marking_menu::use_classic(state.sketch_classic_menu, marking_enabled),
+            icons,
+        );
+        if !crate::marking_menu::use_classic(state.sketch_classic_menu, marking_enabled)
+            && state.marking_menu_display.overflow
+                != oblikovati_model::marking_menu::MarkingMenuOverflow::Full
+        {
+            return;
+        }
+    } else if let Some(menu) = &state.sketch_marking_menu {
         if crate::marking_menu::use_classic(state.sketch_classic_menu, marking_enabled) {
             super::marking_menu::draw_classic(ui, menu, state, actions);
         } else {
@@ -246,6 +374,8 @@ pub(crate) fn canvas_menu(
     }
     super::text::edit_menu_row(ui, state, actions);
     super::curvature::context_menu(ui, state, actions);
+    super::spline::context_menu(ui, state, actions);
+    close_loop_row(ui, state);
     repeat_row(ui, state, actions);
     center_point_row(ui, state, actions);
     explode_block_row(ui, state, actions);
@@ -277,13 +407,19 @@ fn constraint_glyph_rows(
     };
     if context.glyph_candidates.len() > 1 {
         glyph_chooser(ui, context, actions);
-    } else if let Some(glyph) = context.glyph
-        && ui.menu_item("Hide")
-    {
-        actions.push(GuiShellAction::HideContextConstraintGlyph {
-            token: context.token,
-            glyph,
-        });
+    } else if let Some(glyph) = context.glyph {
+        if ui.menu_item("Delete") {
+            actions.push(GuiShellAction::DeleteContextConstraintGlyph {
+                token: context.token,
+                glyph,
+            });
+        }
+        if ui.menu_item("Hide") {
+            actions.push(GuiShellAction::HideContextConstraintGlyph {
+                token: context.token,
+                glyph,
+            });
+        }
     }
     if ui.menu_item("Show All Constraints") {
         actions.push(GuiShellAction::SetContextConstraintGlyphs {

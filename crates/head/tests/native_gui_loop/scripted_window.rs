@@ -26,8 +26,13 @@ impl HeadWindow for ScriptedGuiWindow {
         self.native.window_action(action)
     }
 
-    fn open_directory(&mut self, path: &std::path::Path) -> Result<(), String> {
-        self.opened_directories.push(path.to_owned());
+    fn reveal_file(&mut self, path: &std::path::Path) -> Result<(), String> {
+        let directory = path
+            .parent()
+            .ok_or_else(|| format!("file {path:?} has no parent"))?;
+        self.opened_directories.push(directory.to_owned());
+        self.revealed_files.push(path.to_owned());
+        self.file_browser_open = true;
         Ok(())
     }
 
@@ -42,6 +47,9 @@ impl HeadWindow for ScriptedGuiWindow {
         feedback: Option<&oblikovati_viewport::ViewportSketchFeedback>,
     ) -> Result<bool, String> {
         self.native.set_tool_feedback(feedback)
+    }
+    fn extrude_profile_target(&self) -> Option<oblikovati_gui::GuiExtrudeProfilePick> {
+        self.native.extrude_profile_target()
     }
     fn validate_gui_constraint_settings(
         &self,
@@ -247,6 +255,9 @@ impl HeadWindow for ScriptedGuiWindow {
     }
     fn reject_dimension_edit(&mut self, value: &oblikovati_gui::GuiDimensionValue, cause: &str) {
         self.native.reject_dimension_edit(value, cause);
+    }
+    fn reject_dimension_properties(&mut self, cause: &str) {
+        self.native.reject_dimension_properties(cause);
     }
     fn reject_extrusion(&mut self, request: &oblikovati_gui::GuiExtrudePreview, cause: &str) {
         self.native.reject_extrusion(request, cause);

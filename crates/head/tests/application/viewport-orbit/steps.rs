@@ -233,12 +233,26 @@ fn screen_up(camera: &oblikovati_viewport::ViewportCamera) -> [f64; 3] {
 }
 #[when("I click Cancel")]
 fn click_cancel(world: &mut ApplicationWorld) {
+    for title in ["Chamfer", "Fit Mesh Face", "Redefine"] {
+        if diagnostics::window_geometry(title).is_some() {
+            let button = world.run_in_window(title, "Cancel").center();
+            world.click(diagnostics::pointer_pixels(button));
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
+    }
     choose(world, "Cancel");
 }
 #[when("I click OK")]
 #[when("the user clicks OK")]
 #[when("the user chooses OK")]
 fn click_ok(world: &mut ApplicationWorld) {
+    if super::assembly_constraint_dialog::handle_ok(world)
+        || super::assembly_joint_dialog::handle_ok(world)
+    {
+        return;
+    }
     #[cfg(target_os = "linux")]
     if world.state().sketch_text.is_some() {
         let button = world.run_in_window("Format Text", "OK").center();
@@ -246,8 +260,95 @@ fn click_ok(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if diagnostics::window_geometry("Copy Components").is_some() {
+        let pixel =
+            diagnostics::pointer_pixels(world.run_in_window("Copy Components", "OK").center());
+        world.click(pixel);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     if diagnostics::window_geometry("Derived Part").is_some() {
         let button = world.run_in_window("Derived Part", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    for window in "Boundary Patch|Trim Surface|Move Bodies|Box|Simplify|Plane|Crease|Uncrease|\
+Convert to Freeform|Insert Edge|Flatten|Subdivide|Weld Vertices|Frictionless Constraint|\
+Gravity|Moment|Bearing Load|Pressure|Pin Constraint|Fixed Constraint|Force|Symmetry Plane|\
+Preserve Region|Shape Generator Settings|Mesh Settings|Promote Shape|Report|Sweep|Helical Curve|Mirror Components|Pattern Component|Edit Component Pattern|Break Out|Format Text###drawing-leader-format-text|Constraint Visibility"
+        .split('|')
+    {
+        if diagnostics::window_geometry(window).is_some() {
+            let button = world.run_in_window(window, "OK").center();
+            let pos = diagnostics::pointer_pixels(button);
+            world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+                oblikovati_viewport::ViewportInput::Motion {
+                    position: pos,
+                    modifiers: Default::default(),
+                },
+            )]);
+            world.click(pos);
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
+    }
+    if diagnostics::window_geometry("Mirror").is_some() {
+        let button = world.run_in_window("Mirror", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Fit Mesh Face").is_some() {
+        let button = world.run_in_window("Fit Mesh Face", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Rectangular Pattern##part").is_some() {
+        let button = world
+            .run_in_window("Rectangular Pattern##part", "OK")
+            .center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Hole").is_some() {
+        let button = world.run_in_window("Hole", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Heal Errors").is_some() {
+        let button = world.run_in_window("Heal Errors", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Create Fillet").is_some() {
+        let button = world.run_in_window("Create Fillet", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Fillet").is_some() {
+        let button = world.run_in_window("Fillet", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Slot").is_some() {
+        let button = world.run_in_window("Slot", "OK").center();
         world.click(diagnostics::pointer_pixels(button));
         world.pump(Vec::new());
         world.pump(Vec::new());
@@ -269,6 +370,27 @@ fn click_ok(world: &mut ApplicationWorld) {
     }
     if diagnostics::window_geometry("Unwrap").is_some() {
         let button = world.run_in_window("Unwrap", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Delete Face").is_some() {
+        let button = world.run_in_window("Delete Face", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Finish").is_some() {
+        let button = world.run_in_window("Finish", "OK").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if diagnostics::window_geometry("Extend Surface").is_some() {
+        let button = world.run_in_window("Extend Surface", "OK").center();
         world.click(diagnostics::pointer_pixels(button));
         world.pump(Vec::new());
         world.pump(Vec::new());
@@ -333,11 +455,11 @@ fn orientation_returned(world: &mut ApplicationWorld) {
 /// Scenarios of several dialogs share these words: whichever is up must still be.
 #[then("the dialog remains open")]
 fn dialog_open(world: &mut ApplicationWorld) {
-    assert!(
-        world.shows("Incremental View Rotate") || world.shows("Look in"),
-        "expected a dialog on screen in {:?}",
-        world.text()
-    );
+    let ok = world.shows("Incremental View Rotate")
+        || world.shows("Look in")
+        || world.shows("Constraint Visibility")
+        || super::drawing_general_dimension::edit_dim_open();
+    assert!(ok, "expected a dialog on screen in {:?}", world.text());
 }
 #[then("the dialog closes and the status area displays Ready")]
 fn dialog_closed_ready(world: &mut ApplicationWorld) {
@@ -349,7 +471,6 @@ fn dialog_closed_ready(world: &mut ApplicationWorld) {
 fn numbered_direction(world: &mut ApplicationWorld, ordinal: usize) {
     press_direction(world, ordinal);
 }
-// Ways out of free orbit
 #[when("I select Orbit on the navigation bar")]
 #[when("the user selects Orbit on the navigation bar")]
 fn select_orbit_named(world: &mut ApplicationWorld) {

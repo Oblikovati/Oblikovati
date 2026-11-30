@@ -237,6 +237,11 @@ fn faces_blue(world: &mut ApplicationWorld) {
 #[then("Visibility is checked in the context menu")]
 #[then("Visibility is checked")]
 fn visibility_on(world: &mut ApplicationWorld) {
+    if super::super::assembly_constraint_dialog::handle_visibility_checked(world)
+        || super::super::common_relationship_visibility::handle_visibility_checked(world)
+    {
+        return;
+    }
     assert!(world.checked("Visibility"), "expected Visibility checked");
 }
 #[then("Visibility is not checked")]
@@ -249,6 +254,11 @@ fn visibility_off(world: &mut ApplicationWorld) {
 #[when("I choose Visibility again")]
 #[when("the user chooses Visibility again")]
 fn choose_visibility(world: &mut ApplicationWorld) {
+    if super::super::assembly_constraint_dialog::handle_choose_visibility_again(world)
+        || super::super::common_relationship_visibility::handle_choose_visibility_again(world)
+    {
+        return;
+    }
     choose_menu_row(world, "Visibility");
     settle(world);
 }

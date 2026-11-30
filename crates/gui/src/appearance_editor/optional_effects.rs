@@ -3,6 +3,27 @@
 use imgui::Ui;
 use oblikovati_model::assets::AppearanceMetadata;
 
+pub(super) fn draw_reflectivity(ui: &Ui, metadata: &mut AppearanceMetadata) {
+    let _id = ui.push_id("reflectivity");
+    let original = metadata.reflectivity.unwrap_or_default();
+    let mut effect = original;
+    let expanded = ui.tree_node_config("Reflectivity").push();
+    ui.same_line();
+    ui.checkbox("Enabled", &mut effect.enabled);
+    if expanded.is_some() {
+        let _disabled = ui.begin_disabled(!effect.enabled);
+        ui.slider_config("Direct", 0, 100)
+            .display_format("%d%%")
+            .build(&mut effect.direct);
+        ui.slider_config("Oblique", 0, 100)
+            .display_format("%d%%")
+            .build(&mut effect.oblique);
+    }
+    if effect != original {
+        metadata.reflectivity = (effect != Default::default()).then_some(effect);
+    }
+}
+
 pub(super) fn draw(ui: &Ui, metadata: &mut AppearanceMetadata) {
     let original = metadata.generic_effects.clone().unwrap_or_default();
     let mut effects = original.clone();

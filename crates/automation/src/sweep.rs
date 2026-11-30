@@ -152,6 +152,18 @@ pub fn automatic_sweep(
             }
         }
     }
+    let planar_count = snapshot.sketches.sketches().len();
+    for (index, spatial) in snapshot
+        .sketches
+        .spatial_sketches()
+        .iter()
+        .enumerate()
+        .filter(|(_, sketch)| sketch.visible())
+    {
+        if spatial.helices().len() == 1 {
+            paths.push(i64::try_from(planar_count + index).ok()?);
+        }
+    }
     let ([(sketch_index, profile_index)], [path_sketch_index]) =
         (profiles.as_slice(), paths.as_slice())
     else {
@@ -188,7 +200,6 @@ pub fn prepare_sweep_for_target(
 ) -> Result<PreparedSweep, Error> {
     validate_options(input)?;
     let profile_sketch = sketch_index(snapshot, input.sketch_index)?;
-    let path_sketch = sketch_index(snapshot, input.path_sketch_index)?;
     let regions = certified_sketch_regions_with_datums(snapshot, profile_sketch, policy, datums)
         .map_err(api_error)?;
     let profile = usize::try_from(input.profile_index)
@@ -201,9 +212,8 @@ pub fn prepare_sweep_for_target(
                 regions.len()
             ))
         })?;
-    let path = snapshot.sketches.get(path_sketch).map_err(api_error)?;
-    let curve = straight_path(path.geometry()).filter(|_| input.path_index == 0)
-        .ok_or_else(|| Error(format!("sweep path index {}: expected index 0 on a sketch containing one non-construction line", input.path_index)))?;
+    let (path_sketch, curve) =
+        resolve_path_source(snapshot, input.path_sketch_index, input.path_index)?;
     let definition = SketchSweepDefinition::new(
         profile_sketch,
         profile.selection(),
@@ -320,6 +330,52 @@ fn straight_path(geometry: &Sketch2D) -> Option<SketchEntityId> {
         return None;
     };
     curves.next().is_none().then_some(id)
+}
+
+fn resolve_path_source(
+    snapshot: &DocumentSnapshot,
+    path_sketch_index: i64,
+    path_index: i64,
+) -> Result<(DocumentSketchId, SketchEntityId), Error> {
+    let planar_len = snapshot.sketches.sketches().len();
+    let idx = usize::try_from(path_sketch_index).map_err(|_| {
+        Error(format!(
+            "sweep path sketch index {path_sketch_index}: expected a non-negative index"
+        ))
+    })?;
+    if idx < planar_len {
+        let path_sketch = snapshot.sketches.sketches()[idx].id();
+        let path = snapshot.sketches.get(path_sketch).map_err(api_error)?;
+        let curve = straight_path(path.geometry())
+            .filter(|_| path_index == 0)
+            .ok_or_else(|| {
+                Error(format!(
+                    "sweep path index {path_index}: expected index 0 on a sketch containing one non-construction line"
+                ))
+            })?;
+        return Ok((path_sketch, curve));
+    }
+    let spatial_idx = idx - planar_len;
+    let spatial = snapshot
+        .sketches
+        .spatial_sketches()
+        .get(spatial_idx)
+        .ok_or_else(|| {
+            Error(format!(
+                "sweep path sketch index {path_sketch_index}: expected an index in 0..{}",
+                planar_len + snapshot.sketches.spatial_sketches().len()
+            ))
+        })?;
+    let curve = usize::try_from(path_index)
+        .ok()
+        .and_then(|i| spatial.helices().get(i))
+        .map(|helix| helix.id)
+        .ok_or_else(|| {
+            Error(format!(
+                "sweep spatial path index {path_index}: expected an existing helical curve"
+            ))
+        })?;
+    Ok((spatial.id(), curve))
 }
 
 fn sketch_index(snapshot: &DocumentSnapshot, index: i64) -> Result<DocumentSketchId, Error> {

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="t d">
+  <title id="t">Mirror Feature</title>
+  <desc id="d">Neutral solid reflected symmetrically across a Warm Amber mirror plane into Indigo-Violet.</desc>
+  <g id="layer-body">
+    <polygon class="f-icon-body-top s-icon-body-stroke" points="8.5,11.5 13.5,14 8.5,16.5 3.5,14" fill="#D2D7E2" stroke="#181B22" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon class="f-icon-body-front s-icon-body-stroke" points="3.5,14 8.5,16.5 8.5,24.5 3.5,22" fill="#9EA6B8" stroke="#181B22" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon class="f-icon-body-side s-icon-body-stroke" points="13.5,14 8.5,16.5 8.5,24.5 13.5,22" fill="#677084" stroke="#181B22" stroke-width="1.1" stroke-linejoin="round"/>
+  </g>
+  <g id="layer-accent">
+    <polygon class="f-icon-surf-front s-icon-surf-top" points="16,4 19,6 16,28 13,26" fill="#F59E0B" fill-opacity="0.52" stroke="#FDE08A" stroke-width="1.2"/>
+    <polygon class="f-icon-mod-top s-icon-mod-stroke" points="23.5,11.5 28.5,14 23.5,16.5 18.5,14" fill="#B4AAFF" stroke="#1D1840" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon class="f-icon-mod-front s-icon-mod-stroke" points="18.5,14 23.5,16.5 23.5,24.5 18.5,22" fill="#8172FA" stroke="#1D1840" stroke-width="1.1" stroke-linejoin="round"/>
+    <polygon class="f-icon-mod-side s-icon-mod-stroke" points="28.5,14 23.5,16.5 23.5,24.5 28.5,22" fill="#5948D4" stroke="#1D1840" stroke-width="1.1" stroke-linejoin="round"/>
+  </g>
+</svg>

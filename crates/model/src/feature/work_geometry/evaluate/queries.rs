@@ -23,6 +23,12 @@ impl WorkPlaneResolver for WorkGeometryEvaluation {
             .cloned()
             .unwrap_or_else(|| Err(crate::feature::work_plane::unavailable_face(reference)))
     }
+    fn topology_origin(
+        &self,
+        reference: &crate::document_sketch::SketchFrameTopologyOrigin,
+    ) -> Result<[f64; 3], WorkPlaneError> {
+        self.sketch_frame_origin(reference)
+    }
 }
 impl WorkGeometryEvaluation {
     /// Resolve a current exact frame-origin reference; example: `evaluation.sketch_frame_origin(&reference)?`.
@@ -46,6 +52,18 @@ impl WorkGeometryEvaluation {
             .iter()
             .filter_map(|(&feature, &datum)| project_plane(datum).map(|plane| (feature, plane)))
     }
+    /// Iterate successful current axes by identity; example: `evaluation.axes().count()`.
+    pub fn axes(&self) -> impl Iterator<Item = (FeatureId, WorkAxisLine)> + '_ {
+        self.datums
+            .iter()
+            .filter_map(|(&feature, &datum)| project_axis(datum).map(|axis| (feature, axis)))
+    }
+    /// Iterate successful current work points by identity; example: `evaluation.points().count()`.
+    pub fn points(&self) -> impl Iterator<Item = (FeatureId, [f64; 3])> + '_ {
+        self.datums
+            .iter()
+            .filter_map(|(&feature, &datum)| project_point(datum).map(|point| (feature, point)))
+    }
     /// Resolve one current line by stable identity; example: `evaluation.axis(FeatureId(3))?`.
     pub fn axis(&self, feature: FeatureId) -> Result<WorkAxisLine, WorkPlaneError> {
         self.resolve_kind(feature, "axis", project_axis)
@@ -53,6 +71,21 @@ impl WorkGeometryEvaluation {
     /// Resolve one current position by stable identity; example: `evaluation.point(FeatureId(1))?`.
     pub fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkPlaneError> {
         self.resolve_kind(feature, "point", project_point)
+    }
+    /// Resolve one current User Coordinate System frame; example: `evaluation.ucs(FeatureId(1))?`.
+    pub fn ucs(
+        &self,
+        feature: FeatureId,
+    ) -> Result<crate::feature::ucs::ResolvedUcs, WorkPlaneError> {
+        self.resolve_kind(feature, "ucs", project_ucs)
+    }
+    /// Iterate successful current UCS frames by identity; example: `evaluation.ucs_frames().count()`.
+    pub fn ucs_frames(
+        &self,
+    ) -> impl Iterator<Item = (FeatureId, crate::feature::ucs::ResolvedUcs)> + '_ {
+        self.datums
+            .iter()
+            .filter_map(|(&feature, &datum)| project_ucs(datum).map(|frame| (feature, frame)))
     }
     fn resolve_kind<T>(
         &self,
@@ -87,6 +120,12 @@ fn project_axis(datum: WorkGeometryResult) -> Option<WorkAxisLine> {
 fn project_point(datum: WorkGeometryResult) -> Option<[f64; 3]> {
     match datum {
         WorkGeometryResult::Point(point) => Some(point),
+        _ => None,
+    }
+}
+fn project_ucs(datum: WorkGeometryResult) -> Option<crate::feature::ucs::ResolvedUcs> {
+    match datum {
+        WorkGeometryResult::Ucs(ucs) => Some(ucs),
         _ => None,
     }
 }

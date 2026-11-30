@@ -58,10 +58,44 @@ impl Sketch2D {
             .position = position;
         Ok(())
     }
+    /// Uniformly scale ungrounded points and circle radii around the sketch origin.
+    pub(crate) fn scale_ungrounded(
+        &mut self,
+        scale: f64,
+        grounded: &[SketchEntityId],
+    ) -> Result<(), SketchError> {
+        if !scale.is_finite() || scale <= 0.0 {
+            return Err(SketchError::Definition(format!(
+                "sketch scale {scale}: expected a positive finite factor"
+            )));
+        }
+        for point in &mut self.points {
+            if !grounded.contains(&point.id) {
+                let scaled = [point.position[0] * scale, point.position[1] * scale];
+                require_position(scaled)?;
+                point.position = scaled;
+            }
+        }
+        for circle in &mut self.circles {
+            let scaled = circle.radius * scale;
+            if !scaled.is_finite() || scaled <= 0.0 {
+                return Err(SketchError::Definition(format!(
+                    "sketch circle {:?} scaled radius {scaled}: expected a positive finite radius",
+                    circle.id
+                )));
+            }
+            circle.radius = scaled;
+        }
+        Ok(())
+    }
     pub(super) fn require_new_entity(&self, id: SketchEntityId) -> Result<(), SketchError> {
         if id.0 == 0
             || self
                 .rectangular_patterns
+                .iter()
+                .any(|pattern| pattern.id == id)
+            || self
+                .circular_patterns
                 .iter()
                 .any(|pattern| pattern.id == id)
             || self.points.iter().any(|point| point.id == id)

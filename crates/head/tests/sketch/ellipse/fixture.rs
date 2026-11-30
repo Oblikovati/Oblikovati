@@ -6,11 +6,11 @@ use cucumber::given;
 use oblikovati_model::{quantity::Dimension, units::UnitsOfMeasure};
 
 #[given(
-    regex = r"^a copy of `fixtures/cad/ellipse/(empty-yz|circle-midpoint-line|axis-initial|axis-major-8|axis-both-8-4|axis-both-8-4-measure|rotated-measured)\.opd` is open with Sketch1 being edited in RIGHT view$"
+    regex = r"^a copy of `fixtures/cad/ellipse/(empty-yz|circle-midpoint-line|axis-initial|axis-major-8|axis-both-8-4|axis-both-8-4-measure|rotated-measured|measured-pick-targets|horizontal-selection-candidate)\.opd` is open with Sketch1 being edited in RIGHT view$"
 )]
-fn open_ellipse_yz_fixture(world: &mut ApplicationWorld, fixture: String) {
+pub(super) fn open_ellipse_yz_fixture(world: &mut ApplicationWorld, fixture: String) {
     let path = copy_ellipse_fixture(world, &fixture);
-    world.reopen_through_dialog(&path);
+    world.open_fixture(&path);
     if fixture == "axis-both-8-4" {
         // Preserve the fixture's scale so both annotations stay within the sketch viewport.
         orient_fixture_to_isometric(world);
@@ -18,7 +18,7 @@ fn open_ellipse_yz_fixture(world: &mut ApplicationWorld, fixture: String) {
     edit_fixture_sketch(world);
     let expected = usize::from(!matches!(
         fixture.as_str(),
-        "empty-yz" | "circle-midpoint-line"
+        "empty-yz" | "circle-midpoint-line" | "measured-pick-targets"
     ));
     assert_eq!(world.edited_geometry().ellipses().len(), expected);
     world.expect_ready();
@@ -38,8 +38,15 @@ fn copy_ellipse_fixture(world: &mut ApplicationWorld, fixture: &str) -> std::pat
 }
 
 fn edit_fixture_sketch(world: &mut ApplicationWorld) {
-    let sketch = world.run("Sketch1").center().map(|axis| axis as i32);
-    world.double_click(sketch);
+    world.pump(Vec::new());
+    let center = world
+        .frame
+        .runs
+        .iter()
+        .find(|run| run.text.starts_with("[DOF") || run.text == "Sketch1")
+        .expect("expected Sketch1 browser row")
+        .center();
+    world.double_click(diagnostics::pointer_pixels(center));
     world.pump(Vec::new());
     world.pump(Vec::new());
     super::super::super::viewport_orientation::expect_control_shows(world, "Right");
@@ -104,4 +111,54 @@ fn millimetre_point(point: [f64; 2]) -> [f64; 2] {
 #[given("the user starts Ellipse")]
 fn start_ellipse(world: &mut ApplicationWorld) {
     ellipse_active(world);
+}
+
+#[given(
+    regex = r"^fixed target points mark the center \((-?[\d.]+), (-?[\d.]+)\) mm, first-axis point \((-?[\d.]+), (-?[\d.]+)\) mm and ellipse point \((-?[\d.]+), (-?[\d.]+)\) mm in sketch coordinates$"
+)]
+fn verify_measured_pick_targets(
+    world: &mut ApplicationWorld,
+    cx: f64,
+    cy: f64,
+    ax: f64,
+    ay: f64,
+    px: f64,
+    py: f64,
+) {
+    let points = [[cx, cy], [ax, ay], [px, py]].map(millimetre_point);
+    let geometry = world.edited_geometry();
+    for expected in points {
+        assert!(
+            geometry.points().iter().any(|pt| {
+                (pt.position[0] - expected[0]).abs() < 1e-6
+                    && (pt.position[1] - expected[1]).abs() < 1e-6
+            }),
+            "expected fixed target point {expected:?} in {:?}",
+            geometry.points()
+        );
+    }
+    world.ellipse_fixture_points = Some(points);
+}
+
+#[given("the user creates an ellipse by selecting those targets in that order")]
+fn create_ellipse_from_targets(world: &mut ApplicationWorld) {
+    super::choose_ellipse(world);
+    let points = world
+        .ellipse_fixture_points
+        .expect("recorded target points");
+    for point in points {
+        let pixel = world.sketch_pixel_of(point);
+        world.sketch_click(pixel);
+    }
+    assert_eq!(world.edited_geometry().ellipses().len(), 1);
+}
+
+#[given("the user exits Ellipse, undoes its creation and restores it with Redo")]
+fn exit_undo_redo_ellipse(world: &mut ApplicationWorld) {
+    world.escape();
+    world.pump(Vec::new());
+    world.undo();
+    assert_eq!(world.edited_geometry().ellipses().len(), 0);
+    world.redo();
+    assert_eq!(world.edited_geometry().ellipses().len(), 1);
 }

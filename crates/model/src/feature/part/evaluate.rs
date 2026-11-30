@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     PartFeatureDefinition, PartFeatureEvaluator, PartFeatureProgramError,
-    body_resolution::{resolve_body_face, resolve_body_slot},
+    body_resolution::resolve_body_face,
 };
 use crate::{
     feature::{
-        FeatureHealthRecord, FeatureId, FeatureReplayController, FeatureReplayRange,
+        FeatureHealthRecord, FeatureId, FeatureReplayController,
         sketch_prism::SketchPrismError,
         work_geometry::{WorkGeometryError, WorkGeometryEvaluation},
     },
@@ -56,7 +56,21 @@ pub enum PartFeatureFailure<Failure> {
     FilletInput(String),
     ChamferInput(String),
     HoleInput(String),
+    DraftInput(String),
+    ThreadInput(String),
+    DeleteFaceInput(String),
+    ReplaceFaceInput(String),
+    DirectEditInput(String),
+    SplitInput(String),
+    StitchInput(String),
+    SculptInput(String),
+    SurfaceTrimInput(String),
+    MarkInput(String),
+    FinishInput(String),
+    IMateInput(String),
+    RuledSurfaceInput(String),
     ShellInput(String),
+    SimplifyInput(String),
     MoveBodyInput(String),
     Unsupported(String),
 }
@@ -161,29 +175,6 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     pub fn into_body(mut self, feature: FeatureId) -> Option<Body> {
         self.bodies.remove(&feature.into())
     }
-}
-fn datum_health<Failure>(
-    record: &FeatureHealthRecord<PartFeatureFailure<Failure>>,
-) -> Option<FeatureHealthRecord<WorkGeometryError>> {
-    use crate::feature::FeatureEvaluationStatus;
-    let status = match &record.status {
-        FeatureEvaluationStatus::Healthy => FeatureEvaluationStatus::Healthy,
-        FeatureEvaluationStatus::Suppressed => FeatureEvaluationStatus::Suppressed,
-        FeatureEvaluationStatus::ConditionFailed(error) => {
-            FeatureEvaluationStatus::ConditionFailed(error.clone())
-        }
-        FeatureEvaluationStatus::Blocked { drivers } => FeatureEvaluationStatus::Blocked {
-            drivers: drivers.clone(),
-        },
-        FeatureEvaluationStatus::Failed(
-            PartFeatureFailure::Datum(error) | PartFeatureFailure::Metadata(error),
-        ) => FeatureEvaluationStatus::Failed((**error).clone()),
-        FeatureEvaluationStatus::Failed(_) => return None,
-    };
-    Some(FeatureHealthRecord {
-        feature: record.feature,
-        status,
-    })
 }
 impl DocumentSnapshot {
     /// Replay every active datum and prism input with local failure quarantine.
@@ -413,71 +404,95 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::Hole(definition) => {
                 self.evaluate_hole(snapshot, backend, id, definition)
             }
-            definition @ (PartFeatureDefinition::Mirror(_)
-            | PartFeatureDefinition::CircularPattern(_)
-            | PartFeatureDefinition::RectangularPattern(_)) => {
+            PartFeatureDefinition::Slot(definition) => {
+                self.evaluate_slot(snapshot, backend, id, definition)
+            }
+            PartFeatureDefinition::Combine(definition) => {
+                self.evaluate_combine(backend, id, definition)
+            }
+            PartFeatureDefinition::CopyObject(definition) => {
+                self.evaluate_copy_object(backend, id, definition)
+            }
+            PartFeatureDefinition::Draft(definition) => {
+                self.evaluate_draft(backend, id, definition)
+            }
+            PartFeatureDefinition::Thread(definition) => {
+                self.evaluate_thread(snapshot, backend, id, definition)
+            }
+            PartFeatureDefinition::DeleteFace(definition) => {
+                self.evaluate_delete_face(backend, id, definition)
+            }
+            PartFeatureDefinition::ReplaceFace(definition) => {
+                self.evaluate_replace_face(backend, id, definition)
+            }
+            PartFeatureDefinition::ThickenOffset(definition) => {
+                self.evaluate_thicken_offset(backend, id, definition)
+            }
+            PartFeatureDefinition::Stitch(definition) => {
+                self.evaluate_stitch(backend, id, definition)
+            }
+            PartFeatureDefinition::Sculpt(def) => self.evaluate_sculpt(backend, id, def),
+            PartFeatureDefinition::DirectEdit(def) => self.evaluate_direct_edit(backend, id, def),
+            PartFeatureDefinition::Split(definition) => {
+                self.evaluate_split(snapshot, backend, id, definition)
+            }
+            PartFeatureDefinition::SurfaceTrim(definition) => {
+                self.evaluate_surface_trim(backend, id, definition)
+            }
+            PartFeatureDefinition::Mark(definition) => {
+                self.evaluate_mark(snapshot, backend, id, definition)
+            }
+            PartFeatureDefinition::Finish(definition) => {
+                self.evaluate_finish(backend, id, definition)
+            }
+            PartFeatureDefinition::IMate(definition) => {
+                self.evaluate_imate(backend, id, definition)
+            }
+            PartFeatureDefinition::ExtendSurface(definition) => {
+                self.evaluate_extend_surface(backend, id, definition)
+            }
+            PartFeatureDefinition::BoundaryPatch(definition) => {
+                self.evaluate_boundary_patch(snapshot, backend, id, definition)
+            }
+            PartFeatureDefinition::RuledSurface(definition) => {
+                self.evaluate_ruled_surface(backend, id, definition)
+            }
+            PartFeatureDefinition::FitMeshFace(definition) => {
+                self.evaluate_fit_mesh_face(backend, id, definition)
+            }
+            PartFeatureDefinition::BendPart(definition) => {
+                self.evaluate_bend_part(snapshot, backend, id, definition)
+            }
+            PartFeatureDefinition::Freeform(definition) => {
+                self.evaluate_freeform(backend, id, definition)
+            }
+            PartFeatureDefinition::Simplify(definition) => {
+                self.evaluate_simplify(backend, id, definition)
+            }
+            PartFeatureDefinition::Mirror(def) => self.evaluate_mirror(snapshot, backend, id, def),
+            PartFeatureDefinition::CircularPattern(def) => {
+                self.evaluate_circular_pattern(snapshot, backend, id, def)
+            }
+            PartFeatureDefinition::SketchDrivenPattern(def) => {
+                self.evaluate_sketch_driven_pattern(snapshot, backend, id, def)
+            }
+            PartFeatureDefinition::RepairBodies(definition) => {
+                self.evaluate_repair_bodies(backend, id, definition)
+            }
+            definition @ PartFeatureDefinition::RectangularPattern(_) => {
                 self.evaluate_extrusion_pattern(snapshot, backend, id, definition)
             }
             PartFeatureDefinition::Shell(definition) => {
                 self.evaluate_shell(snapshot, backend, id, definition)
             }
-            _ => {
-                let bodies = &self.bodies;
-                let lineage = &self.body_lineage;
-                let resolve_face =
-                    |reference: &crate::feature::work_plane::WorkPlaneFaceReference| {
-                        resolve_body_face(bodies, lineage, backend, reference)
-                    };
-                self.datums
-                    .evaluate_entry_with_face(
-                        &snapshot.work_geometry,
-                        id,
-                        &snapshot.parameters,
-                        &resolve_face,
-                    )
-                    .map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))
+            PartFeatureDefinition::WorkPlaneExtended(definition) => {
+                self.evaluate_work_plane_extended(snapshot, backend, id, definition)
             }
+            _ => self.evaluate_datum_entry(snapshot, backend, id),
         }
     }
-    fn delete_body<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
-        &mut self,
-        backend: &B,
-        feature: FeatureId,
-        definition: &super::DeleteBodyDefinition,
-    ) -> Result<(), PartFeatureFailure<Failure>> {
-        let source = definition.source();
-        let slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
-            backend,
-            source,
-            definition.key(),
-        )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.body_lineage.retire(slot);
-        self.deleted.insert(feature, definition.key().to_vec());
-        Ok(())
-    }
 }
-impl DocumentSnapshot {
-    pub(super) fn part_replay_range(&self) -> Result<FeatureReplayRange, PartFeatureProgramError> {
-        self.validate_prism_reads()?;
-        self.work_geometry
-            .validate_work_plane_reads()
-            .map_err(PartFeatureProgramError::Reads)?;
-        Ok(FeatureReplayRange {
-            start: 0,
-            end: self.work_geometry.effective_end(),
-        })
-    }
-}
-pub(super) fn require_replay_current(
-    cancelled: bool,
-    completed: usize,
-) -> Result<(), PartFeatureProgramError> {
-    if cancelled {
-        return Err(PartFeatureProgramError::Cancelled { completed });
-    }
-    Ok(())
-}
+pub(super) use super::delete::require_replay_current;
+#[path = "datum_health.rs"]
+mod datum_health_projection;
+use datum_health_projection::datum_health;

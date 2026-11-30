@@ -10,9 +10,9 @@ use oblikovati_api::{
         GEO_CONSTRAINT_HORIZONTAL_ALIGN as HORIZONTAL_ALIGN, GEO_CONSTRAINT_MIDPOINT as MIDPOINT,
         GEO_CONSTRAINT_PARALLEL as PARALLEL, GEO_CONSTRAINT_PERPENDICULAR as PERPENDICULAR,
         GEO_CONSTRAINT_POINT_ON_CIRCLE as POINT_ON_CIRCLE,
-        GEO_CONSTRAINT_POINT_ON_LINE as POINT_ON_LINE, GEO_CONSTRAINT_TANGENT as TANGENT,
-        GEO_CONSTRAINT_VERTICAL as VERTICAL, GEO_CONSTRAINT_VERTICAL_ALIGN as VERTICAL_ALIGN,
-        GeometricConstraintKind,
+        GEO_CONSTRAINT_POINT_ON_LINE as POINT_ON_LINE, GEO_CONSTRAINT_SYMMETRY as SYMMETRY,
+        GEO_CONSTRAINT_TANGENT as TANGENT, GEO_CONSTRAINT_VERTICAL as VERTICAL,
+        GEO_CONSTRAINT_VERTICAL_ALIGN as VERTICAL_ALIGN, GeometricConstraintKind,
     },
 };
 use oblikovati_model::sketch::{LineRelation, PlanarConstraint, SketchEntityId};
@@ -58,6 +58,7 @@ fn standard_shape(relation: &PlanarConstraint) -> Option<ConstraintShape> {
         LineHorizontal { line } => single(HORIZONTAL, *line),
         LineVertical { line } => single(VERTICAL, *line),
         Fix { point, .. } => single(FIX, *point),
+        FixCircle { circle, .. } => single(FIX, *circle),
         ArcMidpoint { point, arc } => pair(MIDPOINT, [*point, *arc]),
         Midpoint { point, line } => pair(MIDPOINT, [*point, *line]),
         PointOnLine { point, line } => pair(POINT_ON_LINE, [*point, *line]),
@@ -67,6 +68,7 @@ fn standard_shape(relation: &PlanarConstraint) -> Option<ConstraintShape> {
         EqualRadius { curves } => pair(EQUAL_RADIUS, *curves),
         LineTangent { line, curve, .. } => pair(TANGENT, [*line, *curve]),
         CircularTangent { curves, .. } => pair(TANGENT, *curves),
+        Symmetric { elements, axis } => Some((SYMMETRY, vec![elements[0], elements[1], *axis])),
         _ => None,
     }
 }

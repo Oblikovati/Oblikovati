@@ -8,6 +8,7 @@ use imgui::{Condition, Ui, WindowFlags};
 pub(crate) mod body_properties;
 pub(crate) mod browser_feature;
 pub(crate) mod browser_origin;
+mod browser_origin_plane;
 #[path = "browser_view.rs"]
 pub(crate) mod browser_view;
 pub(crate) mod document_dock_tabs;
@@ -34,6 +35,7 @@ pub(crate) struct WorkspaceLayout {
     pub document_dock_tabs: document_dock_tabs::DocumentDockTabs,
     pub tool_visibility: ToolVisibility,
     pub object_visibility: object_visibility::ObjectVisibility,
+    pub view_visibility: crate::application::view_visibility::ViewVisibilityDialogs,
     pub tabs_visible: bool,
     pub view_cube_visible: bool,
     pub navigation_bar_visible: bool,
@@ -47,7 +49,7 @@ pub(crate) struct WorkspaceLayout {
     /// GUI frames follow events, and a dropped panel takes its geometry in the next frame.
     pub pending_layout: bool,
     pub switcher: crate::application::document_tabs::WindowSwitcher,
-    view: browser_view::BrowserView,
+    pub(crate) view: browser_view::BrowserView,
     origin_selection_document: Option<u64>,
     /// A navigation command owns the next click on the view, not the browser's selection.
     pub view_clicks_taken: bool,
@@ -63,6 +65,7 @@ impl Default for WorkspaceLayout {
             document_dock_tabs: Default::default(),
             tool_visibility: Default::default(),
             object_visibility: Default::default(),
+            view_visibility: Default::default(),
             tabs_visible: true,
             view_cube_visible: true,
             navigation_bar_visible: true,
@@ -95,6 +98,9 @@ impl WorkspaceLayout {
     }
     pub(crate) fn set_auto_expand_representations(&mut self, enabled: bool) {
         self.view.set_auto_expand_representations(enabled);
+    }
+    pub(crate) fn select_drawing_view(&mut self, view: String) {
+        self.view.select_drawing_view(view);
     }
     pub(crate) fn register_dockables(
         &self,
@@ -424,17 +430,15 @@ impl WorkspaceLayout {
         size: [f32; 2],
         icons: Option<&crate::icons::GuiRibbonIcons>,
     ) {
-        let clicked = icons.map_or_else(
-            || crate::widget_abi::button(ui, "User Interface", size),
-            |icons| {
-                icons.button(
-                    ui,
-                    "User Interface",
-                    crate::icons::IconGlyph::UserInterface,
-                    size,
-                )
-            },
-        );
+        let clicked = match icons {
+            Some(i) => i.button(
+                ui,
+                "User Interface",
+                crate::icons::IconGlyph::UserInterface,
+                size,
+            ),
+            None => crate::widget_abi::button(ui, "User Interface", size),
+        };
         if clicked {
             ui.open_popup("##user-interface");
         }
@@ -460,19 +464,20 @@ impl WorkspaceLayout {
                 self.panels.toggle_favorites();
             }
             ui.separator();
-            ui.checkbox("Material Browser", &mut self.tool_visibility.material);
-            ui.checkbox("Appearance Browser", &mut self.tool_visibility.appearance);
-            ui.checkbox("Parameters", &mut self.tool_visibility.parameters);
-            ui.checkbox(
-                "Selection Filter",
-                &mut self.tool_visibility.selection_filter,
-            );
-            ui.checkbox("History Browser", &mut self.tool_visibility.history);
+            let tv = &mut self.tool_visibility;
+            for (label, flag) in [
+                ("Material Browser", &mut tv.material),
+                ("Appearance Browser", &mut tv.appearance),
+                ("Parameters", &mut tv.parameters),
+                ("Selection Filter", &mut tv.selection_filter),
+                ("History Browser", &mut tv.history),
+            ] {
+                ui.checkbox(label, flag);
+            }
         }
     }
 }
 fn deferred_rule_panel_checkboxes(ui: &Ui) {
-    // Rule tools have no desktop workflow in this release (#4185).
     let _disabled = ui.begin_disabled(true);
     for label in ["Rule Log", "Rule Automation"] {
         ui.checkbox(label, &mut false);
@@ -481,7 +486,6 @@ fn deferred_rule_panel_checkboxes(ui: &Ui) {
         }
     }
 }
-
 fn panel_launcher_flags() -> WindowFlags {
     WindowFlags::NO_DECORATION
         | WindowFlags::NO_BACKGROUND
@@ -490,7 +494,6 @@ fn panel_launcher_flags() -> WindowFlags {
         | WindowFlags::NO_SAVED_SETTINGS
         | WindowFlags::NO_FOCUS_ON_APPEARING
 }
-
 #[cfg(test)]
 #[path = "../../../tests/application/workspace-layout/layout.rs"]
 mod tests;

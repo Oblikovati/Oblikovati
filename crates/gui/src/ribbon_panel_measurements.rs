@@ -29,6 +29,7 @@ impl RibbonPanelLayout {
         tab: RibbonTab,
         panels: &[RibbonPanel],
         collapsed: f32,
+        collapsed_widths: &[f32],
         available: f32,
         factor: f32,
     ) -> usize {
@@ -36,7 +37,9 @@ impl RibbonPanelLayout {
             .iter()
             .map(|panel| self.panel_width(tab, *panel, factor).unwrap_or(0.))
             .collect();
-        let required = panels.iter().position(|panel| *panel == RibbonPanel::Exit);
+        let required = panels
+            .iter()
+            .position(|panel| matches!(panel, RibbonPanel::Exit | RibbonPanel::Sketch3DExit));
         if required.is_none()
             && tab == RibbonTab::Manage
             && let Some(insert) = panels
@@ -49,6 +52,14 @@ impl RibbonPanelLayout {
                 crate::ribbon_fit::expanded_panel_count(widths, 8., collapsed, available)
             };
             return fit(&widths).max(fit(&widths[..=insert]));
+        }
+        if required.is_none() && tab == RibbonTab::Model {
+            return crate::ribbon_fit::expanded_panel_count_with_collapsed(
+                &widths,
+                collapsed_widths,
+                8.,
+                available,
+            );
         }
         if required.is_none() {
             return crate::ribbon_fit::expanded_panel_count(&widths, 8., collapsed, available);
@@ -147,13 +158,11 @@ pub(super) fn temporary_content_height(
 fn sketch_normal_width(panel: RibbonPanel) -> Option<f32> {
     Some(match panel {
         RibbonPanel::Create => 622.,
-        RibbonPanel::Constrain => 456.,
+        RibbonPanel::Constrain => 572.,
         RibbonPanel::Format | RibbonPanel::Layout => 224.,
-        RibbonPanel::Modify
-        | RibbonPanel::Insert
-        | RibbonPanel::SketchPattern
-        | RibbonPanel::Parameters
-        | RibbonPanel::Exit => 108.,
+        RibbonPanel::Modify => 620.,
+        RibbonPanel::SketchPattern => 172.,
+        RibbonPanel::Insert | RibbonPanel::Parameters | RibbonPanel::Exit => 108.,
         _ => return None,
     })
 }

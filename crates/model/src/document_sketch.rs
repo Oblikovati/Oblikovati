@@ -11,6 +11,7 @@ mod comparison;
 mod construction;
 mod corner_component;
 mod curve_format;
+mod diff;
 mod dimension_placement;
 mod dimension_settings;
 mod entity_format;
@@ -461,6 +462,12 @@ fn geometry_ids(geometry: &Sketch2D) -> Vec<u64> {
         .chain(
             geometry
                 .rectangular_patterns()
+                .iter()
+                .map(|pattern| pattern.id.0),
+        )
+        .chain(
+            geometry
+                .circular_patterns()
                 .iter()
                 .map(|pattern| pattern.id.0),
         )

@@ -14,15 +14,19 @@ pub struct BlendNamedTopology {
     live: Vec<Vec<u8>>,
     deleted: Vec<Vec<u8>>,
     splits: SplitTopologyNames,
-    pub(super) bindings: ExactReferenceBindings<Shape>,
+    pub(in crate::prism::named) bindings: ExactReferenceBindings<Shape>,
     active_body: Vec<u8>,
     primary_body: Vec<u8>,
     shape: Shape,
+    thread_overlays: Vec<crate::DisplayTriangle>,
+    mark_overlays: Vec<crate::DisplayTriangle>,
+    finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
 }
 
 mod capture;
 mod coil;
 mod derived;
+mod direct_edit;
 mod extrusion_boolean;
 mod hole;
 mod loft;
@@ -43,6 +47,24 @@ impl BlendNamedTopology {
     pub(crate) fn resolution(&self) -> Option<PrismResolution> {
         self.resolution
     }
+    pub(crate) fn thread_overlay_triangles(&self) -> &[crate::DisplayTriangle] {
+        &self.thread_overlays
+    }
+    pub(crate) fn set_thread_overlays(&mut self, overlays: Vec<crate::DisplayTriangle>) {
+        self.thread_overlays = overlays;
+    }
+    pub(crate) fn mark_overlay_triangles(&self) -> &[crate::DisplayTriangle] {
+        &self.mark_overlays
+    }
+    pub(crate) fn set_mark_overlays(&mut self, overlays: Vec<crate::DisplayTriangle>) {
+        self.mark_overlays = overlays;
+    }
+    pub(crate) fn finish_face_colors(&self) -> &BTreeMap<Vec<u8>, [f32; 4]> {
+        &self.finish_face_colors
+    }
+    pub(crate) fn set_finish_face_colors(&mut self, colors: BTreeMap<Vec<u8>, [f32; 4]>) {
+        self.finish_face_colors = colors;
+    }
     pub(in crate::prism::named) fn capture_current(
         &self,
         history: &DocumentEditHistory,
@@ -58,6 +80,9 @@ impl BlendNamedTopology {
             active_body: self.active_body.clone(),
             primary_body: self.primary_body.clone(),
             shape: self.shape.clone(),
+            thread_overlays: self.thread_overlays.clone(),
+            mark_overlays: self.mark_overlays.clone(),
+            finish_face_colors: self.finish_face_colors.clone(),
         })
     }
     pub(in crate::prism::named) fn native_edge<'a>(
@@ -92,6 +117,17 @@ impl BlendNamedTopology {
         self.bindings
             .bind(history, document, &self.primary_body, 4)?;
         Ok(&self.primary_body)
+    }
+
+    /// Resolve the active feature-produced body key; example: `named.active_body_reference_key(&history, document)?`.
+    pub fn active_body_reference_key<'a>(
+        &'a self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<&'a [u8], String> {
+        self.bindings
+            .bind(history, document, &self.active_body, 4)?;
+        Ok(&self.active_body)
     }
 
     /// Integrate analytic properties of a named body; example: `named.physical_properties(&history, document, &body_key)?`.
@@ -259,7 +295,25 @@ impl BlendCandidate {
             ));
         }
         let names = self.result_names(document, feature)?;
-        self.bind_topology(history, document, feature, names)
+        self.bind_topology(history, document, feature, names, None)
+    }
+
+    /// Name one output solid of a multi-body Split with a distinct primary body key (#3918).
+    pub(in crate::prism::named) fn name_split_body_topology(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        tag: &str,
+    ) -> Result<BlendNamedTopology, String> {
+        if document != self.document || !self.scope.is_current(history) {
+            return Err(format!(
+                "split document {document}, feature {feature:?}: expected the current source evaluation in {}",
+                self.document
+            ));
+        }
+        let names = self.result_names(document, feature)?;
+        self.bind_topology(history, document, feature, names, Some(tag))
     }
 
     fn bind_topology(
@@ -268,21 +322,25 @@ impl BlendCandidate {
         document: DocumentGuid,
         feature: FeatureId,
         names: result_names::ResultNames,
+        split_body_tag: Option<&str>,
     ) -> Result<BlendNamedTopology, String> {
         let body = DerivedReferenceName::new(
             document,
             feature.0,
             4,
-            "body",
+            split_body_tag.unwrap_or("body"),
             std::slice::from_ref(&self.body_parent),
         )?
         .encode()?;
-        let mut entries: Vec<_> = self
-            .source_bodies
-            .iter()
-            .filter(|key| *key != &body)
-            .map(|key| (key.clone(), self.shape.clone()))
-            .collect();
+        let mut entries: Vec<_> = if split_body_tag.is_some() {
+            Vec::new()
+        } else {
+            self.source_bodies
+                .iter()
+                .filter(|key| *key != &body)
+                .map(|key| (key.clone(), self.shape.clone()))
+                .collect()
+        };
         entries.push((body.clone(), self.shape.clone()));
         entries.extend(names.entries);
         let live: Vec<_> = entries.iter().map(|(key, _)| key.clone()).collect();
@@ -296,6 +354,11 @@ impl BlendCandidate {
             .encoded_keys(history, document)?
             .map(<[u8]>::to_vec)
             .collect();
+        let primary_body = if split_body_tag.is_some() {
+            body.clone()
+        } else {
+            self.primary_body.clone()
+        };
         Ok(BlendNamedTopology {
             resolution: self.resolution,
             achieved_tolerance: self.achieved_tolerance,
@@ -304,8 +367,11 @@ impl BlendCandidate {
             splits,
             bindings,
             active_body: body,
-            primary_body: self.primary_body.clone(),
+            primary_body,
             shape: self.shape.clone(),
+            thread_overlays: Vec::new(),
+            mark_overlays: Vec::new(),
+            finish_face_colors: BTreeMap::new(),
         })
     }
 
@@ -415,44 +481,4 @@ fn verify_round_trip(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use oblikovati_model::identity::SemanticReferenceName;
-
-    #[test]
-    fn ambiguous_direct_history_is_refused() {
-        let document: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
-        let shape = martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox::from_sizes(1., 1., 1.)
-            .unwrap()
-            .shape()
-            .unwrap()
-            .clone();
-        let face = shapes(&shape, ShapeEnum::Face).unwrap().remove(0);
-        let record = |id| BlendHistoryRecord {
-            name: SemanticReferenceName::new(document, id, 1, "fixture", "face", &[1])
-                .unwrap()
-                .encode()
-                .unwrap(),
-            source: face.clone(),
-            generated: Vec::new(),
-            modified: Vec::new(),
-            deleted: false,
-            transient: false,
-        };
-        let target = record(1);
-        let expected = target.name.clone();
-        let tool = BlendHistoryRecord {
-            transient: true,
-            ..record(2)
-        };
-        assert_eq!(
-            direct_name(&[target, tool], &face, 1, document, FeatureId(3)).unwrap(),
-            Some(expected),
-        );
-        assert!(
-            direct_name(&[record(1), record(2)], &face, 1, document, FeatureId(3))
-                .unwrap_err()
-                .contains("unambiguous")
-        );
-    }
-}
+mod tests;

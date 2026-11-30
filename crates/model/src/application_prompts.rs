@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 pub enum ApplicationPrompt {
     SaveChanges,
     ExitEnvironment,
+    ExistingSectionView,
+    DuplicateSketchConstraint,
+    OverConstrainedSketch,
+    RemoveSketchConstraintsOnMove,
 }
 /// One prompt's frequency; `SuppressForSession` never reaches a stored preference.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +45,10 @@ impl PromptFrequency {
 pub struct PromptPreferences {
     pub save_changes: PromptFrequency,
     pub exit_environment: PromptFrequency,
+    pub existing_section_view: PromptFrequency,
+    pub duplicate_sketch_constraint: PromptFrequency,
+    pub over_constrained_sketch: PromptFrequency,
+    pub remove_sketch_constraints_on_move: PromptFrequency,
 }
 impl PromptPreferences {
     /// Read one prompt; example: `prompts.frequency(ApplicationPrompt::SaveChanges)`.
@@ -48,6 +56,12 @@ impl PromptPreferences {
         match prompt {
             ApplicationPrompt::SaveChanges => self.save_changes,
             ApplicationPrompt::ExitEnvironment => self.exit_environment,
+            ApplicationPrompt::ExistingSectionView => self.existing_section_view,
+            ApplicationPrompt::DuplicateSketchConstraint => self.duplicate_sketch_constraint,
+            ApplicationPrompt::OverConstrainedSketch => self.over_constrained_sketch,
+            ApplicationPrompt::RemoveSketchConstraintsOnMove => {
+                self.remove_sketch_constraints_on_move
+            }
         }
     }
     /// Copy with one prompt changed; example: `prompts.with(prompt, PromptFrequency::AlwaysShow)`.
@@ -55,12 +69,27 @@ impl PromptPreferences {
         match prompt {
             ApplicationPrompt::SaveChanges => self.save_changes = frequency,
             ApplicationPrompt::ExitEnvironment => self.exit_environment = frequency,
+            ApplicationPrompt::ExistingSectionView => self.existing_section_view = frequency,
+            ApplicationPrompt::DuplicateSketchConstraint => {
+                self.duplicate_sketch_constraint = frequency
+            }
+            ApplicationPrompt::OverConstrainedSketch => self.over_constrained_sketch = frequency,
+            ApplicationPrompt::RemoveSketchConstraintsOnMove => {
+                self.remove_sketch_constraints_on_move = frequency
+            }
         }
         self
     }
     /// Refuse a value a file must not hold; example: `prompts.validate_stored()?`.
     pub fn validate_stored(self) -> Result<(), String> {
-        for frequency in [self.save_changes, self.exit_environment] {
+        for frequency in [
+            self.save_changes,
+            self.exit_environment,
+            self.existing_section_view,
+            self.duplicate_sketch_constraint,
+            self.over_constrained_sketch,
+            self.remove_sketch_constraints_on_move,
+        ] {
             if !frequency.durable() {
                 return Err(format!(
                     "stored prompt frequency {frequency:?}: expected a choice that outlives the session"

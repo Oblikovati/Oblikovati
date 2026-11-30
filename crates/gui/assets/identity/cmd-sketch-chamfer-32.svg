@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="t d">
+  <title id="t">2D Sketch Chamfer</title>
+  <desc id="d">90-degree sketch corner beveled diagonally by a crisp Teal chamfer edge.</desc>
+  <g id="layer-body">
+    <path class="s-icon-line-general" d="M6,26 V16 M16,6 H26" fill="none" stroke="#D2D7E2" stroke-width="1.9" stroke-linecap="round"/><path class="s-icon-line-general" d="M6,16 V6 H16" fill="none" stroke="#D2D7E2" stroke-width="1.1" stroke-dasharray="2.2 1.4" opacity="0.6"/>
+  </g>
+  <g id="layer-accent">
+    <line class="s-accent-selection-bright" x1="6" y1="16" x2="16" y2="6" stroke="#2DD4BF" stroke-width="2.3" stroke-linecap="round"/><circle class="f-icon-line-active s-icon-cutout" cx="6" cy="16" r="2" fill="#8172FA" stroke="#121317" stroke-width="0.7"/><circle class="f-icon-line-active s-icon-cutout" cx="16" cy="6" r="2" fill="#8172FA" stroke="#121317" stroke-width="0.7"/>
+  </g>
+</svg>

@@ -42,6 +42,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::EditDocumentAppearance(edit) => {
             owner.edit_document_appearance_from_gui(edit)
         }
+        GuiShellAction::EditDocumentMaterial(edit) => {
+            owner.edit_document_material_from_gui(edit.as_ref())
+        }
         GuiShellAction::OpenClearBodyAppearance { .. } => Ok(false),
         GuiShellAction::ClearSelectedFaceAppearance { document, keys } => {
             owner.clear_selected_face_appearances_from_gui(*document, keys)
@@ -88,25 +91,95 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::Revolve(action) => owner.revolve_from_gui(action.clone()),
         GuiShellAction::Coil(action) => owner.coil_from_gui(action.clone()),
         GuiShellAction::Emboss(action) => owner.emboss_from_gui(action.clone()),
+        GuiShellAction::ContentCenterFeature(action) => {
+            owner.content_center_feature_from_gui(action.clone())
+        }
         GuiShellAction::Derive(action) => owner.derive_from_gui(action.clone()),
         GuiShellAction::Rib(action) => owner.rib_from_gui(action.clone()),
         GuiShellAction::Decal(action) => owner.decal_from_gui(action.clone()),
         GuiShellAction::Import(action) => owner.import_from_gui(action.clone()),
         GuiShellAction::Unwrap(action) => owner.unwrap_from_gui(action.clone()),
         GuiShellAction::Sweep(action) => owner.sweep_from_gui(action.clone()),
-        GuiShellAction::OpenMoveBody => Ok(false),
+        GuiShellAction::OpenMoveBody | GuiShellAction::OpenMoveBodyEdit(_) => Ok(false),
+        GuiShellAction::SetMoveBodyPickTarget(target) => {
+            owner.set_move_body_pick_target_from_gui(*target)
+        }
         GuiShellAction::PreviewMoveBody(request) => {
             owner.preview_move_body_from_gui(request.as_ref())
         }
         GuiShellAction::CreateMoveBody(request) => owner.commit_move_body_from_gui(request),
         GuiShellAction::OpenShellFeature => Ok(false),
+        GuiShellAction::OpenShellEdit(_) => Ok(false),
         GuiShellAction::PreviewShellFeature(request) => {
             owner.preview_shell_from_gui(request.as_ref())
         }
         GuiShellAction::CreateShellFeature(request) => owner.commit_shell_from_gui(request),
-        GuiShellAction::OpenHole => Ok(false),
-        GuiShellAction::PreviewHole(request) => owner.preview_hole_from_gui(request.as_ref()),
-        GuiShellAction::CreateHole(request) => owner.commit_hole_from_gui(request),
+        GuiShellAction::Hole(action) => owner.hole_from_gui(action.clone()),
+        GuiShellAction::Slot(action) => owner.slot_from_gui(action.clone()),
+        GuiShellAction::Combine(action) => owner.combine_from_gui(action.clone()),
+        GuiShellAction::DirectEdit(action) => owner.direct_edit_from_gui(action.clone()),
+        GuiShellAction::Draft(action) => owner.draft_from_gui(action.clone()),
+        GuiShellAction::Thread(action) => owner.thread_from_gui(action.clone()),
+        GuiShellAction::DeleteFace(action) => owner.delete_face_from_gui(action.clone()),
+        GuiShellAction::ReplaceFace(action) => owner.replace_face_from_gui(action.clone()),
+        GuiShellAction::ThickenOffset(action) => owner.thicken_offset_from_gui(action.clone()),
+        GuiShellAction::Stitch(action) => owner.stitch_from_gui(action.clone()),
+        GuiShellAction::Split(action) => owner.split_from_gui(action.clone()),
+        GuiShellAction::SurfaceTrim(action) => owner.surface_trim_from_gui(action.clone()),
+        GuiShellAction::Sculpt(action) => owner.sculpt_from_gui(action.clone()),
+        GuiShellAction::Mark(action) => owner.mark_from_gui(action.clone()),
+        GuiShellAction::Finish(action) => owner.finish_from_gui(action.clone()),
+        GuiShellAction::IMate(action) => owner.imate_from_gui(action.clone()),
+        GuiShellAction::ExportObjects(action) => owner.export_objects_from_gui(action.clone()),
+        GuiShellAction::ExtractIFeature(action) => owner.extract_ifeature_from_gui(action.clone()),
+        GuiShellAction::InsertIFeature(action) => owner.insert_ifeature_from_gui(action.clone()),
+        GuiShellAction::RuledSurface(action) => owner.ruled_surface_from_gui(action.clone()),
+        GuiShellAction::WorkAxis(action) => owner.work_axis_from_gui(*action),
+        GuiShellAction::Ucs(action) => owner.ucs_from_gui(action.clone()),
+        GuiShellAction::WorkPoint(action) => owner.work_point_from_gui(action.clone()),
+        GuiShellAction::WorkPlane(action) => owner.work_plane_from_gui(action.clone()),
+        GuiShellAction::SpatialSketch(action) => owner.spatial_sketch_from_gui(action.clone()),
+        GuiShellAction::ExtendSurface(action) => owner.extend_surface_from_gui(action.clone()),
+        GuiShellAction::BoundaryPatch(action) => owner.boundary_patch_from_gui(action.clone()),
+        GuiShellAction::Mirror(action) => owner.mirror_from_gui(action.clone()),
+        GuiShellAction::AssemblyConstraint(action) => {
+            owner.assembly_constraint_from_gui(action.clone())
+        }
+        GuiShellAction::AssemblyJoint(action) => owner.assembly_joint_from_gui((**action).clone()),
+        GuiShellAction::AssemblyInPlace(action) => owner.assembly_in_place_from_gui(action.clone()),
+        GuiShellAction::AssemblyMirror(action) => owner.assembly_mirror_from_gui(action.clone()),
+        GuiShellAction::AssemblyPattern(action) => owner.assembly_pattern_from_gui(action.clone()),
+        GuiShellAction::FitMeshFace(action) => owner.fit_mesh_face_from_gui(action.clone()),
+        GuiShellAction::Simplify(action) => owner.simplify_from_gui(action.clone()),
+        GuiShellAction::RectangularPattern(action) => {
+            owner.rectangular_pattern_from_gui(action.clone())
+        }
+        GuiShellAction::CircularPattern(action) => owner.circular_pattern_from_gui(action.clone()),
+        GuiShellAction::SketchDrivenPattern(action) => {
+            owner.sketch_driven_pattern_from_gui(action.clone())
+        }
+        GuiShellAction::CopyObject(action) => owner.copy_object_from_gui(action.clone()),
+        GuiShellAction::BendPart(action) => owner.bend_part_from_gui(action.clone()),
+        GuiShellAction::FreeformBox(action) => owner.freeform_box_from_gui(action.clone()),
+        GuiShellAction::FreeformSphere(action) => owner.freeform_sphere_from_gui(action.clone()),
+        GuiShellAction::FreeformCylinder(action) => {
+            owner.freeform_cylinder_from_gui(action.clone())
+        }
+        GuiShellAction::FreeformTorus(action) => owner.freeform_torus_from_gui(action.clone()),
+        GuiShellAction::FreeformQuadball(action) => {
+            owner.freeform_quadball_from_gui(action.clone())
+        }
+        GuiShellAction::FreeformPlane(action) => owner.freeform_plane_from_gui(action.clone()),
+        GuiShellAction::FreeformFace(_) => Ok(false),
+        GuiShellAction::FreeformThicken(action) => owner.freeform_thicken_from_gui(action.clone()),
+        GuiShellAction::FreeformFlatten(action) => owner.freeform_flatten_from_gui(action.clone()),
+        GuiShellAction::Freeform(action) => owner.freeform_from_gui(action.clone()),
+        GuiShellAction::RepairBodies(action) => owner.repair_bodies_from_gui(action.clone()),
+        GuiShellAction::Ipart(action) => owner.ipart_from_gui(action.clone()),
+        GuiShellAction::ShapeGenerator(action) => owner.shape_generator_from_gui(action.clone()),
+        GuiShellAction::FilletV2(action) => owner.fillet_v2_from_gui(action.clone()),
+        GuiShellAction::ChamferV2(action) => owner.chamfer_v2_from_gui(action.clone()),
+        GuiShellAction::ShellV2(action) => owner.shell_v2_from_gui(action.clone()),
         GuiShellAction::OpenFillet => Ok(false),
         GuiShellAction::OpenChamfer => Ok(false),
         GuiShellAction::OpenFilletEdit(_) => Ok(false),
@@ -174,6 +247,17 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.edit_sketch_pattern_from_gui(*pattern, request.clone())
         }
         GuiShellAction::SketchMove(action) => owner.sketch_move_from_gui(*action),
+        GuiShellAction::SketchCopy(action) => owner.sketch_copy_from_gui(*action),
+        GuiShellAction::SketchRotate(action) => owner.sketch_rotate_from_gui(action.clone()),
+        GuiShellAction::SketchScale(action) => owner.sketch_scale_from_gui(action.clone()),
+        GuiShellAction::SketchStretch(action) => owner.sketch_stretch_from_gui(*action),
+        GuiShellAction::SetPromptMode { id, mode } => owner.set_prompt_mode_from_gui(*id, *mode),
+        GuiShellAction::SketchChamfer(action) => owner.sketch_chamfer_from_gui(action.clone()),
+        GuiShellAction::SketchTrim(action) => owner.sketch_trim_from_gui(*action),
+        GuiShellAction::SketchExtend(action) => owner.sketch_extend_from_gui(*action),
+        GuiShellAction::SketchSplit(action) => owner.sketch_split_from_gui(*action),
+        GuiShellAction::SketchOffset(action) => owner.sketch_offset_from_gui(*action),
+        GuiShellAction::SketchMirror(action) => owner.sketch_mirror_from_gui(*action),
         GuiShellAction::SketchText(action) => owner.sketch_text_from_gui(action.clone()),
         GuiShellAction::ConstrainSketch(choice) => owner.constrain_sketch_from_gui(*choice),
         GuiShellAction::PlaceSketchTool(tool) => owner.place_sketch_tool_from_gui(*tool),

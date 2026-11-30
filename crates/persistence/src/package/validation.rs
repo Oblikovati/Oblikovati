@@ -9,11 +9,14 @@ const MAPPING_FIELDS: &[&str] = &[
     "previewPicture",
     "sketchSettings",
     "bodyNames",
+    "exportObjects",
     "bodyColorStyles",
     "resources",
     "model",
     "partModelStates",
+    "partIpartFactory",
     "partDesignViews",
+    "shapeGenerator",
     "data",
 ];
 const SEQUENCE_FIELDS: &[&str] = &[

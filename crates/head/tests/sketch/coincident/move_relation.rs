@@ -2,7 +2,7 @@
 //! Delete a coincidence, move one segment, and replay each edit.
 use super::*;
 use cucumber::{then, when};
-use oblikovati_model::sketch::{Sketch2D, SketchPlane};
+use oblikovati_model::sketch::Sketch2D;
 
 fn joined(world: &ApplicationWorld) -> &Sketch2D {
     &world
@@ -17,7 +17,7 @@ fn endpoints(geometry: &Sketch2D, line: usize) -> [[f64; 2]; 2] {
         .map(|id| geometry.point(id).unwrap().position)
 }
 fn pixel(world: &mut ApplicationWorld, point: [f64; 2]) -> [i32; 2] {
-    crate::HeadWindow::sketch_pixel(&world.app().window, SketchPlane::xy(), point).unwrap()
+    world.sketch_pixel_of(point)
 }
 fn first_midpoint(world: &mut ApplicationWorld) -> [i32; 2] {
     let ends = endpoints(joined(world), 0);
@@ -47,13 +47,23 @@ fn deleted_without_movement(world: &mut ApplicationWorld) {
     assert_eq!(geometry.geometric_constraints().count(), 0);
     assert_eq!(geometry.points(), joined(world).points());
     assert_eq!(geometry.lines(), joined(world).lines());
-    assert!(world.app().owner.sketch_constraint_marks().is_empty());
+    assert!(
+        !world
+            .app()
+            .owner
+            .sketch_constraint_marks()
+            .iter()
+            .any(|mark| mark.text == "C")
+    );
 }
 #[when("the user move only the first segment using its start as base point")]
 fn move_segment(world: &mut ApplicationWorld) {
     let middle = first_midpoint(world);
     let start = endpoints(joined(world), 0)[0];
     let base = pixel(world, start);
+    if !world.window_text("##application-ribbon").contains("Move") {
+        world.click_text("Modify");
+    }
     world.click_text("Move");
     world.sketch_click(middle);
     world.sketch_click(base);

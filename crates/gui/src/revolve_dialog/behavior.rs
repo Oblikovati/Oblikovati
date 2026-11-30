@@ -102,9 +102,13 @@ impl RevolveDialog {
         ui.set_next_item_width(
             (ui.content_region_avail()[0] - OPTIONS_BUTTON_WIDTH - spacing - badge_width).max(60.),
         );
-        if ui.input_text("##revolve-angle-a", &mut self.angle).build() {
-            self.presets.clear_selection();
-        }
+        let _border = ui.push_style_var(imgui::StyleVar::FrameBorderSize(1.));
+        let _err_col = failed.then(|| {
+            ui.push_style_color(imgui::StyleColor::Border, crate::theme::error_accent(ui))
+        });
+        let _ = ui.input_text("##revolve-angle-a", &mut self.angle).build();
+        drop(_err_col);
+        drop(_border);
         if let Some(GuiRevolvePreview::Failed(message)) = result {
             draw_error_badge(ui, message);
         }

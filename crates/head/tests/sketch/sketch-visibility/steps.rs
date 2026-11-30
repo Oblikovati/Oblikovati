@@ -78,6 +78,9 @@ fn body_dim(world: &mut ApplicationWorld) {
 }
 #[when("the user reopens the context menu")]
 fn reopen_menu(world: &mut ApplicationWorld) {
+    if super::super::assembly_constraint_dialog::handle_reopen_context_menu(world) {
+        return;
+    }
     open_menu(world);
 }
 #[then("Show All is available and Hide Others is disabled")]

@@ -46,13 +46,21 @@ impl GuiTemplateSheet {
                     | DrawingAnnotationDefinition::RevisionTable { x_mm, y_mm, .. } => {
                         Some(anchor(*x_mm, *y_mm))
                     }
+                    DrawingAnnotationDefinition::GeneralTable(table) => {
+                        Some(anchor(table.origin_mm[0], table.origin_mm[1]))
+                    }
                     DrawingAnnotationDefinition::Note { .. }
                     | DrawingAnnotationDefinition::RevisionTag { .. }
                     | DrawingAnnotationDefinition::DatumFeature { .. }
                     | DrawingAnnotationDefinition::SurfaceTexture { .. }
                     | DrawingAnnotationDefinition::FeatureControlFrame { .. }
                     | DrawingAnnotationDefinition::Centerlines { .. }
-                    | DrawingAnnotationDefinition::RevisionCloud { .. } => None,
+                    | DrawingAnnotationDefinition::RevisionCloud { .. }
+                    | DrawingAnnotationDefinition::Dimension(_)
+                    | DrawingAnnotationDefinition::OrdinateOrigin(_)
+                    | DrawingAnnotationDefinition::OrdinateDimension(_)
+                    | DrawingAnnotationDefinition::LeaderText(_)
+                    | DrawingAnnotationDefinition::TextNote(_) => None,
                 })
                 .collect(),
         })

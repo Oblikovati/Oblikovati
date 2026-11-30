@@ -39,6 +39,12 @@ impl<W: DispatchWakeup> SharedQueue<W> {
             self.timeout
         ))
     }
+    pub(super) fn timeout_cancelled_error(&self, method: &str) -> Error {
+        Error(format!(
+            "dispatch method {method:?} timed out: expected an owner reply within {:?}; request was cancelled before execution",
+            self.timeout
+        ))
+    }
     pub(super) fn closed_error(&self, method: &str) -> Error {
         Error(format!(
             "dispatch method {method:?}: dispatcher closed; expected a live owner"

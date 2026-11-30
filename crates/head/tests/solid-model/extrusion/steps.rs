@@ -25,6 +25,9 @@ mod reference_extent;
 #[cfg(target_os = "linux")]
 mod resume_existing_profile;
 #[cfg(target_os = "linux")]
+mod sketch_edit_latency;
+mod tangent_arc_loop;
+#[cfg(target_os = "linux")]
 mod taper;
 #[cfg(target_os = "linux")]
 mod viewport_chamfer;
@@ -193,6 +196,84 @@ fn uncommitted_rectangle_preview(world: &mut ApplicationWorld) {
 
 #[when("Cancel is clicked")]
 fn cancel_extrusion(world: &mut ApplicationWorld) {
+    if super::diagnostics::window_geometry("Create Linear Dimension").is_some() {
+        world.click_text("Cancel");
+        world.pump(Vec::new());
+        return;
+    }
+    if super::diagnostics::window_geometry("Chamfer").is_some() {
+        let button = world.run_in_window("Chamfer", "Cancel").center();
+        world.click(super::diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if super::diagnostics::window_geometry("Slot").is_some() {
+        let button = world.run_in_window("Slot", "Cancel").center();
+        world.click(super::diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    for window in [
+        "Create Constraint",
+        "Replace Face",
+        "Simplify",
+        "Match Edge",
+        "Make Uniform",
+        "Align Form",
+        "Rotate could not be completed",
+    ] {
+        if super::diagnostics::window_geometry(window).is_some() {
+            let button = world.run_in_window(window, "Cancel").center();
+            world.click(super::diagnostics::pointer_pixels(button));
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
+    }
+    if let Some((pos, size)) = super::diagnostics::window_geometry("iPart Options") {
+        let button = super::diagnostics::rendered_frame()
+            .runs
+            .into_iter()
+            .rev()
+            .find(|run| {
+                run.text == "Cancel" && {
+                    let c = run.center();
+                    (0..2).all(|axis| c[axis] >= pos[axis] && c[axis] <= pos[axis] + size[axis])
+                }
+            })
+            .expect("expected Cancel in iPart Options")
+            .center();
+        let pt = super::diagnostics::pointer_pixels(button);
+        world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+            oblikovati_viewport::ViewportInput::Motion {
+                position: pt,
+                modifiers: Default::default(),
+            },
+        )]);
+        world.click(pt);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    for title in [
+        "Insert iFeature Error",
+        "Save As",
+        "Copy Object",
+        "Composite1",
+        "Bend Part",
+        "Repair Bodies",
+        "iPart Author",
+    ] {
+        if super::diagnostics::window_geometry(title).is_some() {
+            let button = world.run_in_window(title, "Cancel").center();
+            world.click(super::diagnostics::pointer_pixels(button));
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
+    }
     world.click_text("Cancel");
     world.pump(Vec::new());
 }

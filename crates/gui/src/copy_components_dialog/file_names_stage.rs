@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! File Names stage UI for Copy Components: naming rules, table, and output options.
+use super::types::{GuiCopyComponentsAction, GuiCopyComponentsState};
+use crate::GuiShellAction;
+use imgui::Ui;
+use oblikovati_model::assembly_copy::CopyComponentStatus;
+
+#[derive(Default)]
+pub(super) struct FileNameBuffers {
+    pub(super) file_name_rule: String,
+    pub(super) display_name_rule: String,
+    pub(super) synced_file_rule: String,
+    pub(super) synced_display_rule: String,
+}
+
+impl FileNameBuffers {
+    pub(super) fn sync(&mut self, copy_state: &GuiCopyComponentsState) {
+        if self.synced_file_rule != copy_state.file_name_rule {
+            self.file_name_rule.clone_from(&copy_state.file_name_rule);
+            self.synced_file_rule.clone_from(&copy_state.file_name_rule);
+        }
+        if self.synced_display_rule != copy_state.display_name_rule {
+            self.display_name_rule
+                .clone_from(&copy_state.display_name_rule);
+            self.synced_display_rule
+                .clone_from(&copy_state.display_name_rule);
+        }
+    }
+}
+
+pub(super) fn draw(
+    ui: &Ui,
+    copy_state: &GuiCopyComponentsState,
+    buffers: &mut FileNameBuffers,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    buffers.sync(copy_state);
+    ui.text("Copy Components: File Names");
+    ui.separator();
+    draw_rule_controls(ui, copy_state, buffers, actions);
+    ui.separator();
+    draw_table(ui, copy_state);
+    ui.separator();
+    draw_footer(ui, actions);
+}
+
+fn draw_rule_controls(
+    ui: &Ui,
+    copy_state: &GuiCopyComponentsState,
+    buffers: &mut FileNameBuffers,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let file_enter = ui
+        .input_text("File Name", &mut buffers.file_name_rule)
+        .enter_returns_true(true)
+        .build();
+    if file_enter || ui.is_item_deactivated_after_edit() {
+        buffers.synced_file_rule.clone_from(&buffers.file_name_rule);
+        actions.push(GuiShellAction::CopyComponents(
+            GuiCopyComponentsAction::SetFileNameRule(buffers.file_name_rule.clone()),
+        ));
+    }
+
+    let display_enter = ui
+        .input_text("Display Name", &mut buffers.display_name_rule)
+        .enter_returns_true(true)
+        .build();
+    if display_enter || ui.is_item_deactivated_after_edit() {
+        buffers
+            .synced_display_rule
+            .clone_from(&buffers.display_name_rule);
+        actions.push(GuiShellAction::CopyComponents(
+            GuiCopyComponentsAction::SetDisplayNameRule(buffers.display_name_rule.clone()),
+        ));
+    }
+
+    let mut increment = copy_state.increment_checked && copy_state.increment_enabled;
+    let inc_disabled = ui.begin_disabled(!copy_state.increment_enabled);
+    let _ = ui.checkbox("Increment", &mut increment);
+    drop(inc_disabled);
+
+    let mut create_asm = copy_state.create_new_assembly;
+    if ui.checkbox("Create New Assembly", &mut create_asm) {
+        actions.push(GuiShellAction::CopyComponents(
+            GuiCopyComponentsAction::SetCreateNewAssembly(create_asm),
+        ));
+    }
+}
+
+fn draw_table(ui: &Ui, copy_state: &GuiCopyComponentsState) {
+    ui.text("Display Name | New File Name | File Location | Status");
+    ui.separator();
+    if copy_state.create_new_assembly {
+        ui.text(format!(
+            "{} | {}.oad | Source Path | New File",
+            copy_state.proposed_assembly_name, copy_state.proposed_assembly_name
+        ));
+    } else {
+        ui.text(format!(
+            "{} | {} | Source Path | Existing",
+            copy_state.assembly_name, copy_state.assembly_name
+        ));
+    }
+    for row in copy_state
+        .rows
+        .iter()
+        .filter(|row| row.status == CopyComponentStatus::Copy)
+    {
+        ui.text(format!(
+            "{} | {}.opd | Source Path | New File",
+            row.display_name, row.output_base_name
+        ));
+    }
+}
+
+fn draw_footer(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+    if crate::widget_abi::button(ui, "Return to Selection", [150., 0.]) {
+        actions.push(GuiShellAction::CopyComponents(
+            GuiCopyComponentsAction::ReturnToSelection,
+        ));
+    }
+    ui.same_line();
+    if crate::widget_abi::button(ui, "OK", [80., 0.]) {
+        actions.push(GuiShellAction::CopyComponents(
+            GuiCopyComponentsAction::AcceptFileNames,
+        ));
+    }
+    ui.same_line();
+    if crate::widget_abi::button(ui, "Cancel", [80., 0.]) {
+        actions.push(GuiShellAction::CopyComponents(
+            GuiCopyComponentsAction::Cancel,
+        ));
+    }
+}

@@ -4,6 +4,8 @@ use super::super::{ApplicationWorld, diagnostics};
 use cucumber::{given, then, when};
 use oblikovati_model::sketch::SketchArc2D;
 use oblikovati_viewport::ViewportPhysicalKey;
+#[path = "canonical.rs"]
+mod canonical;
 #[path = "start_angle.rs"]
 mod start_angle;
 
@@ -12,14 +14,26 @@ const CENTER: [i32; 2] = [860, 560];
 const START: [i32; 2] = [960, 560];
 const BELOW: [i32; 2] = [860, 660];
 const ABOVE: [i32; 2] = [860, 460];
-const EMPTY: [i32; 2] = [420, 300];
+const EMPTY: [i32; 2] = [1100, 650];
 /// On the arc from CENTER through START and BELOW: a quarter turn, its middle at 45 degrees.
 const ON_THE_SHORT_ARC: [i32; 2] = [931, 631];
 const RECORDED_NUMERIC_CENTER: [f64; 2] = [4.914, 17.623];
 
 fn select_tool(world: &mut ApplicationWorld) {
-    world.click_text(TOOL);
+    let center = diagnostics::pointer_pixels(world.run(TOOL).center());
+    world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
+        oblikovati_viewport::ViewportInput::Motion {
+            position: center,
+            modifiers: Default::default(),
+        },
+    )]);
+    world.click(center);
     world.pump(Vec::new());
+    if !world.status_shows("Select center") {
+        world.click(center);
+        world.pump(Vec::new());
+    }
+    world.expect_status("Select center");
 }
 fn arc_count(world: &mut ApplicationWorld) -> usize {
     world.edited_geometry().arcs().len()
@@ -170,7 +184,8 @@ fn short_arc(world: &mut ApplicationWorld) {
 #[then("the arc returns")]
 fn arc_there(world: &mut ApplicationWorld) {
     assert_eq!(arc_count(world), 1, "arcs");
-    world.expect_segment_drawn(ON_THE_SHORT_ARC, ON_THE_SHORT_ARC);
+    let sample = arc_fraction_pixel(world, 0.5);
+    world.expect_segment_drawn(sample, sample);
 }
 #[then("the arc disappears")]
 fn arc_gone(world: &mut ApplicationWorld) {
@@ -374,7 +389,9 @@ fn measure_numeric_center(world: &mut ApplicationWorld) {
 }
 #[when("the user open the radius dimension and change it to 5 mm")]
 fn change_radius(world: &mut ApplicationWorld) {
-    world.open_dimension_label("4");
+    if diagnostics::window_geometry("Edit Dimension").is_none() {
+        world.open_dimension_label("4");
+    }
     accept_value(world, "5");
 }
 #[when("the user exit dimension editing and measure the arc")]

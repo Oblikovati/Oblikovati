@@ -26,7 +26,12 @@ pub(super) fn sketch_activation(
 ) -> (bool, bool) {
     let now_open = crate::widget_abi::any_popup_open(ui);
     let popup = std::mem::replace(popup_was_open, now_open) || now_open;
-    let activation = request.commands.sketch_at_ready
+    let activation = (request.commands.sketch_at_ready
+        || request
+            .commands
+            .freeform_crease
+            .as_ref()
+            .is_some_and(|c| c.mode.is_some()))
         && !request.commands.transaction_open
         && !popup
         && !ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel())
@@ -54,6 +59,31 @@ pub(super) fn frame_focus(focus: Option<crate::GuiAccessibleFocus>) -> Option<us
     match focus {
         Some(crate::GuiAccessibleFocus::Frame(index)) => Some(index),
         _ => None,
+    }
+}
+
+impl super::GuiFrameEngine {
+    pub(super) fn update_keyboard_capture(
+        &self,
+        capture: &mut crate::GuiInputCapture,
+        request: &crate::GuiFrameRequest,
+        flags: [bool; 3],
+    ) {
+        let [tool_kb, popup, pending_nav] = flags;
+        let browser_arrow = self.workspace.browser_consumed_arrow();
+        capture.keyboard =
+            (capture.keyboard & !tool_kb & (capture.text || self.context.io().nav_visible))
+                || popup
+                || self.ribbon.tips.consumed
+                || browser_arrow
+                || self.ribbon.customization.navigation_consumed;
+        if has_arrow_press(request) {
+            capture.keyboard |=
+                (pending_nav && !tool_kb) || self.workspace.feature_keyboard_focus();
+            if self.ribbon.tips.active() && !capture.text && !popup && !browser_arrow {
+                capture.keyboard = false;
+            }
+        }
     }
 }
 

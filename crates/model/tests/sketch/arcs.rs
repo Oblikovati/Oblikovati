@@ -259,13 +259,20 @@ fn radius_parameter_errors_and_cancellation_keep_arc_definitions_intact() {
     let sketch = driven_arc(1.0, true);
     let mut parameters = parameters();
     parameters.set_expression(1, "0 cm").unwrap();
-    assert!(
-        sketch
-            .solve(&parameters, SolveOptions::default(), || false)
-            .unwrap_err()
-            .to_string()
-            .contains("strictly positive")
+    let collapsed = sketch
+        .solve(&parameters, SolveOptions::default(), || false)
+        .unwrap();
+    assert_eq!(
+        collapsed.numerical().termination,
+        SolveTermination::Converged
     );
+    assert!(collapsed.candidate().arc_radius(entity(4)).unwrap() < 1e-10);
+    parameters.set_expression(1, "-50 mm").unwrap();
+    let signed = sketch
+        .solve(&parameters, SolveOptions::default(), || false)
+        .unwrap();
+    assert_eq!(signed.numerical().termination, SolveTermination::Converged);
+    assert!((signed.candidate().arc_radius(entity(4)).unwrap() - 5.0).abs() < 1e-8);
     parameters.set_expression(1, "50 mm").unwrap();
     let result = sketch
         .solve(&parameters, SolveOptions::default(), || true)

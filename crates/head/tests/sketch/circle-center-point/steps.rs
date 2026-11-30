@@ -19,16 +19,12 @@ fn select_circle(world: &mut ApplicationWorld) {
     world.click_text("Circle");
     world.pump(Vec::new());
 }
-/// On the circle's circumference, along sketch +x from its center.
+/// On the circle's circumference, along sketch -x from its center (away from the right-hand Measure panel).
 fn circle_pixel(world: &mut ApplicationWorld) -> [i32; 2] {
     let geometry = world.edited_geometry();
-    let circle = geometry
-        .circles()
-        .last()
-        .copied()
-        .expect("expected a circle");
+    let circle = geometry.circles().last().copied().expect("circle");
     let center = geometry.point(circle.center).unwrap().position;
-    world.sketch_pixel_of([center[0] + circle.radius, center[1]])
+    world.sketch_pixel_of([center[0] - circle.radius, center[1]])
 }
 fn measure_circle(world: &mut ApplicationWorld) {
     world
@@ -314,8 +310,13 @@ fn circle_and_next(world: &mut ApplicationWorld) {
 #[then("the circle is retained")]
 #[then("the circle returns")]
 fn circle_retained(world: &mut ApplicationWorld) {
-    assert_eq!(world.edited_geometry().circles().len(), 1, "circles");
-    world.expect_segment_drawn([CENTER[0], CENTER[1] - 80], [CENTER[0], CENTER[1] - 80]);
+    let geometry = world.edited_geometry();
+    assert_eq!(geometry.circles().len(), 1, "circles");
+    let c = geometry.circles()[0];
+    let p = geometry.point(c.center).unwrap().position;
+    let d = c.radius * std::f64::consts::FRAC_1_SQRT_2;
+    let at = world.sketch_pixel_of([p[0] + d, p[1] - d]);
+    world.expect_segment_drawn(at, at);
 }
 #[when("I undo")]
 #[when("the user undo")]

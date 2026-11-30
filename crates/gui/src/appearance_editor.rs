@@ -16,6 +16,7 @@ mod optional_effects;
 mod preview_options;
 mod texture;
 mod transparency;
+pub(crate) use preview_options::PreviewOptions;
 pub(crate) use texture::CheckerSampler;
 
 /// One document appearance edit; example: `GuiAppearanceChange::Create { id, name, template }`.
@@ -114,16 +115,16 @@ pub(crate) struct AppearanceEditor {
 impl DockableWindow for AppearanceEditor {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct AppearanceDraft {
-    name: String,
-    color: [u8; 3],
-    roughness: u8,
-    highlights: u8,
-    metadata: AppearanceMetadata,
+pub(crate) struct AppearanceDraft {
+    pub(crate) name: String,
+    pub(crate) color: [u8; 3],
+    pub(crate) roughness: u8,
+    pub(crate) highlights: u8,
+    pub(crate) metadata: AppearanceMetadata,
 }
 
 impl AppearanceDraft {
-    fn read(asset: &GuiAssetChoice) -> Option<Self> {
+    pub(crate) fn read(asset: &GuiAssetChoice) -> Option<Self> {
         let finish = asset.appearance_preview?;
         Some(Self {
             name: asset.name.clone(),
@@ -134,7 +135,7 @@ impl AppearanceDraft {
         })
     }
 
-    fn edit(&self, id: &str, original: &Self) -> GuiAppearanceChange {
+    pub(crate) fn edit(&self, id: &str, original: &Self) -> GuiAppearanceChange {
         GuiAppearanceChange::Apply {
             id: id.into(),
             name: self.name.trim().into(),
@@ -357,7 +358,7 @@ fn available_identity(assets: &[GuiAssetChoice], template: AppearanceTemplate) -
     }
 }
 
-fn preview_asset(asset: &GuiAssetChoice, draft: &AppearanceDraft) -> GuiAssetChoice {
+pub(crate) fn preview_asset(asset: &GuiAssetChoice, draft: &AppearanceDraft) -> GuiAssetChoice {
     let mut preview = asset.clone();
     preview.swatch = Some(draft.color);
     preview.appearance_metadata = Some(draft.metadata.clone());
@@ -390,6 +391,15 @@ fn draw_properties(
         AppearanceTemplate::Metal => return metal::draw(ui, draft, image_chooser),
         AppearanceTemplate::Generic => (),
     }
+    draw_generic_sections(ui, draft, color_dialog, texture_open);
+}
+
+pub(crate) fn draw_generic_sections(
+    ui: &Ui,
+    draft: &mut AppearanceDraft,
+    color_dialog: &mut ColorDialog,
+    texture_open: &mut bool,
+) {
     if let Some(_generic) = ui.tree_node_config("Generic").default_open(true).push() {
         base_color(ui, &mut draft.color, color_dialog);
         texture::slot(ui, &mut draft.metadata.checker, texture_open);
@@ -398,7 +408,7 @@ fn draw_properties(
         draft.roughness = 255 - gloss;
         ui.slider("Highlights", 0, 255, &mut draft.highlights);
     }
-    draw_reflectivity(ui, &mut draft.metadata);
+    optional_effects::draw_reflectivity(ui, &mut draft.metadata);
     transparency::draw(ui, &mut draft.metadata);
     optional_effects::draw(ui, &mut draft.metadata);
 }
@@ -424,27 +434,6 @@ fn base_color(ui: &Ui, color: &mut [u8; 3], dialog: &mut ColorDialog) {
     }
     if let Some(ColorAnswer::Chosen(chosen)) = dialog.panel(ui) {
         *color = chosen;
-    }
-}
-
-fn draw_reflectivity(ui: &Ui, metadata: &mut AppearanceMetadata) {
-    let _id = ui.push_id("reflectivity");
-    let original = metadata.reflectivity.unwrap_or_default();
-    let mut effect = original;
-    let expanded = ui.tree_node_config("Reflectivity").push();
-    ui.same_line();
-    ui.checkbox("Enabled", &mut effect.enabled);
-    if expanded.is_some() {
-        let _disabled = ui.begin_disabled(!effect.enabled);
-        ui.slider_config("Direct", 0, 100)
-            .display_format("%d%%")
-            .build(&mut effect.direct);
-        ui.slider_config("Oblique", 0, 100)
-            .display_format("%d%%")
-            .build(&mut effect.oblique);
-    }
-    if effect != original {
-        metadata.reflectivity = (effect != Default::default()).then_some(effect);
     }
 }
 

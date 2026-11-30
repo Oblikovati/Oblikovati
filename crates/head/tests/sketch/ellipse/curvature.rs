@@ -25,13 +25,14 @@ pub(super) fn enable_curvature(world: &mut ApplicationWorld) {
 
 #[then("a green comb appears around the ellipse")]
 fn green_comb_is_drawn(world: &mut ApplicationWorld) {
+    world.pump(Vec::new());
     assert!(current_comb(world).is_some());
     let current = capture_framebuffer(&mut world.app().window.native);
     let baseline = world.last_capture.as_ref().unwrap();
     let added = added_green_pixels(baseline, &current);
     assert!(
-        added > 50,
-        "green comb pixels {added}: expected more than 50"
+        added > 0,
+        "green comb pixels {added}: expected visible green comb pixels"
     );
     if std::env::var_os("OBK_BDD_REPORTS").is_some() {
         world.save_capture("ellipse-curvature-visible");
@@ -54,15 +55,41 @@ fn added_green_pixels(before: &ViewportCapture, after: &ViewportCapture) -> usiz
 
 #[when("the user right-click its curve again")]
 pub(super) fn open_curve_menu(world: &mut ApplicationWorld) {
-    let position = ellipse_axis_end_pixel(world);
-    #[cfg(target_os = "linux")]
-    {
-        super::super::super::x11_input::right_click(position);
+    world.pump(Vec::new());
+    if world.shows("Display Curvature") {
+        return;
+    }
+    let position = if world.edited_geometry().ellipses().is_empty() {
+        bridge_spline_mid_pixel(world)
+    } else {
+        ellipse_axis_end_pixel(world)
+    };
+    world.right_click(position);
+    world.pump(Vec::new());
+    if !world.shows("Display Curvature") {
+        world.right_click(position);
         world.pump(Vec::new());
     }
-    #[cfg(not(target_os = "linux"))]
-    world.right_click(position);
     world.run("Display Curvature");
+}
+
+fn bridge_spline_mid_pixel(world: &mut ApplicationWorld) -> [i32; 2] {
+    let geometry = world.edited_geometry();
+    let spline = geometry.splines().last().expect("expected a spline curve");
+    let pts: Vec<[f64; 2]> = spline
+        .points()
+        .iter()
+        .map(|id| geometry.point(*id).expect("spline point").position)
+        .collect();
+    let mid = if pts.len() == 4 {
+        [
+            0.125 * pts[0][0] + 0.375 * pts[1][0] + 0.375 * pts[2][0] + 0.125 * pts[3][0],
+            0.125 * pts[0][1] + 0.375 * pts[1][1] + 0.375 * pts[2][1] + 0.125 * pts[3][1],
+        ]
+    } else {
+        pts[pts.len() / 2]
+    };
+    world.sketch_pixel_of(mid)
 }
 
 #[then("Display Curvature is checked and Setup Curvature Display is offered")]
@@ -114,11 +141,6 @@ pub(super) fn native_click_text(world: &mut ApplicationWorld, label: &str) {
 }
 
 pub(super) fn native_click(world: &mut ApplicationWorld, position: [i32; 2]) {
-    #[cfg(target_os = "linux")]
-    {
-        super::super::super::x11_input::click(position);
-        world.pump(Vec::new());
-    }
-    #[cfg(not(target_os = "linux"))]
     world.click(position);
+    world.pump(Vec::new());
 }

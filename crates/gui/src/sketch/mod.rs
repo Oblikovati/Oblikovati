@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch commands, one folder per scenario feature under `features/sketch/`.
+pub(crate) mod auto_dimension;
+pub(crate) mod chamfer;
 pub(crate) mod command_alias;
+pub(crate) mod constraint_dialog;
 pub(crate) mod constraint_glyphs;
+pub(crate) mod constraint_menu;
 pub(crate) mod create_block;
 pub(crate) mod curvature;
 #[path = "dimension-edit/mod.rs"]
 pub(crate) mod dimension_edit;
+#[path = "dimension-properties/mod.rs"]
+pub(crate) mod dimension_properties;
 pub(crate) mod inference_scope;
 #[path = "inspect.rs"]
 pub(crate) mod inspect;
@@ -17,6 +23,7 @@ pub(crate) mod precise_input;
 pub(crate) mod rectangular_pattern;
 #[path = "region-properties/mod.rs"]
 pub(crate) mod region_properties;
+pub(crate) mod spline;
 pub(crate) mod text;
 
 pub(crate) mod axes;
@@ -30,7 +37,31 @@ pub(crate) fn draw_viewport_overlays(
     crate::sketch_pick_cue::draw_sketch_pick_cue(ui, request);
     crate::sketch_pick_cue::draw_model_pick_cue(ui, request);
     axes::draw(ui, request);
+    constraint_dialog::draw_tool_aids(ui, request);
     crate::dimension_labels::draw_dimension_labels(ui, request, dimension_positions);
     constraint_glyphs::draw_constraint_glyphs(ui, request)
 }
+pub(crate) mod copy_tool;
+pub(crate) mod extend;
+pub(crate) mod mirror_tool;
 pub(crate) mod move_tool;
+pub(crate) mod offset_tool;
+pub(crate) mod rotate_tool;
+pub(crate) mod scale_tool;
+pub(crate) mod split;
+pub(crate) mod stretch_tool;
+pub(crate) mod trim;
+pub use extend::GuiSketchExtendAction;
+pub use split::GuiSketchSplitAction;
+pub use trim::GuiSketchTrimAction;
+
+/// Render active sketch modify command context menus (Trim, Extend, Split).
+pub(crate) fn draw_command_menus(
+    ui: &imgui::Ui,
+    state: &crate::GuiCommandState,
+    actions: &mut Vec<crate::GuiShellAction>,
+) {
+    trim::command_menu(ui, state, actions);
+    extend::command_menu(ui, state, actions);
+    split::command_menu(ui, state, actions);
+}

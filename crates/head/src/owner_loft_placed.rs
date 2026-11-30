@@ -455,6 +455,7 @@ fn annotation(
         witnesses: None,
         unit: None,
         text,
+        basic_box: false,
         role,
         edit: None,
     }

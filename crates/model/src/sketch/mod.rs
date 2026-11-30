@@ -9,16 +9,32 @@ mod arc_length;
 mod arc_midpoint;
 mod arc_residual;
 mod arc_sweep;
+mod arc_sweep_preserve;
 mod authoring;
+mod auto_dimension;
+pub use auto_dimension::{
+    AutoDimensionEntry, AutoDimensionOptions, AutoDimensionPlan, plan_auto_dimension,
+    removable_auto_dimensions,
+};
+mod bridge_curve;
+pub use bridge_curve::{
+    BridgeCurvePlan, SketchBridgeCurveEnd, bridge_curve_endpoints, pick_bridge_curve_end,
+    plan_bridge_curve,
+};
 mod center_point;
 mod centerline;
+mod coincident_snap;
 mod curve_format;
 pub use curve_format::{SketchCurveFormat, SketchCurveFormatChange};
 mod circle;
 mod circle_residual;
 mod circular_compile;
 mod circular_frame;
+mod circular_pattern;
 mod circular_projection;
+pub use circular_pattern::{
+    SketchCircularPattern, SketchCircularPatternDefinition, SketchCircularPatternMember,
+};
 mod compile;
 mod constraint;
 mod construction;
@@ -41,6 +57,7 @@ mod geometric_constraints;
 pub use authoring::{SketchPointInput, SketchPrimitiveCreation};
 pub use geometric_authoring::SketchGeometricConstraintCreation;
 mod dependencies;
+mod detach;
 mod dimension_measurement;
 mod dimension_placement;
 mod dimension_preview;
@@ -92,8 +109,12 @@ mod shared_contact;
 mod solve;
 mod source;
 mod spline;
+mod symmetric_residual;
 pub use entity_delete::{SketchDeletionSelection, SketchEntityDeletion};
-pub use spline::{SketchOffsetSpline2D, SketchSpline2D, SketchSplineHandle2D, SketchSplineKind};
+pub use spline::{
+    SketchOffsetSpline2D, SketchSpline2D, SketchSplineHandle2D, SketchSplineHandleMode,
+    SketchSplineKind,
+};
 mod tangent;
 mod tangent_distance;
 mod tangent_distance_compile;
@@ -161,6 +182,7 @@ pub struct Sketch2D {
     pattern_point_links: Vec<SketchPatternPointLink>,
     pattern_offsets: Vec<SketchPatternOffset>,
     rectangular_patterns: Vec<SketchRectangularPattern>,
+    circular_patterns: Vec<SketchCircularPattern>,
     pattern_radius_links: Vec<SketchPatternRadiusLink>,
     reference_dimensions: std::collections::BTreeSet<SketchConstraintId>,
     dimension_drive_limits: std::collections::BTreeMap<SketchConstraintId, SketchDimensionLimits>,
@@ -263,4 +285,10 @@ mod parameter_bound;
 mod parameter_stamp;
 pub use parameter_bound::{ConditionalParameterBound, conditional_parameter_bound};
 
+mod extend;
 mod projected_center;
+pub use extend::SketchExtendEdit;
+mod split;
+pub use split::{SketchSplitEdit, SketchSplitReport};
+mod trim;
+pub use trim::{SketchTrimEdit, SketchTrimReport};

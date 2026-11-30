@@ -2,11 +2,11 @@
 //! Browser `wasm-bindgen` entry points driving the full Oblikovati desktop UI on WebGPU.
 #![cfg(target_arch = "wasm32")]
 
+use crate::display_scale::{compute_display_metrics, normalize_device_pixel_ratio};
 use oblikovati_head::web_host::{WebDesktopHost, WebStepOutcome};
 use oblikovati_viewport::{
     ViewportEvent, ViewportOptions, ViewportRuntime, WebKeyEvent, WebModifiers, WebPointerEvent,
-    WebPointerKind, WebResizeEvent, WebWheelEvent, translate_web_key, translate_web_pointer,
-    translate_web_resize, translate_web_wheel,
+    WebPointerKind, WebWheelEvent, translate_web_key, translate_web_pointer, translate_web_wheel,
     web::{WebWorkerPool, init_web_worker_pool_from_url, web_worker_pool_size},
 };
 use serde::Serialize;
@@ -17,6 +17,7 @@ use wasm_bindgen::prelude::*;
 struct WebStatusSnapshot {
     device_name: String,
     extent: [u32; 2],
+    backing_scale: f32,
     active_workers: usize,
     open_documents: usize,
 }
@@ -26,7 +27,6 @@ struct WebStatusSnapshot {
 pub struct WebCadRuntime {
     host: WebDesktopHost,
     pool: Option<WebWorkerPool>,
-    dpr: f64,
 }
 
 #[wasm_bindgen]
@@ -49,11 +49,7 @@ impl WebCadRuntime {
         } else {
             None
         };
-        let dpr = if device_pixel_ratio.is_finite() && device_pixel_ratio > 0.0 {
-            device_pixel_ratio
-        } else {
-            1.0
-        };
+        let dpr = normalize_device_pixel_ratio(device_pixel_ratio);
         let options = ViewportOptions {
             validation,
             physical_device: None,
@@ -66,7 +62,7 @@ impl WebCadRuntime {
             .map_err(|error| JsValue::from_str(&error))?;
         let host = WebDesktopHost::new(runtime, view, validation)
             .map_err(|error| JsValue::from_str(&error))?;
-        Ok(Self { host, pool, dpr })
+        Ok(Self { host, pool })
     }
 
     /// Advance the desktop UI and owner loop by one tick; returns next wake delay in ms or `-1`.
@@ -108,7 +104,8 @@ impl WebCadRuntime {
                 meta,
             },
         };
-        if let Some(translated) = translate_web_pointer(event, self.dpr) {
+        let dpr = f64::from(self.host.backing_scale());
+        if let Some(translated) = translate_web_pointer(event, dpr) {
             self.host.push_event(translated);
         }
         self.tick()
@@ -128,7 +125,8 @@ impl WebCadRuntime {
             delta_y,
             delta_mode,
         };
-        if let Some(translated) = translate_web_wheel(event, self.dpr) {
+        let dpr = f64::from(self.host.backing_scale());
+        if let Some(translated) = translate_web_wheel(event, dpr) {
             self.host.push_event(translated);
         }
         self.tick()
@@ -176,22 +174,17 @@ impl WebCadRuntime {
         css_height: f64,
         device_pixel_ratio: f64,
     ) -> Result<String, JsValue> {
-        if device_pixel_ratio.is_finite() && device_pixel_ratio > 0.0 {
-            self.dpr = device_pixel_ratio;
-        }
-        let extent = translate_web_resize(WebResizeEvent {
-            css_width,
-            css_height,
-            device_pixel_ratio: self.dpr,
-        })
-        .map_err(|error| JsValue::from_str(&error))?;
+        let dpr = normalize_device_pixel_ratio(device_pixel_ratio);
+        let metrics = compute_display_metrics(css_width, css_height, dpr)
+            .map_err(|error| JsValue::from_str(&error))?;
         self.host
-            .resize(extent)
+            .resize(metrics.physical_extent, dpr)
             .map_err(|error| JsValue::from_str(&error))?;
         let wake_after_ms = self.tick()?;
+        let backing_scale = self.host.backing_scale();
         Ok(format!(
-            "{{\"width\":{},\"height\":{},\"wakeAfterMs\":{}}}",
-            extent[0], extent[1], wake_after_ms
+            "{{\"width\":{},\"height\":{},\"backingScale\":{},\"wakeAfterMs\":{}}}",
+            metrics.physical_extent[0], metrics.physical_extent[1], backing_scale, wake_after_ms
         ))
     }
 
@@ -230,6 +223,7 @@ impl WebCadRuntime {
         let snapshot = WebStatusSnapshot {
             device_name: self.host.device_name(),
             extent,
+            backing_scale: self.host.backing_scale(),
             active_workers: web_worker_pool_size(),
             open_documents,
         };

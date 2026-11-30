@@ -13,6 +13,9 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::PlaceComponent => {
             include_str!("../../assets/identity/cmd-asm-assembly-component-placement-32.svg")
         }
+        IconGlyph::FreeMove => {
+            include_str!("../../assets/identity/cmd-asm-assembly-free-move-32.svg")
+        }
         IconGlyph::Derive => include_str!("../../assets/identity/cmd-model-derive-32.svg"),
         IconGlyph::Feature => {
             include_str!("../../assets/identity/cmd-model-content-center-feature-32.svg")
@@ -51,6 +54,7 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::Fillet => include_str!("../../assets/identity/cmd-fillet-32.svg"),
         IconGlyph::Hole => include_str!("../../assets/identity/cmd-hole-32.svg"),
         IconGlyph::Shell => include_str!("../../assets/identity/cmd-shell-32.svg"),
+        IconGlyph::Split => include_str!("../../assets/identity/cmd-model-split-32.svg"),
         IconGlyph::WorkPlane => include_str!("../../assets/identity/cmd-work-plane-32.svg"),
         IconGlyph::RectangularPattern => {
             include_str!("../../assets/identity/cmd-pattern-rect-32.svg")
@@ -78,6 +82,24 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::Coincident => include_str!("../../assets/identity/cmd-sketch-coincident-32.svg"),
         IconGlyph::Collinear => include_str!("../../assets/identity/cmd-sketch-collinear-32.svg"),
         IconGlyph::Parallel => include_str!("../../assets/identity/cmd-sketch-parallel-32.svg"),
+        IconGlyph::ParallelX => {
+            include_str!("../../assets/identity/cmd-sketch3d-parallel-x-32.svg")
+        }
+        IconGlyph::ParallelY => {
+            include_str!("../../assets/identity/cmd-sketch3d-parallel-y-32.svg")
+        }
+        IconGlyph::ParallelZ => {
+            include_str!("../../assets/identity/cmd-sketch3d-parallel-z-32.svg")
+        }
+        IconGlyph::ParallelXy => {
+            include_str!("../../assets/identity/cmd-sketch3d-parallel-xy-plane-32.svg")
+        }
+        IconGlyph::ParallelXz => {
+            include_str!("../../assets/identity/cmd-sketch3d-parallel-xz-plane-32.svg")
+        }
+        IconGlyph::ParallelYz => {
+            include_str!("../../assets/identity/cmd-sketch3d-parallel-yz-plane-32.svg")
+        }
         IconGlyph::Perpendicular => {
             include_str!("../../assets/identity/cmd-sketch-perpendicular-32.svg")
         }
@@ -106,8 +128,39 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::MoveBodies => include_str!("../../assets/identity/cmd-model-move-bodies-32.svg"),
         IconGlyph::BendPart => include_str!("../../assets/identity/cmd-model-bend-part-32.svg"),
         IconGlyph::CopyObject => include_str!("../../assets/identity/cmd-model-copy-object-32.svg"),
+        IconGlyph::DeleteFace => {
+            include_str!("../../assets/identity/cmd-model-delete-face-32.svg")
+        }
+        IconGlyph::ReplaceFace => {
+            include_str!("../../assets/identity/cmd-model-replace-face-32.svg")
+        }
+        IconGlyph::DirectEdit => include_str!("../../assets/identity/cmd-model-direct-edit-32.svg"),
+        IconGlyph::Finish => include_str!("../../assets/identity/cmd-model-finish-32.svg"),
+        IconGlyph::ExtendSurface => {
+            include_str!("../../assets/identity/cmd-model-extend-surface-32.svg")
+        }
+        IconGlyph::FitMeshFace => {
+            include_str!("../../assets/identity/cmd-model-fit-mesh-face-32.svg")
+        }
+        IconGlyph::IMate => include_str!("../../assets/identity/cmd-model-imate-32.svg"),
+        IconGlyph::RepairBodies => {
+            include_str!("../../assets/identity/cmd-model-repair-bodies-32.svg")
+        }
+        IconGlyph::ExportObjects => {
+            include_str!("../../assets/identity/cmd-model-export-objects-32.svg")
+        }
+        IconGlyph::ExtractIFeature => {
+            include_str!("../../assets/identity/cmd-model-extract-ifeature-32.svg")
+        }
+        IconGlyph::ShapeGenerator => {
+            include_str!("../../assets/identity/cmd-model-shape-generator-32.svg")
+        }
         IconGlyph::CircularPattern => {
             include_str!("../../assets/identity/cmd-model-circular-pattern-32.svg")
+        }
+        IconGlyph::Mirror => include_str!("../../assets/identity/cmd-model-mirror-32.svg"),
+        IconGlyph::SketchDrivenPattern => {
+            include_str!("../../assets/identity/cmd-model-sketch-driven-pattern-32.svg")
         }
         IconGlyph::Simplify => include_str!("../../assets/identity/cmd-model-simplify-32.svg"),
         IconGlyph::WorkAxis => include_str!("../../assets/identity/cmd-model-work-axis-32.svg"),
@@ -129,12 +182,16 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         }
         IconGlyph::Arc => include_str!("../../assets/identity/cmd-sketch-arc-three-point-32.svg"),
         IconGlyph::SketchFillet => include_str!("../../assets/identity/cmd-sketch-fillet-32.svg"),
+        IconGlyph::SketchChamfer => include_str!("../../assets/identity/cmd-sketch-chamfer-32.svg"),
         IconGlyph::SketchText => include_str!("../../assets/identity/cmd-sketch-text-32.svg"),
         IconGlyph::Coil => include_str!("../../assets/identity/cmd-model-coil-32.svg"),
         IconGlyph::Emboss => include_str!("../../assets/identity/cmd-model-emboss-32.svg"),
         IconGlyph::Rib => include_str!("../../assets/identity/cmd-model-rib-32.svg"),
         IconGlyph::Decal => include_str!("../../assets/identity/cmd-model-decal-32.svg"),
         IconGlyph::Unwrap => include_str!("../../assets/identity/cmd-model-unwrap-32.svg"),
+        IconGlyph::BoundaryPatch => {
+            include_str!("../../assets/identity/cmd-model-boundary-patch-32.svg")
+        }
         IconGlyph::Measure => {
             include_str!("../../assets/identity/cmd-sketch-measure-entity-picking-32.svg")
         }
@@ -146,6 +203,9 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         }
         IconGlyph::Dimension => {
             include_str!("../../assets/identity/cmd-sketch-dimension-linear-32.svg")
+        }
+        IconGlyph::AutoDimension => {
+            include_str!("../../assets/identity/cmd-sketch-auto-dimension-32.svg")
         }
         IconGlyph::Select => {
             include_str!("../../assets/identity/cmd-app-viewport-entity-selection-32.svg")

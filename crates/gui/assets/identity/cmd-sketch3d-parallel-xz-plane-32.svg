@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="t d">
+  <title id="t">Parallel to XZ Plane</title>
+  <desc id="d">3D sketch line parallel to the XZ plane with non-overlapping label.</desc>
+  <g id="layer-body">
+    <polygon points="16,11.8 27,16.4 16,21.0 5,16.4" class="f-icon-surf-front s-icon-surf-top" fill="#F59E0B" fill-opacity="0.45" stroke="#FDE08A" stroke-width="1.2" stroke-linejoin="round" />
+  </g>
+  <g id="layer-accent">
+    <line x1="8" y1="7.2" x2="24" y2="7.2" class="s-accent-selection-bright" fill="none" stroke="#2DD4BF" stroke-width="2.1" stroke-linecap="round" />
+    <circle cx="8" cy="7.2" r="2.0" class="f-icon-line-active s-icon-cutout" fill="#8172FA" stroke="#121317" stroke-width="0.65"/>
+    <circle cx="24" cy="7.2" r="2.0" class="f-icon-line-active s-icon-cutout" fill="#8172FA" stroke="#121317" stroke-width="0.65"/>
+    <path d="M14.93,30.15L13.95,28.27L12.98,30.15L11.82,30.15L13.29,27.54L11.92,25.05L13.05,25.05L13.97,26.82L14.87,25.05L16.00,25.05L14.63,27.54L16.16,30.15ZM16.59,30.15L16.59,29.43L18.93,25.92L16.67,25.92L16.67,25.05L20.15,25.05L20.15,25.83L17.80,29.28L20.18,29.28L20.18,30.15Z" fill-rule="evenodd" class="f-accent-work" fill="#F59E0B"/>
+  </g>
+</svg>

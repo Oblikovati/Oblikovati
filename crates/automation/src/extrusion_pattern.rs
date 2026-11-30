@@ -117,15 +117,15 @@ fn prepare_mirror(snapshot: &DocumentSnapshot, input: Mirror) -> Result<MirrorDe
             input.remove_original, input.operation
         )));
     }
-    MirrorDefinition::new(MirrorRecipe {
-        sources: source_ids(snapshot, input.source_features)?,
-        origin: input
+    MirrorDefinition::new(MirrorRecipe::v1_features(
+        source_ids(snapshot, input.source_features)?,
+        input
             .origin
             .map(|value| vector(value, "origin"))
             .transpose()?
             .unwrap_or([0.; 3]),
-        normal: vector(input.normal.unwrap_or_default(), "normal")?,
-    })
+        vector(input.normal.unwrap_or_default(), "normal")?,
+    ))
     .map_err(Error)
 }
 
@@ -146,6 +146,7 @@ fn prepare_rectangular(
     };
     let counts = [count(input.count_x, 2)?, count(input.count_y, 1)?];
     RectangularPatternDefinition::new(RectangularPatternRecipe {
+        version: 1,
         sources: source_ids(snapshot, input.source_features)?,
         counts,
         steps: [
@@ -155,6 +156,7 @@ fn prepare_rectangular(
         mid_plane: [input.mid_plane_x, input.mid_plane_y],
         fitted,
         suppressed: suppression(options)?,
+        options: Default::default(),
     })
     .map_err(Error)
 }
@@ -175,24 +177,24 @@ fn prepare_circular(
             )));
         }
     };
-    CircularPatternDefinition::new(CircularPatternRecipe {
-        sources: source_ids(snapshot, input.source_features)?,
-        count: count(input.count, 4)?,
-        angle: crate::move_body::angle(snapshot, &input.angle, "circular pattern angle")?,
-        origin: input
+    CircularPatternDefinition::new(CircularPatternRecipe::v1(
+        source_ids(snapshot, input.source_features)?,
+        count(input.count, 4)?,
+        crate::move_body::angle(snapshot, &input.angle, "circular pattern angle")?,
+        input
             .axis_point
             .map(|value| vector(value, "axisPoint"))
             .transpose()?
             .unwrap_or([0.; 3]),
-        direction: input
+        input
             .axis_dir
             .map(|value| vector(value, "axisDir"))
             .transpose()?
             .unwrap_or([0., 0., 1.]),
-        mid_plane: input.mid_plane,
+        input.mid_plane,
         spacing,
-        suppressed: suppression(options)?,
-    })
+        suppression(options)?,
+    ))
     .map_err(Error)
 }
 

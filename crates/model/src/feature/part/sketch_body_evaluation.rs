@@ -49,6 +49,12 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             PartFeatureDefinition::SketchDecal(definition) => {
                 [Some(definition.sketch()), None, None]
             }
+            PartFeatureDefinition::Split(definition) => match definition.tool() {
+                crate::feature::split::SplitTool::SketchCurve { sketch, .. } => {
+                    [Some(*sketch), None, None]
+                }
+                _ => return Ok(()),
+            },
             PartFeatureDefinition::SketchLoft(definition) => {
                 let recipe = definition.recipe();
                 let [first, last] = recipe.sections;
@@ -65,6 +71,10 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                     (recipe.profile_sketch != recipe.path_sketch).then_some(recipe.path_sketch),
                     None,
                 ]
+            }
+            PartFeatureDefinition::BoundaryPatch(definition) => {
+                let mut iter = definition.referenced_sketches().into_iter();
+                [iter.next(), iter.next(), iter.next()]
             }
             _ => return Ok(()),
         };

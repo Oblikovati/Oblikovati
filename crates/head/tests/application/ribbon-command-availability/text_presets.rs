@@ -15,6 +15,13 @@ fn start_text_without_a_preset(world: &mut ApplicationWorld) {
 
 #[when("the user opens the preset list")]
 pub(super) fn open_preset_list(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Simplify").is_some() {
+        let preset_label = world.run_in_window("Simplify", "Preset").center();
+        let pos = diagnostics::pointer_pixels([preset_label[0] + 120.0, preset_label[1]]);
+        world.click(pos);
+        world.pump(Vec::new());
+        return;
+    }
     click_in_text_editor(world, "No Preset");
 }
 

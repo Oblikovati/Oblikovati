@@ -32,9 +32,11 @@ impl GuiShellAction {
                 .and_then(|storage| storage.path.as_deref())
                 .is_some_and(|path| std::path::Path::new(path).is_absolute()),
             Self::SketchCurvature(action) => action.enabled(state),
-            Self::DismissSketchContext { .. } => true,
+            Self::DismissConstraintDialog => true,
+            Self::SketchSpline(action) => action.enabled(state),
             Self::SelectContextConstraintGlyph { token, glyph }
-            | Self::HideContextConstraintGlyph { token, glyph } => {
+            | Self::HideContextConstraintGlyph { token, glyph }
+            | Self::DeleteContextConstraintGlyph { token, glyph } => {
                 sketch_enabled::glyph_context(state, *token, Some(*glyph))
             }
             Self::SetContextConstraintGlyphs { token, .. } => {
@@ -45,6 +47,9 @@ impl GuiShellAction {
             }
             Self::SelectSketchContextCandidate { token, entity } => {
                 sketch_enabled::context_candidate(state, *token, *entity)
+            }
+            Self::SelectSketchContextDimension { token, dimension } => {
+                sketch_enabled::context_dimension(state, *token, *dimension)
             }
             Self::PreviewSketchPattern(None) => true,
             Self::OpenSketchPattern { sketch, pattern } => {
@@ -57,25 +62,18 @@ impl GuiShellAction {
                 state.sketch_pattern_available && state.sketch_at_ready && !state.transaction_open
             }
             Self::SketchText(action) => action.enabled(state),
-            Self::SketchMove(crate::GuiSketchMoveAction::Start) => {
-                state.sketch_at_ready && !state.transaction_open
-            }
-            Self::SketchMove(crate::GuiSketchMoveAction::Done) => state.sketch_move.is_some(),
-            Self::SketchMove(
-                crate::GuiSketchMoveAction::SetOptimizeSingle(_)
-                | crate::GuiSketchMoveAction::SetCopy(_),
-            ) => state
-                .sketch_move
-                .is_some_and(|status| status.stage == crate::GuiSketchMoveStage::Geometry),
-            Self::SketchMove(crate::GuiSketchMoveAction::CancelRejection) => state
-                .sketch_move
-                .is_some_and(|status| status.stage == crate::GuiSketchMoveStage::ZeroDisplacement),
-            Self::SketchMove(crate::GuiSketchMoveAction::ChooseBase) => {
-                state.sketch_move.is_some_and(|status| {
-                    status.stage == crate::GuiSketchMoveStage::Geometry
-                        && status.selection_count > 0
-                }) && !state.transaction_open
-            }
+            Self::SketchTrim(action) => action.enabled(state),
+            Self::SketchExtend(action) => action.enabled(state),
+            Self::SketchSplit(action) => action.enabled(state),
+            Self::SketchOffset(action) => action.enabled(state),
+            Self::SketchMove(action) => sketch_enabled::sketch_move(state, *action),
+            Self::SketchCopy(action) => sketch_enabled::sketch_copy(state, *action),
+            Self::SketchRotate(action) => sketch_enabled::sketch_rotate(state, action),
+            Self::SketchScale(action) => sketch_enabled::sketch_scale(state, action),
+            Self::SketchStretch(action) => sketch_enabled::sketch_stretch(state, action),
+            Self::SketchMirror(action) => sketch_enabled::sketch_mirror(state, action),
+            Self::SetPromptMode { .. } => true,
+            Self::SketchChamfer(_) => state.sketch_chamfer.is_some(),
             Self::PlaceSketchBlock(name) => {
                 state.authoring == GuiAuthoringContext::Sketch
                     && !state.transaction_open
@@ -109,7 +107,7 @@ impl GuiShellAction {
                     && state.document_units.is_some()
                     && !state.transaction_open
             }
-            Self::PreviewDrawingBaseView(None) => true,
+            Self::PreviewDrawingBaseView(None) | Self::PreviewDrawingAuxiliaryView(None) => true,
             Self::PlaceComponent { assembly, request } => {
                 state.document == Some(*assembly)
                     && !state.active_express()
@@ -138,6 +136,17 @@ impl GuiShellAction {
                     && !path.trim().is_empty()
                     && !name.trim().is_empty()
             }
+            Self::AssemblyPlacement(action) => action.enabled(state),
+            Self::OpenAssemblyBom => {
+                state.document.is_some()
+                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
+                    && !state.transaction_open
+            }
+            Self::AssemblyInPlace(_) => {
+                state.document.is_some()
+                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
+                    && !state.transaction_open
+            }
             Self::PreviewComponent(None) => true,
             Self::PreviewComponentFile { assembly, path } => {
                 state.document == Some(*assembly)
@@ -152,18 +161,40 @@ impl GuiShellAction {
                         row.id == *source && matches!(row.type_.as_str(), "part" | "assembly")
                     })
             }
-            Self::PreviewDrawingBaseView(Some(request)) => {
-                Self::CreateDrawingBaseView(request.clone()).enabled(state)
+            Self::PreviewDrawingAuxiliaryView(Some(request)) => {
+                Self::CreateDrawingAuxiliaryView(request.clone()).enabled(state)
             }
-            Self::CreateDrawingBaseView(request) => {
+            Self::CreateDrawingAuxiliaryView(request) => {
+                let edge_ok = request.edge_dir.iter().all(|v| v.is_finite())
+                    && request.edge_dir[0].hypot(request.edge_dir[1]) > 1e-9;
                 state.document == Some(request.drawing)
                     && !state.drawing_updates_deferred
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
                     && !state.transaction_open
-                    && state
+                    && !request.parent_view.trim().is_empty()
+                    && edge_ok
+                    && request.scale.is_finite()
+                    && request.scale > 0.
+                    && request.center.iter().all(|value| value.is_finite())
+            }
+            Self::PreviewDrawingBaseView(Some(request)) => {
+                Self::CreateDrawingBaseView(request.clone()).enabled(state)
+            }
+            Self::CreateDrawingBaseView(request) => {
+                let has_source = request.editing_view.is_some()
+                    || request
+                        .source_path
+                        .as_deref()
+                        .is_some_and(|path| !path.trim().is_empty())
+                    || state
                         .documents
                         .iter()
-                        .any(|row| row.id == request.source && row.type_ == "part")
+                        .any(|row| row.id == request.source && row.type_ == "part");
+                state.document == Some(request.drawing)
+                    && !state.drawing_updates_deferred
+                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
+                    && !state.transaction_open
+                    && has_source
                     && request.scale.is_finite()
                     && request.scale > 0.
                     && request.center.iter().all(|value| value.is_finite())
@@ -174,7 +205,16 @@ impl GuiShellAction {
                 !state.transaction_open
             }
             Self::SetSketchOptions(_) => state.sketch_options.is_some(),
-            Self::SetOverlayVisibility(..) => state.document.is_some(),
+            Self::SetOverlayVisibility(..) | Self::SectionView(..) => state.document.is_some(),
+            Self::ViewVisibility(action) => match action {
+                crate::GuiViewVisibilityAction::ToggleAnalysis => {
+                    state.document.is_some() && state.view_visibility.analysis_available
+                }
+                crate::GuiViewVisibilityAction::ToggleSliceGraphics => {
+                    state.authoring == GuiAuthoringContext::Sketch
+                }
+                _ => state.document.is_some(),
+            },
             Self::SetDocumentSketchSettings { document, .. } => {
                 sketch_enabled::settings_available(state, *document)
             }
@@ -273,6 +313,11 @@ impl GuiShellAction {
                     && state.authoring == GuiAuthoringContext::Part
                     && !state.transaction_open
             }
+            Self::EditDocumentMaterial(edit) => {
+                state.document == Some(edit.document)
+                    && state.authoring == GuiAuthoringContext::Part
+                    && !state.transaction_open
+            }
             Self::OpenClearBodyAppearance { document } => {
                 state.document == Some(*document)
                     && state.authoring == GuiAuthoringContext::Part
@@ -336,35 +381,24 @@ impl GuiShellAction {
                 offset,
             } => offset_enabled::create(state, *document, base, offset),
             Self::LookAtSelection => state.look_at_available,
-            Self::OpenMoveBody | Self::OpenHole => hole_enabled::open(state),
+            Self::OpenMoveBody => hole_enabled::open(state),
+            Self::OpenMoveBodyEdit(feature) => state
+                .browser
+                .as_ref()
+                .is_some_and(|browser| browser.move_body_edits.contains_key(feature)),
+            Self::SetMoveBodyPickTarget(_) => hole_enabled::open(state),
             Self::OpenShellFeature => shell_enabled::open(state),
-            Self::Revolve(_)
-            | Self::Sweep(_)
-            | Self::Loft(_)
-            | Self::Coil(_)
-            | Self::Emboss(_)
-            | Self::Derive(_)
-            | Self::Rib(_)
-            | Self::Decal(_)
-            | Self::Import(_)
-            | Self::Unwrap(_) => false,
-            Self::PreviewMoveBody(None)
-            | Self::PreviewHole(None)
-            | Self::PreviewShellFeature(None) => true,
+            Self::OpenShellEdit(feature) => shell_enabled::open_edit(state, *feature),
+            Self::PreviewMoveBody(None) | Self::PreviewShellFeature(None) => true,
             Self::PreviewMoveBody(Some(r)) | Self::CreateMoveBody(r) => motion::request(state, r),
-            Self::PreviewHole(Some(request)) | Self::CreateHole(request) => {
-                hole_enabled::request(state, request)
-            }
-            Self::PreviewShellFeature(Some(request)) | Self::CreateShellFeature(request) => {
-                shell_enabled::request(state, request)
+            Self::PreviewShellFeature(Some(r)) | Self::CreateShellFeature(r) => {
+                shell_enabled::request(state, r)
             }
             Self::OpenFillet | Self::OpenChamfer => blend_enabled::create(state),
             Self::PreviewFillet(None) | Self::PreviewChamfer(None) => true,
             Self::OpenFilletEdit(feature) => blend_enabled::open(state, *feature),
             Self::OpenChamferEdit(feature) => blend_enabled::open_chamfer(state, *feature),
-            Self::PreviewFilletEdit(request) | Self::EditFilletRadius(request) => {
-                blend_enabled::edit(state, request)
-            }
+            Self::PreviewFilletEdit(r) | Self::EditFilletRadius(r) => blend_enabled::edit(state, r),
             Self::PreviewChamferEdit(request) | Self::EditChamferDistance(request) => {
                 blend_enabled::edit_chamfer(state, request)
             }
@@ -384,24 +418,9 @@ impl GuiShellAction {
                 extrude_enabled::commit_draft(state, draft, name.as_deref())
             }
             Self::PreviewExtrude(None) => true,
-            Self::OpenExtrudeEdit(feature) => {
-                state.extrude_available
-                    && state.document.is_some()
-                    && state.authoring == GuiAuthoringContext::Part
-                    && !state.transaction_open
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|browser| browser.extrusion_edits.contains_key(feature))
-            }
+            Self::OpenExtrudeEdit(feature) => extrude_enabled::open_edit(state, *feature),
             Self::EditExtrudeDistance(request) | Self::PreviewExtrudeEdit(request) => {
-                state.extrude_available
-                    && state.document == Some(request.document)
-                    && !state.transaction_open
-                    && !request.distance.trim().is_empty()
-                    && state.browser.as_ref().is_some_and(|browser| {
-                        browser.extrusion_edits.contains_key(&request.feature)
-                    })
+                extrude_enabled::edit_distance(state, request)
             }
             Self::ValidateExtrudeDistance { document, .. } => {
                 state.document == Some(*document) && state.extrude_available
@@ -422,30 +441,18 @@ impl GuiShellAction {
             }
             Self::OpenHistoryBrowser => !state.histories.is_empty(),
             Self::JumpHistoryTo { document, position } => {
-                !state.transaction_open
-                    && state.histories.iter().any(|history| {
-                        history.document == *document
-                            && *position >= 0
-                            && usize::try_from(*position).ok().is_some_and(|position| {
-                                position <= history.entries.as_ref().map_or(0, Vec::len)
-                            })
-                    })
+                create_enabled::jump_history_enabled(state, *document, *position)
             }
             Self::SetSelectionMode(_)
             | Self::OpenSelectionFilter
             | Self::SetSelectionEnabled { .. }
             | Self::MoveSelectionKind { .. }
             | Self::ResetSelectionFilter => {
+                use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_PART};
                 state.document.is_some()
                     && !state.transaction_open
                     && state.authoring != crate::GuiAuthoringContext::Sketch
-                    && matches!(
-                        state.document_type,
-                        Some(
-                            oblikovati_api::types::DOCUMENT_PART
-                                | oblikovati_api::types::DOCUMENT_ASSEMBLY
-                        )
-                    )
+                    && matches!(state.document_type, Some(DOCUMENT_PART | DOCUMENT_ASSEMBLY))
             }
             Self::Undo => state.undo_label.is_some() && !state.active_express(),
             Self::Redo => state.redo_label.is_some() && !state.active_express(),
@@ -456,34 +463,26 @@ impl GuiShellAction {
                 sketch_enabled::selected_face(state, *document, key)
             }
             Self::CloseFaceProperties => state.face_properties.is_some(),
+            Self::SpatialSketch(action) => action.enabled(state),
             Self::ChooseSketchPlane
             | Self::ChooseSketchPlaneForExtrude
             | Self::StartSketchOn(_)
             | Self::StartSketchOnWorkPlane(_)
             | Self::StartSketchAt { .. } => state.authoring == GuiAuthoringContext::Part,
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
-            Self::Dimension(crate::GuiDimensionAction::Apply { id, .. }) => {
-                state
-                    .dimension_draft
-                    .as_ref()
-                    .is_some_and(|draft| draft.id == *id)
-                    && !state.transaction_open
-            }
-            Self::Dimension(crate::GuiDimensionAction::Cancel { id }) => {
-                sketch_enabled::dimension_cancel(state, *id)
-            }
+            Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
             Self::ToggleSketchFormat(_) => sketch_enabled::format_available(state),
             Self::PlaceSketchTool(tool) => sketch_enabled::placement_available(state, *tool),
-            Self::Dimension(crate::GuiDimensionAction::Start)
-            | Self::ConstrainSketch(_)
-            | Self::FinishSketch => {
+            Self::ConstrainSketch(_) | Self::FinishSketch => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
             }
-            Self::SetMarkingMenu(_)
+            Self::DismissSketchContext { .. }
+            | Self::SetMarkingMenu(_)
             | Self::SetMarkingMenuPreferences(..)
             | Self::SetKeymap(_)
             | Self::NewPart
             | Self::Home => true,
+            _ => false,
         }
     }
 }

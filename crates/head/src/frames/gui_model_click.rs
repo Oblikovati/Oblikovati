@@ -11,6 +11,9 @@ pub(super) fn project_cues(window: &dyn HeadWindow, commands: &mut GuiCommandSta
         .is_some_and(|(toolbar, cue)| toolbar.position == cue.position);
     project_cue(window, &mut commands.face_toolbar_anchor);
     project_extrude_handle(window, commands);
+    project_ucs_triads(window, commands);
+    project_cog_triad(window, commands);
+    project_ruled_surface_arrow(window, commands);
     if shared {
         commands
             .model_pick_cue
@@ -51,6 +54,42 @@ fn project_extrude_handle(window: &dyn HeadWindow, commands: &mut GuiCommandStat
     }
 }
 
+fn project_ucs_triads(window: &dyn HeadWindow, commands: &mut GuiCommandState) {
+    for triad in &mut commands.ucs.triads {
+        project_single_triad(window, triad);
+    }
+    if let Some(active) = commands.ucs.active.as_mut()
+        && let Some(preview) = active.preview_triad.as_mut()
+    {
+        project_single_triad(window, preview);
+    }
+}
+
+fn project_single_triad(window: &dyn HeadWindow, triad: &mut oblikovati_gui::GuiUcsTriad) {
+    triad.origin_pixel = window.model_pixel(triad.origin_world).ok();
+    triad.x_pixel = window.model_pixel(triad.x_tip_world).ok();
+    triad.y_pixel = window.model_pixel(triad.y_tip_world).ok();
+    triad.z_pixel = window.model_pixel(triad.z_tip_world).ok();
+}
+
+fn project_cog_triad(window: &dyn HeadWindow, commands: &mut GuiCommandState) {
+    if let Some(triad) = commands.view_visibility.cog_triad.as_mut() {
+        triad.origin_pixel = window.model_pixel(triad.origin_world).ok();
+        triad.x_pixel = window.model_pixel(triad.x_tip_world).ok();
+        triad.y_pixel = window.model_pixel(triad.y_tip_world).ok();
+        triad.z_pixel = window.model_pixel(triad.z_tip_world).ok();
+    }
+}
+
+fn project_ruled_surface_arrow(window: &dyn HeadWindow, commands: &mut GuiCommandState) {
+    if let Some(preview) = commands.ruled_surface_preview.as_mut()
+        && let Some(arrow) = preview.arrow.as_mut()
+    {
+        arrow.origin_pixel = window.model_pixel(arrow.origin_world).ok();
+        arrow.tip_pixel = window.model_pixel(arrow.tip_world).ok();
+    }
+}
+
 fn project_cue(window: &dyn HeadWindow, cue: &mut Option<GuiModelPickCue>) {
     if let Some(anchor) = cue {
         match window.model_pixel(anchor.position) {
@@ -66,13 +105,14 @@ pub(super) fn dispatch(
     document: u64,
     (pixel, toggle, profile): ([i32; 2], bool, Option<GuiExtrudeProfilePick>),
 ) -> Result<bool, String> {
-    if let Some(profile) = profile
-        && owner.pick_extrude_profile(profile, window.view_line(pixel)?)?
-    {
-        if window.has_pending_ribbon_model_pick() {
-            window.resolve_ribbon_model_pick(false);
+    if let Some(profile) = profile {
+        let tolerance = profile_perimeter_tolerance(window)?;
+        if owner.pick_extrude_profile(profile, window.view_line(pixel)?, tolerance, toggle)? {
+            if window.has_pending_ribbon_model_pick() {
+                window.resolve_ribbon_model_pick(false);
+            }
+            return Ok(true);
         }
-        return Ok(true);
     }
     let result = select(window, owner, document, pixel, toggle);
     if !toggle && matches!(result, Ok(true)) {
@@ -111,6 +151,13 @@ pub(super) fn depth_window(window: &mut dyn HeadWindow) -> Result<Option<f64>, S
         return Ok(None);
     };
     crate::part_scene::pick_candidates::depth_window(window.view_camera()?.scale, height).map(Some)
+}
+pub(super) fn profile_perimeter_tolerance(window: &mut dyn HeadWindow) -> Result<f64, String> {
+    let Some([_, height]) = window.window_capture_extent()? else {
+        return Ok(0.05);
+    };
+    let scale = window.view_camera()?.scale;
+    Ok(((scale / f64::from(height.max(1))) * 8.0).clamp(0.01, 0.25))
 }
 
 #[cfg(test)]

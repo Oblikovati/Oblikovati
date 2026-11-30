@@ -79,7 +79,10 @@ fn sketch_tool(
 ) {
     let (position, size) = icons.appearance.flyout_cell(index);
     icons.cursor(ui, origin, position);
-    if tool == crate::GuiSketchTool::Line {
+    if matches!(
+        tool,
+        crate::GuiSketchTool::Line | crate::GuiSketchTool::Fillet
+    ) {
         crate::sketch_flyouts::sketch_tool_flyout_button(ui, state, actions, tool, icons);
         return;
     }
@@ -135,7 +138,39 @@ pub(super) fn modify(
             "Move",
             GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start),
         ),
+        (
+            "Copy",
+            GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Start),
+        ),
+        (
+            "Rotate",
+            GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start),
+        ),
+        (
+            "Scale",
+            GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start),
+        ),
+        (
+            "Stretch",
+            GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Start),
+        ),
         ("Delete", GuiShellAction::DeleteSketchSelection),
+        (
+            "Trim",
+            GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start),
+        ),
+        (
+            "Extend",
+            GuiShellAction::SketchExtend(crate::GuiSketchExtendAction::Start),
+        ),
+        (
+            "Split",
+            GuiShellAction::SketchSplit(crate::GuiSketchSplitAction::Start),
+        ),
+        (
+            "Offset",
+            GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start),
+        ),
     ]
     .into_iter()
     .enumerate()

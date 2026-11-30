@@ -35,6 +35,113 @@ pub(super) fn feature_edit_action(
     if browser.unwrap_edits.contains_key(&feature.id) {
         return GuiShellAction::Unwrap(crate::GuiUnwrapAction::OpenEdit(feature.id));
     }
+    if browser.hole_edits.contains_key(&feature.id) {
+        return GuiShellAction::Hole(crate::GuiHoleAction::OpenEdit(feature.id));
+    }
+    if browser.slot_edits.contains_key(&feature.id) {
+        return GuiShellAction::Slot(crate::GuiSlotAction::OpenEdit(feature.id));
+    }
+    if browser.combine_edits.contains_key(&feature.id) {
+        return GuiShellAction::Combine(crate::GuiCombineAction::OpenEdit(feature.id));
+    }
+    if browser.draft_edits.contains_key(&feature.id) {
+        return GuiShellAction::Draft(crate::GuiDraftAction::OpenEdit(feature.id));
+    }
+    if browser.delete_face_edits.contains_key(&feature.id) {
+        return GuiShellAction::DeleteFace(crate::GuiDeleteFaceAction::OpenEdit(feature.id));
+    }
+    if browser.replace_face_edits.contains_key(&feature.id) {
+        return GuiShellAction::ReplaceFace(crate::GuiReplaceFaceAction::OpenEdit(feature.id));
+    }
+    if browser.direct_edit_edits.contains_key(&feature.id) {
+        return GuiShellAction::DirectEdit(crate::GuiDirectEditAction::OpenEdit {
+            feature: feature.id,
+            operation: None,
+        });
+    }
+    if browser.split_edits.contains_key(&feature.id) {
+        return GuiShellAction::Split(crate::GuiSplitAction::OpenEdit(feature.id));
+    }
+    if browser.surface_trim_edits.contains_key(&feature.id) {
+        return GuiShellAction::SurfaceTrim(crate::GuiSurfaceTrimAction::OpenEdit(feature.id));
+    }
+    if browser.sculpt_edits.contains_key(&feature.id) {
+        return GuiShellAction::Sculpt(crate::GuiSculptAction::OpenEdit(feature.id));
+    }
+    if browser.finish_edits.contains_key(&feature.id) {
+        return GuiShellAction::Finish(crate::GuiFinishAction::OpenEdit(feature.id));
+    }
+    if browser.imate_edits.contains_key(&feature.id) {
+        return GuiShellAction::IMate(crate::GuiIMateAction::OpenEdit(feature.id));
+    }
+    if browser.extend_surface_edits.contains_key(&feature.id) {
+        return GuiShellAction::ExtendSurface(crate::GuiExtendSurfaceAction::OpenEdit(feature.id));
+    }
+    if browser.boundary_patch_edits.contains_key(&feature.id) {
+        return GuiShellAction::BoundaryPatch(crate::GuiBoundaryPatchAction::OpenEdit(feature.id));
+    }
+    if browser.ruled_surface_edits.contains_key(&feature.id) {
+        return GuiShellAction::RuledSurface(crate::GuiRuledSurfaceAction::OpenEdit(feature.id));
+    }
+    if browser.circular_pattern_edits.contains_key(&feature.id) {
+        return GuiShellAction::CircularPattern(crate::GuiCircularPatternAction::OpenEdit(
+            feature.id,
+        ));
+    }
+    if browser.mirror_edits.contains_key(&feature.id) {
+        return GuiShellAction::Mirror(crate::GuiMirrorAction::OpenEdit(feature.id));
+    }
+    if browser.fit_mesh_face_edits.contains_key(&feature.id) {
+        return GuiShellAction::FitMeshFace(crate::GuiFitMeshFaceAction::OpenEdit(feature.id));
+    }
+    if browser.freeform_features.contains(&feature.id) {
+        return GuiShellAction::Freeform(crate::GuiFreeformAction::OpenEdit(feature.id));
+    }
+    if browser.simplify_edits.contains_key(&feature.id) {
+        return GuiShellAction::Simplify(crate::GuiSimplifyAction::OpenEdit(feature.id));
+    }
+    if browser
+        .part_rectangular_pattern_edits
+        .contains_key(&feature.id)
+    {
+        return GuiShellAction::RectangularPattern(crate::GuiRectangularPatternAction::OpenEdit(
+            feature.id,
+        ));
+    }
+    if browser
+        .sketch_driven_pattern_edits
+        .contains_key(&feature.id)
+    {
+        return GuiShellAction::SketchDrivenPattern(crate::GuiSketchDrivenPatternAction::OpenEdit(
+            feature.id,
+        ));
+    }
+    if browser.move_body_edits.contains_key(&feature.id) {
+        return GuiShellAction::OpenMoveBodyEdit(feature.id);
+    }
+    if browser.bend_part_edits.contains_key(&feature.id) {
+        return GuiShellAction::BendPart(crate::GuiBendPartAction::OpenEdit(feature.id));
+    }
+    if browser.repair_bodies_entries.contains_key(&feature.id) {
+        return GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::EnterEnvironment(
+            feature.id,
+        ));
+    }
+    if browser.shell_v2_edits.contains_key(&feature.id) {
+        return GuiShellAction::OpenShellEdit(feature.id);
+    }
+    if browser.thread_edits.contains_key(&feature.id) {
+        return GuiShellAction::Thread(crate::GuiThreadAction::OpenEdit(feature.id));
+    }
+    if browser.thicken_offset_edits.contains_key(&feature.id) {
+        return GuiShellAction::ThickenOffset(crate::GuiThickenOffsetAction::OpenEdit(feature.id));
+    }
+    if browser.stitch_edits.contains_key(&feature.id) {
+        return GuiShellAction::Stitch(crate::GuiStitchAction::OpenEdit(feature.id));
+    }
+    if browser.mark_edits.contains_key(&feature.id) {
+        return GuiShellAction::Mark(crate::GuiMarkAction::OpenEdit(feature.id));
+    }
     if browser.chamfer_edits.contains_key(&feature.id) {
         return GuiShellAction::OpenChamferEdit(feature.id);
     }
@@ -44,14 +151,32 @@ pub(super) fn feature_edit_action(
     GuiShellAction::OpenExtrudeEdit(feature.id)
 }
 
+pub(super) fn push_double_click_action(
+    state: &GuiCommandState,
+    browser: &GuiModelBrowser,
+    feature: &GuiBrowserFeature,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if let Some(action) = feature_double_click_action(browser, feature)
+        && action.enabled(state)
+    {
+        actions.push(action);
+    }
+}
+
 pub(super) fn feature_double_click_action(
     browser: &GuiModelBrowser,
     feature: &GuiBrowserFeature,
-) -> GuiShellAction {
-    if browser.derive_edits.contains_key(&feature.id) {
-        return GuiShellAction::Derive(crate::GuiDeriveAction::OpenSource(feature.id));
+) -> Option<GuiShellAction> {
+    if browser.copy_object_edits.contains_key(&feature.id) {
+        return None;
     }
-    feature_edit_action(browser, feature)
+    if browser.derive_edits.contains_key(&feature.id) {
+        return Some(GuiShellAction::Derive(crate::GuiDeriveAction::OpenSource(
+            feature.id,
+        )));
+    }
+    Some(feature_edit_action(browser, feature))
 }
 
 pub(super) fn feature_edit_label(
@@ -60,6 +185,8 @@ pub(super) fn feature_edit_label(
 ) -> &'static str {
     if browser.derive_edits.contains_key(&feature.id) {
         "Edit Derived Part"
+    } else if browser.imate_edits.contains_key(&feature.id) {
+        "Edit iMate"
     } else {
         "Edit Feature"
     }
@@ -69,4 +196,26 @@ pub(super) fn loft_edit_action(feature: &GuiBrowserFeature) -> Option<GuiShellAc
     (feature.kind == "Loft").then_some(GuiShellAction::Loft(crate::GuiLoftAction::OpenEdit(
         feature.id,
     )))
+}
+
+pub(super) fn datum_visibility_menu_item(
+    ui: &imgui::Ui,
+    state: &crate::GuiCommandState,
+    browser: &GuiModelBrowser,
+    feature: &GuiBrowserFeature,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if !matches!(feature.kind, "Work Plane" | "Work Axis" | "Work Point") {
+        return;
+    }
+    let visible = !browser.hidden_datums.contains(&feature.id);
+    if ui.menu_item_config("Visibility").selected(visible).build() {
+        actions.push(GuiShellAction::BrowserChoice {
+            document: state.document.unwrap_or(0),
+            choice: crate::GuiBrowserChoice::DatumVisible {
+                feature: feature.id,
+                visible: !visible,
+            },
+        });
+    }
 }

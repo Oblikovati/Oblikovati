@@ -2,9 +2,33 @@
 use super::{DocumentSnapshot, RecipeReservations};
 use crate::{
     document_sketch::DocumentSketchId,
-    sketch::{Sketch2D, SketchEntityEditError, SketchEntityId, SketchError, SketchLineSplitReport},
+    sketch::{
+        Sketch2D, SketchEntityEditError, SketchEntityId, SketchError, SketchLineSplitReport,
+        SketchSplitEdit, SketchSplitReport,
+    },
 };
 impl DocumentSnapshot {
+    /// Apply a planned curve split edit in one sketch; reservations survive later rejection.
+    /// Example: `snapshot.split_sketch_curve(sketch, &edit, reservations)?;`.
+    pub fn split_sketch_curve(
+        &mut self,
+        sketch: DocumentSketchId,
+        edit: &SketchSplitEdit,
+        reservations: &mut RecipeReservations<'_>,
+    ) -> Result<SketchSplitReport, SketchEntityEditError> {
+        let source = self
+            .sketches
+            .get(sketch)
+            .map_err(SketchEntityEditError::Sketch)?;
+        let mut geometry = source.geometry().clone();
+        let report =
+            geometry.apply_split_edit(edit, &mut || reservations.allocate_sketch_entity())?;
+        self.sketches
+            .replace_geometry(sketch, geometry)
+            .map_err(SketchEntityEditError::Sketch)?;
+        Ok(report)
+    }
+
     /// Split the first selected line after validating the complete selection; reservations survive later rejection.
     /// Example: `snapshot.split_sketch_line(sketch, &[line], [2.0, 0.0], reservations)?;`.
     pub fn split_sketch_line(

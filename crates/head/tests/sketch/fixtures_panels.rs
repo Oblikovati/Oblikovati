@@ -133,4 +133,15 @@ impl ApplicationWorld {
         rows.sort_by(|first, second| first.center()[1].total_cmp(&second.center()[1]));
         rows.into_iter().map(|run| run.text.clone()).collect()
     }
+    pub fn focus_click(&mut self, position: [i32; 2]) {
+        self.pump(vec![
+            oblikovati_viewport::ViewportEvent::Focus(true),
+            oblikovati_viewport::ViewportEvent::Input(oblikovati_viewport::ViewportInput::Motion {
+                position,
+                modifiers: Default::default(),
+            }),
+        ]);
+        self.click(position);
+        self.pump(Vec::new());
+    }
 }

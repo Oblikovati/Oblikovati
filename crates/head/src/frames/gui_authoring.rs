@@ -46,6 +46,27 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.set_document_units_from_gui(*document, request)
         }
         GuiShellAction::CreateDrawingBaseView(request) => owner.base_view_from_gui(request),
+        GuiShellAction::CreateDrawingProjectedViews(request) => {
+            owner.projected_views_from_gui(request)
+        }
+        GuiShellAction::CreateDrawingAuxiliaryView(request) => {
+            owner.auxiliary_view_from_gui(request)
+        }
+        GuiShellAction::CreateDrawingDetailView(request) => owner.detail_view_from_gui(request),
+        GuiShellAction::EditDrawingDetailProperties(request) => {
+            owner.edit_detail_properties_from_gui(request)
+        }
+        GuiShellAction::DrawingSection(action) => owner.drawing_section_from_gui(action),
+        GuiShellAction::DrawingBreak(action) => owner.drawing_break_from_gui(action),
+        GuiShellAction::DrawingBreakOut(action) => owner.drawing_break_out_from_gui(action),
+        GuiShellAction::DrawingSlice(action) => owner.drawing_slice_from_gui(action),
+        GuiShellAction::DrawingOverlay(action) => owner.drawing_overlay_from_gui(action),
+        GuiShellAction::DrawingCrop(action) => owner.drawing_crop_from_gui(action),
+        GuiShellAction::DrawingDimension(action) => owner.drawing_dimension_from_gui(action),
+        GuiShellAction::DrawingSheet(action) => owner.drawing_sheet_from_gui(action),
+        GuiShellAction::SetDrawingViewAlignment(request) => {
+            owner.drawing_view_alignment_from_gui(request)
+        }
         GuiShellAction::PlaceComponent { assembly, request } => {
             owner.place_component_from_gui(*assembly, request)
         }
@@ -59,7 +80,13 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.preview_component_file_from_gui(*assembly, path)
         }
         GuiShellAction::PreviewDrawingBaseView(request) => {
-            owner.base_view_preview_from_gui(request.as_ref())
+            owner.base_view_preview_from_gui(request.as_deref())
+        }
+        GuiShellAction::PreviewDrawingProjectedViews(request) => {
+            owner.projected_views_preview_from_gui(request.as_deref())
+        }
+        GuiShellAction::PreviewDrawingAuxiliaryView(request) => {
+            owner.auxiliary_view_preview_from_gui(request.as_deref())
         }
         GuiShellAction::SetUiScale(options) => owner.set_ui_scale_from_gui(*options),
         GuiShellAction::SetSketchOptions(options) => {
@@ -73,13 +100,25 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             oblikovati_gui::GuiOverlayCategory::UserWorkPlanes => {
                 owner.set_work_plane_overlays(*visible)
             }
+            oblikovati_gui::GuiOverlayCategory::ConstructionSurfaces => false,
         }),
+        GuiShellAction::ViewVisibility(action) => owner.view_visibility_from_gui(*action),
+        GuiShellAction::SectionView(action) => owner.section_view_from_gui(action.clone()),
+        GuiShellAction::CopyComponents(action) => owner.copy_components_from_gui(action.clone()),
+        GuiShellAction::AssemblyPlacement(action) => {
+            owner.assembly_placement_from_gui(action.clone())
+        }
         GuiShellAction::SetPartOptions(options) => owner.set_part_options_from_gui(*options),
         GuiShellAction::LineCommand(command) => owner.line_command_from_gui(*command),
         GuiShellAction::PrecisePoint(point) => owner.precise_point_from_gui(point),
         GuiShellAction::PreciseTriad(command) => owner.precise_triad_from_gui(*command),
         GuiShellAction::DeleteSketchRelation(id) => owner.delete_sketch_relation_from_gui(*id),
+        GuiShellAction::DismissConstraintDialog => owner.dismiss_constraint_dialog(),
+        GuiShellAction::DeleteContextConstraintGlyph { token, glyph } => {
+            owner.delete_context_constraint_glyph(*token, *glyph)
+        }
         GuiShellAction::SketchCurvature(action) => owner.sketch_curvature_from_gui(*action),
+        GuiShellAction::SketchSpline(action) => owner.sketch_spline_from_gui(*action),
         GuiShellAction::DismissSketchContext { token } => owner.dismiss_sketch_context(*token),
         GuiShellAction::SelectContextConstraintGlyph { token, glyph } => {
             owner.select_context_constraint_glyph(*token, *glyph)
@@ -95,6 +134,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         }
         GuiShellAction::SelectSketchContextCandidate { token, entity } => {
             owner.select_sketch_context_candidate(*token, *entity)
+        }
+        GuiShellAction::SelectSketchContextDimension { token, dimension } => {
+            owner.select_sketch_context_dimension(*token, *dimension)
         }
         GuiShellAction::ToggleCenterPointFormat => owner.toggle_center_point_format_from_gui(),
         GuiShellAction::SetCenterPoint { point, center } => {

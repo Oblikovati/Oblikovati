@@ -29,6 +29,7 @@ impl Sketch2D {
     }
     pub(in crate::sketch) fn same_spline_recipes(&self, other: &Self) -> bool {
         self.splines == other.splines
+            && self.spline_handles == other.spline_handles
             && self.offset_splines.len() == other.offset_splines.len()
             && self
                 .offset_splines

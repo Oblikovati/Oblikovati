@@ -20,19 +20,30 @@ pub struct GuiModelBrowser {
     pub has_origin: bool,
     /// Part members owned by the document, including its active member.
     pub model_states: Option<oblikovati_model::model_state::ModelStateMembers>,
+    /// Authored iPart factory table, if present on this part document.
+    pub ipart_factory: Option<oblikovati_model::ipart_factory::IpartFactory>,
+    /// Document parameters offered in the iPart Author Parameters tab.
+    pub ipart_parameters: Vec<crate::GuiIpartParameterCandidate>,
     /// Persisted part views, including the active row and stored display settings.
     pub part_design_views: Option<oblikovati_model::part_design_view::PartDesignViews>,
     pub sketches: Vec<GuiBrowserSketch>,
+    pub analyses: Vec<crate::GuiBrowserAnalysis>,
     /// Definitions and their placed instances, in authored order.
     pub block_definitions: Vec<String>,
     pub block_instances: Vec<GuiBrowserBlockInstance>,
     /// Rectangular patterns owned by each sketch.
     pub rectangular_patterns: Vec<GuiBrowserRectangularPattern>,
+    /// Circular patterns owned by each sketch.
+    pub circular_patterns: Vec<GuiBrowserCircularPattern>,
     pub features: Vec<GuiBrowserFeature>,
+    /// Authored datum features currently marked hidden in the model.
+    pub hidden_datums: std::collections::BTreeSet<FeatureId>,
     /// Authored output and path of each saved Loft.
     pub loft_edits: std::collections::BTreeMap<FeatureId, crate::GuiLoftEditSeed>,
     /// Authored options for editable Sweep features.
     pub sweep_edits: std::collections::BTreeMap<FeatureId, crate::GuiSweepEditSeed>,
+    /// Authored Helical Curve seeds for editable 3D sketch helices, keyed by `(sketch_id, helix_id)`.
+    pub helical_curve_edits: std::collections::BTreeMap<(u64, u64), crate::GuiHelicalCurveEditSeed>,
     /// Authored options for editable Revolve features.
     pub revolve_edits: std::collections::BTreeMap<FeatureId, crate::GuiRevolveEditSeed>,
     /// Authored options for editable Coil features.
@@ -49,18 +60,100 @@ pub struct GuiModelBrowser {
     pub import_edits: std::collections::BTreeMap<FeatureId, crate::GuiImportEditSeed>,
     /// Authored options for editable Unwrap features.
     pub unwrap_edits: std::collections::BTreeMap<FeatureId, crate::GuiUnwrapEditSeed>,
+    /// Authored options for editable Hole features.
+    pub hole_edits: std::collections::BTreeMap<FeatureId, crate::GuiHoleEditSeed>,
+    /// Authored options for editable Slot features.
+    pub slot_edits: std::collections::BTreeMap<FeatureId, crate::GuiSlotEditSeed>,
+    /// Authored options for editable Combine features.
+    pub combine_edits: std::collections::BTreeMap<FeatureId, crate::GuiCombineEditSeed>,
+    /// Authored options for editable Draft features.
+    pub draft_edits: std::collections::BTreeMap<FeatureId, crate::GuiDraftEditSeed>,
+    /// Authored options for editable Thread features.
+    pub thread_edits: std::collections::BTreeMap<FeatureId, crate::GuiThreadEditSeed>,
+    /// Authored options for editable Delete Face features.
+    pub delete_face_edits: std::collections::BTreeMap<FeatureId, crate::GuiDeleteFaceEditSeed>,
+    /// Authored options for editable Replace Face features.
+    pub replace_face_edits: std::collections::BTreeMap<FeatureId, crate::GuiReplaceFaceEditSeed>,
+    /// Authored options for editable Thicken/Offset features.
+    pub thicken_offset_edits:
+        std::collections::BTreeMap<FeatureId, crate::GuiThickenOffsetEditSeed>,
+    /// Authored options for editable Surface Stitch features.
+    pub stitch_edits: std::collections::BTreeMap<FeatureId, crate::GuiStitchEditSeed>,
+    /// Authored operations for editable Direct Edit features.
+    pub direct_edit_edits: std::collections::BTreeMap<FeatureId, crate::GuiDirectEditEditSeed>,
+    /// Authored options for editable Split features.
+    pub split_edits: std::collections::BTreeMap<FeatureId, crate::GuiSplitEditSeed>,
+    /// Authored options for editable Surface Trim features.
+    pub surface_trim_edits: std::collections::BTreeMap<FeatureId, crate::GuiSurfaceTrimEditSeed>,
+    pub sculpt_edits: std::collections::BTreeMap<FeatureId, crate::GuiSculptEditSeed>,
+    /// Authored options for editable Mark features.
+    pub mark_edits: std::collections::BTreeMap<FeatureId, crate::GuiMarkEditSeed>,
+    /// Authored options for editable Finish features.
+    pub finish_edits: std::collections::BTreeMap<FeatureId, crate::GuiFinishEditSeed>,
+    /// Authored options for editable iMate features.
+    pub imate_edits: std::collections::BTreeMap<FeatureId, crate::GuiIMateEditSeed>,
+    /// Authored options for editable Ruled Surface features.
+    pub ruled_surface_edits: std::collections::BTreeMap<FeatureId, crate::GuiRuledSurfaceEditSeed>,
+    /// Authored UCS features mapped to their persisted visibility flag.
+    pub ucs_features: std::collections::BTreeMap<FeatureId, bool>,
+    /// Authored options for editable Extend Surface features.
+    pub extend_surface_edits:
+        std::collections::BTreeMap<FeatureId, crate::GuiExtendSurfaceEditSeed>,
+    /// Authored options for editable Boundary Patch features.
+    pub boundary_patch_edits:
+        std::collections::BTreeMap<FeatureId, crate::GuiBoundaryPatchEditSeed>,
+    /// Authored options for editable Circular Pattern features.
+    pub circular_pattern_edits:
+        std::collections::BTreeMap<FeatureId, crate::GuiCircularPatternEditSeed>,
+    /// Authored options for editable Mirror features.
+    pub mirror_edits: std::collections::BTreeMap<FeatureId, crate::GuiMirrorEditSeed>,
+    /// Authored options for editable Fit Mesh Face features.
+    pub fit_mesh_face_edits: std::collections::BTreeMap<FeatureId, crate::GuiFitMeshFaceEditSeed>,
+    /// Authored Freeform features (`Form1`, ...) that can be reopened for Freeform editing.
+    pub freeform_features: std::collections::BTreeSet<FeatureId>,
+    /// Authored options for editable Simplify features.
+    pub simplify_edits: std::collections::BTreeMap<FeatureId, crate::GuiSimplifyEditSeed>,
+    /// Authored options for editable Part Rectangular Pattern features.
+    pub part_rectangular_pattern_edits:
+        std::collections::BTreeMap<FeatureId, crate::GuiRectangularPatternEditSeed>,
+    /// Authored options for editable Sketch Driven Pattern features.
+    pub sketch_driven_pattern_edits:
+        std::collections::BTreeMap<FeatureId, crate::GuiSketchDrivenPatternEditSeed>,
+    /// Auto-detected completed point sketch for Sketch Driven Pattern.
+    pub sketch_driven_pattern_auto_points: Option<crate::GuiSketchDrivenPatternAutoPoints>,
+    /// Authored entries for editable Move Bodies features.
+    pub move_body_edits: std::collections::BTreeMap<FeatureId, crate::GuiMoveBodyEditSeed>,
+    /// Authored options for Copy Object / Composite features (Redefine context menu).
+    pub copy_object_edits: std::collections::BTreeMap<FeatureId, crate::GuiCopyObjectEditSeed>,
+    /// Authored options for editable Bend Part features.
+    pub bend_part_edits: std::collections::BTreeMap<FeatureId, crate::GuiBendPartEditSeed>,
+    /// Authored Repair Bodies entries and their diagnostic badges.
+    pub repair_bodies_entries:
+        std::collections::BTreeMap<FeatureId, crate::GuiRepairBodiesEntrySeed>,
     /// Named imported mesh entries listed under the 3rd Party browser folder.
     pub third_party_entries: Vec<String>,
     /// Editable extrusion distance sources, indexed by their current feature identities.
     pub extrusion_edits: std::collections::BTreeMap<FeatureId, GuiExtrudeEditSeed>,
     /// Authored radius expressions for editable Fillet features.
     pub fillet_edits: std::collections::BTreeMap<FeatureId, GuiFilletEditSeed>,
+    /// Full v1/v2 authored Fillet settings for Properties panel hydration.
+    pub fillet_v2_edits: std::collections::BTreeMap<FeatureId, crate::GuiFilletV2EditSeed>,
+    pub chamfer_v2_edits: std::collections::BTreeMap<FeatureId, crate::GuiChamferV2EditSeed>,
+    pub shell_v2_edits: std::collections::BTreeMap<FeatureId, crate::GuiShellV2EditSeed>,
     /// Authored distance expressions for editable Chamfer features.
     pub chamfer_edits: std::collections::BTreeMap<FeatureId, GuiFilletEditSeed>,
     /// Placed components in assembly order, including their reference status.
     pub occurrences: Vec<GuiBrowserOccurrence>,
+    /// Assembly component pattern nodes listed beneath root occurrences.
+    pub component_patterns: Vec<crate::GuiBrowserComponentPattern>,
+    /// Top-level assembly relationships listed under the Relationships folder.
+    pub assembly_relationships: Vec<String>,
     /// The selected occurrence path, scoped to the current document generations.
     pub selected_occurrence: Option<GuiOccurrencePath>,
+    /// The browser-focused occurrence path, retained when empty viewport space clears shading.
+    pub focused_occurrence: Option<GuiOccurrencePath>,
+    /// Active assembly viewport Select Other candidate list, when overlapping occurrences were picked.
+    pub assembly_select_other: Option<GuiAssemblySelectOther>,
     pub selected_sketches: Vec<DocumentSketchId>,
     /// The feature row a press chose.
     pub selected_feature: Option<FeatureId>,
@@ -110,9 +203,16 @@ pub struct GuiBrowserOccurrence {
     pub name: String,
     pub component: String,
     pub suppressed: bool,
+    pub hidden: bool,
+    pub disabled: bool,
+    pub grounded: bool,
     pub virtual_: bool,
+    pub bom_default: String,
+    pub bom_override: String,
+    pub component_kind: oblikovati_model::assembly_in_place::InPlaceComponentKind,
     pub deferred: bool,
     pub error: Option<String>,
+    pub relationships: Vec<String>,
     pub children: Vec<GuiBrowserOccurrence>,
 }
 /// Pattern identity, authored settings and spacing source text for the browser editor.
@@ -122,6 +222,13 @@ pub struct GuiBrowserRectangularPattern {
     pub ordinal: usize,
     pub pattern: oblikovati_model::sketch::SketchRectangularPattern,
     pub spacing: Result<[String; 2], String>,
+}
+/// Circular sketch pattern identity and browser ordinal.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiBrowserCircularPattern {
+    pub sketch: DocumentSketchId,
+    pub ordinal: usize,
+    pub pattern: oblikovati_model::sketch::SketchCircularPattern,
 }
 /// A placed block's document identity and browser caption.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -307,4 +414,17 @@ impl GuiBrowserSketch {
         }
         Ok(())
     }
+}
+
+/// Active assembly viewport Select Other candidate state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiAssemblySelectOther {
+    /// Overlapping occurrence candidates in pick order (`(display_name, path)`).
+    pub candidates: Vec<(String, GuiOccurrencePath)>,
+    /// Index of the currently active candidate in `candidates`.
+    pub active_index: usize,
+    /// Whether the floating Select Other candidate control is visible.
+    pub control_open: bool,
+    /// Whether the dropdown candidate list is expanded.
+    pub list_open: bool,
 }

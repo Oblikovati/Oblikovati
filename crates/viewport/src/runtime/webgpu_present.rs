@@ -4,6 +4,29 @@ use super::{Viewport, ViewportCapture, ViewportPresentation};
 use martensite_webgpu::WebGpuRenderViewExt;
 
 impl Viewport {
+    /// Update the active browser device pixel ratio on web viewports (no-op on desktop targets).
+    /// Example: `view.set_device_pixel_ratio(1.5);`.
+    pub fn set_device_pixel_ratio(&mut self, device_pixel_ratio: f64) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(super::ViewTarget::Native(native)) = self.target.as_ref() {
+            native.set_device_pixel_ratio(device_pixel_ratio);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = device_pixel_ratio;
+    }
+
+    /// Resize the viewport backing store and update the browser device pixel ratio together.
+    /// Example: `let actual = view.resize_with_scale([2160, 1350], 1.5)?;`.
+    pub fn resize_with_scale(
+        &mut self,
+        extent: [u32; 2],
+        device_pixel_ratio: f64,
+    ) -> Result<[u32; 2], String> {
+        let _ = crate::types::valid_extent(extent)?;
+        self.set_device_pixel_ratio(device_pixel_ratio);
+        self.resize(extent)
+    }
+
     /// Present once without blocking for pixel readback; returns false when the surface changed.
     /// Example: `view.present_frame()?` drives interactive WebGPU or desktop redraw loops.
     pub fn present_frame(&mut self) -> Result<bool, String> {

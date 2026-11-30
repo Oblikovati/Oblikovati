@@ -124,6 +124,7 @@ impl Keymap {
         let actions = [
             ("Create.Extrude", "Extrude", "E", &[][..]),
             ("Create.Revolve", "Revolve", "R", &[][..]),
+            ("Assemble.FreeMove", "Free Move", "V", &[][..]),
             ("edit.undo", "Undo", "Ctrl+Z", &[][..]),
             ("edit.redo", "Redo", "Ctrl+Y", &["Ctrl+Shift+Z"][..]),
             ("file.save", "Save", "Ctrl+S", &[][..]),
@@ -141,7 +142,11 @@ impl Keymap {
                     id: id.into(),
                     name: name.into(),
                     kind: "command".into(),
-                    default: String::new(),
+                    default: if id == "constraint-horizontal" {
+                        "-".into()
+                    } else {
+                        String::new()
+                    },
                     extra: Vec::new(),
                 })
                 .chain(

@@ -45,7 +45,7 @@ fn the_narrow_model_ribbon_shows_and_opens_its_last_group_without_scrolling() {
     request.extent = [780, 580];
     enter_part(&mut request);
     settle_ribbon(&mut engine, &mut request);
-    open_collapsed_panel(&mut engine, &mut request, "Simplification");
+    open_collapsed_panel(&mut engine, &mut request, "Simplifica...");
     assert!(ribbon_caption(&mut engine, &mut request, "Simplify", true)[0] < 780.);
 }
 

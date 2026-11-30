@@ -55,6 +55,7 @@ pub(super) fn projected_dimension_labels(
                     witnesses: projection.witnesses,
                     unit: annotation.unit.map(str::to_owned),
                     text: annotation.text,
+                    basic_box: annotation.basic_box,
                     role: annotation.role,
                     edit: annotation.edit,
                 });
@@ -155,6 +156,26 @@ pub(super) fn project_precise_triad(
     owner: &dyn HeadWork,
     commands: &mut oblikovati_gui::GuiCommandState,
 ) {
+    commands.work_axes = project_work_axes(window, owner);
+    project_work_point_overlays(window, commands);
+    commands.sketch_ellipse_axis_preview =
+        owner
+            .sketch_ellipse_axis_preview()
+            .and_then(|(plane, [first, second])| {
+                Some([
+                    window.sketch_pixel(plane, first).ok()?,
+                    window.sketch_pixel(plane, second).ok()?,
+                ])
+            });
+    if let Some(session) = commands.section_view.session.as_mut()
+        && let Some((anchor, ring)) = owner.active_section_guide_geometry()
+    {
+        session.toolbar_anchor = window.model_pixel(anchor).ok();
+        session.rotate_ring = ring
+            .into_iter()
+            .filter_map(|pt| window.model_pixel(pt).ok())
+            .collect();
+    }
     let Some(target) = commands.precise_target.as_mut() else {
         return;
     };
@@ -163,6 +184,71 @@ pub(super) fn project_precise_triad(
     };
     target.triad = window.sketch_pixel(plane, at).ok().map(triad_pixels);
     target.origin_triad = window.sketch_pixel(plane, [0., 0.]).ok().map(triad_pixels);
+}
+fn project_work_axes(
+    window: &dyn HeadWindow,
+    owner: &dyn HeadWork,
+) -> Vec<oblikovati_gui::GuiWorkAxisDisplay> {
+    owner
+        .work_axis_displays(window.presentation_bounds())
+        .into_iter()
+        .filter_map(|segment| {
+            let start = window.model_pixel(segment.endpoints[0]).ok()?;
+            let end = window.model_pixel(segment.endpoints[1]).ok()?;
+            Some(oblikovati_gui::GuiWorkAxisDisplay {
+                id: segment.id,
+                name: segment.name,
+                ends: [start, end],
+                selected: segment.selected,
+            })
+        })
+        .collect()
+}
+fn project_work_point_overlays(
+    window: &dyn HeadWindow,
+    commands: &mut oblikovati_gui::GuiCommandState,
+) {
+    for marker in &mut commands.work_points {
+        marker.pixel = window.model_pixel(marker.position).ok();
+    }
+    if let Some(arrow) = commands
+        .repair_environment
+        .as_mut()
+        .and_then(|env| env.normal_arrow.as_mut())
+    {
+        let origin = arrow.origin_3d;
+        let tip = [
+            origin[0] + arrow.normal_3d[0] * 1.6,
+            origin[1] + arrow.normal_3d[1] * 1.6,
+            origin[2] + arrow.normal_3d[2] * 1.6,
+        ];
+        if let (Ok(o), Ok(t)) = (window.model_pixel(origin), window.model_pixel(tip)) {
+            arrow.origin_px = [o[0] as f32, o[1] as f32];
+            arrow.tip_px = [t[0] as f32, t[1] as f32];
+        }
+    }
+    let Some(grounded) = commands
+        .work_point
+        .as_mut()
+        .and_then(|wp| wp.grounded.as_mut())
+    else {
+        return;
+    };
+    let origin = grounded.coordinates;
+    grounded.screen_origin = window.model_pixel(origin).ok();
+    let span = 0.8;
+    let x = window
+        .model_pixel([origin[0] + span, origin[1], origin[2]])
+        .ok();
+    let y = window
+        .model_pixel([origin[0], origin[1] + span, origin[2]])
+        .ok();
+    let z = window
+        .model_pixel([origin[0], origin[1], origin[2] + span])
+        .ok();
+    if let (Some(x), Some(y), Some(z)) = (x, y, z) {
+        grounded.screen_axes = Some([x, y, z]);
+    }
 }
 fn triad_pixels(origin: [i32; 2]) -> [[i32; 2]; 3] {
     [
@@ -202,7 +288,8 @@ pub(super) fn origin_axis_lines(
     commands: &oblikovati_gui::GuiCommandState,
 ) -> Vec<oblikovati_gui::GuiOriginAxis> {
     if commands.document.is_none()
-        || commands.authoring != oblikovati_gui::GuiAuthoringContext::Part
+        || (commands.authoring != oblikovati_gui::GuiAuthoringContext::Part
+            && commands.document_type != Some(oblikovati_api::types::DOCUMENT_ASSEMBLY))
     {
         return Vec::new();
     }
@@ -243,7 +330,8 @@ pub(super) fn origin_plane_outlines(
     use oblikovati_gui::GuiOriginPlaneKind::{Xy, Xz, Yz};
     use oblikovati_model::sketch::SketchPlane;
     if commands.document.is_none()
-        || commands.authoring != oblikovati_gui::GuiAuthoringContext::Part
+        || (commands.authoring != oblikovati_gui::GuiAuthoringContext::Part
+            && commands.document_type != Some(oblikovati_api::types::DOCUMENT_ASSEMBLY))
     {
         return Vec::new();
     }

@@ -40,6 +40,7 @@ pub(crate) struct ObjectVisibility {
 pub enum GuiOverlayCategory {
     Sketches2D,
     UserWorkPlanes,
+    ConstructionSurfaces,
 }
 
 impl Default for ObjectVisibility {

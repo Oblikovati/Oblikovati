@@ -196,7 +196,7 @@ fn integrate_nonempty<'a>(
     }
     completed_integrals(&volume, area)
 }
-fn surface_integral(shape: &Shape) -> Result<f64, String> {
+pub(crate) fn surface_integral(shape: &Shape) -> Result<f64, String> {
     let mut surface = GProps::new();
     BRepGProp::surface_properties(shape, &mut surface, false, false)
         .map_err(|cause| cause.to_string())?;

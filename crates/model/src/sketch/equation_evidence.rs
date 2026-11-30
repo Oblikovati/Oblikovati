@@ -64,7 +64,9 @@ fn linear_indices(equation: &PlanarEquation, row: usize) -> Option<Vec<usize>> {
     Some(match equation {
         PlanarEquation::Coincident | PlanarEquation::PatternPointLink(_) => vec![row, row + 2],
         PlanarEquation::Coordinate(axis) => vec![*axis, *axis + 2],
-        PlanarEquation::Fix(_) | PlanarEquation::Ground(_) => vec![row],
+        PlanarEquation::Fix(_) | PlanarEquation::FixCircle { .. } | PlanarEquation::Ground(_) => {
+            vec![row]
+        }
         PlanarEquation::Midpoint => vec![row, row + 2, row + 4],
         PlanarEquation::ScalarLength { .. } => vec![0],
         _ => return None,
@@ -89,6 +91,15 @@ fn targets(
         }
         PlanarEquation::Fix(position) => {
             (*position.get(row)?, SketchTargetSource::AuthoredPosition)
+        }
+        PlanarEquation::FixCircle { center, radius } => {
+            let value = match row {
+                0 => center[0],
+                1 => center[1],
+                2 => *radius,
+                _ => return None,
+            };
+            (value, SketchTargetSource::AuthoredPosition)
         }
         PlanarEquation::Ground(positions) => (
             *positions.get(row / 2)?.get(row % 2)?,

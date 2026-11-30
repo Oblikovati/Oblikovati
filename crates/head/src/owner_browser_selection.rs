@@ -45,6 +45,50 @@ impl<
         feature: oblikovati_model::feature::FeatureId,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
+        if self.handle_work_axis_browser_feature(document, feature)? {
+            return Ok(true);
+        }
+        if let Some(changed) = self.handle_work_point_browser_feature(document, feature)? {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.handle_mirror_browser_feature(document, feature)? {
+            return Ok(changed);
+        }
+        if self.handle_rectangular_pattern_browser_feature(document, feature)? {
+            return Ok(true);
+        }
+        if let Some(changed) = self.handle_circular_pattern_browser_feature(document, feature)? {
+            return Ok(changed);
+        }
+        if let Some(changed) =
+            self.handle_sketch_driven_pattern_browser_feature(document, feature)?
+        {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.handle_move_body_browser_feature(document, feature)? {
+            return Ok(changed);
+        }
+        if self.create_features.repair_bodies.dialog_active {
+            return self.try_select_repair_body_feature(document, feature);
+        }
+        if let Some(changed) = self.handle_extract_ifeature_browser_feature(document, feature)? {
+            return Ok(changed);
+        }
+        let unchanged = self
+            .files
+            .workspace()
+            .session(document)
+            .ok()
+            .is_some_and(|session| {
+                session.selected_browser_feature() == Some(feature)
+                    && self.model_face.is_none()
+                    && self.model_edges.is_empty()
+                    && self.face_appearance_picks.is_empty()
+                    && self.selected_occurrence.is_none()
+            });
+        if unchanged {
+            return Ok(false);
+        }
         self.files
             .commands(document)
             .map_err(|cause| cause.to_string())?
@@ -198,7 +242,23 @@ impl<
         !session.in_transaction()
             && self.sketch_tool.is_none()
             && self.active_sketch_edit().is_some_and(|edit| {
-                edit.document == document && !session.selected_sketch_picks(edit.sketch).is_empty()
+                if edit.document != document {
+                    return false;
+                }
+                let picks = session.selected_sketch_picks(edit.sketch);
+                if picks.is_empty() {
+                    return false;
+                }
+                let Ok(sketch) = session.snapshot().sketches.get(edit.sketch) else {
+                    return false;
+                };
+                let geometry = sketch.geometry();
+                picks.iter().any(|pick| match pick.target() {
+                    oblikovati_session::selection::SketchPickTarget::Entity(id) => {
+                        !is_curve_owned_point(geometry, id)
+                    }
+                    _ => true,
+                })
             })
     }
     /// Re-resolve one current face before an action consumes its identity.
@@ -291,10 +351,16 @@ impl<
 pub(super) fn gui_sketch_selection<O: TransactionObserver>(
     session: &oblikovati_session::DocumentSession<O>,
 ) -> oblikovati_viewport::ViewportSketchSelection {
+    let picks = session.selected_editor_picks();
+    let spline_handles_hidden = picks.iter().any(|pick| {
+        matches!(
+            pick.target(),
+            oblikovati_session::selection::SketchPickTarget::Dimension(_)
+        )
+    });
     oblikovati_viewport::ViewportSketchSelection {
         sketches: session.selected_browser_sketches(),
-        entities: session
-            .selected_editor_picks()
+        entities: picks
             .iter()
             .filter_map(|pick| match pick.target() {
                 oblikovati_session::selection::SketchPickTarget::Entity(entity)
@@ -304,14 +370,52 @@ pub(super) fn gui_sketch_selection<O: TransactionObserver>(
                 _ => None,
             })
             .collect(),
+        spline_handles: picks
+            .iter()
+            .filter_map(|pick| match pick.target() {
+                oblikovati_session::selection::SketchPickTarget::SplineHandle {
+                    parent,
+                    fit_index,
+                } => Some((pick.sketch(), parent, fit_index)),
+                _ => None,
+            })
+            .collect(),
+        spline_handles_hidden,
     }
+}
+/// Block definition names in the active document for the sketch block dialogs.
+pub(super) fn gui_sketch_block_names<O: TransactionObserver>(
+    session: &oblikovati_session::DocumentSession<O>,
+) -> Vec<String> {
+    session
+        .snapshot()
+        .sketches
+        .block_definitions()
+        .iter()
+        .map(|definition| definition.name().to_owned())
+        .collect()
+}
+/// Selected dimensional constraints `(sketch_id, constraint_id)` in the active editor.
+pub(super) fn gui_selected_sketch_dimensions<O: TransactionObserver>(
+    session: &oblikovati_session::DocumentSession<O>,
+) -> Vec<(u64, u64)> {
+    session
+        .selected_editor_picks()
+        .iter()
+        .filter_map(|pick| match pick.target() {
+            oblikovati_session::selection::SketchPickTarget::Dimension(id) => {
+                Some((pick.sketch().0, id.0))
+            }
+            _ => None,
+        })
+        .collect()
 }
 /// A face a click chose in the view; it lasts until the next click, and no edit depends on it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct ChosenModelFace {
-    document: u64,
-    pub(super) feature: oblikovati_model::feature::FeatureId,
-    pub(super) key: Vec<u8>,
+pub(in crate::owner) struct ChosenModelFace {
+    pub(in crate::owner) document: u64,
+    pub(in crate::owner) feature: oblikovati_model::feature::FeatureId,
+    pub(in crate::owner) key: Vec<u8>,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ChosenModelEdge {
@@ -375,4 +479,18 @@ fn feature_condition(
     oblikovati_model::feature::FeatureSuppressionCondition::new(parameter, comparison, threshold)
         .map(Some)
         .map_err(|cause| cause.to_string())
+}
+
+fn is_curve_owned_point(
+    geometry: &oblikovati_model::sketch::Sketch2D,
+    id: oblikovati_model::sketch::SketchEntityId,
+) -> bool {
+    geometry.point(id).is_ok()
+        && (geometry.lines().iter().any(|l| l.endpoints.contains(&id))
+            || geometry.circles().iter().any(|c| c.center == id)
+            || geometry
+                .arcs()
+                .iter()
+                .any(|a| a.center == id || a.start == id || a.end == id)
+            || geometry.ellipses().iter().any(|e| e.center() == id))
 }

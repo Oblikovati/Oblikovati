@@ -4,7 +4,9 @@ use crate::{HeadDimensionAnnotation, HeadDimensionAnnotations};
 use oblikovati_gui::GuiDimensionLabelRole;
 use oblikovati_model::{document_sketch::PlacedSketch, history::DocumentSnapshot};
 #[path = "dimension_line.rs"]
-mod dimension_line;
+pub(in crate::owner) mod dimension_line;
+#[path = "dimension_tolerance_text.rs"]
+mod dimension_tolerance_text;
 
 impl<
     O: TransactionObserver,
@@ -15,7 +17,7 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
-    pub(super) fn dimension_annotations(&self) -> Result<HeadDimensionAnnotations, String> {
+    pub(crate) fn dimension_annotations(&self) -> Result<HeadDimensionAnnotations, String> {
         let mut output = HeadDimensionAnnotations::default();
         let Some(document) = self.files.workspace().active_document() else {
             return Ok(output);
@@ -224,26 +226,42 @@ pub(super) fn dimension_annotation(
     } else {
         GuiDimensionLabelRole::Driving
     };
-    let text = match (&role, &state.health) {
+    let linear_diameter = is_linear_diameter(geometry, id);
+    let stored = stored_expression(snapshot, state, quantity.dimension);
+    let (text, basic_box) = match (&role, &state.health) {
         (GuiDimensionLabelRole::Driven, _) => {
-            format!("({})", annotation_value(quantity, value))
+            let value = annotation_value(quantity, value);
+            let shown = if linear_diameter {
+                format!("(\u{2300}{value})")
+            } else {
+                format!("({value})")
+            };
+            (shown, false)
         }
         (_, oblikovati_model::parameter::ParameterHealth::Healthy) => {
-            let value = annotation_value(quantity, value);
-            if !snapshot
+            let has_drivers = !snapshot
                 .parameters
                 .drivers(parameter)
                 .map_err(|cause| cause.to_string())?
-                .is_empty()
-            {
-                format!("fx:{value}")
+                .is_empty();
+            let formatted = dimension_tolerance_text::format_driving_annotation(
+                snapshot,
+                quantity,
+                state,
+                &stored,
+                has_drivers,
+            );
+            let text = if linear_diameter {
+                format!("\u{2300}{}", formatted.text)
             } else {
-                value
-            }
+                formatted.text
+            };
+            (text, formatted.basic_box)
         }
-        (_, oblikovati_model::parameter::ParameterHealth::Failed(_)) => {
-            format!("{}: {value} (source unavailable)", state.name)
-        }
+        (_, oblikovati_model::parameter::ParameterHealth::Failed(_)) => (
+            format!("{}: {value} (source unavailable)", state.name),
+            false,
+        ),
     };
     let edit = Some(oblikovati_gui::GuiDimensionEdit {
         sketch: sketch.id().0,
@@ -252,7 +270,7 @@ pub(super) fn dimension_annotation(
         expression: if role == GuiDimensionLabelRole::Driven {
             measured_value
         } else {
-            stored_expression(snapshot, state, quantity.dimension)
+            stored
         },
         driven: role == GuiDimensionLabelRole::Driven,
     });
@@ -269,10 +287,32 @@ pub(super) fn dimension_annotation(
         plane,
         position,
         line: measurement.as_ref().map(|shape| shape.line),
-        witnesses: measurement.map(|shape| shape.witnesses),
+        witnesses: measurement.and_then(|shape| shape.witnesses),
         unit: (!unit.is_empty()).then_some(unit),
         text,
+        basic_box,
         role,
         edit,
     }))
+}
+fn is_linear_diameter(
+    geometry: &oblikovati_model::sketch::Sketch2D,
+    id: oblikovati_model::sketch::SketchConstraintId,
+) -> bool {
+    geometry.constraints().iter().any(|row| {
+        row.id == id
+            && matches!(
+                row.relation,
+                oblikovati_model::sketch::PlanarConstraint::Offset {
+                    linear_diameter: true,
+                    ..
+                } | oblikovati_model::sketch::PlanarConstraint::TangentDistance {
+                    options: oblikovati_model::sketch::TangentDistanceOptions {
+                        linear_diameter: true,
+                        ..
+                    },
+                    ..
+                }
+            )
+    })
 }

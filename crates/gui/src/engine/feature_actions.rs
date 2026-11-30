@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Keep exclusive part feature drafts consistent with the dock lifecycle.
+#[path = "feature_actions_open.rs"]
+mod open;
 use super::*;
+pub(super) use open::open_drafts;
 
 impl GuiFrameEngine {
     /// Attach Sweep presets to the active desktop preference profile.
@@ -11,14 +14,36 @@ impl GuiFrameEngine {
     ) -> Result<(), String> {
         self.create_dialogs.sweep.set_preset_store(store)
     }
-}
 
-impl crate::GuiFrameEngine {
     /// Open a revolution draft for the active part. Example: `engine.request_revolve()`.
     pub fn request_revolve(&mut self) {
         self.create_dialogs.revolve.request_open();
     }
 }
+
+pub(super) fn sync_drawing_browser_requests(
+    view: &mut crate::application::workspace_layout::browser_view::BrowserView,
+    workspaces: &mut crate::application::document_creation::workspaces::DocumentWorkspaces,
+    state: &GuiCommandState,
+) {
+    workspaces.set_selected_drawing_view(view.selected_drawing_view.as_deref());
+    workspaces.crop_tools.sync_browser_requests(view, state);
+}
+
+type DrawModifyDialogs<'a> = (
+    &'a mut crate::blend_dialog::BlendDialog,
+    &'a mut crate::hole_dialog::HoleDialog,
+    &'a mut crate::slot_dialog::SlotDialog,
+    &'a mut crate::combine_dialog::CombineDialog,
+    &'a mut crate::draft_dialog::DraftDialog,
+    &'a mut crate::delete_face_dialog::DeleteFaceDialog,
+    &'a mut crate::thicken_offset_dialog::ThickenOffsetDialog,
+    &'a mut crate::direct_edit_dialog::DirectEditDialog,
+    &'a mut crate::split_dialog::SplitDialog,
+    &'a mut crate::shell_feature_dialog::ShellFeatureDialog,
+    &'a mut crate::move_body_dialog::MoveBodyDialog,
+    &'a mut crate::offset_plane::OffsetPlaneDialog,
+);
 
 pub(super) fn draw_feature_dialogs(
     (ui, commands, area, icons, parameters): (
@@ -38,15 +63,23 @@ pub(super) fn draw_feature_dialogs(
         &mut super::create_dialogs::CreateFeatureDialogs,
         Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
     ),
-    (blend, hole, shell, motion, offset): (
-        &mut crate::blend_dialog::BlendDialog,
-        &mut crate::hole_dialog::HoleDialog,
-        &mut crate::shell_feature_dialog::ShellFeatureDialog,
-        &mut crate::move_body_dialog::MoveBodyDialog,
-        &mut crate::offset_plane::OffsetPlaneDialog,
-    ),
+    (
+        blend,
+        hole,
+        slot,
+        combine,
+        draft,
+        delete_face,
+        thicken,
+        direct_edit,
+        split,
+        shell,
+        motion,
+        offset,
+    ): DrawModifyDialogs<'_>,
     selected: &mut Vec<GuiShellAction>,
 ) {
+    let hole_plane = browser_plane.clone();
     extrude.panel(
         ui,
         commands,
@@ -67,37 +100,24 @@ pub(super) fn draw_feature_dialogs(
         selected,
     );
     blend.panel(ui, commands, selected, area);
-    hole.panel(ui, commands, area, selected);
+    hole.panel(ui, commands, area, icons, hole_plane.as_deref(), selected);
+    slot.panel(ui, commands, area, icons, hole_plane.as_deref(), selected);
+    combine.panel(ui, commands, area, icons, selected);
+    draft.panel(ui, commands, area, icons, hole_plane.as_deref(), selected);
+    delete_face.panel(ui, commands, area, icons, selected);
+    thicken.panel(ui, commands, area, icons, selected);
+    direct_edit.panel(ui, commands, area, selected);
+    split.panel(ui, commands, area, icons, hole_plane.as_deref(), selected);
+    create
+        .surface_trim
+        .panel(ui, commands, area, hole_plane.as_deref(), selected);
     shell.panel(ui, commands, area, selected);
-    motion.panel(ui, commands, area, selected);
+    motion.panel(ui, commands, area, picked_axis, selected);
     offset.panel(ui, commands, area, selected);
-}
-
-pub(super) fn sync_offset_plane(
-    commands: &GuiCommandState,
-    workspace: &mut crate::application::workspace_layout::WorkspaceLayout,
-    offset_plane: &mut crate::offset_plane::OffsetPlaneDialog,
-    selected: &mut Vec<GuiShellAction>,
-) {
-    let open_offset = selected.contains(&GuiShellAction::OpenOffsetPlane);
-    selected.retain(|action| !matches!(action, GuiShellAction::OpenOffsetPlane));
-    if !open_offset && !offset_plane.active() {
-        return;
-    }
-    let base = workspace
-        .take_selected_origin_plane()
-        .map(crate::GuiOffsetPlaneBase::Origin)
-        .or_else(|| selected_work_plane(commands).map(crate::GuiOffsetPlaneBase::WorkPlane))
-        .or_else(|| {
-            commands
-                .model_face_chosen
-                .then_some(crate::GuiOffsetPlaneBase::SelectedFace)
-        });
-    if open_offset && let Some(document) = commands.document {
-        offset_plane.open(document, base);
-    } else if let Some(base) = base {
-        offset_plane.choose(base);
-    }
+    let browser_picks = super::work_plane::parse_browser_picks(hole_plane.as_deref(), picked_axis);
+    create
+        .work_plane
+        .sync_and_draw(ui, commands, area, browser_picks, selected);
 }
 
 pub(super) fn resolve_menu_extrude(commands: &GuiCommandState, actions: &mut [GuiShellAction]) {
@@ -133,6 +153,7 @@ enum Draft {
     Revolve,
     Coil,
     Emboss,
+    ContentCenterFeature,
     Derive,
     Rib,
     Decal,
@@ -143,6 +164,65 @@ enum Draft {
     Blend,
     Shell,
     Hole,
+    Slot,
+    Combine,
+    Taper,
+    Thread,
+    DeleteFace,
+    ReplaceFace,
+    ThickenOffset,
+    DirectEdit,
+    Split,
+    Sculpt,
+    SurfaceTrim,
+    Mark,
+    Finish,
+    IMate,
+    ExportObjects,
+    ExtractIFeature,
+    InsertIFeature,
+    ExtendSurface,
+    BoundaryPatch,
+    RuledSurface,
+    Stitch,
+    Mirror,
+    AssemblyMirror,
+    AssemblyPattern,
+    FitMeshFace,
+    Simplify,
+    RectangularPattern,
+    CircularPattern,
+    SketchDrivenPattern,
+    CopyObject,
+    BendPart,
+    FreeformBox,
+    RepairBodies,
+    AssemblyBom,
+    AssemblyInPlace,
+    Ipart,
+    FreeformSphere,
+    FreeformCylinder,
+    FreeformTorus,
+    FreeformQuadball,
+    FreeformPlane,
+    FreeformFace,
+    FreeformEditForm,
+    FreeformAddDistance,
+    FreeformCrease,
+    FreeformThicken,
+    FreeformBridge,
+    FreeformConvert,
+    FreeformMergeEdges,
+    FreeformInsertEdge,
+    FreeformSymmetry,
+    FreeformFlatten,
+    FreeformSubdivide,
+    FreeformMatchEdge,
+    FreeformWeldVertices,
+    FreeformMakeUniform,
+    FreeformAlignForm,
+    FreeformMirror,
+    ShapeGenerator,
     MoveBody,
 }
 
@@ -157,6 +237,9 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         GuiShellAction::Emboss(
             crate::GuiEmbossAction::Open | crate::GuiEmbossAction::OpenEdit(_),
         ) => Draft::Emboss,
+        GuiShellAction::ContentCenterFeature(crate::GuiContentCenterAction::Open) => {
+            Draft::ContentCenterFeature
+        }
         GuiShellAction::Derive(
             crate::GuiDeriveAction::Open | crate::GuiDeriveAction::OpenEdit(_),
         ) => Draft::Derive,
@@ -183,144 +266,186 @@ fn requested_draft(action: &GuiShellAction) -> Option<Draft> {
         | GuiShellAction::OpenChamfer
         | GuiShellAction::OpenFilletEdit(_)
         | GuiShellAction::OpenChamferEdit(_) => Draft::Blend,
-        GuiShellAction::OpenShellFeature => Draft::Shell,
-        GuiShellAction::OpenHole => Draft::Hole,
-        GuiShellAction::OpenMoveBody => Draft::MoveBody,
+        GuiShellAction::OpenShellFeature | GuiShellAction::OpenShellEdit(_) => Draft::Shell,
+        GuiShellAction::Hole(crate::GuiHoleAction::Open | crate::GuiHoleAction::OpenEdit(_)) => {
+            Draft::Hole
+        }
+        GuiShellAction::Slot(crate::GuiSlotAction::Open | crate::GuiSlotAction::OpenEdit(_)) => {
+            Draft::Slot
+        }
+        GuiShellAction::Combine(
+            crate::GuiCombineAction::Open | crate::GuiCombineAction::OpenEdit(_),
+        ) => Draft::Combine,
+        GuiShellAction::Draft(crate::GuiDraftAction::Open | crate::GuiDraftAction::OpenEdit(_)) => {
+            Draft::Taper
+        }
+        GuiShellAction::Thread(
+            crate::GuiThreadAction::Open | crate::GuiThreadAction::OpenEdit(_),
+        ) => Draft::Thread,
+        GuiShellAction::DeleteFace(
+            crate::GuiDeleteFaceAction::Open | crate::GuiDeleteFaceAction::OpenEdit(_),
+        ) => Draft::DeleteFace,
+        GuiShellAction::ReplaceFace(
+            crate::GuiReplaceFaceAction::Open | crate::GuiReplaceFaceAction::OpenEdit(_),
+        ) => Draft::ReplaceFace,
+        GuiShellAction::ThickenOffset(
+            crate::GuiThickenOffsetAction::Open | crate::GuiThickenOffsetAction::OpenEdit(_),
+        ) => Draft::ThickenOffset,
+        GuiShellAction::DirectEdit(
+            crate::GuiDirectEditAction::Open | crate::GuiDirectEditAction::OpenEdit { .. },
+        ) => Draft::DirectEdit,
+        GuiShellAction::Split(crate::GuiSplitAction::Open | crate::GuiSplitAction::OpenEdit(_)) => {
+            Draft::Split
+        }
+        GuiShellAction::SurfaceTrim(
+            crate::GuiSurfaceTrimAction::Open | crate::GuiSurfaceTrimAction::OpenEdit(_),
+        ) => Draft::SurfaceTrim,
+        GuiShellAction::Sculpt(
+            crate::GuiSculptAction::Open | crate::GuiSculptAction::OpenEdit(_),
+        ) => Draft::Sculpt,
+        GuiShellAction::Mark(crate::GuiMarkAction::Open | crate::GuiMarkAction::OpenEdit(_)) => {
+            Draft::Mark
+        }
+        GuiShellAction::Finish(
+            crate::GuiFinishAction::Open | crate::GuiFinishAction::OpenEdit(_),
+        ) => Draft::Finish,
+        GuiShellAction::IMate(crate::GuiIMateAction::Open | crate::GuiIMateAction::OpenEdit(_)) => {
+            Draft::IMate
+        }
+        GuiShellAction::ExportObjects(crate::GuiExportObjectsAction::Open) => Draft::ExportObjects,
+        GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open) => {
+            Draft::ExtractIFeature
+        }
+        GuiShellAction::InsertIFeature(
+            crate::GuiInsertIFeatureAction::Open | crate::GuiInsertIFeatureAction::OpenCatalog(_),
+        ) => Draft::InsertIFeature,
+        GuiShellAction::ExtendSurface(
+            crate::GuiExtendSurfaceAction::Open | crate::GuiExtendSurfaceAction::OpenEdit(_),
+        ) => Draft::ExtendSurface,
+        GuiShellAction::BoundaryPatch(
+            crate::GuiBoundaryPatchAction::Open | crate::GuiBoundaryPatchAction::OpenEdit(_),
+        ) => Draft::BoundaryPatch,
+        GuiShellAction::RuledSurface(
+            crate::GuiRuledSurfaceAction::Open | crate::GuiRuledSurfaceAction::OpenEdit(_),
+        ) => Draft::RuledSurface,
+        GuiShellAction::Stitch(
+            crate::GuiStitchAction::Open | crate::GuiStitchAction::OpenEdit(_),
+        ) => Draft::Stitch,
+        GuiShellAction::Mirror(
+            crate::GuiMirrorAction::Open | crate::GuiMirrorAction::OpenEdit(_),
+        ) => Draft::Mirror,
+        GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open) => {
+            Draft::AssemblyMirror
+        }
+        GuiShellAction::AssemblyPattern(
+            crate::GuiAssemblyPatternAction::Open | crate::GuiAssemblyPatternAction::OpenEdit(_),
+        ) => Draft::AssemblyPattern,
+        GuiShellAction::FitMeshFace(
+            crate::GuiFitMeshFaceAction::Open
+            | crate::GuiFitMeshFaceAction::OpenEdit(_)
+            | crate::GuiFitMeshFaceAction::OpenRepeat
+            | crate::GuiFitMeshFaceAction::OpenRedefine(_),
+        ) => Draft::FitMeshFace,
+        GuiShellAction::RectangularPattern(
+            crate::GuiRectangularPatternAction::Open
+            | crate::GuiRectangularPatternAction::OpenEdit(_),
+        ) => Draft::RectangularPattern,
+        GuiShellAction::CircularPattern(
+            crate::GuiCircularPatternAction::Open | crate::GuiCircularPatternAction::OpenEdit(_),
+        ) => Draft::CircularPattern,
+        GuiShellAction::SketchDrivenPattern(
+            crate::GuiSketchDrivenPatternAction::Open
+            | crate::GuiSketchDrivenPatternAction::OpenEdit(_),
+        ) => Draft::SketchDrivenPattern,
+        GuiShellAction::CopyObject(
+            crate::GuiCopyObjectAction::Open | crate::GuiCopyObjectAction::OpenRedefine(_),
+        ) => Draft::CopyObject,
+        GuiShellAction::OpenMoveBody | GuiShellAction::OpenMoveBodyEdit(_) => Draft::MoveBody,
+        GuiShellAction::BendPart(
+            crate::GuiBendPartAction::Open | crate::GuiBendPartAction::OpenEdit(_),
+        ) => Draft::BendPart,
+        GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open) => Draft::FreeformBox,
+        GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::Open) => Draft::RepairBodies,
+        GuiShellAction::Simplify(
+            crate::GuiSimplifyAction::Open | crate::GuiSimplifyAction::OpenEdit(_),
+        ) => Draft::Simplify,
+        GuiShellAction::OpenAssemblyBom => Draft::AssemblyBom,
+        GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::Open) => {
+            Draft::AssemblyInPlace
+        }
+        GuiShellAction::Ipart(crate::GuiIpartAction::Open) => Draft::Ipart,
+        GuiShellAction::FreeformSphere(crate::GuiFreeformSphereAction::Open) => {
+            Draft::FreeformSphere
+        }
+        GuiShellAction::FreeformCylinder(crate::GuiFreeformCylinderAction::Open) => {
+            Draft::FreeformCylinder
+        }
+        GuiShellAction::FreeformTorus(crate::GuiFreeformTorusAction::Open) => Draft::FreeformTorus,
+        GuiShellAction::FreeformQuadball(crate::GuiFreeformQuadballAction::Open) => {
+            Draft::FreeformQuadball
+        }
+        GuiShellAction::FreeformPlane(crate::GuiFreeformPlaneAction::Open) => Draft::FreeformPlane,
+        GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open) => Draft::FreeformFace,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenEditForm) => Draft::FreeformEditForm,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::AddDistance(
+            crate::GuiFreeformAddDistanceAction::Open,
+        )) => Draft::FreeformAddDistance,
+        GuiShellAction::Freeform(
+            crate::GuiFreeformAction::OpenCrease | crate::GuiFreeformAction::OpenUncrease,
+        ) => Draft::FreeformCrease,
+        GuiShellAction::FreeformThicken(crate::GuiFreeformThickenAction::Open) => {
+            Draft::FreeformThicken
+        }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenBridge) => Draft::FreeformBridge,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::Convert(
+            crate::GuiFreeformConvertAction::Open,
+        )) => Draft::FreeformConvert,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenMergeEdges) => {
+            Draft::FreeformMergeEdges
+        }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::InsertEdge(
+            crate::GuiFreeformInsertEdgeAction::Open,
+        )) => Draft::FreeformInsertEdge,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenSymmetry) => Draft::FreeformSymmetry,
+        GuiShellAction::FreeformFlatten(crate::GuiFreeformFlattenAction::Open) => {
+            Draft::FreeformFlatten
+        }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::Subdivide(
+            crate::GuiFreeformSubdivideAction::Open,
+        )) => Draft::FreeformSubdivide,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::MatchEdge(
+            crate::GuiFreeformMatchEdgeAction::Open,
+        )) => Draft::FreeformMatchEdge,
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenWeldVertices) => {
+            Draft::FreeformWeldVertices
+        }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenMakeUniform) => {
+            Draft::FreeformMakeUniform
+        }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::OpenAlignForm) => {
+            Draft::FreeformAlignForm
+        }
+        GuiShellAction::Freeform(crate::GuiFreeformAction::Mirror(
+            crate::GuiFreeformMirrorAction::Open,
+        )) => Draft::FreeformMirror,
+        GuiShellAction::ShapeGenerator(
+            crate::GuiShapeGeneratorAction::OpenSettings
+            | crate::GuiShapeGeneratorAction::OpenPreserveRegion
+            | crate::GuiShapeGeneratorAction::OpenSymmetryPlane
+            | crate::GuiShapeGeneratorAction::OpenMeshSettings
+            | crate::GuiShapeGeneratorAction::OpenFixedConstraint
+            | crate::GuiShapeGeneratorAction::OpenFrictionlessConstraint
+            | crate::GuiShapeGeneratorAction::OpenPinConstraint
+            | crate::GuiShapeGeneratorAction::OpenForce
+            | crate::GuiShapeGeneratorAction::OpenPressure
+            | crate::GuiShapeGeneratorAction::OpenGravity
+            | crate::GuiShapeGeneratorAction::OpenMoment
+            | crate::GuiShapeGeneratorAction::OpenBearingLoad
+            | crate::GuiShapeGeneratorAction::OpenEditLoad(_)
+            | crate::GuiShapeGeneratorAction::OpenGenerateShape
+            | crate::GuiShapeGeneratorAction::OpenPromoteShape
+            | crate::GuiShapeGeneratorAction::OpenReport,
+        ) => Draft::ShapeGenerator,
         _ => return None,
     })
-}
-
-pub(super) fn open_drafts(
-    state: &GuiCommandState,
-    actions: &mut Vec<GuiShellAction>,
-    (shell, hole): (
-        &mut crate::shell_feature_dialog::ShellFeatureDialog,
-        &mut crate::hole_dialog::HoleDialog,
-    ),
-    (motion, blend): (
-        &mut crate::move_body_dialog::MoveBodyDialog,
-        &mut crate::blend_dialog::BlendDialog,
-    ),
-    create: &mut super::create_dialogs::CreateFeatureDialogs,
-    extrude: &mut crate::extrude_dialog::ExtrudeDialog,
-) {
-    let requested = actions
-        .iter()
-        .rev()
-        .find(|action| requested_draft(action).is_some());
-    let last = requested
-        .cloned()
-        .or_else(|| extrude.requested.then_some(GuiShellAction::OpenExtrude));
-    let Some(action) = last else { return };
-    let Some(draft) = requested_draft(&action) else {
-        return;
-    };
-    actions.retain(|action| {
-        requested_draft(action).is_none() || *action == GuiShellAction::OpenExtrude
-    });
-    if draft != Draft::Extrude || matches!(action, GuiShellAction::OpenExtrudeEdit(_)) {
-        extrude.close(actions);
-    }
-    if draft != Draft::Revolve {
-        create.revolve.close(actions);
-    }
-    if draft != Draft::Coil {
-        create.coil.close(actions);
-    }
-    if draft != Draft::Emboss {
-        create.emboss.close(actions);
-    }
-    if draft != Draft::Derive {
-        create.derive.close(actions);
-    }
-    if draft != Draft::Rib {
-        create.rib.close(actions);
-    }
-    if draft != Draft::Decal {
-        create.decal.close(actions);
-    }
-    if draft != Draft::Import {
-        create.import.close(actions);
-    }
-    if draft != Draft::Unwrap {
-        create.unwrap.close(actions);
-    }
-    if draft != Draft::Sweep {
-        create.sweep.close(actions);
-    }
-    if draft != Draft::Loft {
-        create.loft.close(actions);
-    }
-    if draft != Draft::Shell {
-        shell.close(actions);
-    }
-    if draft != Draft::Hole {
-        hole.close(actions);
-    }
-    if draft != Draft::MoveBody {
-        motion.close(actions);
-    }
-    if blend.active() {
-        blend.close(actions);
-    }
-    match action {
-        GuiShellAction::Revolve(crate::GuiRevolveAction::Open) => create.revolve.open(state, None),
-        GuiShellAction::Revolve(crate::GuiRevolveAction::OpenEdit(feature)) => {
-            create.revolve.open(state, Some(feature))
-        }
-        GuiShellAction::Coil(crate::GuiCoilAction::Open) => create.coil.open(state, None),
-        GuiShellAction::Coil(crate::GuiCoilAction::OpenEdit(feature)) => {
-            create.coil.open(state, Some(feature))
-        }
-        GuiShellAction::Emboss(crate::GuiEmbossAction::Open) => create.emboss.open(state, None),
-        GuiShellAction::Emboss(crate::GuiEmbossAction::OpenEdit(feature)) => {
-            create.emboss.open(state, Some(feature))
-        }
-        GuiShellAction::Derive(crate::GuiDeriveAction::Open) => {
-            create.derive.open(state, None, actions)
-        }
-        GuiShellAction::Derive(crate::GuiDeriveAction::OpenEdit(feature)) => {
-            create.derive.open(state, Some(feature), actions)
-        }
-        GuiShellAction::Rib(crate::GuiRibAction::Open) => create.rib.open(state, None),
-        GuiShellAction::Rib(crate::GuiRibAction::OpenEdit(feature)) => {
-            create.rib.open(state, Some(feature))
-        }
-        GuiShellAction::Decal(crate::GuiDecalAction::Open) => create.decal.open(state, None),
-        GuiShellAction::Decal(crate::GuiDecalAction::OpenEdit(feature)) => {
-            create.decal.open(state, Some(feature))
-        }
-        GuiShellAction::Import(crate::GuiImportAction::Open) => {
-            create.import.open(state, None, actions)
-        }
-        GuiShellAction::Import(crate::GuiImportAction::OpenEdit(feature)) => {
-            create.import.open(state, Some(feature), actions)
-        }
-        GuiShellAction::Unwrap(crate::GuiUnwrapAction::Open) => create.unwrap.open(state, None),
-        GuiShellAction::Unwrap(crate::GuiUnwrapAction::OpenEdit(feature)) => {
-            create.unwrap.open(state, Some(feature))
-        }
-        GuiShellAction::Sweep(crate::GuiSweepAction::Open) => create.sweep.open(state, None),
-        GuiShellAction::Sweep(crate::GuiSweepAction::OpenEdit(feature)) => {
-            create.sweep.open(state, Some(feature))
-        }
-        GuiShellAction::Loft(crate::GuiLoftAction::Open) => create.loft.open(state, None, actions),
-        GuiShellAction::Loft(crate::GuiLoftAction::OpenEdit(feature)) => {
-            create.loft.open(state, Some(feature), actions)
-        }
-        GuiShellAction::OpenExtrude if state.authoring == crate::GuiAuthoringContext::Sketch => {
-            extrude.close(actions);
-            extrude.wait_for_sketch(state.document);
-        }
-        GuiShellAction::OpenExtrude => extrude.requested = true,
-        GuiShellAction::OpenExtrudeEdit(feature) => extrude.open_edit(state, feature),
-        GuiShellAction::OpenFillet => blend.open(state),
-        GuiShellAction::OpenChamfer => blend.open_chamfer(state),
-        GuiShellAction::OpenFilletEdit(feature) => blend.open_edit(state, feature),
-        GuiShellAction::OpenChamferEdit(feature) => blend.open_chamfer_edit(state, feature),
-        GuiShellAction::OpenShellFeature => shell.open(state),
-        GuiShellAction::OpenHole => hole.open(state),
-        GuiShellAction::OpenMoveBody => motion.open(state),
-        _ => {}
-    }
 }

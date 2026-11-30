@@ -62,7 +62,7 @@ impl WebWindow {
         let [width, height] = valid_extent(extent)?;
         let wasm = Handle::new(WasmWindow::new(&AsciiString::from(title), true));
         wasm.set_virtual(true);
-        wasm.set_device_pixel_ratio(valid_dpr(device_pixel_ratio));
+        wasm.set_device_pixel_ratio(normalize_device_pixel_ratio(device_pixel_ratio));
         wasm.set_size_backing(Vec2::new(width, height));
         wasm.map();
         Ok(Self::from_handle(title, wasm))
@@ -81,7 +81,7 @@ impl WebWindow {
         let wasm = Handle::new(WasmWindow::from_offscreen_canvas(
             &AsciiString::from(canvas_id),
             canvas,
-            valid_dpr(device_pixel_ratio),
+            normalize_device_pixel_ratio(device_pixel_ratio),
         ));
         Ok(Self::from_handle(canvas_id, wasm))
     }
@@ -99,7 +99,7 @@ impl WebWindow {
         let wasm = Handle::new(WasmWindow::from_html_canvas(
             &AsciiString::from(canvas_id),
             canvas,
-            valid_dpr(device_pixel_ratio),
+            normalize_device_pixel_ratio(device_pixel_ratio),
         ));
         Ok(Self::from_handle(canvas_id, wasm))
     }
@@ -131,6 +131,13 @@ impl WebWindow {
     /// Example: `let scale = window.backing_scale();`.
     pub fn backing_scale(&self) -> f32 {
         self.window.device_pixel_ratio() as f32
+    }
+
+    /// Update the active browser device pixel ratio, falling back to `1.0` if non-finite or `<= 0`.
+    /// Example: `window.set_device_pixel_ratio(1.5);`.
+    pub fn set_device_pixel_ratio(&self, device_pixel_ratio: f64) {
+        self.window
+            .set_device_pixel_ratio(normalize_device_pixel_ratio(device_pixel_ratio));
     }
 
     /// Report whether the canvas window is currently mapped.
@@ -179,6 +186,18 @@ impl WebWindow {
         }
         self.push_event(ViewportEvent::Resized(extent));
         Ok(())
+    }
+
+    /// Resize the backing canvas extent in physical pixels and update the active device pixel ratio.
+    /// Example: `window.resize_with_scale([2160, 1350], 1.5)?;`.
+    pub fn resize_with_scale(
+        &self,
+        extent: [u32; 2],
+        device_pixel_ratio: f64,
+    ) -> Result<(), String> {
+        let _ = valid_extent(extent)?;
+        self.set_device_pixel_ratio(device_pixel_ratio);
+        self.resize(extent)
     }
 
     /// Request canvas focus; browser DOM owns actual focus transfer.
@@ -232,7 +251,9 @@ impl WebWindow {
     }
 }
 
-fn valid_dpr(dpr: f64) -> f64 {
+/// Normalize a browser device pixel ratio, falling back to `1.0` for non-finite or non-positive values.
+/// Example: `assert_eq!(normalize_device_pixel_ratio(1.5), 1.5);`.
+pub fn normalize_device_pixel_ratio(dpr: f64) -> f64 {
     if dpr.is_finite() && dpr > 0.0 {
         dpr
     } else {
@@ -292,5 +313,29 @@ mod tests {
         assert!(!window.has_pending_input());
         assert_eq!(web_worker_pool_size(), 0);
         assert!(WebWindow::new_virtual("bad", [0, 600], 1.0).is_err());
+    }
+
+    #[test]
+    fn web_window_updates_backing_scale_on_resize_and_falls_back_on_invalid_dpr() {
+        let window = WebWindow::new_virtual("Oblikovati Web", [1440, 900], 1.0).unwrap();
+        assert_eq!(window.backing_scale(), 1.0);
+
+        window.resize_with_scale([2160, 1350], 1.5).unwrap();
+        assert_eq!(window.window().size(), (2160, 1350));
+        assert_eq!(window.backing_scale(), 1.5);
+
+        window.resize_with_scale([2880, 1800], 2.0).unwrap();
+        assert_eq!(window.window().size(), (2880, 1800));
+        assert_eq!(window.backing_scale(), 2.0);
+
+        for invalid in [0.0, -1.5, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            window.set_device_pixel_ratio(invalid);
+            assert_eq!(window.backing_scale(), 1.0);
+        }
+
+        // Invalid extent must leave existing scale and size untouched.
+        window.set_device_pixel_ratio(1.5);
+        assert!(window.resize_with_scale([0, 900], 2.0).is_err());
+        assert_eq!(window.backing_scale(), 1.5);
     }
 }

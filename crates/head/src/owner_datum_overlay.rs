@@ -5,9 +5,9 @@ use oblikovati_model::{
     feature::{FeatureId, work_geometry::WorkGeometryEvaluation},
     history::DocumentSnapshot,
     sketch::SketchPlane,
-    theme::ThemeDefinition,
+    theme::{Rgba, ThemeDefinition},
 };
-use oblikovati_viewport::ViewportDatumPlane;
+use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
 
 impl<
     O: TransactionObserver,
@@ -19,12 +19,37 @@ impl<
 > DesktopOwner<O, W, F, G, R, S>
 {
     pub(super) fn datum_planes_for_view(&mut self) -> Result<crate::HeadDatumPlaneUpdate, String> {
-        if self.work_plane_overlays_hidden {
-            return Ok(crate::HeadDatumPlaneUpdate::default());
+        if let Some(edit) = self.active_sketch_edit() {
+            let mut update = crate::HeadDatumPlaneUpdate::default();
+            if let Ok(session) = self.files.workspace().session(edit.document) {
+                super::owner_blend::owner_spatial_sketch::append_spatial_helix_overlays(
+                    &mut update.axes,
+                    session.snapshot(),
+                    None,
+                    None,
+                );
+                super::owner_blend::owner_spatial_sketch::overlay::append_spatial_line_overlays(
+                    &mut update.axes,
+                    &mut update.planes,
+                    session.snapshot(),
+                    None,
+                    None,
+                    &self.create_features.spatial_sketch.line,
+                );
+            }
+            return Ok(update);
         }
         let Some(document) = self.active_datum_part()? else {
             return Ok(crate::HeadDatumPlaneUpdate::default());
         };
+        let bounds = self.datum_body_bounds(document);
+        let section_planes = self.section_plane_overlays(document, bounds);
+        if self.work_plane_overlays_hidden {
+            return Ok(crate::HeadDatumPlaneUpdate {
+                planes: section_planes,
+                ..Default::default()
+            });
+        }
         let theme = datum_theme(&self.themes, &mut self.datum_fallback_theme)?;
         let session = self
             .files
@@ -32,12 +57,98 @@ impl<
             .session(document)
             .map_err(|error| error.to_string())?;
         let evaluated = self.part_scenes.current(session)?.datum_evaluation();
-        planes_for_snapshot(
+        let mut update = planes_for_snapshot(
             session.snapshot(),
             &evaluated,
             session.selected_browser_feature(),
             theme,
-        )
+        )?;
+        append_axes_for_snapshot(
+            &mut update,
+            session.snapshot(),
+            &evaluated,
+            session.selected_browser_feature(),
+            bounds,
+            theme,
+        )?;
+        if let Some((preview_doc, frame)) = self.create_features.work_plane.preview
+            && preview_doc == document
+            && let Ok(preview) = super::owner_blend::owner_work_plane::preview_datum_plane(
+                session.snapshot(),
+                frame,
+                theme,
+            )
+        {
+            update.planes.push(preview);
+        }
+        if let Some((preview_doc, frame)) = self.create_features.mirror.plane_preview
+            && preview_doc == document
+            && let Ok(preview) = super::owner_blend::owner_work_plane::preview_datum_plane(
+                session.snapshot(),
+                frame,
+                theme,
+            )
+        {
+            update.planes.push(preview);
+        }
+        if let Some(overlay) = self.create_features.move_body.axis_overlay.as_ref()
+            && overlay.document == document
+        {
+            update.axes.extend(
+                super::owner_blend::owner_move_body::seed::axis_overlay_segments(overlay, bounds),
+            );
+        }
+        let preview_helix = self
+            .create_features
+            .spatial_sketch
+            .preview
+            .as_ref()
+            .filter(|(req, _)| req.document == document)
+            .and_then(|(_, res)| res.as_ref().ok());
+        super::owner_blend::owner_spatial_sketch::append_spatial_helix_overlays(
+            &mut update.axes,
+            session.snapshot(),
+            self.active_spatial_sketch_for(document),
+            preview_helix,
+        );
+        let plane_resolver = self
+            .part_scenes
+            .current(session)
+            .ok()
+            .map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+        super::owner_blend::owner_spatial_sketch::overlay::append_spatial_line_overlays(
+            &mut update.axes,
+            &mut update.planes,
+            session.snapshot(),
+            plane_resolver,
+            self.active_spatial_sketch_for(document),
+            &self.create_features.spatial_sketch.line,
+        );
+        update.planes.extend(section_planes);
+        Ok(update)
+    }
+
+    fn datum_body_bounds(&self, document: u64) -> Option<[[f64; 3]; 2]> {
+        let workspace = self.files.workspace();
+        let session = workspace.session(document).ok()?;
+        let guid = workspace.identity(document).ok()?.internal_name;
+        let evaluation = self.part_scenes.current(session).ok()?;
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        let mut any = false;
+        for (_, body) in evaluation.ordered_body_outputs() {
+            let Ok(vertices) = body.vertex_positions(session.history(), guid) else {
+                continue;
+            };
+            for point in vertices {
+                any = true;
+                for axis in 0..3 {
+                    lo[axis] = lo[axis].min(point[axis]);
+                    hi[axis] = hi[axis].max(point[axis]);
+                }
+            }
+        }
+        any.then_some([lo, hi])
     }
 
     fn active_datum_part(&self) -> Result<Option<u64>, String> {
@@ -89,6 +200,47 @@ fn planes_for_snapshot(
         }
     }
     Ok(update)
+}
+
+fn append_axes_for_snapshot(
+    update: &mut crate::HeadDatumPlaneUpdate,
+    snapshot: &DocumentSnapshot,
+    evaluated: &WorkGeometryEvaluation,
+    selected: Option<FeatureId>,
+    bounds: Option<[[f64; 3]; 2]>,
+    theme: &ThemeDefinition,
+) -> Result<(), String> {
+    for (id, line) in evaluated.axes() {
+        let feature = snapshot
+            .work_geometry
+            .get(id)
+            .map_err(|error| error.to_string())?;
+        if !feature.is_visible() {
+            continue;
+        }
+        let is_selected = selected == Some(id);
+        let color = if is_selected {
+            theme.color(&oblikovati_api::types::TOKEN_PLANE_SELECTED)
+        } else {
+            Rgba {
+                r: 0.85,
+                g: 0.65,
+                b: 0.25,
+                a: 0.9,
+            }
+        };
+        let axis = ViewportDatumAxis {
+            endpoints: super::owner_blend::owner_work_axis::axis_display_endpoints(line, bounds),
+            color,
+            width: if is_selected { 2.5 } else { 1.5 },
+            selected: is_selected,
+        };
+        match axis.validate() {
+            Ok(()) => update.axes.push(axis),
+            Err(cause) => update.declines.push((id, cause)),
+        }
+    }
+    Ok(())
 }
 
 fn plane_for_feature(
@@ -177,7 +329,9 @@ mod tests {
             assembly: None,
             drawing: None,
             model_states: None,
+            ipart_factory: None,
             body_names: Default::default(),
+            export_objects: Default::default(),
             design_views: Vec::new(),
             part_design_views: None,
             work_geometry: Default::default(),

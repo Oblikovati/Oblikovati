@@ -2,8 +2,8 @@
 //! Released region and extrusion operations, retaining measured tolerance and source lineage.
 use super::*;
 use martensite_tkbo::profile_extrusion::{
-    ExtrudeOptions, HistoryRole, HistorySource, OperationResult, PlanarRegion, PlanarRegionSet,
-    Resolution, ResultEntity, SketchProfile, ToleranceCap, build_planar_regions, extrude,
+    ExtrudeOptions, HistoryRole, HistorySource, OperationResult, PlanarRegion, Resolution,
+    ResultEntity, SketchProfile, ToleranceCap, extrude,
 };
 use oblikovati_model::feature::sketch_prism::SketchPrismSelection;
 use std::collections::BTreeSet;
@@ -69,8 +69,8 @@ pub(crate) fn retain_certified_tapered_prisms<'a>(
     let mut seen = BTreeSet::new();
     let selected = selections
         .map(|selection| {
-            let region = arrangement.resolve(selection)?;
-            if !seen.insert(region.id()) {
+            let (region_key, region) = arrangement.resolve(selection)?;
+            if !seen.insert(region_key) {
                 return Err(Phase::Profile.refused(
                     Kind::InvalidReference,
                     Entity::Body,
@@ -94,12 +94,13 @@ pub(crate) fn retain_certified_tapered_prism(
     taper: Option<PrismTaper>,
 ) -> Result<CertifiedPrismSnapshot, EvaluationFailure> {
     let arrangement = CertifiedPrismRegions::new(profile, resolution)?;
-    arrangement.retain(arrangement.resolve(selection)?, vector, taper)
+    let (_, region) = arrangement.resolve(selection)?;
+    arrangement.retain(region, vector, taper)
 }
 
 struct CertifiedPrismRegions<'a> {
     profile: &'a SketchProfile,
-    regions: PlanarRegionSet,
+    regions: crate::sketch_prism::intersecting::ResolvedRegionList,
     resolution: Resolution,
     maximum: f64,
 }
@@ -116,8 +117,8 @@ impl<'a> CertifiedPrismRegions<'a> {
                 ),
             ));
         };
-        let regions = build_planar_regions(profile, resolution)
-            .map_err(|cause| Phase::Profile.operation(Entity::Body, cause))?;
+        let regions =
+            crate::sketch_prism::intersecting::ResolvedRegionList::build(profile, resolution)?;
         Ok(Self {
             profile,
             regions,
@@ -129,10 +130,12 @@ impl<'a> CertifiedPrismRegions<'a> {
     fn resolve(
         &self,
         selection: &SketchPrismSelection,
-    ) -> Result<&PlanarRegion, EvaluationFailure> {
-        crate::resolve_region_by_boundary(&self.regions, selection).map_err(|cause| {
-            Phase::Profile.refused(Kind::InvalidReference, Entity::Body, cause.to_string())
-        })
+    ) -> Result<(usize, &PlanarRegion), EvaluationFailure> {
+        self.regions
+            .resolve_by_boundary(selection)
+            .map_err(|cause| {
+                Phase::Profile.refused(Kind::InvalidReference, Entity::Body, cause.to_string())
+            })
     }
 
     fn retain(

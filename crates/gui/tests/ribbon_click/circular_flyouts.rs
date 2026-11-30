@@ -87,3 +87,18 @@ fn circle_flyout_dispatches_ellipse_at_both_scales() {
         );
     }
 }
+
+#[test]
+fn circle_flyout_dispatches_tangent_circle_at_both_scales() {
+    for scale in [1., 2.] {
+        let (mut engine, mut request) = circular_ribbon_fixture(scale);
+        open_tool_choices(&mut engine, &mut request, Tool::Circle.label());
+        expect_caption(
+            &mut engine,
+            &mut request,
+            Tool::TangentCircle.menu_label(),
+            true,
+            Place(Tool::TangentCircle),
+        );
+    }
+}

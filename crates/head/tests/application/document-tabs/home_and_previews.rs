@@ -381,6 +381,8 @@ fn home_menu_closed(world: &mut ApplicationWorld) {
     world.expect_no_text("Close Tabs");
     world.expect_no_text("Undock Ribbon");
     world.expect_no_text("Show Panels");
+    world.expect_no_text("Open File Location");
+    world.expect_no_text("Collapse All Children");
 }
 #[then("the Home workspace remains active")]
 fn home_remains(world: &mut ApplicationWorld) {

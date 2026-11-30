@@ -36,6 +36,9 @@ pub(super) fn bind_section_body(
         active_body: body.clone(),
         primary_body: body,
         shape,
+        thread_overlays: Vec::new(),
+        mark_overlays: Vec::new(),
+        finish_face_colors: BTreeMap::new(),
     })
 }
 
@@ -47,15 +50,58 @@ pub(super) fn incident_names(
     reference_kind: u32,
     parents: &[(Vec<u8>, Shape)],
 ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
-    let names = shapes(solid, kind)?
+    let mut names = shapes(solid, kind)?
         .into_iter()
         .map(|shape| {
             let name = incident_name(document, feature, reference_kind, kind, &shape, parents)?;
             Ok((name, shape))
         })
         .collect::<Result<Vec<_>, String>>()?;
+    disambiguate_incident_names(document, feature, reference_kind, &mut names)?;
     require_unique(&names)?;
     Ok(names)
+}
+
+fn disambiguate_incident_names(
+    document: DocumentGuid,
+    feature: FeatureId,
+    reference_kind: u32,
+    names: &mut [(Vec<u8>, Shape)],
+) -> Result<(), String> {
+    let mut groups: BTreeMap<Vec<u8>, Vec<usize>> = BTreeMap::new();
+    for (idx, (name, _)) in names.iter().enumerate() {
+        groups.entry(name.clone()).or_default().push(idx);
+    }
+    for (base_name, indices) in groups {
+        if indices.len() <= 1 {
+            continue;
+        }
+        let mut keyed: Vec<(usize, [i64; 6])> = indices
+            .into_iter()
+            .map(|idx| Ok((idx, result_names::geometric_sort_key(&names[idx].1)?)))
+            .collect::<Result<_, String>>()?;
+        keyed.sort_by_key(|(_, key)| *key);
+        for (rank, (idx, _)) in keyed.into_iter().enumerate() {
+            let tag = oblikovati_model::identity::SemanticReferenceName::new(
+                document,
+                feature.0,
+                reference_kind,
+                "incidence",
+                "ordinal",
+                &[(rank + 1) as u64],
+            )?
+            .encode()?;
+            names[idx].0 = DerivedReferenceName::new(
+                document,
+                feature.0,
+                reference_kind,
+                "incidence-ordinal",
+                &[base_name.clone(), tag],
+            )?
+            .encode()?;
+        }
+    }
+    Ok(())
 }
 pub(super) fn name_open_shell_edges(
     shell: &Shape,

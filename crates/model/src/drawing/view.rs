@@ -1,10 +1,54 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{DrawingError, spelling, validation::require_label};
+use super::{
+    DrawingBreakOutSpec, DrawingBreakSpec, DrawingCropSpec, DrawingDetailSpec, DrawingError,
+    DrawingOverlaySpec, DrawingSectionSpec, DrawingSliceSpec, DrawingViewSketchSpec, break_out,
+    crop_view, overlay_view, slice_view, spelling, validation::require_label,
+};
 use oblikovati_api::types::{
-    BaseViewOrientation, DRAWING_VIEW_BASE, DrawingViewStyle, DrawingViewType,
-    HIDDEN_LINE_VIEW_STYLE,
+    BaseViewOrientation, DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL,
+    DRAWING_VIEW_PROJECTED, DRAWING_VIEW_SECTION, DrawingViewStyle, DrawingViewType,
+    FROM_BASE_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
 };
 use serde::{Deserialize, Serialize};
+
+pub use super::projected_direction::{ProjectedDirection, projected_orientation};
+
+/// Format a positive drawing scale cleanly as a ratio; example: `format_scale(0.01) == "1:100"`.
+pub fn format_scale(scale: f64) -> String {
+    if !scale.is_finite() || scale <= 0. {
+        return "1:1".into();
+    }
+    if scale >= 1. {
+        format!("{}:1", format_ratio_number(scale))
+    } else {
+        format!("1:{}", format_ratio_number(1. / scale))
+    }
+}
+fn format_ratio_number(value: f64) -> String {
+    let rounded = value.round();
+    if (value - rounded).abs() < 1e-6 {
+        format!("{}", rounded as i64)
+    } else {
+        let text = format!("{value:.4}");
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    }
+}
+
+#[path = "auxiliary.rs"]
+mod auxiliary;
+pub use auxiliary::{AuxiliaryProjectionFrame, auxiliary_frame_from_parent_edge};
+
+/// Editable fields for updating an existing base view definition.
+#[derive(Default)]
+pub struct DrawingBaseViewEdit<'a> {
+    pub name: Option<&'a str>,
+    pub orientation: Option<BaseViewOrientation>,
+    pub scale: Option<f64>,
+    pub scale_from_base: Option<bool>,
+    pub style: Option<DrawingViewStyle>,
+    pub show_label: Option<bool>,
+    pub label_text: Option<&'a str>,
+}
 
 /// Changes to a view caption. Omitted fields retain their authored values.
 #[derive(Default)]
@@ -47,6 +91,36 @@ pub struct DrawingBaseViewDefinition {
     label_x_mm: f64,
     #[serde(default, rename = "labelYmm", skip_serializing_if = "is_zero")]
     label_y_mm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_view: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub independent_scale: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_reference: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auxiliary_frame: Option<AuxiliaryProjectionFrame>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<DrawingDetailSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<DrawingSectionSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_model: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub alignment_broken: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment_callout: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breaks: Vec<DrawingBreakSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub break_outs: Vec<DrawingBreakOutSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub slices: Vec<DrawingSliceSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overlays: Vec<DrawingOverlaySpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop: Option<DrawingCropSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sketches: Vec<DrawingViewSketchSpec>,
 }
 impl DrawingBaseViewDefinition {
     /// Define a base view without inventing its projection; example: `DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1., [100.,100.])?`.
@@ -71,9 +145,139 @@ impl DrawingBaseViewDefinition {
             hide_scale: false,
             label_x_mm: 0.,
             label_y_mm: 0.,
+            parent_view: None,
+            independent_scale: false,
+            model_reference: None,
+            auxiliary_frame: None,
+            detail: None,
+            section: None,
+            source_model: None,
+            alignment_broken: false,
+            alignment_callout: None,
+            breaks: Vec::new(),
+            break_outs: Vec::new(),
+            slices: Vec::new(),
+            overlays: Vec::new(),
+            crop: None,
+            sketches: Vec::new(),
         };
         view.validate()?;
         Ok(view)
+    }
+    /// Define a projected child view attached to a parent base view.
+    pub fn new_projected(
+        name: &str,
+        parent_view: &str,
+        orientation: BaseViewOrientation,
+        scale: f64,
+        center: [f64; 2],
+    ) -> Result<Self, DrawingError> {
+        let view = Self {
+            kind: DRAWING_VIEW_PROJECTED,
+            style: FROM_BASE_VIEW_STYLE,
+            parent_view: Some(parent_view.into()),
+            hide_label: true,
+            ..Self::new(name, orientation, scale, center)?
+        };
+        view.validate()?;
+        Ok(view)
+    }
+    /// Define an auxiliary child view projected normal to a straight edge of its parent view.
+    pub fn new_auxiliary(
+        name: &str,
+        parent_view: &str,
+        parent_orientation: BaseViewOrientation,
+        frame: AuxiliaryProjectionFrame,
+        scale: f64,
+        center: [f64; 2],
+    ) -> Result<Self, DrawingError> {
+        let view = Self {
+            kind: DRAWING_VIEW_AUXILIARY,
+            style: FROM_BASE_VIEW_STYLE,
+            parent_view: Some(parent_view.into()),
+            auxiliary_frame: Some(frame),
+            ..Self::new(name, parent_orientation, scale, center)?
+        };
+        view.validate()?;
+        Ok(view)
+    }
+    /// Define a detail child view derived from a fenced region of a parent view.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_detail(
+        name: &str,
+        parent_view: &str,
+        orientation: BaseViewOrientation,
+        scale: f64,
+        style: DrawingViewStyle,
+        center: [f64; 2],
+        detail: DrawingDetailSpec,
+        source_model: Option<String>,
+    ) -> Result<Self, DrawingError> {
+        let mut view = Self::new(name, orientation, scale, center)?;
+        view.kind = DRAWING_VIEW_DETAIL;
+        view.style = style;
+        view.parent_view = Some(parent_view.into());
+        view.detail = Some(detail.normalized()?);
+        view.source_model = source_model;
+        view.hide_label = false;
+        view.validate()?;
+        Ok(view)
+    }
+    /// User-visible identifier (detail/section callout letter for child views, view name otherwise).
+    pub fn display_identifier(&self) -> &str {
+        self.detail
+            .as_ref()
+            .map(|spec| spec.identifier.as_str())
+            .or_else(|| self.section.as_ref().map(|spec| spec.identifier.as_str()))
+            .unwrap_or(self.name.as_str())
+    }
+    /// Whether this child view inherits its scale from its parent view.
+    pub fn scale_from_base(&self) -> bool {
+        if let Some(detail) = self.detail.as_ref() {
+            return detail.scale_from_base;
+        }
+        if let Some(section) = self.section.as_ref() {
+            return section.scale_from_base;
+        }
+        self.parent_view.is_some() && !self.independent_scale
+    }
+    /// Resolve the model reference for this view, falling back to its parent or the drawing default.
+    pub fn resolved_model_reference<'a>(
+        &'a self,
+        views: &'a [Self],
+        default_reference: &'a str,
+    ) -> &'a str {
+        let own = self
+            .model_reference
+            .as_deref()
+            .or(self.source_model.as_deref())
+            .filter(|r| !r.is_empty());
+        if let Some(reference) = own {
+            return reference;
+        }
+        self.parent_view
+            .as_deref()
+            .and_then(|parent_name| views.iter().find(|c| c.name == parent_name))
+            .and_then(|parent| {
+                parent
+                    .model_reference
+                    .as_deref()
+                    .or(parent.source_model.as_deref())
+            })
+            .filter(|r| !r.is_empty())
+            .unwrap_or(default_reference)
+    }
+    /// Resolve `FROM_BASE_VIEW_STYLE` against the sheet's views.
+    pub fn resolved_style(&self, views: &[Self]) -> DrawingViewStyle {
+        if self.style != FROM_BASE_VIEW_STYLE {
+            return self.style;
+        }
+        self.parent_view
+            .as_deref()
+            .and_then(|parent| views.iter().find(|candidate| candidate.name == parent))
+            .map(|parent| parent.style)
+            .filter(|style| *style != FROM_BASE_VIEW_STYLE)
+            .unwrap_or(HIDDEN_LINE_VIEW_STYLE)
     }
     pub(super) fn validate(&self) -> Result<(), DrawingError> {
         require_label("view name", &self.name)?;
@@ -89,11 +293,21 @@ impl DrawingBaseViewDefinition {
         if !self.label_text.is_empty() {
             return self.label_text.clone();
         }
-        let scale = || scale_note(self.scale);
+        let title = if self.kind == DRAWING_VIEW_DETAIL {
+            format!("DETAIL {}", self.display_identifier())
+        } else if self.kind == DRAWING_VIEW_SECTION {
+            let id = self.display_identifier();
+            format!("SECTION {id}-{id}")
+        } else if self.kind == DRAWING_VIEW_PROJECTED && self.alignment_broken {
+            let callout = self.alignment_callout.as_deref().unwrap_or("A");
+            format!("VIEW {callout}-{callout}")
+        } else {
+            self.name.clone()
+        };
         match (self.show_name(), self.show_scale()) {
-            (true, true) => format!("{}  SCALE {}", self.name, scale()),
-            (true, false) => self.name.clone(),
-            (false, true) => format!("SCALE {}", scale()),
+            (true, true) => format!("{title}  SCALE {}", format_scale(self.scale)),
+            (true, false) => title,
+            (false, true) => format!("SCALE {}", format_scale(self.scale)),
             (false, false) => String::new(),
         }
     }
@@ -132,14 +346,38 @@ impl DrawingBaseViewDefinition {
         Ok(())
     }
     fn require_view_options(&self) -> Result<(), DrawingError> {
-        if self.kind != DRAWING_VIEW_BASE
-            || spelling::base_orientation::name(&self.orientation).is_none()
+        if !matches!(
+            self.kind,
+            DRAWING_VIEW_BASE
+                | DRAWING_VIEW_PROJECTED
+                | DRAWING_VIEW_AUXILIARY
+                | DRAWING_VIEW_SECTION
+                | DRAWING_VIEW_DETAIL
+        ) || spelling::base_orientation::name(&self.orientation).is_none()
             || spelling::view_style::name(&self.style).is_none()
         {
             return Err(DrawingError(format!(
-                "view {:?}, kind {:?}, orientation {:?}, style {:?}: expected a base view with canonical orientation and style",
+                "view {:?}, kind {:?}, orientation {:?}, style {:?}: expected a base, projected, auxiliary, section, or detail view with canonical orientation and style",
                 self.name, self.kind, self.orientation, self.style
             )));
+        }
+        if self.kind == DRAWING_VIEW_DETAIL {
+            let Some(detail) = self.detail.as_ref() else {
+                return Err(DrawingError(format!(
+                    "detail view {:?}: expected detail fence specification",
+                    self.name
+                )));
+            };
+            detail.validate()?;
+        }
+        if self.kind == DRAWING_VIEW_SECTION {
+            let Some(section) = self.section.as_ref() else {
+                return Err(DrawingError(format!(
+                    "section view {:?}: expected section cutting-line specification",
+                    self.name
+                )));
+            };
+            section.validate()?;
         }
         Ok(())
     }
@@ -160,7 +398,13 @@ impl DrawingBaseViewDefinition {
                 self.name, self.rotation_deg
             )));
         }
-        Ok(())
+        for brk in &self.breaks {
+            brk.validate()?;
+        }
+        break_out::validate_break_outs(&self.break_outs)?;
+        slice_view::validate_slices(&self.slices)?;
+        overlay_view::validate_overlays(&self.overlays)?;
+        crop_view::validate_crop_and_sketches(self.crop.as_ref(), &self.sketches)
     }
 }
 fn unit_scale() -> f64 {
@@ -171,11 +415,4 @@ fn is_zero(value: &f64) -> bool {
 }
 fn is_false(value: &bool) -> bool {
     !*value
-}
-fn scale_note(scale: f64) -> String {
-    if scale >= 1. {
-        format!("{scale}:1")
-    } else {
-        format!("1:{}", 1. / scale)
-    }
 }

@@ -20,13 +20,16 @@ impl<W: DispatchWakeup> Caller for QueuedCaller<W> {
         }
         let deadline = self.deadline(method)?;
         let (reply, response) = mpsc::channel();
+        let state = Arc::new(AtomicU8::new(STATE_QUEUED));
         let queued = QueuedRequest {
+            id: 0,
             method: method.into(),
             arguments: request.to_vec(),
             reply,
+            state: Arc::clone(&state),
         };
-        self.enqueue(queued, deadline)?;
-        self.wait_reply(method, response, deadline)
+        let id = self.enqueue(queued, deadline)?;
+        self.wait_reply(method, id, state, response, deadline)
     }
 }
 impl<W: DispatchWakeup> QueuedCaller<W> {
@@ -35,7 +38,7 @@ impl<W: DispatchWakeup> QueuedCaller<W> {
             "dispatch method {method:?} timeout {:?}: expected a representable monotonic deadline", self.shared.timeout
         )))
     }
-    fn enqueue(&self, request: QueuedRequest, deadline: Instant) -> Result<(), Error> {
+    fn enqueue(&self, mut request: QueuedRequest, deadline: Instant) -> Result<u64, Error> {
         let method = request.method.clone();
         let mut status = self.shared.lock(&method)?;
         while !status.closed && status.requests.len() >= self.shared.capacity {
@@ -47,22 +50,53 @@ impl<W: DispatchWakeup> QueuedCaller<W> {
         if Instant::now() >= deadline {
             return Err(self.shared.timeout_error(&method, false));
         }
+        let id = status.next_id;
+        status.next_id = status.next_id.wrapping_add(1);
+        request.id = id;
         status.requests.push_back(request);
         drop(status);
         // Admission is complete before wakeup. Failure cannot revoke the accepted mutation (#1493).
         self.shared.wakeup.wake().map_err(|cause| Error(format!(
             "dispatch method {method:?} wake failed: {cause}; expected an owner signal; accepted request may still execute"
-        )))
+        )))?;
+        Ok(id)
     }
     fn wait_reply(
         &self,
         method: &str,
+        id: u64,
+        state: Arc<AtomicU8>,
         response: Receiver<Result<Vec<u8>, Error>>,
         deadline: Instant,
     ) -> Result<Vec<u8>, Error> {
         match response.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
             Ok(reply) => reply,
-            Err(mpsc::RecvTimeoutError::Timeout) => Err(self.shared.timeout_error(method, true)),
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                // Cancel queued requests before execution; if the owner already started running
+                // this request, wait for its completion so model state and caller never diverge (#4210).
+                let mut status = self.shared.lock(method)?;
+                if state
+                    .compare_exchange(
+                        STATE_QUEUED,
+                        STATE_CANCELLED,
+                        Ordering::AcqRel,
+                        Ordering::Acquire,
+                    )
+                    .is_ok()
+                {
+                    if let Some(pos) = status.requests.iter().position(|req| req.id == id) {
+                        status.requests.remove(pos);
+                        self.shared.capacity_available.notify_one();
+                    }
+                    drop(status);
+                    return Err(self.shared.timeout_cancelled_error(method));
+                }
+                drop(status);
+                match response.recv() {
+                    Ok(reply) => reply,
+                    Err(_) => Err(self.shared.closed_error(method)),
+                }
+            }
             Err(mpsc::RecvTimeoutError::Disconnected) => Err(self.shared.closed_error(method)),
         }
     }

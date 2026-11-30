@@ -24,6 +24,7 @@ pub(crate) struct DocumentPartReplay {
     policy: Option<PrismResolutionPolicy>,
     part: NamedPartSlot,
     checkpoints: NamedCheckpointSlot,
+    body_revision: u64,
 }
 impl DocumentPartReplay {
     fn new(policy: Option<PrismResolutionPolicy>) -> Self {
@@ -31,10 +32,18 @@ impl DocumentPartReplay {
             policy,
             part: Default::default(),
             checkpoints: Default::default(),
+            body_revision: 0,
         }
     }
 }
 impl<O: TransactionObserver> DocumentSession<O> {
+    /// Body content revision for this policy; unchanged across edits that evaluate zero features (#4210).
+    pub fn owned_part_body_revision(&self, policy: Option<PrismResolutionPolicy>) -> Option<u64> {
+        self.part_replay
+            .iter()
+            .find(|owner| owner.policy == policy)
+            .map(|owner| owner.body_revision)
+    }
     /// Borrow a part only under the policy that produced it.
     /// Example: `session.owned_part_slot(policy)` before a named query.
     pub fn owned_part_slot(&self, policy: Option<PrismResolutionPolicy>) -> Option<&NamedPartSlot> {
@@ -125,6 +134,38 @@ impl<O: TransactionObserver> DocumentSession<O> {
         );
     }
 
+    pub(crate) fn install_incremental_named_replay(
+        &mut self,
+        policy: Option<PrismResolutionPolicy>,
+        prepared: oblikovati_model::feature::part::PartReplayCheckpoints<
+            NamedSolid,
+            EvaluationFailure,
+        >,
+        evaluated_features: usize,
+    ) {
+        let index = self
+            .part_replay
+            .iter()
+            .position(|owner| owner.policy == policy);
+        let mut owner = index
+            .map(|index| self.part_replay.remove(index))
+            .unwrap_or_else(|| DocumentPartReplay::new(policy));
+        crate::part_evaluation::install_prepared_replay(
+            self.document,
+            self.history.evaluation_scope(),
+            prepared,
+            &mut owner.part,
+            &mut owner.checkpoints,
+        );
+        if evaluated_features > 0 || owner.body_revision == 0 {
+            owner.body_revision = owner.body_revision.wrapping_add(1);
+        }
+        self.part_replay.push(owner);
+        if self.part_replay.len() > MAX_RETAINED_POLICIES {
+            self.part_replay.remove(0);
+        }
+    }
+
     /// Publish a named part into its document-owned slot.
     /// Example: `session.adopt_owned_part(policy, completed)?`.
     pub fn adopt_owned_part(
@@ -137,6 +178,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
                 .adopt_part_evaluation(completed, &mut owner.part)
                 .map_err(|error| error.to_string())?;
             owner.checkpoints = Default::default();
+            owner.body_revision = owner.body_revision.wrapping_add(1);
             Ok(())
         })
     }
@@ -153,6 +195,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
                 .map_err(|error| error.to_string())?;
             if published {
                 owner.checkpoints = Default::default();
+                owner.body_revision = owner.body_revision.wrapping_add(1);
             }
             Ok(published)
         })
@@ -165,13 +208,17 @@ impl<O: TransactionObserver> DocumentSession<O> {
         completed: NamedSketchCheckpoints,
     ) -> Result<bool, String> {
         self.with_part_replay(policy, |session, owner| {
-            session
+            let published = session
                 .adopt_checkpointed_sketch_replay(
                     completed,
                     &mut owner.part,
                     &mut owner.checkpoints,
                 )
-                .map_err(|error| error.to_string())
+                .map_err(|error| error.to_string())?;
+            if published {
+                owner.body_revision = owner.body_revision.wrapping_add(1);
+            }
+            Ok(published)
         })
     }
     /// Store current feature boundaries for later edits.
@@ -202,7 +249,9 @@ impl<O: TransactionObserver> DocumentSession<O> {
         self.with_part_replay(policy, |session, owner| {
             session
                 .adopt_replayed_checkpoints(completed, &mut owner.part, &mut owner.checkpoints)
-                .map_err(|error| error.to_string())
+                .map_err(|error| error.to_string())?;
+            owner.body_revision = owner.body_revision.wrapping_add(1);
+            Ok(())
         })
     }
     /// Publish a replayed result and its checkpoints as one operation.
@@ -219,7 +268,9 @@ impl<O: TransactionObserver> DocumentSession<O> {
                 .map_err(|error| error.to_string())?;
             session
                 .adopt_replayed_checkpoints(completed, &mut owner.part, &mut owner.checkpoints)
-                .map_err(|error| error.to_string())
+                .map_err(|error| error.to_string())?;
+            owner.body_revision = owner.body_revision.wrapping_add(1);
+            Ok(())
         })
     }
 }
@@ -242,6 +293,7 @@ pub(crate) fn install_prepared_named_replay(
         &mut owner.part,
         &mut owner.checkpoints,
     );
+    owner.body_revision = owner.body_revision.wrapping_add(1);
     owners.push(owner);
     if owners.len() > MAX_RETAINED_POLICIES {
         owners.remove(0);

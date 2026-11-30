@@ -35,7 +35,7 @@ impl DocumentSnapshot {
         options: SolveOptions,
         ids: &mut RecipeReservations<'_>,
     ) -> Result<SketchGeometricCreationReport, SketchGeometricCreationError> {
-        self.create_geometric_with_preference(sketch, input, None, options, ids)
+        self.create_geometric_with_preference(sketch, input, &[], options, ids)
     }
     /// Create a relation while preferring one point's current position during its initial solve.
     /// Example: `snapshot.create_sketch_geometric_constraint_preferred(sketch, &input, point, options, ids)?`.
@@ -47,27 +47,40 @@ impl DocumentSnapshot {
         options: SolveOptions,
         ids: &mut RecipeReservations<'_>,
     ) -> Result<SketchGeometricCreationReport, SketchGeometricCreationError> {
-        self.create_geometric_with_preference(sketch, input, Some(point), options, ids)
+        self.create_geometric_with_preference(sketch, input, &[point], options, ids)
+    }
+    /// Create a relation while preferring multiple points' current positions during its initial solve.
+    /// Example: `snapshot.create_sketch_geometric_constraint_preferred_points(sketch, &input, &points, options, ids)?`.
+    pub fn create_sketch_geometric_constraint_preferred_points(
+        &mut self,
+        sketch: DocumentSketchId,
+        input: &SketchGeometricConstraintCreation,
+        points: &[SketchEntityId],
+        options: SolveOptions,
+        ids: &mut RecipeReservations<'_>,
+    ) -> Result<SketchGeometricCreationReport, SketchGeometricCreationError> {
+        self.create_geometric_with_preference(sketch, input, points, options, ids)
     }
     fn create_geometric_with_preference(
         &mut self,
         sketch: DocumentSketchId,
         input: &SketchGeometricConstraintCreation,
-        preferred: Option<SketchEntityId>,
+        preferred: &[SketchEntityId],
         options: SolveOptions,
         ids: &mut RecipeReservations<'_>,
     ) -> Result<SketchGeometricCreationReport, SketchGeometricCreationError> {
         let mut geometry = self
             .prepare_geometric_creation(sketch, input, options)
             .map_err(SketchGeometricCreationError::Sketch)?;
-        if preferred.is_some() && !input.requires_current_seed() {
+        if !preferred.is_empty() && !input.requires_current_seed() {
             geometry = self
                 .current_sketch_authoring_geometry(sketch, options)
                 .map_err(SketchGeometricCreationError::Sketch)?;
         }
-        let target = preferred
-            .map(|point| geometry.point(point).copied())
-            .transpose()
+        let targets = preferred
+            .iter()
+            .map(|point| geometry.point(*point).copied())
+            .collect::<Result<Vec<_>, _>>()
             .map_err(SketchGeometricCreationError::Sketch)?;
         let id = ids
             .allocate_sketch_constraint(sketch)
@@ -75,8 +88,63 @@ impl DocumentSnapshot {
         input
             .append(&mut geometry, id)
             .map_err(SketchGeometricCreationError::Sketch)?;
+        if targets.is_empty() {
+            let preserved = match input {
+                SketchGeometricConstraintCreation::CircularTangent { curves } => {
+                    let anchors = self
+                        .resolve_sketch_projected_points(sketch)
+                        .map_err(SketchGeometricCreationError::Sketch)?;
+                    geometry
+                        .solve_preserving_circle_radii(&self.parameters, &anchors, *curves, options)
+                        .map_err(SketchGeometricCreationError::Sketch)?
+                }
+                SketchGeometricConstraintCreation::Relation(
+                    crate::sketch::PlanarConstraint::EqualRadius { curves },
+                ) => {
+                    let anchors = self
+                        .resolve_sketch_projected_points(sketch)
+                        .map_err(SketchGeometricCreationError::Sketch)?;
+                    geometry
+                        .solve_preserving_equal_radius(&self.parameters, &anchors, *curves, options)
+                        .map_err(SketchGeometricCreationError::Sketch)?
+                }
+                _ => None,
+            };
+            if let Some(preserved) = preserved {
+                geometry = preserved;
+            }
+        }
+        if targets.is_empty()
+            && let SketchGeometricConstraintCreation::Relation(
+                crate::sketch::PlanarConstraint::Lines {
+                    lines: [_, second],
+                    relation: crate::sketch::LineRelation::Collinear,
+                },
+            ) = input
+            && let Ok(line) = geometry.line(*second)
+        {
+            let anchors = self
+                .resolve_sketch_projected_points(sketch)
+                .map_err(SketchGeometricCreationError::Sketch)?;
+            let preferred_points: Vec<_> = line
+                .endpoints
+                .iter()
+                .filter_map(|pt| geometry.point(*pt).copied().ok())
+                .collect();
+            if let Ok((outcome, _)) = geometry.solve_with_point_preferences(
+                &self.parameters,
+                &anchors,
+                &preferred_points,
+                options,
+                || false,
+            ) && outcome.numerical().termination
+                == oblikovati_solve::nonlinear::SolveTermination::Converged
+            {
+                geometry = outcome.into_candidate();
+            }
+        }
         let preference = self
-            .apply_geometric_preference(sketch, &mut geometry, target, options)
+            .apply_geometric_preference(sketch, &mut geometry, &targets, options)
             .map_err(SketchGeometricCreationError::Sketch)?;
         let (candidate, mut report) = self
             .evaluate_geometric_creation(sketch, geometry, id, options)
@@ -93,17 +161,17 @@ impl DocumentSnapshot {
         &self,
         sketch: DocumentSketchId,
         geometry: &mut Sketch2D,
-        target: Option<SketchPoint2D>,
+        targets: &[SketchPoint2D],
         options: SolveOptions,
     ) -> Result<Option<PreferenceTermination>, SketchError> {
-        let Some(target) = target else {
+        if targets.is_empty() {
             return Ok(None);
-        };
+        }
         let anchors = self.resolve_sketch_projected_points(sketch)?;
         let (outcome, status) = geometry.solve_with_point_preferences(
             &self.parameters,
             &anchors,
-            &[target],
+            targets,
             options,
             || false,
         )?;

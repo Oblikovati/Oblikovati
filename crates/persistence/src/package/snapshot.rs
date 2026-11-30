@@ -22,6 +22,7 @@ pub struct ParameterPackageTarget<'a, Files> {
     drawing_views: Option<SavedDrawingViews>,
     assembly_view: Option<SavedAssemblyView>,
     assembly_references: Option<BTreeSet<String>>,
+    shape_generator: Option<oblikovati_model::shape_generator::ShapeGeneratorStudy>,
 }
 
 /// A snapshot could not be captured or atomically persisted.
@@ -49,7 +50,18 @@ impl<'a, Files: AtomicFiles> ParameterPackageTarget<'a, Files> {
             drawing_views: None,
             assembly_view: None,
             assembly_references: None,
+            shape_generator: None,
         }
+    }
+    /// Add an optional Shape Generator study to the same atomic save candidate.
+    /// Example: `target.with_shape_generator(Some(study))`.
+    pub fn with_shape_generator(
+        mut self,
+        study: Option<oblikovati_model::shape_generator::ShapeGeneratorStudy>,
+    ) -> Self {
+        self.shape_generator = study;
+        self.prepared = None;
+        self
     }
     /// Supply references verified by the document owner; example: `target.with_assembly_references(names)`.
     pub fn with_assembly_references(mut self, names: BTreeSet<String>) -> Self {
@@ -120,6 +132,12 @@ impl<Files: AtomicFiles> DocumentSnapshotTarget for ParameterPackageTarget<'_, F
             }
         } else {
             candidate
+        };
+        let candidate = match &self.shape_generator {
+            Some(study) => candidate
+                .with_shape_generator(Some(study))
+                .map_err(SnapshotPackageError::Codec)?,
+            None => candidate,
         };
         require_current_properties(&candidate, snapshot)?;
         let digest = candidate
@@ -232,6 +250,8 @@ fn capture_nonparameter_sections(
     candidate
         .with_model_states(snapshot.model_states.as_ref())
         .map_err(SnapshotPackageError::Codec)?
+        .with_ipart_factory(snapshot.ipart_factory.as_ref())
+        .map_err(SnapshotPackageError::Codec)?
         .with_drawing(snapshot.drawing.as_ref())
         .map_err(SnapshotPackageError::Codec)?
         .with_work_geometry(&snapshot.work_geometry, feature_high_water)
@@ -239,6 +259,8 @@ fn capture_nonparameter_sections(
         .with_sketch_reservations(&snapshot.sketches, sketch_marks)
         .map_err(SnapshotPackageError::Codec)?
         .with_body_names(&snapshot.body_names)
+        .map_err(SnapshotPackageError::Codec)?
+        .with_export_objects(&snapshot.export_objects)
         .map_err(SnapshotPackageError::Codec)?
         .with_design_views(&snapshot.design_views)
         .map_err(SnapshotPackageError::Codec)?

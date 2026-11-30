@@ -143,4 +143,18 @@ impl<O: TransactionObserver> DocumentSession<O> {
             Ok(())
         })
     }
+    /// Store or clear the active part design view's section view without adding a modeling feature.
+    pub fn set_active_part_section_view(
+        &mut self,
+        section: Option<oblikovati_model::part_design_view::PartDesignViewSection>,
+    ) -> Result<(), CommandError<SketchError>> {
+        self.run("Section View", |snapshot, _| {
+            let views = snapshot
+                .part_design_views
+                .get_or_insert_with(oblikovati_model::part_design_view::PartDesignViews::default);
+            views
+                .set_active_section_view(section.clone())
+                .map_err(SketchError::Definition)
+        })
+    }
 }

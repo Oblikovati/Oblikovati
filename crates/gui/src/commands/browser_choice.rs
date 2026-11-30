@@ -53,6 +53,8 @@ pub enum GuiBrowserChoice {
     },
     /// Activate a document-owned model state.
     ActivateModelState(u64),
+    /// Activate a member row from the document's iPart Table.
+    ActivateIpartMember(u64),
     /// Change whether a feature edit affects one member or all members.
     ToggleModelStateEditScope,
     /// No row stays chosen, as after a click on empty space.
@@ -72,6 +74,32 @@ pub enum GuiBrowserChoice {
         path: crate::GuiOccurrencePath,
         suppressed: bool,
     },
+    /// Change the display visibility of an assembly-owned occurrence.
+    SetOccurrenceVisible {
+        path: crate::GuiOccurrencePath,
+        visible: bool,
+    },
+    /// Change the enabled state of an assembly-owned occurrence.
+    SetOccurrenceEnabled {
+        path: crate::GuiOccurrencePath,
+        enabled: bool,
+    },
+    /// Change the grounded state of an assembly-owned occurrence.
+    SetOccurrenceGrounded {
+        path: crate::GuiOccurrencePath,
+        grounded: bool,
+    },
+    /// Create a Rigid relationship between two top-level assembly occurrences.
+    AddRigidRelationship {
+        first: crate::GuiOccurrencePath,
+        second: crate::GuiOccurrencePath,
+    },
+    /// Open Select Other for the overlapping assembly occurrences at the last viewport pick.
+    SelectOtherOpen,
+    /// Toggle the dropdown candidate list in the assembly Select Other control.
+    SelectOtherToggleList,
+    /// Choose a specific occurrence from the assembly Select Other candidate list.
+    SelectOtherChoose(crate::GuiOccurrencePath),
     Body {
         key: String,
         feature: oblikovati_model::feature::FeatureId,
@@ -79,6 +107,11 @@ pub enum GuiBrowserChoice {
     },
     BodyVisible {
         key: String,
+        visible: bool,
+    },
+    /// Toggle visibility of an authored datum feature (Work Plane / Axis / Point).
+    DatumVisible {
+        feature: oblikovati_model::feature::FeatureId,
         visible: bool,
     },
 }

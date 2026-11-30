@@ -245,7 +245,7 @@ fn engine_registers_each_multi_instance_and_multi_title_owner() {
     assert_eq!(counts.get("ProjectsDialog"), Some(&2));
     assert_eq!(counts.get("BlendDialog"), Some(&2));
     assert_eq!(counts.get("GuiDimensionValueEditor"), Some(&2));
-    assert_eq!(counts.get("ExternalDockWindow"), Some(&4));
+    assert_eq!(counts.get("ExternalDockWindow"), Some(&11));
 }
 
 #[test]

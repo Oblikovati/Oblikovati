@@ -68,6 +68,28 @@ fn choose_epoxy(world: &mut ApplicationWorld) {
 
 #[then("the preview changes")]
 fn changed_preview(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Weld Vertices").is_some() {
+        let before = world
+            .last_capture
+            .take()
+            .expect("expected framebuffer capture before vertex selection");
+        let after = capture_framebuffer(&mut world.app().window.native);
+        let changed = before
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(after.rgba.as_chunks::<4>().0.iter())
+            .filter(|(a, b)| {
+                a[0].abs_diff(b[0]) > 4 || a[1].abs_diff(b[1]) > 4 || a[2].abs_diff(b[2]) > 4
+            })
+            .count();
+        assert!(
+            changed > 100,
+            "expected Weld Vertices viewport preview to change, got {changed} changed pixels"
+        );
+        return;
+    }
     preview_changed(world, 6, 400);
 }
 

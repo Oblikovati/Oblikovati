@@ -169,19 +169,19 @@ fn model_ribbon_submits_icons_for_work_features_and_patterns() {
     let light = oblikovati_model::theme::ThemeLibrary::new(Vec::new(), "Light").unwrap();
     request.commands.theme = Some(crate::GuiThemeState::from_library(&light));
     let light_frame = settled_frame(&mut owner, &request);
-    let axis = owner
+    let muted_icon = owner
         .icons
         .presentation
-        .key(IconGlyph::WorkAxis, IconSize::Small);
+        .key(IconGlyph::Print, IconSize::Large);
     assert_ne!(
-        frame.resources.source(axis).unwrap().pixels(),
-        light_frame.resources.source(axis).unwrap().pixels()
+        frame.resources.source(muted_icon).unwrap().pixels(),
+        light_frame.resources.source(muted_icon).unwrap().pixels()
     );
     for (rendered, expected_alpha) in [(&frame, 115_u8), (&light_frame, 92_u8)] {
         let batch = rendered
             .batches
             .iter()
-            .find(|batch| batch.texture == axis)
+            .find(|batch| batch.texture == muted_icon)
             .unwrap();
         assert!(
             batch

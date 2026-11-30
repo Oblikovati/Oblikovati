@@ -15,7 +15,17 @@ impl<
         &mut self,
         event: ViewportEvent,
     ) -> (bool, Option<oblikovati_gui::GuiShellAction>) {
-        if self.active_sketch_edit().is_none() || self.sketch_tool.is_some() {
+        let in_copy = matches!(
+            self.sketch_tool,
+            Some(crate::sketch_tool::SketchToolState::Copy(_))
+        );
+        let in_offset_alias = matches!(
+            &self.sketch_tool,
+            Some(crate::sketch_tool::SketchToolState::Offset(tool)) if tool.takes_command_alias()
+        );
+        if self.active_sketch_edit().is_none()
+            || (self.sketch_tool.is_some() && !in_copy && !in_offset_alias)
+        {
             self.sketch_alias.clear();
             return (false, None);
         }
@@ -23,7 +33,8 @@ impl<
             ViewportEvent::Input(ViewportInput::Text(ch))
                 if !ch.is_control() && self.sketch_alias.len() + ch.len_utf8() <= 128 =>
             {
-                self.sketch_alias.push(ch);
+                let pushed = if in_copy { ch.to_ascii_uppercase() } else { ch };
+                self.sketch_alias.push(pushed);
                 (true, None)
             }
             ViewportEvent::Input(ViewportInput::PhysicalKey {
@@ -45,6 +56,12 @@ impl<
                 ..
             }) if !self.sketch_alias.is_empty() => {
                 self.sketch_alias.clear();
+                if matches!(
+                    self.sketch_tool,
+                    Some(crate::sketch_tool::SketchToolState::Offset(_))
+                ) {
+                    return (false, None);
+                }
                 (true, None)
             }
             ViewportEvent::Focus(false) | ViewportEvent::Mapped(false) => {
@@ -190,6 +207,13 @@ fn chord_action(id: &str) -> Option<oblikovati_gui::GuiShellAction> {
             oblikovati_gui::GuiRevolveAction::Open,
         ));
     }
+    if id == "Assemble.FreeMove" {
+        return Some(oblikovati_gui::GuiShellAction::AssemblyPlacement(
+            oblikovati_gui::GuiAssemblyPlacementAction::FreeMove(
+                oblikovati_gui::GuiAssemblyFreeMoveAction::Start,
+            ),
+        ));
+    }
     sketch_action(id)
 }
 fn shortcut(
@@ -244,12 +268,17 @@ fn sketch_action(id: &str) -> Option<oblikovati_gui::GuiShellAction> {
         "sketch-center-arc" => GuiSketchTool::CenterPointArc,
         "sketch-ellipse" => GuiSketchTool::Ellipse,
         "sketch-fillet" => GuiSketchTool::Fillet,
+        "sketch-chamfer" => GuiSketchTool::Chamfer,
         "sketch-text" => GuiSketchTool::Text,
         "sketch-center-rectangle" => GuiSketchTool::CenterRectangle,
         "sketch-three-point-rectangle" => GuiSketchTool::ThreePointRectangle,
         "sketch-three-point-center-rectangle" => GuiSketchTool::ThreePointCenterRectangle,
         "sketch-three-point-circle" => GuiSketchTool::ThreePointCircle,
+        "sketch-tangent-circle" => GuiSketchTool::TangentCircle,
         "sketch-three-point-arc" => GuiSketchTool::ThreePointArc,
+        "sketch-tangent-arc" => GuiSketchTool::TangentArc,
+        "sketch-spline-interpolation" => GuiSketchTool::SplineInterpolation,
+        "sketch-bridge-curve" => GuiSketchTool::BridgeCurve,
         _ => return None,
     };
     Some(oblikovati_gui::GuiShellAction::PlaceSketchTool(tool))
@@ -267,6 +296,7 @@ fn constraint_action(id: &str) -> Option<oblikovati_gui::GuiSketchConstraint> {
         "constraint-equal" => Equal,
         "constraint-concentric" => Concentric,
         "constraint-tangent" => Tangent,
+        "constraint-symmetric" => Symmetric,
         _ => return None,
     })
 }

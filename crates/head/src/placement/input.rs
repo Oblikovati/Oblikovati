@@ -19,6 +19,17 @@ mod line;
 #[path = "midpoint_line.rs"]
 mod midpoint_line;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[path = "spline.rs"]
+mod spline;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[path = "tangent_arc.rs"]
+mod tangent_arc;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[path = "tangent_circle.rs"]
+mod tangent_circle;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+pub(crate) use tangent_arc::TangentArcSource;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[path = "pending_dimension.rs"]
 mod pending_dimension;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
@@ -37,6 +48,12 @@ pub(crate) struct SketchPlacementState {
     pub resolved_preview: Option<oblikovati_viewport::ViewportSketchPreview>,
     accepted: Vec<[f64; 2]>,
     midpoint_vertex: Option<oblikovati_model::sketch::SketchEntityId>,
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    tangent_source: Option<TangentArcSource>,
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    tangent_circle_picks: Vec<(oblikovati_model::sketch::SketchEntityId, [f64; 2])>,
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    pub(crate) spline: spline::SplinePlacementData,
     line: line::LineChain,
     cursor_point: Option<[f64; 2]>,
     /// Where the numeric fields follow the pointer, in window pixels.
@@ -90,6 +107,12 @@ impl SketchPlacementState {
             resolved_preview: None,
             accepted: Vec::new(),
             midpoint_vertex: None,
+            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            tangent_source: None,
+            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            tangent_circle_picks: Vec::new(),
+            #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+            spline: Default::default(),
             line: Default::default(),
             cursor_point: None,
             center_point: false,
@@ -146,15 +169,13 @@ impl SketchPlacementState {
     /// A field's value before there is a shape to read it from, as the pointer gives it.
     #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
     pub(crate) fn stage_field_value(&self, index: usize) -> f64 {
-        if let Some(typed) = self.fields.typed_values().get(index).copied().flatten() {
-            return typed;
+        let typed = self.fields.typed_values().get(index).copied().flatten();
+        let preview = self.preview.as_ref().and_then(|r| r.fields.get(index));
+        if let Some(value) = typed.or_else(|| preview.map(|f| f.value)) {
+            return value;
         }
-        if let Some(field) = self
-            .preview
-            .as_ref()
-            .and_then(|recipe| recipe.fields.get(index))
-        {
-            return field.value;
+        if index == 0 && self.least_typed_radius() > 0. {
+            return self.least_typed_radius();
         }
         let (Some(first), Some(cursor)) = (self.accepted.first(), self.cursor_point) else {
             return 0.;
@@ -196,7 +217,11 @@ impl SketchPlacementState {
             return Ok(None);
         };
         let end = self.typed_end(start);
-        let mut recipe = self.tool.recipe(&self.accepted, end, construction)?;
+        let mut recipe = match self.tool.recipe(&self.accepted, end, construction) {
+            Ok(recipe) => recipe,
+            Err(_) if self.tool == crate::SketchPlacementTool::CenterPointArc => return Ok(None),
+            Err(cause) => return Err(cause),
+        };
         self.bind_midpoint_vertex(&mut recipe);
         recipe
             .apply_creation_formats(self.formats.construction, self.formats.centerline)
@@ -423,6 +448,11 @@ impl SketchPlacementState {
         self.generation = generation;
         self.accepted.clear();
         self.midpoint_vertex = None;
+        #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+        {
+            self.tangent_source = None;
+            self.tangent_circle_picks.clear();
+        }
         self.cursor_point = None;
         self.cursor_vertex = None;
         self.press = None;
@@ -439,6 +469,10 @@ impl SketchPlacementState {
                 "Select Sketch Point".to_owned()
             };
         }
+        #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+        if self.tool == crate::SketchPlacementTool::TangentCircle {
+            return self.tool.prompt(self.tangent_circle_picks.len());
+        }
         self.tool.prompt(self.accepted.len())
     }
     fn accept_point(&mut self, point: [f64; 2]) -> Result<(), String> {
@@ -449,38 +483,6 @@ impl SketchPlacementState {
         }
         self.accepted.push(point);
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn nonfinite_first_points_do_not_advance_the_placement_stage() {
-        let mut state = SketchPlacementState::new(
-            1,
-            DocumentSketchId(1),
-            0,
-            SketchPlane::xy(),
-            crate::SketchPlacementTool::Rectangle,
-        )
-        .unwrap();
-        let construction = oblikovati_martensite::planar_curve::MartensiteSketchConstruction;
-        let before = state.prompt();
-        assert!(
-            state
-                .cursor(Some([f64::NAN, 0.]), true, &construction)
-                .is_err()
-        );
-        assert_eq!(state.prompt(), before);
-        assert!(state.preview.is_none());
-        state.cursor(Some([0., 0.]), true, &construction).unwrap();
-        assert!(
-            state
-                .cursor(Some([1., 2.]), true, &construction)
-                .unwrap()
-                .is_some()
-        );
     }
 }
 

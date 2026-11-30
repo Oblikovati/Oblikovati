@@ -42,8 +42,54 @@ pub(crate) struct BrowserView {
     expansion: Option<bool>,
     /// The drawing tree row a click chose, as its branch and row.
     pub selected_row: Option<(usize, usize)>,
+    /// The drawing view name selected from the sheet or browser.
+    pub selected_drawing_view: Option<String>,
+    /// The drawing view name double-clicked in the browser to open its editor.
+    pub edit_drawing_view: Option<String>,
+    /// The drawing `(view_name, break_name)` chosen for Edit Break in the browser context menu.
+    pub edit_drawing_break: Option<(String, String)>,
+    /// The drawing `(view_name, break_name)` currently highlighted in the drawing sheet.
+    pub highlighted_drawing_break: Option<(String, String)>,
+    /// The drawing `(view_name, sketch_name)` selected in the drawing browser.
+    pub selected_drawing_sketch: Option<(String, String)>,
+    /// The drawing `(view_name, sketch_name)` chosen for Edit in the browser context menu.
+    pub edit_drawing_sketch: Option<(String, String)>,
+    /// The drawing `view_name` whose Crop boundary is highlighted in green.
+    pub highlighted_drawing_crop: Option<String>,
+    /// Set when Repeat Crop is chosen from a Crop browser entry context menu.
+    pub repeat_drawing_crop: bool,
+    /// The drawing `(view_name, break_out_name)` chosen for Edit Break Out in the browser menu.
+    pub edit_drawing_break_out: Option<(String, String)>,
+    /// Set when Repeat Break Out is chosen from a Break Out browser entry context menu.
+    pub repeat_drawing_break_out: bool,
+    /// The drawing `(view_name, slice_name)` chosen for Edit Slice in the browser menu.
+    pub edit_drawing_slice: Option<(String, String)>,
+    /// Set when Repeat Slice is chosen from a Slice browser entry context menu.
+    pub repeat_drawing_slice: bool,
+    /// The drawing `(parent_view, overlay_name)` chosen for Edit Overlay via double-click or menu.
+    pub edit_drawing_overlay: Option<(String, String)>,
+    /// Set when Repeat Overlay is chosen from an Overlay browser entry context menu.
+    pub repeat_drawing_overlay: bool,
+    /// The drawing general table selected in the drawing browser.
+    pub selected_drawing_table: Option<String>,
+    /// The drawing general table highlighted by its browser context menu.
+    pub highlighted_drawing_table: Option<String>,
+    /// The drawing general table chosen for Edit via browser menu or double-click.
+    pub edit_drawing_table: Option<String>,
+    /// The drawing sheet index selected in the drawing browser.
+    pub selected_drawing_sheet: Option<usize>,
+    /// A copied drawing sheet recipe held for Paste on the drawing browser root.
+    pub copied_drawing_sheet: Option<oblikovati_model::drawing::DrawingSheetRecipe>,
+    /// Pending Edit Sheet modal request for the given sheet index.
+    pub open_edit_sheet: Option<usize>,
+    /// Pending Create Sheet Format modal request for the given sheet index.
+    pub open_create_sheet_format: Option<usize>,
+    /// Set when Base View is chosen from a drawing sheet's context menu.
+    pub request_base_view: bool,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
+    /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
+    pub extra_origin_highlights: Vec<usize>,
     pub(super) picked_plane_reference: Option<String>,
     pub(super) picked_axis_reference:
         Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
@@ -57,6 +103,8 @@ pub(crate) struct BrowserView {
     pub model_state_edit: crate::browser::browser_model_state::ModelStateEdit,
     pub part_view_edit: crate::browser::browser_part_view_edit::PartViewEdit,
     pub part_view_scale: crate::browser::browser_part_view_scale::PartViewScaleDialog,
+    pub occurrence_suppression:
+        crate::browser::browser_occurrence_suppression::OccurrenceSuppressionNotice,
     pub hide_work_features: bool,
     /// Feature rows also say their operation and depth.
     pub show_extended_names: bool,
@@ -98,6 +146,12 @@ impl Default for AutoExpandRepresentations {
     }
 }
 impl BrowserView {
+    /// Highlight an origin datum row and expand the Origin branch; example: `view.highlight_origin_row(0)`.
+    pub(crate) fn highlight_origin_row(&mut self, row: usize) {
+        self.selected_origin_row = Some(row);
+        self.focused_origin_row = Some(row);
+        self.open_branch(BrowserBranch::Origin);
+    }
     /// Draw the menu and search controls above the tree; example: `view.header(ui)`.
     pub(crate) fn header(&mut self, ui: &Ui, drawing: bool) {
         if std::mem::take(&mut self.menu_requested) {
@@ -166,6 +220,10 @@ impl BrowserView {
         });
     }
     /// Read the initial representation-tree preference; example: `view.auto_expand_representations()`.
+    pub(crate) fn select_drawing_view(&mut self, view: String) {
+        self.selected_row = None;
+        self.selected_drawing_view = Some(view);
+    }
     pub(crate) fn auto_expand_representations(&self) -> bool {
         self.auto_expand_representations.0
     }
@@ -198,11 +256,21 @@ impl BrowserView {
     /// A frame must follow so a dialog opens without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {
         self.feature_expansion.is_some()
+            || self.edit_drawing_break_out.is_some()
+            || self.repeat_drawing_break_out
+            || self.edit_drawing_slice.is_some()
+            || self.repeat_drawing_slice
+            || self.edit_drawing_overlay.is_some()
+            || self.repeat_drawing_overlay
+            || self.open_edit_sheet.is_some()
+            || self.open_create_sheet_format.is_some()
+            || self.request_base_view
             || self.body_properties.needs_frame()
             || self.find.needs_frame()
             || self.geometry.needs_frame()
             || self.feature_properties.needs_frame()
             || self.part_view_scale.needs_frame()
+            || self.occurrence_suppression.needs_frame()
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
         let suspended = state.browser.is_none();
@@ -213,6 +281,7 @@ impl BrowserView {
         self.find.set_suspended(suspended);
         self.relationships.sync_before_docking(state, suspended);
         self.part_view_scale.sync_before_docking(state, suspended);
+        self.occurrence_suppression.sync_before_docking(state);
     }
     /// Draw browser-owned windows independently of the current tree filter.
     pub(crate) fn dialogs(
@@ -227,6 +296,8 @@ impl BrowserView {
         self.geometry.panel(ui, state, actions);
         self.feature_properties.panel(ui, state, browser, actions);
         self.part_view_scale.panel(ui, state.document, actions);
+        self.occurrence_suppression
+            .panel(ui, state.document, actions);
     }
     /// A row chosen in the Relationships dialog reads as chosen in the tree.
     pub(crate) fn follow_relationships(&mut self) {

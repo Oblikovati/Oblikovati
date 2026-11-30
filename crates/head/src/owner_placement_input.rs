@@ -9,6 +9,10 @@ use oblikovati_model::{
     sketch::{SketchEntityId, SketchPlacementRecipe},
 };
 use oblikovati_viewport::ViewportEvent;
+#[path = "owner_tangent_arc.rs"]
+mod tangent_arc;
+#[path = "owner_tangent_circle.rs"]
+mod tangent_circle;
 enum PlacementWindow<'a> {
     Shared(&'a dyn HeadWindow),
     Live(&'a mut dyn HeadWindow),
@@ -165,10 +169,22 @@ impl<
             self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));
             return false;
         }
+        if tool.tool == crate::SketchPlacementTool::SplineInterpolation {
+            let completed = self.process_spline_placement_event(&mut tool, event, window);
+            if !completed {
+                self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));
+            }
+            return true;
+        }
         let action = tool.event(event);
         if matches!(action, PlacementAction::Cancel) {
             // Whatever was placed is already its own step; the sketch is at rest again.
             self.command_notice = Some(DesktopCommandNotice::Ready);
+            if tool.tool == crate::SketchPlacementTool::Point
+                && let Some(pixel) = tool.cursor_pixel
+            {
+                let _ = self.refresh_ready_hover(pixel, window);
+            }
             return true;
         }
         let changed = !matches!(action, PlacementAction::Idle);
@@ -311,6 +327,13 @@ impl<
         pixel: [i32; 2],
         place: bool,
     ) -> bool {
+        if tool.tool == crate::SketchPlacementTool::TangentArc {
+            return self.tangent_arc_cursor(tool, window, pixel, place);
+        }
+        if tool.tool == crate::SketchPlacementTool::TangentCircle {
+            return self.tangent_circle_cursor(tool, window, pixel, place);
+        }
+        tool.cursor_pixel = Some(pixel);
         if place && tool.tool == crate::SketchPlacementTool::Point {
             if let Err(cause) = self.place_point_at_pointer(tool, window, pixel) {
                 tool.abandon_press();
@@ -318,10 +341,16 @@ impl<
             }
             return false;
         }
-        tool.cursor_pixel = Some(pixel);
+        let snap_vertex = tool.midpoint_awaits_center()
+            || (matches!(
+                tool.tool,
+                crate::SketchPlacementTool::Circle
+                    | crate::SketchPlacementTool::MidpointLine
+                    | crate::SketchPlacementTool::Ellipse
+            ) && self.sketch_options.snap_to_points);
         let acquired = if tool.tool == crate::SketchPlacementTool::Point {
             self.point_vertex_under_pointer(tool, window, pixel)
-        } else if place && tool.midpoint_awaits_center() {
+        } else if place && snap_vertex {
             self.vertex_under_pointer(tool, window, pixel)
         } else {
             Ok(None)
@@ -329,10 +358,10 @@ impl<
         let outcome = acquired
             .and_then(|vertex| {
                 tool.cursor_vertex = vertex;
-                if tool.midpoint_awaits_center() && vertex.is_some() {
+                if snap_vertex && vertex.is_some() {
                     Ok(vertex.map(|(position, _)| position))
                 } else {
-                    window.sketch_point(pixel, tool.plane)
+                    self.placement_cursor_point(tool, window, pixel)
                 }
             })
             .and_then(|point| tool.cursor(point, place, &self.sketch_construction))
@@ -453,5 +482,17 @@ impl<
             return Ok(());
         }
         self.require_edit_document(document)
+    }
+    /// Snap pointer placement onto the sketch origin when clicking its exact pixel.
+    fn placement_cursor_point(
+        &self,
+        tool: &SketchPlacementState,
+        window: &dyn HeadWindow,
+        pixel: [i32; 2],
+    ) -> Result<Option<[f64; 2]>, String> {
+        if window.sketch_pixel(tool.plane, [0., 0.]).ok() == Some(pixel) {
+            return Ok(Some([0., 0.]));
+        }
+        window.sketch_point(pixel, tool.plane)
     }
 }

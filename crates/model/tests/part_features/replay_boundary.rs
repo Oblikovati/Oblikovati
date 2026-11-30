@@ -79,7 +79,7 @@ fn finds_recipe_and_cutoff_changes_without_losing_the_clean_prefix() {
 }
 
 #[test]
-fn unused_parameter_change_keeps_features_but_sketch_edits_restart() {
+fn unused_parameter_and_sketch_changes_keep_all_features() {
     let old = document_with_two_planes();
     let mut edited = old.clone();
     edited.parameters.set_expression(3, "3 cm").unwrap();
@@ -91,7 +91,7 @@ fn unused_parameter_change_keeps_features_but_sketch_edits_restart() {
     sketch_edit.sketches.set_visible(SKETCH, false).unwrap();
     assert_eq!(
         old.part_replay_change(&sketch_edit),
-        Some(FeatureReplayRange { start: 0, end: 2 })
+        Some(FeatureReplayRange { start: 2, end: 2 })
     );
 }
 

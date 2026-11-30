@@ -191,3 +191,45 @@ fn document_appearance_information_round_trips_and_clears() {
             .is_none()
     );
 }
+
+#[test]
+fn document_material_metadata_round_trips_and_omits_default_entries() {
+    use oblikovati_model::assets::{MaterialMetadata, MaterialType};
+    let mut assets = owned_assets();
+    let material = "custom-steel";
+    let metadata = MaterialMetadata {
+        description: "Structural carbon steel".into(),
+        material_type: MaterialType::Metal,
+        comments: "Fixture comment".into(),
+        keywords: "steel, structural".into(),
+        manufacturer: "Acme Steel".into(),
+        model: "A36".into(),
+        cost: "4.50".into(),
+        url: "https://example.invalid/a36".into(),
+        keynote: "05-12-00".into(),
+        mark: "M1".into(),
+        shear_modulus: 79.3,
+        damping_coefficient: 0.02,
+        thermally_treated: true,
+        thermal_conductivity_xyz: [50.0, 48.0, 46.0],
+    };
+    assets
+        .set_material_metadata(material, metadata.clone())
+        .unwrap();
+    let saved = empty_package().with_assets(&assets).unwrap();
+    let mut restored = DocumentPackage::decode(&saved.encode().unwrap())
+        .unwrap()
+        .restore_assets()
+        .unwrap();
+    assert_eq!(restored.material_metadata(material), Some(&metadata));
+    restored
+        .set_material_metadata(material, MaterialMetadata::default())
+        .unwrap();
+    let cleared = saved.with_assets(&restored).unwrap();
+    assert_eq!(cleared.restore_assets().unwrap(), owned_assets());
+    assert!(
+        raw_package(&cleared)["model"]["materials"]
+            .get("materialMetadata")
+            .is_none()
+    );
+}

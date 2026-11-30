@@ -82,6 +82,9 @@ pub enum DesktopCommandNotice {
     SavePathRequired {
         document: u64,
     },
+    SaveRequiresExitEnvironment {
+        document: u64,
+    },
     Saved {
         document: u64,
         path: String,
@@ -142,6 +145,9 @@ impl DesktopCommandNotice {
             Self::NoActiveDocument => "Save: no active document".into(),
             Self::SavePathRequired { document } => {
                 format!("Save document {document}: a save path is required")
+            }
+            Self::SaveRequiresExitEnvironment { document } => {
+                format!("Save document {document}: exit the current environment before saving")
             }
             Self::Saved { document, path } => format!("Saved document {document}: {path}"),
             Self::SavedWithWarning {
@@ -245,7 +251,19 @@ impl<
         let Some(document) = self.files.workspace().active_document() else {
             return DesktopCommandNotice::NoActiveDocument;
         };
+        if self.active_sketch_edit().is_some() {
+            return DesktopCommandNotice::SaveRequiresExitEnvironment { document };
+        }
         if self.files.path(document).is_err() {
+            if let Some(target_path) = self.take_pending_simplify_output_path(document) {
+                return match self.save_selected_document(document, &target_path) {
+                    Ok(saved) => {
+                        self.clear_pending_simplify_output_path(document);
+                        saved_notice(document, saved)
+                    }
+                    Err(cause) => DesktopCommandNotice::SaveFailed { document, cause },
+                };
+            }
             return DesktopCommandNotice::SavePathRequired { document };
         }
         self.save_bound_document(document)

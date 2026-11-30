@@ -264,13 +264,21 @@ impl<
         } else {
             session.analyze_sketch(edit.sketch)
         };
-        Some(structure.ok()?.degrees_of_freedom)
+        let extra_handle_dof = snapshot
+            .sketches
+            .get(edit.sketch)
+            .ok()
+            .map_or(0, |placed| placed.geometry().spline_handles().len() * 4);
+        Some(structure.ok()?.degrees_of_freedom + extra_handle_dof)
     }
     pub(super) fn sketch_hud_enabled(&self) -> bool {
         self.sketch_options.heads_up_display
     }
     /// The numeric fields beside the pointer; the option hides them without changing the command.
     pub(super) fn gui_sketch_hud(&self) -> Option<GuiSketchHud> {
+        if let Some(hud) = self.gui_sketch_offset_hud() {
+            return Some(hud);
+        }
         let tool = self.placement_state()?;
         if !self.sketch_hud_enabled() {
             return None;

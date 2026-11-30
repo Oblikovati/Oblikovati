@@ -30,7 +30,13 @@ fn initial_editor(world: &mut ApplicationWorld) {
 fn accept_major_edit(world: &mut ApplicationWorld) {
     world.type_text("8");
     world.key(ViewportPhysicalKey::Enter, false);
+    world.pump(Vec::new());
     world.escape();
+    world.pump(Vec::new());
+    if !world.state().sketch_at_ready {
+        world.escape();
+        world.pump(Vec::new());
+    }
     world.expect_ready();
 }
 

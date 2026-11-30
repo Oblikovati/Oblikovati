@@ -23,11 +23,113 @@ pub(super) fn draw_classic(
 ) {
     crate::marking_menu::draw_classic(ui, menu, state, actions, entry);
 }
+pub(super) fn draw_selection(
+    ui: &Ui,
+    kind: super::inspect::GuiSketchSelectionContext,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+    classic: bool,
+    icons: &crate::icons::GuiRibbonIcons,
+) {
+    let centerline = state
+        .sketch_context
+        .as_ref()
+        .is_some_and(|context| context.centerline_applicable);
+    let menu = selection_menu(kind, centerline);
+    if classic {
+        crate::marking_menu::draw_classic(ui, &menu, state, actions, selection_entry);
+    } else {
+        crate::marking_menu::draw(ui, &menu, state, actions, selection_entry, icons);
+    }
+}
+fn selection_menu(
+    kind: super::inspect::GuiSketchSelectionContext,
+    centerline: bool,
+) -> MarkingMenuView {
+    use super::inspect::GuiSketchSelectionContext::{
+        Curve, Dimension, Point, SplineCurve, SplineHandle,
+    };
+    use oblikovati_api::{types::ScreenQuadrant, wire::MarkingMenuItem};
+    let slots: &[(u8, &str)] = match kind {
+        Curve if centerline => &[
+            (0, "Sketch.Selection.Construction"),
+            (1, "Sketch.Selection.Centerline"),
+            (3, "Sketch.Selection.Finish"),
+        ],
+        Curve => &[
+            (0, "Sketch.Selection.Construction"),
+            (3, "Sketch.Selection.Finish"),
+        ],
+        SplineCurve => &[
+            (0, "Sketch.Selection.Construction"),
+            (2, "Sketch.Selection.DisplayCurvature"),
+            (3, "Sketch.Selection.Finish"),
+        ],
+        SplineHandle => &[
+            (0, "Sketch.Selection.Construction"),
+            (2, "Sketch.Selection.Centerline"),
+        ],
+        Point => &[
+            (0, "Sketch.Selection.CenterPoint"),
+            (3, "Sketch.Selection.Finish"),
+        ],
+        Dimension => &[
+            (0, "Sketch.Selection.DrivenDimension"),
+            (2, "Sketch.Selection.DimensionProperties"),
+            (3, "Sketch.Selection.Delete"),
+        ],
+    };
+    MarkingMenuView {
+        quadrants: Some(
+            slots
+                .iter()
+                .map(|(quadrant, id)| MarkingMenuItem {
+                    quadrant: ScreenQuadrant(*quadrant),
+                    command_id: (*id).to_owned(),
+                })
+                .collect(),
+        ),
+        ..Default::default()
+    }
+}
+fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
+    use crate::marking_menu::MarkingEntry;
+    use oblikovati_model::sketch::SketchCurveFormat::{Centerline, Construction};
+    Some(match id {
+        "Sketch.Selection.Construction" => MarkingEntry::command((
+            "Construction",
+            GuiShellAction::ToggleSketchFormat(Construction),
+        )),
+        "Sketch.Selection.Centerline" => {
+            MarkingEntry::command(("Centerline", GuiShellAction::ToggleSketchFormat(Centerline)))
+        }
+        "Sketch.Selection.DisplayCurvature" => MarkingEntry::disabled("Display Curvature"),
+        "Sketch.Selection.CenterPoint" => {
+            MarkingEntry::command(("Center Point", GuiShellAction::ToggleCenterPointFormat))
+        }
+        "Sketch.Selection.Finish" => {
+            MarkingEntry::command(("Finish 2D Sketch", GuiShellAction::FinishSketch))
+        }
+        "Sketch.Selection.DrivenDimension" => MarkingEntry::command((
+            "Driven Dimension",
+            GuiShellAction::Dimension(GuiDimensionAction::ToggleSelectedDriven),
+        )),
+        "Sketch.Selection.DimensionProperties" => MarkingEntry::command((
+            "Dimension Properties",
+            GuiShellAction::Dimension(GuiDimensionAction::OpenProperties),
+        )),
+        "Sketch.Selection.Delete" => {
+            MarkingEntry::command(("Delete", GuiShellAction::DeleteSketchSelection))
+        }
+        _ => return None,
+    })
+}
 fn entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
     action(id).map(crate::marking_menu::MarkingEntry::command)
 }
-pub(crate) const COMMANDS: [(&str, &str); 22] = [
+pub(crate) const COMMANDS: [(&str, &str); 24] = [
     ("Sketch.Line", "Line"),
+    ("Sketch.Spline.Interpolation", "Spline Interpolation"),
     ("Sketch.Circle", "Circle"),
     ("Sketch.Rectangle", "Rectangle"),
     ("Sketch.Arc", "Arc"),
@@ -47,12 +149,17 @@ pub(crate) const COMMANDS: [(&str, &str); 22] = [
     ("Sketch.Equal", "Equal"),
     ("Sketch.Concentric", "Concentric"),
     ("Sketch.Tangent", "Tangent"),
+    ("Sketch.Symmetric", "Symmetric"),
     ("Sketch.Dimension", "Dimension"),
     ("Sketch.Finish", "Finish Sketch"),
 ];
 pub(crate) fn action(id: &str) -> Option<(&'static str, GuiShellAction)> {
     Some(match id {
         "Sketch.Line" => ("Line", GuiShellAction::PlaceSketchTool(GuiSketchTool::Line)),
+        "Sketch.Spline.Interpolation" => (
+            "Spline Interpolation",
+            GuiShellAction::PlaceSketchTool(GuiSketchTool::SplineInterpolation),
+        ),
         "Sketch.Circle" => (
             "Circle",
             GuiShellAction::PlaceSketchTool(GuiSketchTool::Circle),
@@ -128,6 +235,10 @@ pub(crate) fn action(id: &str) -> Option<(&'static str, GuiShellAction)> {
         "Sketch.Tangent" => (
             "Tangent",
             GuiShellAction::ConstrainSketch(GuiSketchConstraint::Tangent),
+        ),
+        "Sketch.Symmetric" => (
+            "Symmetric",
+            GuiShellAction::ConstrainSketch(GuiSketchConstraint::Symmetric),
         ),
         "Sketch.Dimension" => (
             "Dimension",

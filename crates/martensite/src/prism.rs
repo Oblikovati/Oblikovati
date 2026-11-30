@@ -12,18 +12,22 @@ pub use certified::{
 };
 mod named;
 pub use named::{
-    BlendCandidate, BlendHistoryRecord, BlendNamedTopology, CapturedNamedSolid,
-    CertifiedNamedSolidEvaluator, CertifiedPrismEvidence, DrawingBaseProjection,
-    DrawingProjectedCurve, DrawingProjection, DrawingProjectionCurveKind, DrawingProjectionFrame,
-    NamedEdgeHit, NamedFaceMesh, NamedPrismSnapshot, NamedSolid, PrismFaceTopology,
-    PrismSurfaceKind, RigidMotion, capture_full_named_candidate, complete_named_candidate,
+    AnalyticEdgeAxis, AnalyticEdgeAxisKind, BlendCandidate, BlendHistoryRecord, BlendNamedTopology,
+    CapturedNamedSolid, CertifiedNamedSolidEvaluator, CertifiedPrismEvidence,
+    DrawingBaseProjection, DrawingProjectedCurve, DrawingProjection, DrawingProjectionCurveKind,
+    DrawingProjectionFrame, MarkEligibility, NamedEdgeHit, NamedFaceMesh, NamedKeyedVertexHit,
+    NamedPrismSnapshot, NamedSolid, NamedVertexHit, PrismFaceTopology, PrismSurfaceKind,
+    RepairBodyDiagnostic, RepairFaceNormalArrow, RigidMotion, RuledSurfaceArrow,
+    SculptPreviewReport, SharedFilletVertex, SolidFilletEdgeGroups, StitchAnalysisReport,
+    StitchFreeEdgeReport, SurfaceTrimRegionPreview, ThreadableFaceInfo, analyze_stitch_surfaces,
+    capture_full_named_candidate, check_mark_eligibility, complete_named_candidate,
     complete_named_checkpoints, drawing_base_view_bodies, drawing_base_view_solids,
-    drawing_projection_bodies, drawing_projection_solids, named_part_properties,
-    named_solid_part_properties, prepare_dependent_named_publication,
-    prepare_full_named_publication, retain_certified_named_sketch_prism, retain_named_sketch_prism,
-    validate_full_named_snapshot,
+    drawing_projection_bodies, drawing_projection_solids, finish_appearance_rgb_u8,
+    finish_appearance_rgba, named_part_properties, named_solid_part_properties,
+    prepare_dependent_named_publication, prepare_full_named_publication, preview_sculpt_curves,
+    retain_certified_named_sketch_prism, retain_named_sketch_prism, validate_full_named_snapshot,
 };
-mod mesh;
+pub(crate) mod mesh;
 pub(crate) mod placement;
 pub(crate) mod profile;
 mod provenance;

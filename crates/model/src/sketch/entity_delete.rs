@@ -52,6 +52,20 @@ impl Sketch2D {
                 )));
             }
         }
+        for pattern in &self.circular_patterns {
+            if pattern
+                .definition
+                .seed
+                .iter()
+                .chain(pattern.members.iter().flat_map(|member| &member.entities))
+                .any(|id| retired.contains(id))
+            {
+                return Err(SketchError::Definition(format!(
+                    "delete entities {retired:?}: expected the owning circular pattern {:?} to be removed first",
+                    pattern.id
+                )));
+            }
+        }
         Ok(())
     }
     fn retired_entity_ids(&self, retired: &BTreeSet<SketchEntityId>) -> Vec<SketchEntityId> {
@@ -128,7 +142,7 @@ impl Sketch2D {
             }
         }
     }
-    fn remove_owned_relations(
+    pub(super) fn remove_owned_relations(
         &mut self,
         retired: &BTreeSet<SketchEntityId>,
     ) -> Result<Vec<SketchConstraint>, SketchError> {
@@ -156,7 +170,9 @@ impl Sketch2D {
         }
         Ok(removed)
     }
-    fn remove_dangling_relations(&mut self) -> Result<Vec<SketchConstraint>, SketchError> {
+    pub(super) fn remove_dangling_relations(
+        &mut self,
+    ) -> Result<Vec<SketchConstraint>, SketchError> {
         // The seed was validated and geometry values did not change. Only missing ownership can invalidate a relation here.
         let ids: Vec<_> = self
             .constraints

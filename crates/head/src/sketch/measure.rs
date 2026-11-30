@@ -49,6 +49,26 @@ pub(crate) struct MeasureContext<'a> {
     pub plane: SketchPlane,
     pub units: &'a UnitsOfMeasure,
 }
+/// Seed Measure from up to two selected sketch entities.
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+pub(crate) fn picks_from_selection(
+    sketch: &Sketch2D,
+    selected: &[oblikovati_session::selection::SketchPick],
+) -> Vec<MeasurePick> {
+    let mut picks = Vec::new();
+    for pick in selected.iter().take(2) {
+        if let oblikovati_session::selection::SketchPickTarget::Entity(id) = pick.target() {
+            let item = match sketch.point(id) {
+                Ok(point) => MeasurePick::Point(point.position),
+                Err(_) => MeasurePick::Curve(id),
+            };
+            if !picks.contains(&item) {
+                picks.push(item);
+            }
+        }
+    }
+    picks
+}
 /// Rows for the current selections; example: a curve's length, then the pair's distances.
 pub(crate) fn measure_rows(
     context: &MeasureContext<'_>,
@@ -177,6 +197,9 @@ fn pair_rows(
     if let Some(angle) = line_pair_angle(context.sketch, picks)? {
         rows.push(format!("Angle {:.2} deg", angle.to_degrees()));
     }
+    if let Some(distance) = conic_pair_center_distance(context.sketch, picks)? {
+        rows.push(format!("Center distance {}", length(context, distance)?));
+    }
     let range = pair_range(context.sketch, picks)?;
     rows.push(format!(
         "Minimum distance {}",
@@ -192,6 +215,22 @@ fn pair_rows(
     ));
     Ok(())
 }
+fn conic_pair_center_distance(
+    sketch: &Sketch2D,
+    picks: [MeasurePick; 2],
+) -> Result<Option<f64>, String> {
+    let [MeasurePick::Curve(first), MeasurePick::Curve(second)] = picks else {
+        return Ok(None);
+    };
+    let a = measure_sketch_curve(sketch, first).map_err(|cause| cause.to_string())?;
+    let b = measure_sketch_curve(sketch, second).map_err(|cause| cause.to_string())?;
+    let (Some(ca), Some(cb)) = (a.conic, b.conic) else {
+        return Ok(None);
+    };
+    Ok(Some(
+        (ca.center[0] - cb.center[0]).hypot(ca.center[1] - cb.center[1]),
+    ))
+}
 fn pair_range(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<SketchDistanceRange, String> {
     let range = match picks {
         [MeasurePick::Curve(first), MeasurePick::Curve(second)] => {
@@ -204,7 +243,12 @@ fn pair_range(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<SketchDistan
         | [
             MeasurePick::Curve(curve),
             MeasurePick::Point(point) | MeasurePick::Middle(point),
-        ] => sketch_point_curve_distance_range(sketch, point, curve),
+        ] => {
+            if let Some(line_range) = point_to_line_range(sketch, point, curve) {
+                return Ok(line_range);
+            }
+            sketch_point_curve_distance_range(sketch, point, curve)
+        }
         [
             MeasurePick::Point(first) | MeasurePick::Middle(first),
             MeasurePick::Point(second) | MeasurePick::Middle(second),
@@ -227,11 +271,50 @@ fn pair_range(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<SketchDistan
     };
     range.map_err(|cause| cause.to_string())
 }
-/// The acute angle between two lines; anything else has no one angle to report.
+fn point_to_line_range(
+    sketch: &Sketch2D,
+    point: [f64; 2],
+    curve: SketchEntityId,
+) -> Option<SketchDistanceRange> {
+    let line = sketch.line(curve).ok()?;
+    let a = sketch.point(line.endpoints[0]).ok()?.position;
+    let b = sketch.point(line.endpoints[1]).ok()?.position;
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let len_sq = dx * dx + dy * dy;
+    if len_sq <= f64::EPSILON {
+        return None;
+    }
+    let t = ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / len_sq;
+    let foot = [a[0] + t * dx, a[1] + t * dy];
+    let min_dist = (point[0] - foot[0]).hypot(point[1] - foot[1]);
+    let da = (point[0] - a[0]).hypot(point[1] - a[1]);
+    let db = (point[0] - b[0]).hypot(point[1] - b[1]);
+    let (max_dist, far) = if da >= db { (da, a) } else { (db, b) };
+    Some(SketchDistanceRange {
+        minimum: oblikovati_martensite::planar_curve::sketch::SketchDistanceWitness {
+            distance: min_dist,
+            points: [point, foot],
+        },
+        maximum: oblikovati_martensite::planar_curve::sketch::SketchDistanceWitness {
+            distance: max_dist,
+            points: [point, far],
+        },
+    })
+}
+/// Interior angle when two lines share a corner endpoint; otherwise the acute angle between them.
 fn line_pair_angle(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<Option<f64>, String> {
     let [MeasurePick::Curve(first), MeasurePick::Curve(second)] = picks else {
         return Ok(None);
     };
+    if let Some([a, b]) = shared_vertex_rays(sketch, first, second) {
+        let cross = a[0] * b[1] - a[1] * b[0];
+        let dot = a[0] * b[0] + a[1] * b[1];
+        if cross.abs() <= 1e-9 * dot.abs().max(1.0) {
+            return Ok(Some(0.0));
+        }
+        return Ok(Some(cross.abs().atan2(dot)));
+    }
     let directions = [first, second].map(|curve| line_direction(sketch, curve));
     let [Some(a), Some(b)] = directions else {
         return Ok(None);
@@ -239,6 +322,28 @@ fn line_pair_angle(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<Option<
     let cross = a[0] * b[1] - a[1] * b[0];
     let dot = a[0] * b[0] + a[1] * b[1];
     Ok(Some(cross.abs().atan2(dot.abs())))
+}
+fn shared_vertex_rays(
+    sketch: &Sketch2D,
+    first: SketchEntityId,
+    second: SketchEntityId,
+) -> Option<[[f64; 2]; 2]> {
+    let a = sketch.line(first).ok()?.endpoints;
+    let b = sketch.line(second).ok()?.endpoints;
+    for (i, pa) in a.into_iter().enumerate() {
+        for (j, pb) in b.into_iter().enumerate() {
+            if sketch.points_coincident(pa, pb).ok().unwrap_or(false) {
+                let va = sketch.point(pa).ok()?.position;
+                let fa = sketch.point(a[1 - i]).ok()?.position;
+                let fb = sketch.point(b[1 - j]).ok()?.position;
+                return Some([
+                    [fa[0] - va[0], fa[1] - va[1]],
+                    [fb[0] - va[0], fb[1] - va[1]],
+                ]);
+            }
+        }
+    }
+    None
 }
 fn line_direction(sketch: &Sketch2D, curve: SketchEntityId) -> Option<[f64; 2]> {
     let measure = measure_sketch_curve(sketch, curve).ok()?;

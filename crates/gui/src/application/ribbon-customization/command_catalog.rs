@@ -3,11 +3,13 @@
 use super::Command;
 use crate::{GuiSketchConstraint, GuiSketchTool, application::viewport_orientation::ZoomAction};
 
-pub(super) const COMMANDS: [Command; 39] = [
+pub(super) const COMMANDS: [Command; 45] = [
     Command::Separator,
     Command::Drawing2D,
     Command::Tool(GuiSketchTool::Line),
     Command::Tool(GuiSketchTool::MidpointLine),
+    Command::Tool(GuiSketchTool::SplineInterpolation),
+    Command::Tool(GuiSketchTool::BridgeCurve),
     Command::Sketches,
     Command::Annotations,
     Command::Pdf3D,
@@ -19,12 +21,15 @@ pub(super) const COMMANDS: [Command; 39] = [
     Command::Tool(GuiSketchTool::CenterPointArc),
     Command::Tool(GuiSketchTool::Ellipse),
     Command::Tool(GuiSketchTool::Fillet),
+    Command::Tool(GuiSketchTool::Chamfer),
     Command::Tool(GuiSketchTool::Text),
     Command::Tool(GuiSketchTool::CenterRectangle),
     Command::Tool(GuiSketchTool::ThreePointRectangle),
     Command::Tool(GuiSketchTool::ThreePointCenterRectangle),
     Command::Tool(GuiSketchTool::ThreePointCircle),
+    Command::Tool(GuiSketchTool::TangentCircle),
     Command::Tool(GuiSketchTool::ThreePointArc),
+    Command::Tool(GuiSketchTool::TangentArc),
     Command::Constraint(GuiSketchConstraint::Horizontal),
     Command::Constraint(GuiSketchConstraint::Vertical),
     Command::Constraint(GuiSketchConstraint::Coincident),
@@ -35,6 +40,7 @@ pub(super) const COMMANDS: [Command; 39] = [
     Command::Constraint(GuiSketchConstraint::Equal),
     Command::Constraint(GuiSketchConstraint::Concentric),
     Command::Constraint(GuiSketchConstraint::Tangent),
+    Command::Constraint(GuiSketchConstraint::Symmetric),
     Command::Dimension,
     Command::CancelSketch,
     Command::FinishSketch,

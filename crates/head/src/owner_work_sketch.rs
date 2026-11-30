@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use oblikovati_gui::{
+    GuiCurvatureAction, GuiSketchChamferAction, GuiSketchExtendAction, GuiSketchMirrorAction,
+    GuiSketchOffsetAction, GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTrimAction,
+    GuiSplineAction,
+};
+use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -10,24 +16,7 @@ impl<
 > crate::HeadSketchWork for DesktopOwner<O, W, F, G, R, S>
 {
     fn set_sketch_isolation_from_gui(&mut self, isolated: bool) -> Result<bool, String> {
-        let edit = self
-            .active_sketch_edit()
-            .ok_or("sketch isolation: expected an active sketch")?;
-        if self
-            .files
-            .document_type(edit.document)
-            .map_err(|error| error.to_string())?
-            != oblikovati_api::types::DOCUMENT_PART
-        {
-            return Err(format!(
-                "sketch isolation document {}: expected a part",
-                edit.document
-            ));
-        }
-        self.files
-            .commands(edit.document)
-            .map_err(|error| error.to_string())?
-            .set_sketch_isolated(isolated)
+        self.set_sketch_isolation(isolated)
     }
     fn sketch_tool_candidate(
         &mut self,
@@ -121,46 +110,24 @@ impl<
         plane: oblikovati_gui::GuiOriginPlaneKind,
     ) -> Result<bool, String> {
         use oblikovati_model::feature::work_plane::WorkPlaneOrigin;
-        let document = self
-            .files
-            .workspace()
-            .active_document()
-            .ok_or_else(|| format!("{}: expected an active part document", plane.label()))?;
         let origin = match plane {
             oblikovati_gui::GuiOriginPlaneKind::Xy => WorkPlaneOrigin::XY,
             oblikovati_gui::GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ,
             oblikovati_gui::GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ,
         };
-        self.create_automatic_sketch_for_edit(
-            document,
-            &oblikovati_model::history::DocumentSketchCreation {
-                name: String::new(),
-                placement: oblikovati_model::document_sketch::SketchPlacement::OriginPlane(origin),
-                orientation: None,
-                project_origin: true,
-            },
-        )?;
-        Ok(true)
+        self.start_automatic_sketch_on(
+            oblikovati_model::document_sketch::SketchPlacement::OriginPlane(origin),
+            plane.label(),
+        )
     }
     fn start_sketch_on_work_plane_from_gui(
         &mut self,
         plane: oblikovati_model::feature::FeatureId,
     ) -> Result<bool, String> {
-        let document = self
-            .files
-            .workspace()
-            .active_document()
-            .ok_or_else(|| format!("work plane {plane:?}: expected an active part document"))?;
-        self.create_automatic_sketch_for_edit(
-            document,
-            &oblikovati_model::history::DocumentSketchCreation {
-                name: String::new(),
-                placement: oblikovati_model::document_sketch::SketchPlacement::WorkPlane(plane),
-                orientation: None,
-                project_origin: true,
-            },
-        )?;
-        Ok(true)
+        self.start_automatic_sketch_on(
+            oblikovati_model::document_sketch::SketchPlacement::WorkPlane(plane),
+            &format!("work plane {plane:?}"),
+        )
     }
     fn start_sketch_on_face_from_gui(
         &mut self,
@@ -203,16 +170,29 @@ impl<
     fn select_context_constraint_glyph(
         &mut self,
         token: u64,
-        glyph: oblikovati_model::sketch::SketchConstraintId,
+        glyph: SketchConstraintId,
     ) -> Result<bool, String> {
         self.select_sketch_context_glyph(token, glyph)
     }
     fn hide_context_constraint_glyph(
         &mut self,
         token: u64,
-        glyph: oblikovati_model::sketch::SketchConstraintId,
+        glyph: SketchConstraintId,
     ) -> Result<bool, String> {
         self.hide_sketch_context_glyph(token, glyph)
+    }
+    fn delete_context_constraint_glyph(
+        &mut self,
+        token: u64,
+        glyph: SketchConstraintId,
+    ) -> Result<bool, String> {
+        self.delete_sketch_context_glyph(token, glyph)
+    }
+    fn dismiss_constraint_dialog(&mut self) -> Result<bool, String> {
+        DesktopOwner::dismiss_constraint_dialog(self)
+    }
+    fn sketch_ellipse_axis_preview(&self) -> Option<(SketchPlane, [[f64; 2]; 2])> {
+        DesktopOwner::sketch_ellipse_axis_preview(self)
     }
     fn set_context_constraint_glyphs(&mut self, token: u64, shown: bool) -> Result<bool, String> {
         self.set_sketch_context_glyphs(token, shown)
@@ -226,6 +206,13 @@ impl<
         entity: oblikovati_model::sketch::SketchEntityId,
     ) -> Result<bool, String> {
         self.select_context_candidate(token, entity)
+    }
+    fn select_sketch_context_dimension(
+        &mut self,
+        token: u64,
+        dimension: oblikovati_model::sketch::SketchConstraintId,
+    ) -> Result<bool, String> {
+        self.select_context_dimension(token, dimension)
     }
     fn set_center_point_from_gui(&mut self, point: u64, center: bool) -> Result<bool, String> {
         DesktopOwner::set_center_point_from_gui(self, point, center)
@@ -317,6 +304,9 @@ impl<
         pixel: [i32; 2],
         window: &dyn crate::HeadWindow,
     ) -> Result<bool, String> {
+        if self.create_features.freeform.crease.mode.is_some() {
+            return self.double_click_freeform_crease_at(pixel, window);
+        }
         self.activate_existing_text_at(pixel, window)
     }
     fn sketch_text_from_gui(
@@ -331,11 +321,57 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_move_command(action)
     }
-    fn sketch_curvature_from_gui(
+    fn sketch_copy_from_gui(
         &mut self,
-        action: oblikovati_gui::GuiCurvatureAction,
+        action: oblikovati_gui::GuiSketchCopyAction,
     ) -> Result<bool, String> {
+        self.sketch_copy_command(action)
+    }
+    fn sketch_rotate_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchRotateAction,
+    ) -> Result<bool, String> {
+        self.sketch_rotate_command(action)
+    }
+    fn sketch_scale_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchScaleAction,
+    ) -> Result<bool, String> {
+        self.sketch_scale_command(action)
+    }
+    fn sketch_stretch_from_gui(&mut self, action: GuiSketchStretchAction) -> Result<bool, String> {
+        self.sketch_stretch_command(action)
+    }
+    fn set_prompt_mode_from_gui(
+        &mut self,
+        id: oblikovati_gui::GuiPromptId,
+        mode: oblikovati_gui::GuiPromptMode,
+    ) -> Result<bool, String> {
+        self.set_prompt_mode_command(id, mode)
+    }
+    fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
+        self.sketch_chamfer_command(action)
+    }
+    fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
+        self.sketch_trim_command(action)
+    }
+    fn sketch_extend_from_gui(&mut self, action: GuiSketchExtendAction) -> Result<bool, String> {
+        self.sketch_extend_command(action)
+    }
+    fn sketch_split_from_gui(&mut self, action: GuiSketchSplitAction) -> Result<bool, String> {
+        self.sketch_split_command(action)
+    }
+    fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
+        self.sketch_offset_command(action)
+    }
+    fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
+        self.sketch_mirror_command(action)
+    }
+    fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         self.sketch_curvature_command(action)
+    }
+    fn sketch_spline_from_gui(&mut self, action: GuiSplineAction) -> Result<bool, String> {
+        self.sketch_spline_command(action)
     }
     fn delete_sketch_selection_from_gui(&mut self) -> Result<bool, String> {
         self.delete_gui_sketch_selection()
@@ -381,11 +417,20 @@ impl<
         };
         if matches!(
             tool,
-            oblikovati_gui::GuiSketchTool::Fillet | oblikovati_gui::GuiSketchTool::Text
+            oblikovati_gui::GuiSketchTool::Fillet
+                | oblikovati_gui::GuiSketchTool::Chamfer
+                | oblikovati_gui::GuiSketchTool::BridgeCurve
+                | oblikovati_gui::GuiSketchTool::Text
         ) {
             match tool {
                 oblikovati_gui::GuiSketchTool::Fillet => {
                     self.start_sketch_fillet(document, sketch)?
+                }
+                oblikovati_gui::GuiSketchTool::Chamfer => {
+                    self.start_sketch_chamfer(document, sketch)?
+                }
+                oblikovati_gui::GuiSketchTool::BridgeCurve => {
+                    self.start_sketch_bridge_curve(document, sketch)?
                 }
                 _ => self.start_sketch_text(document, sketch)?,
             }
@@ -426,58 +471,22 @@ impl<
         self.active_sketch_edit()
     }
     fn sketch_preview(&self) -> Option<oblikovati_viewport::ViewportSketchPreview> {
-        if let Some((edit, generation, preview)) = &self.pattern_preview
-            && self.sketch_tool.is_none()
-            && self.sketch_context_valid(edit.document, edit.sketch, *generation)
-        {
-            return Some(preview.clone());
-        }
-
-        if let Some(crate::sketch_tool::SketchToolState::Move(tool)) = &self.sketch_tool {
-            let available =
-                self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-                    && self
-                        .files
-                        .workspace()
-                        .session(tool.edit.document)
-                        .is_ok_and(|session| !session.in_transaction());
-            return available.then(|| tool.preview.clone()).flatten();
-        }
-        if let Some(crate::sketch_tool::SketchToolState::Block(tool)) = &self.sketch_tool {
-            return self
-                .sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-                .then(|| tool.preview.clone())
-                .flatten();
-        }
-        if let Some(crate::sketch_tool::SketchToolState::Text(tool)) = &self.sketch_tool {
-            return self.sketch_text_preview(tool);
-        }
-        let recipe = self.placement_preview()?.clone();
-        let tool = self.placement_state()?;
-        if matches!(
-            tool.tool,
-            crate::SketchPlacementTool::Line | crate::SketchPlacementTool::Point
-        ) || tool.fields_engaged()
-        {
-            return tool.resolved_preview.clone();
-        }
-        let session = self.files.workspace().session(tool.document).ok()?;
-        Some(oblikovati_viewport::ViewportSketchPreview::Recipe {
-            solve_options: session.sketch_solve_options(),
-            plane: tool.plane,
-            recipe,
-        })
+        self.build_sketch_preview()
     }
     fn take_sketch_scene(&mut self) -> Result<Option<crate::HeadSketchSceneUpdate>, String> {
-        let opened_hidden = self.sketch_opened_while_hidden();
-        let active_sketch = self.active_sketch_edit().map(|edit| edit.sketch);
-        let sweep_profile = self.sweep_profile_pick_sketch();
+        let opened = self
+            .sketch_opened_while_hidden()
+            .or(self.sweep_profile_pick_sketch());
+        let active = self
+            .active_sketch_edit()
+            .map(|edit| edit.sketch)
+            .or(self.sweep_profile_pick_sketch());
         let curvature = self.curvature_scene();
         self.sketch_scenes.refresh(
             &mut self.files,
             &mut self.part_scenes,
-            opened_hidden.or(sweep_profile),
-            active_sketch.or(sweep_profile),
+            opened,
+            active,
             curvature,
         )
     }

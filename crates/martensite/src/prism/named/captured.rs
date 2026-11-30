@@ -115,6 +115,33 @@ fn restore_subentities(
     }
     Ok(bindings)
 }
+impl NamedSolid {
+    /// Rebind an unchanged body's reference scope to a newer generation of the same owning history (#4210).
+    pub fn rebind_scope(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<Self, String> {
+        match self {
+            Self::Prism(body) => Ok(Self::Prism(Box::new(NamedPrismSnapshot {
+                snapshot: body.snapshot.clone(),
+                bindings: body.bindings.rebind_scope(history, document)?,
+                subentity_bindings: body
+                    .subentity_bindings
+                    .as_ref()
+                    .map(|bindings| bindings.rebind_scope(history, document))
+                    .transpose()?,
+                certification: body.certification.clone(),
+            }))),
+            Self::Derived(body) => {
+                let mut rebound = (**body).clone();
+                rebound.bindings = rebound.bindings.rebind_scope(history, document)?;
+                Ok(Self::Derived(Box::new(rebound)))
+            }
+        }
+    }
+}
+
 impl CapturedNamedSolid {
     fn restore_for_transition(
         self,

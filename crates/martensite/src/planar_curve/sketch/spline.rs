@@ -11,7 +11,7 @@ use martensite_tkgeomalgo::sketch_spline::{
 use martensite_tkmath::gp::Point2;
 use oblikovati_model::sketch::{
     OwnedSketchGeometry, SketchEntityId, SketchOffsetSpline2D, SketchReadIndex, SketchSpline2D,
-    SketchSplineHandle2D, SketchSplineKind,
+    SketchSplineHandle2D, SketchSplineHandleMode, SketchSplineKind,
 };
 /// Measured checks and policy for one owned parent construction.
 /// Example: inspect `curve.spline_construction.as_ref()?.fit_residual` after resolution.
@@ -40,6 +40,10 @@ pub(super) fn resolve(
     let entity = spline.id();
     let (definition, report) = native_definition(index, spline)?;
     let mut result = resolved_report(entity, definition, report)?;
+    if spline.tension() > 0 {
+        let points = effective_points(spline, &native_points(index, spline)?);
+        apply_tension(&mut result.definition, &points, spline.tension());
+    }
     if let Some(ends) = authored_ends(spline) {
         let positions = [shape::point(index, ends[0])?, shape::point(index, ends[1])?];
         result.endpoint_residuals = Some(shape::endpoints::measure(
@@ -61,8 +65,9 @@ fn native_definition(
     ),
     SketchCurveFailure,
 > {
-    let points = native_points(index, spline)?;
-    let handles = native_handles(index, spline)?;
+    let raw_points = native_points(index, spline)?;
+    let points = effective_points(spline, &raw_points);
+    let handles = native_handles(index, spline, &points)?;
     if handles.is_empty() {
         return natural_definition(spline, &points);
     }
@@ -76,6 +81,48 @@ fn native_definition(
     )
     .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
     Ok((report.definition, report.natural))
+}
+fn effective_points(spline: &SketchSpline2D, points: &[Point2]) -> Vec<Point2> {
+    if spline.closed() && points.len() >= 3 {
+        let first = points[0];
+        let last = points[points.len() - 1];
+        if (first.x() - last.x()).hypot(first.y() - last.y()) <= 1e-9 {
+            return points[..points.len() - 1].to_vec();
+        }
+    }
+    points.to_vec()
+}
+fn apply_tension(definition: &mut PlanarCurveDefinition, points: &[Point2], tension: u8) {
+    let PlanarGeometry::Spline(ref mut spline_def) = definition.geometry else {
+        return;
+    };
+    let pole_count = spline_def.poles.len();
+    if pole_count < 3 || points.len() < 2 {
+        return;
+    }
+    let alpha = (f64::from(tension.min(100)) / 100.0) * 0.65;
+    let centroid = [
+        points.iter().map(Point2::x).sum::<f64>() / points.len() as f64,
+        points.iter().map(Point2::y).sum::<f64>() / points.len() as f64,
+    ];
+    // Preserve poles that determine the curve endpoints/seam so endpoint residuals stay zero.
+    let degree = usize::try_from(spline_def.degree).unwrap_or(0);
+    let clamped_start = spline_def.multiplicities.first().copied().unwrap_or(0) > spline_def.degree;
+    let clamped_end = spline_def.multiplicities.last().copied().unwrap_or(0) > spline_def.degree;
+    let start = if clamped_start { 1 } else { degree };
+    let end = if clamped_end {
+        pole_count.saturating_sub(1)
+    } else {
+        pole_count.saturating_sub(degree)
+    };
+    for index in start..end {
+        let pole = spline_def.poles[index];
+        // Pull interior poles inward toward the chord polygon centroid proportionally to tension.
+        spline_def.poles[index] = [
+            pole[0] + (centroid[0] - pole[0]) * alpha,
+            pole[1] + (centroid[1] - pole[1]) * alpha,
+        ];
+    }
 }
 fn natural_definition(
     spline: &SketchSpline2D,
@@ -100,21 +147,36 @@ fn natural_definition(
 fn native_handles(
     index: &SketchReadIndex<'_>,
     spline: &SketchSpline2D,
+    points: &[Point2],
 ) -> Result<Vec<SketchSplineHandle>, SketchCurveFailure> {
     index
         .spline_handles(spline.id())
         .map_err(|cause| SketchCurveFailure::model(spline.id(), cause))?
         .into_iter()
-        .map(|handle| native_handle(index, handle))
+        .filter(|handle| handle.fit_index() < points.len())
+        .map(|handle| native_handle(index, handle, points))
         .collect()
 }
 fn native_handle(
     index: &SketchReadIndex<'_>,
     handle: SketchSplineHandle2D,
+    points: &[Point2],
 ) -> Result<SketchSplineHandle, SketchCurveFailure> {
+    let raw = shape::point(index, handle.end())?;
+    let end = if handle.mode() == SketchSplineHandleMode::Flat {
+        let fit = points[handle.fit_index()];
+        // Zero curvature / flat handle shortens the tangent influence so the curve visibly flattens.
+        let scale = 0.08;
+        Point2::new(
+            fit.x() + (raw[0] - fit.x()) * scale,
+            fit.y() + (raw[1] - fit.y()) * scale,
+        )
+    } else {
+        Point2::new(raw[0], raw[1])
+    };
     Ok(SketchSplineHandle {
         fit_index: handle.fit_index(),
-        end: shape::point(index, handle.end()).map(|[x, y]| Point2::new(x, y))?,
+        end,
     })
 }
 fn native_points(

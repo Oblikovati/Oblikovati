@@ -150,6 +150,9 @@ impl PartDesignViews {
             if let Some(camera) = &view.camera {
                 validate_camera(camera)?;
             }
+            if let Some(section) = &view.section_view {
+                section.validate()?;
+            }
         }
         Ok(())
     }

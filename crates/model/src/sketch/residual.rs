@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     CircleContact, DistanceMeasure, LineContactSide, LineRelation, arc_residual, circle_residual,
-    line_residual, tangent_residual,
+    line_residual, symmetric_residual, tangent_residual,
 };
 use oblikovati_solve::{
     ad::{DualNumber, DualVector},
@@ -41,6 +41,10 @@ pub(super) enum PlanarEquation {
     Coincident,
     Coordinate(usize),
     Fix([f64; 2]),
+    FixCircle {
+        center: [f64; 2],
+        radius: f64,
+    },
     Ground(Vec<[f64; 2]>),
     Midpoint,
     PointOnLine,
@@ -80,16 +84,24 @@ pub(super) enum PlanarEquation {
         side: LineContactSide,
     },
     EqualRadius,
+    CircleOffset {
+        target: f64,
+        inward: bool,
+    },
     ScalarLength {
         target: f64,
         domain: super::scalar_length::LengthVariableDomain,
     },
     LineTangent(LineContactSide),
+    LineEllipseTangent(LineContactSide),
     CircleTangent(CircleContact),
     Distance {
         measure: DistanceMeasure,
         target: f64,
     },
+    PointSymmetric,
+    LineSymmetric,
+    PointLineSymmetric,
 }
 pub(super) struct PreparedConstraint {
     pub projection: Option<super::circular_projection::CircularProjection>,
@@ -100,12 +112,16 @@ impl PreparedConstraint {
     pub fn equations(&self) -> usize {
         match self.equation {
             PlanarEquation::Ground(ref positions) => positions.len() * 2,
+            PlanarEquation::FixCircle { .. } => 3,
             PlanarEquation::AxisCollinear { .. }
             | PlanarEquation::ArcMidpoint(_)
             | PlanarEquation::Coincident
             | PlanarEquation::PatternPointLink(_)
             | PlanarEquation::Fix(_)
-            | PlanarEquation::Midpoint => 2,
+            | PlanarEquation::Midpoint
+            | PlanarEquation::PointSymmetric
+            | PlanarEquation::LineSymmetric
+            | PlanarEquation::PointLineSymmetric => 2,
             PlanarEquation::Lines {
                 relation: LineRelation::Collinear,
                 shared_endpoints,
@@ -127,13 +143,17 @@ impl PreparedConstraint {
     }
     fn fixed_variable_count(&self) -> usize {
         match self.equation {
-            PlanarEquation::Fix(_) | PlanarEquation::EqualRadius => 2,
+            PlanarEquation::Fix(_)
+            | PlanarEquation::EqualRadius
+            | PlanarEquation::CircleOffset { .. } => 2,
+            PlanarEquation::FixCircle { .. } => 3,
             PlanarEquation::ScalarLength { .. } | PlanarEquation::AxisAlignment { .. } => 1,
             PlanarEquation::PointOnCircle => 5,
             PlanarEquation::LineTangent(_)
             | PlanarEquation::PinnedLineTangent { .. }
             | PlanarEquation::TangentDistance { .. }
             | PlanarEquation::PinnedTangentDistance { .. } => 7,
+            PlanarEquation::LineEllipseTangent(_) => 9,
             PlanarEquation::PinnedCircularTangent(_)
             | PlanarEquation::ArcMidpoint(_)
             | PlanarEquation::CornerTangent { .. } => 8,
@@ -146,7 +166,11 @@ impl PreparedConstraint {
             | PlanarEquation::CornerLine { .. }
             | PlanarEquation::CornerSetback { .. }
             | PlanarEquation::Offset { .. } => 6,
-            PlanarEquation::Lines { .. } | PlanarEquation::Angle { .. } => 8,
+            PlanarEquation::Lines { .. }
+            | PlanarEquation::Angle { .. }
+            | PlanarEquation::PointSymmetric => 8,
+            PlanarEquation::PointLineSymmetric => 10,
+            PlanarEquation::LineSymmetric => 12,
             _ => 4,
         }
     }
@@ -184,6 +208,7 @@ impl ResidualSource for PreparedConstraint {
             PlanarEquation::Coincident
             | PlanarEquation::Coordinate(_)
             | PlanarEquation::Fix(_)
+            | PlanarEquation::FixCircle { .. }
             | PlanarEquation::Ground(_)
             | PlanarEquation::PatternPointLink(_)
             | PlanarEquation::Midpoint
@@ -192,9 +217,13 @@ impl ResidualSource for PreparedConstraint {
             | PlanarEquation::CornerSetback { .. }
             | PlanarEquation::PointOnCircle
             | PlanarEquation::EqualRadius
+            | PlanarEquation::CircleOffset { .. }
             | PlanarEquation::ScalarLength { .. }
             | PlanarEquation::Distance { .. }
-            | PlanarEquation::ArcLength { .. } => Length,
+            | PlanarEquation::ArcLength { .. }
+            | PlanarEquation::PointSymmetric
+            | PlanarEquation::LineSymmetric
+            | PlanarEquation::PointLineSymmetric => Length,
             PlanarEquation::LineAngle { .. }
             | PlanarEquation::Angle { .. }
             | PlanarEquation::ArcSweep { .. }
@@ -221,6 +250,7 @@ impl ResidualSource for PreparedConstraint {
             | PlanarEquation::ArcMidpoint(_)
             | PlanarEquation::Offset { .. }
             | PlanarEquation::LineTangent(_)
+            | PlanarEquation::LineEllipseTangent(_)
             | PlanarEquation::CircleTangent(_)
             | PlanarEquation::PinnedLineTangent { .. }
             | PlanarEquation::PinnedCircularTangent(_)
@@ -304,6 +334,11 @@ impl ResidualSource for PreparedConstraint {
             PlanarEquation::Fix(position) => {
                 super::ground_constraint::coordinate_residuals(variables, &[position])
             }
+            PlanarEquation::FixCircle { center, radius } => Ok(vec![
+                variables[0].shifted(-center[0])?,
+                variables[1].shifted(-center[1])?,
+                variables[2].shifted(-radius)?,
+            ]),
             PlanarEquation::Ground(ref positions) => {
                 super::ground_constraint::coordinate_residuals(variables, positions)
             }
@@ -324,10 +359,21 @@ impl ResidualSource for PreparedConstraint {
             }
             PlanarEquation::PointOnCircle => circle_residual::point_on_circle(variables),
             PlanarEquation::LineTangent(side) => tangent_residual::line_tangent(variables, side),
+            PlanarEquation::LineEllipseTangent(side) => {
+                tangent_residual::line_ellipse_tangent(variables, side)
+            }
             PlanarEquation::CircleTangent(contact) => {
                 tangent_residual::circle_tangent(variables, contact)
             }
             PlanarEquation::EqualRadius => circle_residual::equal_radius(variables),
+            PlanarEquation::CircleOffset { target, inward } => {
+                let diff = if inward {
+                    variables[0].minus(&variables[1])?
+                } else {
+                    variables[1].minus(&variables[0])?
+                };
+                Ok(vec![diff.shifted(-target)?])
+            }
             PlanarEquation::ScalarLength { target, domain } => {
                 super::scalar_length::scalar_length_target(&variables[0], target, domain)
             }
@@ -337,6 +383,11 @@ impl ResidualSource for PreparedConstraint {
             } => line_residual::line_relation(variables, relation, shared_endpoints),
             PlanarEquation::Distance { measure, target } => {
                 Ok(vec![distance(variables, measure)?.shifted(-target)?])
+            }
+            PlanarEquation::PointSymmetric => symmetric_residual::point_symmetric(variables),
+            PlanarEquation::LineSymmetric => symmetric_residual::line_symmetric(variables),
+            PlanarEquation::PointLineSymmetric => {
+                symmetric_residual::point_line_symmetric(variables)
             }
         }
     }

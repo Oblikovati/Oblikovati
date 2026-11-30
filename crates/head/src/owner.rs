@@ -22,7 +22,7 @@ mod offset_plane;
 #[path = "owner_sketch_text.rs"]
 pub(crate) mod sketch_text;
 #[path = "owner_sketch_tools.rs"]
-mod sketch_tools_gui;
+pub(crate) mod sketch_tools_gui;
 use sketch_tools_gui::gui_placement_tool;
 #[path = "owner_block_placement.rs"]
 pub(crate) mod block_placement;
@@ -91,7 +91,7 @@ mod sketch_formats;
 #[path = "owner_sketch_geometric.rs"]
 mod sketch_geometric;
 #[path = "owner_sketch_interaction.rs"]
-mod sketch_interaction;
+pub(crate) mod sketch_interaction;
 #[path = "owner_sketch_move.rs"]
 pub(crate) mod sketch_move;
 #[path = "owner_sketch_pattern.rs"]
@@ -172,17 +172,18 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     revolve_preview: Option<owner_blend::owner_revolve::RevolvePreview>,
     coil_preview: Option<owner_blend::owner_coil::CoilPreview>,
     emboss_preview: Option<owner_blend::owner_emboss::EmbossPreview>,
-    create_features: owner_blend::CreateFeatureState,
+    create_features: Box<owner_blend::CreateFeatureState>,
     extrusion_preview: Option<owner_extrusion_preview::ScenePreview>,
     extrusion_draft_preview: Option<oblikovati_gui::GuiExtrudePreview>,
-    extrusion_profile_pick: Option<(oblikovati_gui::GuiExtrudeProfilePick, i32)>,
+    extrusion_profile_pick: Option<oblikovati_gui::GuiExtrudeProfileHit>,
+    extrusion_profile_hover: Option<owner_extrusion::ProfileHover>,
     extrusion_handle_axis: Option<[[f64; 3]; 2]>,
     extrusion_distance_validation: Option<(u64, oblikovati_gui::GuiExtrudeDistanceValidation)>,
     offset_plane_validation: Option<oblikovati_gui::GuiOffsetPlaneValidation>,
     component_preview: Option<owner_extrusion_preview::ComponentPreview>,
     sketch_scenes: crate::sketch_scene::DesktopSketchScenes,
     command_notice: Option<DesktopCommandNotice>,
-    /// Sketches being edited in documents that are not active, by document.
+    /// Sketched edits parked in background documents.
     parked_sketch_edits:
         std::collections::BTreeMap<u64, oblikovati_model::document_sketch::DocumentSketchId>,
     sketch_edit: Option<(
@@ -199,6 +200,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     )>,
     pattern_result: Option<(u64, bool)>,
     dimension_serial: u64,
+    dimension_properties_target: Option<(u64, u64, u64, u64)>,
     sketch_formats: oblikovati_api::types::SketchFormatModes,
     sketch_memory: owner_precise_input::SketchCommandMemory,
     sketch_pick_cue: Option<sketch_pick_cue::SketchPickCue>,
@@ -304,6 +306,7 @@ impl<
             extrusion_preview: None,
             extrusion_draft_preview: None,
             extrusion_profile_pick: None,
+            extrusion_profile_hover: None,
             extrusion_handle_axis: None,
             extrusion_distance_validation: None,
             offset_plane_validation: None,
@@ -343,6 +346,7 @@ impl<
             pattern_preview: None,
             pattern_result: None,
             dimension_serial: 0,
+            dimension_properties_target: None,
             parked_sketch_edits: Default::default(),
             sketch_edit: None,
         }
@@ -449,10 +453,8 @@ impl<
         let workspace = self.files.workspace();
         let mut blocked = Vec::new();
         for id in workspace.documents() {
-            let session = workspace.session(*id).map_err(|error| error.to_string())?;
-            let dirty = workspace
-                .needs_save(*id)
-                .map_err(|error| error.to_string())?;
+            let session = workspace.session(*id).map_err(|e| e.to_string())?;
+            let dirty = workspace.needs_save(*id).map_err(|e| e.to_string())?;
             if self.files.path(*id).is_err() || dirty || session.in_transaction() {
                 blocked.push(*id);
             }
@@ -471,7 +473,7 @@ mod owner_blend;
 #[path = "owner_command_state.rs"]
 mod owner_command_state;
 #[path = "owner_extrusion.rs"]
-mod owner_extrusion;
+pub(crate) mod owner_extrusion;
 #[path = "owner_extrusion_preview.rs"]
 mod owner_extrusion_preview;
 #[path = "owner_host.rs"]

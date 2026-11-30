@@ -41,6 +41,9 @@ pub(crate) fn canvas_menu(
     let Some(_popup) = ui.begin_popup(POPUP) else {
         return false;
     };
+    if crate::helical_curve_dialog::line_ui::spatial_context_menu(ui, state, actions) {
+        return true;
+    }
     if separate {
         draw_face_standard(ui, state, actions, face.as_ref(), icons);
     }
@@ -304,7 +307,11 @@ const MARKING_COMMANDS: [(&str, &str, GuiShellAction); 9] = [
     ),
     ("Modify.Fillet", "Fillet", GuiShellAction::OpenFillet),
     ("Modify.Chamfer", "Chamfer", GuiShellAction::OpenChamfer),
-    ("Modify.Hole", "Hole", GuiShellAction::OpenHole),
+    (
+        "Modify.Hole",
+        "Hole",
+        GuiShellAction::Hole(crate::GuiHoleAction::Open),
+    ),
     ("edit.undo", "Undo", GuiShellAction::Undo),
     (
         "Inspect.Measure",
@@ -462,7 +469,7 @@ mod tests {
         );
         assert_eq!(
             command("Modify.Hole"),
-            Some(("Hole", GuiShellAction::OpenHole))
+            Some(("Hole", GuiShellAction::Hole(crate::GuiHoleAction::Open)))
         );
         assert_eq!(command("edit.undo"), Some(("Undo", GuiShellAction::Undo)));
         assert_eq!(
