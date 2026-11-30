@@ -314,6 +314,16 @@ fn center_point_marker_selected_blue(world: &mut ApplicationWorld) {
 #[then("the center point remains in place")]
 #[then("the original center point remains in place")]
 fn single_point_remains_in_place(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        let geometry = world.edited_geometry();
+        let placed = geometry
+            .points()
+            .iter()
+            .filter(|point| point.position != [0., 0.])
+            .count();
+        assert_eq!(placed, 1, "expected standalone planar point to remain");
+        return;
+    }
     let pts = free_points(&active_spatial_sketch(world));
     assert_eq!(pts.len(), 1);
     assert!(dist3(pts[0].position, POINT_A) < 0.25);
@@ -333,6 +343,22 @@ fn point_specific_menus_are_open(world: &mut ApplicationWorld) {
 
 #[given("no sketch command is active and no geometry is selected")]
 fn no_command_and_no_selection(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        if !world.state().sketch_at_ready {
+            world.escape();
+            world.pump(Vec::new());
+        }
+        if !world.state().sketch_selection.entities.is_empty() {
+            world.sketch_click([1100, 700]);
+            world.pump(Vec::new());
+        }
+        assert!(world.state().sketch_at_ready, "expected planar sketch Ready");
+        assert!(
+            world.state().sketch_selection.entities.is_empty(),
+            "expected no selected planar sketch geometry"
+        );
+        return;
+    }
     dispatch_spatial(world, GuiSpatialSketchAction::CancelLine);
     dispatch_spatial(world, GuiSpatialSketchAction::ClearSelection);
     assert!(spatial_state(world).selected_point.is_none());
@@ -340,6 +366,18 @@ fn no_command_and_no_selection(world: &mut ApplicationWorld) {
 
 #[when("the user right-clicks the center-point marker")]
 fn right_click_center_point_marker(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        let geometry = world.edited_geometry();
+        let point = geometry
+            .points()
+            .iter()
+            .find(|p| p.position != [0., 0.] && geometry.is_center_point(p.id))
+            .expect("expected standalone planar center point");
+        let pixel = world.sketch_pixel_of(point.position);
+        world.right_click(pixel);
+        world.pump(Vec::new());
+        return;
+    }
     let pt = free_points(&active_spatial_sketch(world))
         .into_iter()
         .next()
@@ -349,6 +387,13 @@ fn right_click_center_point_marker(world: &mut ApplicationWorld) {
 
 #[when("the user presses Escape and right-clicks empty viewport space")]
 fn escape_and_right_click_empty(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        world.escape();
+        world.pump(Vec::new());
+        world.right_click([1100, 700]);
+        world.pump(Vec::new());
+        return;
+    }
     press_key(world, ViewportPhysicalKey::Escape);
     right_click_empty_viewport(world);
 }
@@ -361,6 +406,31 @@ fn point_specific_marking_menu_shown_again(world: &mut ApplicationWorld) {
 
 #[given("no sketch command is active and the center point is selected")]
 fn no_command_and_center_point_selected(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        if !world.state().sketch_at_ready {
+            world.escape();
+            world.pump(Vec::new());
+        }
+        let geometry = world.edited_geometry();
+        let point = geometry
+            .points()
+            .iter()
+            .find(|p| p.position != [0., 0.] && geometry.is_center_point(p.id))
+            .expect("expected standalone planar center point");
+        let pixel = world.sketch_pixel_of(point.position);
+        world.sketch_click(pixel);
+        world.pump(Vec::new());
+        assert!(
+            world
+                .state()
+                .sketch_selection
+                .entities
+                .iter()
+                .any(|(_, entity)| *entity == point.id),
+            "expected standalone planar center point to be selected"
+        );
+        return;
+    }
     dispatch_spatial(world, GuiSpatialSketchAction::CancelLine);
     click_the_point_marker(world);
     assert!(spatial_state(world).selected_point.is_some());

@@ -259,6 +259,9 @@ impl<
     }
     /// Change what the next points are; a running Point command asks accordingly.
     pub fn toggle_center_point_format_from_gui(&mut self) -> Result<bool, String> {
+        if self.toggle_selected_center_point()? {
+            return Ok(true);
+        }
         self.sketch_memory.center_point = !self.sketch_memory.center_point;
         let center = self.sketch_memory.center_point;
         let Some(SketchToolState::Placement(tool)) = self.sketch_tool.as_mut() else {

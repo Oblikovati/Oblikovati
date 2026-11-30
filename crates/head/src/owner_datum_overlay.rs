@@ -19,6 +19,26 @@ impl<
 > DesktopOwner<O, W, F, G, R, S>
 {
     pub(super) fn datum_planes_for_view(&mut self) -> Result<crate::HeadDatumPlaneUpdate, String> {
+        if let Some(edit) = self.active_sketch_edit() {
+            let mut update = crate::HeadDatumPlaneUpdate::default();
+            if let Ok(session) = self.files.workspace().session(edit.document) {
+                super::owner_blend::owner_spatial_sketch::append_spatial_helix_overlays(
+                    &mut update.axes,
+                    session.snapshot(),
+                    None,
+                    None,
+                );
+                super::owner_blend::owner_spatial_sketch::overlay::append_spatial_line_overlays(
+                    &mut update.axes,
+                    &mut update.planes,
+                    session.snapshot(),
+                    None,
+                    None,
+                    &self.create_features.spatial_sketch.line,
+                );
+            }
+            return Ok(update);
+        }
         let Some(document) = self.active_datum_part()? else {
             return Ok(crate::HeadDatumPlaneUpdate::default());
         };

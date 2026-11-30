@@ -180,6 +180,11 @@ impl<
         if matches!(action, PlacementAction::Cancel) {
             // Whatever was placed is already its own step; the sketch is at rest again.
             self.command_notice = Some(DesktopCommandNotice::Ready);
+            if tool.tool == crate::SketchPlacementTool::Point
+                && let Some(pixel) = tool.cursor_pixel
+            {
+                let _ = self.refresh_ready_hover(pixel, window);
+            }
             return true;
         }
         let changed = !matches!(action, PlacementAction::Idle);
@@ -328,6 +333,7 @@ impl<
         if tool.tool == crate::SketchPlacementTool::TangentCircle {
             return self.tangent_circle_cursor(tool, window, pixel, place);
         }
+        tool.cursor_pixel = Some(pixel);
         if place && tool.tool == crate::SketchPlacementTool::Point {
             if let Err(cause) = self.place_point_at_pointer(tool, window, pixel) {
                 tool.abandon_press();
@@ -335,7 +341,6 @@ impl<
             }
             return false;
         }
-        tool.cursor_pixel = Some(pixel);
         let snap_vertex = tool.midpoint_awaits_center()
             || (matches!(
                 tool.tool,

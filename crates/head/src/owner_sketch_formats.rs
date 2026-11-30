@@ -108,6 +108,45 @@ impl<
         self.placement_notice(format!("{} creation mode changed.", format.label()));
         Ok(())
     }
+    pub(super) fn toggle_selected_center_point(&mut self) -> Result<bool, String> {
+        if self.sketch_tool.is_some() {
+            return Ok(false);
+        }
+        let Some(edit) = self.active_sketch_edit() else {
+            return Ok(false);
+        };
+        let target = self.sketch_memory.context.as_ref().and_then(|c| c.point);
+        let Some((point, is_center)) = ({
+            let session = self
+                .files
+                .workspace()
+                .session(edit.document)
+                .map_err(|cause| cause.to_string())?;
+            let geometry = session
+                .snapshot()
+                .sketches
+                .get(edit.sketch)
+                .map_err(|cause| cause.to_string())?
+                .geometry();
+            let selected = target.or_else(|| {
+                session
+                    .selected_sketch_picks(edit.sketch)
+                    .into_iter()
+                    .find_map(|pick| match pick.target() {
+                        oblikovati_session::selection::SketchPickTarget::Entity(id)
+                            if geometry.point(id).is_ok() =>
+                        {
+                            Some(id)
+                        }
+                        _ => None,
+                    })
+            });
+            selected.map(|id| (id, geometry.is_center_point(id)))
+        }) else {
+            return Ok(false);
+        };
+        self.set_center_point_from_gui(point.0, !is_center)
+    }
     fn refresh_formatted_placement(&mut self) {
         let state = self.sketch_tool.take();
         match state {

@@ -399,6 +399,13 @@ fn click_upper_curve_endpoint(world: &mut ApplicationWorld) {
 
 #[then("Point placement ends")]
 fn point_placement_ends(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert!(
+            !world.app().owner.placement_active() && world.state().sketch_at_ready,
+            "expected 2D Point placement to end"
+        );
+        return;
+    }
     assert!(!spatial_state(world).point.active);
 }
 
