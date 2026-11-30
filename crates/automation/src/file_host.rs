@@ -349,6 +349,16 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         if method == METHOD_ASSEMBLY_SUPPRESS {
             return assembly_occurrence_edits::suppress_wire(self.files, decode(method, request)?);
         }
+        if crate::assembly_api::handles(method) {
+            return crate::assembly_api::apply(
+                self.files,
+                self.source,
+                self.version,
+                &mut self.observers,
+                method,
+                request,
+            );
+        }
         if crate::DRAWING_COMMAND_METHODS.contains(&method)
             || crate::drawing_annotations::ANNOTATION_METHODS.contains(&method)
         {

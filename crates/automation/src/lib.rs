@@ -484,6 +484,7 @@ pub use part_update::{
     part_replay_is_stale, preview_part_datums, refresh_part_sketches, resolve_slot_face,
     slot_datums_for_face,
 };
+mod assembly_api;
 mod body_commands;
 mod body_queries;
 mod brep_host;
