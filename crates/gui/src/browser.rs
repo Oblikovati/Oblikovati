@@ -7,6 +7,8 @@ mod browser_drawing_break_out;
 mod browser_drawing_crop;
 #[path = "browser_drawing_overlay.rs"]
 mod browser_drawing_overlay;
+#[path = "browser_drawing_sheet.rs"]
+pub(crate) mod browser_drawing_sheet;
 #[path = "browser_drawing_slice.rs"]
 mod browser_drawing_slice;
 #[path = "browser_drawing_table.rs"]
@@ -221,17 +223,15 @@ impl BrowserTree<'_> {
             .document
             .and_then(|id| self.state.drawing_documents.get(&id));
         for (branch, (label, rows)) in drawing_tree::drawing_tree(drawing).iter().enumerate() {
-            let branch_glyph = if branch == 0 {
-                crate::icons::IconGlyph::NewDrawing
-            } else {
-                crate::icons::IconGlyph::DrawingSheet
-            };
-            let token = self.branch(&format!("    {label}###draw-branch-{branch}"), true);
-            browser_art::prefix(
+            let token = browser_drawing_sheet::sheet_branch_node(
                 self.ui,
+                self.state,
+                drawing,
+                branch,
+                label,
+                self.expansion,
                 view,
-                branch_glyph,
-                browser_art::tree_label_anchor(self.ui),
+                actions,
             );
             let Some(_node) = token else {
                 continue;

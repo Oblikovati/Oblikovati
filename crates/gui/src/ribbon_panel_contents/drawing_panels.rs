@@ -157,6 +157,27 @@ pub(super) fn drawing_sketch(
     drop(disabled);
 }
 
+pub(super) fn drawing_sheets(
+    ui: &Ui,
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let size = owners.icons.appearance.single_cell();
+    let can_add = state.document.is_some() && !state.transaction_open;
+    let disabled = ui.begin_disabled(!can_add);
+    if owners
+        .icons
+        .button(ui, "New Sheet", Glyph::DrawingSheet, size)
+        && let Some(drawing) = state.document
+    {
+        actions.push(GuiShellAction::DrawingSheet(
+            crate::GuiDrawingSheetAction::NewSheet { drawing },
+        ));
+    }
+    drop(disabled);
+}
+
 pub(super) fn annotate_dimension(
     ui: &Ui,
     origin: [f32; 2],

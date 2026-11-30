@@ -253,6 +253,7 @@ pub(crate) struct DrawingCropTools {
     pub(crate) overlay_view: super::overlay_view_dialog::OverlayViewDialog,
     pub(crate) drawing_sketch: super::drawing_sketch_tool::DrawingSketchTool,
     pub(crate) general_dimension: super::drawing_dimension::GeneralDimensionTool,
+    pub(crate) sheet_dialogs: super::drawing_sheets::DrawingSheetDialogs,
     pub(crate) highlighted_crop: Option<String>,
     pub(crate) selected_sketch: Option<(String, String)>,
 }
@@ -291,6 +292,7 @@ impl DrawingCropTools {
             || self.overlay_view.needs_frame()
             || self.drawing_sketch.needs_frame()
             || self.general_dimension.needs_frame()
+            || self.sheet_dialogs.needs_frame()
     }
     pub(super) fn status_prompt(&self) -> Option<&'static str> {
         self.crop_view
@@ -352,6 +354,12 @@ impl DrawingCropTools {
                 .general_table
                 .open_editor_for(state, &table_name);
         }
+        if let Some(sheet_index) = view.open_edit_sheet.take() {
+            self.sheet_dialogs.open_edit(state, sheet_index);
+        }
+        if let Some(sheet_index) = view.open_create_sheet_format.take() {
+            self.sheet_dialogs.open_create_format(state, sheet_index);
+        }
     }
     pub(super) fn panel(
         &mut self,
@@ -383,5 +391,6 @@ impl DrawingCropTools {
         self.slice_view.panel(ui, state, actions);
         self.overlay_view.panel(ui, state, actions);
         self.general_dimension.draw_dialogs(ui, state, actions);
+        self.sheet_dialogs.panel(ui, state, actions);
     }
 }

@@ -11,12 +11,11 @@ pub(crate) fn drawing_tree(drawing: Option<&DrawingDocument>) -> Vec<DrawingBran
         resources.map(String::from).into(),
     )];
     if let Some(drawing) = drawing {
-        branches.extend(
-            drawing
-                .sheets()
-                .iter()
-                .map(|sheet| sheet_branch(sheet, drawing.model_reference())),
-        );
+        branches.extend(drawing.sheets().iter().enumerate().map(|(idx, sheet)| {
+            let mut branch = sheet_branch(sheet, drawing.model_reference());
+            branch.0 = drawing.sheet_browser_label(idx);
+            branch
+        }));
     }
     branches
 }

@@ -20,6 +20,9 @@ pub use self::drawing_crop::GuiDrawingCropAction;
 #[path = "drawing_dimension.rs"]
 pub mod drawing_dimension;
 pub use self::drawing_dimension::GuiDrawingDimensionAction;
+#[path = "drawing_sheets.rs"]
+pub mod drawing_sheets;
+pub use self::drawing_sheets::{GuiDrawingSheetAction, GuiDrawingSheetEditRequest};
 pub use super::drawing_section::{
     GuiDrawingSectionAction, GuiDrawingSectionPropertiesEditRequest, GuiDrawingSectionViewRequest,
 };

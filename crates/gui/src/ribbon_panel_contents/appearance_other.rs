@@ -31,6 +31,7 @@ pub(super) fn draw(
             drawing_panels::drawing_modify(ui, origin, state, owners, actions)
         }
         RibbonPanel::DrawingSketch => drawing_panels::drawing_sketch(ui, state, owners),
+        RibbonPanel::DrawingSheets => drawing_panels::drawing_sheets(ui, state, owners, actions),
         RibbonPanel::AnnotateDimension => {
             drawing_panels::annotate_dimension(ui, origin, state, owners, actions)
         }

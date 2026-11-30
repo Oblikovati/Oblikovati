@@ -45,6 +45,8 @@ mod drawing_section_overlay;
 mod drawing_sheet_hit_test;
 #[path = "drawing_sheet_interaction.rs"]
 mod drawing_sheet_interaction;
+#[path = "drawing-sheets/mod.rs"]
+pub(crate) mod drawing_sheets;
 #[path = "drawing_sketch_tool.rs"]
 mod drawing_sketch_tool;
 #[path = "drawing_slice_overlay.rs"]

@@ -112,6 +112,9 @@ pub(super) fn draw_title_block(
         LINE_COLOR,
         format!("Title: {name}"),
     );
+    let size_text = format!("Size {}", sheet.display_size_label());
+    let size_x = (title_maximum[0] - (size_text.len() as f32 * 7.2) - 8.).max(inset + 120.);
+    list.add_text([size_x, title_minimum[1] + 10.], LINE_COLOR, size_text);
     let active_scale = projection
         .and_then(|proj| proj.preview_scale)
         .or_else(|| {
@@ -123,14 +126,11 @@ pub(super) fn draw_title_block(
         })
         .unwrap_or(1.0);
     let scale_label = oblikovati_model::drawing::format_scale(active_scale);
+    let sheet_count = drawing.sheet_count_label(drawing.active_sheet());
     list.add_text(
         [inset, divider + 10.],
         LINE_COLOR,
-        format!(
-            "Scale {scale_label}   Sheet {} of {}",
-            drawing.active_sheet() + 1,
-            drawing.sheets().len()
-        ),
+        format!("Scale {scale_label}   {sheet_count}"),
     );
 }
 

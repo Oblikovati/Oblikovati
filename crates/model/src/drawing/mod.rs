@@ -87,6 +87,8 @@ mod revision_cloud;
 mod sheet;
 mod sheet_format;
 pub use sheet_format::DrawingSheetFormat;
+mod sheet_ops;
+pub use sheet_ops::DrawingSheetEdit;
 mod slice_view;
 pub use slice_view::{
     DrawingSliceEdit, DrawingSliceSpec, are_related_views, extract_slice_line, next_slice_name,

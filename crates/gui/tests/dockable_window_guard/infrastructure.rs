@@ -105,6 +105,14 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:INSERT",
     ),
     (
+        "application/document-creation/drawing-sheets/edit_sheet_dialog.rs",
+        "modal:TITLE",
+    ),
+    (
+        "application/document-creation/drawing-sheets/create_format_dialog.rs",
+        "modal:TITLE",
+    ),
+    (
         "application/project-dialog/project_picker.rs",
         "modal:TITLE",
     ),

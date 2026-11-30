@@ -240,6 +240,9 @@ impl GuiFrameEngine {
             self.workspaces
                 .open_edit_drawing_break(&request.commands, &view, &brk);
         }
+        if std::mem::take(&mut self.workspace.view.request_base_view) {
+            self.workspaces.request_base_view();
+        }
         self.workspaces
             .set_highlighted_drawing_break(self.workspace.view.highlighted_drawing_break.clone());
         self.workspaces
