@@ -91,6 +91,32 @@ pub(super) fn draw_controls(
     );
 }
 
+pub(super) fn modify_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pos0, size0) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos0);
+    icons.command_button(
+        ui,
+        "Trim",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartTrim),
+        state,
+        size0,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Trim (X)");
+            ui.separator();
+            ui.text("Trims a 3D sketch curve to the nearest intersecting curve.");
+        });
+    }
+}
+
 pub(super) fn constrain_controls(
     ui: &Ui,
     origin: [f32; 2],

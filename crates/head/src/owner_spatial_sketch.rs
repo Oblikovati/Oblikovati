@@ -51,6 +51,8 @@ pub(in crate::owner) mod tangent;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "owner_spatial_sketch_test.rs"]
 mod test_helpers;
+#[path = "owner_spatial_sketch_trim.rs"]
+pub(in crate::owner) mod trim;
 use tangent::intersect_ray_with_xy_or_fallback;
 
 /// Active 3D Spatial Sketch and Helical Curve authoring state owned by `DesktopOwner`.
