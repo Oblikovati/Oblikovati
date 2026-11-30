@@ -22,11 +22,13 @@ impl<
         if let Some(edit) = self.active_sketch_edit() {
             let mut update = crate::HeadDatumPlaneUpdate::default();
             if let Ok(session) = self.files.workspace().session(edit.document) {
-                super::owner_blend::owner_spatial_sketch::append_spatial_helix_overlays(
+                super::owner_blend::owner_spatial_sketch::helix::append_spatial_helix_overlays_with_state(
                     &mut update.axes,
                     session.snapshot(),
                     None,
                     None,
+                    false,
+                    &self.create_features.spatial_sketch.line.helix,
                 );
                 super::owner_blend::owner_spatial_sketch::overlay::append_spatial_line_overlays(
                     &mut update.axes,
@@ -105,11 +107,13 @@ impl<
             .as_ref()
             .filter(|(req, _)| req.document == document)
             .and_then(|(_, res)| res.as_ref().ok());
-        super::owner_blend::owner_spatial_sketch::append_spatial_helix_overlays(
+        super::owner_blend::owner_spatial_sketch::helix::append_spatial_helix_overlays_with_state(
             &mut update.axes,
             session.snapshot(),
             self.active_spatial_sketch_for(document),
             preview_helix,
+            self.create_features.spatial_sketch.helix_dialog_open,
+            &self.create_features.spatial_sketch.line.helix,
         );
         let plane_resolver = self
             .part_scenes

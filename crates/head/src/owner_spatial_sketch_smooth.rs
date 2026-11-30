@@ -49,6 +49,7 @@ impl Default for super::SpatialLineToolState {
             project_to_surface:
                 super::project_to_surface::SpatialProjectToSurfaceToolState::default(),
             equation_curve: super::equation_curve::SpatialEquationCurveToolState::default(),
+            helix: super::super::helix::SpatialHelixToolState::default(),
             arc: super::super::arc::SpatialArcToolState::default(),
             bend: super::super::bend::SpatialBendToolState::default(),
             coincident: super::super::coincident::SpatialCoincidentToolState::default(),

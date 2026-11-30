@@ -20,6 +20,12 @@ pub struct SpatialSketchHelix {
     /// Cone half-angle in radians (`0.0` for a cylindrical helix).
     #[serde(default)]
     pub taper_radians: f64,
+    /// Whether the helical curve is toggled to construction geometry.
+    #[serde(default)]
+    pub construction: bool,
+    /// Optional start and end point entity IDs owned by the parent spatial sketch.
+    #[serde(default)]
+    pub endpoints: Option<[SketchEntityId; 2]>,
 }
 
 /// Orthonormal frame `(foot, u, v, axis)` for evaluating a 3D helix.
@@ -94,6 +100,55 @@ impl SpatialSketchHelix {
             && self.pitch.to_bits() == other.pitch.to_bits()
             && self.revolutions.to_bits() == other.revolutions.to_bits()
             && self.taper_radians.to_bits() == other.taper_radians.to_bits()
+            && self.construction == other.construction
+            && self.endpoints == other.endpoints
+    }
+
+    /// Compute a default radial start point perpendicular to `[axis_start, axis_end]` at `diameter / 2`.
+    pub fn default_start_point(
+        axis_start: [f64; 3],
+        axis_end: [f64; 3],
+        diameter: f64,
+    ) -> Option<[f64; 3]> {
+        let axis_vec = sub3(axis_end, axis_start);
+        let axis_len = norm3(axis_vec);
+        if !axis_len.is_finite() || axis_len <= 1e-9 || !diameter.is_finite() || diameter <= 0.0 {
+            return None;
+        }
+        let axis = scale3(axis_vec, 1.0 / axis_len);
+        let ref_vec = if axis[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let radial = cross3(axis, ref_vec);
+        let r_len = norm3(radial);
+        if !r_len.is_finite() || r_len <= 1e-9 {
+            return None;
+        }
+        Some(add3(axis_start, scale3(radial, (diameter * 0.5) / r_len)))
+    }
+
+    /// 3D anchor position for the helix diameter annotation text.
+    pub fn diameter_annotation_position(&self) -> Option<[f64; 3]> {
+        let f = self.frame().ok()?;
+        let r = self.diameter * 0.5;
+        let mid_rise = self.pitch * self.revolutions * 0.5;
+        Some(add3(
+            add3(f.foot, scale3(f.axis, mid_rise)),
+            scale3(f.u, r + 0.45),
+        ))
+    }
+
+    /// Display label for the helix diameter annotation in millimeters.
+    pub fn diameter_display_label(&self) -> String {
+        let mm = self.diameter * 10.0;
+        let rounded = (mm * 1000.0).round() / 1000.0;
+        if (rounded - rounded.round()).abs() < 1e-6 {
+            format!("Ø{} mm", rounded.round() as i64)
+        } else {
+            format!("Ø{rounded:.3} mm")
+        }
     }
 
     /// Compute the orthonormal cylindrical frame anchored at the projection of `start_point`.
@@ -237,6 +292,8 @@ mod tests {
             pitch: 0.6,
             revolutions: 5.0,
             taper_radians: 0.0,
+            construction: false,
+            endpoints: None,
         }
     }
 

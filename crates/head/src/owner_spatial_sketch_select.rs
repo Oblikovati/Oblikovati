@@ -43,6 +43,7 @@ impl<
             st.arc.clear_selection();
             st.bend.clear_selection();
             st.equation_curve.clear_selection();
+            st.helix.clear_selection();
             if let Some(cid) = entry.constraint_id {
                 st.selected_constraint = Some((entry.sketch_id, cid));
             } else if let Some(pid) = entry.point_id {
@@ -51,6 +52,13 @@ impl<
                 st.arc.selected_arc = Some((entry.sketch_id, aid));
             } else if let Some(eid) = entry.equation_curve_id {
                 st.equation_curve.selected_curve = Some((entry.sketch_id, eid));
+            } else if let Some(hid) = entry.helix_id {
+                st.helix.selected_helix = Some((entry.sketch_id, hid));
+                self.create_features.spatial_sketch.context_helix =
+                    Some((document, entry.sketch_id, hid));
+            } else if let Some(hid) = entry.helix_axis_id {
+                st.helix.selected_helix_axis = Some((entry.sketch_id, hid));
+                self.create_features.spatial_sketch.context_helix = None;
             } else if let Some(lid) = entry.line_id {
                 st.selected_line = Some((entry.sketch_id, lid));
             }
@@ -69,72 +77,6 @@ impl<
             );
         }
         self.place_spatial_line_point(document, sketch_id, entry.position, existing_pt, None, None)
-    }
-
-    pub(in crate::owner) fn hide_selected_spatial_constraint(
-        &mut self,
-        document: u64,
-    ) -> Result<bool, String> {
-        let st = &self.create_features.spatial_sketch.line;
-        if let Some((sketch_id, axis_id)) = st.bend.selected_axis_constraint {
-            self.files
-                .commands(document)
-                .map_err(|cause| cause.to_string())?
-                .run("Hide Constraint", |snapshot, _| {
-                    let current = snapshot
-                        .sketches
-                        .spatial(sketch_id)
-                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                        .clone();
-                    let mut axis_constraints = current.axis_constraints().to_vec();
-                    if let Some(slot) = axis_constraints.iter_mut().find(|c| c.id == axis_id) {
-                        slot.hidden = true;
-                    }
-                    let updated = current.with_axis_constraints(axis_constraints)?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(|cause| cause.to_string())
-                })
-                .map_err(|cause| cause.to_string())?;
-            self.create_features
-                .spatial_sketch
-                .line
-                .bend
-                .selected_axis_constraint = None;
-            return Ok(true);
-        }
-        let Some((sketch_id, constraint_id)) =
-            self.create_features.spatial_sketch.line.selected_constraint
-        else {
-            return Ok(false);
-        };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Hide Constraint", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let points = current.points().to_vec();
-                let lines = current.lines().to_vec();
-                let mut constraints = current.constraints().to_vec();
-                let annotations = current.length_annotations().to_vec();
-                if let Some(slot) = constraints.iter_mut().find(|c| c.id == constraint_id) {
-                    slot.hidden = true;
-                }
-                let updated =
-                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.create_features.spatial_sketch.line.selected_constraint = None;
-        Ok(true)
     }
 
     pub(in crate::owner) fn pick_spatial_ready_mode(
@@ -191,6 +133,7 @@ impl<
         let hit_equation_curve = spatial.equation_curves().iter().find_map(|c| {
             super::line::equation_curve::ray_hits_equation_curve(ray, c, tol).map(|pos| (c.id, pos))
         });
+        let hit_helix = super::helix::find_helix_ray_hits(spatial, ray, tol);
         let hit_line = spatial
             .lines()
             .iter()
@@ -211,7 +154,13 @@ impl<
         st.curve_on_face.clear_selection();
         st.include_geometry.clear_selection();
         st.equation_curve.clear_selection();
+        st.helix.clear_selection();
         st.candidates.clear();
+        if let Some(hid) = hit_helix.diameter {
+            st.helix.selected_helix_diameter = Some((sketch_id, hid));
+            st.pick_cue = None;
+            return Ok(Some(true));
+        }
         if let Some(ann_id) = hit_rad {
             st.bend.selected_annotation = Some((sketch_id, ann_id));
             st.pick_cue = None;
@@ -253,6 +202,20 @@ impl<
             st.equation_curve.selected_curve = Some((sketch_id, eid));
             st.arc.last_pick_pos = Some(pos);
             st.pick_cue = None;
+            return Ok(Some(true));
+        }
+        if let Some((hid, pos)) = hit_helix.body {
+            st.helix.selected_helix = Some((sketch_id, hid));
+            st.arc.last_pick_pos = Some(pos);
+            st.pick_cue = None;
+            self.create_features.spatial_sketch.context_helix = Some((document, sketch_id, hid));
+            return Ok(Some(true));
+        }
+        if let Some((hid, pos)) = hit_helix.axis {
+            st.helix.selected_helix_axis = Some((sketch_id, hid));
+            st.arc.last_pick_pos = Some(pos);
+            st.pick_cue = None;
+            self.create_features.spatial_sketch.context_helix = None;
             return Ok(Some(true));
         }
         if let Some((lid, fixed)) = hit_line {
@@ -316,6 +279,7 @@ impl<
         let hit_equation_curve = spatial.equation_curves().iter().find_map(|c| {
             super::line::equation_curve::ray_hits_equation_curve(ray, c, tol).map(|pos| (c.id, pos))
         });
+        let hit_helix = super::helix::find_helix_ray_hits(spatial, ray, tol);
         let hit_line_id = spatial
             .lines()
             .iter()
@@ -339,6 +303,13 @@ impl<
         });
         let st = &mut self.create_features.spatial_sketch.line;
         st.arc.context_overlap_pos = overlap_pos;
+        if let Some(hid) = hit_helix.diameter {
+            st.clear_all_selections();
+            st.helix.selected_helix_diameter = Some((sketch_id, hid));
+            st.reposition_preview = true;
+            self.create_features.spatial_sketch.context_helix = None;
+            return Ok(true);
+        }
         if let Some((ann_id, is_text)) = hit_rad {
             st.selected_line = None;
             st.selected_constraint = None;
@@ -364,13 +335,20 @@ impl<
             || st.spline.selected_spline.is_some()
             || st.include_geometry.selected_curve.is_some()
             || st.equation_curve.selected_curve.is_some()
+            || st.helix.has_selection()
             || st.bend.selected_annotation.is_some()
             || st.bend.selected_axis_constraint.is_some();
         if has_selection {
             st.spline.construction_just_enabled = false;
             st.arc.hovered_arc = None;
             st.arc.hovered_point = None;
-            if let Some((aid, _)) = hit_arc
+            st.helix.hovered_helix = None;
+            if let Some((hid, _)) = hit_helix.body
+                && hit_point.is_none()
+                && st.helix.selected_helix != Some((sketch_id, hid))
+            {
+                st.helix.hovered_helix = Some((sketch_id, hid));
+            } else if let Some((aid, _)) = hit_arc
                 && hit_point.is_none()
                 && st.arc.selected_arc != Some((sketch_id, aid))
             {
@@ -393,6 +371,14 @@ impl<
         } else if let Some((eid, pos)) = hit_equation_curve {
             st.equation_curve.selected_curve = Some((sketch_id, eid));
             st.arc.last_pick_pos = Some(pos);
+        } else if let Some((hid, pos)) = hit_helix.body {
+            st.helix.selected_helix = Some((sketch_id, hid));
+            st.arc.last_pick_pos = Some(pos);
+            self.create_features.spatial_sketch.context_helix = Some((document, sketch_id, hid));
+        } else if let Some((hid, pos)) = hit_helix.axis {
+            st.helix.selected_helix_axis = Some((sketch_id, hid));
+            st.arc.last_pick_pos = Some(pos);
+            self.create_features.spatial_sketch.context_helix = None;
         } else if let Some(lid) = hit_line_id {
             st.selected_line = Some((sketch_id, lid));
         }

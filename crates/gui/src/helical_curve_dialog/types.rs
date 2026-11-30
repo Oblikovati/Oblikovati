@@ -19,6 +19,13 @@ pub enum GuiHelicalCurveDefinition {
 }
 
 impl GuiHelicalCurveDefinition {
+    pub const ALL: [Self; 4] = [
+        Self::PitchAndRevolution,
+        Self::RevolutionAndHeight,
+        Self::PitchAndHeight,
+        Self::Spiral,
+    ];
+
     /// Human-readable label shown in the Definition dropdown.
     pub fn label(self) -> &'static str {
         match self {
@@ -55,6 +62,7 @@ pub struct GuiHelicalCurveRequest {
     pub start_point: [f64; 3],
     pub definition: GuiHelicalCurveDefinition,
     pub diameter: String,
+    pub height: String,
     pub pitch: String,
     pub revolutions: String,
     pub taper: String,
@@ -269,9 +277,13 @@ pub enum GuiSpatialSketchAction {
         sketch: DocumentSketchId,
         helix: SketchEntityId,
     },
+    SetHelicalCurveDefinition(GuiHelicalCurveDefinition),
+    SetHelicalCurveTableCellEditing(bool),
+    ToggleSelectedHelixCurvature,
     PreviewHelicalCurve(Box<GuiHelicalCurveRequest>),
     ClearHelicalCurve,
     CommitHelicalCurve(Box<GuiHelicalCurveRequest>),
+    ApplyHelicalCurve(Box<GuiHelicalCurveRequest>),
 }
 
 impl GuiSpatialSketchAction {
@@ -409,7 +421,10 @@ impl GuiSpatialSketchAction {
             | Self::EditSilhouetteAfterError
             | Self::HideSelectedConstraint
             | Self::ClearSelection
-            | Self::OpenHelicalCurve => in_spatial,
+            | Self::OpenHelicalCurve
+            | Self::SetHelicalCurveDefinition(_)
+            | Self::SetHelicalCurveTableCellEditing(_)
+            | Self::ToggleSelectedHelixCurvature => in_spatial,
             Self::OpenEditHelicalCurve { sketch, helix } => {
                 can_part
                     && state.active_spatial_sketch == Some(*sketch)
@@ -424,7 +439,7 @@ impl GuiSpatialSketchAction {
                     && state.active_spatial_sketch == Some(req.sketch)
             }
             Self::ClearHelicalCurve => true,
-            Self::CommitHelicalCurve(req) => {
+            Self::CommitHelicalCurve(req) | Self::ApplyHelicalCurve(req) => {
                 can_part
                     && state.document == Some(req.document)
                     && state.active_spatial_sketch == Some(req.sketch)

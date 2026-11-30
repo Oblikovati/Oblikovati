@@ -11,6 +11,8 @@ pub(in crate::owner) struct SpatialCandidateEntry {
     pub line_id: Option<SketchEntityId>,
     pub arc_id: Option<SketchEntityId>,
     pub equation_curve_id: Option<SketchEntityId>,
+    pub helix_id: Option<SketchEntityId>,
+    pub helix_axis_id: Option<SketchEntityId>,
     pub constraint_id: Option<SketchEntityId>,
 }
 use super::overlay::plane_normal;
@@ -144,6 +146,8 @@ pub(in crate::owner) fn collect_candidates_near(
                             line_id: Some(constraint.curve),
                             arc_id: None,
                             equation_curve_id: None,
+                            helix_id: None,
+                            helix_axis_id: None,
                             constraint_id: Some(constraint.id),
                         });
                     }
@@ -160,6 +164,8 @@ pub(in crate::owner) fn collect_candidates_near(
                         line_id: None,
                         arc_id: None,
                         equation_curve_id: None,
+                        helix_id: None,
+                        helix_axis_id: None,
                         constraint_id: None,
                     });
                 }
@@ -175,6 +181,8 @@ pub(in crate::owner) fn collect_candidates_near(
                         line_id: None,
                         arc_id: Some(arc.id),
                         equation_curve_id: None,
+                        helix_id: None,
+                        helix_axis_id: None,
                         constraint_id: None,
                     });
                 }
@@ -192,10 +200,19 @@ pub(in crate::owner) fn collect_candidates_near(
                         line_id: None,
                         arc_id: None,
                         equation_curve_id: Some(curve.id),
+                        helix_id: None,
+                        helix_axis_id: None,
                         constraint_id: None,
                     });
                 }
             }
+            super::helix::append_helix_candidates_near(
+                active,
+                active_id,
+                target,
+                tol,
+                &mut entries,
+            );
             for line in active.lines() {
                 if let Some((a, b)) = active.line_endpoints(line)
                     && point_distance_to_segment(target, a, b) <= tol
@@ -209,6 +226,8 @@ pub(in crate::owner) fn collect_candidates_near(
                         line_id: Some(line.id),
                         arc_id: None,
                         equation_curve_id: None,
+                        helix_id: None,
+                        helix_axis_id: None,
                         constraint_id: None,
                     });
                 }
@@ -238,6 +257,8 @@ pub(in crate::owner) fn collect_candidates_near(
                         line_id: Some(line.id),
                         arc_id: None,
                         equation_curve_id: None,
+                        helix_id: None,
+                        helix_axis_id: None,
                         constraint_id: None,
                     });
                 }
@@ -258,6 +279,8 @@ pub(in crate::owner) fn collect_candidates_near(
                     line_id: None,
                     arc_id: None,
                     equation_curve_id: None,
+                    helix_id: None,
+                    helix_axis_id: None,
                     constraint_id: None,
                 });
             }
@@ -283,6 +306,8 @@ pub(in crate::owner) fn collect_candidates_near(
                     line_id: None,
                     arc_id: None,
                     equation_curve_id: None,
+                    helix_id: None,
+                    helix_axis_id: None,
                     constraint_id: None,
                 });
             }
@@ -317,10 +342,13 @@ pub(in crate::owner) fn append_ray_cross_sketch_candidates(
                     line_id: None,
                     arc_id: None,
                     equation_curve_id: Some(curve.id),
+                    helix_id: None,
+                    helix_axis_id: None,
                     constraint_id: None,
                 });
             }
         }
+        super::helix::append_ray_helix_candidates(active, active_id, ray, tol, entries);
     }
     for sketch in snapshot.sketches.sketches() {
         if !sketch.visible() {
@@ -350,6 +378,8 @@ pub(in crate::owner) fn append_ray_cross_sketch_candidates(
                     line_id: Some(line.id),
                     arc_id: None,
                     equation_curve_id: None,
+                    helix_id: None,
+                    helix_axis_id: None,
                     constraint_id: None,
                 });
             }

@@ -283,6 +283,7 @@ pub struct GuiSpatialLineState {
     pub intersection_curve: GuiSpatialIntersectionState,
     pub project_to_surface: GuiSpatialProjectToSurfaceState,
     pub equation_curve: super::equation_curve_ui::GuiSpatialEquationCurveState,
+    pub helix: super::helix_ui::GuiSpatialHelixState,
     pub arc_mode: Option<GuiSpatialArcMode>,
     pub arc_stage: u8,
     pub first_point: Option<[f64; 3]>,

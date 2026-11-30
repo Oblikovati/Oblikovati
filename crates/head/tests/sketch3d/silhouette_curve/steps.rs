@@ -116,15 +116,6 @@ fn both_exclusions_unchecked(world: &mut ApplicationWorld) {
     assert!(!sil.exclude_internal_faces);
 }
 
-#[then("OK and Apply are disabled while Cancel is enabled")]
-fn ok_and_apply_disabled_cancel_enabled(world: &mut ApplicationWorld) {
-    let sil = spatial_state(world).silhouette;
-    assert!(!sil.can_ok && !sil.can_apply);
-    assert!(!button_enabled(world, DIALOG_TITLE, "OK"));
-    assert!(!button_enabled(world, DIALOG_TITLE, "Apply"));
-    assert!(button_enabled(world, DIALOG_TITLE, "Cancel"));
-}
-
 #[then("OK and Cancel are enabled while Apply is disabled")]
 fn ok_and_cancel_enabled_apply_disabled(world: &mut ApplicationWorld) {
     let sil = spatial_state(world).silhouette;

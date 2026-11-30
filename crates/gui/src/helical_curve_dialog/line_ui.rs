@@ -48,6 +48,7 @@ pub(crate) fn draw_overlays(
     if line.pick_cue.is_some()
         || !line.length_annotations.is_empty()
         || !line.bend_annotations.is_empty()
+        || !line.helix.diameter_annotations.is_empty()
     {
         draw_pick_cue_and_annotations(ui, line, area);
     }
@@ -186,6 +187,15 @@ fn draw_pick_cue_and_annotations(ui: &Ui, line: &GuiSpatialLineState, area: Work
             let _color = crate::widget_abi::push_style_color(ui, StyleColor::Text, rgba);
             ui.text(text);
         }
+        for (_, text, selected) in &line.helix.diameter_annotations {
+            let rgba = if *selected {
+                [0.20, 0.55, 1.0, 1.0]
+            } else {
+                [0.2, 0.85, 0.3, 1.0]
+            };
+            let _color = crate::widget_abi::push_style_color(ui, StyleColor::Text, rgba);
+            ui.text(text);
+        }
     });
 }
 
@@ -209,19 +219,22 @@ pub(crate) fn spatial_context_menu(
     state: &GuiCommandState,
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
-    if let Some((sketch, helix)) = state.context_helix
-        && state.active_spatial_sketch == Some(sketch)
-        && ui.menu_item("Edit Helical Curve")
-    {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::OpenEditHelicalCurve { sketch, helix },
-        ));
-    }
     let Some(line) = state.spatial_line.as_ref() else {
+        if let Some((sketch, helix)) = state.context_helix
+            && state.active_spatial_sketch == Some(sketch)
+            && ui.menu_item("Edit Helical Curve")
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::OpenEditHelicalCurve { sketch, helix },
+            ));
+        }
         return false;
     };
     if state.active_spatial_sketch.is_none() {
         return false;
+    }
+    if super::helix_ui::draw_helix_context_menu(ui, line, actions) {
+        return true;
     }
     if line.selected_constraint.is_some() || line.selected_axis_constraint.is_some() {
         if ui.menu_item("Hide") {

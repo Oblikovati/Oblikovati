@@ -387,6 +387,72 @@ impl<
         self.part_scenes.invalidate_presentation();
         Ok(created)
     }
+
+    pub(in crate::owner) fn hide_selected_spatial_constraint(
+        &mut self,
+        document: u64,
+    ) -> Result<bool, String> {
+        let st = &self.create_features.spatial_sketch.line;
+        if let Some((sketch_id, axis_id)) = st.bend.selected_axis_constraint {
+            self.files
+                .commands(document)
+                .map_err(|cause| cause.to_string())?
+                .run("Hide Constraint", |snapshot, _| {
+                    let current = snapshot
+                        .sketches
+                        .spatial(sketch_id)
+                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
+                        .clone();
+                    let mut axis_constraints = current.axis_constraints().to_vec();
+                    if let Some(slot) = axis_constraints.iter_mut().find(|c| c.id == axis_id) {
+                        slot.hidden = true;
+                    }
+                    let updated = current.with_axis_constraints(axis_constraints)?;
+                    snapshot
+                        .sketches
+                        .replace_spatial(updated)
+                        .map_err(|cause| cause.to_string())
+                })
+                .map_err(|cause| cause.to_string())?;
+            self.create_features
+                .spatial_sketch
+                .line
+                .bend
+                .selected_axis_constraint = None;
+            return Ok(true);
+        }
+        let Some((sketch_id, constraint_id)) =
+            self.create_features.spatial_sketch.line.selected_constraint
+        else {
+            return Ok(false);
+        };
+        self.files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run("Hide Constraint", |snapshot, _| {
+                let current = snapshot
+                    .sketches
+                    .spatial(sketch_id)
+                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
+                    .clone();
+                let points = current.points().to_vec();
+                let lines = current.lines().to_vec();
+                let mut constraints = current.constraints().to_vec();
+                let annotations = current.length_annotations().to_vec();
+                if let Some(slot) = constraints.iter_mut().find(|c| c.id == constraint_id) {
+                    slot.hidden = true;
+                }
+                let updated =
+                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
+                snapshot
+                    .sketches
+                    .replace_spatial(updated)
+                    .map_err(|cause| cause.to_string())
+            })
+            .map_err(|cause| cause.to_string())?;
+        self.create_features.spatial_sketch.line.selected_constraint = None;
+        Ok(true)
+    }
 }
 
 #[allow(dead_code)]

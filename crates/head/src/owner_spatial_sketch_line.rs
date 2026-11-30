@@ -53,6 +53,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub intersection_curve: intersection::SpatialIntersectionToolState,
     pub project_to_surface: project_to_surface::SpatialProjectToSurfaceToolState,
     pub equation_curve: equation_curve::SpatialEquationCurveToolState,
+    pub helix: super::helix::SpatialHelixToolState,
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
     pub coincident: SpatialCoincidentToolState,
@@ -118,7 +119,12 @@ impl<
         let (dyn_dim_vis, dyn_ang_vis, dyn_dim_txt, dyn_ang_txt) =
             st.arc
                 .dynamic_hud_fields(st.dynamic_input_enabled, st.hover_point, st.plane_index);
-        let status_prompt = active_spatial_status_prompt(st);
+        let helix_dialog_open = self.create_features.spatial_sketch.helix_dialog_open;
+        let status_prompt = st
+            .helix
+            .status_prompt(helix_dialog_open)
+            .map(str::to_owned)
+            .or_else(|| active_spatial_status_prompt(st));
         let spatial_snap = self
             .files
             .workspace()
@@ -160,6 +166,9 @@ impl<
             intersection_curve: st.intersection_curve.gui_state(),
             project_to_surface: st.project_to_surface.gui_state(),
             equation_curve: st.equation_curve.gui_state(spatial_snap),
+            helix: st
+                .helix
+                .gui_state(sketch_id, spatial_snap, helix_dialog_open),
             arc_mode: st.arc.mode,
             arc_stage: st.arc.points.len() as u8,
             first_point: st.first_point.map(|(p, _, _)| p),
@@ -341,12 +350,20 @@ impl<
                 self.remove_spatial_fix_from_selected(document)
             }
             GuiSpatialSketchAction::DeleteSelectedEntity => {
-                self.delete_selected_spatial_entity(document)
+                if self.delete_selected_helix(document)? {
+                    Ok(true)
+                } else {
+                    self.delete_selected_spatial_entity(document)
+                }
             }
             GuiSpatialSketchAction::DeleteSelectedConstraints => Ok(true),
             GuiSpatialSketchAction::ToggleConstruction
             | GuiSpatialSketchAction::ToggleSelectedArcConstruction => {
-                self.toggle_spatial_construction(document)
+                if self.toggle_selected_helix_construction(document)? {
+                    Ok(true)
+                } else {
+                    self.toggle_spatial_construction(document)
+                }
             }
             GuiSpatialSketchAction::ToggleSelectedArcCurvature => {
                 Ok(self.toggle_selected_arc_curvature())
