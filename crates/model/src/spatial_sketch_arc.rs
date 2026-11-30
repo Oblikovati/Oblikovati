@@ -274,6 +274,17 @@ fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
 }
 
 impl super::SpatialSketch {
+    pub fn arc(&self, id: SketchEntityId) -> Option<&SpatialSketchArc> {
+        self.arcs.iter().find(|arc| arc.id == id)
+    }
+
+    pub fn arc_points(&self, arc: &SpatialSketchArc) -> Option<([f64; 3], [f64; 3], [f64; 3])> {
+        let c = self.point(arc.center)?.position;
+        let s = self.point(arc.start)?.position;
+        let e = self.point(arc.end)?.position;
+        Some((c, s, e))
+    }
+
     /// Replace points, arcs, and center-point flags while preserving lines, splines, helices, and constraints.
     pub fn with_arcs_and_points(
         self,

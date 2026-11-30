@@ -181,6 +181,23 @@ pub enum GuiSpatialSketchAction {
     OpenCandidatesAt([f64; 3]),
     CloseCandidateList,
     DismissCoincidentError,
+    DismissCurveOnFaceError,
+    InsertCurveOnFacePoint {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    ToggleCurveOnFaceClosed {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    BreakCurveOnFaceLink {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    DeleteCurveOnFace {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
     HideSelectedConstraint,
     ClearSelection,
     OpenHelicalCurve,
@@ -282,6 +299,11 @@ impl GuiSpatialSketchAction {
             | Self::OpenCandidatesAt(_)
             | Self::CloseCandidateList
             | Self::DismissCoincidentError
+            | Self::DismissCurveOnFaceError
+            | Self::InsertCurveOnFacePoint { .. }
+            | Self::ToggleCurveOnFaceClosed { .. }
+            | Self::BreakCurveOnFaceLink { .. }
+            | Self::DeleteCurveOnFace { .. }
             | Self::HideSelectedConstraint
             | Self::ClearSelection
             | Self::OpenHelicalCurve => in_spatial,

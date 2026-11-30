@@ -32,6 +32,92 @@ pub(super) fn sketch_row(
     block_instances(ui, state, row.id, actions);
     rectangular_patterns(ui, state, row.id, actions);
     circular_patterns(ui, state, row.id);
+    curves_on_face(ui, state, row.id, actions);
+}
+fn curves_on_face(
+    ui: &Ui,
+    state: &GuiCommandState,
+    sketch: DocumentSketchId,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(browser) = &state.browser else {
+        return;
+    };
+    ui.indent();
+    for row in browser
+        .curves_on_face
+        .iter()
+        .filter(|row| row.sketch == sketch)
+    {
+        let _id = ui.push_id(format!("curve-on-face-{}", row.id.0));
+        let position = ui.cursor_screen_pos();
+        let selected = state
+            .spatial_line
+            .as_ref()
+            .and_then(|l| l.curve_on_face.selected_curve)
+            == Some((sketch, row.id));
+        let _ = crate::widget_abi::selectable(ui, "##curve-on-face", selected, true);
+        crate::widget_abi::literal_text(
+            ui,
+            position,
+            ui.style_color(StyleColor::Text),
+            &format!("Curve On Face{}", row.ordinal),
+        );
+        if let Some(_popup) = ui.begin_popup_context_item() {
+            if ui.menu_item("Repeat Curve on Face") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    crate::GuiSpatialSketchAction::StartCurveOnFace,
+                ));
+            }
+            if ui.menu_item("Insert Point") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    crate::GuiSpatialSketchAction::InsertCurveOnFacePoint {
+                        sketch,
+                        curve: row.id,
+                    },
+                ));
+            }
+            if ui
+                .menu_item_config("Close Spline")
+                .selected(row.closed)
+                .build()
+            {
+                actions.push(GuiShellAction::SpatialSketch(
+                    crate::GuiSpatialSketchAction::ToggleCurveOnFaceClosed {
+                        sketch,
+                        curve: row.id,
+                    },
+                ));
+            }
+            if ui
+                .menu_item_config("Break Link")
+                .enabled(!row.link_broken)
+                .build()
+            {
+                actions.push(GuiShellAction::SpatialSketch(
+                    crate::GuiSpatialSketchAction::BreakCurveOnFaceLink {
+                        sketch,
+                        curve: row.id,
+                    },
+                ));
+            }
+            ui.separator();
+            if ui.menu_item("Delete") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    crate::GuiSpatialSketchAction::DeleteCurveOnFace {
+                        sketch,
+                        curve: row.id,
+                    },
+                ));
+            }
+            if ui.menu_item("Finish 3D Sketch") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    crate::GuiSpatialSketchAction::Finish,
+                ));
+            }
+        }
+    }
+    ui.unindent();
 }
 fn circular_patterns(ui: &Ui, state: &GuiCommandState, sketch: DocumentSketchId) {
     let Some(browser) = &state.browser else {

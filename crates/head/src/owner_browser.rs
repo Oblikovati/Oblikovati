@@ -171,6 +171,10 @@ fn populate_browser<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     browser.sweep_edits = super::owner_blend::owner_sweep::edit_seeds(snapshot);
     browser.helical_curve_edits =
         super::owner_blend::owner_spatial_sketch::spatial_helix_edit_seeds(snapshot);
+    browser.curves_on_face =
+        super::owner_blend::owner_spatial_sketch::line::curve_on_face::browser_curves_on_face(
+            snapshot,
+        );
     browser.revolve_edits = super::owner_blend::owner_revolve::edit_seeds(snapshot);
     browser.coil_edits = super::owner_blend::owner_coil::edit_seeds(snapshot);
     browser.emboss_edits = super::owner_blend::owner_emboss::edit_seeds(snapshot);

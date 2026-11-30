@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Line authoring state, GUI snapshot, and actions.
+#[path = "owner_spatial_sketch_curve_on_face.rs"]
+pub(in crate::owner) mod curve_on_face;
 #[path = "owner_spatial_sketch_on_face.rs"]
 pub(in crate::owner) mod on_face;
 #[path = "owner_spatial_sketch_smooth.rs"]
@@ -22,8 +24,8 @@ use super::spline::{SpatialSplineToolState, spline_gui_fields};
 use super::tangent::{SpatialTangentToolState, visible_tangent_glyphs};
 use super::*;
 use oblikovati_gui::{
-    GuiSpatialArcMode, GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialLastCommand,
-    GuiSpatialLineState, GuiSpatialSketchAction,
+    GuiSpatialArcMode, GuiSpatialCandidate, GuiSpatialLastCommand, GuiSpatialLineState,
+    GuiSpatialSketchAction,
 };
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 
@@ -32,21 +34,12 @@ pub(in crate::owner) const LINE_STATUS_HINT: &str =
 pub(in crate::owner) const REPOSITION_STATUS_HINT: &str =
     "Release to accept position, press ESC to cancel";
 
-#[derive(Clone, Debug)]
-pub(in crate::owner) struct SpatialCandidateEntry {
-    pub label: String,
-    pub kind: GuiSpatialCandidateKind,
-    pub position: [f64; 3],
-    pub sketch_id: DocumentSketchId,
-    pub point_id: Option<SketchEntityId>,
-    pub line_id: Option<SketchEntityId>,
-    pub arc_id: Option<SketchEntityId>,
-    pub constraint_id: Option<SketchEntityId>,
-}
+pub(in crate::owner) use super::pick::SpatialCandidateEntry;
 
 pub(in crate::owner) struct SpatialLineToolState {
     pub active: bool,
     pub point: super::point::SpatialPointToolState,
+    pub curve_on_face: curve_on_face::SpatialCurveOnFaceToolState,
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
     pub coincident: SpatialCoincidentToolState,
@@ -147,6 +140,7 @@ impl<
         Some(GuiSpatialLineState {
             active: st.active,
             point: st.point.gui_state(),
+            curve_on_face: st.curve_on_face.gui_state(),
             arc_mode: st.arc.mode,
             arc_stage: st.arc.points.len() as u8,
             first_point: st.first_point.map(|(p, _, _)| p),
@@ -257,6 +251,9 @@ impl<
         let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
             return Ok(false);
         };
+        if let Some(res) = self.dispatch_spatial_curve_on_face_action(document, &action) {
+            return res;
+        }
         if let Some(res) = self.dispatch_spatial_constraint_action(action.clone()) {
             return res;
         }
@@ -429,6 +426,17 @@ impl<
         }
         if !self.create_features.spatial_sketch.line.tool_active() {
             return self.pick_spatial_ready_mode(document, sketch_id, ray, tol);
+        }
+        if self
+            .create_features
+            .spatial_sketch
+            .line
+            .curve_on_face
+            .active
+        {
+            return self
+                .pick_spatial_curve_on_face(document, sketch_id, ray)
+                .map(Some);
         }
         if self.create_features.spatial_sketch.line.point.active {
             return self

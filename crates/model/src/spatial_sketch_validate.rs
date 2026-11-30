@@ -135,6 +135,7 @@ impl SpatialSketch {
             && self.visible == other.visible
             && self.lines == other.lines
             && self.splines == other.splines
+            && self.curves_on_face == other.curves_on_face
             && self.center_points == other.center_points
             && self.arcs.len() == other.arcs.len()
             && self
@@ -196,6 +197,7 @@ impl SpatialSketch {
             lines: self.lines.clone(),
             arcs: self.arcs.clone(),
             splines: self.splines.clone(),
+            curves_on_face: self.curves_on_face.clone(),
             center_points: self.center_points.clone(),
             helices: self.helices.clone(),
             constraints: self.constraints.clone(),
@@ -241,6 +243,7 @@ impl SpatialSketch {
         built.set_validated_dimensions(recipe.dimensions.clone())?;
         built.set_validated_on_face_constraints(recipe.on_face_constraints.clone())?;
         built.set_validated_smooth_constraints(recipe.smooth_constraints.clone())?;
+        built.set_validated_curves_on_face(recipe.curves_on_face.clone())?;
         Ok(built)
     }
 

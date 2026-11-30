@@ -96,6 +96,25 @@ pub(super) fn draw_controls(
         size4,
         actions,
     );
+    let (pos5, size5) = icons.appearance.cell(5);
+    icons.cursor(ui, origin, pos5);
+    icons.command_button(
+        ui,
+        "Curve On Face",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartCurveOnFace),
+        state,
+        size5,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Curve on Face");
+            ui.separator();
+            ui.text("Creates an associative 3D curve directly on a face.");
+            ui.text("The curve can be associated with edges or vertices using constraints.");
+            ui.text("The curve is constrained to the part face.");
+        });
+    }
 }
 
 pub(super) fn modify_controls(

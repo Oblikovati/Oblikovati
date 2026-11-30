@@ -61,6 +61,7 @@ impl SpatialLineToolState {
     pub(in crate::owner) fn tool_active(&self) -> bool {
         self.active
             || self.point.active
+            || self.curve_on_face.active
             || self.arc.mode.is_some()
             || self.bend.active
             || self.coincident.active
@@ -114,6 +115,8 @@ pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) 
     } else if let Some(prompt) = st.smooth.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.on_face.status_prompt() {
+        Some(prompt.to_owned())
+    } else if let Some(prompt) = st.curve_on_face.status_prompt() {
         Some(prompt.to_owned())
     } else if let Some(prompt) = st.equal.status_prompt() {
         Some(prompt.to_owned())

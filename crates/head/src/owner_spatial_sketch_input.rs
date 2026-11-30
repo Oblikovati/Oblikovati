@@ -229,6 +229,7 @@ impl<
                             );
                             st.hover_point = Some(pt);
                             st.point.update_hover(pt);
+                            self.hover_spatial_curve_on_face(ray);
                         }
                     }
                 }
