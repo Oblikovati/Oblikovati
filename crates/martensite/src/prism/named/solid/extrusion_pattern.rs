@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::prism::named::blend::extrusion_boolean::BooleanTool;
+use crate::prism::named::blend::extrusion_boolean::{BooleanFailure, BooleanTool};
 use oblikovati_model::{
     feature::{
         extrusion_pattern::{ExtrusionPatternOccurrence, PatternPrismSource},
@@ -51,6 +51,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
+        let allow_unchanged_cut = occurrences
+            .iter()
+            .all(|occurrence| matches!(occurrence.motion, ResolvedBodyMotion::Reflection { .. }));
         let mut current = body.clone();
         let mut tools = Vec::new();
         let mut operation = sources
@@ -60,12 +63,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         for occurrence in occurrences {
             for (source, seed) in sources.iter().zip(&seeds) {
                 if source.operation != operation {
-                    current = self.apply_pattern_tools(
+                    current = self.apply_pattern_tools_with_mode(
                         feature,
                         &current,
                         std::mem::take(&mut tools),
                         operation,
                         &body_parent,
+                        allow_unchanged_cut,
                     )?;
                     operation = source.operation;
                 }
@@ -87,7 +91,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 tools.push(tool);
             }
         }
-        current = self.apply_pattern_tools(feature, &current, tools, operation, &body_parent)?;
+        current = self.apply_pattern_tools_with_mode(
+            feature,
+            &current,
+            tools,
+            operation,
+            &body_parent,
+            allow_unchanged_cut,
+        )?;
         self.verify_result_lineage(body, &current)
             .map_err(PartFeatureFailure::BodyReference)?;
         Ok(current)
@@ -101,9 +112,51 @@ impl CertifiedNamedSolidEvaluator<'_> {
         operation: PrismBoolean,
         body_parent: &[u8],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.apply_pattern_tools_with_mode(feature, body, tools, operation, body_parent, false)
+    }
+
+    fn apply_pattern_tools_with_mode(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        tools: Vec<BooleanTool>,
+        operation: PrismBoolean,
+        body_parent: &[u8],
+        allow_unchanged_cut: bool,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        if tools.is_empty() {
+            return Ok(body.clone());
+        }
         let size = tools.len();
         let failure =
             |cause| pattern_failure(feature, format!("{size} {operation} tools: {cause}"));
+        if operation == PrismBoolean::Cut && allow_unchanged_cut {
+            let label = format!("extrude {operation}");
+            let mut current = body.clone();
+            for tool in tools {
+                match current.boolean_tools(
+                    self.history,
+                    self.document,
+                    vec![tool],
+                    operation,
+                    &label,
+                ) {
+                    Ok(candidate) => {
+                        let named = candidate
+                            .with_body_parent(body_parent)
+                            .name_topology(self.history, self.document, feature)
+                            .map_err(failure)?;
+                        let next = NamedSolid::Derived(Box::new(named));
+                        self.verify_result_lineage(&current, &next)
+                            .map_err(PartFeatureFailure::BodyReference)?;
+                        current = next;
+                    }
+                    Err(BooleanFailure::UnchangedCut { .. }) => {}
+                    Err(BooleanFailure::Refused(cause)) => return Err(failure(cause)),
+                }
+            }
+            return Ok(current);
+        }
         let result = body
             .extrusion_boolean_tools(self.history, self.document, tools, operation)
             .map_err(failure)?

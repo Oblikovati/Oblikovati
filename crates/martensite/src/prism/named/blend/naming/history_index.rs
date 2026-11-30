@@ -93,6 +93,18 @@ impl<'a> HistoryIndex<'a> {
             if let (Some(target), None) = (persistent.next(), persistent.next()) {
                 return Ok(Some(target.name.clone()));
             }
+            if retained.iter().all(|record| record.transient) {
+                let mut parents: Vec<Vec<u8>> =
+                    retained.iter().map(|record| record.name.clone()).collect();
+                parents.sort();
+                parents.dedup();
+                if parents.len() == 1 {
+                    return Ok(parents.pop());
+                }
+                return DerivedReferenceName::new(document, feature.0, kind, "merged", &parents)?
+                    .encode()
+                    .map(Some);
+            }
         }
         match (retained.len(), generated.is_empty()) {
             (1, true) => Ok(retained.pop().map(|record| record.name.clone())),

@@ -12,6 +12,8 @@ use std::boxed::Box as StdBox;
 mod creation_history;
 #[path = "create/feature_args_and_schema.rs"]
 mod feature_args_and_schema;
+#[path = "create/mirror_cuts.rs"]
+mod mirror_cuts;
 #[path = "create/options.rs"]
 mod options;
 #[path = "create/part_options.rs"]
