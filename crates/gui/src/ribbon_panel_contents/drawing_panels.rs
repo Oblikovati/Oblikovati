@@ -336,3 +336,33 @@ fn draw_active_ribbon_highlight(ui: &Ui) {
         .rounding(3.0)
         .build();
 }
+
+pub(super) fn annotate_text(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+) {
+    let icons = owners.icons;
+    let (position, size) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, position);
+    let can_annotate = state.document.is_some() && !state.drawing_updates_deferred;
+    let leader_active = owners
+        .workspaces
+        .crop_tools
+        .general_dimension
+        .leader_text
+        .is_active();
+    let disabled = ui.begin_disabled(!can_annotate);
+    if icons.button(ui, "Leader Text", Glyph::DrawingLeaderText, size) {
+        owners
+            .workspaces
+            .crop_tools
+            .general_dimension
+            .start_leader_text(state);
+    }
+    if leader_active {
+        draw_active_ribbon_highlight(ui);
+    }
+    drop(disabled);
+}

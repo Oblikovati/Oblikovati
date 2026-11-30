@@ -331,6 +331,9 @@ fn annotation_details<'a>(
         DrawingAnnotationDefinition::OrdinateDimension(dim) => {
             ("ordinateDimension", &dim.name, 1, 0)
         }
+        DrawingAnnotationDefinition::LeaderText(leader) => {
+            ("leaderText", &leader.text, leader.segment_count(), 0)
+        }
     }
 }
 

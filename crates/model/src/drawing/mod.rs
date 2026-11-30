@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Owned drawing recipes; geometry projection and referenced-document resolution are injected by the host.
 mod annotation;
+mod arrowhead;
 mod border;
 mod break_out;
 mod break_view;
@@ -32,6 +33,7 @@ mod dimension_ops;
 mod dimension_style;
 #[cfg(test)]
 mod dimension_tests;
+mod leader_text;
 mod ordinate_dimension;
 pub use dimension::{
     DrawingArrowheadStyle, DrawingDimensionDefinition, DrawingDimensionKind,
@@ -39,6 +41,7 @@ pub use dimension::{
     FormattedDrawingDimension, iso_hole_fit_deviations_mm,
 };
 pub use dimension_style::{DrawingDimensionStyle, DrawingLinearUnit};
+pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};
 pub use ordinate_dimension::{
     DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingOrdinateSetOptions,
 };

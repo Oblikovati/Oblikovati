@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! GUI shell actions for creating, editing, deleting, and styling drawing general dimensions.
 use oblikovati_model::drawing::{
-    DrawingDimensionDefinition, DrawingDimensionStyle, DrawingOrdinateDimension,
-    DrawingOrdinateOrigin,
+    DrawingDimensionDefinition, DrawingDimensionStyle, DrawingLeaderTextDefinition,
+    DrawingOrdinateDimension, DrawingOrdinateOrigin,
 };
 
 /// Drawing general dimension, ordinate dimension, and local dimension-style mutations requested by the GUI.
@@ -70,5 +70,17 @@ pub enum GuiDrawingDimensionAction {
         source_name: String,
         new_name: String,
         add_to_standard: bool,
+    },
+    CreateLeaderText {
+        drawing: u64,
+        leader_text: Box<DrawingLeaderTextDefinition>,
+    },
+    UpdateLeaderText {
+        drawing: u64,
+        leader_text: Box<DrawingLeaderTextDefinition>,
+    },
+    DeleteLeaderText {
+        drawing: u64,
+        name: String,
     },
 }

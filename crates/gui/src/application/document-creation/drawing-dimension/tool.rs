@@ -60,6 +60,7 @@ pub(crate) struct GeneralDimensionTool {
     pub(crate) move_notice: MoveDimensionNoticeDialog,
     pub(crate) baseline: BaselineDimensionTool,
     pub(crate) ordinate: OrdinateDimensionTool,
+    pub(crate) leader_text: super::leader_text::LeaderTextTool,
     pending_active_menu: bool,
     pending_placed_menu: Option<String>,
     redraw_frames: u8,
@@ -84,6 +85,7 @@ impl Default for GeneralDimensionTool {
             move_notice: MoveDimensionNoticeDialog::default(),
             baseline: BaselineDimensionTool::default(),
             ordinate: OrdinateDimensionTool::default(),
+            leader_text: super::leader_text::LeaderTextTool::default(),
             pending_active_menu: false,
             pending_placed_menu: None,
             redraw_frames: 0,
@@ -97,7 +99,8 @@ impl GeneralDimensionTool {
         self.format_text.register_dockable(registry)?;
         self.style_editor.register_dockable(registry)?;
         self.arrowhead_palette.register_dockable(registry)?;
-        self.move_notice.register_dockable(registry)
+        self.move_notice.register_dockable(registry)?;
+        self.leader_text.register_dockable(registry)
     }
 
     pub(crate) fn is_active(&self) -> bool {
@@ -108,6 +111,7 @@ impl GeneralDimensionTool {
         self.is_active()
             || self.baseline.needs_frame()
             || self.ordinate.needs_frame()
+            || self.leader_text.needs_frame()
             || self.edit_dialog.is_open()
             || self.format_text.is_open()
             || self.style_editor.is_open()
@@ -117,6 +121,9 @@ impl GeneralDimensionTool {
     }
 
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
+        if let Some(prompt) = self.leader_text.status_prompt() {
+            return Some(prompt);
+        }
         if let Some(prompt) = self.baseline.status_prompt() {
             return Some(prompt);
         }
@@ -175,6 +182,12 @@ impl GeneralDimensionTool {
         self.ordinate.start_set(state);
     }
 
+    pub(crate) fn start_leader_text(&mut self, state: &GuiCommandState) {
+        self.cancel();
+        self.selected_dimension = None;
+        self.leader_text.start(state);
+    }
+
     pub(crate) fn cancel(&mut self) {
         if self.is_active() {
             self.redraw_frames = 2;
@@ -186,6 +199,7 @@ impl GeneralDimensionTool {
         self.pending_placed_menu = None;
         self.baseline.cancel();
         self.ordinate.cancel();
+        self.leader_text.cancel();
     }
 
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
@@ -196,6 +210,7 @@ impl GeneralDimensionTool {
         }
         self.baseline.sync_before_docking(state);
         self.ordinate.sync_before_docking(state);
+        self.leader_text.sync_before_docking(state);
         self.edit_dialog.sync_before_docking(state);
         self.format_text.sync_before_docking(state);
         self.style_editor.sync_before_docking(state);
@@ -408,6 +423,7 @@ impl GeneralDimensionTool {
         self.baseline.draw_context_menu(ui);
         self.ordinate
             .draw_context_menus(ui, state, &mut self.style_editor, actions);
+        self.leader_text.draw_dialogs(ui, state, actions);
         super::menus::draw_context_menus(self, ui, state, actions);
     }
 

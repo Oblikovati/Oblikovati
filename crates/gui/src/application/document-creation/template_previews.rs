@@ -55,7 +55,8 @@ impl GuiTemplateSheet {
                     | DrawingAnnotationDefinition::RevisionCloud { .. }
                     | DrawingAnnotationDefinition::Dimension(_)
                     | DrawingAnnotationDefinition::OrdinateOrigin(_)
-                    | DrawingAnnotationDefinition::OrdinateDimension(_) => None,
+                    | DrawingAnnotationDefinition::OrdinateDimension(_)
+                    | DrawingAnnotationDefinition::LeaderText(_) => None,
                 })
                 .collect(),
         })

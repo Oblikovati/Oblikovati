@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing general dimension definitions, tolerance formatting, and ISO 286 fit deviations.
+pub use super::arrowhead::DrawingArrowheadStyle;
 use super::dimension_style::DrawingDimensionStyle;
 use serde::{Deserialize, Serialize};
 
@@ -91,61 +92,6 @@ pub enum DrawingInspectionShape {
     None,
     Rounded,
     Angular,
-}
-
-/// Individual terminator style for a dimension arrowhead.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum DrawingArrowheadStyle {
-    #[default]
-    ByStyle,
-    Open,
-    Blank,
-    Closed,
-    Filled,
-    Circle,
-    None,
-    SmallDot,
-    LargeDot,
-    Oblique,
-    Origin,
-    ThickLine,
-}
-
-impl DrawingArrowheadStyle {
-    /// All terminator styles in Change Arrowhead palette order.
-    pub const ALL: [Self; 12] = [
-        Self::ByStyle,
-        Self::Open,
-        Self::Blank,
-        Self::Closed,
-        Self::Filled,
-        Self::Circle,
-        Self::None,
-        Self::SmallDot,
-        Self::LargeDot,
-        Self::Oblique,
-        Self::Origin,
-        Self::ThickLine,
-    ];
-
-    /// Display label in the Change Arrowhead palette.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::ByStyle => "By Style",
-            Self::Open => "Open",
-            Self::Blank => "Blank",
-            Self::Closed => "Closed",
-            Self::Filled => "Filled",
-            Self::Circle => "Circle",
-            Self::None => "None",
-            Self::SmallDot => "Small Dot",
-            Self::LargeDot => "Large Dot",
-            Self::Oblique => "Oblique",
-            Self::Origin => "Origin",
-            Self::ThickLine => "Thick Line",
-        }
-    }
 }
 
 /// Persisted drawing general dimension annotation.
