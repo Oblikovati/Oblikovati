@@ -106,6 +106,8 @@ mod common_occurrence_context_menu;
 mod common_relationship_placement;
 #[path = "../assembly/common-relationship-suppression/steps.rs"]
 mod common_relationship_suppression;
+#[path = "../assembly/common-relationship-visibility/steps.rs"]
+mod common_relationship_visibility;
 #[path = "document-creation/steps.rs"]
 mod document_creation;
 #[path = "document-opening/steps.rs"]
