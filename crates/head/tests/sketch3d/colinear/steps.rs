@@ -2,8 +2,6 @@
 //! Canonical BDD steps for 3D Sketch -> Colinear (`sketch3d/colinear`).
 #[path = "helpers.rs"]
 mod helpers;
-#[path = "../perpendicular/steps.rs"]
-mod sketch3d_perpendicular;
 #[path = "../tangent/steps.rs"]
 mod sketch3d_tangent;
 
