@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Line authoring state, GUI snapshot, and actions.
+#[path = "owner_spatial_sketch_visibility.rs"]
+pub(in crate::owner) mod visibility;
+
 use super::arc::SpatialArcToolState;
 use super::bend::SpatialBendToolState;
 use super::coincident::SpatialCoincidentToolState;
@@ -66,6 +69,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub snap_object: bool,
     pub infer_constraints: bool,
     pub show_constraints: bool,
+    pub constraint_visibility: oblikovati_gui::GuiConstraintVisibilityState,
     pub coincident_error: bool,
     pub selected_line: Option<(DocumentSketchId, SketchEntityId)>,
     pub reposition_preview: bool,
@@ -214,6 +218,14 @@ impl<
             visible_parallel_glyphs: visible_parallel_glyphs(sketch_id, st, spatial_snap),
             visible_perpendicular_glyphs: visible_perpendicular_glyphs(sketch_id, st, spatial_snap),
             visible_tangent_glyphs: visible_tangent_glyphs(sketch_id, st, spatial_snap),
+            visible_coincident_glyphs: visibility::visible_coincident_glyphs(
+                sketch_id,
+                st,
+                spatial_snap,
+            ),
+            visible_axis_glyphs: visibility::visible_axis_glyphs(sketch_id, st, spatial_snap),
+            visible_on_face_glyphs: visibility::visible_on_face_glyphs(sketch_id, st, spatial_snap),
+            constraint_visibility: st.constraint_visibility,
             selected_bend_annotation: st.bend.selected_annotation,
             selected_axis_constraint: st.bend.selected_axis_constraint,
             bend_annotations,

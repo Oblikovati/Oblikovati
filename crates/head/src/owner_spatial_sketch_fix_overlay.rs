@@ -123,11 +123,12 @@ pub(in crate::owner) fn append_fix_lock_glyphs(
         if fix.hidden {
             continue;
         }
-        let shown = state.show_constraints
-            || state
-                .fix
-                .shown_entities
-                .contains(&(sketch.id().0, fix.entity.0));
+        let shown = super::super::line::visibility::entity_glyph_shown(
+            sketch.id(),
+            fix.entity,
+            state.constraint_visibility.applied.fix,
+            state,
+        );
         if !shown {
             continue;
         }

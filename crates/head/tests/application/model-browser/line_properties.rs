@@ -50,6 +50,15 @@ fn apply_off(world: &mut ApplicationWorld) {
         return;
     }
     if let Some(line) = world.state().spatial_line
+        && line.constraint_visibility.open
+    {
+        assert!(
+            !line.constraint_visibility.apply_enabled(),
+            "expected Constraint Visibility Apply disabled"
+        );
+        return;
+    }
+    if let Some(line) = world.state().spatial_line
         && line.mirror.active
     {
         assert!(!line.mirror.can_apply, "expected Mirror Apply disabled");
@@ -59,6 +68,15 @@ fn apply_off(world: &mut ApplicationWorld) {
 }
 #[then("Apply is enabled")]
 fn apply_on(world: &mut ApplicationWorld) {
+    if let Some(line) = world.state().spatial_line
+        && line.constraint_visibility.open
+    {
+        assert!(
+            line.constraint_visibility.apply_enabled(),
+            "expected Constraint Visibility Apply enabled"
+        );
+        return;
+    }
     if let Some(line) = world.state().spatial_line
         && line.mirror.active
     {

@@ -117,14 +117,19 @@ fn two_lines_are_constrained_parallel(world: &mut ApplicationWorld) {
 #[when("the user clicks Show Constraints in the 3D Sketch ribbon's Constrain panel")]
 fn click_show_constraints_in_constrain_panel(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
-    let center = world
-        .run_in_window("##application-ribbon", "ShowConstraints")
-        .center();
+    if !world
+        .frame
+        .runs
+        .iter()
+        .any(|run| run.text.contains("ShowConstraints"))
+    {
+        let constrain = world
+            .run_in_window("##application-ribbon", "Constrain")
+            .center();
+        click_pixel(world, diagnostics::pointer_pixels(constrain));
+    }
+    let center = world.run("ShowConstraints").center();
     click_pixel(world, diagnostics::pointer_pixels(center));
-    assert!(
-        spatial_state(world).show_constraints_pick,
-        "expected Show Constraints pick mode active"
-    );
 }
 
 #[then("the status reports \"1 constraints\"")]

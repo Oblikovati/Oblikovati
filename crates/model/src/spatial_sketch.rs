@@ -24,6 +24,9 @@ pub use dimension::{
 #[path = "spatial_sketch_equal.rs"]
 mod equal;
 pub use equal::{SpatialSketchEqualConstraint, resize_arc_to_radius, resize_segment_to_length};
+#[path = "spatial_sketch_on_face.rs"]
+mod on_face;
+pub use on_face::SpatialSketchOnFaceConstraint;
 #[path = "spatial_sketch_parallel.rs"]
 mod parallel;
 pub use parallel::{SpatialSketchParallelConstraint, align_segment_parallel_to_line};
@@ -113,6 +116,7 @@ pub struct SpatialSketch {
     parallel_constraints: Vec<SpatialSketchParallelConstraint>,
     perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
     tangent_constraints: Vec<SpatialSketchTangentConstraint>,
+    on_face_constraints: Vec<SpatialSketchOnFaceConstraint>,
     length_annotations: Vec<SpatialSketchLengthAnnotation>,
     radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
     dimensions: Vec<SpatialSketchDimension>,
@@ -151,6 +155,8 @@ pub struct SpatialSketchRecipe {
     pub perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tangent_constraints: Vec<SpatialSketchTangentConstraint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on_face_constraints: Vec<SpatialSketchOnFaceConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub length_annotations: Vec<SpatialSketchLengthAnnotation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -386,6 +392,7 @@ impl SpatialSketch {
             parallel_constraints,
             perpendicular_constraints,
             tangent_constraints,
+            on_face_constraints: Vec::new(),
             length_annotations,
             radius_annotations,
             dimensions: Vec::new(),

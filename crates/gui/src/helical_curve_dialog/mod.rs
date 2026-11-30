@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch toolbar and Helical Curve Properties dialog (#3918).
 pub(crate) mod bend_ui;
+pub(crate) mod constraint_visibility_ui;
 pub(crate) mod dimension_ui;
 pub mod line_types;
 pub(crate) mod line_ui;

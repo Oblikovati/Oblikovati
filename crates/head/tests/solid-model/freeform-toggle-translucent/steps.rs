@@ -132,6 +132,10 @@ fn then_no_dialog_opens(_world: &mut ApplicationWorld) {
         "expected no Edit Form dialog to open"
     );
     assert!(
+        super::super::diagnostics::window_geometry("Constraint Visibility").is_none(),
+        "expected no Constraint Visibility dialog to open"
+    );
+    assert!(
         super::super::diagnostics::window_geometry("Properties").is_none(),
         "expected no Properties dialog to open"
     );

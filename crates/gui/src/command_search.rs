@@ -14,6 +14,16 @@ struct SearchableCommand {
 
 const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
+        label: "Constraint Visibility",
+        category: "3D Sketch > Constrain > Constraint Visibility",
+        keywords: "",
+        action: || {
+            GuiShellAction::SpatialSketch(
+                crate::GuiSpatialSketchAction::OpenConstraintVisibilityDialog,
+            )
+        },
+    },
+    SearchableCommand {
         label: "Dimension",
         category: "3D Sketch > Constrain > Dimension",
         keywords: "",

@@ -92,6 +92,9 @@ impl<
     }
 
     pub(in crate::owner) fn start_spatial_show_constraints(&mut self) -> bool {
+        if !self.active_spatial_sketch_has_geometry() {
+            return false;
+        }
         self.deactivate_spatial_tools_for_fix();
         self.create_features
             .spatial_sketch
@@ -476,8 +479,12 @@ pub(in crate::owner) fn fix_gui_fields(
         .iter()
         .filter(|fix| {
             !fix.hidden
-                && (st.show_constraints
-                    || st.fix.shown_entities.contains(&(sketch_id.0, fix.entity.0)))
+                && super::line::visibility::entity_glyph_shown(
+                    sketch_id,
+                    fix.entity,
+                    st.constraint_visibility.applied.fix,
+                    st,
+                )
         })
         .map(|fix| (sketch_id, fix.entity))
         .collect();
