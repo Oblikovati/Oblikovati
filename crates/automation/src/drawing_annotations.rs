@@ -334,6 +334,12 @@ fn annotation_details<'a>(
         DrawingAnnotationDefinition::LeaderText(leader) => {
             ("leaderText", &leader.text, leader.segment_count(), 0)
         }
+        DrawingAnnotationDefinition::GeneralTable(table) => (
+            "generalTable",
+            &table.title,
+            table.columns.len(),
+            table.rows.len(),
+        ),
     }
 }
 

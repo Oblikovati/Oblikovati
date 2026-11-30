@@ -62,6 +62,18 @@ pub(crate) fn handle_sheet_input(
     ) {
         return true;
     }
+    if super::general_table::handle_sheet_input(
+        ui,
+        state,
+        drawing,
+        &mut tool.general_table,
+        [minimum, maximum],
+        dimensions,
+        true,
+        actions,
+    ) {
+        return true;
+    }
     if !ui.io().want_capture_keyboard
         && !tool.is_active()
         && ui.is_key_pressed(imgui::Key::D)
@@ -323,6 +335,14 @@ pub(crate) fn draw_overlay(
             list,
             drawing,
             &tool.leader_text,
+            [minimum, maximum],
+            dimensions,
+        );
+        super::general_table::draw_overlay(
+            ui,
+            list,
+            drawing,
+            &tool.general_table,
             [minimum, maximum],
             dimensions,
         );

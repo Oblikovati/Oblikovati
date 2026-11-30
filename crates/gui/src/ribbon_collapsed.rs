@@ -273,6 +273,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::AnnotateSymbols
         | RibbonPanel::PartGeometricAnnotation
         | RibbonPanel::PartSurface => IconGlyph::DrawingSurface,
+        RibbonPanel::AnnotateTable => IconGlyph::DrawingGeneralTable,
         RibbonPanel::PartCreate => IconGlyph::Extrude,
         RibbonPanel::PartPrimitives => IconGlyph::CreateBlock,
         RibbonPanel::PartModify => IconGlyph::Fillet,

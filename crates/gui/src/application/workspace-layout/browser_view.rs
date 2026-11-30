@@ -70,6 +70,12 @@ pub(crate) struct BrowserView {
     pub edit_drawing_overlay: Option<(String, String)>,
     /// Set when Repeat Overlay is chosen from an Overlay browser entry context menu.
     pub repeat_drawing_overlay: bool,
+    /// The drawing general table selected in the drawing browser.
+    pub selected_drawing_table: Option<String>,
+    /// The drawing general table highlighted by its browser context menu.
+    pub highlighted_drawing_table: Option<String>,
+    /// The drawing general table chosen for Edit via browser menu or double-click.
+    pub edit_drawing_table: Option<String>,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
     /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).

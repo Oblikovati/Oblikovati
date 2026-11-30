@@ -35,6 +35,7 @@ pub(super) fn draw(
             drawing_panels::annotate_dimension(ui, origin, state, owners, actions)
         }
         RibbonPanel::AnnotateText => drawing_panels::annotate_text(ui, origin, state, owners),
+        RibbonPanel::AnnotateTable => drawing_panels::annotate_table(ui, origin, state, owners),
         RibbonPanel::PresentationModel => {
             let size = owners.icons.appearance.single_cell();
             if owners

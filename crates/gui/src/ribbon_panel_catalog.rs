@@ -55,6 +55,7 @@ pub(crate) enum RibbonPanel {
     AnnotateDimension,
     AnnotateText,
     AnnotateSymbols,
+    AnnotateTable,
     PartPrimitives,
     PartCreate,
     PartModify,
@@ -181,6 +182,7 @@ impl RibbonPanel {
             Self::AnnotateDimension => "Dimension",
             Self::AnnotateText => "Text",
             Self::AnnotateSymbols => "Symbols",
+            Self::AnnotateTable => "Table",
             Self::PresentationModel => "Workshop",
             Self::RepairTools => "Repair",
             Self::RepairModify => "Modify",
@@ -221,87 +223,7 @@ impl RibbonPanel {
                 "Measure",
                 GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure),
             ),
-            Self::SketchPattern
-            | Self::Insert
-            | Self::ManageInsert
-            | Self::ManageStyles
-            | Self::ManagePointCloud
-            | Self::ManageLayout
-            | Self::ManageAuthor
-            | Self::ManageRules
-            | Self::ManageContentCenter
-            | Self::Create
-            | Self::Constrain
-            | Self::Layout
-            | Self::UserCommands
-            | Self::Format
-            | Self::Parameters
-            | Self::ToolOptions
-            | Self::ToolAssets
-            | Self::ToolFind
-            | Self::ToolClipboard
-            | Self::ToolTutorials
-            | Self::ToolTeamWeb
-            | Self::Appearance
-            | Self::Visibility
-            | Self::InspectAnalysis
-            | Self::Windows
-            | Self::Component
-            | Self::AssemblePosition
-            | Self::AssembleRelationships
-            | Self::AssembleManage
-            | Self::AssemblyPattern
-            | Self::AssembleWorkFeatures
-            | Self::AssembleAppearance
-            | Self::AssembleSimplification
-            | Self::SheetMetalTools
-            | Self::DrawingViews
-            | Self::DrawingModify
-            | Self::DrawingSketch
-            | Self::DrawingSheets
-            | Self::AnnotateDimension
-            | Self::AnnotateText
-            | Self::AnnotateSymbols
-            | Self::PartPrimitives
-            | Self::PartCreate
-            | Self::PartModify
-            | Self::PartWorkFeatures
-            | Self::PartPattern
-            | Self::PartSimplification
-            | Self::PartSimulation
-            | Self::PartPrint
-            | Self::PartNotes
-            | Self::PartShapeGenerator
-            | Self::PartFreeform
-            | Self::FreeformCreate
-            | Self::FreeformEdit
-            | Self::FreeformModify
-            | Self::FreeformTools
-            | Self::AnalysisManage
-            | Self::AnalysisGeometry
-            | Self::AnalysisConstraints
-            | Self::AnalysisLoads
-            | Self::AnalysisMesh
-            | Self::AnalysisGenerate
-            | Self::AnalysisResult
-            | Self::PartSurface
-            | Self::PartPlastic
-            | Self::PartHarness
-            | Self::PartFactory
-            | Self::PartConvert
-            | Self::PartGeometricAnnotation
-            | Self::PartGeneralAnnotation
-            | Self::PartAnnotationManage
-            | Self::PartToleranceAnalysis
-            | Self::PresentationModel
-            | Self::RepairTools
-            | Self::RepairModify
-            | Self::Sketch3DDraw
-            | Self::Sketch3DModify
-            | Self::Sketch3DConstrain
-            | Self::Sketch3DFormat => {
-                return None;
-            }
+            _ => return None,
         })
     }
 }
@@ -414,7 +336,12 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
         {
             vec![PartNotes]
         }
-        RibbonTab::Annotate => vec![AnnotateDimension, AnnotateText, AnnotateSymbols],
+        RibbonTab::Annotate => vec![
+            AnnotateDimension,
+            AnnotateText,
+            AnnotateSymbols,
+            AnnotateTable,
+        ],
         RibbonTab::Presentation => vec![PresentationModel],
         RibbonTab::Freeform => vec![
             FreeformCreate,
