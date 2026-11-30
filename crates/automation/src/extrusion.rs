@@ -26,6 +26,7 @@ use oblikovati_session::{
 
 mod boolean;
 mod extent;
+mod face_geom;
 mod length;
 use length::distance;
 pub use length::{evaluated_extrude_distance, validate_extrude_distance};
@@ -96,6 +97,7 @@ pub fn prepare_owned_extrusion_profiles<
         Some(owner) => current_profile_datums(files, document, input, &mut **owner)?,
         None => None,
     };
+    let geom = face_geom::resolve_geom_faces(files, document, &mut replay, input)?;
     let target = boolean::operation(input)
         .map(|operation| {
             boolean::target(files, document, replay, operation).map(|key| (operation, key))
@@ -114,6 +116,7 @@ pub fn prepare_owned_extrusion_profiles<
         additional,
         target,
         datums,
+        &geom,
     )
 }
 
@@ -212,7 +215,8 @@ pub fn prepare_extrusion(
     backend: &dyn ExtrudeRegionAccess,
     input: &Extrude,
 ) -> Result<PreparedExtrusion, Error> {
-    prepare_extrusion_for_target(snapshot, backend, input, &[], None, None)
+    let geom = face_geom::ResolvedGeomFaces::default();
+    prepare_extrusion_for_target(snapshot, backend, input, &[], None, None, &geom)
 }
 
 fn prepare_extrusion_for_target(
@@ -222,6 +226,7 @@ fn prepare_extrusion_for_target(
     additional: &[i64],
     target: Option<(PrismBoolean, Vec<u8>)>,
     datums: Option<&WorkGeometryEvaluation>,
+    geom: &face_geom::ResolvedGeomFaces,
 ) -> Result<PreparedExtrusion, Error> {
     require_supported(input)?;
     if let Some(operation) = boolean::operation(input).filter(|_| target.is_none()) {
@@ -229,7 +234,7 @@ fn prepare_extrusion_for_target(
             "extrude {operation}: expected a named target body"
         )));
     }
-    let mut prepared = prepare_prism(snapshot, backend, input, additional, datums)?;
+    let mut prepared = prepare_prism(snapshot, backend, input, additional, datums, geom)?;
     if let Some((operation, key)) = target {
         prepared.definition = prepared
             .definition
@@ -245,8 +250,9 @@ fn prepare_prism(
     input: &Extrude,
     additional: &[i64],
     datums: Option<&WorkGeometryEvaluation>,
+    geom: &face_geom::ResolvedGeomFaces,
 ) -> Result<PreparedExtrusion, Error> {
-    let extent = extent::reference_extent(snapshot, input)?;
+    let extent = extent::reference_extent(snapshot, input, geom)?;
     let sketch = sketch_index(snapshot, input.sketch_index)?;
     let indices = std::iter::once(input.profile_index)
         .chain(additional.iter().copied())
@@ -359,7 +365,8 @@ fn parse_request(request: wire::AddFeatureArgs) -> Result<Extrude, Error> {
         )));
     }
     crate::feature_args_schema::validate_feature_args(&request.kind, &request.args.0)?;
-    let value = request.args.0.unwrap_or_else(|| serde_json::json!({}));
+    let mut value = request.args.0.unwrap_or_else(|| serde_json::json!({}));
+    face_geom::normalize_wire_selectors(&mut value)?;
     let input: Extrude = serde_json::from_value(value).map_err(|cause| {
         Error(format!(
             "extrude arguments: expected the canonical Extrude object: {cause}"
@@ -391,14 +398,14 @@ fn require_supported(input: &Extrude) -> Result<(), Error> {
             )));
         }
     }
-    if input.to_face_geom.is_some()
-        || input.from_face_geom.is_some()
-        || input
-            .profile_seeds
-            .as_ref()
-            .is_some_and(|seeds| !seeds.is_empty())
+    if input
+        .profile_seeds
+        .as_ref()
+        .is_some_and(|seeds| !seeds.is_empty())
     {
-        return Err(Error("extrude extent inputs: expected an extent without geometric face selectors or profile seeds".into()));
+        return Err(Error(
+            "extrude extent inputs: profileSeeds are not yet supported".into(),
+        ));
     }
     Ok(())
 }
