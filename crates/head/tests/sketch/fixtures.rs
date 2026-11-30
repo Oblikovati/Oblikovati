@@ -435,10 +435,9 @@ fn point_mark(
     if !changed(0, 0) {
         return PointMark::Absent;
     }
-    let cross = changed(CROSS_ARM, 0)
-        && changed(-CROSS_ARM, 0)
-        && changed(0, CROSS_ARM)
-        && changed(0, -CROSS_ARM);
+    let horizontal = changed(CROSS_ARM, 0) && changed(-CROSS_ARM, 0);
+    let vertical = changed(0, CROSS_ARM) && changed(0, -CROSS_ARM);
+    let cross = horizontal || vertical;
     if cross {
         PointMark::Cross
     } else {

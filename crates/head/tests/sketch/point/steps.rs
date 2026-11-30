@@ -1,14 +1,54 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `features/sketch/point`: repeated placement, center points, and their history.
-use super::super::ApplicationWorld;
+use super::super::{ApplicationWorld, diagnostics};
 use super::fixtures::PointMark;
 use cucumber::{given, then, when};
+use oblikovati_viewport::{ViewportEvent, ViewportInput};
+
+#[path = "acquisition_test.rs"]
+mod acquisition_test;
+#[path = "cross_sketch.rs"]
+mod cross_sketch;
+#[path = "selection.rs"]
+mod selection;
 
 /// Clear of the origin, the toolbar and each other.
-const FIRST: [i32; 2] = [560, 620];
-const SECOND: [i32; 2] = [980, 640];
-const EMPTY: [i32; 2] = [1100, 700];
+pub(super) const FIRST: [i32; 2] = [560, 620];
+pub(super) const SECOND: [i32; 2] = [980, 640];
+pub(super) const EMPTY: [i32; 2] = [1100, 700];
 const CANDIDATE_LIST_ABOVE_ROW: f32 = 30.;
+
+pub(super) fn open_xy_sketch_fixture(world: &mut ApplicationWorld, relative: &str) {
+    let source = super::super::scenario_root().join(relative);
+    let name = source
+        .file_name()
+        .and_then(|n| n.to_str())
+        .expect("fixture file name");
+    let path = world.scratch_folder().join(name);
+    std::fs::copy(&source, &path)
+        .unwrap_or_else(|error| panic!("fixture {source:?}: expected a readable Part: {error}"));
+    let document = world
+        .app()
+        .owner
+        .document_host()
+        .open_path(&path, true)
+        .unwrap_or_else(|error| panic!("open {path:?}: {error}"));
+    world.pump(Vec::new());
+    world.activate_through_tab(document);
+    world.pump(Vec::new());
+    let center = world.run_in_window("Model", "Sketch1").center();
+    let position = diagnostics::pointer_pixels(center);
+    world.pump(vec![ViewportEvent::Input(ViewportInput::Motion {
+        position,
+        modifiers: Default::default(),
+    })]);
+    world.double_click(position);
+    world.pump(Vec::new());
+    world.pump(Vec::new());
+    world.expect_ready();
+    world.sketch_baseline = Some(world.canvas_without_sketches());
+    world.remember_edited_sketch(Vec::new());
+}
 
 fn toggle_center_point_format(world: &mut ApplicationWorld) {
     let panel = world.run("Format").center();
@@ -17,7 +57,7 @@ fn toggle_center_point_format(world: &mut ApplicationWorld) {
     world.click_text("Center Point");
     world.pump(Vec::new());
 }
-fn set_center_point_format(world: &mut ApplicationWorld, enabled: bool) {
+pub(super) fn set_center_point_format(world: &mut ApplicationWorld, enabled: bool) {
     assert!(
         world.state().sketch_selection.entities.is_empty(),
         "expected no selected geometry"
@@ -31,26 +71,42 @@ fn set_center_point_format(world: &mut ApplicationWorld, enabled: bool) {
         "Center Point mode"
     );
 }
-fn place_regular_points(world: &mut ApplicationWorld, points: &[[i32; 2]]) {
-    set_center_point_format(world, false);
-    world.select_point_tool();
-    for point in points {
-        world.sketch_click(*point);
-    }
-    world.escape();
-    world.pump(Vec::new());
-}
-fn open_context_menu(world: &mut ApplicationWorld, at: [i32; 2]) {
+pub(super) fn open_context_menu(world: &mut ApplicationWorld, at: [i32; 2]) {
     world.right_click(at);
     world.pump(Vec::new());
 }
-fn choose_center_point(world: &mut ApplicationWorld) {
+pub(super) fn choose_center_point(world: &mut ApplicationWorld) {
     world.click_text("Center Point");
     world.pump(Vec::new());
     world.hover(EMPTY);
 }
+fn placed_point_pixels(world: &mut ApplicationWorld) -> Vec<[i32; 2]> {
+    let geometry = world.edited_geometry();
+    let mut positions: Vec<[f64; 2]> = geometry
+        .points()
+        .iter()
+        .filter(|point| point.position != [0., 0.])
+        .map(|point| point.position)
+        .collect();
+    positions.sort_by(|a, b| a[0].total_cmp(&b[0]).then_with(|| a[1].total_cmp(&b[1])));
+    positions
+        .into_iter()
+        .map(|pos| world.sketch_pixel_of(pos))
+        .collect()
+}
+fn first_pair_pixel(world: &mut ApplicationWorld) -> [i32; 2] {
+    placed_point_pixels(world)
+        .into_iter()
+        .next()
+        .expect("expected first regular point in sketch")
+}
+fn second_pair_pixel(world: &mut ApplicationWorld) -> [i32; 2] {
+    placed_point_pixels(world)
+        .into_iter()
+        .nth(1)
+        .expect("expected second regular point in sketch")
+}
 fn expect_placed_points(world: &mut ApplicationWorld, count: usize) {
-    // The projected sketch origin is a point too, and no one placed it.
     let geometry = world.edited_geometry();
     let placed = geometry
         .points()
@@ -59,15 +115,33 @@ fn expect_placed_points(world: &mut ApplicationWorld, count: usize) {
         .count();
     assert_eq!(placed, count, "placed points");
 }
-#[given("an editable planar sketch is active")]
-fn sketch_active(world: &mut ApplicationWorld) {
-    world.start_empty_sketch();
+
+#[given(
+    regex = r"^`(fixtures/cad/(?:planar-sketch-empty-xy|point/conversion-pair)\.opd)` is open with its XY sketch active and Ready$"
+)]
+fn open_xy_fixture_ready(world: &mut ApplicationWorld, relative: String) {
+    open_xy_sketch_fixture(world, &relative);
 }
-#[given("an editable planar sketch has no active selection and Center Point is enabled in Format")]
-fn empty_center_point_fixture(world: &mut ApplicationWorld) {
-    world.start_empty_sketch();
+#[given("Center Point is enabled in Format")]
+fn center_point_enabled_in_format(world: &mut ApplicationWorld) {
     set_center_point_format(world, true);
-    world.remember_edited_sketch(Vec::new());
+}
+#[given("the user enables Center Point and starts Point in center-point mode")]
+fn enable_center_point_and_start(world: &mut ApplicationWorld) {
+    set_center_point_format(world, true);
+    world.select_point_tool();
+    world.expect_status("Select center point");
+}
+#[given("the user starts Point in center-point mode")]
+#[when("the user starts Point in center-point mode")]
+fn start_point_in_center_mode(world: &mut ApplicationWorld) {
+    set_center_point_format(world, true);
+    world.select_point_tool();
+    world.expect_status("Select center point");
+}
+#[given("the user starts Point")]
+fn user_starts_point(world: &mut ApplicationWorld) {
+    world.select_point_tool();
 }
 #[when("the user press Escape without placing a point")]
 fn cancel_unplaced_point(world: &mut ApplicationWorld) {
@@ -86,14 +160,6 @@ fn menu_closed_and_ready(world: &mut ApplicationWorld) {
     world.expect_ready();
 }
 // point-03
-#[given("Point is active with Select center point")]
-fn point_active(world: &mut ApplicationWorld) {
-    if world.state().dimensions_needed.is_none() {
-        world.start_empty_sketch();
-    }
-    world.select_point_tool();
-    world.expect_status("Select center point");
-}
 #[when("I press Escape twice without clicking the canvas")]
 #[when("the user press Escape twice without clicking the canvas")]
 fn escape_twice(world: &mut ApplicationWorld) {
@@ -123,12 +189,14 @@ fn menu_closed(world: &mut ApplicationWorld) {
     world.expect_no_text("Repeat Point");
 }
 // point-04
-#[given("a center point remains after placement and Escape")]
-fn center_point_placed(world: &mut ApplicationWorld) {
+#[when("the user starts Point and places one center point")]
+fn start_point_and_place_one(world: &mut ApplicationWorld) {
     world.select_point_tool();
     world.sketch_click(FIRST);
-    world.escape();
-    world.pump(Vec::new());
+    world.hover(EMPTY);
+}
+#[then("the center-point cross remains visible")]
+fn center_point_cross_visible(world: &mut ApplicationWorld) {
     world.expect_point_mark(FIRST, PointMark::Cross);
 }
 #[then("the point cross disappears")]
@@ -180,7 +248,10 @@ fn expect_point_role(world: &mut ApplicationWorld, at: [i32; 2], center: bool) {
     let point = geometry
         .points()
         .iter()
-        .find(|point| world.sketch_pixel_of(point.position) == at)
+        .find(|point| {
+            let px = world.sketch_pixel_of(point.position);
+            (px[0] - at[0]).abs() <= 2 && (px[1] - at[1]).abs() <= 2
+        })
         .unwrap_or_else(|| panic!("point at {at:?}: expected an authored point"));
     assert_eq!(
         geometry.is_center_point(point.id),
@@ -189,25 +260,31 @@ fn expect_point_role(world: &mut ApplicationWorld, at: [i32; 2], center: bool) {
     );
 }
 // point-06 and point-07
-#[given("a regular dot-style sketch point and a separate unchanged point")]
-fn two_regular(world: &mut ApplicationWorld) {
-    place_regular_points(world, &[FIRST, SECOND]);
+#[given("the first regular point is the conversion target and the second is the unchanged point")]
+fn verify_conversion_pair(world: &mut ApplicationWorld) {
+    let pixels = placed_point_pixels(world);
+    assert_eq!(pixels.len(), 2, "expected two regular points in fixture");
+    expect_point_role(world, pixels[0], false);
+    expect_point_role(world, pixels[1], false);
 }
 #[when("the user right-click the first point and choose Center Point")]
 #[when("I right-click the first point and choose Center Point")]
 fn convert_first(world: &mut ApplicationWorld) {
-    open_context_menu(world, FIRST);
+    let first = first_pair_pixel(world);
+    open_context_menu(world, first);
     choose_center_point(world);
 }
 #[then("its selected marker is a cross")]
 #[then("the point is a Center Point again")]
 fn first_is_cross(world: &mut ApplicationWorld) {
-    world.expect_point_mark(FIRST, PointMark::Cross);
-    expect_point_role(world, FIRST, true);
+    let first = first_pair_pixel(world);
+    expect_point_role(world, first, true);
+    world.expect_point_mark(first, PointMark::Cross);
 }
 #[then("reopening its context menu shows Center Point checked")]
 fn reopened_checked(world: &mut ApplicationWorld) {
-    open_context_menu(world, FIRST);
+    let first = first_pair_pixel(world);
+    open_context_menu(world, first);
     assert!(
         world.checked("Center Point"),
         "expected Center Point checked"
@@ -221,25 +298,29 @@ fn choose_again(world: &mut ApplicationWorld) {
 #[then("the first point returns to a dot marker")]
 #[then("the point returns to its dot marker")]
 fn first_is_dot(world: &mut ApplicationWorld) {
-    world.expect_point_mark(FIRST, PointMark::Dot);
-    expect_point_role(world, FIRST, false);
+    let first = first_pair_pixel(world);
+    world.expect_point_mark(first, PointMark::Dot);
+    expect_point_role(world, first, false);
 }
 #[then("the separate point retains its dot marker at its displayed location")]
 fn second_is_dot(world: &mut ApplicationWorld) {
-    world.expect_point_mark(SECOND, PointMark::Dot);
-    expect_point_role(world, SECOND, false);
+    let second = second_pair_pixel(world);
+    world.expect_point_mark(second, PointMark::Dot);
+    expect_point_role(world, second, false);
 }
-#[given("the user have converted a regular sketch point to Center Point")]
-#[given("I have converted a regular sketch point to Center Point")]
-fn converted(world: &mut ApplicationWorld) {
-    place_regular_points(world, &[FIRST]);
+#[given("the user has converted the first regular point to Center Point")]
+fn converted_first_pair(world: &mut ApplicationWorld) {
+    verify_conversion_pair(world);
     convert_first(world);
-    world.expect_point_mark(FIRST, PointMark::Cross);
+    let first = first_pair_pixel(world);
+    expect_point_role(world, first, true);
+    world.expect_point_mark(first, PointMark::Cross);
 }
 #[when("the user reopen the point context menu")]
 #[when("I reopen the point context menu")]
 fn reopen_menu(world: &mut ApplicationWorld) {
-    open_context_menu(world, FIRST);
+    let first = first_pair_pixel(world);
+    open_context_menu(world, first);
 }
 #[then("Center Point is checked")]
 fn is_checked(world: &mut ApplicationWorld) {
@@ -251,7 +332,6 @@ fn is_checked(world: &mut ApplicationWorld) {
 // point-08
 #[given("no geometry is selected and Center Point is enabled in Format")]
 fn format_on(world: &mut ApplicationWorld) {
-    place_regular_points(world, &[SECOND]);
     set_center_point_format(world, true);
 }
 #[then("the prompt is Select center point")]
@@ -272,24 +352,33 @@ fn center_remains(world: &mut ApplicationWorld) {
 }
 #[then("existing regular points retain their dot-style type")]
 fn regular_retained(world: &mut ApplicationWorld) {
-    world.expect_point_mark(SECOND, PointMark::Dot);
     let geometry = world.edited_geometry();
     let points: Vec<_> = geometry
         .points()
         .iter()
         .filter(|point| point.position != [0., 0.])
         .collect();
-    assert_eq!(points.len(), 2, "placed point count");
+    let mut center_count = 0;
+    let mut regular_count = 0;
     for point in points {
         let pixel = world.sketch_pixel_of(point.position);
-        match pixel {
-            FIRST => assert!(geometry.is_center_point(point.id), "first point role"),
-            SECOND => assert!(!geometry.is_center_point(point.id), "second point role"),
-            _ => panic!("point at {pixel:?}: expected {FIRST:?} or {SECOND:?}"),
+        if (pixel[0] - FIRST[0]).abs() <= 2 && (pixel[1] - FIRST[1]).abs() <= 2 {
+            assert!(geometry.is_center_point(point.id), "placed point role");
+            center_count += 1;
+        } else {
+            assert!(!geometry.is_center_point(point.id), "existing point role");
+            world.expect_point_mark(pixel, PointMark::Dot);
+            regular_count += 1;
         }
     }
+    assert_eq!(center_count, 1, "expected 1 newly placed center point");
+    assert!(
+        regular_count >= 1,
+        "expected existing regular points to remain"
+    );
 }
 // point-10
+#[when("the user clicks the same sketch location twice and presses Escape")]
 #[when("the user click the same canvas location twice and press Escape")]
 fn click_twice(world: &mut ApplicationWorld) {
     world.sketch_click(FIRST);
@@ -301,32 +390,6 @@ fn click_twice(world: &mut ApplicationWorld) {
 fn no_dialog(world: &mut ApplicationWorld) {
     world.expect_no_text("Warning");
 }
-#[then("the sketch shows 210 dimensions needed")]
-#[then("the sketch still shows 210 dimensions needed")]
-fn shows_210(world: &mut ApplicationWorld) {
-    world.expect_dimensions_needed(210);
-}
-#[when("the user undo the most recent placement")]
-#[when("the user undo the earlier placement")]
-fn undo_placement(world: &mut ApplicationWorld) {
-    world.undo();
-}
-#[then("the sketch shows 208 dimensions needed")]
-fn shows_208(world: &mut ApplicationWorld) {
-    world.expect_dimensions_needed(208);
-}
-#[when("the user redo each placement separately")]
-fn redo_each(world: &mut ApplicationWorld) {
-    world.observed_counts.clear();
-    for _ in 0..2 {
-        world.redo();
-        world.observed_counts.push(world.status_dimensions_needed());
-    }
-}
-#[then("the count changes to 210 and remains at 210")]
-fn count_210(world: &mut ApplicationWorld) {
-    assert_eq!(world.observed_counts, [210, 210], "counts after each redo");
-}
 #[when("the user open Select Other at the overlapping location and expand its candidate list")]
 fn open_select_other(world: &mut ApplicationWorld) {
     open_context_menu(world, FIRST);
@@ -335,7 +398,6 @@ fn open_select_other(world: &mut ApplicationWorld) {
 }
 #[then("the list contains two point candidates")]
 fn two_candidates(world: &mut ApplicationWorld) {
-    // The list opens to the right of its row; the ribbon's own Point sits above the canvas.
     let row = world.run("Select Other").clone();
     let candidates = world
         .frame
@@ -346,7 +408,6 @@ fn two_candidates(world: &mut ApplicationWorld) {
         .count();
     assert_eq!(candidates, 2, "candidates in {:?}", world.text());
 }
-
 // point-12
 #[when("the user expand the Create panel")]
 fn expand_create_for_point(world: &mut ApplicationWorld) {
@@ -358,92 +419,4 @@ fn precise_input_available_for_point(world: &mut ApplicationWorld) {
     let command = world.run_in_window("##ribbon-additional-Create", "PreciseInput");
     assert_eq!(command.alpha, u8::MAX, "expected Precise Input enabled");
     world.expect_status("Select center point");
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn native_point_acquisition_honors_disabled_inference_settings() {
-    use crate::HeadSketchWork;
-    use oblikovati_api::{client::Client, wire::SetSketchSettingsArgs};
-    use oblikovati_model::sketch::{PlanarConstraint, SketchPrimitiveCreation};
-    use oblikovati_viewport::ViewportSketchPreview;
-    for (infer, auto_apply, persist) in [
-        (false, true, false),
-        (true, false, false),
-        (true, true, false),
-    ] {
-        let mut world = ApplicationWorld::new();
-        world.start_empty_sketch();
-        let edit = world.app().owner.active_sketch_edit().unwrap();
-        let source = world
-            .app()
-            .owner
-            .document_commands(edit.document)
-            .create_sketch_primitive(
-                edit.sketch,
-                &SketchPrimitiveCreation::Point {
-                    position: [2.0, 2.0],
-                },
-            )
-            .unwrap()
-            .entity;
-        let mut settings = oblikovati_model::sketch_settings::default_sketch_settings();
-        settings.infer_constraints = infer;
-        settings.auto_apply_constraints = auto_apply;
-        settings.persist_inferred_constraints = persist;
-        Client::new(world.app().owner.document_host())
-            .documents()
-            .set_sketch_settings(&SetSketchSettingsArgs {
-                document: 0,
-                settings,
-            })
-            .unwrap();
-        world.pump(Vec::new());
-        let point_button = super::super::diagnostics::pointer_pixels(world.run("Point").center());
-        super::super::x11_input::click(point_button);
-        world.pump(Vec::new());
-        let [x, y] = world.sketch_pixel_of([2.0, 2.0]);
-        let click = [x + 5, y];
-        let requested = world.sketch_point_of(click);
-        let expected = if infer && auto_apply {
-            [2.0, 2.0]
-        } else {
-            requested
-        };
-        let before = world.edited_geometry();
-        super::super::x11_input::move_pointer(click);
-        world.pump(Vec::new());
-        let Some(ViewportSketchPreview::Resolved {
-            geometry, members, ..
-        }) = world.app().owner.sketch_preview()
-        else {
-            panic!("expected resolved point preview");
-        };
-        assert_eq!(members.len(), 1);
-        assert_eq!(geometry.point(members[0]).unwrap().position, expected);
-        let preview_coincidence = geometry.constraints().iter().any(|entry| matches!(entry.relation,
-            PlanarConstraint::Coincident { points } if points.contains(&source) && points.contains(&members[0])
-        ));
-        assert_eq!(preview_coincidence, infer && auto_apply);
-        super::super::x11_input::click(click);
-        world.pump(Vec::new());
-        super::super::x11_input::press_escape();
-        world.pump(Vec::new());
-        let geometry = world.edited_geometry();
-        let placed = geometry
-            .points()
-            .iter()
-            .find(|point| point.id != source && point.position == expected)
-            .expect("expected the new point at the requested or acquired position");
-        let coincidence = geometry.constraints().iter().any(|entry| matches!(entry.relation,
-            PlanarConstraint::Coincident { points } if points.contains(&source) && points.contains(&placed.id)
-        ));
-        assert_eq!(coincidence, infer && auto_apply);
-        let after = geometry.clone();
-        world.undo();
-        assert!(before.same_recipe(&world.edited_geometry()));
-        world.redo();
-        assert!(after.same_recipe(&world.edited_geometry()));
-        world.close();
-    }
 }

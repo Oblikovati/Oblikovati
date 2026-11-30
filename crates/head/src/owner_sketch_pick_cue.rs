@@ -66,7 +66,7 @@ impl<
         self.record_single_pick_cue(pixel, window);
         true
     }
-    fn refresh_ready_hover(&mut self, pixel: [i32; 2], window: &dyn HeadWindow) -> bool {
+    pub(super) fn refresh_ready_hover(&mut self, pixel: [i32; 2], window: &dyn HeadWindow) -> bool {
         let (next, failed) = match self.make_hover_cue(pixel, window) {
             Ok(next) => (next, false),
             Err(cause) => {
