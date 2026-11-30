@@ -155,6 +155,15 @@ fn open_horizontal_fixture(world: &mut ApplicationWorld) {
     assert_eq!(world.edited_geometry().lines().len(), 1);
 }
 
+#[given("`fixtures/cad/constraint-settings/horizontal-line.opd` is open with Sketch1 being edited")]
+fn open_horizontal_line_fixture(world: &mut ApplicationWorld) {
+    super::constraint_settings_inference::open_named_sketch_fixture(
+        world,
+        "fixtures/cad/constraint-settings/horizontal-line.opd",
+    );
+    assert_eq!(world.edited_geometry().lines().len(), 1);
+}
+
 #[given("Relax Mode is disabled with the recorded removal choices")]
 fn prepare_disabled_relax(world: &mut ApplicationWorld) {
     disabled_with_choices(world);

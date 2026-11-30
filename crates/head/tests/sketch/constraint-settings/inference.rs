@@ -80,6 +80,7 @@ fn all_inference_types_checked(world: &mut ApplicationWorld) {
     assert_types(world, true);
 }
 #[given("Parallel and perpendicular priority is selected")]
+#[given("the user selects Parallel and perpendicular priority")]
 fn select_relative_priority(world: &mut ApplicationWorld) {
     click_setting(world, "Parallel and perpendicular priority");
     accept(world);
@@ -138,9 +139,22 @@ pub(super) fn open_empty_xy_fixture(world: &mut ApplicationWorld) {
     assert!(world.edited_geometry().lines().is_empty());
 }
 
+pub(super) fn open_disposable_sketch_fixture(world: &mut ApplicationWorld, name: &str) {
+    let source = super::super::scenario_root().join(name);
+    let file_name = source.file_name().expect("expected a fixture filename");
+    let copy = world.scratch_folder().join(file_name);
+    std::fs::copy(&source, &copy)
+        .unwrap_or_else(|e| panic!("copy {} -> {}: {e}", source.display(), copy.display()));
+    open_sketch_path(world, &copy);
+}
+
 pub(super) fn open_named_sketch_fixture(world: &mut ApplicationWorld, name: &str) {
     let path = super::super::scenario_root().join(name);
-    world.open_fixture(&path);
+    open_sketch_path(world, &path);
+}
+
+fn open_sketch_path(world: &mut ApplicationWorld, path: &std::path::Path) {
+    world.open_fixture(path);
     world.pump(Vec::new());
     let row = world
         .frame
@@ -188,6 +202,9 @@ fn persist_constraints_is_disabled(world: &mut ApplicationWorld) {
 }
 
 #[given("Infer constraints, Persist constraints and all nine inference types are checked")]
+#[given(
+    "the user establishes Infer constraints, Persist constraints and all nine inference types as checked"
+)]
 fn prepare_all_inference_types(world: &mut ApplicationWorld) {
     world.open_application_options();
     open_inference(world);

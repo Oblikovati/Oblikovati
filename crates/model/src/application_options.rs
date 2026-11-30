@@ -19,6 +19,7 @@ pub struct SketchApplicationOptions {
     pub auto_project_origin: bool,
     pub suppress_format_overrides: bool,
     pub auto_scale_on_initial_dimension: bool,
+    pub show_constraints_for_selected_objects: bool,
 }
 impl Default for SketchApplicationOptions {
     fn default() -> Self {
@@ -40,6 +41,7 @@ impl Default for SketchApplicationOptions {
             auto_project_origin: true,
             suppress_format_overrides: false,
             auto_scale_on_initial_dimension: false,
+            show_constraints_for_selected_objects: false,
         }
     }
 }

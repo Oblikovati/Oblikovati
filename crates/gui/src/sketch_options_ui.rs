@@ -5,8 +5,11 @@ use imgui::Ui;
 use oblikovati_model::application_options::SketchApplicationOptions;
 
 type ToggleField = fn(&mut SketchApplicationOptions) -> &mut bool;
-const TOGGLES: [(&str, ToggleField); 14] = [
+const TOGGLES: [(&str, ToggleField); 15] = [
     ("Axes", |o| &mut o.axes_visible),
+    ("Show constraints for selected objects", |o| {
+        &mut o.show_constraints_for_selected_objects
+    }),
     ("Auto scale sketch geometries on initial dimension", |o| {
         &mut o.auto_scale_on_initial_dimension
     }),

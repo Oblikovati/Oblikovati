@@ -353,20 +353,17 @@ impl<
         if let Some((sketch_id, candidates)) = window.hovered_constraint_glyphs() {
             let relation_ids: std::collections::BTreeSet<_> =
                 geometry.geometric_relation_ids().collect();
+            let visible: std::collections::BTreeSet<_> = self
+                .sketch_constraint_marks()
+                .into_iter()
+                .filter(|mark| mark.sketch == edit.sketch)
+                .map(|mark| mark.constraint)
+                .collect();
             let candidates: Vec<_> = candidates
                 .into_iter()
                 .filter(|candidate| {
                     sketch_id == edit.sketch
-                        && (sketch.constraints_shown()
-                            || candidate.text == "Fix"
-                            || self
-                                .sketch_memory
-                                .recent_constraints
-                                .contains(&(edit.sketch, candidate.constraint))
-                            || relation_marks::is_fix_constraint(geometry, candidate.constraint))
-                        && !sketch
-                            .hidden_constraint_glyphs()
-                            .contains(&candidate.constraint)
+                        && visible.contains(&candidate.constraint)
                         && relation_ids.contains(&candidate.constraint)
                 })
                 .collect();
@@ -452,10 +449,13 @@ impl<
             .map_err(|cause| cause.to_string())
     }
     pub fn sketch_constraint_marks(&self) -> Vec<HeadConstraintMark> {
-        let Some((edit, sketch)) = self.active_sketch_edit().and_then(|edit| {
+        let Some((edit, sketch, selected)) = self.active_sketch_edit().and_then(|edit| {
             let session = self.files.workspace().session(edit.document).ok()?;
             let sketch = session.snapshot().sketches.get(edit.sketch).ok()?.clone();
-            Some((edit, sketch))
+            let picks = session.selected_sketch_picks(edit.sketch);
+            let show_sel = self.sketch_options.show_constraints_for_selected_objects;
+            let selected = sketch_memory::selected_constraint_entities(&picks, show_sel);
+            Some((edit, sketch, selected))
         }) else {
             return Vec::new();
         };
@@ -472,6 +472,7 @@ impl<
                     && !suppressed.contains(&m.id)
                     && (show_all
                         || recent.contains(&(edit.sketch, m.id))
+                        || m.related.iter().any(|id| selected.contains(id))
                         || relation_marks::is_fix_constraint(sketch.geometry(), m.id))
             })
             .collect();
