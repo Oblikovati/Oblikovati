@@ -3,7 +3,10 @@
 
 use super::*;
 use oblikovati_api::types::DOCUMENT_ASSEMBLY;
-use oblikovati_gui::{FREE_MOVE_PROMPT, GuiAssemblyFreeMoveAction, GuiAssemblyFreeMoveState};
+use oblikovati_gui::{
+    FREE_MOVE_GROUNDED_NOTICE, FREE_MOVE_PROMPT, GuiAssemblyFreeMoveAction,
+    GuiAssemblyFreeMoveState, GuiOccurrencePath,
+};
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey};
 
 #[derive(Default)]
@@ -45,12 +48,18 @@ impl<
         action: GuiAssemblyFreeMoveAction,
     ) -> Result<bool, String> {
         match action {
-            GuiAssemblyFreeMoveAction::Start => self.start_assembly_free_move(),
+            GuiAssemblyFreeMoveAction::Start => self.start_assembly_free_move(None),
+            GuiAssemblyFreeMoveAction::StartForOccurrence(path) => {
+                self.start_assembly_free_move(Some(path))
+            }
             GuiAssemblyFreeMoveAction::End => Ok(self.end_assembly_free_move()),
         }
     }
 
-    fn start_assembly_free_move(&mut self) -> Result<bool, String> {
+    fn start_assembly_free_move(
+        &mut self,
+        occurrence: Option<GuiOccurrencePath>,
+    ) -> Result<bool, String> {
         let Some(document) = self.files.workspace().active_document() else {
             return Ok(false);
         };
@@ -66,12 +75,31 @@ impl<
         if document_type != DOCUMENT_ASSEMBLY || session.in_transaction() {
             return Ok(false);
         }
+        let grounded = occurrence
+            .as_deref()
+            .is_some_and(|path| self.occurrence_is_grounded(path));
         self.create_features.assembly_free_move.active = true;
         self.create_features.assembly_free_move.assembly = Some(document);
+        let message = free_move_status_message(grounded);
         self.command_notice = Some(DesktopCommandNotice::PlacementPrompt {
-            message: FREE_MOVE_PROMPT.into(),
+            message: message.into(),
         });
         Ok(true)
+    }
+
+    fn occurrence_is_grounded(&self, path: &[(u64, u64, usize)]) -> bool {
+        let Some(&(owner, _, index)) = path.last() else {
+            return false;
+        };
+        let Ok(session) = self.files.workspace().session(owner) else {
+            return false;
+        };
+        session
+            .snapshot()
+            .assembly
+            .as_ref()
+            .and_then(|rows| rows.get(index))
+            .is_some_and(|row| row.grounded)
     }
 
     fn end_assembly_free_move(&mut self) -> bool {
@@ -103,6 +131,14 @@ impl<
             return self.end_assembly_free_move();
         }
         false
+    }
+}
+
+fn free_move_status_message(grounded: bool) -> &'static str {
+    if grounded {
+        FREE_MOVE_GROUNDED_NOTICE
+    } else {
+        FREE_MOVE_PROMPT
     }
 }
 
@@ -144,6 +180,12 @@ mod tests {
 
         session.reset();
         assert_eq!(session.to_gui(Some(1)), None);
+    }
+
+    #[test]
+    fn grounded_status_message_reports_ground_component_rejection() {
+        assert_eq!(free_move_status_message(false), FREE_MOVE_PROMPT);
+        assert_eq!(free_move_status_message(true), FREE_MOVE_GROUNDED_NOTICE);
     }
 
     #[test]

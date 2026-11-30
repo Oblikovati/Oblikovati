@@ -89,6 +89,8 @@ mod assembly_in_place_component;
 mod assembly_joint_dialog;
 #[path = "../assembly/occurrence-enabled/steps.rs"]
 mod assembly_occurrence_enabled;
+#[path = "../assembly/occurrence-grounding/steps.rs"]
+mod assembly_occurrence_grounding;
 #[path = "../assembly/assembly-root-context-menu/steps.rs"]
 mod assembly_root_context_menu;
 #[path = "../assembly/assembly-simplify/steps.rs"]

@@ -7,6 +7,9 @@ use oblikovati_api::types::DOCUMENT_ASSEMBLY;
 /// Status bar prompt shown while assembly Free Move is active.
 pub const FREE_MOVE_PROMPT: &str = "Drag a component to a new location";
 
+/// Status bar notice shown when Free Move is started on a grounded occurrence.
+pub const FREE_MOVE_GROUNDED_NOTICE: &str = "Cannot drag ground component";
+
 /// Tooltip text for the Assemble ribbon Free Move command.
 pub(crate) const FREE_MOVE_TOOLTIP: &str = "Free Move (V)\nMove components without applying relationships; elastic band indicates relationship dependencies.";
 
@@ -21,6 +24,8 @@ pub struct GuiAssemblyFreeMoveState {
 pub enum GuiAssemblyFreeMoveAction {
     /// Activate Free Move for the active assembly document.
     Start,
+    /// Activate Free Move targeting a specific browser occurrence.
+    StartForOccurrence(crate::GuiOccurrencePath),
     /// Exit Free Move and return the command status to Ready.
     End,
 }
@@ -30,7 +35,7 @@ impl GuiAssemblyFreeMoveAction {
     /// Example: `GuiAssemblyFreeMoveAction::Start.enabled(&state)`.
     pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
         match self {
-            Self::Start => {
+            Self::Start | Self::StartForOccurrence(_) => {
                 state.document.is_some()
                     && !state.active_express()
                     && state.document_type == Some(DOCUMENT_ASSEMBLY)
@@ -57,9 +62,11 @@ mod tests {
 
         state.document_type = Some(DOCUMENT_ASSEMBLY);
         assert!(GuiAssemblyFreeMoveAction::Start.enabled(&state));
+        assert!(GuiAssemblyFreeMoveAction::StartForOccurrence(vec![(1, 0, 0)]).enabled(&state));
 
         state.transaction_open = true;
         assert!(!GuiAssemblyFreeMoveAction::Start.enabled(&state));
+        assert!(!GuiAssemblyFreeMoveAction::StartForOccurrence(vec![(1, 0, 0)]).enabled(&state));
         assert!(GuiAssemblyFreeMoveAction::End.enabled(&state));
     }
 }

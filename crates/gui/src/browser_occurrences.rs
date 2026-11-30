@@ -254,6 +254,16 @@ fn occurrence_menu(
             },
         });
     }
+    let free_move = GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(
+        crate::GuiAssemblyFreeMoveAction::StartForOccurrence(row.path.clone()),
+    ));
+    if ui
+        .menu_item_config("Free Move")
+        .enabled(top_level_ready && free_move.enabled(state))
+        .build()
+    {
+        actions.push(free_move);
+    }
     draw_bom_structure_submenu(ui, row, top_level_ready, actions);
     let label = if row.suppressed {
         "Unsuppress"
