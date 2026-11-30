@@ -399,6 +399,12 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             IconGlyph::Annotation
         }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartLine) => IconGlyph::Line,
+        GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::StartPoint | crate::GuiSpatialSketchAction::RepeatPoint,
+        ) => IconGlyph::Point,
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ToggleCenterPointMode) => {
+            IconGlyph::CenterPoint
+        }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartArcThreePoint) => {
             IconGlyph::Arc
         }

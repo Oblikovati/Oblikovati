@@ -10,7 +10,6 @@ use oblikovati_model::{
         SpatialSketch, SpatialSketchCoincident, SpatialSketchFixConstraint,
         project_point_onto_supporting_line,
     },
-    theme::Rgba,
 };
 use oblikovati_viewport::ViewportDatumAxis;
 
@@ -335,7 +334,13 @@ pub(in crate::owner) fn append_free_points_and_fix_glyphs(
         let selected = state.arc.selected_point == Some(pkey);
         let hovered = !selected && state.arc.hovered_point == Some(pkey);
         let color = super::fix::spatial_free_point_color(sketch, pt.id, selected, hovered);
-        push_cross(axes, pt.position, 0.16, color, selected);
+        super::point::append_free_point_marker(
+            axes,
+            pt.position,
+            sketch.is_center_point(pt.id),
+            color,
+            selected,
+        );
     }
     super::fix::append_fix_lock_glyphs(axes, sketch, state, active_spatial);
 }
@@ -387,27 +392,4 @@ pub(in crate::owner) fn gui_spatial_annotations(
         })
         .collect();
     GuiSpatialAnnotations { length, bend }
-}
-
-fn push_cross(
-    axes: &mut Vec<ViewportDatumAxis>,
-    center: [f64; 3],
-    half: f64,
-    color: Rgba,
-    selected: bool,
-) {
-    for dir in [[half, 0.0, 0.0], [0.0, half, 0.0], [0.0, 0.0, half]] {
-        let item = ViewportDatumAxis {
-            endpoints: [
-                [center[0] - dir[0], center[1] - dir[1], center[2] - dir[2]],
-                [center[0] + dir[0], center[1] + dir[1], center[2] + dir[2]],
-            ],
-            color: color.clone(),
-            width: 2.2,
-            selected,
-        };
-        if item.validate().is_ok() {
-            axes.push(item);
-        }
-    }
 }

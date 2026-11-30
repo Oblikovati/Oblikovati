@@ -68,6 +68,7 @@ impl Default for SpatialLineToolState {
     fn default() -> Self {
         Self {
             active: false,
+            point: super::point::SpatialPointToolState::default(),
             arc: super::arc::SpatialArcToolState::default(),
             bend: super::bend::SpatialBendToolState::default(),
             coincident: super::coincident::SpatialCoincidentToolState::default(),

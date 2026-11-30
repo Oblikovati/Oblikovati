@@ -40,6 +40,8 @@ pub(in crate::owner) mod parallel;
 pub(in crate::owner) mod perpendicular;
 #[path = "owner_spatial_sketch_pick.rs"]
 pub(in crate::owner) mod pick;
+#[path = "owner_spatial_sketch_point.rs"]
+pub(in crate::owner) mod point;
 #[path = "owner_spatial_sketch_select.rs"]
 pub(in crate::owner) mod select;
 #[path = "owner_spatial_sketch_spline.rs"]

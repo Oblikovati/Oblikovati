@@ -321,6 +321,9 @@ mod sketch3d_fix;
 #[cfg(target_os = "linux")]
 #[path = "../sketch3d/line/steps.rs"]
 mod sketch3d_line;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/point/steps.rs"]
+mod sketch3d_point;
 #[path = "../solid-model/extrusion/steps.rs"]
 mod solid_extrusion;
 #[path = "../solid-model/loft/steps.rs"]

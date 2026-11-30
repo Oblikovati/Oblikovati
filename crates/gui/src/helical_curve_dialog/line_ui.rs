@@ -23,7 +23,12 @@ pub(crate) fn draw_overlays(
     };
     draw_coincident_error(ui, line, actions);
     super::bend_ui::draw_bend_palette(ui, line, area, actions);
-    if line.dynamic_input_visible || line.dynamic_dimension_visible || line.dynamic_angle_visible {
+    let point_hud = line.point.active && line.point.coords_visible && line.dynamic_input_enabled;
+    if point_hud
+        || line.dynamic_input_visible
+        || line.dynamic_dimension_visible
+        || line.dynamic_angle_visible
+    {
         draw_dynamic_hud(ui, line, area);
     }
     if !line.candidates.is_empty() {
@@ -62,12 +67,27 @@ fn draw_coincident_error(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<
 }
 
 fn draw_dynamic_hud(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
+    let point_hud = line.point.active && line.point.coords_visible && line.dynamic_input_enabled;
     let pos = [
-        (area.left + 120.0).max(line.hud_pixel[0] as f32 + 18.0),
-        (area.top + 80.0).max(line.hud_pixel[1] as f32 + 14.0),
+        (area.left + 120.0)
+            .max(line.hud_pixel[0] as f32 + 18.0)
+            .min((area.right - 220.0).max(area.left + 20.0)),
+        (area.top + 80.0)
+            .max(line.hud_pixel[1] as f32 + 14.0)
+            .min((area.bottom - 90.0).max(area.top + 20.0)),
     ];
     crate::widget_abi::window_position(ui, pos, imgui::Condition::Always);
-    ui.window(HUD_WINDOW).flags(overlay_flags(true)).build(|| {
+    let win = ui.window(HUD_WINDOW).flags(overlay_flags(true));
+    let win = if point_hud {
+        win.size_constraints([210.0, 0.0], [320.0, 200.0])
+    } else {
+        win
+    };
+    win.build(|| {
+        if point_hud {
+            super::point_ui::draw_point_coord_fields(ui, line);
+            return;
+        }
         if line.dynamic_dimension_visible {
             let display = if line.dynamic_dimension_text.is_empty() {
                 "0.000 mm".to_owned()
@@ -332,7 +352,9 @@ pub(crate) fn spatial_context_menu(
         return true;
     }
     if line.selected_line.is_none() {
-        return false;
+        draw_repeat_action(ui, line, actions);
+        super::point_ui::draw_generic_spatial_menu(ui, line, actions);
+        return true;
     }
     draw_repeat_action(ui, line, actions);
     if ui
@@ -347,6 +369,11 @@ pub(crate) fn spatial_context_menu(
     if ui.menu_item("Delete") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::DeleteSelectedEntity,
+        ));
+    }
+    if ui.menu_item("Finish 3D Sketch") {
+        actions.push(GuiShellAction::SpatialSketch(
+            GuiSpatialSketchAction::Finish,
         ));
     }
     draw_selected_line_menu(ui, line, actions);
@@ -381,6 +408,13 @@ fn draw_repeat_action(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<Gui
             if ui.menu_item("Repeat Bend") {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::StartBend,
+                ));
+            }
+        }
+        GuiSpatialLastCommand::Point => {
+            if ui.menu_item("Repeat Point") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    GuiSpatialSketchAction::RepeatPoint,
                 ));
             }
         }

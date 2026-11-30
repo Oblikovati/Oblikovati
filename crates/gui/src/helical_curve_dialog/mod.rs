@@ -3,6 +3,7 @@
 pub(crate) mod bend_ui;
 pub mod line_types;
 pub(crate) mod line_ui;
+pub(crate) mod point_ui;
 pub mod types;
 
 use crate::{

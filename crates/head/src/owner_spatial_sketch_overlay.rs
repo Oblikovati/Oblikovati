@@ -104,7 +104,8 @@ pub(in crate::owner) fn append_spatial_line_overlays(
     if active_spatial.is_some() {
         append_visible_planar_sketches(axes, snapshot, plane_resolver);
     }
-    if active_spatial.is_none() || !(state.active || state.arc.mode.is_some()) {
+    if active_spatial.is_none() || !(state.active || state.arc.mode.is_some() || state.point.active)
+    {
         return;
     }
     append_triad_and_planes(axes, planes, state);
