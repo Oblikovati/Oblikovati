@@ -364,6 +364,9 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_polygon_command(action)
     }
+    fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
+        self.dismiss_sketch_placement_failure_command()
+    }
     fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         self.sketch_trim_command(action)
     }

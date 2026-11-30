@@ -9,6 +9,7 @@ impl SketchPlacementState {
             self.tool,
             crate::SketchPlacementTool::MidpointLine
                 | crate::SketchPlacementTool::SlotCenterToCenter
+                | crate::SketchPlacementTool::SlotOverall
         ) && self.accepted.is_empty()
     }
 
@@ -18,6 +19,7 @@ impl SketchPlacementState {
                 self.tool,
                 crate::SketchPlacementTool::MidpointLine
                     | crate::SketchPlacementTool::SlotCenterToCenter
+                    | crate::SketchPlacementTool::SlotOverall
             )
         {
             self.midpoint_vertex = self
@@ -31,9 +33,23 @@ impl SketchPlacementState {
         if let Some(id) = self.midpoint_vertex {
             let index = match self.tool {
                 crate::SketchPlacementTool::SlotCenterToCenter => 5,
+                crate::SketchPlacementTool::SlotOverall => 6,
                 _ => 2,
             };
             recipe.picked_points.insert(index, id);
+        }
+    }
+
+    pub(super) fn cursor_recipe(
+        &self,
+        point: [f64; 2],
+        place: bool,
+        construction: &dyn oblikovati_model::sketch::SketchCircleConstruction,
+    ) -> Result<Option<SketchPlacementRecipe>, String> {
+        match self.tool.recipe(&self.accepted, point, construction) {
+            Ok(recipe) => Ok(Some(recipe)),
+            Err(_) if !place && self.tool == crate::SketchPlacementTool::SlotOverall => Ok(None),
+            Err(cause) => Err(cause),
         }
     }
 

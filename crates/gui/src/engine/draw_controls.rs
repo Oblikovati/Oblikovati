@@ -130,6 +130,7 @@ impl GuiFrameEngine {
         let constraint_hover =
             crate::sketch::draw_viewport_overlays(ui, request, &dimension_positions);
         let over_fields = crate::sketch::line::hud_panel(ui, request);
+        crate::sketch::line::placement_failure_modal(ui, &request.commands, &mut selected);
         self.document_tabs.previews.synchronize(&request.commands);
         self.document_tabs.panel(
             ui,

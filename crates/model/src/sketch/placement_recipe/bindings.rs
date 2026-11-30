@@ -15,6 +15,7 @@ pub enum SketchPlacementRelation {
     EqualLength([usize; 2]),
     PointOnCircle { point: usize, circle: usize },
     Midpoint { point: usize, line: usize },
+    ArcMidpoint { point: usize, arc: usize },
     LineTangent { line: usize, curve: usize },
     CircularTangent([usize; 2]),
     EqualRadius([usize; 2]),
@@ -55,6 +56,10 @@ impl SketchPlacementRelation {
             Self::Midpoint { point, line } => Relation(PlanarConstraint::Midpoint {
                 point: indexed_entity(points, point)?,
                 line: member(line)?,
+            }),
+            Self::ArcMidpoint { point, arc } => Relation(PlanarConstraint::ArcMidpoint {
+                point: indexed_entity(points, point)?,
+                arc: member(arc)?,
             }),
             Self::LineTangent { line, curve } => SketchGeometricConstraintCreation::LineTangent {
                 line: member(line)?,

@@ -76,6 +76,7 @@ impl GuiShellAction {
             Self::SketchChamfer(_) => state.sketch_chamfer.is_some(),
             Self::SketchFillet(_) => state.sketch_fillet.is_some(),
             Self::SketchPolygon(_) => state.sketch_polygon.is_some(),
+            Self::DismissSketchPlacementFailure => state.sketch_placement_failure.is_some(),
             Self::PlaceSketchBlock(name) => {
                 state.authoring == GuiAuthoringContext::Sketch
                     && !state.transaction_open

@@ -246,9 +246,8 @@ impl<
         }
     }
     fn commit_placement_fields(&mut self, tool: &mut SketchPlacementState) -> bool {
-        let outcome = self.commit_typed_shape(tool);
-        outcome.unwrap_or_else(|cause| {
-            self.command_notice = Some(DesktopCommandNotice::PlacementFailed { cause });
+        self.commit_typed_shape(tool).unwrap_or_else(|cause| {
+            self.record_placement_failure(tool, cause);
             false
         })
     }
@@ -315,6 +314,9 @@ impl<
                 tool.resolved_preview = preview;
                 self.placement_notice(tool.field_prompt());
             }
+            Err(_) if tool.tool == crate::SketchPlacementTool::SlotOverall => {
+                self.placement_notice(tool.field_prompt());
+            }
             Err(cause) => {
                 self.command_notice = Some(DesktopCommandNotice::PlacementFailed { cause });
             }
@@ -366,7 +368,13 @@ impl<
             })
             .and_then(|point| tool.cursor(point, place, &self.sketch_construction))
             .and_then(|recipe| {
-                tool.resolved_preview = self.resolved_placement_preview(tool)?;
+                tool.resolved_preview = match self.resolved_placement_preview(tool) {
+                    Ok(preview) => preview,
+                    Err(_) if !place && tool.tool == crate::SketchPlacementTool::SlotOverall => {
+                        None
+                    }
+                    Err(cause) => return Err(cause),
+                };
                 self.commit_placement_cursor(tool, recipe)
             });
         match outcome {
@@ -380,7 +388,7 @@ impl<
             }
             Err(cause) => {
                 tool.abandon_press();
-                self.command_notice = Some(DesktopCommandNotice::PlacementFailed { cause });
+                self.record_placement_failure(tool, cause);
                 false
             }
         }
@@ -482,17 +490,5 @@ impl<
             return Ok(());
         }
         self.require_edit_document(document)
-    }
-    /// Snap pointer placement onto the sketch origin when clicking its exact pixel.
-    fn placement_cursor_point(
-        &self,
-        tool: &SketchPlacementState,
-        window: &dyn HeadWindow,
-        pixel: [i32; 2],
-    ) -> Result<Option<[f64; 2]>, String> {
-        if window.sketch_pixel(tool.plane, [0., 0.]).ok() == Some(pixel) {
-            return Ok(Some([0., 0.]));
-        }
-        window.sketch_point(pixel, tool.plane)
     }
 }

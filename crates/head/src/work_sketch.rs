@@ -405,6 +405,9 @@ pub trait HeadSketchWork {
     fn sketch_polygon_from_gui(&mut self, action: GuiSketchPolygonAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch polygon {action:?}"))
     }
+    fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
+        missing_sketch_owner("dismiss sketch placement failure")
+    }
     /// Start or cancel the sketch Trim tool; example: `work.sketch_trim_from_gui(action)?`.
     fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch trim {action:?}"))

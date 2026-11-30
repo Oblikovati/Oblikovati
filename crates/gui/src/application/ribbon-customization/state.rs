@@ -63,6 +63,7 @@ impl Command {
                 GuiSketchTool::BridgeCurve => "sketch-bridge-curve",
                 GuiSketchTool::Polygon => "sketch-polygon",
                 GuiSketchTool::SlotCenterToCenter => "sketch-slot-center-to-center",
+                GuiSketchTool::SlotOverall => "sketch-slot-overall",
             },
             Self::Constraint(constraint) => match constraint {
                 GuiSketchConstraint::Horizontal => "constraint-horizontal",

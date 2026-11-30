@@ -270,7 +270,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::ValidateExtrudeDistance { .. }
         | GuiShellAction::PreviewExtrude(_)
         | GuiShellAction::CommitExtrudeDraft(..)
-        | GuiShellAction::Extrude { .. } => {
+        | GuiShellAction::Extrude { .. }
+        | GuiShellAction::DismissSketchPlacementFailure => {
             return None;
         }
         GuiShellAction::Save => ViewportKey::Save,

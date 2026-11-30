@@ -291,6 +291,18 @@ mod slot_center_to_center_placement_steps;
 #[path = "slot-center-to-center/width_edit_steps.rs"]
 mod slot_center_to_center_width_edit_steps;
 #[cfg(target_os = "linux")]
+#[path = "slot-overall/edit_steps.rs"]
+mod slot_overall_edit_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-overall/helpers.rs"]
+mod slot_overall_helpers;
+#[cfg(target_os = "linux")]
+#[path = "slot-overall/measure_steps.rs"]
+mod slot_overall_measure_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-overall/placement_steps.rs"]
+mod slot_overall_placement_steps;
+#[cfg(target_os = "linux")]
 #[path = "smooth/curves_and_curvature.rs"]
 mod smooth_curves_and_curvature;
 #[cfg(target_os = "linux")]
@@ -411,6 +423,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rotate",
     "scale",
     "slot-center-to-center",
+    "slot-overall",
     "smooth",
     "spline-interpolation",
     "split",

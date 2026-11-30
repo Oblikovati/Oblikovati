@@ -324,6 +324,7 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::Ellipse => IconGlyph::Ellipse,
         GuiSketchTool::Polygon => IconGlyph::Polygon,
         GuiSketchTool::SlotCenterToCenter => IconGlyph::SlotCenterToCenter,
+        GuiSketchTool::SlotOverall => IconGlyph::SlotOverall,
         GuiSketchTool::SplineInterpolation => IconGlyph::SplineInterpolation,
         GuiSketchTool::BridgeCurve => IconGlyph::BridgeCurve,
         GuiSketchTool::Fillet => IconGlyph::SketchFillet,

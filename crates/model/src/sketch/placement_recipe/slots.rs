@@ -67,6 +67,52 @@ impl SketchPlacementRecipe {
             fields,
         })
     }
+    /// Build an overall-length straight slot from two outer cap endpoints and a point on its boundary.
+    /// Constrains the outer endpoints to the cap arc midpoints so Length drives overall extent.
+    pub fn overall_slot(
+        endpoints: [[f64; 2]; 2],
+        point_on_slot: [f64; 2],
+    ) -> Result<Self, SketchError> {
+        let width = slot_width_from_point(endpoints, point_on_slot)?;
+        let mut layout = SketchSlotPlacement::Overall(endpoints).layout(width)?;
+        layout.points.push(endpoints[0]);
+        layout.points.push(endpoints[1]);
+        let mut members: Vec<_> = layout.members.into_iter().map(boundary).collect();
+        members.push(SketchPlacementMember {
+            centerline: false,
+            geometry: SketchPlacementGeometry::Path(SketchPathMember::Line([5, 4])),
+            construction: true,
+        });
+        let mut relations: Vec<_> = [(0, 1), (2, 1), (2, 3), (0, 3)]
+            .into_iter()
+            .map(|(line, curve)| SketchPlacementRelation::LineTangent { line, curve })
+            .collect();
+        relations.push(SketchPlacementRelation::Parallel([0, 2]));
+        relations.push(SketchPlacementRelation::ArcMidpoint { point: 6, arc: 3 });
+        relations.push(SketchPlacementRelation::ArcMidpoint { point: 7, arc: 1 });
+        let delta = [
+            endpoints[1][0] - endpoints[0][0],
+            endpoints[1][1] - endpoints[0][1],
+        ];
+        let fields = vec![
+            field("Length", distance(endpoints), endpoints, Distance([6, 7])),
+            field("Angle", delta[1].atan2(delta[0]), endpoints, LineAngle(4)),
+            field(
+                "Width",
+                width,
+                [layout.points[0], layout.points[3]],
+                Diameter(3),
+            ),
+        ];
+        Ok(Self {
+            picked_points: Default::default(),
+            circular_checks: Vec::new(),
+            points: layout.points,
+            members,
+            relations,
+            fields,
+        })
+    }
     /// Build a shared-center arc slot without a redundant centerline arc; example: `SketchPlacementRecipe::arc_slot(center,[start,end],2.0,true)?`.
     pub fn arc_slot(
         center: [f64; 2],

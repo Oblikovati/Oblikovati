@@ -19,6 +19,12 @@ pub struct GuiSketchHud {
     pub pixel: [i32; 2],
     pub fields: Vec<GuiSketchHudField>,
 }
+/// A modal placement failure notice (e.g. Overall Slot width >= length).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSketchPlacementFailure {
+    pub title: String,
+    pub message: String,
+}
 /// What the running Line command offers now; example: `close_enabled` after two segments.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GuiLineCommandMenu {
@@ -168,5 +174,27 @@ fn command_rows(ui: &Ui, menu: GuiLineCommandMenu, actions: &mut Vec<GuiShellAct
         .build()
     {
         choose(ToggleAutoProject);
+    }
+}
+/// Draw a modal failure window for an active sketch placement tool (e.g. Overall Slot).
+pub(crate) fn placement_failure_modal(
+    ui: &Ui,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(failure) = &state.sketch_placement_failure else {
+        return;
+    };
+    ui.open_popup(&failure.title);
+    let Some(_popup) = ui.begin_modal_popup(&failure.title) else {
+        return;
+    };
+    ui.text(&failure.message);
+    ui.spacing();
+    if crate::widget_abi::button(ui, "Cancel", [76.0, 24.0])
+        || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
+    {
+        ui.close_current_popup();
+        actions.push(GuiShellAction::DismissSketchPlacementFailure);
     }
 }
