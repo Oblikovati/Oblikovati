@@ -263,6 +263,12 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallel) => {
             IconGlyph::Parallel
         }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
+            oblikovati_model::spatial_sketch::SpatialAxis::X,
+        )) => IconGlyph::ParallelX,
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(_)) => {
+            IconGlyph::Parallel
+        }
         GuiShellAction::SpatialSketch(
             crate::GuiSpatialSketchAction::StartPerpendicular
             | crate::GuiSpatialSketchAction::StartPerpendicularFromSearch,

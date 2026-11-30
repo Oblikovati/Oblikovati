@@ -135,6 +135,7 @@ pub enum GuiSpatialSketchAction {
     StartEqualFromSearch,
     StartFix,
     StartParallel,
+    StartParallelAxis(oblikovati_model::spatial_sketch::SpatialAxis),
     StartPerpendicular,
     StartPerpendicularFromSearch,
     StartTangent,
@@ -223,6 +224,7 @@ impl GuiSpatialSketchAction {
             | Self::StartEqualFromSearch
             | Self::StartFix
             | Self::StartParallel
+            | Self::StartParallelAxis(_)
             | Self::StartPerpendicular
             | Self::StartPerpendicularFromSearch
             | Self::StartTangent

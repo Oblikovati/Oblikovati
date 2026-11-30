@@ -79,7 +79,20 @@ fn click_select_in_mirror(world: &mut ApplicationWorld) {
 #[when("the user clicks one visible line segment")]
 #[when("the user clicks the first curve")]
 fn click_first_free_line(world: &mut ApplicationWorld) {
-    let px = project_model_pixel(world, LINE_ONE_MID);
+    let mid = active_spatial_sketch(world)
+        .lines()
+        .first()
+        .and_then(|line| {
+            let sketch = active_spatial_sketch(world);
+            let (a, b) = sketch.line_endpoints(line)?;
+            Some([
+                (a[0] + b[0]) * 0.5,
+                (a[1] + b[1]) * 0.5,
+                (a[2] + b[2]) * 0.5,
+            ])
+        })
+        .unwrap_or(LINE_ONE_MID);
+    let px = project_model_pixel(world, mid);
     click_pixel(world, px);
 }
 

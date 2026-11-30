@@ -2,6 +2,7 @@
 //! 3D spatial sketch Parallel constraint representation, validation, and alignment math.
 use std::collections::BTreeSet;
 
+use super::{SpatialAxis, SpatialSketch, SpatialSketchAxisConstraint, SpatialSketchPoint};
 use crate::sketch::SketchEntityId;
 
 fn is_false(value: &bool) -> bool {
@@ -101,4 +102,76 @@ pub fn align_segment_parallel_to_line(
         mid[2] + u[2] * half,
     ];
     Ok((new_a, new_b))
+}
+
+/// Rotate segment `seg_a..seg_b` around its midpoint so it is parallel to `axis` (or parallel to
+/// the reference coordinate plane for `Xy`/`Yz`/`Xz`), preserving midpoint and length.
+/// Example: `align_segment_parallel_to_axis(a, b, SpatialAxis::X)?`.
+pub fn align_segment_parallel_to_axis(
+    seg_a: [f64; 3],
+    seg_b: [f64; 3],
+    axis: SpatialAxis,
+) -> Result<([f64; 3], [f64; 3]), String> {
+    match axis {
+        SpatialAxis::X | SpatialAxis::Y | SpatialAxis::Z => {
+            align_segment_parallel_to_line(seg_a, seg_b, [0.0, 0.0, 0.0], axis.unit())
+        }
+        SpatialAxis::Xy | SpatialAxis::Yz | SpatialAxis::Xz => {
+            let seg_dir = [
+                seg_b[0] - seg_a[0],
+                seg_b[1] - seg_a[1],
+                seg_b[2] - seg_a[2],
+            ];
+            let seg_len =
+                (seg_dir[0] * seg_dir[0] + seg_dir[1] * seg_dir[1] + seg_dir[2] * seg_dir[2])
+                    .sqrt();
+            if !seg_len.is_finite() || seg_len < 1e-9 {
+                return Err("3D parallel axis: moved line has degenerate length".into());
+            }
+            let (proj, fallback) = match axis {
+                SpatialAxis::Xy => ([seg_dir[0], seg_dir[1], 0.0], [1.0, 0.0, 0.0]),
+                SpatialAxis::Yz => ([0.0, seg_dir[1], seg_dir[2]], [0.0, 1.0, 0.0]),
+                SpatialAxis::Xz => ([seg_dir[0], 0.0, seg_dir[2]], [1.0, 0.0, 0.0]),
+                _ => ([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
+            };
+            let proj_len = (proj[0] * proj[0] + proj[1] * proj[1] + proj[2] * proj[2]).sqrt();
+            let dir = if proj_len.is_finite() && proj_len >= 1e-9 {
+                proj
+            } else {
+                fallback
+            };
+            align_segment_parallel_to_line(seg_a, seg_b, [0.0, 0.0, 0.0], dir)
+        }
+    }
+}
+
+impl SpatialSketch {
+    /// Replace points and axis-alignment constraints while preserving all other sketch geometry.
+    pub fn with_points_and_axis_constraints(
+        self,
+        points: Vec<SpatialSketchPoint>,
+        axis_constraints: Vec<SpatialSketchAxisConstraint>,
+    ) -> Result<Self, String> {
+        Self::build_validated(
+            self.id,
+            self.name,
+            points,
+            self.lines,
+            self.arcs,
+            self.splines,
+            self.center_points,
+            self.helices,
+            self.constraints,
+            axis_constraints,
+            self.fix_constraints,
+            self.colinear_constraints,
+            self.equal_constraints,
+            self.parallel_constraints,
+            self.perpendicular_constraints,
+            self.tangent_constraints,
+            self.length_annotations,
+            self.radius_annotations,
+            self.visible,
+        )
+    }
 }

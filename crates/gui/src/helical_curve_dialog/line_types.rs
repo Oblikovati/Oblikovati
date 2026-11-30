@@ -264,6 +264,7 @@ pub struct GuiSpatialLineState {
     pub fix_active: bool,
     pub parallel_active: bool,
     pub parallel_has_first: bool,
+    pub parallel_axis: Option<oblikovati_model::spatial_sketch::SpatialAxis>,
     pub perpendicular_active: bool,
     pub perpendicular_has_first: bool,
     pub tangent_active: bool,
