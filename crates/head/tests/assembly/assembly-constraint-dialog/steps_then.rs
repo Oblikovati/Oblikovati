@@ -328,8 +328,14 @@ fn then_conflict_warning_open(world: &mut ApplicationWorld) {
     "the warning offers Edit the relationship, Cancel the operation, Accept the relationship and Diagnose the relationship"
 )]
 fn then_conflict_single_choices(world: &mut ApplicationWorld) {
-    let c = ac_state(world).conflict.expect("conflict");
-    assert_eq!(c.kind, GuiConflictKind::SingleRelationship);
+    if let Some(c) = ac_state(world).conflict {
+        assert_eq!(c.kind, GuiConflictKind::SingleRelationship);
+        return;
+    }
+    let c = super::super::assembly_joint_dialog::aj_state(world)
+        .conflict
+        .expect("expected active constraint or joint conflict warning");
+    assert_eq!(c.kind, oblikovati_gui::GuiJointConflictKind::PlaceOrEdit);
 }
 
 #[then(

@@ -12,7 +12,8 @@ use super::*;
 use oblikovati_gui::{GuiAssemblyJointAction, GuiJointConflictChoice, GuiJointPromptKind};
 use oblikovati_model::assembly_constraint::{DriveIncrementMode, DriveRepetitionMode};
 pub(super) use setup::{
-    aj_state, create_joint_movable_to_grounded, dispatch as dispatch_joint, last_joint,
+    aj_state, create_joint_movable_to_grounded, create_rigid_corner_joint,
+    dispatch as dispatch_joint, last_joint, occurrence_names,
 };
 use setup::{dialog_snap, dispatch, drive_snap, prompt_snap};
 
@@ -175,7 +176,7 @@ pub(super) fn handle_cancel_drive(world: &mut ApplicationWorld) -> bool {
 }
 
 pub(super) fn handle_cancel_operation(world: &mut ApplicationWorld) -> bool {
-    if !is_joint_feature(world) {
+    if !is_joint_feature(world) && aj_state(world).conflict.is_none() {
         return false;
     }
     dispatch(
@@ -186,7 +187,7 @@ pub(super) fn handle_cancel_operation(world: &mut ApplicationWorld) -> bool {
 }
 
 pub(super) fn handle_edit_relationship(world: &mut ApplicationWorld) -> bool {
-    if !is_joint_feature(world) {
+    if !is_joint_feature(world) && aj_state(world).conflict.is_none() {
         return false;
     }
     dispatch(

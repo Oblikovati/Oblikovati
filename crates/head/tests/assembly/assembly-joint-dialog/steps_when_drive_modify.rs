@@ -368,6 +368,18 @@ fn when_conflict_undo_op(world: &mut ApplicationWorld) {
 
 #[when("the user chooses Diagnose the relationship")]
 fn when_conflict_diagnose(world: &mut ApplicationWorld) {
+    if super::super::assembly_constraint_dialog::ac_state(world)
+        .conflict
+        .is_some()
+    {
+        super::super::assembly_constraint_dialog::dispatch_constraint(
+            world,
+            oblikovati_gui::GuiAssemblyConstraintAction::ConflictChoice(
+                oblikovati_gui::GuiConflictChoice::Diagnose,
+            ),
+        );
+        return;
+    }
     dispatch(
         world,
         GuiAssemblyJointAction::ConflictChoice(GuiJointConflictChoice::Diagnose),

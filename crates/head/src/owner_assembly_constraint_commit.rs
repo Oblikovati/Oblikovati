@@ -217,7 +217,33 @@ impl<
                 self.command_notice = Some(DesktopCommandNotice::Ready);
                 Ok(false)
             }
-            GuiConflictChoice::Diagnose => Ok(false),
+            GuiConflictChoice::Diagnose => {
+                self.restore_constraint_preview(document)?;
+                let is_edit = matches!(
+                    self.create_features
+                        .assembly_constraint
+                        .dialog
+                        .as_ref()
+                        .map(|d| d.mode),
+                    Some(GuiAssemblyConstraintMode::Edit(_))
+                );
+                let mut rel_id = conflict.unsuppress_id.unwrap_or(0);
+                let mut rel_name = String::new();
+                for mut recipe in conflict.pending_recipes {
+                    recipe.inconsistent = true;
+                    rel_id = recipe.id;
+                    rel_name = recipe.name.clone();
+                    self.commit_relationship_recipe(document, recipe, is_edit)?;
+                }
+                if rel_name.is_empty()
+                    && let Some(existing) = self.find_relationship(document, rel_id)?
+                {
+                    rel_name = existing.name;
+                }
+                self.create_features.assembly_constraint.dialog = None;
+                self.open_diagnose_window(document, rel_id, rel_name)?;
+                Ok(true)
+            }
         }
     }
 

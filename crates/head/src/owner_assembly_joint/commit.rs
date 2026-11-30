@@ -268,7 +268,7 @@ impl<
         }
     }
 
-    fn open_diagnose_window(
+    pub(in crate::owner) fn open_diagnose_window(
         &mut self,
         document: u64,
         rel_id: u64,
@@ -291,6 +291,7 @@ impl<
                 }
             }
         }
+        self.create_features.assembly_joint.document = Some(document);
         self.create_features.assembly_joint.diagnose = Some(ActiveJointDiagnoseDraft {
             relationship_id: rel_id,
             relationship_name: rel_name,

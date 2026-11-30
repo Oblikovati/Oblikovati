@@ -390,11 +390,23 @@ impl JointDiagnoseDialog {
             )
             .size([420.0, 260.0], Condition::FirstUseEver)
             .build(|| {
-                ui.text(if diag.solve_failed {
-                    "Solve Result: Failed"
+                if diag.solve_failed {
+                    ui.text_colored(ERR_COLOR, "Solve Result: Failed");
                 } else {
-                    "Solve Result: Healthy"
-                });
+                    ui.text("Solve Result: Healthy");
+                }
+                let _ = ui.radio_button_bool(
+                    "Suppress broken relationships",
+                    diag.suppress_broken_selected,
+                );
+                let _ = ui.radio_button_bool(
+                    "Delete broken relationships",
+                    !diag.suppress_broken_selected,
+                );
+                {
+                    let _check_disabled = ui.begin_disabled(true);
+                    let _ = ui.button("Check");
+                }
                 let mut only = diag.display_only_conflicting;
                 if ui.checkbox("Display only conflicting relationships", &mut only) {
                     push(

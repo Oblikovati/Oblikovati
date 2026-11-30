@@ -106,6 +106,8 @@ mod asset_browser_shared;
 mod body_properties;
 #[path = "../assembly/common-occurrence-context-menu/steps.rs"]
 mod common_occurrence_context_menu;
+#[path = "../assembly/common-relationship-conflict/steps.rs"]
+mod common_relationship_conflict;
 #[path = "../assembly/common-relationship-drive/steps.rs"]
 mod common_relationship_drive;
 #[path = "../assembly/common-relationship-edit/steps.rs"]
