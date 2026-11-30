@@ -73,6 +73,7 @@ pub(in crate::owner) struct SpatialSketchOwnerState {
     pub(in crate::owner) preview:
         Option<(GuiHelicalCurveRequest, Result<SpatialSketchHelix, String>)>,
     pub(in crate::owner) context_helix: Option<(u64, DocumentSketchId, SketchEntityId)>,
+    pub(in crate::owner) planar_inspection_cache: model_browser::PlanarInspectionSlot,
     pub(in crate::owner) line: line::SpatialLineToolState,
 }
 

@@ -482,3 +482,5 @@ fn canonical_selection_query_reads_the_sketch_selected_in_the_browser() {
 
 #[path = "browser/selection_transport.rs"]
 mod selection_transport;
+#[path = "browser/spatial_inspection.rs"]
+mod spatial_inspection;

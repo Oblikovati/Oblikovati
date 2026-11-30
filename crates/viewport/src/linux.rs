@@ -74,6 +74,13 @@ impl NativeWindow {
     window_method!(window_maximized() -> Result<bool, String>);
     window_method!(window_screen_bounds() -> Result<[i32; 4], String>);
 
+    pub(crate) fn publish_owned_title(&self, title: &str) -> Result<(), String> {
+        match self {
+            Self::Wayland(window) => window.set_title(title),
+            Self::X11(window) => window.publish_owned_title(title),
+        }
+    }
+
     pub(crate) fn window(&self) -> Handle<dyn AspectWindow> {
         match self {
             Self::Wayland(native) => native.window.cast(),

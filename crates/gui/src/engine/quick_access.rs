@@ -56,6 +56,18 @@ pub(super) fn apply_quick_access(
     if requests.open_parameters {
         parameters.0.open(parameters.1.document);
     }
+    if selected.iter().any(|action| {
+        matches!(
+            action,
+            GuiShellAction::SpatialSketch(
+                crate::GuiSpatialSketchAction::Start | crate::GuiSpatialSketchAction::Edit(_)
+            )
+        )
+    }) {
+        // A 3D sketch entry replaces the 2D plane picker before the browser can consume its choice.
+        planes.active = false;
+        return;
+    }
     let extrude_sketch = requests.choose_plane_for_extrude
         || selected.contains(&GuiShellAction::ChooseSketchPlaneForExtrude);
     if extrude_sketch {
