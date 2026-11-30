@@ -21,6 +21,8 @@ mod driven_distance;
 #[cfg(target_os = "linux")]
 mod edit_properties;
 #[cfg(target_os = "linux")]
+mod long_feature_history;
+#[cfg(target_os = "linux")]
 mod reference_extent;
 #[cfg(target_os = "linux")]
 mod resume_existing_profile;
