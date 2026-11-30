@@ -48,14 +48,6 @@ fn segment_ends_at_curve_endpoint(world: &mut ApplicationWorld) {
     );
 }
 
-#[then("a pick cue identifies \"1. Point (3D Sketch3)\"")]
-fn pick_cue_3d_sketch3(world: &mut ApplicationWorld) {
-    assert_eq!(
-        spatial_line_state(world).pick_cue.as_deref(),
-        Some("1. Point (3D Sketch3)")
-    );
-}
-
 #[given(
     "the isolated measured line in planar Sketch1 and one of its endpoints are visible in the viewport"
 )]

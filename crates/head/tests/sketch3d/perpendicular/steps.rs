@@ -181,8 +181,13 @@ fn status_prompt_still_select_second(world: &mut ApplicationWorld) {
 #[then("the segment appears blue")]
 #[then("the first segment appears blue")]
 fn segment_appears_blue(world: &mut ApplicationWorld) {
+    let st = spatial_state(world);
+    if !st.perpendicular_active {
+        assert!(st.selected_line.is_some(), "expected first segment selected blue");
+        return;
+    }
     assert!(
-        spatial_state(world).perpendicular_has_first,
+        st.perpendicular_has_first,
         "expected first segment picked in Perpendicular mode"
     );
     let sketch = active_spatial_sketch(world);

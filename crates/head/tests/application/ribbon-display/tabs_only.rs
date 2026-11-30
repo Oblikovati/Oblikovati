@@ -37,7 +37,7 @@ fn click_empty_viewport(world: &mut ApplicationWorld) {
     if world.scenario_feature_path.as_ref().is_some_and(|path| {
         path.ends_with(
             "features/application/viewport-entity-selection/viewport-entity-selection.feature",
-        )
+        ) || path.ends_with("features/sketch3d/shared-tool-lifecycle/shared-tool-lifecycle.feature")
     }) {
         super::super::viewport_entity_selection::click_empty_viewport_space(world);
         return;

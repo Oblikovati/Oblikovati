@@ -10,9 +10,14 @@ pub(super) fn sketch_row(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let _sketch = ui.push_id(format!("sketch-{}", row.id.0));
-    let action = GuiShellAction::EditSketch {
-        document: state.document.unwrap_or(0),
-        sketch: row.id,
+    let is_spatial = row.inspection.as_ref().is_ok_and(|info| info.plane == "3D");
+    let action = if is_spatial {
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Edit(row.id))
+    } else {
+        GuiShellAction::EditSketch {
+            document: state.document.unwrap_or(0),
+            sketch: row.id,
+        }
     };
     if sketch_selectable(
         ui,
@@ -331,8 +336,14 @@ fn sketch_context_menu(
     let Some(_popup) = ui.begin_popup_context_item() else {
         return;
     };
+    let is_spatial = row.inspection.as_ref().is_ok_and(|info| info.plane == "3D");
+    let edit_label = if is_spatial {
+        "Edit 3D Sketch"
+    } else {
+        "Edit Sketch"
+    };
     let edit_selected = ui
-        .menu_item_config("Edit Sketch")
+        .menu_item_config(edit_label)
         .enabled(action.dispatchable(state))
         .build();
     #[cfg(test)]
@@ -343,9 +354,15 @@ fn sketch_context_menu(
         actions.push(action);
     }
     use crate::application::workspace_layout::browser_view::muted_menu_item;
-    for listed in ["Redefine", "Share Sketch"] {
-        muted_menu_item(ui, listed);
-    }
+    muted_menu_item(ui, "Redefine");
+    muted_menu_item(
+        ui,
+        if row.consumed_by.is_some() {
+            "Unshare"
+        } else {
+            "Share Sketch"
+        },
+    );
     if ui.menu_item("Properties") {
         view.geometry.request(row.id, row.line_style.clone());
     }

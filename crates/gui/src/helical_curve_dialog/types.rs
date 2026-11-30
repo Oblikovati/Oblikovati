@@ -281,7 +281,8 @@ impl GuiSpatialSketchAction {
             && !state.transaction_open;
         let in_spatial = can_part && state.active_spatial_sketch.is_some();
         match self {
-            Self::Start | Self::Edit(_) => can_part && state.active_spatial_sketch.is_none(),
+            Self::Start => can_part,
+            Self::Edit(_) => can_part && state.active_spatial_sketch.is_none(),
             Self::Finish
             | Self::StartLine
             | Self::CancelLine

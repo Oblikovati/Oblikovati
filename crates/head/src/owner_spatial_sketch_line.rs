@@ -88,6 +88,18 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub constraint_visibility: oblikovati_gui::GuiConstraintVisibilityState,
     pub coincident_error: bool,
     pub selected_line: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_line: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_axis_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+    pub planar_selection: Option<(
+        DocumentSketchId,
+        u64,
+        oblikovati_gui::GuiSpatialPlanarSelectionKind,
+    )>,
+    pub hovered_planar: Option<(
+        DocumentSketchId,
+        u64,
+        oblikovati_gui::GuiSpatialPlanarSelectionKind,
+    )>,
     pub reposition_preview: bool,
     pub selected_constraint: Option<(DocumentSketchId, SketchEntityId)>,
     pub pick_cue: Option<String>,
@@ -196,6 +208,10 @@ impl<
             selected_arc_curvature,
             hovered_arc: st.arc.hovered_arc,
             hovered_point: st.arc.hovered_point,
+            hovered_line: st.hovered_line,
+            hovered_axis_constraint: st.hovered_axis_constraint,
+            planar_selection: st.planar_selection,
+            hovered_planar: st.hovered_planar,
             context_overlap_available: st.arc.context_overlap_pos.is_some(),
             reposition_preview: st.reposition_preview,
             selected_constraint: st.selected_constraint,
@@ -397,6 +413,10 @@ impl<
             }
             GuiSpatialSketchAction::ToggleShowConstraints(enabled) => {
                 st.show_constraints = enabled;
+                st.clear_all_selections();
+                if enabled {
+                    let _ = self.unhide_all_spatial_constraints(document, sketch_id);
+                }
                 Ok(true)
             }
             GuiSpatialSketchAction::DismissCoincidentError => {

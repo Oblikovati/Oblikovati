@@ -155,6 +155,9 @@ pub(super) fn draw_repeat_action(
                 GuiSpatialSketchAction::RepeatArcCenterPoint,
             ));
         }
+        GuiSpatialLastCommand::ControlVertexSpline => {
+            let _ = ui.menu_item("Repeat Control Vertex Spline");
+        }
         GuiSpatialLastCommand::Bend if ui.menu_item("Repeat Bend") => {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::StartBend,

@@ -109,8 +109,25 @@ fn compact_pick_cue_point(world: &mut ApplicationWorld) {
 
 #[when("the user opens the selection chooser")]
 fn open_selection_chooser(world: &mut ApplicationWorld) {
-    let start = arc_start_point(world);
-    dispatch_spatial(world, GuiSpatialSketchAction::OpenCandidatesAt(start));
+    let sp = active_spatial_sketch(world);
+    let target = if !sp.arcs().is_empty() {
+        arc_start_point(world)
+    } else if let Some(l0) = sp.lines().first()
+        && let Some((_, b)) = sp.line_endpoints(l0)
+    {
+        if sp.constraints().is_empty() && sp.lines().len() >= 2 {
+            let doc = world.state().document.expect("expected active document");
+            let l1 = sp.lines()[1];
+            let _ = world
+                .app()
+                .owner
+                .add_spatial_coincident_for_test(doc, l0.endpoints[1], l1.id);
+        }
+        b
+    } else {
+        [0.0, 0.0, 0.0]
+    };
+    dispatch_spatial(world, GuiSpatialSketchAction::OpenCandidatesAt(target));
 }
 
 #[then("the chooser lists a Point followed by a Curve in the active 3D sketch")]

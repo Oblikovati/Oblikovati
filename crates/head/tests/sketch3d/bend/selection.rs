@@ -34,6 +34,9 @@ fn press_escape_close_bend(world: &mut ApplicationWorld) {
 
 #[given("no sketch command is active")]
 fn no_sketch_command_active(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        return;
+    }
     let st = spatial_state(world);
     assert!(!st.active && st.arc_mode.is_none() && !st.bend_active);
 }

@@ -51,6 +51,10 @@ impl SpatialLineToolState {
         self.equation_curve.reset_for_sketch();
         self.clear_pending_input();
         self.selected_line = None;
+        self.hovered_line = None;
+        self.hovered_axis_constraint = None;
+        self.planar_selection = None;
+        self.hovered_planar = None;
         self.reposition_preview = false;
         self.selected_constraint = None;
         self.pick_cue = None;
@@ -109,6 +113,35 @@ impl SpatialLineToolState {
         self.candidates.clear();
     }
 
+    pub(in crate::owner) fn clear_hover_only(&mut self) -> bool {
+        let had = self.hovered_line.is_some()
+            || self.hovered_axis_constraint.is_some()
+            || self.hovered_planar.is_some()
+            || self.arc.hovered_arc.is_some()
+            || self.arc.hovered_point.is_some();
+        self.hovered_line = None;
+        self.hovered_axis_constraint = None;
+        self.hovered_planar = None;
+        self.arc.hovered_arc = None;
+        self.arc.hovered_point = None;
+        had
+    }
+
+    pub(in crate::owner) fn has_any_selection(&self) -> bool {
+        self.selected_line.is_some()
+            || self.selected_constraint.is_some()
+            || self.arc.selected_arc.is_some()
+            || self.arc.selected_point.is_some()
+            || self.spline.selected_spline.is_some()
+            || self.curve_on_face.selected_curve.is_some()
+            || self.include_geometry.selected_curve.is_some()
+            || self.equation_curve.selected_curve.is_some()
+            || self.bend.selected_annotation.is_some()
+            || self.bend.selected_axis_constraint.is_some()
+            || self.dimension.selected_dimension.is_some()
+            || self.planar_selection.is_some()
+    }
+
     pub(in crate::owner) fn clear_all_selections(&mut self) {
         self.selected_line = None;
         self.reposition_preview = false;
@@ -116,7 +149,12 @@ impl SpatialLineToolState {
         self.arc.clear_selection();
         self.bend.clear_selection();
         self.spline.clear_selection();
+        self.curve_on_face.clear_selection();
+        self.include_geometry.clear_selection();
         self.equation_curve.clear_selection();
+        self.dimension.selected_dimension = None;
+        self.planar_selection = None;
+        self.clear_hover_only();
         self.tangent.canceled_spline = None;
         self.candidates.clear();
     }

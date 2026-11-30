@@ -10,7 +10,7 @@ use oblikovati_model::{
     history::DocumentSnapshot,
     quantity::{Dimension, Quantity},
     sketch::SketchEntityId,
-    spatial_sketch::{SpatialSketch, SpatialSketchHelix},
+    spatial_sketch::SpatialSketchHelix,
     theme::Rgba,
 };
 use oblikovati_viewport::ViewportDatumAxis;
@@ -34,6 +34,11 @@ pub(in crate::owner) mod extend;
 pub(in crate::owner) mod fix;
 #[path = "owner_spatial_sketch_input.rs"]
 pub(in crate::owner) mod input;
+#[path = "owner_spatial_sketch_lifecycle.rs"]
+pub(in crate::owner) mod lifecycle;
+#[cfg(all(test, target_os = "linux"))]
+#[path = "owner_spatial_sketch_lifecycle_test.rs"]
+mod lifecycle_test_helpers;
 #[path = "owner_spatial_sketch_line.rs"]
 pub(in crate::owner) mod line;
 #[path = "owner_spatial_sketch_mirror.rs"]
@@ -42,10 +47,14 @@ pub(in crate::owner) mod mirror;
 pub(in crate::owner) mod overlay;
 #[path = "owner_spatial_sketch_parallel.rs"]
 pub(in crate::owner) mod parallel;
+#[path = "owner_spatial_sketch_part_overlap.rs"]
+pub(in crate::owner) mod part_overlap;
 #[path = "owner_spatial_sketch_perpendicular.rs"]
 pub(in crate::owner) mod perpendicular;
 #[path = "owner_spatial_sketch_pick.rs"]
 pub(in crate::owner) mod pick;
+#[path = "owner_spatial_sketch_planar_pick.rs"]
+pub(in crate::owner) mod planar_pick;
 #[path = "owner_spatial_sketch_point.rs"]
 pub(in crate::owner) mod point;
 #[path = "owner_spatial_sketch_select.rs"]
@@ -67,6 +76,7 @@ use tangent::intersect_ray_with_xy_or_fallback;
 #[derive(Default)]
 pub(in crate::owner) struct SpatialSketchOwnerState {
     pub(in crate::owner) active: Option<(u64, DocumentSketchId)>,
+    pub(in crate::owner) last_finished: Option<(u64, DocumentSketchId)>,
     pub(in crate::owner) helix_dialog_open: bool,
     pub(in crate::owner) pick_seq: u64,
     pub(in crate::owner) last_pick: Option<GuiHelicalCurveViewportPick>,
@@ -75,6 +85,7 @@ pub(in crate::owner) struct SpatialSketchOwnerState {
     pub(in crate::owner) context_helix: Option<(u64, DocumentSketchId, SketchEntityId)>,
     pub(in crate::owner) planar_inspection_cache: model_browser::PlanarInspectionSlot,
     pub(in crate::owner) line: line::SpatialLineToolState,
+    pub(in crate::owner) part_overlap: part_overlap::PartOverlapChooserState,
 }
 
 const HELIX_COLOR: Rgba = Rgba {
@@ -164,78 +175,6 @@ impl<
             }
             other => self.spatial_line_action(document, other),
         }
-    }
-
-    fn start_spatial_sketch(&mut self, document: u64) -> Result<bool, String> {
-        self.require_browser_document(document)?;
-        let sketch_id = self
-            .files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Start 3D Sketch", |snapshot, ids| {
-                let id = ids.allocate_sketch().map_err(|cause| cause.to_string())?;
-                let ordinal = snapshot.sketches.spatial_sketches().len() + 1;
-                let sketch = SpatialSketch::new(
-                    id,
-                    Some(format!("3D Sketch{ordinal}")),
-                    Vec::new(),
-                    Vec::new(),
-                )?;
-                snapshot
-                    .sketches
-                    .add_spatial(sketch)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(id)
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.create_features.spatial_sketch.active = Some((document, sketch_id));
-        self.create_features.spatial_sketch.helix_dialog_open = false;
-        self.create_features.spatial_sketch.preview = None;
-        self.create_features.spatial_sketch.context_helix = None;
-        self.create_features.spatial_sketch.line.reset_for_sketch();
-        Ok(true)
-    }
-
-    pub(in crate::owner) fn edit_spatial_sketch(
-        &mut self,
-        document: u64,
-        sketch: DocumentSketchId,
-    ) -> Result<bool, String> {
-        self.require_browser_document(document)?;
-        let exists = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .sketches
-            .spatial(sketch)
-            .is_some();
-        if !exists {
-            return Err(format!(
-                "3D sketch {sketch:?}: expected an existing spatial sketch"
-            ));
-        }
-        self.create_features.spatial_sketch.active = Some((document, sketch));
-        self.create_features.spatial_sketch.helix_dialog_open = false;
-        self.create_features.spatial_sketch.preview = None;
-        self.create_features.spatial_sketch.context_helix = None;
-        self.create_features.spatial_sketch.line.reset_for_sketch();
-        Ok(true)
-    }
-
-    fn finish_spatial_sketch(&mut self, document: u64) -> Result<bool, String> {
-        if self.active_spatial_sketch_for(document).is_none() {
-            return Ok(false);
-        }
-        self.create_features.spatial_sketch.active = None;
-        self.create_features.spatial_sketch.helix_dialog_open = false;
-        self.create_features.spatial_sketch.preview = None;
-        self.create_features.spatial_sketch.context_helix = None;
-        self.create_features.spatial_sketch.line.reset_for_sketch();
-        self.part_scenes.ensure_current(&mut self.files, document)?;
-        self.part_scenes.invalidate_presentation();
-        Ok(true)
     }
 
     fn commit_helical_curve(&mut self, request: GuiHelicalCurveRequest) -> Result<bool, String> {

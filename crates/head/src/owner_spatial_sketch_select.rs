@@ -36,23 +36,42 @@ impl<
         };
         self.create_features.spatial_sketch.line.candidates.clear();
         if !self.create_features.spatial_sketch.line.tool_active() {
+            let is_planar = self
+                .files
+                .workspace()
+                .session(document)
+                .ok()
+                .is_some_and(|s| s.snapshot().sketches.get(entry.sketch_id).is_ok());
             let st = &mut self.create_features.spatial_sketch.line;
-            st.selected_line = None;
-            st.reposition_preview = false;
-            st.selected_constraint = None;
-            st.arc.clear_selection();
-            st.bend.clear_selection();
-            st.equation_curve.clear_selection();
-            if let Some(cid) = entry.constraint_id {
+            st.clear_all_selections();
+            if let Some(did) = entry.dimension_id {
+                st.dimension.selected_dimension = Some((entry.sketch_id, did));
+            } else if let Some(cid) = entry.constraint_id {
                 st.selected_constraint = Some((entry.sketch_id, cid));
             } else if let Some(pid) = entry.point_id {
-                st.arc.selected_point = Some((entry.sketch_id, pid));
+                if is_planar {
+                    st.planar_selection = Some((
+                        entry.sketch_id,
+                        pid.0,
+                        oblikovati_gui::GuiSpatialPlanarSelectionKind::Point,
+                    ));
+                } else {
+                    st.arc.selected_point = Some((entry.sketch_id, pid));
+                }
             } else if let Some(aid) = entry.arc_id {
                 st.arc.selected_arc = Some((entry.sketch_id, aid));
             } else if let Some(eid) = entry.equation_curve_id {
                 st.equation_curve.selected_curve = Some((entry.sketch_id, eid));
             } else if let Some(lid) = entry.line_id {
-                st.selected_line = Some((entry.sketch_id, lid));
+                if is_planar {
+                    st.planar_selection = Some((
+                        entry.sketch_id,
+                        lid.0,
+                        oblikovati_gui::GuiSpatialPlanarSelectionKind::Line,
+                    ));
+                } else {
+                    st.selected_line = Some((entry.sketch_id, lid));
+                }
             }
             return Ok(true);
         }
@@ -71,72 +90,6 @@ impl<
         self.place_spatial_line_point(document, sketch_id, entry.position, existing_pt, None, None)
     }
 
-    pub(in crate::owner) fn hide_selected_spatial_constraint(
-        &mut self,
-        document: u64,
-    ) -> Result<bool, String> {
-        let st = &self.create_features.spatial_sketch.line;
-        if let Some((sketch_id, axis_id)) = st.bend.selected_axis_constraint {
-            self.files
-                .commands(document)
-                .map_err(|cause| cause.to_string())?
-                .run("Hide Constraint", |snapshot, _| {
-                    let current = snapshot
-                        .sketches
-                        .spatial(sketch_id)
-                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                        .clone();
-                    let mut axis_constraints = current.axis_constraints().to_vec();
-                    if let Some(slot) = axis_constraints.iter_mut().find(|c| c.id == axis_id) {
-                        slot.hidden = true;
-                    }
-                    let updated = current.with_axis_constraints(axis_constraints)?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(|cause| cause.to_string())
-                })
-                .map_err(|cause| cause.to_string())?;
-            self.create_features
-                .spatial_sketch
-                .line
-                .bend
-                .selected_axis_constraint = None;
-            return Ok(true);
-        }
-        let Some((sketch_id, constraint_id)) =
-            self.create_features.spatial_sketch.line.selected_constraint
-        else {
-            return Ok(false);
-        };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Hide Constraint", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let points = current.points().to_vec();
-                let lines = current.lines().to_vec();
-                let mut constraints = current.constraints().to_vec();
-                let annotations = current.length_annotations().to_vec();
-                if let Some(slot) = constraints.iter_mut().find(|c| c.id == constraint_id) {
-                    slot.hidden = true;
-                }
-                let updated =
-                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.create_features.spatial_sketch.line.selected_constraint = None;
-        Ok(true)
-    }
-
     pub(in crate::owner) fn pick_spatial_ready_mode(
         &mut self,
         document: u64,
@@ -149,7 +102,11 @@ impl<
             .workspace()
             .session(document)
             .map_err(|cause| cause.to_string())?;
-        let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
+        let eval = self.part_scenes.current(session).ok();
+        let planes =
+            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+        let snapshot = session.snapshot();
+        let Some(spatial) = snapshot.sketches.spatial(sketch_id) else {
             return Ok(Some(false));
         };
         let sketch_name = spatial.name().unwrap_or("3D Sketch").to_owned();
@@ -158,14 +115,16 @@ impl<
             .radius_annotations()
             .iter()
             .find_map(|ann| ray_hits_bend_annotation(ray, spatial, ann, tol).map(|_| ann.id));
-        let hit_axis = show_constraints.then(|| {
-            spatial
-                .axis_constraints()
-                .iter()
-                .find(|axis| ray_hits_axis_constraint(ray, spatial, axis, tol))
-                .map(|axis| axis.id)
-        });
-        let hit_axis = hit_axis.flatten();
+        let hit_dim = super::planar_pick::first_spatial_dimension_hit(ray, spatial, tol);
+        let hit_axis = show_constraints
+            .then(|| {
+                spatial
+                    .axis_constraints()
+                    .iter()
+                    .find(|axis| ray_hits_axis_constraint(ray, spatial, axis, tol))
+                    .map(|axis| axis.id)
+            })
+            .flatten();
         let point_tol = tol.min(0.28);
         let hit_point = spatial
             .points()
@@ -200,20 +159,19 @@ impl<
                     .is_some_and(|(a, b)| super::owner_sweep::ray_hits_segment(ray, [a, b], tol))
             })
             .map(|l| (l.id, spatial.is_entity_fixed(l.id)));
+        let hit_other_3d =
+            super::lifecycle::pick_other_spatial_sketch_entity(snapshot, sketch_id, ray, tol);
+        let hit_planar = super::planar_pick::pick_visible_planar_entity(snapshot, planes, ray, tol);
         let st = &mut self.create_features.spatial_sketch.line;
         st.last_pick_ray = Some(ray);
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.arc.clear_selection();
-        st.bend.clear_selection();
-        st.spline.clear_selection();
-        st.curve_on_face.clear_selection();
-        st.include_geometry.clear_selection();
-        st.equation_curve.clear_selection();
-        st.candidates.clear();
+        st.clear_all_selections();
         if let Some(ann_id) = hit_rad {
             st.bend.selected_annotation = Some((sketch_id, ann_id));
+            st.pick_cue = None;
+            return Ok(Some(true));
+        }
+        if let Some(dim_id) = hit_dim {
+            st.dimension.selected_dimension = Some((sketch_id, dim_id));
             st.pick_cue = None;
             return Ok(Some(true));
         }
@@ -261,6 +219,21 @@ impl<
             st.pick_cue = None;
             return Ok(Some(true));
         }
+        if let Some((sid, eid, is_pt, pos, cue)) = hit_other_3d {
+            if is_pt {
+                st.arc.selected_point = Some((sid, eid));
+                st.arc.last_pick_pos = Some(pos);
+            } else {
+                st.selected_line = Some((sid, eid));
+            }
+            st.pick_cue = Some(cue);
+            return Ok(Some(true));
+        }
+        if let Some((sid, eid, kind, cue)) = hit_planar {
+            st.planar_selection = Some((sid, eid, kind));
+            st.pick_cue = Some(cue);
+            return Ok(Some(true));
+        }
         st.pick_cue = None;
         Ok(Some(true))
     }
@@ -282,7 +255,11 @@ impl<
             .workspace()
             .session(document)
             .map_err(|cause| cause.to_string())?;
-        let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
+        let eval = self.part_scenes.current(session).ok();
+        let planes =
+            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
+        let snapshot = session.snapshot();
+        let Some(spatial) = snapshot.sketches.spatial(sketch_id) else {
             return Ok(false);
         };
         let tol = tolerance.unwrap_or(0.35).max(0.25);
@@ -290,6 +267,7 @@ impl<
         let hit_rad = spatial.radius_annotations().iter().find_map(|ann| {
             ray_hits_bend_annotation(ray, spatial, ann, tol).map(|is_text| (ann.id, is_text))
         });
+        let hit_dim = super::planar_pick::first_spatial_dimension_hit(ray, spatial, tol);
         let hit_axis = show_constraints
             .then(|| {
                 spatial
@@ -337,40 +315,17 @@ impl<
             });
             (on_arc || on_line).then_some(pt_pos)
         });
+        let hit_planar = super::planar_pick::pick_visible_planar_entity(snapshot, planes, ray, tol);
         let st = &mut self.create_features.spatial_sketch.line;
         st.arc.context_overlap_pos = overlap_pos;
-        if let Some((ann_id, is_text)) = hit_rad {
-            st.selected_line = None;
-            st.selected_constraint = None;
-            st.arc.clear_selection();
-            st.bend.clear_selection();
-            st.bend.selected_annotation = Some((sketch_id, ann_id));
-            st.reposition_preview = is_text;
-            return Ok(true);
-        }
-        if let Some(axis_id) = hit_axis {
-            st.selected_line = None;
-            st.selected_constraint = None;
-            st.reposition_preview = false;
-            st.arc.clear_selection();
-            st.bend.clear_selection();
-            st.bend.selected_axis_constraint = Some((sketch_id, axis_id));
-            return Ok(true);
-        }
-        let has_selection = st.selected_line.is_some()
-            || st.selected_constraint.is_some()
-            || st.arc.selected_arc.is_some()
-            || st.arc.selected_point.is_some()
-            || st.spline.selected_spline.is_some()
-            || st.include_geometry.selected_curve.is_some()
-            || st.equation_curve.selected_curve.is_some()
-            || st.bend.selected_annotation.is_some()
-            || st.bend.selected_axis_constraint.is_some();
-        if has_selection {
+        if st.has_any_selection() {
             st.spline.construction_just_enabled = false;
-            st.arc.hovered_arc = None;
-            st.arc.hovered_point = None;
-            if let Some((aid, _)) = hit_arc
+            st.clear_hover_only();
+            if let Some(axis_id) = hit_axis
+                && st.bend.selected_axis_constraint != Some((sketch_id, axis_id))
+            {
+                st.hovered_axis_constraint = Some((sketch_id, axis_id));
+            } else if let Some((aid, _)) = hit_arc
                 && hit_point.is_none()
                 && st.arc.selected_arc != Some((sketch_id, aid))
             {
@@ -379,10 +334,25 @@ impl<
                 && st.arc.selected_point != Some((sketch_id, pid))
             {
                 st.arc.hovered_point = Some((sketch_id, pid));
+            } else if let Some(lid) = hit_line_id
+                && st.selected_line != Some((sketch_id, lid))
+            {
+                st.hovered_line = Some((sketch_id, lid));
+            } else if let Some((sid, eid, kind, _)) = hit_planar
+                && st.planar_selection != Some((sid, eid, kind))
+            {
+                st.hovered_planar = Some((sid, eid, kind));
             }
             return Ok(true);
         }
-        if let Some((pid, pos)) = hit_point {
+        if let Some((ann_id, is_text)) = hit_rad {
+            st.bend.selected_annotation = Some((sketch_id, ann_id));
+            st.reposition_preview = is_text;
+        } else if let Some(dim_id) = hit_dim {
+            st.dimension.selected_dimension = Some((sketch_id, dim_id));
+        } else if let Some(axis_id) = hit_axis {
+            st.bend.selected_axis_constraint = Some((sketch_id, axis_id));
+        } else if let Some((pid, pos)) = hit_point {
             st.arc.selected_point = Some((sketch_id, pid));
             st.arc.last_pick_pos = Some(pos);
         } else if let Some((aid, pos)) = hit_arc {
@@ -395,6 +365,8 @@ impl<
             st.arc.last_pick_pos = Some(pos);
         } else if let Some(lid) = hit_line_id {
             st.selected_line = Some((sketch_id, lid));
+        } else if let Some((sid, eid, kind, _)) = hit_planar {
+            st.planar_selection = Some((sid, eid, kind));
         }
         Ok(true)
     }

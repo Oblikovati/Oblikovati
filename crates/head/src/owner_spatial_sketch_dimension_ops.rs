@@ -349,6 +349,22 @@ pub(in crate::owner) fn append_dimension_overlays(
         let sel = state.dimension.selected_dimension == Some((sketch.id(), dim.id));
         let color = if sel { DIM_SELECTED_BLUE } else { DIM_GREEN };
         let width = if sel { 2.4 } else { 1.6 };
+        if let Some((dim_line, ext_a, ext_b)) =
+            super::super::planar_pick::length_dimension_segments(sketch, dim)
+        {
+            for endpoints in [dim_line, ext_a, ext_b] {
+                let item = ViewportDatumAxis {
+                    endpoints,
+                    color: color.clone(),
+                    width,
+                    selected: sel,
+                };
+                if item.validate().is_ok() {
+                    axes.push(item);
+                }
+            }
+            continue;
+        }
         let anchor = match dim.kind {
             SpatialSketchDimensionKind::Length { line } => sketch
                 .line(line)

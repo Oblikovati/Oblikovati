@@ -86,6 +86,10 @@ fn constraint_glyphs_visible(world: &mut ApplicationWorld) {
 
 #[then("the constraint glyphs are hidden")]
 fn constraint_glyphs_hidden(world: &mut ApplicationWorld) {
+    if let Some(st) = world.state().spatial_line {
+        assert!(!st.show_constraints);
+        return;
+    }
     let edit = world.app().owner.active_sketch_edit().unwrap();
     let shown = world
         .app()

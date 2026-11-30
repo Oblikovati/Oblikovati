@@ -434,6 +434,18 @@ fn selected_curve_shows_handles(world: &mut ApplicationWorld) {
 #[then("the spline curve returns to its ordinary color")]
 #[then("the selection is empty")]
 fn selection_is_empty(world: &mut ApplicationWorld) {
+    if let Some(st) = world.state().spatial_line {
+        assert!(
+            st.selected_line.is_none()
+                && st.selected_axis_constraint.is_none()
+                && st.selected_constraint.is_none()
+                && st.selected_point.is_none()
+                && st.selected_arc.is_none()
+                && st.planar_selection.is_none(),
+            "expected empty 3D sketch selection"
+        );
+        return;
+    }
     assert!(sole_selected_target(world).is_none());
 }
 
