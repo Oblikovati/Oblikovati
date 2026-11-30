@@ -466,7 +466,7 @@ impl ApplicationWorld {
         self.click_text("Open...");
         let folder = path.parent().unwrap().to_str().unwrap().to_string();
         self.enter_in_field("Look in", &folder);
-        self.click_text(path.file_name().unwrap().to_str().unwrap());
+        super::document_opening::select_row(self, path.file_name().unwrap().to_str().unwrap());
         self.click_text("Open");
         self.expect_no_text("Look in");
     }

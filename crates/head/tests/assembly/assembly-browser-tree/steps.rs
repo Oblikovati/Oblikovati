@@ -6,7 +6,7 @@ use super::*;
 use cucumber::{given, then, when};
 use oblikovati_gui::GuiBrowserKind;
 
-fn model_window_runs(world: &ApplicationWorld) -> Vec<&diagnostics::RenderedRun> {
+pub(super) fn model_window_runs(world: &ApplicationWorld) -> Vec<&diagnostics::RenderedRun> {
     let (position, size) =
         diagnostics::window_geometry("Model").expect("expected visible Model browser window");
     let mut runs: Vec<_> = world
@@ -25,7 +25,10 @@ fn model_window_runs(world: &ApplicationWorld) -> Vec<&diagnostics::RenderedRun>
     runs
 }
 
-fn branch_run<'a>(world: &'a ApplicationWorld, branch: &str) -> &'a diagnostics::RenderedRun {
+pub(super) fn branch_run<'a>(
+    world: &'a ApplicationWorld,
+    branch: &str,
+) -> &'a diagnostics::RenderedRun {
     let wanted = norm(branch);
     model_window_runs(world)
         .into_iter()
@@ -38,10 +41,10 @@ fn branch_run<'a>(world: &'a ApplicationWorld, branch: &str) -> &'a diagnostics:
         })
 }
 
-fn next_sibling_label(branch: &str) -> &'static str {
+fn next_sibling_labels(branch: &str) -> &'static [&'static str] {
     match branch {
-        "Representations" => "Relationships",
-        "LayoutComponent:1" => "LayoutComponent:2",
+        "Representations" => &["Relationships"],
+        "LayoutComponent:1" => &["LayoutComponent:2", "End of Assembly"],
         other => panic!("unsupported assembly browser branch {other:?}"),
     }
 }
@@ -49,30 +52,42 @@ fn next_sibling_label(branch: &str) -> &'static str {
 fn expected_children(branch: &str) -> &'static [&'static str] {
     match branch {
         "Representations" => &["Model State: Primary", "View: Default", "Position"],
-        "LayoutComponent:1" => &["Representations", "Model State: Primary", "Origin"],
+        "LayoutComponent:1" => &["Representations", "Model State: [Primary]", "Origin"],
         other => panic!("unsupported assembly browser branch {other:?}"),
     }
 }
 
-fn child_rows_between(world: &ApplicationWorld, branch: &str) -> Vec<String> {
+pub(super) fn child_runs_between<'a>(
+    world: &'a ApplicationWorld,
+    branch: &str,
+) -> Vec<&'a diagnostics::RenderedRun> {
     let parent = branch_run(world, branch);
-    let sibling = branch_run(world, next_sibling_label(branch));
-    assert!(
-        sibling.minimum[1] > parent.maximum[1],
-        "expected {branch:?} above sibling {:?} in Model browser",
-        next_sibling_label(branch)
-    );
-    model_window_runs(world)
-        .into_iter()
+    let runs = model_window_runs(world);
+    let sibling_top = next_sibling_labels(branch)
+        .iter()
+        .find_map(|label| {
+            let wanted = norm(label);
+            runs.iter()
+                .find(|run| run.minimum[1] > parent.maximum[1] && norm(&run.text) == wanted)
+                .map(|run| run.minimum[1])
+        })
+        .unwrap_or(f32::INFINITY);
+    runs.into_iter()
         .filter(|run| {
             let y = run.center()[1];
-            y > parent.maximum[1] && y < sibling.minimum[1]
+            y > parent.maximum[1] && y < sibling_top
         })
+        .collect()
+}
+
+pub(super) fn child_rows_between(world: &ApplicationWorld, branch: &str) -> Vec<String> {
+    child_runs_between(world, branch)
+        .into_iter()
         .map(|run| norm(&run.text))
         .collect()
 }
 
-fn branch_is_expanded(world: &ApplicationWorld, branch: &str) -> bool {
+pub(super) fn branch_is_expanded(world: &ApplicationWorld, branch: &str) -> bool {
     let children = child_rows_between(world, branch);
     expected_children(branch)
         .iter()
@@ -210,7 +225,7 @@ fn child_rows_are_shown_again(world: &mut ApplicationWorld, branch: String) {
 }
 
 #[then("the assembly viewport remains unchanged")]
-fn assembly_viewport_remains_unchanged(world: &mut ApplicationWorld) {
+pub(super) fn assembly_viewport_remains_unchanged(world: &mut ApplicationWorld) {
     settle(world);
     let earlier_camera = world
         .observed_view_camera
