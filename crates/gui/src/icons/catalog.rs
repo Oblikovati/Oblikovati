@@ -40,6 +40,7 @@ glyph_catalog! {
     Collinear => "collinear",
     Parallel => "parallel",
     ParallelX => "parallel-x",
+    ParallelY => "parallel-y",
     Perpendicular => "perpendicular",
     Horizontal => "horizontal",
     Vertical => "vertical",

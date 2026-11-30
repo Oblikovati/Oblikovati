@@ -297,6 +297,7 @@ fn other_result_3d_sketch_work_axis(world: &mut ApplicationWorld) {
 }
 
 #[given("the user creates and edits 3D Sketch1 with the 3D Sketch ribbon visible")]
+#[given("the user creates and edits 3D Sketch1 with the 3D Sketch ribbon active")]
 fn create_and_edit_3d_sketch1_with_ribbon(world: &mut ApplicationWorld) {
     dispatch_spatial(world, GuiSpatialSketchAction::Start);
     assert_eq!(active_spatial_sketch(world).name(), Some("3D Sketch1"));
