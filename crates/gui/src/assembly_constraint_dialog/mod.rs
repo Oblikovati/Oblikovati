@@ -9,8 +9,8 @@ pub use crate::assembly_joint_dialog::*;
 pub use types::{
     GuiAssemblyConstraintAction, GuiAssemblyConstraintMode, GuiAssemblyConstraintState,
     GuiConflictChoice, GuiConflictDialogSnapshot, GuiConflictKind, GuiConstraintDialogSnapshot,
-    GuiDriveDialogSnapshot, GuiModifyDialogSnapshot, GuiRecoverDialogSnapshot, GuiRecoverStage,
-    GuiRecoverTreatment, GuiRelationshipEntry,
+    GuiConstraintUcsEntry, GuiDriveDialogSnapshot, GuiModifyDialogSnapshot,
+    GuiRecoverDialogSnapshot, GuiRecoverStage, GuiRecoverTreatment, GuiRelationshipEntry,
 };
 
 use crate::{

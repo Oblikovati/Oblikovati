@@ -91,7 +91,7 @@ impl<
                 }
             });
         let reach = self.ucs_triad_reach(document);
-        let triads = self
+        let mut triads: Vec<oblikovati_gui::GuiUcsTriad> = self
             .files
             .workspace()
             .session(document)
@@ -115,7 +115,7 @@ impl<
                         {
                             return None;
                         }
-                        Some(build_triad(
+                        let mut triad = build_triad(
                             Some(feature.id()),
                             feature.name().into(),
                             def.origin(),
@@ -123,12 +123,75 @@ impl<
                             def.y_dir(),
                             reach,
                             None,
-                        ))
+                        );
+                        triad.highlighted = pick::is_ucs_ref_highlighted(
+                            self.create_features.assembly_constraint.dialog.as_ref(),
+                            None,
+                            feature.name(),
+                        );
+                        Some(triad)
                     })
                     .collect()
             })
             .unwrap_or_default();
+        self.append_occurrence_ucs_triads(document, reach, &mut triads);
         GuiUcsState { active, triads }
+    }
+
+    fn append_occurrence_ucs_triads(
+        &self,
+        document: u64,
+        reach: f64,
+        out: &mut Vec<oblikovati_gui::GuiUcsTriad>,
+    ) {
+        let Ok(session) = self.files.workspace().session(document) else {
+            return;
+        };
+        let Some(rows) = session.snapshot().assembly.as_ref() else {
+            return;
+        };
+        let previews = &self.create_features.assembly_constraint.preview_transforms;
+        let dialog = self.create_features.assembly_constraint.dialog.as_ref();
+        for occ in rows
+            .iter()
+            .filter(|o| !o.suppressed && !o.hidden && !o.virtual_)
+        {
+            let Some(comp_doc) = self.files.document_reference(document, &occ.component) else {
+                continue;
+            };
+            let Ok(comp_session) = self.files.workspace().session(comp_doc) else {
+                continue;
+            };
+            let mut mat = [
+                1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+            ];
+            if let Some(preview) = previews.get(&occ.name) {
+                mat = *preview;
+            } else if occ.transform.len() == 16 {
+                mat.copy_from_slice(&occ.transform);
+            }
+            for feature in comp_session.snapshot().work_geometry.features() {
+                let PartFeatureDefinition::Ucs(def) = feature.definition() else {
+                    continue;
+                };
+                if !(feature.is_visible() && def.is_visible()) {
+                    continue;
+                }
+                let mut triad = build_triad(
+                    Some(feature.id()),
+                    feature.name().into(),
+                    pick::transform_point(&mat, def.origin()),
+                    pick::transform_dir(&mat, def.x_dir()),
+                    pick::transform_dir(&mat, def.y_dir()),
+                    reach,
+                    None,
+                );
+                triad.occurrence = Some(occ.name.clone());
+                triad.highlighted =
+                    pick::is_ucs_ref_highlighted(dialog, Some(&occ.name), feature.name());
+                out.push(triad);
+            }
+        }
     }
 
     pub(in crate::owner) fn ucs_command(&mut self, action: GuiUcsAction) -> Result<bool, String> {
@@ -142,6 +205,25 @@ impl<
             GuiUcsAction::Cancel => Ok(self.cancel_ucs()),
             GuiUcsAction::SetVisibility { feature, visible } => {
                 self.set_ucs_visibility(document, feature, visible)
+            }
+            GuiUcsAction::CreateAt {
+                origin,
+                x_dir,
+                y_dir,
+            } => {
+                let definition = UcsDefinition::new(origin, x_dir, y_dir, None, true)?;
+                self.files
+                    .commands(document)
+                    .map_err(|cause| cause.to_string())?
+                    .run("User Coordinate System", |snapshot, ids| {
+                        let name = snapshot.next_ucs_name();
+                        snapshot
+                            .create_ucs(&name, definition, ids)
+                            .map_err(|cause| oblikovati_api::Error(cause.to_string()))
+                    })
+                    .map_err(|cause| cause.to_string())?;
+                self.command_notice = Some(DesktopCommandNotice::Ready);
+                Ok(true)
             }
         }
     }

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Commit, conflict resolution, and solved transform application for Assembly Constraints.
+#[path = "owner_assembly_constraint_set.rs"]
+mod set;
+
 use super::owner_assembly_constraint::{ActiveConflictDraft, ActiveRecoverDraft};
 use super::*;
 use oblikovati_gui::{
@@ -9,7 +12,7 @@ use oblikovati_gui::{
 use oblikovati_model::assembly::{
     AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe,
 };
-use oblikovati_model::assembly_constraint::{AssemblyConstraintRef, solver};
+use oblikovati_model::assembly_constraint::{AssemblyConstraintRef, AssemblyConstraintTab, solver};
 
 impl<
     O: TransactionObserver,
@@ -27,6 +30,7 @@ impl<
     ) -> Result<bool, String> {
         let (
             mode,
+            tab,
             kind,
             solution,
             suppress,
@@ -52,6 +56,7 @@ impl<
             };
             (
                 d.mode,
+                d.tab,
                 d.relationship_kind(),
                 d.solution,
                 d.suppress,
@@ -64,6 +69,19 @@ impl<
                 lims,
             )
         };
+        if tab == AssemblyConstraintTab::ConstraintSet {
+            let Some(second) = seconds.first() else {
+                return Ok(false);
+            };
+            return self.commit_constraint_set(
+                document,
+                &first,
+                second,
+                &custom_name,
+                suppress,
+                close_on_success,
+            );
+        }
         let existing = self.all_relationships(document)?;
         let prior_inconsistent = match mode {
             GuiAssemblyConstraintMode::Edit(id) => existing
@@ -355,18 +373,19 @@ pub(super) fn apply_solved_transform(
     recipe: &AssemblyRelationshipRecipe,
 ) {
     let names = target_occurrences_for_recipe(recipe);
-    let movable = rows
-        .iter_mut()
-        .find(|occ| !occ.grounded && names.iter().any(|n| n == &occ.name));
-    let Some(occ) = movable else {
+    let Some(idx) = rows
+        .iter()
+        .position(|occ| !occ.grounded && names.iter().any(|n| n == &occ.name))
+    else {
         return;
     };
     let mut base = [
         1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
     ];
-    if occ.transform.len() == 16 {
-        base.copy_from_slice(&occ.transform);
+    if rows[idx].transform.len() == 16 {
+        base.copy_from_slice(&rows[idx].transform);
     }
-    let solved = solver::solve_occurrence_transform(&base, recipe, &occ.name);
-    occ.transform = solved.to_vec();
+    let movable_name = rows[idx].name.clone();
+    let solved = solver::solve_occurrence_transform_in_assembly(rows, &base, recipe, &movable_name);
+    rows[idx].transform = solved.to_vec();
 }

@@ -57,15 +57,22 @@ fn draw_single_triad(ui: &Ui, scale: [f32; 2], triad: &GuiUcsTriad) {
     let list = ui.get_background_draw_list();
 
     if let Some(x_px) = triad.x_pixel {
-        let active = triad.stage == Some(GuiUcsStage::PickXDirection);
+        let active = triad.highlighted || triad.stage == Some(GuiUcsStage::PickXDirection);
         draw_axis(&list, origin, logical(x_px), X_COLOR, "X", active);
     }
     if let Some(y_px) = triad.y_pixel {
-        let active = triad.stage == Some(GuiUcsStage::PickYDirection);
+        let active = triad.highlighted || triad.stage == Some(GuiUcsStage::PickYDirection);
         draw_axis(&list, origin, logical(y_px), Y_COLOR, "Y", active);
     }
     if let Some(z_px) = triad.z_pixel {
-        draw_axis(&list, origin, logical(z_px), Z_COLOR, "Z", false);
+        draw_axis(
+            &list,
+            origin,
+            logical(z_px),
+            Z_COLOR,
+            "Z",
+            triad.highlighted,
+        );
     }
 
     list.add_circle(origin, 5.0, ORIGIN_FILL)
@@ -74,6 +81,11 @@ fn draw_single_triad(ui: &Ui, scale: [f32; 2], triad: &GuiUcsTriad) {
     list.add_circle(origin, 5.0, ORIGIN_STROKE)
         .thickness(1.5)
         .build();
+    if triad.highlighted {
+        list.add_circle(origin, 9.0, ACTIVE_HANDLE_RING)
+            .thickness(2.0)
+            .build();
+    }
 }
 
 fn draw_axis(

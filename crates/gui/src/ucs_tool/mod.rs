@@ -30,12 +30,20 @@ impl GuiUcsStage {
 }
 
 /// Commands dispatched from ribbon, browser context menu, or keyboard for UCS.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum GuiUcsAction {
     Start,
     Redefine(FeatureId),
     Cancel,
-    SetVisibility { feature: FeatureId, visible: bool },
+    SetVisibility {
+        feature: FeatureId,
+        visible: bool,
+    },
+    CreateAt {
+        origin: [f64; 3],
+        x_dir: [f64; 3],
+        y_dir: [f64; 3],
+    },
 }
 
 impl GuiUcsAction {
@@ -46,10 +54,13 @@ impl GuiUcsAction {
             && state.document_type == Some(oblikovati_api::types::DOCUMENT_PART)
             && state.authoring == GuiAuthoringContext::Part
             && !state.transaction_open;
+        let in_assembly = state.document.is_some()
+            && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
+            && !state.transaction_open;
         match self {
-            Self::Start => in_part,
+            Self::Start | Self::CreateAt { .. } => in_part || in_assembly,
             Self::Redefine(feature) | Self::SetVisibility { feature, .. } => {
-                in_part
+                (in_part || in_assembly)
                     && state
                         .browser
                         .as_ref()
@@ -64,6 +75,7 @@ impl GuiUcsAction {
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiUcsTriad {
     pub feature: Option<FeatureId>,
+    pub occurrence: Option<String>,
     pub name: String,
     pub origin_world: [f64; 3],
     pub x_tip_world: [f64; 3],
@@ -74,6 +86,7 @@ pub struct GuiUcsTriad {
     pub y_pixel: Option<[i32; 2]>,
     pub z_pixel: Option<[i32; 2]>,
     pub stage: Option<GuiUcsStage>,
+    pub highlighted: bool,
 }
 
 /// Active interactive UCS placement view exposed to the GUI frame.
