@@ -419,4 +419,21 @@ pub(super) fn insert_controls(
             );
         });
     }
+    let (pos1, size1) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, pos1);
+    icons.command_button(
+        ui,
+        "ACAD",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartInsertAcad),
+        state,
+        size1,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("ACAD");
+            ui.separator();
+            ui.text("Imports an AutoCAD DWG drawing into the active 3D sketch.");
+        });
+    }
 }

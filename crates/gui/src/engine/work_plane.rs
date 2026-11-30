@@ -65,6 +65,14 @@ pub(super) fn sync_offset_plane(
     }) {
         create_dialogs.helical_curve.open_insert_points(commands);
     }
+    if selected.iter().any(|action| {
+        matches!(
+            action,
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad)
+        )
+    }) {
+        create_dialogs.helical_curve.open_acad_picker(commands);
+    }
     let work_plane = &mut create_dialogs.work_plane;
     let started_mode = selected.iter().rev().find_map(|action| match action {
         GuiShellAction::WorkPlane(crate::GuiWorkPlaneAction::Start(mode)) => Some(*mode),

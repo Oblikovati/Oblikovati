@@ -304,6 +304,12 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Line),
     },
     SearchableCommand {
+        label: "ACAD",
+        category: "3D Sketch > Insert > ACAD",
+        keywords: "dwg autocad import drawing",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad),
+    },
+    SearchableCommand {
         label: "Spline",
         category: "3D Sketch > Draw > Spline",
         keywords: "control vertex interpolation curve",

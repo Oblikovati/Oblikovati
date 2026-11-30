@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch toolbar and Helical Curve Properties dialog (#3918).
+pub(crate) mod acad_picker;
 pub(crate) mod bend_ui;
 pub(crate) mod constraint_visibility_ui;
 pub(crate) mod curve_on_face_ui;
@@ -94,6 +95,7 @@ pub(crate) struct HelicalCurveDialog {
     dock: crate::dockable_lifecycle::DockableState,
     toolbar: SpatialSketchToolbar,
     insert_points: insert_points_ui::SpatialInsertPointsDialog,
+    acad_picker: acad_picker::AcadImportPicker,
     document: Option<u64>,
     sketch: Option<DocumentSketchId>,
     edit_helix: Option<SketchEntityId>,
@@ -169,15 +171,20 @@ impl HelicalCurveDialog {
     }
 
     pub(crate) fn is_opening(&self) -> bool {
-        self.insert_points.is_opening()
+        self.insert_points.is_opening() || self.acad_picker.is_opening()
     }
 
     pub(crate) fn open_insert_points(&mut self, state: &GuiCommandState) {
         self.insert_points.open(state);
     }
 
+    pub(crate) fn open_acad_picker(&mut self, state: &GuiCommandState) {
+        self.acad_picker.open_picker(state);
+    }
+
     pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
         self.insert_points.close();
+        self.acad_picker.close();
         if self.document.take().is_some() {
             self.sketch = None;
             self.edit_helix = None;
@@ -195,6 +202,7 @@ impl HelicalCurveDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        self.acad_picker.synchronize(state);
         if self.document.is_none() {
             return;
         }
@@ -225,6 +233,15 @@ impl HelicalCurveDialog {
             self.insert_points.open(state);
         }
         self.insert_points.draw(ui, state, actions);
+        if actions.iter().any(|action| {
+            matches!(
+                action,
+                GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartInsertAcad)
+            )
+        }) {
+            self.acad_picker.open_picker(state);
+        }
+        self.acad_picker.draw(ui, actions);
         let pending_open = actions.iter().rev().find_map(|action| match action {
             GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenHelicalCurve) => Some(None),
             GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenEditHelicalCurve {
