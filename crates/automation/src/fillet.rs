@@ -6,9 +6,11 @@ use oblikovati_model::{
     history::{DocumentSnapshot, RecipeReservations},
 };
 mod certified;
+pub(crate) mod geom;
 mod wire;
 pub(crate) use certified::resolve_blend_body;
 pub use certified::{CertifiedFilletAccess, CertifiedFilletValidation};
+pub(crate) use geom::{merge_unique_keys, resolve_geom_edges};
 pub(crate) use wire::apply as apply_wire;
 pub(crate) type BlendTransaction = (
     (Vec<u8>, Option<crate::CertifiedPartCandidate>),

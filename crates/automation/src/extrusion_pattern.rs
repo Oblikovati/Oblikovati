@@ -15,7 +15,9 @@ use oblikovati_model::{
         circular_pattern::{
             CircularPatternDefinition, CircularPatternRecipe, CircularPatternSpacing,
         },
-        mirror::{MirrorDefinition, MirrorRecipe},
+        mirror::{
+            MirrorComputeMethod, MirrorDefinition, MirrorMode, MirrorRecipe, MirrorSolidOperation,
+        },
         rectangular_pattern::{RectangularPatternDefinition, RectangularPatternRecipe},
     },
     history::DocumentSnapshot,
@@ -35,42 +37,61 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     let policy = owner
         .resolution_policy()
         .ok_or_else(|| Error("extrusion pattern: expected a certified part resolution".into()))?;
+    owner.ensure_part(files, document).map_err(Error)?;
     let guid = files
         .workspace()
         .identity(document)
         .map_err(api_error)?
         .internal_name;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
     let value = request.args.0.unwrap_or_else(|| serde_json::json!({}));
     let (name_prefix, definition) = match request.kind.as_str() {
         KIND_MIRROR => (
             "Mirror",
             Pattern::Mirror(prepare_mirror(
-                snapshot,
+                owner,
+                files,
+                document,
+                guid,
                 serde_json::from_value(value).map_err(api_error)?,
             )?),
         ),
-        KIND_PATTERN_CIRCULAR => (
-            "CircularPattern",
-            Pattern::Circular(prepare_circular(
-                snapshot,
-                serde_json::from_value(value).map_err(api_error)?,
-            )?),
-        ),
-        _ => (
-            "RectangularPattern",
-            Pattern::Rectangular(prepare_rectangular(
-                snapshot,
-                serde_json::from_value(value).map_err(api_error)?,
-            )?),
-        ),
+        KIND_PATTERN_CIRCULAR => {
+            let snapshot = files
+                .workspace()
+                .session(document)
+                .map_err(api_error)?
+                .snapshot();
+            (
+                "CircularPattern",
+                Pattern::Circular(prepare_circular(
+                    snapshot,
+                    serde_json::from_value(value).map_err(api_error)?,
+                )?),
+            )
+        }
+        _ => {
+            let snapshot = files
+                .workspace()
+                .session(document)
+                .map_err(api_error)?
+                .snapshot();
+            (
+                "RectangularPattern",
+                Pattern::Rectangular(prepare_rectangular(
+                    snapshot,
+                    serde_json::from_value(value).map_err(api_error)?,
+                )?),
+            )
+        }
     };
-    let name = crate::fillet::next_name(snapshot, name_prefix)?;
-    owner.ensure_part(files, document).map_err(Error)?;
+    let name = {
+        let snapshot = files
+            .workspace()
+            .session(document)
+            .map_err(api_error)?
+            .snapshot();
+        crate::fillet::next_name(snapshot, name_prefix)?
+    };
     let prefix = owner.candidate_prefix(files, document).map_err(Error)?;
     let ((reply, candidate), transition) = crate::part_feature_transaction::create(
         files,
@@ -104,29 +125,78 @@ enum Pattern {
     Rectangular(RectangularPatternDefinition),
 }
 
-fn prepare_mirror(snapshot: &DocumentSnapshot, input: Mirror) -> Result<MirrorDefinition, Error> {
-    if !matches!(input.mode.trim(), "" | "features") {
-        return Err(Error(format!(
-            "mirror mode {:?}: expected features",
-            input.mode
-        )));
+fn prepare_mirror<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    owner: &dyn crate::PartUpdateAccess<O, W, F>,
+    files: &FileWorkspace<O, W, F>,
+    document: u64,
+    guid: oblikovati_model::identity::DocumentGuid,
+    input: Mirror,
+) -> Result<MirrorDefinition, Error> {
+    let origin = input
+        .origin
+        .map(|value| vector(value, "origin"))
+        .transpose()?
+        .unwrap_or([0.; 3]);
+    let normal = vector(input.normal.unwrap_or_default(), "normal")?;
+    match input.mode.trim() {
+        "" | "features" => {
+            if input.remove_original || !matches!(input.operation.trim(), "" | "newBody") {
+                return Err(Error(format!(
+                    "feature mirror removeOriginal={}, operation {:?}: expected feature replay with the source retained",
+                    input.remove_original, input.operation
+                )));
+            }
+            let snapshot = files
+                .workspace()
+                .session(document)
+                .map_err(api_error)?
+                .snapshot();
+            MirrorDefinition::new(MirrorRecipe::v1_features(
+                source_ids(snapshot, input.source_features)?,
+                origin,
+                normal,
+            ))
+            .map_err(Error)
+        }
+        "body" => {
+            let solid_operation = match input.operation.trim() {
+                "" | "newBody" => MirrorSolidOperation::NewSolid,
+                "join" => MirrorSolidOperation::Join,
+                other => {
+                    return Err(Error(format!(
+                        "mirror operation {other:?}: expected \"newBody\" or \"join\""
+                    )));
+                }
+            };
+            let session = files.workspace().session(document).map_err(api_error)?;
+            let history = session.history();
+            let current = owner.current_part(files, document).map_err(Error)?;
+            let target_body = current
+                .ordered_bodies()
+                .next()
+                .ok_or_else(|| Error("mirror body mode: no current solid body to mirror".into()))?
+                .body_reference_key(history, guid)
+                .map_err(Error)?
+                .to_vec();
+            MirrorDefinition::new(MirrorRecipe {
+                version: 2,
+                sources: Vec::new(),
+                origin,
+                normal,
+                mode: MirrorMode::Solid,
+                target_body: Some(target_body),
+                remove_original: input.remove_original,
+                solid_operation,
+                compute_method: MirrorComputeMethod::Identical,
+                included_surfaces: Vec::new(),
+                plane_ref: None,
+            })
+            .map_err(Error)
+        }
+        other => Err(Error(format!(
+            "mirror mode {other:?}: expected \"features\" or \"body\""
+        ))),
     }
-    if input.remove_original || !matches!(input.operation.trim(), "" | "newBody") {
-        return Err(Error(format!(
-            "feature mirror removeOriginal={}, operation {:?}: expected feature replay with the source retained",
-            input.remove_original, input.operation
-        )));
-    }
-    MirrorDefinition::new(MirrorRecipe::v1_features(
-        source_ids(snapshot, input.source_features)?,
-        input
-            .origin
-            .map(|value| vector(value, "origin"))
-            .transpose()?
-            .unwrap_or([0.; 3]),
-        vector(input.normal.unwrap_or_default(), "normal")?,
-    ))
-    .map_err(Error)
 }
 
 fn prepare_rectangular(

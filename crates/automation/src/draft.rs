@@ -9,7 +9,7 @@ use oblikovati_model::{
     history::{DocumentSnapshot, RecipeReservations},
 };
 
-mod geom;
+pub(crate) mod geom;
 mod refs;
 mod wire;
 pub(crate) use wire::apply;

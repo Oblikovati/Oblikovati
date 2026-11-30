@@ -19,15 +19,20 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
     request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
-    let input: Shell = serde_json::from_value(
-        request.args.0.unwrap_or_else(|| serde_json::json!({})),
-    )
-    .map_err(|cause| {
+    let mut raw = request.args.0.unwrap_or_else(|| serde_json::json!({}));
+    normalize_faces_geom(&mut raw)?;
+    let input: Shell = serde_json::from_value(raw).map_err(|cause| {
         Error(format!(
             "shell arguments: expected the canonical Shell object: {cause}"
         ))
     })?;
-    let openings = opening_keys(&input)?;
+    let explicit_openings = parse_face_refs(&input)?;
+    let geom_selectors = input.faces_geom.as_deref().unwrap_or_default();
+    if explicit_openings.is_empty() && geom_selectors.is_empty() {
+        return Err(Error(
+            "shell faceRefs []: expected at least one opening face or facesGeom selector".into(),
+        ));
+    }
     let document = crate::part_owner::active_part(files)?;
     let owner =
         replay.ok_or_else(|| Error("shell: expected a certified part replay owner".into()))?;
@@ -40,6 +45,8 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .identity(document)
         .map_err(api_error)?
         .internal_name;
+    let geom_openings = resolve_geom_faces(owner, files, document, guid, geom_selectors)?;
+    let openings = crate::fillet::merge_unique_keys(explicit_openings, geom_openings);
     let body = opening_body(owner, files, document, guid, &openings, &input)?;
     let snapshot = files
         .workspace()
@@ -61,23 +68,91 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     Ok(reply)
 }
 
-fn opening_keys(input: &Shell) -> Result<Vec<Vec<u8>>, Error> {
-    if input
-        .faces_geom
-        .as_ref()
-        .is_some_and(|faces| !faces.is_empty())
-    {
-        return Err(Error("shell facesGeom: expected named face references; geometric selectors are not supported".into()));
+fn normalize_faces_geom(value: &mut serde_json::Value) -> Result<(), Error> {
+    let Some(map) = value.as_object_mut() else {
+        return Ok(());
+    };
+    let Some(entry) = map.get_mut("facesGeom") else {
+        return Ok(());
+    };
+    if entry.is_null() {
+        return Ok(());
     }
-    let refs = input.face_refs.as_deref().unwrap_or_default();
-    if refs.is_empty() {
+    let Some(items) = entry.as_array_mut() else {
         return Err(Error(
-            "shell faceRefs []: expected at least one opening face".into(),
+            "shell facesGeom: expected an array of face selectors".into(),
         ));
+    };
+    for (index, item) in items.iter_mut().enumerate() {
+        let Some(obj) = item.as_object_mut() else {
+            return Err(Error(format!(
+                "shell facesGeom[{index}]: expected an object with centroid (or point) and normal"
+            )));
+        };
+        for key in obj.keys() {
+            if !matches!(key.as_str(), "point" | "centroid" | "normal") {
+                return Err(Error(format!(
+                    "shell facesGeom[{index}]: unknown key {key:?}; expected centroid (or point) and normal"
+                )));
+            }
+        }
+        if obj.contains_key("point") && obj.contains_key("centroid") {
+            return Err(Error(format!(
+                "shell facesGeom[{index}]: specify either point or centroid, not both"
+            )));
+        }
+        if let Some(point) = obj.remove("point") {
+            obj.insert("centroid".into(), point);
+        }
     }
-    refs.iter()
+    Ok(())
+}
+
+fn parse_face_refs(input: &Shell) -> Result<Vec<Vec<u8>>, Error> {
+    input
+        .face_refs
+        .as_deref()
+        .unwrap_or_default()
+        .iter()
         .map(|key| crate::reference_bytes::hex_bytes(key))
         .collect()
+}
+
+fn resolve_geom_faces<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    owner: &dyn crate::PartUpdateAccess<O, W, F>,
+    files: &FileWorkspace<O, W, F>,
+    document: u64,
+    guid: oblikovati_model::identity::DocumentGuid,
+    selectors: &[oblikovati_api::wire::featureargs::GeomFaceSel],
+) -> Result<Vec<Vec<u8>>, Error> {
+    let mut resolved = Vec::with_capacity(selectors.len());
+    for (index, sel) in selectors.iter().enumerate() {
+        let label = format!("shell facesGeom[{index}]");
+        let selector = crate::draft::geom::GeomFaceSelector {
+            point: sel.centroid.clone(),
+            normal: sel.normal.clone(),
+        };
+        let (_, face_key) =
+            crate::draft::geom::resolve_geom_face(owner, files, document, guid, &selector, &label)?;
+        resolved.push(face_key);
+    }
+    Ok(resolved)
+}
+
+#[cfg(test)]
+fn opening_keys(input: &Shell) -> Result<Vec<Vec<u8>>, Error> {
+    let refs = parse_face_refs(input)?;
+    if refs.is_empty()
+        && input
+            .faces_geom
+            .as_deref()
+            .is_none_or(|faces| faces.is_empty())
+    {
+        return Err(Error(
+            "shell faceRefs []: expected at least one opening face or facesGeom selector".into(),
+        ));
+    }
+    Ok(refs)
 }
 
 fn opening_body<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
