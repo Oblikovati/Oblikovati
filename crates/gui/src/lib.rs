@@ -453,7 +453,8 @@ mod marking_menu;
 mod marking_menu_layout;
 mod offset_plane;
 pub use assembly_free_move::{
-    FREE_MOVE_PROMPT, GuiAssemblyFreeMoveAction, GuiAssemblyFreeMoveState,
+    FREE_MOVE_GROUNDED_NOTICE, FREE_MOVE_PROMPT, GuiAssemblyFreeMoveAction,
+    GuiAssemblyFreeMoveState,
 };
 pub use assembly_placement::{GuiAssemblyPlacementAction, GuiAssemblyPlacementState};
 mod part_context_menu;
