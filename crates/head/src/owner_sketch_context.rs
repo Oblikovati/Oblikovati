@@ -17,6 +17,7 @@ pub(in crate::owner) struct SketchContextTarget {
     pub(in crate::owner) sketch: oblikovati_model::document_sketch::DocumentSketchId,
     pub(in crate::owner) dimension_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
     pub(in crate::owner) candidates: Vec<oblikovati_gui::GuiSketchCandidate>,
+    pub(in crate::owner) constraint_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
     pub(in crate::owner) selection_kind: Option<oblikovati_gui::GuiSketchSelectionContext>,
     pub(in crate::owner) close_loop: bool,
     pub(in crate::owner) spline_point: Option<(SketchEntityId, usize)>,
@@ -67,6 +68,7 @@ pub(in crate::owner) fn context_target(
         sketch: edit.sketch,
         dimension_candidates: dimensions.into_iter().map(|(_, id)| id).collect(),
         candidates: context_items(&points, &curves),
+        constraint_candidates: point_constraint_candidates(geometry, &points),
         selection_kind,
         close_loop,
         spline_point,
@@ -248,6 +250,28 @@ fn context_items(
             }),
     );
     candidates
+}
+
+fn point_constraint_candidates(
+    geometry: &Sketch2D,
+    points: &[(f64, SketchEntityId)],
+) -> Vec<oblikovati_model::sketch::SketchConstraintId> {
+    let mut out = Vec::new();
+    for &(_, pt) in points {
+        for constraint in geometry.constraints() {
+            if let oblikovati_model::sketch::PlanarConstraint::EllipseAxisAlignment {
+                ellipse, ..
+            } = constraint.relation
+                && geometry
+                    .ellipse(ellipse)
+                    .is_ok_and(|shape| shape.center() == pt)
+                && !out.contains(&constraint.id)
+            {
+                out.push(constraint.id);
+            }
+        }
+    }
+    out
 }
 
 fn context_kind_label(kind: &oblikovati_api::types::SketchEntityKind) -> String {

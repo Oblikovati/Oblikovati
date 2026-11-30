@@ -88,6 +88,20 @@ impl<
                 .is_some_and(|id| geometry.dimension_is_reference(id).unwrap_or(false)),
             dimension_candidates: target.dimension_candidates.clone(),
             candidates: target.candidates.clone(),
+            constraint_candidates: {
+                let visible: Vec<_> = self
+                    .sketch_constraint_marks()
+                    .into_iter()
+                    .filter(|mark| mark.sketch == edit.sketch)
+                    .map(|mark| mark.constraint)
+                    .collect();
+                target
+                    .constraint_candidates
+                    .iter()
+                    .copied()
+                    .filter(|id| visible.contains(id))
+                    .collect()
+            },
             relations,
             selection_kind: target.selection_kind,
             close_loop: target.close_loop,
@@ -184,12 +198,17 @@ impl<
         let has_glyph = match glyph {
             Some(id) => {
                 target.glyph == Some(id)
+                    || target.constraint_candidates.contains(&id)
                     || target
                         .glyph_candidates
                         .iter()
                         .any(|candidate| candidate.constraint == id)
             }
-            None => target.glyph.is_some() || !target.glyph_candidates.is_empty(),
+            None => {
+                target.glyph.is_some()
+                    || !target.glyph_candidates.is_empty()
+                    || !target.constraint_candidates.is_empty()
+            }
         };
         if target.token != token
             || target.document != edit.document

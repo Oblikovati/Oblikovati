@@ -247,6 +247,9 @@ impl<
     }
 
     pub(in crate::owner) fn takes_command_alias(&self) -> bool {
+        if let Some(crate::sketch_tool::SketchToolState::Offset(tool)) = &self.sketch_tool {
+            return tool.takes_command_alias();
+        }
         self.placement_state()
             .is_some_and(|tool| tool.takes_command_alias())
     }

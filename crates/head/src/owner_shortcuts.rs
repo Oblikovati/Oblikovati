@@ -19,7 +19,13 @@ impl<
             self.sketch_tool,
             Some(crate::sketch_tool::SketchToolState::Copy(_))
         );
-        if self.active_sketch_edit().is_none() || (self.sketch_tool.is_some() && !in_copy) {
+        let in_offset_alias = matches!(
+            &self.sketch_tool,
+            Some(crate::sketch_tool::SketchToolState::Offset(tool)) if tool.takes_command_alias()
+        );
+        if self.active_sketch_edit().is_none()
+            || (self.sketch_tool.is_some() && !in_copy && !in_offset_alias)
+        {
             self.sketch_alias.clear();
             return (false, None);
         }
@@ -50,6 +56,12 @@ impl<
                 ..
             }) if !self.sketch_alias.is_empty() => {
                 self.sketch_alias.clear();
+                if matches!(
+                    self.sketch_tool,
+                    Some(crate::sketch_tool::SketchToolState::Offset(_))
+                ) {
+                    return (false, None);
+                }
                 (true, None)
             }
             ViewportEvent::Focus(false) | ViewportEvent::Mapped(false) => {

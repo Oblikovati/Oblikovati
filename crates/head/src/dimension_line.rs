@@ -35,6 +35,9 @@ pub(in crate::owner) fn distance_line(
         } => offset_line(geometry, *point, *line, label, *linear_diameter),
         PlanarConstraint::Radius { curve, .. } => radial_line(geometry, *curve, label),
         PlanarConstraint::Diameter { curve, .. } => diameter_line(geometry, *curve, label),
+        PlanarConstraint::CircleOffset { source, offset, .. } => {
+            circle_offset_line(geometry, *source, *offset, label)
+        }
         _ => None,
     }
 }
@@ -100,6 +103,30 @@ pub(in crate::owner) fn diameter_line(
     };
     Some(MeasurementLine {
         line: [opposite, far],
+        witnesses: None,
+    })
+}
+fn circle_offset_line(
+    geometry: &Sketch2D,
+    source: oblikovati_model::sketch::SketchEntityId,
+    offset: oblikovati_model::sketch::SketchEntityId,
+    label: [f64; 2],
+) -> Option<MeasurementLine> {
+    let src = geometry.circle(source).ok()?;
+    let off = geometry.circle(offset).ok()?;
+    let center = geometry.point(src.center).ok()?.position;
+    let dx = label[0] - center[0];
+    let dy = label[1] - center[1];
+    let dist = dx.hypot(dy);
+    let (ux, uy) = if dist > 1e-9 {
+        (dx / dist, dy / dist)
+    } else {
+        (1., 0.)
+    };
+    let a = [center[0] + src.radius * ux, center[1] + src.radius * uy];
+    let b = [center[0] + off.radius * ux, center[1] + off.radius * uy];
+    Some(MeasurementLine {
+        line: [a, b],
         witnesses: None,
     })
 }

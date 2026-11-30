@@ -49,6 +49,13 @@ pub(super) fn relation_projection(
     if let PlanarConstraint::OffsetSplineDistance { offset, .. } = relation {
         return Ok((None, vec![sketch.offset_spline_column(*offset)?]));
     }
+    if let PlanarConstraint::CircleOffset { source, offset, .. } = relation {
+        let source_col =
+            sketch.variable_column(super::variables::SketchVariable::Radius(*source))?;
+        let offset_col =
+            sketch.variable_column(super::variables::SketchVariable::Radius(*offset))?;
+        return Ok((None, vec![source_col, offset_col]));
+    }
     if let PlanarConstraint::FixCircle { circle, .. } = relation {
         let shape = sketch.circle(*circle)?;
         let mut variables = sketch.point_variables(&[shape.center]);

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use oblikovati_gui::{
+    GuiCurvatureAction, GuiSketchChamferAction, GuiSketchOffsetAction, GuiSketchStretchAction,
+    GuiSketchTrimAction, GuiSplineAction,
+};
 use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
 impl<
     O: TransactionObserver,
@@ -334,10 +338,7 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_scale_command(action)
     }
-    fn sketch_stretch_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchStretchAction,
-    ) -> Result<bool, String> {
+    fn sketch_stretch_from_gui(&mut self, action: GuiSketchStretchAction) -> Result<bool, String> {
         self.sketch_stretch_command(action)
     }
     fn set_prompt_mode_from_gui(
@@ -347,28 +348,19 @@ impl<
     ) -> Result<bool, String> {
         self.set_prompt_mode_command(id, mode)
     }
-    fn sketch_chamfer_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchChamferAction,
-    ) -> Result<bool, String> {
+    fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
         self.sketch_chamfer_command(action)
     }
-    fn sketch_trim_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchTrimAction,
-    ) -> Result<bool, String> {
+    fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         self.sketch_trim_command(action)
     }
-    fn sketch_curvature_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiCurvatureAction,
-    ) -> Result<bool, String> {
+    fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
+        self.sketch_offset_command(action)
+    }
+    fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         self.sketch_curvature_command(action)
     }
-    fn sketch_spline_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSplineAction,
-    ) -> Result<bool, String> {
+    fn sketch_spline_from_gui(&mut self, action: GuiSplineAction) -> Result<bool, String> {
         self.sketch_spline_command(action)
     }
     fn delete_sketch_selection_from_gui(&mut self) -> Result<bool, String> {

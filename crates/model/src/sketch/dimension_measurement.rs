@@ -107,6 +107,13 @@ fn linear_measurement(
         CornerSetback { .. } => super::corner_setback::measure(variables),
         OffsetSplineDistance { signed: true, .. } => Ok(variables[0].clone()),
         OffsetSplineDistance { .. } => Ok(variables[0].abs()?),
+        CircleOffset { inward, .. } => {
+            if *inward {
+                Ok(variables[0].minus(&variables[1])?)
+            } else {
+                Ok(variables[1].minus(&variables[0])?)
+            }
+        }
         Radius { .. } | EllipseRadius { .. } | EllipseMinorRadius { .. } => {
             Ok(variables[0].clone())
         }

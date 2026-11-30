@@ -15,6 +15,7 @@ pub(crate) enum SketchToolState {
     Scale(Box<crate::owner::sketch_interaction::sketch_scale::SketchScaleState>),
     Stretch(Box<crate::owner::sketch_interaction::sketch_stretch::SketchStretchState>),
     Trim(Box<crate::owner::sketch_interaction::sketch_trim::SketchTrimState>),
+    Offset(Box<crate::owner::sketch_interaction::sketch_offset::SketchOffsetState>),
     Placement(Box<SketchPlacementState>),
     Geometric(Box<SketchGeometricState>),
     Dimension(Box<crate::sketch_dimension::SketchDimensionState>),
@@ -33,6 +34,7 @@ impl SketchToolState {
             Self::Scale(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Stretch(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Trim(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::Offset(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Placement(tool) => (tool.document, tool.sketch, tool.generation),
             Self::Text(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Fillet(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
@@ -57,6 +59,7 @@ impl SketchToolState {
             Self::Scale(_) => "Scale",
             Self::Stretch(_) => "Stretch",
             Self::Trim(_) => "Trim",
+            Self::Offset(_) => "Offset",
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",
             Self::Chamfer(_) => "Chamfer",
@@ -95,6 +98,24 @@ impl SketchToolState {
                 | Self::Scale(_)
                 | Self::Stretch(_)
                 | Self::Trim(_)
+                | Self::Offset(_)
         )
+    }
+    pub(crate) fn transform_preview(
+        &self,
+    ) -> Option<(
+        crate::HeadSketchEdit,
+        u64,
+        &Option<oblikovati_viewport::ViewportSketchPreview>,
+    )> {
+        match self {
+            Self::Move(tool) => Some((tool.edit, tool.generation, &tool.preview)),
+            Self::Copy(tool) => Some((tool.edit, tool.generation, &tool.preview)),
+            Self::Rotate(tool) => Some((tool.edit, tool.generation, &tool.preview)),
+            Self::Scale(tool) => Some((tool.edit, tool.generation, &tool.preview)),
+            Self::Stretch(tool) => Some((tool.edit, tool.generation, &tool.preview)),
+            Self::Offset(tool) => Some((tool.edit, tool.generation, &tool.preview)),
+            _ => None,
+        }
     }
 }

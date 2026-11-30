@@ -19,6 +19,7 @@ pub enum GuiSketchRepeat {
     Scale,
     Stretch,
     Trim,
+    Offset,
     Placement(crate::GuiSketchTool),
     Constraint(crate::GuiSketchConstraint),
 }
@@ -126,6 +127,8 @@ pub struct GuiSketchContext {
     pub dimension_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
     /// Every entity within reach; two or more is what Select Other is for.
     pub candidates: Vec<GuiSketchCandidate>,
+    /// Nearby visible constraint glyphs offered alongside entities in Select Other.
+    pub constraint_candidates: Vec<oblikovati_model::sketch::SketchConstraintId>,
     /// Geometric relations owned by the curve under the context pointer.
     pub relations: Vec<GuiSketchRelation>,
     /// Active selection kind when right-clicking empty sketch space.
@@ -175,6 +178,10 @@ fn repeat_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction
         GuiSketchRepeat::Trim => (
             "Trim",
             GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start),
+        ),
+        GuiSketchRepeat::Offset => (
+            "Offset",
+            GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start),
         ),
         GuiSketchRepeat::Placement(tool) => (
             match tool {
@@ -251,11 +258,12 @@ fn relation_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAct
     }
 }
 fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    let Some(context) = state
-        .sketch_context
-        .as_ref()
-        .filter(|context| context.dimension_candidates.len() + context.candidates.len() > 1)
-    else {
+    let Some(context) = state.sketch_context.as_ref().filter(|context| {
+        context.dimension_candidates.len()
+            + context.candidates.len()
+            + context.constraint_candidates.len()
+            > 1
+    }) else {
         return;
     };
     ui.menu("Select Other", || {
@@ -272,6 +280,14 @@ fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
                 actions.push(GuiShellAction::SelectSketchContextCandidate {
                     token: context.token,
                     entity: candidate.entity,
+                });
+            }
+        }
+        for (index, constraint) in context.constraint_candidates.iter().enumerate() {
+            if ui.menu_item(format!("Constraint##constraint-candidate-{index}")) {
+                actions.push(GuiShellAction::SelectContextConstraintGlyph {
+                    token: context.token,
+                    glyph: *constraint,
                 });
             }
         }

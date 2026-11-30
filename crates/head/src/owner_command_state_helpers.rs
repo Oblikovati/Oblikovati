@@ -100,4 +100,38 @@ impl<
             ..Default::default()
         }
     }
+
+    pub(super) fn gui_model_state_table(
+        &mut self,
+        document: u64,
+    ) -> Result<
+        (
+            bool,
+            Option<std::sync::Arc<oblikovati_api::wire::ModelStateTableView>>,
+        ),
+        String,
+    > {
+        let (generation, is_part) = {
+            let s = self
+                .files
+                .workspace()
+                .session(document)
+                .map_err(|e| e.to_string())?;
+            (s.generation(), s.snapshot().model_states.is_some())
+        };
+        let table = is_part
+            .then(|| {
+                let files = &self.files;
+                self.model_state_table_cache.get(document, generation, || {
+                    oblikovati_api::client::Client::new(oblikovati_automation::FileQueryHost::new(
+                        files,
+                    ))
+                    .model_states()
+                    .get_table(&oblikovati_api::json::EmptyObject::default())
+                    .map_err(|e| e.to_string())
+                })
+            })
+            .transpose()?;
+        Ok((is_part, table))
+    }
 }

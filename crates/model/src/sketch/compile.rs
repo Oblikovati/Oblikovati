@@ -221,6 +221,12 @@ fn equation(
                 side
             }),
         },
+        PlanarConstraint::CircleOffset {
+            parameter, inward, ..
+        } => PlanarEquation::CircleOffset {
+            target: positive_length_target(constraint, parameter, parameters, "circle offset")?,
+            inward,
+        },
         PlanarConstraint::EqualRadius { .. } => PlanarEquation::EqualRadius,
         PlanarConstraint::Diameter { parameter, .. } => PlanarEquation::ScalarLength {
             target: diameter_radius(constraint, parameter, parameters)?,

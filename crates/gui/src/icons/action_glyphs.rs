@@ -13,6 +13,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start) => IconGlyph::Rotate,
         GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start) => IconGlyph::Scale,
         GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Start) => IconGlyph::Stretch,
+        GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start) => IconGlyph::Offset,
         GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(_)) => {
             IconGlyph::FreeMove
         }

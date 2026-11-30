@@ -34,6 +34,8 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub stretch_dim_prompt_response: Option<bool>,
     pub stretch_geom_prompt_mode: oblikovati_gui::GuiPromptMode,
     pub stretch_geom_prompt_response: Option<bool>,
+    pub offset_loop_select: bool,
+    pub offset_constrain_offset: bool,
     pub clipboard: Option<crate::owner::sketch_interaction::sketch_copy::SketchClipboardPayload>,
     pub last_pointer: Option<[f64; 2]>,
     /// Where relative values are measured from; none means the sketch origin.
@@ -79,6 +81,8 @@ impl Default for SketchCommandMemory {
             stretch_dim_prompt_response: None,
             stretch_geom_prompt_mode: Default::default(),
             stretch_geom_prompt_response: None,
+            offset_loop_select: true,
+            offset_constrain_offset: true,
             clipboard: None,
             last_pointer: None,
             triad: None,

@@ -36,27 +36,7 @@ impl<
             ));
         };
         let drawing_projections = self.gui_drawing_projections()?;
-        let (generation, is_part) = {
-            let s = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|e| e.to_string())?;
-            (s.generation(), s.snapshot().model_states.is_some())
-        };
-        let model_state_table = is_part
-            .then(|| {
-                let files = &self.files;
-                self.model_state_table_cache.get(document, generation, || {
-                    oblikovati_api::client::Client::new(oblikovati_automation::FileQueryHost::new(
-                        files,
-                    ))
-                    .model_states()
-                    .get_table(&oblikovati_api::json::EmptyObject::default())
-                    .map_err(|e| e.to_string())
-                })
-            })
-            .transpose()?;
+        let (is_part, model_state_table) = self.gui_model_state_table(document)?;
         let mark_eligibility = self.part_mark_eligibility(document);
         let session = self
             .files
@@ -441,6 +421,7 @@ impl<
             sketch_chamfer: self.gui_sketch_chamfer_status(),
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),
+            sketch_offset: self.gui_sketch_offset_status(),
             sketch_text: self.gui_sketch_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),
             sketch_text_preset: self.gui_sketch_text_preset(),

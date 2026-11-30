@@ -130,6 +130,7 @@ pub use sketch::{
     inspect::*,
     line::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField},
     move_tool::{GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus},
+    offset_tool::{GuiSketchOffsetAction, GuiSketchOffsetStage, GuiSketchOffsetStatus},
     precise_input::{GuiPreciseMode, GuiPrecisePoint, GuiPreciseTarget, GuiTriadCommand},
     region_properties::GuiRegionPanel,
     rotate_tool::{

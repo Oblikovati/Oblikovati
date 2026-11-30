@@ -159,6 +159,10 @@ pub(super) fn modify(
             "Trim",
             GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start),
         ),
+        (
+            "Offset",
+            GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start),
+        ),
     ]
     .into_iter()
     .enumerate()

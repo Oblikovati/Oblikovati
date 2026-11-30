@@ -2,9 +2,9 @@
 //! Sketch editing services called by the desktop frame loop.
 use oblikovati_gui::{
     GuiCurvatureAction, GuiDimensionAction, GuiPromptId, GuiPromptMode, GuiSketchChamferAction,
-    GuiSketchConstraint, GuiSketchCopyAction, GuiSketchMoveAction, GuiSketchRotateAction,
-    GuiSketchScaleAction, GuiSketchStretchAction, GuiSketchTextAction, GuiSketchTool,
-    GuiSketchTrimAction, GuiSplineAction,
+    GuiSketchConstraint, GuiSketchCopyAction, GuiSketchMoveAction, GuiSketchOffsetAction,
+    GuiSketchRotateAction, GuiSketchScaleAction, GuiSketchStretchAction, GuiSketchTextAction,
+    GuiSketchTool, GuiSketchTrimAction, GuiSplineAction,
 };
 /// Route sketch editing to its owner; example: `work.edit_sketch_from_gui(true)?`.
 pub trait HeadSketchWork {
@@ -406,27 +406,23 @@ pub trait HeadSketchWork {
     }
     /// Update or finish the 2D Sketch Chamfer tool; example: `work.sketch_chamfer_from_gui(action)?`.
     fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
-        Err(format!(
-            "sketch chamfer {action:?}: expected an active sketch owner"
-        ))
+        missing_sketch_owner(&format!("sketch chamfer {action:?}"))
     }
     /// Start or cancel the sketch Trim tool; example: `work.sketch_trim_from_gui(action)?`.
     fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
-        Err(format!(
-            "sketch trim {action:?}: expected an active sketch owner"
-        ))
+        missing_sketch_owner(&format!("sketch trim {action:?}"))
+    }
+    /// Start, toggle, continue, or cancel the sketch Offset tool.
+    fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch offset {action:?}"))
     }
     /// Apply a curve display intent. Example: `work.sketch_curvature_from_gui(action)?`.
     fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
-        Err(format!(
-            "sketch curvature {action:?}: expected an active sketch owner"
-        ))
+        missing_sketch_owner(&format!("sketch curvature {action:?}"))
     }
     /// Apply a spline editing or placement intent.
     fn sketch_spline_from_gui(&mut self, action: GuiSplineAction) -> Result<bool, String> {
-        Err(format!(
-            "sketch spline {action:?}: expected an active sketch owner"
-        ))
+        missing_sketch_owner(&format!("sketch spline {action:?}"))
     }
     /// Open a text hit in a Ready sketch, for example `work.edit_sketch_text_at(pixel, window)?`.
     fn edit_sketch_text_at(
@@ -495,4 +491,8 @@ pub trait HeadSketchWork {
     fn sketch_preview(&self) -> Option<oblikovati_viewport::ViewportSketchPreview> {
         None
     }
+}
+
+fn missing_sketch_owner(action: &str) -> Result<bool, String> {
+    Err(format!("{action}: expected an active sketch owner"))
 }

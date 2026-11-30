@@ -147,6 +147,12 @@ pub enum PlanarConstraint {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         signed: bool,
     },
+    CircleOffset {
+        source: SketchEntityId,
+        offset: SketchEntityId,
+        parameter: u64,
+        inward: bool,
+    },
     CornerSetback {
         points: [SketchEntityId; 3],
         parameter: u64,
@@ -301,6 +307,11 @@ impl Sketch2D {
             }
             PlanarConstraint::OffsetSplineDistance { offset, .. } => {
                 self.offset_spline(*offset)?;
+                Vec::new()
+            }
+            PlanarConstraint::CircleOffset { source, offset, .. } => {
+                self.circle(*source)?;
+                self.circle(*offset)?;
                 Vec::new()
             }
             PlanarConstraint::EllipseRadius { ellipse, .. }
