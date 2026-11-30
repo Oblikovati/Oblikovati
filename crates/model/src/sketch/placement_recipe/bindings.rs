@@ -10,6 +10,7 @@ use crate::sketch::{
 pub enum SketchPlacementRelation {
     LineHorizontal(usize),
     LineVertical(usize),
+    Parallel([usize; 2]),
     Perpendicular([usize; 2]),
     EqualLength([usize; 2]),
     PointOnCircle { point: usize, circle: usize },
@@ -32,6 +33,10 @@ impl SketchPlacementRelation {
             }),
             Self::LineVertical(line) => Relation(PlanarConstraint::LineVertical {
                 line: member(line)?,
+            }),
+            Self::Parallel([a, b]) => Relation(PlanarConstraint::Lines {
+                lines: [member(a)?, member(b)?],
+                relation: crate::sketch::LineRelation::Parallel,
             }),
             Self::Perpendicular([a, b]) => Relation(PlanarConstraint::Lines {
                 lines: [member(a)?, member(b)?],

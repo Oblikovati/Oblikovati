@@ -66,6 +66,7 @@ fn circular_tool_menu(
         choices.push(GuiSketchTool::TangentArc);
     } else if primary == GuiSketchTool::ThreePointRectangle {
         choices.push(GuiSketchTool::Polygon);
+        choices.push(GuiSketchTool::SlotCenterToCenter);
     }
     circular_tool_choices(ui, state, actions, &identity, &choices);
 }

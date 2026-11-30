@@ -5,12 +5,35 @@ use super::*;
 impl SketchPlacementState {
     #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
     pub(crate) fn midpoint_awaits_center(&self) -> bool {
-        self.tool == crate::SketchPlacementTool::MidpointLine && self.accepted.is_empty()
+        matches!(
+            self.tool,
+            crate::SketchPlacementTool::MidpointLine
+                | crate::SketchPlacementTool::SlotCenterToCenter
+        ) && self.accepted.is_empty()
+    }
+
+    pub(super) fn capture_anchor_vertex(&mut self, point: [f64; 2]) {
+        if self.accepted.len() == 1
+            && matches!(
+                self.tool,
+                crate::SketchPlacementTool::MidpointLine
+                    | crate::SketchPlacementTool::SlotCenterToCenter
+            )
+        {
+            self.midpoint_vertex = self
+                .cursor_vertex
+                .filter(|(at, _)| *at == point)
+                .map(|(_, id)| id);
+        }
     }
 
     pub(super) fn bind_midpoint_vertex(&self, recipe: &mut SketchPlacementRecipe) {
         if let Some(id) = self.midpoint_vertex {
-            recipe.picked_points.insert(2, id);
+            let index = match self.tool {
+                crate::SketchPlacementTool::SlotCenterToCenter => 5,
+                _ => 2,
+            };
+            recipe.picked_points.insert(index, id);
         }
     }
 

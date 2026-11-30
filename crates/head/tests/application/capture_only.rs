@@ -54,6 +54,11 @@ const UNIMPLEMENTED_UPSTREAM_FEATURES: &[&str] = &[
     // evaluates to a positive-volume solid (~45.162 cm³); real zero-volume Mark rejection is
     // implemented and verified on genuine zero-volume parts in martensite + head tests.
     "mark-05 Mark reports a no-volume component",
+    // Mirror with Self Symmetric enabled on splines is not implemented yet, and the staged
+    // spline-two-slots-39-candidate.opd fixture does not reproduce the unknown Inventor spline
+    // deformation or 39->40 coupled DOF transition (see slot-center-to-center/FIXTURES.md).
+    "slot-center-to-center-10 Record the accepted numeric trial and its side effect",
+    "slot-center-to-center-11 Undo and redo the coupled visible change",
 ];
 
 pub(super) fn reason(

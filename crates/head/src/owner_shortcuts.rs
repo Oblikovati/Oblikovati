@@ -280,6 +280,7 @@ fn sketch_action(id: &str) -> Option<oblikovati_gui::GuiShellAction> {
         "sketch-spline-interpolation" => GuiSketchTool::SplineInterpolation,
         "sketch-bridge-curve" => GuiSketchTool::BridgeCurve,
         "sketch-polygon" => GuiSketchTool::Polygon,
+        "sketch-slot-center-to-center" => GuiSketchTool::SlotCenterToCenter,
         _ => return None,
     };
     Some(oblikovati_gui::GuiShellAction::PlaceSketchTool(tool))

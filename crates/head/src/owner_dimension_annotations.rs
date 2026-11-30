@@ -65,6 +65,26 @@ impl<
         Ok(output)
     }
 }
+fn fallback_dimension_text_point(
+    geometry: &oblikovati_model::sketch::Sketch2D,
+    id: oblikovati_model::sketch::SketchConstraintId,
+) -> Option<[f64; 2]> {
+    let relation = &geometry
+        .constraints()
+        .iter()
+        .find(|row| row.id == id)?
+        .relation;
+    let curve = match relation {
+        oblikovati_model::sketch::PlanarConstraint::Diameter { curve, .. }
+        | oblikovati_model::sketch::PlanarConstraint::Radius { curve, .. } => *curve,
+        _ => return None,
+    };
+    let arc = geometry.arc(curve).ok()?;
+    let center = geometry.point(arc.center).ok()?.position;
+    let start = geometry.point(arc.start).ok()?.position;
+    let radius = (start[0] - center[0]).hypot(start[1] - center[1]).max(0.2);
+    Some([center[0] + radius * 1.4, center[1] + radius * 1.4])
+}
 /// How far beside the sketch's last dimension the depth reads, in working units.
 const DEPTH_LABEL_STEP: f64 = 1.5;
 /// The stored text; a bare typed number reads with the unit the document gave it.
@@ -199,6 +219,7 @@ pub(super) fn dimension_annotation(
     let Some(position) = geometry
         .dimension_text_point(id)
         .map_err(|cause| cause.to_string())?
+        .or_else(|| fallback_dimension_text_point(geometry, id))
     else {
         return Ok(None);
     };

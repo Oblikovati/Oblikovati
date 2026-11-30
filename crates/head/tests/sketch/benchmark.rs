@@ -279,6 +279,18 @@ mod sketch_preferences_hud;
 #[path = "sketch-visibility/steps.rs"]
 mod sketch_visibility;
 #[cfg(target_os = "linux")]
+#[path = "slot-center-to-center/helpers.rs"]
+mod slot_center_to_center_helpers;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-to-center/measure_steps.rs"]
+mod slot_center_to_center_measure_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-to-center/placement_steps.rs"]
+mod slot_center_to_center_placement_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-to-center/width_edit_steps.rs"]
+mod slot_center_to_center_width_edit_steps;
+#[cfg(target_os = "linux")]
 #[path = "smooth/curves_and_curvature.rs"]
 mod smooth_curves_and_curvature;
 #[cfg(target_os = "linux")]
@@ -398,6 +410,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-two-point",
     "rotate",
     "scale",
+    "slot-center-to-center",
     "smooth",
     "spline-interpolation",
     "split",
