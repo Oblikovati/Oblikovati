@@ -77,6 +77,32 @@ impl<
     ) -> Option<(HeadSketchEdit, Option<[f64; 2]>)> {
         self.move_precise_target()
             .or_else(|| self.copy_precise_target())
+            .or_else(|| self.rotate_precise_target())
+    }
+
+    pub(in crate::owner) fn precise_transform_point(
+        &mut self,
+        tool: SketchToolState,
+        point: &oblikovati_gui::GuiPrecisePoint,
+    ) -> (SketchToolState, Result<(), String>) {
+        match tool {
+            SketchToolState::Move(mut t) => {
+                let r = self.precise_move_point(&mut t, point);
+                (SketchToolState::Move(t), r)
+            }
+            SketchToolState::Copy(mut t) => {
+                let r = self.precise_copy_point(&mut t, point);
+                (SketchToolState::Copy(t), r)
+            }
+            SketchToolState::Rotate(mut t) => {
+                let r = self.precise_rotate_point(&mut t, point);
+                (SketchToolState::Rotate(t), r)
+            }
+            other => (
+                other,
+                Err(format!("precise point {point:?}: expected a point tool")),
+            ),
+        }
     }
 
     pub(in crate::owner) fn reset_precise_triad(&mut self) {

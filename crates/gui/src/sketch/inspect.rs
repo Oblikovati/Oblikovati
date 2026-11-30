@@ -15,6 +15,7 @@ pub struct GuiMeasurePanel {
 pub enum GuiSketchRepeat {
     Move,
     Copy,
+    Rotate,
     Trim,
     Placement(crate::GuiSketchTool),
     Constraint(crate::GuiSketchConstraint),
@@ -156,6 +157,10 @@ fn repeat_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction
         GuiSketchRepeat::Copy => (
             "Copy",
             GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Start),
+        ),
+        GuiSketchRepeat::Rotate => (
+            "Rotate",
+            GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start),
         ),
         GuiSketchRepeat::Trim => (
             "Trim",

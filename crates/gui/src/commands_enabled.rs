@@ -65,6 +65,7 @@ impl GuiShellAction {
             Self::SketchTrim(action) => action.enabled(state),
             Self::SketchMove(action) => sketch_enabled::sketch_move(state, *action),
             Self::SketchCopy(action) => sketch_enabled::sketch_copy(state, *action),
+            Self::SketchRotate(action) => sketch_enabled::sketch_rotate(state, action),
             Self::SketchChamfer(_) => state.sketch_chamfer.is_some(),
             Self::PlaceSketchBlock(name) => {
                 state.authoring == GuiAuthoringContext::Sketch

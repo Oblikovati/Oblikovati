@@ -237,3 +237,49 @@ pub(super) fn sketch_copy(state: &GuiCommandState, action: crate::GuiSketchCopyA
         }
     }
 }
+
+pub(super) fn sketch_rotate(
+    state: &GuiCommandState,
+    action: &crate::GuiSketchRotateAction,
+) -> bool {
+    use crate::{GuiSketchRotateAction as Action, GuiSketchRotateStage as Stage};
+    match action {
+        Action::Start => state.sketch_at_ready && !state.transaction_open,
+        Action::Done
+        | Action::Select
+        | Action::SetOptimizeSingle(_)
+        | Action::SetCopy(_)
+        | Action::SetDimPolicy(_)
+        | Action::SetGeomPolicy(_)
+        | Action::SelectFeatureDimension
+        | Action::OpenParameters
+        | Action::SelectRecentAngle(_)
+        | Action::ConfirmPreciseCenter => state.sketch_rotate.is_some(),
+        Action::ChooseCenter => {
+            state
+                .sketch_rotate
+                .as_ref()
+                .is_some_and(|status| status.selection_count > 0 && status.stage != Stage::Center)
+                && !state.transaction_open
+        }
+        Action::SetAngle(_) | Action::SetAngleSelectedAll(_) => state
+            .sketch_rotate
+            .as_ref()
+            .is_some_and(|status| status.stage == Stage::Angle),
+        Action::RespondConstraintRemoval(_) => state
+            .sketch_rotate
+            .as_ref()
+            .is_some_and(|status| status.stage == Stage::ConfirmConstraintRemoval),
+        Action::Apply => {
+            state
+                .sketch_rotate
+                .as_ref()
+                .is_some_and(|status| status.stage == Stage::Angle && status.apply_enabled)
+                && !state.transaction_open
+        }
+        Action::CancelRejection => state
+            .sketch_rotate
+            .as_ref()
+            .is_some_and(|status| status.stage == Stage::ConstrainedRejection),
+    }
+}

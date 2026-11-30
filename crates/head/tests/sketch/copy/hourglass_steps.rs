@@ -324,6 +324,12 @@ fn source_remains_and_new_nearby_line(world: &mut ApplicationWorld) {
 
 #[when("precise input is disabled and optimization enabled and Done clicked")]
 fn disable_precise_enable_opt_and_done(world: &mut ApplicationWorld) {
+    if world.state().sketch_rotate.is_some() {
+        super::rotate_helpers::set_rotate_checkbox(world, "PreciseInput", false);
+        super::rotate_helpers::set_rotate_checkbox(world, "OptimizeforSingleSelection", true);
+        super::rotate_helpers::click_rotate_done(world);
+        return;
+    }
     h::set_copy_checkbox(world, "PreciseInput", false);
     assert!(diagnostics::window_geometry("Precise Input").is_none());
     h::set_copy_checkbox(world, "OptimizeforSingleSelection", true);

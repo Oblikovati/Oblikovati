@@ -322,6 +322,12 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_copy_command(action)
     }
+    fn sketch_rotate_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchRotateAction,
+    ) -> Result<bool, String> {
+        self.sketch_rotate_command(action)
+    }
     fn sketch_chamfer_from_gui(
         &mut self,
         action: oblikovati_gui::GuiSketchChamferAction,

@@ -132,6 +132,10 @@ pub use sketch::{
     move_tool::{GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus},
     precise_input::{GuiPreciseMode, GuiPrecisePoint, GuiPreciseTarget, GuiTriadCommand},
     region_properties::GuiRegionPanel,
+    rotate_tool::{
+        GuiSketchRotateAction, GuiSketchRotateDimPolicy, GuiSketchRotateGeomPolicy,
+        GuiSketchRotateStage, GuiSketchRotateStatus,
+    },
     text::*,
     trim::GuiSketchTrimAction,
 };
@@ -151,21 +155,8 @@ pub use application::ribbon_customization::GuiRibbonSettingsStore;
 mod extrude_handle;
 mod ucs_tool;
 pub use commands::{
-    GuiAuthoringContext, GuiAuxiliaryGuide, GuiAuxiliaryViewRequest, GuiBaseViewRequest,
-    GuiBrowserChoice, GuiCommandState, GuiDetailPropertiesEditRequest, GuiDetailViewRequest,
-    GuiDocumentStorage, GuiDrawingBreakBoundary, GuiDrawingBreakOutBoundary,
-    GuiDrawingCropBoundary, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingProjection,
-    GuiDrawingSectionAction, GuiDrawingSectionPropertiesEditRequest, GuiDrawingSectionViewRequest,
-    GuiDrawingShadedTriangle, GuiDrawingSliceLine, GuiDrawingViewAlignmentMode,
-    GuiDrawingViewAlignmentRequest, GuiExtrudeDistanceValidation, GuiExtrudeEditRequest,
-    GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover, GuiExtrudeProfilePick,
-    GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest, GuiLayoutComponent,
-    GuiMoveBodyRequest, GuiOffsetPlaneBase, GuiOffsetPlaneValidation, GuiParameterMutation,
-    GuiPartAssetKind, GuiPreviewImage, GuiProject, GuiProjectAction, GuiProjectGroup,
-    GuiProjectSettings, GuiProjectedViewRequest, GuiProjectedViewsCreateRequest, GuiSelectionMode,
-    GuiShellAction, GuiShellFeatureRequest, GuiSketchLineStyle, GuiWindowChrome, drawing_break::*,
-    drawing_break_out::*, drawing_crop::*, drawing_dimension::*, drawing_overlay::*,
-    drawing_slice::*,
+    drawing_break::*, drawing_break_out::*, drawing_crop::*, drawing_overlay::*, drawing_slice::*,
+    *,
 };
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,

@@ -11,6 +11,7 @@ pub(crate) enum SketchToolState {
     Block(Box<crate::owner::block_placement::SketchBlockPlacement>),
     Move(Box<crate::owner::sketch_move::SketchMoveState>),
     Copy(Box<crate::owner::sketch_interaction::sketch_copy::SketchCopyState>),
+    Rotate(Box<crate::owner::sketch_interaction::sketch_rotate::SketchRotateState>),
     Trim(Box<crate::owner::sketch_interaction::sketch_trim::SketchTrimState>),
     Placement(Box<SketchPlacementState>),
     Geometric(Box<SketchGeometricState>),
@@ -26,6 +27,7 @@ impl SketchToolState {
             Self::Block(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Move(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Copy(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::Rotate(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Trim(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Placement(tool) => (tool.document, tool.sketch, tool.generation),
             Self::Text(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
@@ -47,6 +49,7 @@ impl SketchToolState {
             Self::Block(_) => "Place Block",
             Self::Move(_) => "Move",
             Self::Copy(_) => "Copy",
+            Self::Rotate(_) => "Rotate",
             Self::Trim(_) => "Trim",
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",
@@ -71,10 +74,14 @@ impl SketchToolState {
         match self {
             Self::Move(tool) if tool.accepts_geometry() => Some(tool.edit),
             Self::Copy(tool) if tool.accepts_geometry() => Some(tool.edit),
+            Self::Rotate(tool) if tool.accepts_geometry() => Some(tool.edit),
             _ => None,
         }
     }
     pub(crate) fn is_move_copy_or_trim(&self) -> bool {
-        matches!(self, Self::Move(_) | Self::Copy(_) | Self::Trim(_))
+        matches!(
+            self,
+            Self::Move(_) | Self::Copy(_) | Self::Rotate(_) | Self::Trim(_)
+        )
     }
 }
