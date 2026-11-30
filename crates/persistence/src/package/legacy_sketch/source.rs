@@ -59,6 +59,20 @@ pub(super) struct LegacyDimension {
     pub kind: String,
     pub points: Vec<u64>,
     pub expression: String,
+    #[serde(default, rename = "parameterName", deserialize_with = "present_name")]
+    pub parameter_name: Option<String>,
     #[serde(default)]
     pub orientation: String,
+}
+
+fn present_name<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    let value = serde_yaml_ng::Value::deserialize(deserializer)?;
+    match value {
+        serde_yaml_ng::Value::String(name) if !name.is_empty() => Ok(Some(name)),
+        other => Err(serde::de::Error::custom(format!(
+            "dimension parameterName {other:?}: expected a nonempty string"
+        ))),
+    }
 }
