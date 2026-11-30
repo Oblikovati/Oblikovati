@@ -168,6 +168,15 @@ impl FileTypeList {
             )],
         }
     }
+    /// Excel spreadsheet formats accepted by the 3D Sketch Insert Points picker.
+    pub(crate) fn excel_points() -> Self {
+        Self {
+            rows: vec![(
+                "Excel Files (*.xls;*.xlsx)",
+                FileFilter::Extensions(&["xls", "xlsx"]),
+            )],
+        }
+    }
     /// What a row keeps; a row that is gone keeps everything.
     pub(crate) fn filter(&self, row: usize) -> FileFilter {
         self.rows

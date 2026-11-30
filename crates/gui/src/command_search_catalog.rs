@@ -304,6 +304,12 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Line),
     },
     SearchableCommand {
+        label: "Points",
+        category: "3D Sketch > Insert > Points",
+        keywords: "import points excel spreadsheet",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenInsertPoints),
+    },
+    SearchableCommand {
         label: "Construction",
         category: "3D Sketch > Format > Construction",
         keywords: "",

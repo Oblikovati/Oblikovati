@@ -6,6 +6,8 @@ pub(in crate::owner) mod curve_on_face;
 pub(in crate::owner) mod equation_curve;
 #[path = "owner_spatial_sketch_include.rs"]
 pub(in crate::owner) mod include_geometry;
+#[path = "owner_spatial_sketch_insert_points.rs"]
+pub(in crate::owner) mod insert_points;
 #[path = "owner_spatial_sketch_intersection.rs"]
 pub(in crate::owner) mod intersection;
 #[path = "owner_spatial_sketch_on_face.rs"]
@@ -419,6 +421,10 @@ impl<
             }
             GuiSpatialSketchAction::HideSelectedConstraint => {
                 self.hide_selected_spatial_constraint(document)
+            }
+            other @ (GuiSpatialSketchAction::OpenInsertPoints
+            | GuiSpatialSketchAction::ImportPoints { .. }) => {
+                self.spatial_insert_points_action(document, other)
             }
             _ => Ok(false),
         }
