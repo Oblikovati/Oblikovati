@@ -73,10 +73,24 @@ fn rejects_missing_duplicate_and_nonfinite_geometry() {
             vec![point(1, [0.; 3])],
             vec![line(2, 1, 3)],
         ),
+        SpatialSketch::new(
+            DocumentSketchId(1),
+            None,
+            vec![point(1, [0.; 3])],
+            vec![line(2, 1, 1)],
+        ),
     ];
     for result in invalid {
         assert!(result.is_err());
     }
+    let error = SpatialSketch::new(
+        DocumentSketchId(1),
+        None,
+        vec![point(1, [0.; 3])],
+        vec![line(2, 1, 1)],
+    )
+    .unwrap_err();
+    assert!(error.contains("repeats endpoint"), "{error}");
 }
 
 #[test]
