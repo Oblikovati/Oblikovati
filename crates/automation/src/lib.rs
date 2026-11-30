@@ -456,7 +456,8 @@ pub use drawing_views::{
     DRAWING_COMMAND_METHODS, DrawingViewProjectionAccess, prepare_base_view,
     with_current_drawing_part,
 };
-
+mod sketch3d;
+pub use sketch3d::{SKETCH3D_COMMAND_METHODS, SKETCH3D_QUERY_METHODS};
 mod wire_json;
 pub use wire_json::{decode_wire_arguments, encode_wire_reply};
 pub(crate) use wire_json::{decode_wire_arguments as decode, encode_wire_reply as encode};
