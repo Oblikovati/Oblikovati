@@ -60,7 +60,7 @@ impl<
         &self,
         document: u64,
     ) -> Result<GuiModelBrowser, String> {
-        let mut browser = self.gui_browser_snapshot(document)?;
+        let mut browser = self.gui_frame_browser(document)?;
         let Some(patterns) = self
             .create_features
             .assembly_pattern

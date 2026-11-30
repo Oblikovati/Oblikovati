@@ -11,8 +11,11 @@ use oblikovati_api::{
     wire::SketchArgs,
 };
 use oblikovati_gui::{GuiBrowserFeature, GuiBrowserSketch, GuiModelBrowser};
+#[path = "owner_browser/inspection_cache.rs"]
+mod inspection_cache;
 #[path = "owner_browser/occurrences.rs"]
 pub(super) mod occurrences;
+pub(super) use inspection_cache::PlanarInspectionSlot;
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -23,6 +26,14 @@ impl<
 > DesktopOwner<O, W, F, G, R, S>
 {
     pub(super) fn gui_browser_snapshot(&self, document: u64) -> Result<GuiModelBrowser, String> {
+        self.browser_snapshot(document, None)
+    }
+
+    fn browser_snapshot(
+        &self,
+        document: u64,
+        retained: Option<&inspection_cache::PlanarInspectionCache>,
+    ) -> Result<GuiModelBrowser, String> {
         let mut browser = self.gui_browser_root(document)?;
         if !browser.has_origin {
             return Ok(browser);
@@ -41,8 +52,14 @@ impl<
                 .sketch_continuity_resolver(&self.files, document)?;
             query = query.with_part_sketch_continuity(resolver);
         }
-        populate_browser(&mut browser, snapshot, &Client::new(query))?;
-        populate_blend_edit_seeds(&mut browser, snapshot, session.generation());
+        let client = Client::new(query);
+        populate_browser(&mut browser, snapshot, |sketch, index| {
+            let inspection = retained
+                .and_then(|cache| cache.inspection(sketch.id()))
+                .map_or_else(|| inspection_cache::sketch_inspection(&client, index), Ok);
+            browser_sketch(snapshot, sketch, inspection)
+        })?;
+        seeds::populate_blend_edit_seeds(&mut browser, snapshot, session.generation());
         self.populate_browser_edit_seeds(document, session, snapshot, &mut browser)?;
         occurrences::populate_browser_occurrences(&self.files, document, &mut browser)?;
         self.populate_assembly_selection_browser(document, &mut browser);
@@ -115,10 +132,13 @@ fn browser_kind(kind: DocumentType, sub_type: &str) -> oblikovati_gui::GuiBrowse
         _ => GuiBrowserKind::Part,
     }
 }
-fn populate_browser<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+fn populate_browser(
     browser: &mut GuiModelBrowser,
     snapshot: &oblikovati_model::history::DocumentSnapshot,
-    client: &Client<oblikovati_automation::FileQueryHost<'_, O, W, F>>,
+    mut browser_row: impl FnMut(
+        &oblikovati_model::document_sketch::PlacedSketch,
+        usize,
+    ) -> GuiBrowserSketch,
 ) -> Result<(), String> {
     browser.model_states = snapshot.model_states.clone();
     super::owner_blend::owner_ipart::populate_ipart_browser(browser, snapshot);
@@ -136,7 +156,7 @@ fn populate_browser<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .sketches()
         .iter()
         .enumerate()
-        .map(|(index, sketch)| browser_sketch(snapshot, sketch, index, client))
+        .map(|(index, sketch)| browser_row(sketch, index))
         .chain(
             snapshot
                 .sketches
@@ -396,20 +416,11 @@ fn extended_feature_name(
         .ok()?;
     Some(format!("{operation}, {shown}"))
 }
-fn browser_sketch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+fn browser_sketch(
     snapshot: &oblikovati_model::history::DocumentSnapshot,
     sketch: &oblikovati_model::document_sketch::PlacedSketch,
-    index: usize,
-    client: &Client<oblikovati_automation::FileQueryHost<'_, O, W, F>>,
+    inspection: Result<oblikovati_api::wire::SketchInfo, String>,
 ) -> GuiBrowserSketch {
-    let inspection = i64::try_from(index)
-        .map_err(|_| format!("browser sketch index {index}: expected an i64 index"))
-        .and_then(|sketch_index| {
-            client
-                .sketch()
-                .get(&SketchArgs { sketch_index })
-                .map_err(|cause| cause.to_string())
-        });
     GuiBrowserSketch {
         id: sketch.id(),
         visible: sketch.visible(),
@@ -461,35 +472,4 @@ fn exclusive_sketch_consumer(
     let first = consumers.next()?;
     // Go app/browser.go keeps a sketch at top level when several features share it.
     consumers.next().is_none().then(|| first.id())
-}
-fn populate_blend_edit_seeds(
-    browser: &mut GuiModelBrowser,
-    snapshot: &oblikovati_model::history::DocumentSnapshot,
-    generation: u64,
-) {
-    use oblikovati_model::feature::{part::PartFeatureDefinition, work_geometry::DatumLength};
-    for feature in snapshot.work_geometry.features() {
-        let (length, edge_count, chamfer) = match feature.definition() {
-            PartFeatureDefinition::Fillet(d) => (d.radius(), d.edges().len(), false),
-            PartFeatureDefinition::Chamfer(d) => (d.distance(), d.edges().len(), true),
-            _ => continue,
-        };
-        let radius = match length {
-            DatumLength::Constant(value) => format!("{value} cm"),
-            DatumLength::Parameter(id) => match snapshot.parameters.get(id) {
-                Some(parameter) => parameter.name.clone(),
-                None => continue,
-            },
-        };
-        let seed = oblikovati_gui::GuiFilletEditSeed {
-            generation,
-            radius,
-            edge_count,
-        };
-        if chamfer {
-            browser.chamfer_edits.insert(feature.id(), seed);
-        } else {
-            browser.fillet_edits.insert(feature.id(), seed);
-        }
-    }
 }
