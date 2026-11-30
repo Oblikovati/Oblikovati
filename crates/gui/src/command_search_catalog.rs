@@ -140,6 +140,16 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         },
     },
     SearchableCommand {
+        label: "Z Parallel",
+        category: "3D Sketch > Constrain > Z Parallel",
+        keywords: "parallel with z axis",
+        action: || {
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartParallelAxis(
+                SpatialAxis::Z,
+            ))
+        },
+    },
+    SearchableCommand {
         label: "XY Parallel",
         category: "3D Sketch > Constrain > XY Parallel",
         keywords: "x parallel parallel with xy plane",

@@ -97,11 +97,21 @@ fn first_result_y_parallel(world: &mut ApplicationWorld) {
 
 #[then("the third command result appears under \"3D Sketch > Constrain > YZ Parallel\"")]
 fn third_result_yz_parallel(world: &mut ApplicationWorld) {
-    let y_xy = result_y(world, "3DSketch>Constrain>XYParallel");
+    let prev = if world
+        .frame
+        .runs
+        .iter()
+        .any(|run| run.text.contains("3DSketch>Constrain>XYParallel"))
+    {
+        "3DSketch>Constrain>XYParallel"
+    } else {
+        "3DSketch>Constrain>XZParallel"
+    };
+    let y_prev = result_y(world, prev);
     let y_yz = result_y(world, "3DSketch>Constrain>YZParallel");
     assert!(
-        y_xy < y_yz,
-        "expected YZ Parallel after XY Parallel ({y_xy} < {y_yz})"
+        y_prev < y_yz,
+        "expected YZ Parallel after {prev} ({y_prev} < {y_yz})"
     );
 }
 

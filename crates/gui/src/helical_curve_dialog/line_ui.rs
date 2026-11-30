@@ -336,15 +336,21 @@ pub(crate) fn spatial_context_menu(
                 GuiSpatialSketchAction::ToggleShowConstraints(false),
             ));
         }
-        if let Some(poly_vis) = line.selected_point_spline_polygon_visible
-            && ui
+        if let Some(poly_vis) = line.selected_point_spline_polygon_visible {
+            if ui.menu_item("Activate Handle") {
+                actions.push(GuiShellAction::SpatialSketch(
+                    GuiSpatialSketchAction::ActivateSplineHandle,
+                ));
+            }
+            if ui
                 .menu_item_config("Polygon Visibility")
                 .selected(poly_vis)
                 .build()
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility,
-            ));
+            {
+                actions.push(GuiShellAction::SpatialSketch(
+                    GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility,
+                ));
+            }
         }
         if line.context_overlap_available && ui.menu_item("Select Other") {
             actions.push(GuiShellAction::SpatialSketch(

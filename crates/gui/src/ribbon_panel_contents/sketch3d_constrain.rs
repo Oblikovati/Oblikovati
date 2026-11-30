@@ -239,4 +239,21 @@ pub(crate) fn constrain_controls(
             ui.text("Select sketch geometry or spline handles.");
         });
     }
+    icons.cursor(ui, origin, [c4, 44.0]);
+    icons.command_button(
+        ui,
+        "Z Parallel",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartParallelAxis(SpatialAxis::Z)),
+        state,
+        w4,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Parallel with Z Axis");
+            ui.separator();
+            ui.text("Constrains selected linear geometry parallel to the Z axis.");
+            ui.text("Select sketch geometry or spline handles.");
+        });
+    }
 }

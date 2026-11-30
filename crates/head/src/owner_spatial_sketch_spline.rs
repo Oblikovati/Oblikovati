@@ -48,18 +48,31 @@ const CURVATURE_GOLD: Rgba = Rgba {
     a: 1.0,
 };
 
+/// An activated 3D spline endpoint tangent handle with optional axis-parallel constraint.
+#[derive(Clone, Debug)]
+pub(in crate::owner) struct ActiveSpatialSplineHandle {
+    pub sketch_id: DocumentSketchId,
+    pub endpoint_id: SketchEntityId,
+    pub adjacent_id: SketchEntityId,
+    pub dir: [f64; 3],
+    pub len: f64,
+    pub axis_constraint: Option<oblikovati_model::spatial_sketch::SpatialAxis>,
+}
+
 /// Active 3D Sketch control-vertex spline selection and construction-toggle presentation state.
 #[derive(Default)]
 pub(in crate::owner) struct SpatialSplineToolState {
     pub selected_spline: Option<(DocumentSketchId, SketchEntityId)>,
     pub curvature_splines: BTreeSet<(u64, u64)>,
     pub construction_just_enabled: bool,
+    pub active_handles: Vec<ActiveSpatialSplineHandle>,
 }
 
 impl SpatialSplineToolState {
     pub(in crate::owner) fn reset_for_sketch(&mut self) {
         self.selected_spline = None;
         self.construction_just_enabled = false;
+        self.active_handles.clear();
     }
 
     pub(in crate::owner) fn clear_selection(&mut self) {
@@ -247,6 +260,7 @@ pub(in crate::owner) fn append_spatial_splines(
             }
         }
     }
+    super::parallel::append_spline_handle_overlays(axes, sketch, state);
 }
 
 impl<

@@ -315,6 +315,9 @@ impl<
             GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility => {
                 self.toggle_selected_spline_polygon_visibility(document)
             }
+            GuiSpatialSketchAction::ActivateSplineHandle => {
+                self.activate_selected_spline_handle(document)
+            }
             GuiSpatialSketchAction::ToggleSelectedPointCenterPoint => {
                 self.toggle_selected_point_center_point(document)
             }
