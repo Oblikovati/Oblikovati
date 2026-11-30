@@ -141,7 +141,12 @@ pub(super) fn edit(
     }
     let edit = PreparedEdit::decode(method, request)?;
     let id = edit.document(owner.workspace().active_document())?;
-    if edit.requires_checkpoint_replay() {
+    let snapshot = owner
+        .workspace()
+        .session(id)
+        .ok()
+        .map(|session| session.snapshot());
+    if edit.requires_checkpoint_replay(snapshot) {
         return crate::checkpoint_replay::try_edit(owner, edit, id);
     }
     apply_edit(owner, edit, id)

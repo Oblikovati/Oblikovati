@@ -17,27 +17,28 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .as_deref_mut()
         .ok_or_else(|| missing_owner(document))?;
     owner.ensure_part(files, document).map_err(Error)?;
-    let errors = crate::part_feature_errors(
-        files
-            .workspace()
-            .session(document)
-            .map_err(api_error)?
-            .snapshot(),
-        owner.current_part(files, document).map_err(Error)?.health(),
-    )
-    .map_err(Error)?;
-    let bodies = owner.list_bodies(files, document).map_err(Error)?;
+    let evaluated = owner.current_part(files, document).map_err(Error)?;
     let snapshot = files
         .workspace()
         .session(document)
         .map_err(api_error)?
         .snapshot();
+    let errors = crate::part_feature_errors(snapshot, evaluated.health()).map_err(Error)?;
+    let bodies = evaluated
+        .ordered_bodies()
+        .filter(|body| !body.is_surface())
+        .count();
+    let document_name = files
+        .workspace()
+        .display_name(document)
+        .map_err(api_error)?
+        .to_owned();
     encode(&ModelTreeResult {
-        document: files.document_info(document).map_err(api_error)?.name,
+        document: document_name,
         parameters: Some(parameter_names(&snapshot.parameters)),
         sketches: count(snapshot.sketches.sketches().len(), "sketches")?,
         features: Some(feature_rows(&snapshot.work_geometry, &errors)),
-        bodies: count(bodies.len(), "bodies")?,
+        bodies: count(bodies, "bodies")?,
     })
 }
 
@@ -89,7 +90,7 @@ fn count(value: usize, field: &str) -> Result<i64, Error> {
 }
 
 fn no_arguments(encoded: &[u8]) -> Result<(), Error> {
-    if encoded.is_empty() {
+    if encoded.is_empty() || encoded == b"{}" {
         return Ok(());
     }
     let _: oblikovati_api::json::EmptyObject = crate::decode(METHOD_MODEL_TREE, encoded)?;

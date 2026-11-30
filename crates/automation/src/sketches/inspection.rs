@@ -43,6 +43,17 @@ pub(crate) fn query_with_datums<O: TransactionObserver, W: WorkspaceObserver, F:
 ) -> Result<Vec<u8>, Error> {
     let document = owner::active_sketch_host(files)?;
     let session = files.workspace().session(document).map_err(api_error)?;
+    query_session(session, document, method, request, editing, datums)
+}
+
+pub(crate) fn query_session<O: TransactionObserver>(
+    session: &oblikovati_session::DocumentSession<O>,
+    document: u64,
+    method: &str,
+    request: &[u8],
+    editing: Option<(u64, DocumentSketchId)>,
+    datums: Option<&WorkGeometryEvaluation>,
+) -> Result<Vec<u8>, Error> {
     if method == METHOD_SKETCH_GET {
         let args: SketchArgs = crate::decode(method, request)?;
         let id = sketch_at(session.snapshot(), args.sketch_index)?;
@@ -124,15 +135,37 @@ fn inspect_snapshot_with_datums(
     datums: Option<&WorkGeometryEvaluation>,
 ) -> Result<SketchInfo, Error> {
     let sketch = snapshot.sketches.get(id).map_err(api_error)?;
-    let structure = match datums {
-        Some(datums) => snapshot.analyze_document_sketch_with_datums(id, rank_tolerance, datums),
-        None => snapshot.analyze_document_sketch(id, rank_tolerance),
+    let health = match datums {
+        Some(datums) => snapshot.document_sketch_health_with_datums(id, datums),
+        None => snapshot.document_sketch_health(id),
     }
     .map_err(api_error)?;
+    let (dof, healthy) = match health {
+        PlacedSketchHealth::Current(SketchEvaluation::Numerical(report))
+            if report.termination == SolveTermination::Converged
+                && rank_tolerance
+                    == oblikovati_solve::nonlinear::SolveOptions::default().rank_tolerance =>
+        {
+            (
+                report.structure.degrees_of_freedom,
+                report.structure.status != ConstraintStatus::OverConstrained,
+            )
+        }
+        _ => {
+            let structure = match datums {
+                Some(datums) => {
+                    snapshot.analyze_document_sketch_with_datums(id, rank_tolerance, datums)
+                }
+                None => snapshot.analyze_document_sketch(id, rank_tolerance),
+            }
+            .map_err(api_error)?;
+            (structure.degrees_of_freedom, false)
+        }
+    };
     let mut summary = sketch_summary(snapshot, sketch, index, datums)?;
-    summary.dof = wire_count(structure.degrees_of_freedom)?;
+    summary.dof = wire_count(dof)?;
     summary.editing = editing == Some((document, id));
-    summary.healthy = current_health(snapshot, id, datums)?;
+    summary.healthy = healthy;
     Ok(summary)
 }
 
@@ -167,22 +200,6 @@ fn consuming_feature(snapshot: &DocumentSnapshot, sketch: DocumentSketchId) -> O
         .sketch_consumers(sketch)
         .next()
         .map(|feature| feature.name())
-}
-
-fn current_health(
-    snapshot: &DocumentSnapshot,
-    id: DocumentSketchId,
-    datums: Option<&WorkGeometryEvaluation>,
-) -> Result<bool, Error> {
-    let health = match datums {
-        Some(datums) => snapshot.document_sketch_health_with_datums(id, datums),
-        None => snapshot.document_sketch_health(id),
-    }
-    .map_err(api_error)?;
-    Ok(
-        matches!(health, PlacedSketchHealth::Current(SketchEvaluation::Numerical(report))
-        if report.termination == SolveTermination::Converged && report.structure.status != ConstraintStatus::OverConstrained),
-    )
 }
 
 fn plane_label(normal: [f64; 3]) -> &'static str {

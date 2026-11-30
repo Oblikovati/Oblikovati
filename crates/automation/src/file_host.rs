@@ -29,6 +29,7 @@ mod synchronization;
 pub use derived_links::DERIVED_COMMAND_METHODS;
 mod create;
 pub use create::creation_package;
+mod hot_dispatch;
 mod lifecycle;
 mod native_files;
 mod open;
@@ -155,6 +156,9 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
 {
     fn call(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
         let mut context = self.context.try_borrow_mut().map_err(|_| busy(method))?;
+        if let Some(reply) = context.hot_dispatch(method, request) {
+            return reply;
+        }
         if crate::marking_menu::METHODS.contains(&method) {
             let FileContext {
                 marking_menus,
@@ -269,14 +273,6 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             } = &mut *context;
             return crate::feature_lifecycle::delete(files, part_topology, request);
         }
-        if method == METHOD_MODEL_TREE {
-            let FileContext {
-                files,
-                part_topology,
-                ..
-            } = &mut *context;
-            return crate::model_tree::query(files, part_topology, request);
-        }
         if crate::FEATURE_LIFECYCLE_METHODS.contains(&method) {
             let FileContext {
                 files,
@@ -291,11 +287,6 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
 }
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext<'_, O, W, F> {
     fn owned_command(&mut self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
-        if [METHOD_SKETCH_LIST, METHOD_SKETCH_GET].contains(&method)
-            && let Some(reply) = self.part_sketch_inspection(method, request)?
-        {
-            return Ok(reply);
-        }
         if crate::DATUM_QUERY_METHODS.contains(&method)
             && (self.part_update.is_some() || self.part_topology.is_some())
         {

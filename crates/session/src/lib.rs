@@ -100,6 +100,16 @@ struct BoundedGroup {
     depth: u64,
 }
 
+#[derive(Default)]
+struct SketchProfileCache {
+    generation: Option<u64>,
+    entries: Vec<(
+        oblikovati_model::document_sketch::DocumentSketchId,
+        oblikovati_martensite::PrismResolutionPolicy,
+        Vec<oblikovati_martensite::SketchRegionMeasure>,
+    )>,
+}
+
 /// One document owner; observers can inspect snapshots but cannot mutate this owner.
 pub struct DocumentSession<O> {
     part_replay: Vec<part_replay_store::DocumentPartReplay>,
@@ -115,6 +125,7 @@ pub struct DocumentSession<O> {
     inference_scopes:
         std::collections::BTreeMap<u64, oblikovati_model::sketch::SketchInferenceCandidates>,
     inference_validation: std::cell::RefCell<sketch_inference_scope::ScopeValidationCache>,
+    sketch_profiles: std::cell::RefCell<SketchProfileCache>,
     history: DocumentEditHistory,
     observer: O,
     group: Option<BoundedGroup>,
@@ -154,6 +165,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
             editor_selection: Default::default(),
             inference_scopes: Default::default(),
             inference_validation: Default::default(),
+            sketch_profiles: Default::default(),
             history,
             observer,
             group: None,
@@ -170,6 +182,40 @@ impl<O: TransactionObserver> DocumentSession<O> {
         &self,
     ) -> &std::sync::Arc<std::collections::BTreeMap<String, DocumentSnapshot>> {
         &self.derived_sources
+    }
+
+    /// Measure certified bounded sketch regions, reusing cached results for the current snapshot generation.
+    pub fn sketch_region_measures(
+        &self,
+        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        policy: oblikovati_martensite::PrismResolutionPolicy,
+    ) -> Result<
+        Vec<oblikovati_martensite::SketchRegionMeasure>,
+        oblikovati_martensite::EvaluationFailure,
+    > {
+        let generation = self.history.generation();
+        if let Ok(cache) = self.sketch_profiles.try_borrow()
+            && cache.generation == Some(generation)
+            && let Some((_, _, measures)) = cache
+                .entries
+                .iter()
+                .find(|(id, cached_policy, _)| *id == sketch && *cached_policy == policy)
+        {
+            return Ok(measures.clone());
+        }
+        let measures = oblikovati_martensite::certified_sketch_region_measures(
+            self.snapshot(),
+            sketch,
+            policy,
+        )?;
+        if let Ok(mut cache) = self.sketch_profiles.try_borrow_mut() {
+            if cache.generation != Some(generation) {
+                cache.generation = Some(generation);
+                cache.entries.clear();
+            }
+            cache.entries.push((sketch, policy, measures.clone()));
+        }
+        Ok(measures)
     }
 
     /// Replace loaded Derived Part source snapshots attached to this session.
