@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Helpers for 3D Sketch Perpendicular canonical BDD scenarios (`sketch3d/perpendicular`).
-use super::super::super::*;
+use super::super::*;
 use oblikovati_gui::{GuiSpatialLineState, GuiSpatialSketchAction};
 use oblikovati_model::spatial_sketch::SpatialSketch;
 use oblikovati_viewport::{

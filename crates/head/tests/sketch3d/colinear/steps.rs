@@ -4,8 +4,6 @@
 mod helpers;
 #[path = "../parallel/steps.rs"]
 mod sketch3d_parallel;
-#[path = "../perpendicular/steps.rs"]
-mod sketch3d_perpendicular;
 #[path = "../tangent/steps.rs"]
 mod sketch3d_tangent;
 
