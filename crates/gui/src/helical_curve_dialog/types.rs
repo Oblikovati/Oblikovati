@@ -151,6 +151,16 @@ pub enum GuiSpatialSketchAction {
     StartSmooth,
     StartOnFace,
     StartCurveOnFace,
+    StartIncludeGeometry,
+    RepeatIncludeGeometry,
+    BreakIncludedCurveLink {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
+    OpenIncludedCurveProperties {
+        sketch: DocumentSketchId,
+        curve: SketchEntityId,
+    },
     StartShowConstraints,
     OpenConstraintVisibilityDialog,
     ToggleConstraintVisibilityFilter(GuiSpatialConstraintFilter),
@@ -269,6 +279,10 @@ impl GuiSpatialSketchAction {
             | Self::StartSmooth
             | Self::StartOnFace
             | Self::StartCurveOnFace
+            | Self::StartIncludeGeometry
+            | Self::RepeatIncludeGeometry
+            | Self::BreakIncludedCurveLink { .. }
+            | Self::OpenIncludedCurveProperties { .. }
             | Self::StartShowConstraints
             | Self::OpenConstraintVisibilityDialog
             | Self::ToggleConstraintVisibilityFilter(_)

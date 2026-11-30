@@ -102,8 +102,8 @@ pub use crate::helical_curve_dialog::line_types::{
     GuiConstraintVisibilityFilters, GuiConstraintVisibilityState, GuiSpatialArcMode,
     GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialCurveOnFaceState,
     GuiSpatialDimensionAnnotation, GuiSpatialDimensionEditorState, GuiSpatialDimensionState,
-    GuiSpatialLastCommand, GuiSpatialLineState, GuiSpatialMirrorPickMode, GuiSpatialMirrorState,
-    GuiSpatialPointState,
+    GuiSpatialIncludeGeometryState, GuiSpatialLastCommand, GuiSpatialLineState,
+    GuiSpatialMirrorPickMode, GuiSpatialMirrorState, GuiSpatialPointState,
 };
 pub use crate::helical_curve_dialog::transform_types::{
     GuiSpatialTransformInlineInput, GuiSpatialTransformMode, GuiSpatialTransformPickMode,

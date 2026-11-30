@@ -23,6 +23,7 @@ pub(crate) fn draw_overlays(
     };
     draw_coincident_error(ui, line, actions);
     super::curve_on_face_ui::draw_curve_on_face_error(ui, line, actions);
+    super::include_geometry_ui::draw_plus_marker(ui, line, area);
     super::bend_ui::draw_bend_palette(ui, line, area, actions);
     super::mirror_ui::draw_mirror_palette(ui, line, area, actions);
     super::transform_ui::draw_transform_toolbar(ui, line, area, actions);
@@ -249,6 +250,9 @@ pub(crate) fn spatial_context_menu(
         }
         return true;
     }
+    if super::include_geometry_ui::draw_included_curve_context_menu(ui, line, actions) {
+        return true;
+    }
     if line.selected_arc.is_some() {
         draw_repeat_action(ui, line, actions);
         if ui
@@ -392,57 +396,7 @@ pub(crate) fn spatial_context_menu(
 }
 
 fn draw_repeat_action(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<GuiShellAction>) {
-    use super::line_types::GuiSpatialLastCommand;
-    match line.last_command {
-        GuiSpatialLastCommand::Line => {
-            if ui.menu_item("Repeat Line") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::RepeatLine,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::ArcThreePoint => {
-            if ui.menu_item("Repeat Three Point Arc") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::RepeatArcThreePoint,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::ArcCenterPoint => {
-            if ui.menu_item("Repeat Center Arc") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::RepeatArcCenterPoint,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::Bend => {
-            if ui.menu_item("Repeat Bend") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::StartBend,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::Point => {
-            if ui.menu_item("Repeat Point") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::RepeatPoint,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::Mirror => {
-            if ui.menu_item("Repeat Mirror") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    GuiSpatialSketchAction::RepeatMirror,
-                ));
-            }
-        }
-        GuiSpatialLastCommand::Transform if ui.menu_item("Repeat 3D Transform") => {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::RepeatTransform,
-            ));
-        }
-        GuiSpatialLastCommand::Transform | GuiSpatialLastCommand::None => {}
-    }
+    super::include_geometry_ui::draw_repeat_action(ui, line, actions);
 }
 
 fn draw_selected_line_menu(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<GuiShellAction>) {

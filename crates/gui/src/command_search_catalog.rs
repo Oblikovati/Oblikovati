@@ -276,6 +276,14 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartCurveOnFace),
     },
     SearchableCommand {
+        label: "Include Geometry",
+        category: "3D Sketch > Draw > Include Geometry",
+        keywords: "project edge wireframe",
+        action: || {
+            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartIncludeGeometry)
+        },
+    },
+    SearchableCommand {
         label: "Construction",
         category: "3D Sketch > Format > Construction",
         keywords: "",

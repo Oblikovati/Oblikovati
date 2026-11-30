@@ -115,6 +115,27 @@ pub(super) fn draw_controls(
             ui.text("The curve is constrained to the part face.");
         });
     }
+    let (pos6, size6) = icons.appearance.cell(6);
+    icons.cursor(ui, origin, pos6);
+    icons.command_button(
+        ui,
+        "Include Geometry",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartIncludeGeometry),
+        state,
+        size6,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Include Geometry");
+            ui.separator();
+            ui.text(
+                "Copies model edges, 2D sketch geometry, and imported wireframe data into a 3D sketch.",
+            );
+            ui.text("The copies are associative and may be used as paths for a 3D sweep.");
+            ui.text("Similar to Project Geometry in a 2D sketch.");
+        });
+    }
 }
 
 pub(super) fn modify_controls(

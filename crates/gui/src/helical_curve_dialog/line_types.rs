@@ -137,6 +137,7 @@ pub enum GuiSpatialLastCommand {
     Point,
     Mirror,
     Transform,
+    IncludeGeometry,
 }
 
 /// Active selection target inside the 3D Sketch Mirror palette.
@@ -209,12 +210,24 @@ pub struct GuiSpatialCurveOnFaceState {
     pub selected_curve: Option<(DocumentSketchId, SketchEntityId)>,
 }
 
+/// Live UI state for interactive 3D Sketch Include Geometry selection.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiSpatialIncludeGeometryState {
+    pub active: bool,
+    pub plus_marker: bool,
+    pub edge_highlighted: bool,
+    pub selected_curve: Option<(DocumentSketchId, SketchEntityId)>,
+    pub selected_curve_construction: bool,
+    pub selected_curve_link_broken: bool,
+}
+
 /// Live UI state published by DesktopOwner for active 3D Sketch Line/Arc tools.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSpatialLineState {
     pub active: bool,
     pub point: GuiSpatialPointState,
     pub curve_on_face: GuiSpatialCurveOnFaceState,
+    pub include_geometry: GuiSpatialIncludeGeometryState,
     pub arc_mode: Option<GuiSpatialArcMode>,
     pub arc_stage: u8,
     pub first_point: Option<[f64; 3]>,

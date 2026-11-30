@@ -30,6 +30,9 @@ mod sketch3d_extend;
 #[path = "../sketch3d/fix/steps.rs"]
 mod sketch3d_fix;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/include_geometry/steps.rs"]
+mod sketch3d_include_geometry;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/line/steps.rs"]
 mod sketch3d_line;
 #[cfg(target_os = "linux")]
