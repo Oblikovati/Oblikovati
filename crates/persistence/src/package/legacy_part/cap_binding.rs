@@ -46,6 +46,16 @@ impl LegacyPartCandidate {
         target: &AuthoredFeature<PartFeatureDefinition>,
         verifier: &dyn LegacyCapBindingVerifier,
     ) -> Result<WorkPlaneDefinition, PackageCodecError> {
+        self.require_visible_face_offset(sequence)?;
+        self.migrate_cap_offset_for_stage(sequence, document, target, verifier)
+    }
+    pub(in crate::package) fn migrate_cap_offset_for_stage(
+        &self,
+        sequence: u64,
+        document: DocumentGuid,
+        target: &AuthoredFeature<PartFeatureDefinition>,
+        verifier: &dyn LegacyCapBindingVerifier,
+    ) -> Result<WorkPlaneDefinition, PackageCodecError> {
         let plane = self.validated_face_offset(sequence)?;
         let face = self.migrate_cap_face(&plane.face_key, document, target, verifier)?;
         Ok(legacy_offset_definition(face, plane.offset))
