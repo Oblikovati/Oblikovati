@@ -229,8 +229,10 @@ pub use fillet_panel::{
     GuiFilletV2Action, GuiFilletV2EditSeed, GuiFilletV2Pick, GuiFilletV2Preview,
     GuiFilletV2PreviewState, GuiFilletV2Request, GuiFilletVariablePoint,
 };
+mod assembly_constraint_dialog;
 mod assembly_mirror_dialog;
 mod assembly_pattern_dialog;
+mod browser_assembly_relationships;
 mod circular_pattern_dialog;
 mod combine_dialog;
 mod delete_face_dialog;
@@ -370,7 +372,7 @@ pub use thread_dialog::{
     GuiThreadAction, GuiThreadEditSeed, GuiThreadPick, GuiThreadPreview, GuiThreadPreviewState,
     GuiThreadRequest,
 };
-pub use {assembly_mirror_dialog::*, assembly_pattern_dialog::*};
+pub use {assembly_constraint_dialog::*, assembly_mirror_dialog::*, assembly_pattern_dialog::*};
 mod loft_dialog;
 mod move_body_dialog;
 pub use move_body_dialog::types::{

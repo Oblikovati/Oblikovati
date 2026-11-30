@@ -129,6 +129,7 @@ fn add_flush_relationship<O: TransactionObserver, W: WorkspaceObserver, F: Docum
             kind: oblikovati_model::assembly::AssemblyRelationshipKind::Flush,
             plane: plane.into(),
             offset,
+            ..Default::default()
         });
     commit_occurrence(files, owner, ordinal, candidate, "Add Flush Constraint")?;
     Ok(name)
@@ -165,6 +166,7 @@ fn add_rigid_relationship<O: TransactionObserver, W: WorkspaceObserver, F: Docum
         kind: oblikovati_model::assembly::AssemblyRelationshipKind::Rigid,
         plane: format!("{} <-> {}", first_row.name, second_row.name),
         offset: 0.0,
+        ..Default::default()
     };
     let (first_id, second_id) = (first_row.session_id, second_row.session_id);
     files

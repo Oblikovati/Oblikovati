@@ -161,6 +161,9 @@ fn envelopes_displays_select_bodies(world: &mut ApplicationWorld) {
 
 #[when("the user confirms the edit")]
 fn confirm_simplify_edit(world: &mut ApplicationWorld) {
+    if super::super::super::assembly_constraint_dialog::handle_confirm_edit(world) {
+        return;
+    }
     click_simplify_control(world, "OK");
     assert!(super::super::super::diagnostics::window_geometry(SIMPLIFY_WINDOW).is_none());
 }

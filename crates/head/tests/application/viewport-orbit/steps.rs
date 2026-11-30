@@ -248,6 +248,9 @@ fn click_cancel(world: &mut ApplicationWorld) {
 #[when("the user clicks OK")]
 #[when("the user chooses OK")]
 fn click_ok(world: &mut ApplicationWorld) {
+    if super::assembly_constraint_dialog::handle_ok(world) {
+        return;
+    }
     #[cfg(target_os = "linux")]
     if world.state().sketch_text.is_some() {
         let button = world.run_in_window("Format Text", "OK").center();
@@ -256,14 +259,8 @@ fn click_ok(world: &mut ApplicationWorld) {
         return;
     }
     if diagnostics::window_geometry("Copy Components").is_some() {
-        let button = world.run_in_window("Copy Components", "OK").center();
-        let pixel = diagnostics::pointer_pixels(button);
-        world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
-            oblikovati_viewport::ViewportInput::Motion {
-                position: pixel,
-                modifiers: Default::default(),
-            },
-        )]);
+        let pixel =
+            diagnostics::pointer_pixels(world.run_in_window("Copy Components", "OK").center());
         world.click(pixel);
         world.pump(Vec::new());
         world.pump(Vec::new());

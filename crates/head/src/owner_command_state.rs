@@ -301,6 +301,7 @@ impl<
             boundary_patch_pick: self.gui_boundary_patch_pick(document, session.generation()),
             mirror_preview: self.gui_mirror_preview(document, session.generation()),
             mirror_pick: self.gui_mirror_pick(document, session.generation()),
+            assembly_constraint: self.gui_assembly_constraint_state(document),
             assembly_mirror_pick: self.gui_assembly_mirror_pick(document, doc_gen),
             assembly_pattern_active: self.create_features.assembly_pattern.active,
             assembly_pattern_pick: self.gui_assembly_pattern_pick(document, doc_gen),
@@ -457,13 +458,7 @@ impl<
             look_at_available: self.look_at_plane()?.is_some(),
             document_generation: Some(session.generation()),
             certified_part_feature_available: self.part_scenes.certified_part_feature_available(),
-            fillet_selection: Some((
-                session.generation(),
-                self.chosen_model_edges(document)
-                    .iter()
-                    .map(|edge| edge.key.clone())
-                    .collect(),
-            )),
+            fillet_selection: Some((doc_gen, self.chosen_model_edge_keys(document))),
             fillet_available: self.part_scenes.edge_pick_available(),
             orientation_selection_available: self.chosen_model_face(document).is_some()
                 || session.selected_browser_body().is_some(),

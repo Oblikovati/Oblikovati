@@ -101,6 +101,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::BoundaryPatch(action) => action.enabled(state),
         GuiShellAction::CircularPattern(action) => action.enabled(state),
         GuiShellAction::Mirror(action) => action.enabled(state),
+        GuiShellAction::AssemblyConstraint(action) => action.enabled(state),
         GuiShellAction::AssemblyMirror(action) => action.enabled(state),
         GuiShellAction::AssemblyPattern(action) => action.enabled(state),
         GuiShellAction::FitMeshFace(action) => action.enabled(state),

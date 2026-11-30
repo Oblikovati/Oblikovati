@@ -231,6 +231,7 @@ pub(crate) fn forward_origin_pick(
     row: usize,
     actions: &mut Vec<crate::GuiShellAction>,
 ) {
+    crate::browser_assembly_relationships::forward_origin_pick(state, row, actions);
     if !state.assembly_pattern_active {
         return;
     }
