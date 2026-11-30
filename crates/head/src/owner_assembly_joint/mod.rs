@@ -393,6 +393,21 @@ impl<
         })
     }
 
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) fn assembly_joint_preview_transform(&self, occurrence: &str) -> Option<[f64; 16]> {
+        let raw = self
+            .create_features
+            .assembly_joint
+            .preview_transforms
+            .get(occurrence)?;
+        if raw.len() != 16 {
+            return None;
+        }
+        let mut out = [0.0; 16];
+        out.copy_from_slice(raw);
+        Some(out)
+    }
+
     pub(in crate::owner) fn assembly_joint_command(
         &mut self,
         action: GuiAssemblyJointAction,

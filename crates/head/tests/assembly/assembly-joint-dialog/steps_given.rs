@@ -329,7 +329,9 @@ fn given_configure_joint_limits_and_flags(
     world: &mut ApplicationWorld,
     step: &cucumber::gherkin::Step,
 ) {
-    if super::super::assembly_constraint_set::handle_given_set_first_flush_5mm(world) {
+    if super::super::assembly_constraint_set::handle_given_set_first_flush_5mm(world)
+        || super::super::common_relationship_edit::handle_given_enable_angle_limits_10_deg(world)
+    {
         return;
     }
     let txt = step.value.as_str();

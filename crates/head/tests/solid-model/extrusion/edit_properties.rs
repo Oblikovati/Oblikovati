@@ -96,7 +96,9 @@ fn depth_preview(world: &mut ApplicationWorld) {
 
 #[when("the user cancels the edit")]
 fn cancel_edit(world: &mut ApplicationWorld) {
-    if super::super::assembly_joint_dialog::handle_cancel_edit(world) {
+    if super::super::assembly_joint_dialog::handle_cancel_edit(world)
+        || super::super::common_relationship_edit::handle_cancel_edit(world)
+    {
         return;
     }
     for window in ["Shell", "Split", "Move Bodies", "Simplify"] {
