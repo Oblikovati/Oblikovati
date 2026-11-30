@@ -87,6 +87,8 @@ mod assembly_free_move;
 mod assembly_in_place_component;
 #[path = "../assembly/assembly-joint-dialog/steps.rs"]
 mod assembly_joint_dialog;
+#[path = "../assembly/occurrence-enabled/steps.rs"]
+mod assembly_occurrence_enabled;
 #[path = "../assembly/assembly-root-context-menu/steps.rs"]
 mod assembly_root_context_menu;
 #[path = "../assembly/assembly-simplify/steps.rs"]
