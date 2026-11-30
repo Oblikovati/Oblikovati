@@ -115,6 +115,29 @@ pub(super) fn modify_controls(
             ui.text("Trims a 3D sketch curve to the nearest intersecting curve.");
         });
     }
+    let (pos1, size1) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, pos1);
+    icons.command_button(
+        ui,
+        "Extend",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartExtend),
+        state,
+        size1,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Extend");
+            ui.separator();
+            ui.text(
+                "Extends a curve to the nearest intersecting curve or selected boundary geometry.",
+            );
+            ui.text("Pausing over a curve previews the extension and clicking applies it.");
+            ui.text(
+                "Creates a coincident constraint between the extended endpoint and boundary curve.",
+            );
+        });
+    }
 }
 
 pub(super) fn constrain_controls(

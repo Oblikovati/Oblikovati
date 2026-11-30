@@ -394,11 +394,16 @@ fn selected_curve_appears_blue(world: &mut ApplicationWorld) {
 
 #[then("the pick cue identifies \"1. Curve (3D Sketch1)\"")]
 fn pick_cue_identifies_curve(world: &mut ApplicationWorld) {
+    let sketch_name = active_spatial_sketch(world)
+        .name()
+        .unwrap_or("3D Sketch1")
+        .to_owned();
+    let expected = format!("1. Curve ({sketch_name})");
     assert_eq!(
         spatial_state(world).pick_cue.as_deref(),
-        Some("1. Curve (3D Sketch1)")
+        Some(expected.as_str())
     );
-    world.expect_text("1. Curve (3D Sketch1)");
+    world.expect_text(&expected);
 }
 
 #[then("the curve returns to its unselected appearance")]

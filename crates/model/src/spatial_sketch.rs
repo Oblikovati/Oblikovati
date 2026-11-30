@@ -37,6 +37,9 @@ pub use helix::{HelixFrame, SpatialSketchHelix};
 #[path = "spatial_sketch_spline.rs"]
 mod spline;
 pub use spline::SpatialSketchControlVertexSpline;
+#[path = "spatial_sketch_extend.rs"]
+mod extend;
+pub use extend::{SpatialLineExtendOutcome, plan_line_extend, ray_segment_intersection_3d};
 #[path = "spatial_sketch_trim.rs"]
 mod trim;
 pub use trim::{SpatialLineTrimOutcome, plan_line_trim, segment_segment_intersection_3d};
