@@ -131,6 +131,12 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
+        if method == METHOD_OPTIONS_LIST_GROUPS {
+            return self.list_owned_option_groups();
+        }
+        if self.is_part_option_request(method, request)? {
+            return self.part_option_command(method, request);
+        }
         let preferences = self.sketch_preferences.as_deref_mut().ok_or_else(|| {
             Error(format!("application option call {method:?}: expected an injected application preference owner"))
         })?;

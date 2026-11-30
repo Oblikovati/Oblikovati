@@ -32,6 +32,7 @@ pub use create::creation_package;
 mod lifecycle;
 mod native_files;
 mod open;
+mod part_preferences;
 mod sketch_construction;
 mod sketch_inspection;
 mod sketch_preferences;

@@ -12,6 +12,8 @@ use std::boxed::Box as StdBox;
 mod creation_history;
 #[path = "create/options.rs"]
 mod options;
+#[path = "create/part_options.rs"]
+mod part_options;
 fn create_call(
     files: &mut DiscoveryWorkspace,
     source: &mut QueryGuids,
