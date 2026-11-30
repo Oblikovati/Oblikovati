@@ -8,8 +8,9 @@ use martensite_tkbo::{
     bop_algo::BuilderFace,
     brep_algo_api::BRepAlgoAPIBuilderAlgo,
     profile_extrusion::{
-        ArcSense, DeclineCause, PlanarRegion, PlanarRegionSet, ProfileCurve, ProfileVertexId,
-        Resolution, SketchProfile, build_planar_regions,
+        ArcSense, DeclineCause, PlanarProofWorkLimit, PlanarRegion, PlanarRegionSet, ProfileCurve,
+        ProfileVertexId, Resolution, SketchProfile, build_planar_regions,
+        build_planar_regions_with_work,
     },
 };
 use martensite_tkbrep::{
@@ -44,11 +45,15 @@ impl ResolvedRegionList {
         profile: &SketchProfile,
         resolution: Resolution,
     ) -> Result<Self, EvaluationFailure> {
-        match build_planar_regions(profile, resolution) {
+        match build_planar_regions_with_work(
+            profile,
+            resolution,
+            PlanarProofWorkLimit::CurrentDefault,
+        ) {
             Ok(regions) => Ok(Self::Standard(Box::new(regions))),
-            Err(decline)
+            Err(failure)
                 if matches!(
-                    decline.cause,
+                    failure.decline().cause,
                     DeclineCause::SelfIntersecting { .. } | DeclineCause::BranchingProfile { .. }
                 ) =>
             {
@@ -56,7 +61,9 @@ impl ResolvedRegionList {
                     profile, resolution,
                 )?))
             }
-            Err(decline) => Err(Phase::Profile.operation(Entity::Body, decline)),
+            Err(failure) => Err(super::profile_decline::enrich_work_failure(
+                profile, failure,
+            )),
         }
     }
 

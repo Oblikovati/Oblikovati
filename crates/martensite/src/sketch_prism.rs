@@ -2,6 +2,7 @@
 mod boundary;
 pub(crate) mod intersecting;
 mod intersecting_cells;
+pub(crate) mod profile_decline;
 mod profile_offset;
 mod profile_pick;
 pub(crate) mod regions;

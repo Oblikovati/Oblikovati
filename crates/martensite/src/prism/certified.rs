@@ -101,6 +101,7 @@ pub(crate) fn retain_certified_tapered_prism(
 struct CertifiedPrismRegions<'a> {
     profile: &'a SketchProfile,
     regions: crate::sketch_prism::intersecting::ResolvedRegionList,
+    placement: super::certified_placement::CertifiedPlanePlacement,
     resolution: Resolution,
     maximum: f64,
 }
@@ -117,11 +118,20 @@ impl<'a> CertifiedPrismRegions<'a> {
                 ),
             ));
         };
-        let regions =
-            crate::sketch_prism::intersecting::ResolvedRegionList::build(profile, resolution)?;
+        let placement =
+            super::certified_placement::CertifiedPlanePlacement::new(&profile.plane, resolution)?;
+        // Certify in canonical XY and rigidly place the extruded solid onto the authored plane
+        // to avoid tilted-plane self-join certification declines on arcs and circles (#3918, #4212).
+        let canonical = placement.canonical_profile(profile);
+        let region_profile = canonical.as_ref().unwrap_or(profile);
+        let regions = crate::sketch_prism::intersecting::ResolvedRegionList::build(
+            region_profile,
+            resolution,
+        )?;
         Ok(Self {
             profile,
             regions,
+            placement,
             resolution,
             maximum,
         })
@@ -144,15 +154,16 @@ impl<'a> CertifiedPrismRegions<'a> {
         vector: [f64; 3],
         taper: Option<PrismTaper>,
     ) -> Result<CertifiedPrismSnapshot, EvaluationFailure> {
+        let local_vector = self.placement.to_local_vector(vector);
         let result = extrude(
             region,
-            vector,
+            local_vector,
             &ExtrudeOptions {
                 resolution: self.resolution,
             },
         )
         .map_err(|cause| Phase::Prism.operation(Entity::Body, cause))?;
-        let mut retained = retain_result(&result, taper, self.maximum)?;
+        let mut retained = retain_result(&result, &self.placement, taper, self.maximum)?;
         retained.vertex_sources = self
             .profile
             .vertices
@@ -165,6 +176,7 @@ impl<'a> CertifiedPrismRegions<'a> {
 
 fn retain_result(
     result: &OperationResult,
+    placement: &super::certified_placement::CertifiedPlanePlacement,
     taper: Option<PrismTaper>,
     maximum: f64,
 ) -> Result<CertifiedPrismSnapshot, EvaluationFailure> {
@@ -186,8 +198,36 @@ fn retain_result(
         .collect::<Result<Vec<_>, EvaluationFailure>>()?;
     let mut subentities = super::provenance::capture(result)?;
     let sources = super::provenance::source_shapes(result, &subentities)?;
+    let placed = placement.apply(
+        result.solid(),
+        &lineage,
+        &sources,
+        &mut subentities,
+        maximum,
+    )?;
+    let (solid_ref, lineage_ref, sources_ref, base_achieved) = match &placed {
+        Some(placed) => (
+            &placed.solid,
+            placed.lineage.as_slice(),
+            placed.sources.as_slice(),
+            placed.achieved,
+        ),
+        None => {
+            let achieved = result.achieved_tolerance();
+            (
+                result.solid().as_ref(),
+                lineage.as_slice(),
+                sources.as_slice(),
+                PrismAchievedTolerance {
+                    vertex: achieved.vertex,
+                    edge: achieved.edge,
+                    face: achieved.face,
+                },
+            )
+        }
+    };
     let (body, subentity_shapes, achieved_tolerance) = if let Some(taper) = taper {
-        let tapered = taper.apply(result.solid(), &lineage, &sources)?;
+        let tapered = taper.apply(solid_ref, lineage_ref, sources_ref)?;
         for (record, shape) in subentities
             .edges
             .iter_mut()
@@ -206,17 +246,8 @@ fn retain_result(
         (body, subentity_shapes, achieved)
     } else {
         let (body, subentity_shapes) =
-            snapshot::capture_prism_with_subentities(result.solid(), &lineage, &sources)?;
-        let achieved = result.achieved_tolerance();
-        (
-            body,
-            subentity_shapes,
-            PrismAchievedTolerance {
-                vertex: achieved.vertex,
-                edge: achieved.edge,
-                face: achieved.face,
-            },
-        )
+            snapshot::capture_prism_with_subentities(solid_ref, lineage_ref, sources_ref)?;
+        (body, subentity_shapes, base_achieved)
     };
     Ok(CertifiedPrismSnapshot {
         body,
