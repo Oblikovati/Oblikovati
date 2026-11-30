@@ -150,6 +150,10 @@ pub(super) fn modify(
             "Scale",
             GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start),
         ),
+        (
+            "Stretch",
+            GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Start),
+        ),
         ("Delete", GuiShellAction::DeleteSketchSelection),
         (
             "Trim",

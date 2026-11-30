@@ -13,6 +13,7 @@ pub(crate) enum SketchToolState {
     Copy(Box<crate::owner::sketch_interaction::sketch_copy::SketchCopyState>),
     Rotate(Box<crate::owner::sketch_interaction::sketch_rotate::SketchRotateState>),
     Scale(Box<crate::owner::sketch_interaction::sketch_scale::SketchScaleState>),
+    Stretch(Box<crate::owner::sketch_interaction::sketch_stretch::SketchStretchState>),
     Trim(Box<crate::owner::sketch_interaction::sketch_trim::SketchTrimState>),
     Placement(Box<SketchPlacementState>),
     Geometric(Box<SketchGeometricState>),
@@ -30,6 +31,7 @@ impl SketchToolState {
             Self::Copy(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Rotate(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Scale(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::Stretch(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Trim(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Placement(tool) => (tool.document, tool.sketch, tool.generation),
             Self::Text(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
@@ -53,6 +55,7 @@ impl SketchToolState {
             Self::Copy(_) => "Copy",
             Self::Rotate(_) => "Rotate",
             Self::Scale(_) => "Scale",
+            Self::Stretch(_) => "Stretch",
             Self::Trim(_) => "Trim",
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",
@@ -79,13 +82,19 @@ impl SketchToolState {
             Self::Copy(tool) if tool.accepts_geometry() => Some(tool.edit),
             Self::Rotate(tool) if tool.accepts_geometry() => Some(tool.edit),
             Self::Scale(tool) if tool.accepts_geometry() => Some(tool.edit),
+            Self::Stretch(tool) if tool.accepts_geometry() => Some(tool.edit),
             _ => None,
         }
     }
     pub(crate) fn is_move_copy_or_trim(&self) -> bool {
         matches!(
             self,
-            Self::Move(_) | Self::Copy(_) | Self::Rotate(_) | Self::Scale(_) | Self::Trim(_)
+            Self::Move(_)
+                | Self::Copy(_)
+                | Self::Rotate(_)
+                | Self::Scale(_)
+                | Self::Stretch(_)
+                | Self::Trim(_)
         )
     }
 }

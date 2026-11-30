@@ -330,6 +330,11 @@ fn connected_rect_changed(world: &mut ApplicationWorld) {
     let sketch = h::current_sketch(world);
     let after: Vec<[f64; 2]> = sketch.points().iter().map(|p| p.position).collect();
     let before = h::SCALE_MEM.with(|m| m.borrow().rect_points_before.clone());
+    let before = if before.is_empty() {
+        super::stretch_helpers::STRETCH_MEM.with(|m| m.borrow().points_before.clone())
+    } else {
+        before
+    };
     assert_ne!(after, before, "connected rectangle should deform");
 }
 
