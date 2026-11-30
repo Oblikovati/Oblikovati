@@ -96,7 +96,7 @@ pub(in super::super) fn stage_and_open_rigid_separated(world: &mut ApplicationWo
     world.pump(Vec::new());
 }
 
-pub(super) fn stage_and_open_insert_openings(world: &mut ApplicationWorld) {
+pub(in super::super) fn stage_and_open_insert_openings(world: &mut ApplicationWorld) {
     let root = scenario_root();
     let scratch = tempfile::tempdir().expect("tempdir for insert-openings");
     let asm_dst = scratch.path().join("insert-openings-relative.oad");
@@ -121,7 +121,7 @@ pub(super) fn stage_and_open_insert_openings(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-pub(super) fn stage_and_open_curved_unique(world: &mut ApplicationWorld) {
+pub(in super::super) fn stage_and_open_curved_unique(world: &mut ApplicationWorld) {
     let root = scenario_root();
     let scratch = tempfile::tempdir().expect("tempdir for curved-unique");
     let src_dir = root.join("fixtures/cad/assembly-constraint-curved-unique-candidate");
@@ -156,14 +156,14 @@ pub(super) fn occurrence_names(world: &mut ApplicationWorld) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub(super) fn first_occurrence(world: &mut ApplicationWorld) -> String {
+pub(in super::super) fn first_occurrence(world: &mut ApplicationWorld) -> String {
     occurrence_names(world)
         .into_iter()
         .next()
         .unwrap_or_else(|| "LayoutComponent:1".into())
 }
 
-pub(super) fn movable_occurrence(world: &mut ApplicationWorld) -> String {
+pub(in super::super) fn movable_occurrence(world: &mut ApplicationWorld) -> String {
     let names = occurrence_names(world);
     if let Some(browser) = world.state().browser
         && let Some(occ) = browser.occurrences.iter().find(|o| !o.grounded)
@@ -202,7 +202,7 @@ pub(super) fn relationship_by_kind(
         .unwrap_or_else(|| panic!("expected relationship of kind {kind:?}"))
 }
 
-pub(super) fn planar_face(occ: &str, id: &str, x: f64, nx: f64) -> AssemblyConstraintRef {
+pub(in super::super) fn planar_face(occ: &str, id: &str, x: f64, nx: f64) -> AssemblyConstraintRef {
     AssemblyConstraintRef::OccurrencePlanarFace {
         occurrence: occ.to_owned(),
         face_id: id.to_owned(),
@@ -211,7 +211,7 @@ pub(super) fn planar_face(occ: &str, id: &str, x: f64, nx: f64) -> AssemblyConst
     }
 }
 
-pub(super) fn curved_face(occ: &str, id: &str) -> AssemblyConstraintRef {
+pub(in super::super) fn curved_face(occ: &str, id: &str) -> AssemblyConstraintRef {
     AssemblyConstraintRef::OccurrenceCurvedFace {
         occurrence: occ.to_owned(),
         face_id: id.to_owned(),
@@ -221,7 +221,7 @@ pub(super) fn curved_face(occ: &str, id: &str) -> AssemblyConstraintRef {
     }
 }
 
-pub(super) fn circular_edge(occ: &str, id: &str) -> AssemblyConstraintRef {
+pub(in super::super) fn circular_edge(occ: &str, id: &str) -> AssemblyConstraintRef {
     AssemblyConstraintRef::OccurrenceCircularEdge {
         occurrence: occ.to_owned(),
         edge_id: id.to_owned(),
@@ -315,7 +315,7 @@ pub(super) fn create_face_angle(
     dispatch(world, GuiAssemblyConstraintAction::Accept);
 }
 
-pub(super) fn open_place_on(
+pub(in super::super) fn open_place_on(
     world: &mut ApplicationWorld,
     tab: AssemblyConstraintTab,
     type_index: u8,

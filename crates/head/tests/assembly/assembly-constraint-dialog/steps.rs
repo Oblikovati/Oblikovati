@@ -14,8 +14,10 @@ use super::*;
 use oblikovati_gui::GuiAssemblyConstraintAction;
 use setup::dispatch;
 pub(super) use setup::{
-    PLACE_TITLE as PLACE_CONSTRAINT_TITLE, ac_state, create_origin_constraint,
-    dispatch as dispatch_constraint, last_relationship, stage_and_open_rigid_separated,
+    PLACE_TITLE as PLACE_CONSTRAINT_TITLE, ac_state, circular_edge, create_origin_constraint,
+    curved_face, dispatch as dispatch_constraint, first_occurrence, last_relationship,
+    movable_occurrence, open_place_on, planar_face, stage_and_open_curved_unique,
+    stage_and_open_insert_openings, stage_and_open_rigid_separated,
 };
 
 pub(super) fn is_constraint_feature(world: &ApplicationWorld) -> bool {
