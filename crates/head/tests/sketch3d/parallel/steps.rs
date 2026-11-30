@@ -3,7 +3,7 @@
 #[path = "helpers.rs"]
 mod helpers;
 
-use super::super::*;
+use super::*;
 use cucumber::{given, then, when};
 use helpers::*;
 use oblikovati_gui::GuiSpatialSketchAction;
