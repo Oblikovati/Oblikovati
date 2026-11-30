@@ -27,8 +27,12 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::json;
 use std::path::Path;
 
+#[path = "body_brep/body_eval_cache.rs"]
+mod body_eval_cache;
 #[path = "body_brep/body_queries.rs"]
 mod body_queries;
+#[path = "body_brep/brep_advanced.rs"]
+mod brep_advanced;
 #[path = "body_brep/brep_ops.rs"]
 mod brep_ops;
 
