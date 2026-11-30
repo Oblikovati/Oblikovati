@@ -45,7 +45,7 @@ impl TransientBrepStore<'_> {
         }
     }
 
-    fn as_mut(&mut self) -> &mut TransientBrepRegistry {
+    pub(crate) fn as_mut(&mut self) -> &mut TransientBrepRegistry {
         match self {
             Self::Owned(reg) => reg,
             Self::Borrowed(reg) => reg,
