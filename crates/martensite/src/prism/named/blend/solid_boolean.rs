@@ -164,7 +164,10 @@ fn checked_boolean(
             "{operation} volume {} from {}: expected a nonempty solid with material changed by {kind}",
             after.volume, before.volume
         );
-        if kind == PrismBoolean::Cut && after.volume == before.volume {
+        if kind == PrismBoolean::Cut
+            && after.volume > 0.
+            && (after.volume - before.volume).abs() <= 1e-9 * before.volume.max(1.)
+        {
             // A touching tool can imprint edges without removing material. The accepted
             // target retains its original topology when the candidate is discarded.
             let faces = entities(target, ShapeEnum::Face)?.len();
