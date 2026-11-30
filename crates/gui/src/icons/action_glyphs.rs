@@ -290,6 +290,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartTangent) => {
             IconGlyph::Tangent
         }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartSmooth) => {
+            IconGlyph::Smooth
+        }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartOnFace) => {
             IconGlyph::OnFace
         }

@@ -89,6 +89,9 @@ impl CommandSearch {
         }
         let count =
             label_enabled.len() + label_disabled.len() + kw_enabled.len() + kw_disabled.len();
+        if count > 0 {
+            ui.text_disabled("Commands");
+        }
         let mut row_idx = 0usize;
         if draw_enabled_matches(ui, label_enabled, &mut row_idx, &mut first_action, actions) {
             return;

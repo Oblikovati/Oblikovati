@@ -2,6 +2,8 @@
 //! Interactive 3D Sketch Line authoring state, GUI snapshot, and actions.
 #[path = "owner_spatial_sketch_on_face.rs"]
 pub(in crate::owner) mod on_face;
+#[path = "owner_spatial_sketch_smooth.rs"]
+pub(in crate::owner) mod smooth;
 #[path = "owner_spatial_sketch_visibility.rs"]
 pub(in crate::owner) mod visibility;
 
@@ -52,6 +54,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub parallel: SpatialParallelToolState,
     pub perpendicular: SpatialPerpendicularToolState,
     pub tangent: SpatialTangentToolState,
+    pub smooth: smooth::SpatialSmoothToolState,
     pub on_face: on_face::SpatialOnFaceToolState,
     pub trim: super::trim::SpatialTrimToolState,
     pub extend: super::extend::SpatialExtendToolState,
@@ -217,6 +220,8 @@ impl<
             perpendicular_has_first: st.perpendicular.first_line.is_some(),
             tangent_active: st.tangent.active,
             tangent_has_first: st.tangent.first_spline.is_some(),
+            smooth_active: st.smooth.active,
+            smooth_has_first: st.smooth.first_spline.is_some(),
             on_face_active: st.on_face.active,
             on_face_has_source: st.on_face.source_point.is_some(),
             show_constraints_pick: st.fix.show_constraints_pick,
@@ -225,6 +230,7 @@ impl<
             visible_parallel_glyphs: visible_parallel_glyphs(sketch_id, st, spatial_snap),
             visible_perpendicular_glyphs: visible_perpendicular_glyphs(sketch_id, st, spatial_snap),
             visible_tangent_glyphs: visible_tangent_glyphs(sketch_id, st, spatial_snap),
+            visible_smooth_glyphs: smooth::visible_smooth_glyphs(sketch_id, st, spatial_snap),
             visible_coincident_glyphs: visibility::visible_coincident_glyphs(
                 sketch_id,
                 st,

@@ -60,6 +60,9 @@ mod sketch3d_point;
 #[path = "../sketch3d/show_constraints/steps.rs"]
 mod sketch3d_show_constraints;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/smooth_g2/steps.rs"]
+mod sketch3d_smooth_g2;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/split/steps.rs"]
 mod sketch3d_split;
 #[cfg(target_os = "linux")]

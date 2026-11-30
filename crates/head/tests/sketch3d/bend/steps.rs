@@ -68,6 +68,7 @@ fn no_command_active(world: &mut ApplicationWorld) {
                 && !st.parallel_active
                 && !st.perpendicular_active
                 && !st.tangent_active
+                && !st.smooth_active
                 && !st.on_face_active
                 && !st.show_constraints_pick
         );
