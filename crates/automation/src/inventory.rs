@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::*;
 use oblikovati_api::wire::METHOD_DOCUMENTS_LIST_ATTACHMENTS;
-const FILE_METHOD_GROUPS: [&[&str]; 29] = [
+const FILE_METHOD_GROUPS: &[&[&str]] = &[
     &DRAWING_COMMAND_METHODS,
     &drawing_sheets::SHEET_METHODS,
     &drawing_styles::STYLE_METHODS,
@@ -38,7 +38,8 @@ const FILE_METHOD_GROUPS: [&[&str]; 29] = [
 /// Example: `ScriptProgram { methods: file_host_methods(), ..program }` builds its Lua groups from these names.
 pub fn file_host_methods() -> Vec<String> {
     let mut methods: Vec<String> = FILE_METHOD_GROUPS
-        .into_iter()
+        .iter()
+        .copied()
         .flatten()
         .map(|method| (*method).into())
         .collect();
