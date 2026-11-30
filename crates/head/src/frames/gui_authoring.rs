@@ -63,6 +63,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::DrawingOverlay(action) => owner.drawing_overlay_from_gui(action),
         GuiShellAction::DrawingCrop(action) => owner.drawing_crop_from_gui(action),
         GuiShellAction::DrawingDimension(action) => owner.drawing_dimension_from_gui(action),
+        GuiShellAction::DrawingSheet(action) => owner.drawing_sheet_from_gui(action),
         GuiShellAction::SetDrawingViewAlignment(request) => {
             owner.drawing_view_alignment_from_gui(request)
         }

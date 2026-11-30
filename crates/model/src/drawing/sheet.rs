@@ -45,9 +45,40 @@ impl DrawingSheetRecipe {
             title_block: "Default".into(),
             title_block_at: BOTTOM_RIGHT_TITLE_BLOCK,
             revision: String::new(),
+            size_preset: String::new(),
+            exclude_from_count: false,
+            exclude_from_printing: false,
             views: Vec::new(),
             annotations: Vec::new(),
         }
+    }
+    /// Return the human-readable sheet size label shown in Edit Sheet and the title block.
+    pub fn display_size_label(&self) -> &str {
+        match self.size {
+            SHEET_SIZE_ANSI_A => "A",
+            SHEET_SIZE_ANSI_B => "B",
+            SHEET_SIZE_ANSI_C => "C",
+            SHEET_SIZE_ANSI_D => "D",
+            SHEET_SIZE_ANSI_E => "E",
+            SHEET_SIZE_A4 => "A4",
+            SHEET_SIZE_A3 => "A3",
+            SHEET_SIZE_A2 => "A2",
+            SHEET_SIZE_A1 => "A1",
+            SHEET_SIZE_A0 => "A0",
+            SHEET_SIZE_CUSTOM if !self.size_preset.is_empty() => &self.size_preset,
+            _ => "Custom Size (mm)",
+        }
+    }
+    /// Return the base sheet name with any trailing `:N` sheet number suffix removed.
+    pub fn base_name(&self) -> &str {
+        if let Some((prefix, suffix)) = self.name.rsplit_once(':')
+            && !prefix.is_empty()
+            && !suffix.is_empty()
+            && suffix.chars().all(|ch| ch.is_ascii_digit())
+        {
+            return prefix;
+        }
+        &self.name
     }
     /// Prepare a bordered paper format from canonical names.
     /// Example: `DrawingSheetRecipe::with_paper("Sheet:2", "a4", "portrait", [0.; 2])?`.

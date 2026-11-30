@@ -62,6 +62,7 @@ pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::DrawingSlice(action) => action.enabled(state),
         GuiShellAction::DrawingOverlay(action) => action.enabled(state),
         GuiShellAction::DrawingCrop(action) => action.enabled(state),
+        GuiShellAction::DrawingSheet(action) => action.enabled(state),
         GuiShellAction::Revolve(action) => action.enabled(state),
         GuiShellAction::Sweep(action) => action.enabled(state),
         GuiShellAction::Loft(action) => action.enabled(state),

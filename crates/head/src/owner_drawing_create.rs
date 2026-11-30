@@ -17,6 +17,8 @@ pub(super) mod drawing_general_table;
 pub(super) mod drawing_overlay;
 #[path = "owner_drawing_section.rs"]
 pub(super) mod drawing_section;
+#[path = "owner_drawing_sheets.rs"]
+pub(super) mod drawing_sheets;
 #[path = "owner_drawing_slice.rs"]
 pub(super) mod drawing_slice;
 #[path = "owner_drawing_text_note.rs"]

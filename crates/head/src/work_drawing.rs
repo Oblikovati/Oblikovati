@@ -152,6 +152,15 @@ macro_rules! drawing_work_methods {
                 "drawing dimension {action:?}: expected a drawing owner"
             ))
         }
+        /// Create, edit, activate, navigate, copy, delete, or format drawing sheets.
+        fn drawing_sheet_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingSheetAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "drawing sheet {action:?}: expected a drawing owner"
+            ))
+        }
     };
 }
 macro_rules! forward_drawing_work {
@@ -252,6 +261,12 @@ macro_rules! forward_drawing_work {
         ) -> Result<bool, String> {
             self.$owner.drawing_dimension_from_gui(action)
         }
+        fn drawing_sheet_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingSheetAction,
+        ) -> Result<bool, String> {
+            self.$owner.drawing_sheet_from_gui(action)
+        }
     };
 }
 macro_rules! impl_owner_drawing_work {
@@ -351,6 +366,12 @@ macro_rules! impl_owner_drawing_work {
             action: &oblikovati_gui::GuiDrawingDimensionAction,
         ) -> Result<bool, String> {
             self.drawing_dimension_action(action)
+        }
+        fn drawing_sheet_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiDrawingSheetAction,
+        ) -> Result<bool, String> {
+            self.drawing_sheet_action(action)
         }
     };
 }

@@ -136,6 +136,8 @@ mod drawing_overlay_view;
 mod drawing_projected_view;
 #[path = "../drawing/section-view/steps.rs"]
 mod drawing_section_view;
+#[path = "../drawing/sheets/steps.rs"]
+mod drawing_sheets;
 #[path = "../drawing/slice-view/steps.rs"]
 mod drawing_slice_view;
 #[path = "../drawing/text-note/steps.rs"]

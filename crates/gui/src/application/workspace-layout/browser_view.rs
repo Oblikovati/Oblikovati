@@ -76,6 +76,16 @@ pub(crate) struct BrowserView {
     pub highlighted_drawing_table: Option<String>,
     /// The drawing general table chosen for Edit via browser menu or double-click.
     pub edit_drawing_table: Option<String>,
+    /// The drawing sheet index selected in the drawing browser.
+    pub selected_drawing_sheet: Option<usize>,
+    /// A copied drawing sheet recipe held for Paste on the drawing browser root.
+    pub copied_drawing_sheet: Option<oblikovati_model::drawing::DrawingSheetRecipe>,
+    /// Pending Edit Sheet modal request for the given sheet index.
+    pub open_edit_sheet: Option<usize>,
+    /// Pending Create Sheet Format modal request for the given sheet index.
+    pub open_create_sheet_format: Option<usize>,
+    /// Set when Base View is chosen from a drawing sheet's context menu.
+    pub request_base_view: bool,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
     /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
@@ -250,6 +260,9 @@ impl BrowserView {
             || self.repeat_drawing_slice
             || self.edit_drawing_overlay.is_some()
             || self.repeat_drawing_overlay
+            || self.open_edit_sheet.is_some()
+            || self.open_create_sheet_format.is_some()
+            || self.request_base_view
             || self.body_properties.needs_frame()
             || self.find.needs_frame()
             || self.geometry.needs_frame()

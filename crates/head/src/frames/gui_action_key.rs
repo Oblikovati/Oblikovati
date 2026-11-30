@@ -30,6 +30,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::DrawingOverlay(_)
         | GuiShellAction::DrawingCrop(_)
         | GuiShellAction::DrawingDimension(_)
+        | GuiShellAction::DrawingSheet(_)
         | GuiShellAction::SetDrawingViewAlignment(_)
         | GuiShellAction::PlaceComponent { .. }
         | GuiShellAction::PlaceComponentFile { .. }

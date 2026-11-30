@@ -63,10 +63,20 @@ pub struct DrawingSheetRecipe {
     pub title_block_at: TitleBlockLocation,
     #[serde(default)]
     pub revision: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub size_preset: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub exclude_from_count: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub exclude_from_printing: bool,
     #[serde(default)]
     pub views: Vec<DrawingBaseViewDefinition>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub annotations: Vec<DrawingAnnotationDefinition>,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 fn zero_zones(count: &i64) -> bool {

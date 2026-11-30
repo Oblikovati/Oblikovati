@@ -32,6 +32,17 @@ pub(crate) fn root_row(
     };
     let glyph = crate::icons::document_glyph(kind);
     if !browser.has_origin {
+        if browser.kind == GuiBrowserKind::Drawing {
+            crate::browser::browser_drawing_sheet::drawing_root_row(
+                ui,
+                state,
+                &browser.name,
+                glyph,
+                view,
+                actions,
+            );
+            return;
+        }
         crate::browser::browser_art::prefix(ui, view, glyph, ui.cursor_screen_pos());
         ui.dummy([16., ui.text_line_height()]);
         ui.same_line_with_spacing(0., 4.);
