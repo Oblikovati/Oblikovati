@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Owned drawing recipes; geometry projection and referenced-document resolution are injected by the host.
 mod annotation;
+mod annotation_ext;
+pub use annotation_ext::{DrawingMarkupAnnotation, DrawingMarkupKind};
 mod arrowhead;
 mod border;
 mod break_out;
@@ -89,6 +91,8 @@ mod sheet_format;
 pub use sheet_format::DrawingSheetFormat;
 mod sheet_ops;
 pub use sheet_ops::DrawingSheetEdit;
+mod sheet_sketch;
+pub use sheet_sketch::{DrawingSheetSketch, DrawingSheetSketchEntity};
 mod slice_view;
 pub use slice_view::{
     DrawingSliceEdit, DrawingSliceSpec, are_related_views, extract_slice_line, next_slice_name,
@@ -101,6 +105,7 @@ mod table;
 pub use standard::{DRAWING_STANDARD_PRESETS, DrawingStandardPreset};
 mod validation;
 mod view;
+mod view_api_ops;
 pub use annotation::DrawingAnnotationDefinition;
 pub use document::DrawingDocument;
 pub use error::DrawingError;

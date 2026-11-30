@@ -30,6 +30,15 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 request,
             );
         }
+        if crate::drawing_api::handles(method) {
+            return crate::drawing_api::apply(
+                self.files,
+                self.drawing_views,
+                replay,
+                method,
+                request,
+            );
+        }
         if method == METHOD_DRAWING_VIEWS_ADD_BASE {
             let result = crate::drawing_views::add_base(
                 self.files,

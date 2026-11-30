@@ -351,6 +351,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         }
         if crate::DRAWING_COMMAND_METHODS.contains(&method)
             || crate::drawing_annotations::ANNOTATION_METHODS.contains(&method)
+            || crate::drawing_api::handles(method)
         {
             return self.drawing_view_command(method, request);
         }

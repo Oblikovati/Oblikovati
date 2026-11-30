@@ -48,7 +48,12 @@ recipe_spelling!(view_kind, DrawingViewType, {
     DRAWING_VIEW_PROJECTED => "projected",
     DRAWING_VIEW_AUXILIARY => "auxiliary",
     DRAWING_VIEW_SECTION => "section",
-    DRAWING_VIEW_DETAIL => "detail"
+    DRAWING_VIEW_DETAIL => "detail",
+    DRAWING_VIEW_BREAK => "break",
+    DRAWING_VIEW_SLICE => "slice",
+    DRAWING_VIEW_BREAKOUT => "breakout",
+    DRAWING_VIEW_DRAFT => "draft",
+    DRAWING_VIEW_OVERLAY => "overlay"
 });
 
 recipe_spelling!(title_block_location, TitleBlockLocation, {

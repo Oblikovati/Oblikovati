@@ -96,6 +96,7 @@ impl DrawingDocument {
             revision: String::new(),
             views: Vec::new(),
             annotations: Vec::new(),
+            sketches: Vec::new(),
             ..template
         };
         if sheet.title_block.is_empty() {
@@ -214,6 +215,7 @@ impl DrawingDocument {
             exclude_from_printing: false,
             views: Vec::new(),
             annotations: Vec::new(),
+            sketches: Vec::new(),
             ..sheet
         };
         let format = DrawingSheetFormat::from_blank_sheet(prototype.clone()).or_else(|_| {
