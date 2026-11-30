@@ -42,6 +42,7 @@ pub(crate) fn draw_viewport_overlays(
     constraint_glyphs::draw_constraint_glyphs(ui, request)
 }
 pub(crate) mod copy_tool;
+pub(crate) mod mirror_tool;
 pub(crate) mod move_tool;
 pub(crate) mod offset_tool;
 pub(crate) mod rotate_tool;

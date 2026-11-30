@@ -361,3 +361,23 @@ pub(super) fn sketch_stretch(
             .is_some_and(|status| status.stage == Stage::ConstrainedRejection),
     }
 }
+
+pub(super) fn sketch_mirror(
+    state: &GuiCommandState,
+    action: &crate::GuiSketchMirrorAction,
+) -> bool {
+    use crate::GuiSketchMirrorAction as Action;
+    match action {
+        Action::Start => state.sketch_at_ready && !state.transaction_open,
+        Action::Select | Action::ChooseMirrorLine | Action::Done => state.sketch_mirror.is_some(),
+        Action::SetSelfSymmetric(_) => state
+            .sketch_mirror
+            .is_some_and(|status| status.self_symmetric_available),
+        Action::Apply => {
+            state
+                .sketch_mirror
+                .is_some_and(|status| status.apply_enabled)
+                && !state.transaction_open
+        }
+    }
+}

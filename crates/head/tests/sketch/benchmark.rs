@@ -143,6 +143,16 @@ mod line;
 mod line_midpoint;
 #[path = "measure-entity-picking/steps.rs"]
 mod measure_entity_picking;
+#[path = "mirror/circle_measure_steps.rs"]
+mod mirror_circle_measure_steps;
+#[path = "mirror/core_steps.rs"]
+mod mirror_core_steps;
+#[path = "mirror/helpers.rs"]
+mod mirror_helpers;
+#[path = "mirror/multi_and_spline_steps.rs"]
+mod mirror_multi_and_spline_steps;
+#[path = "mirror/persistence_steps.rs"]
+mod mirror_persistence_steps;
 #[path = "move/cancel.rs"]
 mod move_cancel;
 #[path = "move/close.rs"]
@@ -332,6 +342,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "horizontal",
     "line",
     "line-midpoint",
+    "mirror",
     "new-sketch",
     "offset",
     "parallel",

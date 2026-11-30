@@ -69,6 +69,7 @@ impl GuiShellAction {
             Self::SketchRotate(action) => sketch_enabled::sketch_rotate(state, action),
             Self::SketchScale(action) => sketch_enabled::sketch_scale(state, action),
             Self::SketchStretch(action) => sketch_enabled::sketch_stretch(state, action),
+            Self::SketchMirror(action) => sketch_enabled::sketch_mirror(state, action),
             Self::SetPromptMode { .. } => true,
             Self::SketchChamfer(_) => state.sketch_chamfer.is_some(),
             Self::PlaceSketchBlock(name) => {

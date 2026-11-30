@@ -45,6 +45,13 @@ fn type_default(world: &mut ApplicationWorld) {
 }
 #[then("Apply is disabled")]
 fn apply_off(world: &mut ApplicationWorld) {
+    if let Some(mirror) = world.state().sketch_mirror {
+        assert!(
+            !mirror.apply_enabled,
+            "expected Sketch Mirror Apply disabled"
+        );
+        return;
+    }
     if let Some(scale) = world.state().sketch_scale {
         assert!(!scale.apply_enabled, "expected Scale Apply disabled");
         return;

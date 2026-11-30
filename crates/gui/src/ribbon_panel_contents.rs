@@ -58,6 +58,16 @@ pub(crate) fn draw_panel_content(
                 size,
             );
             drop(unavailable);
+            let (position, size) = owners.icons.appearance.cell(2);
+            owners.icons.cursor(ui, origin, position);
+            owners.icons.command_button(
+                ui,
+                "Mirror",
+                GuiShellAction::SketchMirror(crate::GuiSketchMirrorAction::Start),
+                state,
+                size,
+                actions,
+            );
             return opened;
         }
         RibbonPanel::Insert => muted_icon_commands(

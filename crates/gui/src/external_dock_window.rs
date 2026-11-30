@@ -37,6 +37,7 @@ pub(crate) struct ExternalDockWindows {
     pub sketch_rotate: ExternalDockWindow,
     pub sketch_scale: ExternalDockWindow,
     pub sketch_stretch: ExternalDockWindow,
+    pub sketch_mirror: ExternalDockWindow,
     pub sketch_chamfer: ExternalDockWindow,
     pub auto_dimension: ExternalDockWindow,
 }
@@ -51,6 +52,7 @@ impl Default for ExternalDockWindows {
             sketch_rotate: ExternalDockWindow::new("Rotate"),
             sketch_scale: ExternalDockWindow::new("Scale"),
             sketch_stretch: ExternalDockWindow::new("Stretch"),
+            sketch_mirror: ExternalDockWindow::new(crate::sketch::mirror_tool::MIRROR_WINDOW_TITLE),
             sketch_chamfer: ExternalDockWindow::new("2D Chamfer"),
             auto_dimension: ExternalDockWindow::new("Auto Dimension"),
         }
@@ -68,6 +70,8 @@ impl ExternalDockWindows {
         self.sketch_scale.synchronize(state.sketch_scale.is_some());
         self.sketch_stretch
             .synchronize(state.sketch_stretch.is_some());
+        self.sketch_mirror
+            .synchronize(state.sketch_mirror.is_some());
         self.sketch_chamfer
             .synchronize(state.sketch_chamfer.is_some());
         self.auto_dimension
@@ -98,6 +102,9 @@ impl ExternalDockWindows {
                 crate::GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Done) => {
                     self.sketch_stretch.synchronize(false)
                 }
+                crate::GuiShellAction::SketchMirror(crate::GuiSketchMirrorAction::Done) => {
+                    self.sketch_mirror.synchronize(false)
+                }
                 crate::GuiShellAction::SketchChamfer(
                     crate::GuiSketchChamferAction::Ok | crate::GuiSketchChamferAction::Cancel,
                 ) => self.sketch_chamfer.synchronize(false),
@@ -120,6 +127,7 @@ impl ExternalDockWindows {
         self.sketch_rotate.register_dockable(registry)?;
         self.sketch_scale.register_dockable(registry)?;
         self.sketch_stretch.register_dockable(registry)?;
+        self.sketch_mirror.register_dockable(registry)?;
         self.sketch_chamfer.register_dockable(registry)?;
         self.auto_dimension.register_dockable(registry)
     }

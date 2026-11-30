@@ -230,6 +230,13 @@ fn xy_plane_highlighted(world: &mut ApplicationWorld) {
 #[then("Apply becomes available")]
 #[then("Apply is available")]
 fn apply_is_available(world: &mut ApplicationWorld) {
+    if let Some(mirror) = world.state().sketch_mirror {
+        assert!(
+            mirror.apply_enabled,
+            "expected Sketch Mirror Apply to be enabled"
+        );
+        return;
+    }
     assert!(
         spatial_state(world).mirror.can_apply,
         "expected Mirror Apply to be enabled"
