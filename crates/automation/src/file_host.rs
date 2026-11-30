@@ -242,6 +242,9 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
         if crate::SKETCH_COMMAND_METHODS.contains(&method) {
             return context.sketch_command(method, request);
         }
+        if crate::SKETCH3D_COMMAND_METHODS.contains(&method) {
+            return crate::sketch3d::apply(context.files, method, request);
+        }
         if method == METHOD_DOCUMENT_SET_SKETCH_SETTINGS {
             return crate::document_sketch_settings::apply(context.files, decode(method, request)?);
         }

@@ -94,6 +94,9 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
         if crate::DATUM_QUERY_METHODS.contains(&method) {
             return crate::datums::query(self.files, method, request);
         }
+        if crate::SKETCH3D_QUERY_METHODS.contains(&method) {
+            return crate::sketch3d::query(self.files, method, request);
+        }
         if method == METHOD_SKETCH_PROFILES {
             return crate::sketches::profiles::query(
                 self.files,

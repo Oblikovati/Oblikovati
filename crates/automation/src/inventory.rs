@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::*;
 use oblikovati_api::wire::METHOD_DOCUMENTS_LIST_ATTACHMENTS;
-const FILE_METHOD_GROUPS: [&[&str]; 27] = [
+const FILE_METHOD_GROUPS: [&[&str]; 29] = [
     &DRAWING_COMMAND_METHODS,
     &drawing_sheets::SHEET_METHODS,
     &drawing_styles::STYLE_METHODS,
@@ -25,6 +25,8 @@ const FILE_METHOD_GROUPS: [&[&str]; 27] = [
     &TRANSACTION_METHODS,
     &SKETCH_COMMAND_METHODS,
     &SKETCH_QUERY_METHODS,
+    &SKETCH3D_COMMAND_METHODS,
+    &SKETCH3D_QUERY_METHODS,
     &DATUM_COMMAND_METHODS,
     &DATUM_QUERY_METHODS,
     &DERIVED_COMMAND_METHODS,
