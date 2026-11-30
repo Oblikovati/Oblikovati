@@ -48,6 +48,8 @@ pub(in crate::owner) mod point;
 pub(in crate::owner) mod select;
 #[path = "owner_spatial_sketch_spline.rs"]
 pub(in crate::owner) mod spline;
+#[path = "owner_spatial_sketch_split.rs"]
+pub(in crate::owner) mod split;
 #[path = "owner_spatial_sketch_tangent.rs"]
 pub(in crate::owner) mod tangent;
 #[cfg(all(test, target_os = "linux"))]

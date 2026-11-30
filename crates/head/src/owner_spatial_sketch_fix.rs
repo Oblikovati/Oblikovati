@@ -144,6 +144,11 @@ impl<
                 .pick_spatial_extend(document, sketch_id, ray, tol)
                 .map(Some);
         }
+        if st.split.active {
+            return self
+                .pick_spatial_split(document, sketch_id, ray, tol)
+                .map(Some);
+        }
         if st.fix.show_constraints_pick {
             return self
                 .pick_spatial_show_constraints(document, sketch_id, ray, tol)

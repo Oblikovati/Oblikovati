@@ -21,5 +21,7 @@ mod cache;
 pub(crate) use cache::{GuiIconCache, GuiRibbonIcons, IconSize};
 pub(crate) use catalog::{IconGlyph, document_glyph};
 
+mod action_glyphs;
 mod buttons;
-pub(crate) use buttons::{FLYOUT_ROW_HEIGHT, action_glyph};
+pub(crate) use action_glyphs::action_glyph;
+pub(crate) use buttons::FLYOUT_ROW_HEIGHT;
