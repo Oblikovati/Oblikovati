@@ -48,6 +48,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::Redo => IconGlyph::Redo,
         GuiShellAction::OpenShellFeature => IconGlyph::Shell,
         GuiShellAction::Split(crate::GuiSplitAction::Open)
+        | GuiShellAction::SketchSplit(crate::GuiSketchSplitAction::Start)
         | GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartSplit) => {
             IconGlyph::Split
         }

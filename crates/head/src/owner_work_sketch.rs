@@ -2,7 +2,8 @@
 use super::*;
 use oblikovati_gui::{
     GuiCurvatureAction, GuiSketchChamferAction, GuiSketchExtendAction, GuiSketchMirrorAction,
-    GuiSketchOffsetAction, GuiSketchStretchAction, GuiSketchTrimAction, GuiSplineAction,
+    GuiSketchOffsetAction, GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTrimAction,
+    GuiSplineAction,
 };
 use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
 impl<
@@ -356,6 +357,9 @@ impl<
     }
     fn sketch_extend_from_gui(&mut self, action: GuiSketchExtendAction) -> Result<bool, String> {
         self.sketch_extend_command(action)
+    }
+    fn sketch_split_from_gui(&mut self, action: GuiSketchSplitAction) -> Result<bool, String> {
+        self.sketch_split_command(action)
     }
     fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
         self.sketch_offset_command(action)

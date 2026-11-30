@@ -422,6 +422,7 @@ impl<
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),
             sketch_extend_active: self.gui_sketch_extend_active(),
+            sketch_split_active: self.gui_sketch_split_active(),
             sketch_offset: self.gui_sketch_offset_status(),
             sketch_mirror: self.gui_sketch_mirror_status(),
             sketch_text: self.gui_sketch_text(),

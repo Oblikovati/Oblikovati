@@ -4,8 +4,8 @@ use oblikovati_gui::{
     GuiCurvatureAction, GuiDimensionAction, GuiPromptId, GuiPromptMode, GuiSketchChamferAction,
     GuiSketchConstraint, GuiSketchCopyAction, GuiSketchExtendAction, GuiSketchMirrorAction,
     GuiSketchMoveAction, GuiSketchOffsetAction, GuiSketchRotateAction, GuiSketchScaleAction,
-    GuiSketchStretchAction, GuiSketchTextAction, GuiSketchTool, GuiSketchTrimAction,
-    GuiSplineAction,
+    GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTextAction, GuiSketchTool,
+    GuiSketchTrimAction, GuiSplineAction,
 };
 /// Route sketch editing to its owner; example: `work.edit_sketch_from_gui(true)?`.
 pub trait HeadSketchWork {
@@ -415,6 +415,10 @@ pub trait HeadSketchWork {
     fn sketch_extend_from_gui(&mut self, action: GuiSketchExtendAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch extend {action:?}"))
     }
+    /// Start or cancel the sketch Split tool; example: `work.sketch_split_from_gui(action)?`.
+    fn sketch_split_from_gui(&mut self, action: GuiSketchSplitAction) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch split {action:?}"))
+    }
     /// Start, toggle, continue, or cancel the sketch Offset tool.
     fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch offset {action:?}"))
@@ -459,8 +463,7 @@ pub trait HeadSketchWork {
     fn dimension_tool_from_gui(&mut self, action: &GuiDimensionAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("dimension action {action:?}"))
     }
-    /// Start a checked geometric constraint tool on the active sketch.
-    /// Example: `work.constrain_sketch_from_gui(GuiSketchConstraint::Horizontal)?;`.
+    /// Start a checked geometric constraint tool; example: `work.constrain_sketch_from_gui(GuiSketchConstraint::Horizontal)?;`.
     fn constrain_sketch_from_gui(&mut self, choice: GuiSketchConstraint) -> Result<bool, String> {
         missing_sketch_owner(&format!("constraint {choice:?}"))
     }
@@ -478,9 +481,7 @@ pub trait HeadSketchWork {
     }
     /// End an edit whose view could not be prepared; example: `work.decline_sketch_edit(cause)?` after a camera refusal.
     fn decline_sketch_edit(&mut self, cause: String) -> Result<(), String> {
-        Err(format!(
-            "sketch edit framing {cause}: expected an owner that can cancel the edit"
-        ))
+        missing_sketch_owner(&format!("sketch edit framing {cause}")).map(|_| ())
     }
     /// Copy the current placed sketch edit; example: `work.sketch_edit()` before camera synchronization.
     fn sketch_edit(&self) -> Option<crate::HeadSketchEdit> {

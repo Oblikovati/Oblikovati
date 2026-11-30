@@ -117,6 +117,7 @@ pub use application::workspace_layout::{
     object_visibility::GuiOverlayCategory,
 };
 pub use sketch::{
+    GuiSketchExtendAction, GuiSketchSplitAction, GuiSketchTrimAction,
     auto_dimension::{GuiAutoDimensionAction, GuiAutoDimensionStatus},
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},
     constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState},
@@ -127,7 +128,6 @@ pub use sketch::{
     dimension_properties::{
         GuiDimensionPropertiesEdit, GuiDimensionPropertiesSnapshot, GuiDocumentDimensionSettings,
     },
-    extend::GuiSketchExtendAction,
     inspect::*,
     line::{GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField},
     mirror_tool::{GuiSketchMirrorAction, GuiSketchMirrorStage, GuiSketchMirrorStatus},
@@ -142,7 +142,6 @@ pub use sketch::{
     scale_tool::*,
     stretch_tool::*,
     text::*,
-    trim::GuiSketchTrimAction,
 };
 mod sketch_flyouts;
 mod sketch_formats;

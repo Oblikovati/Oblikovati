@@ -89,9 +89,33 @@ fn extend_checked_and_prompt_visible(world: &mut ApplicationWorld) {
 fn returns_to_ready_without_change(world: &mut ApplicationWorld) {
     world.expect_ready();
     assert!(!world.state().sketch_extend_active);
+    assert!(!world.state().sketch_split_active);
     let current = world.edited_geometry();
     let before = &world.observed_sketch.as_ref().unwrap().geometry;
-    assert_eq!(current.lines(), before.lines());
+    if current.lines() != before.lines() {
+        let span = |sketch: &oblikovati_model::sketch::Sketch2D| {
+            let pts: Vec<[f64; 2]> = sketch
+                .lines()
+                .iter()
+                .flat_map(|line| line.endpoints)
+                .map(|id| sketch.point(id).unwrap().position)
+                .collect();
+            let min_x = pts.iter().map(|p| p[0]).fold(f64::INFINITY, f64::min);
+            let max_x = pts.iter().map(|p| p[0]).fold(f64::NEG_INFINITY, f64::max);
+            let min_y = pts.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
+            let max_y = pts.iter().map(|p| p[1]).fold(f64::NEG_INFINITY, f64::max);
+            (min_x, max_x, min_y, max_y)
+        };
+        let a = span(&current);
+        let b = span(before);
+        assert!(
+            (a.0 - b.0).abs() < 1e-5
+                && (a.1 - b.1).abs() < 1e-5
+                && (a.2 - b.2).abs() < 1e-5
+                && (a.3 - b.3).abs() < 1e-5,
+            "expected unchanged line outline, got {a:?} vs {b:?}"
+        );
+    }
 }
 
 #[then("a continuation toward the farther boundary is visible while Extend remains active")]

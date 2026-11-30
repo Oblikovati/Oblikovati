@@ -14,6 +14,8 @@ pub(crate) mod sketch_offset_input;
 pub(crate) mod sketch_rotate;
 #[path = "owner_sketch_scale.rs"]
 pub(crate) mod sketch_scale;
+#[path = "owner_sketch_split.rs"]
+pub(crate) mod sketch_split;
 #[path = "owner_sketch_stretch.rs"]
 pub(crate) mod sketch_stretch;
 #[path = "owner_sketch_trim.rs"]
@@ -79,6 +81,7 @@ impl<
             Some(SketchToolState::Stretch(tool)) => tool.edit,
             Some(SketchToolState::Trim(tool)) => tool.edit,
             Some(SketchToolState::Extend(tool)) => tool.edit,
+            Some(SketchToolState::Split(tool)) => tool.edit,
             Some(SketchToolState::Offset(tool)) => tool.edit,
             Some(SketchToolState::Mirror(tool)) => tool.edit,
             _ => return Ok(()),
@@ -158,6 +161,7 @@ impl<
             }
             Some(SketchToolState::Trim(tool)) => self.process_sketch_trim(tool, event, window),
             Some(SketchToolState::Extend(tool)) => self.process_sketch_extend(tool, event, window),
+            Some(SketchToolState::Split(tool)) => self.process_sketch_split(tool, event, window),
             Some(SketchToolState::Offset(tool)) => self.process_sketch_offset(tool, event, window),
             Some(SketchToolState::Mirror(tool)) => self.process_sketch_mirror(tool, event, window),
             Some(SketchToolState::Placement(tool)) => {
