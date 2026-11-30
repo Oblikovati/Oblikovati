@@ -271,6 +271,11 @@ pub enum GuiSpatialSketchAction {
     HideSelectedConstraint,
     ClearSelection,
     OpenHelicalCurve,
+    OpenInsertPoints,
+    ImportPoints {
+        path: String,
+        mode: oblikovati_model::spatial_sketch::SpatialPointImportMode,
+    },
     OpenEditHelicalCurve {
         sketch: DocumentSketchId,
         helix: SketchEntityId,
@@ -421,7 +426,9 @@ impl GuiSpatialSketchAction {
             | Self::EditSilhouetteAfterError
             | Self::HideSelectedConstraint
             | Self::ClearSelection
-            | Self::OpenHelicalCurve => in_spatial,
+            | Self::OpenHelicalCurve
+            | Self::OpenInsertPoints
+            | Self::ImportPoints { .. } => in_spatial,
             Self::OpenEditHelicalCurve { sketch, helix } => {
                 can_part
                     && state.active_spatial_sketch == Some(*sketch)

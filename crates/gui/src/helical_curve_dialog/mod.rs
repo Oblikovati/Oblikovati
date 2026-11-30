@@ -6,6 +6,7 @@ pub(crate) mod curve_on_face_ui;
 pub(crate) mod dimension_ui;
 pub mod equation_curve_ui;
 pub(crate) mod include_geometry_ui;
+pub(crate) mod insert_points_ui;
 pub(crate) mod intersection_curve_ui;
 pub mod line_types;
 pub(crate) mod line_ui;
@@ -92,6 +93,7 @@ impl SpatialSketchToolbar {
 pub(crate) struct HelicalCurveDialog {
     dock: crate::dockable_lifecycle::DockableState,
     toolbar: SpatialSketchToolbar,
+    insert_points: insert_points_ui::SpatialInsertPointsDialog,
     document: Option<u64>,
     sketch: Option<DocumentSketchId>,
     edit_helix: Option<SketchEntityId>,
@@ -166,7 +168,16 @@ impl HelicalCurveDialog {
         self.dock.set_open(true);
     }
 
+    pub(crate) fn is_opening(&self) -> bool {
+        self.insert_points.is_opening()
+    }
+
+    pub(crate) fn open_insert_points(&mut self, state: &GuiCommandState) {
+        self.insert_points.open(state);
+    }
+
     pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
+        self.insert_points.close();
         if self.document.take().is_some() {
             self.sketch = None;
             self.edit_helix = None;
@@ -205,6 +216,15 @@ impl HelicalCurveDialog {
     ) {
         self.toolbar.panel(ui, state, area, actions);
         line_ui::draw_overlays(ui, state, area, actions);
+        if actions.iter().any(|action| {
+            matches!(
+                action,
+                GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenInsertPoints)
+            )
+        }) {
+            self.insert_points.open(state);
+        }
+        self.insert_points.draw(ui, state, actions);
         let pending_open = actions.iter().rev().find_map(|action| match action {
             GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenHelicalCurve) => Some(None),
             GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenEditHelicalCurve {

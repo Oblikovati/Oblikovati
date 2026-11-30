@@ -36,6 +36,9 @@ mod sketch3d_fix;
 #[path = "../sketch3d/include_geometry/steps.rs"]
 mod sketch3d_include_geometry;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/insert_points/steps.rs"]
+mod sketch3d_insert_points;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/intersection_curve/steps.rs"]
 mod sketch3d_intersection_curve;
 #[cfg(target_os = "linux")]
