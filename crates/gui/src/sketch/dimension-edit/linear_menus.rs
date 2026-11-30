@@ -3,12 +3,13 @@
 use crate::{GuiCommandState, GuiDimensionAction, GuiFrameRequest, GuiShellAction};
 use imgui::{Key, Ui};
 use oblikovati_api::types::{
-    DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_RADIUS,
+    DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_RADIUS,
 };
 
 const DUPLICATE_LINEAR_TITLE: &str = "Create Linear Dimension";
 const DUPLICATE_RADIAL_TITLE: &str = "Create Radial Dimension";
 const DUPLICATE_DIAMETER_TITLE: &str = "Create Diameter Dimension";
+const DUPLICATE_ANGULAR_TITLE: &str = "Create Angular Dimension";
 const STYLE_ERROR_TITLE: &str = "Change Style of Multiple Sketch Objects";
 const ORIENTATION_MENU: &str = "##dimension-orientation-menu";
 const TYPE_MENU: &str = "##dimension-type-menu";
@@ -19,6 +20,8 @@ pub(super) fn modal_title(kind: &str) -> &'static str {
         DUPLICATE_DIAMETER_TITLE
     } else if kind == DIM_CONSTRAINT_RADIUS.0.as_ref() {
         DUPLICATE_RADIAL_TITLE
+    } else if kind == DIM_CONSTRAINT_ANGLE.0.as_ref() {
+        DUPLICATE_ANGULAR_TITLE
     } else {
         DUPLICATE_LINEAR_TITLE
     }

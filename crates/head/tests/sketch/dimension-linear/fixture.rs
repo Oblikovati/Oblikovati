@@ -210,3 +210,36 @@ pub(super) fn expect_editor_selected(world: &mut ApplicationWorld, name: &str, v
         "expected {compact:?} to be selected in Edit Dimension"
     );
 }
+
+pub(super) fn expect_placed_annotation_disappeared(world: &mut ApplicationWorld) {
+    let g = world.edited_geometry();
+    let mid = g.constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            oblikovati_model::sketch::PlanarConstraint::Midpoint { .. }
+        )
+    });
+    let expected =
+        usize::from(!mid && g.lines().len() > 1 && world.state().auto_dimension.is_none()) * 2;
+    assert_eq!(g.dimensional_constraints().count(), expected);
+}
+
+pub(super) fn expect_placed_annotation_returned(world: &mut ApplicationWorld) {
+    let g = world.edited_geometry();
+    if g.constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            oblikovati_model::sketch::PlanarConstraint::Angle { .. }
+        )
+    }) {
+        let annotations =
+            crate::HeadSketchWork::sketch_dimension_annotations(&world.app().owner).unwrap();
+        assert!(!annotations.labels.is_empty());
+        return;
+    }
+    world.expect_annotation(if g.dimensional_constraints().count() == 1 {
+        "45"
+    } else {
+        "33.739"
+    });
+}

@@ -22,6 +22,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
             token: self.history.begin(label)?,
             label: label.into(),
             depth: 1,
+            record_unchanged: false,
         });
         Ok(())
     }
@@ -139,8 +140,8 @@ impl<O: TransactionObserver> DocumentSession<O> {
     }
 
     fn end_outer_group(&mut self) -> Result<(), SessionError> {
-        let group = self.group.as_ref().expect("validated group");
-        if self.history.discard_unchanged(&group.token)? {
+        let group = self.group.as_ref().ok_or(SessionError::NoGroup)?;
+        if !group.record_unchanged && self.history.discard_unchanged(&group.token)? {
             self.group = None;
             return Ok(());
         }

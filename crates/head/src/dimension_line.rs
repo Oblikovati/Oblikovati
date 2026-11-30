@@ -35,11 +35,90 @@ pub(in crate::owner) fn distance_line(
         } => offset_line(geometry, *point, *line, label, *linear_diameter),
         PlanarConstraint::Radius { curve, .. } => radial_line(geometry, *curve, label),
         PlanarConstraint::Diameter { curve, .. } => diameter_line(geometry, *curve, label),
+        PlanarConstraint::Angle { lines, .. } => angle_line(geometry, *lines, label),
         PlanarConstraint::CircleOffset { source, offset, .. } => {
             circle_offset_line(geometry, *source, *offset, label)
         }
         _ => None,
     }
+}
+pub(in crate::owner) fn angle_line(
+    geometry: &Sketch2D,
+    lines: [oblikovati_model::sketch::SketchEntityId; 2],
+    label: [f64; 2],
+) -> Option<MeasurementLine> {
+    let (p1a, p1b, p2a, p2b, inter, u1, u2, c1, c2) = angle_sector_basis(geometry, lines, label)?;
+    let r = (label[0] - inter[0]).hypot(label[1] - inter[1]).max(0.25);
+    let r1 = if c1 >= 0. { u1 } else { [-u1[0], -u1[1]] };
+    let r2 = if c2 >= 0. { u2 } else { [-u2[0], -u2[1]] };
+    let arc_p1 = [inter[0] + r * r1[0], inter[1] + r * r1[1]];
+    let arc_p2 = [inter[0] + r * r2[0], inter[1] + r * r2[1]];
+    let closer = |a: [f64; 2], b: [f64; 2], target: [f64; 2]| {
+        let da = (a[0] - target[0]).hypot(a[1] - target[1]);
+        let db = (b[0] - target[0]).hypot(b[1] - target[1]);
+        if da <= db { a } else { b }
+    };
+    Some(MeasurementLine {
+        line: [arc_p1, arc_p2],
+        witnesses: Some([closer(p1a, p1b, arc_p1), closer(p2a, p2b, arc_p2)]),
+    })
+}
+pub(in crate::owner) fn angle_sector_radians(
+    geometry: &Sketch2D,
+    lines: [oblikovati_model::sketch::SketchEntityId; 2],
+    label: [f64; 2],
+) -> Option<f64> {
+    let (_, _, _, _, _, u1, u2, c1, c2) = angle_sector_basis(geometry, lines, label)?;
+    let dot = (u1[0] * u2[0] + u1[1] * u2[1]).clamp(-1., 1.);
+    let oriented = dot.acos();
+    if c1 * c2 >= 0. {
+        Some(oriented)
+    } else {
+        Some(std::f64::consts::PI - oriented)
+    }
+}
+#[allow(clippy::type_complexity)]
+fn angle_sector_basis(
+    geometry: &Sketch2D,
+    lines: [oblikovati_model::sketch::SketchEntityId; 2],
+    label: [f64; 2],
+) -> Option<(
+    [f64; 2],
+    [f64; 2],
+    [f64; 2],
+    [f64; 2],
+    [f64; 2],
+    [f64; 2],
+    [f64; 2],
+    f64,
+    f64,
+)> {
+    let [a1, b1] = geometry.line(lines[0]).ok()?.endpoints;
+    let [a2, b2] = geometry.line(lines[1]).ok()?.endpoints;
+    let p1a = geometry.point(a1).ok()?.position;
+    let p1b = geometry.point(b1).ok()?.position;
+    let p2a = geometry.point(a2).ok()?.position;
+    let p2b = geometry.point(b2).ok()?.position;
+    let d1 = [p1b[0] - p1a[0], p1b[1] - p1a[1]];
+    let d2 = [p2b[0] - p2a[0], p2b[1] - p2a[1]];
+    let l1 = d1[0].hypot(d1[1]);
+    let l2 = d2[0].hypot(d2[1]);
+    if l1 <= 1e-9 || l2 <= 1e-9 {
+        return None;
+    }
+    let u1 = [d1[0] / l1, d1[1] / l1];
+    let u2 = [d2[0] / l2, d2[1] / l2];
+    let det = u1[0] * u2[1] - u1[1] * u2[0];
+    if det.abs() <= 1e-9 {
+        return None;
+    }
+    let rhs = [p2a[0] - p1a[0], p2a[1] - p1a[1]];
+    let t = (rhs[0] * u2[1] - rhs[1] * u2[0]) / det;
+    let inter = [p1a[0] + t * u1[0], p1a[1] + t * u1[1]];
+    let w = [label[0] - inter[0], label[1] - inter[1]];
+    let c1 = (w[0] * u2[1] - w[1] * u2[0]) / det;
+    let c2 = (u1[0] * w[1] - u1[1] * w[0]) / det;
+    Some((p1a, p1b, p2a, p2b, inter, u1, u2, c1, c2))
 }
 pub(in crate::owner) fn offset_line(
     geometry: &Sketch2D,

@@ -443,7 +443,7 @@ fn pair_dimension_input(
 mod helpers;
 pub(crate) use helpers::{
     duplicate_linear_dimension, line_midpoint_hit, orientation_name, parse_curve_kind,
-    parse_orientation,
+    parse_orientation, single_escape_dimension_kind,
 };
 fn dimension_distance_measure(orientation: &str) -> DistanceMeasure {
     match orientation {

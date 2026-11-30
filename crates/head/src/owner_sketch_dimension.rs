@@ -168,9 +168,7 @@ impl<
         let duplicate = tool.duplicate_warning;
         let had_committed = tool.committed.is_some();
         let linear = tool.proposal.as_ref().is_some_and(|proposal| {
-            proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_DISTANCE.0.as_ref()
-                || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_OFFSET.0.as_ref()
-                || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_RADIUS.0.as_ref()
+            crate::sketch_dimension::single_escape_dimension_kind(&proposal.kind)
         });
         if duplicate {
             let edit = tool.edit;

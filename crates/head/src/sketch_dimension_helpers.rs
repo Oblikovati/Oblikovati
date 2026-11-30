@@ -2,8 +2,9 @@
 //! Duplicate detection, orientation/type parsing, and midpoint hit helpers for sketch dimensions.
 use oblikovati_api::{
     types::{
-        DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_DISTANCE,
-        DIM_CONSTRAINT_OFFSET, DIM_CONSTRAINT_RADIUS, DimensionConstraintKind,
+        DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER,
+        DIM_CONSTRAINT_DISTANCE, DIM_CONSTRAINT_OFFSET, DIM_CONSTRAINT_RADIUS,
+        DimensionConstraintKind,
     },
     wire::AddDimensionArgs,
 };
@@ -54,7 +55,21 @@ pub(crate) fn duplicate_linear_dimension(geometry: &Sketch2D, request: &AddDimen
             )
         });
     }
+    if request.kind == DIM_CONSTRAINT_ANGLE.0.as_ref() {
+        return geometry.constraints().iter().any(|row| {
+            matches!(
+                row.relation,
+                PlanarConstraint::Angle { lines, .. } if lines == [a, b] || lines == [b, a]
+            )
+        });
+    }
     false
+}
+pub(crate) fn single_escape_dimension_kind(kind: &str) -> bool {
+    kind == DIM_CONSTRAINT_DISTANCE.0.as_ref()
+        || kind == DIM_CONSTRAINT_OFFSET.0.as_ref()
+        || kind == DIM_CONSTRAINT_RADIUS.0.as_ref()
+        || kind == DIM_CONSTRAINT_ANGLE.0.as_ref()
 }
 pub(crate) fn orientation_name(measure: DistanceMeasure) -> &'static str {
     match measure {

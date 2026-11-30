@@ -93,6 +93,8 @@ mod copy_precise_steps;
 mod degrees_of_freedom;
 #[path = "dimension-aligned/steps.rs"]
 mod dimension_aligned;
+#[path = "dimension-angular/steps.rs"]
+mod dimension_angular;
 #[path = "dimension-diameter/steps.rs"]
 mod dimension_diameter;
 #[path = "dimension-driven/steps.rs"]
@@ -403,6 +405,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "copy",
     "degrees-of-freedom",
     "dimension-aligned",
+    "dimension-angular",
     "dimension-diameter",
     "dimension-driven",
     "dimension-edit",
