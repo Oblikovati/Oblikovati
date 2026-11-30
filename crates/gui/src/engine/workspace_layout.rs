@@ -15,6 +15,7 @@ impl GuiFrameEngine {
     /// Update the workspace and report whether it needs the fresh profile's asset dock.
     /// Example: `let seed_asset_dock = engine.prepare_workspace_frame(&request.commands)`.
     pub(super) fn prepare_workspace_frame(&mut self, commands: &crate::GuiCommandState) -> bool {
+        self.plane_selection.synchronize(commands);
         let first_home = self.home.observe_document(commands.document);
         self.workspace.pending_layout = self.workspace.document_dock_tabs.synchronize(
             &self.context,
