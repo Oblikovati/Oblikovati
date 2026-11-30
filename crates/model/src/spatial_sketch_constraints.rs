@@ -2,7 +2,7 @@
 //! 3D spatial sketch geometric constraints, axis constraints, and length/radius annotations.
 use std::collections::BTreeSet;
 
-use crate::sketch::SketchEntityId;
+use crate::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 
 fn is_false(value: &bool) -> bool {
     !*value
@@ -42,7 +42,8 @@ impl SpatialAxis {
     }
 }
 
-/// A 3D Coincident relation tying a spatial sketch point to a spatial curve (line) or another point.
+/// A 3D Coincident relation tying a spatial sketch point to a spatial curve, another point,
+/// or a point on a visible 2D sketch (`external_sketch`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpatialSketchCoincident {
@@ -51,6 +52,8 @@ pub struct SpatialSketchCoincident {
     pub curve: SketchEntityId,
     #[serde(default, skip_serializing_if = "is_false")]
     pub hidden: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_sketch: Option<DocumentSketchId>,
 }
 
 /// A 3D Fix constraint locking a spatial sketch point, line, or arc in place.
@@ -267,9 +270,10 @@ pub(super) fn validate_constraints(
         let target_is_line = line_ids.contains(&constraint.curve);
         let target_is_other_point =
             point_ids.contains(&constraint.curve) && constraint.curve != constraint.point;
-        if !target_is_line && !target_is_other_point {
+        let target_is_external = constraint.external_sketch.is_some() && constraint.curve.0 != 0;
+        if !target_is_line && !target_is_other_point && !target_is_external {
             return Err(format!(
-                "spatial constraint {:?} target {:?}: expected a line or distinct point in the same sketch",
+                "spatial constraint {:?} target {:?}: expected a line, distinct point, or external sketch point",
                 constraint.id, constraint.curve
             ));
         }

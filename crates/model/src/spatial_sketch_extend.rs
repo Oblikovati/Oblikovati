@@ -147,6 +147,7 @@ impl SpatialSketch {
                 point: new_pt,
                 curve: boundary_line,
                 hidden: false,
+                external_sketch: None,
             });
         }
         if !is_point_referenced(self, old_pt, &lines, &constraints) {

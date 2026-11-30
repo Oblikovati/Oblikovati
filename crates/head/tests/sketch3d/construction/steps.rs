@@ -387,6 +387,8 @@ fn marking_menu_shows_construction_checked(world: &mut ApplicationWorld) {
         st.selected_arc_construction
             || st.selected_line_construction
             || st.selected_spline_construction
+            || st.spline.selected_polygon_segment.is_some()
+            || st.spline.selected_handle.is_some()
     );
 }
 

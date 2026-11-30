@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 3D Sketch control-vertex spline state, picking, overlays, and Construction format toggling.
+#[path = "owner_spatial_sketch_spline_actions.rs"]
+mod actions;
+#[path = "owner_spatial_sketch_spline_ops.rs"]
+pub(in crate::owner) mod ops;
+
 use super::line::SpatialLineToolState;
-use super::*;
+use oblikovati_gui::GuiSpatialSplineState;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
@@ -57,12 +62,29 @@ pub(in crate::owner) struct ActiveSpatialSplineHandle {
     pub dir: [f64; 3],
     pub len: f64,
     pub axis_constraint: Option<oblikovati_model::spatial_sketch::SpatialAxis>,
+    pub hidden_constraint: bool,
 }
 
-/// Active 3D Sketch control-vertex spline selection and construction-toggle presentation state.
+/// One placed spline vertex: 3D position, optional existing 3D point, and optional snapped 2D point.
+pub(in crate::owner) type PlacedSpatialSplinePoint = (
+    [f64; 3],
+    Option<SketchEntityId>,
+    Option<(DocumentSketchId, SketchEntityId)>,
+);
+
+/// Active 3D Sketch control-vertex/interpolation spline placement and selection state.
 #[derive(Default)]
 pub(in crate::owner) struct SpatialSplineToolState {
+    pub active: bool,
+    pub interpolation: bool,
+    pub points: Vec<PlacedSpatialSplinePoint>,
     pub selected_spline: Option<(DocumentSketchId, SketchEntityId)>,
+    pub selected_polygon_segment: Option<(DocumentSketchId, SketchEntityId, usize)>,
+    pub selected_handle: Option<(DocumentSketchId, SketchEntityId)>,
+    pub selected_handle_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_spline: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_axis_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_handle_constraint: Option<(DocumentSketchId, SketchEntityId)>,
     pub curvature_splines: BTreeSet<(u64, u64)>,
     pub construction_just_enabled: bool,
     pub active_handles: Vec<ActiveSpatialSplineHandle>,
@@ -70,14 +92,33 @@ pub(in crate::owner) struct SpatialSplineToolState {
 
 impl SpatialSplineToolState {
     pub(in crate::owner) fn reset_for_sketch(&mut self) {
-        self.selected_spline = None;
-        self.construction_just_enabled = false;
+        self.active = false;
+        self.interpolation = false;
+        self.points.clear();
+        self.clear_selection();
         self.active_handles.clear();
     }
 
     pub(in crate::owner) fn clear_selection(&mut self) {
         self.selected_spline = None;
+        self.selected_polygon_segment = None;
+        self.selected_handle = None;
+        self.selected_handle_constraint = None;
         self.construction_just_enabled = false;
+        self.clear_hover();
+    }
+
+    pub(in crate::owner) fn clear_hover(&mut self) {
+        self.hovered_spline = None;
+        self.hovered_axis_constraint = None;
+        self.hovered_handle_constraint = None;
+    }
+
+    pub(in crate::owner) fn has_selection(&self) -> bool {
+        self.selected_spline.is_some()
+            || self.selected_polygon_segment.is_some()
+            || self.selected_handle.is_some()
+            || self.selected_handle_constraint.is_some()
     }
 }
 
@@ -88,6 +129,7 @@ pub(in crate::owner) struct SplineGuiFields {
     pub selected_spline_curvature: bool,
     pub selected_spline_polygon_visible: bool,
     pub selected_point_spline_polygon_visible: Option<bool>,
+    pub spline_state: GuiSpatialSplineState,
 }
 
 pub(in crate::owner) fn spline_gui_fields(
@@ -106,6 +148,7 @@ pub(in crate::owner) fn spline_gui_fields(
     let spline_ref = selected_spline.and_then(|(_, sid)| spatial_snap.and_then(|s| s.spline(sid)));
     let selected_spline_construction = spline_ref.is_some_and(|s| s.construction);
     let selected_spline_polygon_visible = spline_ref.is_some_and(|s| s.polygon_visible);
+    let selected_spline_is_interpolation = spline_ref.is_some_and(|s| s.is_interpolation());
     let selected_spline_curvature =
         selected_spline.is_some_and(|(sk, sp)| st.spline.curvature_splines.contains(&(sk.0, sp.0)));
     let selected_point_spline_polygon_visible = st.arc.selected_point.and_then(|(_, pid)| {
@@ -116,6 +159,22 @@ pub(in crate::owner) fn spline_gui_fields(
                 .map(|sp| sp.polygon_visible)
         })
     });
+    let (dyn_vis, dyn_txt) = ops::spline_dynamic_hud(st);
+    let spline_state = GuiSpatialSplineState {
+        active: st.spline.active,
+        interpolation: st.spline.interpolation,
+        point_count: st.spline.points.len(),
+        can_complete: st.spline.active && st.spline.points.len() >= 3,
+        dynamic_dimension_visible: dyn_vis,
+        dynamic_dimension_text: dyn_txt,
+        selected_spline_is_interpolation,
+        selected_polygon_segment: st.spline.selected_polygon_segment,
+        selected_handle: st.spline.selected_handle,
+        selected_handle_constraint: st.spline.selected_handle_constraint,
+        hovered_spline: st.spline.hovered_spline,
+        hovered_axis_constraint: st.spline.hovered_axis_constraint,
+        hovered_handle_constraint: st.spline.hovered_handle_constraint,
+    };
     SplineGuiFields {
         selected_line_construction,
         selected_spline,
@@ -123,6 +182,7 @@ pub(in crate::owner) fn spline_gui_fields(
         selected_spline_curvature,
         selected_spline_polygon_visible,
         selected_point_spline_polygon_visible,
+        spline_state,
     }
 }
 
@@ -192,17 +252,18 @@ pub(in crate::owner) fn append_spatial_splines(
         let tangent_green =
             super::tangent::is_spline_highlighted_green_by_tangent(sketch, spline.id, state);
         let selected = state.spline.selected_spline == Some(key) || tangent_blue;
+        let hovered = !selected && (state.spline.hovered_spline == Some(key) || tangent_green);
         let color = if selected && !(spline.construction && state.spline.construction_just_enabled)
         {
             LINE_SELECTED_BLUE
-        } else if tangent_green {
+        } else if hovered {
             SPLINE_CANCELED_GREEN
         } else if spline.construction {
             CONSTRUCTION_CYAN
         } else {
             LINE_PURPLE
         };
-        let width = if selected || tangent_green { 2.6 } else { 2.0 };
+        let width = if selected || hovered { 2.6 } else { 2.0 };
         let pts = spline.sample_points(&positions, 32);
         for (idx, seg) in pts.windows(2).enumerate() {
             if spline.construction && idx % 2 == 1 {
@@ -230,229 +291,49 @@ pub(in crate::owner) fn append_spatial_splines(
             }
         }
         if spline.polygon_visible {
-            for seg in positions.windows(2) {
-                axes.push(ViewportDatumAxis {
-                    endpoints: [seg[0], seg[1]],
-                    color: CONTROL_POLYGON_COLOR,
-                    width: 1.2,
-                    selected: false,
-                });
-            }
-            for (&pt_id, &pos) in spline.control_vertices.iter().zip(&positions) {
-                let pt_sel = state.arc.selected_point == Some((sketch.id(), pt_id));
-                let pt_color = if pt_sel {
+            for (seg_idx, seg) in positions.windows(2).enumerate() {
+                let seg_sel = state.spline.selected_polygon_segment
+                    == Some((sketch.id(), spline.id, seg_idx));
+                let seg_color = if seg_sel {
                     LINE_SELECTED_BLUE
                 } else {
-                    LINE_PURPLE
+                    CONTROL_POLYGON_COLOR
                 };
-                for axis in 0..3 {
-                    let mut p0 = pos;
-                    let mut p1 = pos;
-                    p0[axis] -= 0.14;
-                    p1[axis] += 0.14;
-                    axes.push(ViewportDatumAxis {
-                        endpoints: [p0, p1],
-                        color: pt_color.clone(),
-                        width: 2.0,
-                        selected: pt_sel,
-                    });
-                }
+                append_dashed_segment(
+                    axes,
+                    seg[0],
+                    seg[1],
+                    seg_color,
+                    if seg_sel { 2.0 } else { 1.2 },
+                    seg_sel,
+                );
+            }
+        }
+        let last_idx = spline.control_vertices.len().saturating_sub(1);
+        for (idx, (&pt_id, &pos)) in spline.control_vertices.iter().zip(&positions).enumerate() {
+            let is_endpoint = idx == 0 || idx == last_idx;
+            if !spline.polygon_visible && !is_endpoint {
+                continue;
+            }
+            let pt_sel = state.arc.selected_point == Some((sketch.id(), pt_id));
+            let pt_color = if pt_sel {
+                LINE_SELECTED_BLUE
+            } else {
+                LINE_PURPLE
+            };
+            for axis in 0..3 {
+                let mut p0 = pos;
+                let mut p1 = pos;
+                p0[axis] -= 0.14;
+                p1[axis] += 0.14;
+                axes.push(ViewportDatumAxis {
+                    endpoints: [p0, p1],
+                    color: pt_color.clone(),
+                    width: 2.0,
+                    selected: pt_sel,
+                });
             }
         }
     }
     super::parallel::append_spline_handle_overlays(axes, sketch, state);
-}
-
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
-    pub(in crate::owner) fn toggle_spatial_construction(
-        &mut self,
-        document: u64,
-    ) -> Result<bool, String> {
-        let st = &self.create_features.spatial_sketch.line;
-        if let Some((sketch_id, line_id)) = st.selected_line {
-            let now_construction = self
-                .files
-                .commands(document)
-                .map_err(|cause| cause.to_string())?
-                .run("Construction", |snapshot, _| {
-                    let current = snapshot
-                        .sketches
-                        .spatial(sketch_id)
-                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                        .clone();
-                    let points = current.points().to_vec();
-                    let mut lines = current.lines().to_vec();
-                    let constraints = current.constraints().to_vec();
-                    let annotations = current.length_annotations().to_vec();
-                    let mut flag = false;
-                    if let Some(slot) = lines.iter_mut().find(|l| l.id == line_id) {
-                        slot.construction = !slot.construction;
-                        flag = slot.construction;
-                    }
-                    let updated = current.with_lines_and_constraints(
-                        points,
-                        lines,
-                        constraints,
-                        annotations,
-                    )?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(|cause| cause.to_string())?;
-                    Ok::<_, String>(flag)
-                })
-                .map_err(|cause| cause.to_string())?;
-            self.create_features
-                .spatial_sketch
-                .line
-                .spline
-                .construction_just_enabled = now_construction;
-            self.part_scenes.invalidate_presentation();
-            return Ok(true);
-        }
-        if let Some((sketch_id, arc_id)) = st.arc.selected_arc {
-            let now_construction = self
-                .files
-                .commands(document)
-                .map_err(|cause| cause.to_string())?
-                .run("Construction", |snapshot, _| {
-                    let current = snapshot
-                        .sketches
-                        .spatial(sketch_id)
-                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                        .clone();
-                    let points = current.points().to_vec();
-                    let mut arcs = current.arcs().to_vec();
-                    let center_points = current.center_points().to_vec();
-                    let mut flag = false;
-                    if let Some(slot) = arcs.iter_mut().find(|a| a.id == arc_id) {
-                        slot.construction = !slot.construction;
-                        flag = slot.construction;
-                    }
-                    let updated = current.with_arcs_and_points(points, arcs, center_points)?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(|cause| cause.to_string())?;
-                    Ok::<_, String>(flag)
-                })
-                .map_err(|cause| cause.to_string())?;
-            self.create_features
-                .spatial_sketch
-                .line
-                .spline
-                .construction_just_enabled = now_construction;
-            self.part_scenes.invalidate_presentation();
-            return Ok(true);
-        }
-        if let Some((sketch_id, spline_id)) = st.spline.selected_spline {
-            let now_construction = self
-                .files
-                .commands(document)
-                .map_err(|cause| cause.to_string())?
-                .run("Construction", |snapshot, _| {
-                    let current = snapshot
-                        .sketches
-                        .spatial(sketch_id)
-                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                        .clone();
-                    let points = current.points().to_vec();
-                    let mut splines = current.splines().to_vec();
-                    let mut flag = false;
-                    if let Some(slot) = splines.iter_mut().find(|s| s.id == spline_id) {
-                        slot.construction = !slot.construction;
-                        flag = slot.construction;
-                    }
-                    let updated = current.with_splines_and_points(points, splines)?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(|cause| cause.to_string())?;
-                    Ok::<_, String>(flag)
-                })
-                .map_err(|cause| cause.to_string())?;
-            self.create_features
-                .spatial_sketch
-                .line
-                .spline
-                .construction_just_enabled = now_construction;
-            self.part_scenes.invalidate_presentation();
-            return Ok(true);
-        }
-        Ok(false)
-    }
-
-    pub(in crate::owner) fn toggle_selected_spline_curvature(&mut self) -> bool {
-        let Some((sid, spid)) = self
-            .create_features
-            .spatial_sketch
-            .line
-            .spline
-            .selected_spline
-        else {
-            return false;
-        };
-        let key = (sid.0, spid.0);
-        let set = &mut self
-            .create_features
-            .spatial_sketch
-            .line
-            .spline
-            .curvature_splines;
-        if !set.remove(&key) {
-            set.insert(key);
-        }
-        true
-    }
-
-    pub(in crate::owner) fn toggle_selected_spline_polygon_visibility(
-        &mut self,
-        document: u64,
-    ) -> Result<bool, String> {
-        let st = &self.create_features.spatial_sketch.line;
-        let target = st.spline.selected_spline.or_else(|| {
-            let (sketch_id, pt_id) = st.arc.selected_point?;
-            let session = self.files.workspace().session(document).ok()?;
-            let spatial = session.snapshot().sketches.spatial(sketch_id)?;
-            spatial
-                .splines()
-                .iter()
-                .find(|s| s.control_vertices.contains(&pt_id))
-                .map(|s| (sketch_id, s.id))
-        });
-        let Some((sketch_id, spline_id)) = target else {
-            return Ok(false);
-        };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Polygon Visibility", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let points = current.points().to_vec();
-                let mut splines = current.splines().to_vec();
-                if let Some(slot) = splines.iter_mut().find(|s| s.id == spline_id) {
-                    slot.polygon_visible = !slot.polygon_visible;
-                }
-                let updated = current.with_splines_and_points(points, splines)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(true)
-    }
 }

@@ -284,6 +284,12 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         },
     },
     SearchableCommand {
+        label: "Spline",
+        category: "3D Sketch > Draw > Spline",
+        keywords: "control vertex interpolation curve",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartSpline),
+    },
+    SearchableCommand {
         label: "Construction",
         category: "3D Sketch > Format > Construction",
         keywords: "",

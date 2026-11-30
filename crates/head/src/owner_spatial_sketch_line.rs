@@ -143,6 +143,7 @@ impl<
         Some(GuiSpatialLineState {
             active: st.active,
             point: st.point.gui_state(),
+            spline: spline_fields.spline_state,
             curve_on_face: st.curve_on_face.gui_state(),
             include_geometry: st.include_geometry.gui_state(spatial_snap),
             arc_mode: st.arc.mode,
@@ -256,6 +257,9 @@ impl<
             return Ok(false);
         };
         if let Some(res) = self.dispatch_spatial_curve_on_face_action(document, &action) {
+            return res;
+        }
+        if let Some(res) = self.dispatch_spatial_spline_action(document, sketch_id, &action) {
             return res;
         }
         if let Some(res) = self.dispatch_spatial_constraint_action(action.clone()) {
@@ -464,6 +468,9 @@ impl<
                 triad_origin,
             )
         };
+        if self.create_features.spatial_sketch.line.spline.active {
+            return Ok(Some(self.place_spatial_spline_point(&resolved)));
+        }
         if self.create_features.spatial_sketch.line.arc.mode.is_some() {
             return self
                 .place_spatial_arc_point(

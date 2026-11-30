@@ -61,6 +61,7 @@ impl SpatialLineToolState {
     pub(in crate::owner) fn tool_active(&self) -> bool {
         self.active
             || self.point.active
+            || self.spline.active
             || self.curve_on_face.active
             || self.include_geometry.active
             || self.arc.mode.is_some()

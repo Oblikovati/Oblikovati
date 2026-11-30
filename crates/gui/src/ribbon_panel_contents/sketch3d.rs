@@ -136,6 +136,16 @@ pub(super) fn draw_controls(
             ui.text("Similar to Project Geometry in a 2D sketch.");
         });
     }
+    let (pos7, size7) = icons.appearance.cell(7);
+    icons.cursor(ui, origin, pos7);
+    icons.command_button(
+        ui,
+        "Spline",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartSpline),
+        state,
+        size7,
+        actions,
+    );
 }
 
 pub(super) fn modify_controls(

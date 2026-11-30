@@ -180,6 +180,20 @@ pub(super) fn draw_repeat_action(
                 GuiSpatialSketchAction::RepeatIncludeGeometry,
             ));
         }
+        GuiSpatialLastCommand::ControlVertexSpline
+            if ui.menu_item("Repeat Control Vertex Spline") =>
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::RepeatControlVertexSpline,
+            ));
+        }
+        GuiSpatialLastCommand::InterpolationSpline
+            if ui.menu_item("Repeat Interpolation Spline") =>
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::StartInterpolationSpline,
+            ));
+        }
         _ => {}
     }
 }

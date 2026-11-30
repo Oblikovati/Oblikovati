@@ -55,7 +55,14 @@ pub(in crate::owner) fn spatial_line_color(
     selected: bool,
     axis_selected: bool,
 ) -> Rgba {
-    if super::perpendicular::is_line_highlighted_green_by_perpendicular(sketch, line.id, state)
+    let axis_hovered = state
+        .spline
+        .hovered_axis_constraint
+        .filter(|(sid, _)| *sid == sketch.id())
+        .and_then(|(_, cid)| sketch.axis_constraints().iter().find(|c| c.id == cid))
+        .is_some_and(|c| c.line == line.id);
+    if axis_hovered
+        || super::perpendicular::is_line_highlighted_green_by_perpendicular(sketch, line.id, state)
         || state.extend.is_highlighted_line(sketch.id(), line.id)
         || state.split.is_highlighted_line(sketch.id(), line.id)
     {

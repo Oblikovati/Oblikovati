@@ -109,11 +109,13 @@ pub(in crate::owner) fn append_spatial_line_overlays(
         super::line::curve_on_face::append_curve_on_face_preview(axes, planes, state);
         super::line::include_geometry::append_include_geometry_preview(axes, state);
     }
-    if active_spatial.is_none() || !(state.active || state.arc.mode.is_some() || state.point.active)
+    if active_spatial.is_none()
+        || !(state.active || state.arc.mode.is_some() || state.point.active || state.spline.active)
     {
         return;
     }
     append_triad_and_planes(axes, planes, state);
+    super::spline::ops::append_spline_placement_preview(axes, state);
     if let Some((start, _, _)) = state.first_point
         && let Some(end) = state.preview_endpoint()
     {
@@ -452,4 +454,29 @@ fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 
 fn scale(v: [f64; 3], s: f64) -> [f64; 3] {
     [v[0] * s, v[1] * s, v[2] * s]
+}
+
+impl SpatialLineToolState {
+    pub(in crate::owner) fn preview_endpoint(&self) -> Option<[f64; 3]> {
+        let (start, _, _) = self.first_point?;
+        if let Some(len_mm) = super::pick::parse_leading_number(&self.length_text)
+            && len_mm > 0.0
+        {
+            let len_cm = len_mm * 0.1;
+            let angle_deg = super::pick::parse_leading_number(&self.second_text).unwrap_or(0.0);
+            let (u, v) = plane_basis(self.plane_index);
+            let rad = angle_deg.to_radians();
+            let dir = [
+                u[0] * rad.cos() + v[0] * rad.sin(),
+                u[1] * rad.cos() + v[1] * rad.sin(),
+                u[2] * rad.cos() + v[2] * rad.sin(),
+            ];
+            return Some([
+                start[0] + dir[0] * len_cm,
+                start[1] + dir[1] * len_cm,
+                start[2] + dir[2] * len_cm,
+            ]);
+        }
+        self.hover_point
+    }
 }

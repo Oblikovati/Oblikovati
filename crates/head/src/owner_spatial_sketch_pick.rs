@@ -10,6 +10,8 @@ pub(in crate::owner) struct SpatialCandidateEntry {
     pub point_id: Option<SketchEntityId>,
     pub line_id: Option<SketchEntityId>,
     pub arc_id: Option<SketchEntityId>,
+    pub spline_id: Option<SketchEntityId>,
+    pub spline_polygon_segment: Option<(SketchEntityId, usize)>,
     pub constraint_id: Option<SketchEntityId>,
 }
 use super::overlay::plane_normal;
@@ -24,6 +26,7 @@ pub(in crate::owner) struct ResolvedLinePick {
     pub position: [f64; 3],
     pub existing_point: Option<SketchEntityId>,
     pub coincident_curve: Option<SketchEntityId>,
+    pub external_sketch_point: Option<(DocumentSketchId, SketchEntityId)>,
     pub pick_cue: Option<String>,
 }
 
@@ -43,11 +46,15 @@ pub(in crate::owner) fn resolve_line_pick(
         if let Some(active) = snapshot.sketches.spatial(active_id) {
             let name = active.name().unwrap_or("3D Sketch").to_owned();
             for pt in active.points() {
+                if active.is_hidden_spline_interior_vertex(pt.id) {
+                    continue;
+                }
                 if ray_distance_to_point(ray, pt.position) <= tol {
                     return ResolvedLinePick {
                         position: pt.position,
                         existing_point: Some(pt.id),
                         coincident_curve: None,
+                        external_sketch_point: None,
                         pick_cue: Some(format!("1. Point ({name})")),
                     };
                 }
@@ -64,6 +71,7 @@ pub(in crate::owner) fn resolve_line_pick(
                         position: pt.position,
                         existing_point: None,
                         coincident_curve: None,
+                        external_sketch_point: None,
                         pick_cue: Some(format!("1. Point ({name})")),
                     };
                 }
@@ -84,6 +92,7 @@ pub(in crate::owner) fn resolve_line_pick(
                         position: pos3,
                         existing_point: None,
                         coincident_curve: None,
+                        external_sketch_point: Some((sketch.id(), pt.id)),
                         pick_cue: Some(format!("1. Point ({})", sketch.name())),
                     };
                 }
@@ -98,6 +107,7 @@ pub(in crate::owner) fn resolve_line_pick(
                         position: hit,
                         existing_point: None,
                         coincident_curve: infer.then_some(line.id),
+                        external_sketch_point: None,
                         pick_cue: None,
                     };
                 }
@@ -109,6 +119,7 @@ pub(in crate::owner) fn resolve_line_pick(
         position: pos,
         existing_point: None,
         coincident_curve: None,
+        external_sketch_point: None,
         pick_cue: None,
     }
 }
@@ -142,12 +153,17 @@ pub(in crate::owner) fn collect_candidates_near(
                             point_id: Some(pt.id),
                             line_id: Some(constraint.curve),
                             arc_id: None,
+                            spline_id: None,
+                            spline_polygon_segment: None,
                             constraint_id: Some(constraint.id),
                         });
                     }
                 }
             }
             for pt in active.points() {
+                if active.is_hidden_spline_interior_vertex(pt.id) {
+                    continue;
+                }
                 if distance3(pt.position, target) <= tol {
                     entries.push(SpatialCandidateEntry {
                         label: format!("Point ({name})"),
@@ -157,6 +173,41 @@ pub(in crate::owner) fn collect_candidates_near(
                         point_id: Some(pt.id),
                         line_id: None,
                         arc_id: None,
+                        spline_id: None,
+                        spline_polygon_segment: None,
+                        constraint_id: None,
+                    });
+                }
+            }
+            for spline in active.splines() {
+                if super::spline::ops::point_distance_to_spline(target, active, spline) <= tol {
+                    entries.push(SpatialCandidateEntry {
+                        label: format!("Curve ({name})"),
+                        kind: GuiSpatialCandidateKind::Curve,
+                        position: target,
+                        sketch_id: active_id,
+                        point_id: None,
+                        line_id: None,
+                        arc_id: None,
+                        spline_id: Some(spline.id),
+                        spline_polygon_segment: None,
+                        constraint_id: None,
+                    });
+                }
+                if let Some((seg_idx, dist)) =
+                    super::spline::ops::point_distance_to_spline_polygon(target, active, spline)
+                    && dist <= tol
+                {
+                    entries.push(SpatialCandidateEntry {
+                        label: format!("Curve ({name})"),
+                        kind: GuiSpatialCandidateKind::Curve,
+                        position: target,
+                        sketch_id: active_id,
+                        point_id: None,
+                        line_id: None,
+                        arc_id: None,
+                        spline_id: None,
+                        spline_polygon_segment: Some((spline.id, seg_idx)),
                         constraint_id: None,
                     });
                 }
@@ -171,6 +222,8 @@ pub(in crate::owner) fn collect_candidates_near(
                         point_id: None,
                         line_id: None,
                         arc_id: Some(arc.id),
+                        spline_id: None,
+                        spline_polygon_segment: None,
                         constraint_id: None,
                     });
                 }
@@ -187,6 +240,8 @@ pub(in crate::owner) fn collect_candidates_near(
                         point_id: None,
                         line_id: Some(line.id),
                         arc_id: None,
+                        spline_id: None,
+                        spline_polygon_segment: None,
                         constraint_id: None,
                     });
                 }
@@ -197,6 +252,9 @@ pub(in crate::owner) fn collect_candidates_near(
     if let Some(active) = snapshot.sketches.spatial(active_id) {
         let name = active.name().unwrap_or("3D Sketch");
         for pt in active.points() {
+            if active.is_hidden_spline_interior_vertex(pt.id) {
+                continue;
+            }
             if distance3(pt.position, target) <= tol {
                 entries.push(SpatialCandidateEntry {
                     label: format!("Curve Point ({name})"),
@@ -206,6 +264,8 @@ pub(in crate::owner) fn collect_candidates_near(
                     point_id: Some(pt.id),
                     line_id: None,
                     arc_id: None,
+                    spline_id: None,
+                    spline_polygon_segment: None,
                     constraint_id: None,
                 });
             }
@@ -230,6 +290,8 @@ pub(in crate::owner) fn collect_candidates_near(
                     point_id: Some(pt.id),
                     line_id: None,
                     arc_id: None,
+                    spline_id: None,
+                    spline_polygon_segment: None,
                     constraint_id: None,
                 });
             }
@@ -344,4 +406,38 @@ pub(in crate::owner) fn point_distance_to_segment(p: [f64; 3], a: [f64; 3], b: [
 
 fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+pub(in crate::owner) fn ray_hits_arc(
+    ray: [[f64; 3]; 2],
+    sketch: &oblikovati_model::spatial_sketch::SpatialSketch,
+    arc: &oblikovati_model::spatial_sketch::SpatialSketchArc,
+    tol: f64,
+) -> Option<[f64; 3]> {
+    let (center, start, _) = sketch.arc_points(arc)?;
+    let pts = arc.sample_points(center, start, 24);
+    for seg in pts.windows(2) {
+        if super::owner_sweep::ray_hits_segment(ray, [seg[0], seg[1]], tol) {
+            return Some([
+                (seg[0][0] + seg[1][0]) * 0.5,
+                (seg[0][1] + seg[1][1]) * 0.5,
+                (seg[0][2] + seg[1][2]) * 0.5,
+            ]);
+        }
+    }
+    None
+}
+
+pub(in crate::owner) fn point_distance_to_arc(
+    p: [f64; 3],
+    sketch: &oblikovati_model::spatial_sketch::SpatialSketch,
+    arc: &oblikovati_model::spatial_sketch::SpatialSketchArc,
+) -> f64 {
+    let Some((center, start, _)) = sketch.arc_points(arc) else {
+        return f64::INFINITY;
+    };
+    let pts = arc.sample_points(center, start, 24);
+    pts.windows(2)
+        .map(|seg| point_distance_to_segment(p, seg[0], seg[1]))
+        .fold(f64::INFINITY, f64::min)
 }

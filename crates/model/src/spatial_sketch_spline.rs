@@ -17,7 +17,21 @@ fn is_true(value: &bool) -> bool {
     *value
 }
 
-/// A 3D control-vertex spline referencing an ordered sequence of control points in the same sketch.
+/// Whether a 3D spline is authored by control vertices (B-spline) or interpolated through fit points.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum SpatialSplineKind {
+    #[default]
+    ControlVertex,
+    Interpolation,
+}
+
+impl SpatialSplineKind {
+    fn is_control_vertex(&self) -> bool {
+        matches!(self, Self::ControlVertex)
+    }
+}
+
+/// A 3D control-vertex or interpolation spline referencing an ordered sequence of points in the same sketch.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpatialSketchControlVertexSpline {
@@ -27,6 +41,8 @@ pub struct SpatialSketchControlVertexSpline {
     pub construction: bool,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub polygon_visible: bool,
+    #[serde(default, skip_serializing_if = "SpatialSplineKind::is_control_vertex")]
+    pub kind: SpatialSplineKind,
 }
 
 impl SpatialSketchControlVertexSpline {
@@ -49,6 +65,11 @@ impl SpatialSketchControlVertexSpline {
         Ok(())
     }
 
+    /// Return true when this spline is an interpolation spline rather than a control-vertex spline.
+    pub fn is_interpolation(&self) -> bool {
+        self.kind == SpatialSplineKind::Interpolation
+    }
+
     /// Return the interior control vertices (excluding start and end endpoints).
     pub fn interior_control_vertices(&self) -> &[SketchEntityId] {
         if self.control_vertices.len() <= 2 {
@@ -58,21 +79,12 @@ impl SpatialSketchControlVertexSpline {
         }
     }
 
-    /// Evaluate `segments + 1` points along the clamped open-uniform B-spline curve.
+    /// Evaluate `segments + 1` points along the spline curve (open-uniform B-spline or Catmull-Rom interpolation).
     pub fn sample_points(&self, positions: &[[f64; 3]], segments: usize) -> Vec<[f64; 3]> {
-        let n = positions.len();
-        if n < 2 {
-            return positions.to_vec();
+        if self.kind == SpatialSplineKind::Interpolation {
+            return sample_interpolation_spline(positions, segments);
         }
-        let degree = 3.min(n - 1);
-        let knots = clamped_uniform_knots(n, degree);
-        let count = segments.max(8);
-        (0..=count)
-            .map(|idx| {
-                let t = idx as f64 / count as f64;
-                evaluate_bspline(positions, degree, &knots, t)
-            })
-            .collect()
+        sample_bspline_curve(positions, segments)
     }
 
     /// Exact structural comparison for persistence and round-trip tests.
@@ -104,11 +116,48 @@ impl SpatialSketch {
             .collect()
     }
 
+    /// Return true when `point_id` is an interior vertex of a spline whose control polygon is hidden
+    /// and is not exposed by any other visible curve endpoint or free point.
+    pub fn is_hidden_spline_interior_vertex(&self, point_id: SketchEntityId) -> bool {
+        let is_hidden_interior = self
+            .splines
+            .iter()
+            .any(|s| !s.polygon_visible && s.interior_control_vertices().contains(&point_id));
+        if !is_hidden_interior {
+            return false;
+        }
+        let visible_elsewhere = self.splines.iter().any(|s| {
+            s.control_vertices.first() == Some(&point_id)
+                || s.control_vertices.last() == Some(&point_id)
+                || (s.polygon_visible && s.interior_control_vertices().contains(&point_id))
+        }) || self
+            .lines
+            .iter()
+            .any(|l| l.endpoints[0] == point_id || l.endpoints[1] == point_id)
+            || self
+                .arcs
+                .iter()
+                .any(|a| a.center == point_id || a.start == point_id || a.end == point_id)
+            || self.center_points.contains(&point_id);
+        !visible_elsewhere
+    }
+
     /// Replace points and splines while preserving all other sketch entities.
     pub fn with_splines_and_points(
         self,
         points: Vec<SpatialSketchPoint>,
         splines: Vec<SpatialSketchControlVertexSpline>,
+    ) -> Result<Self, String> {
+        let constraints = self.constraints.clone();
+        self.with_splines_points_and_constraints(points, splines, constraints)
+    }
+
+    /// Replace points, splines, and coincident constraints while preserving all other sketch entities.
+    pub fn with_splines_points_and_constraints(
+        self,
+        points: Vec<SpatialSketchPoint>,
+        splines: Vec<SpatialSketchControlVertexSpline>,
+        constraints: Vec<super::SpatialSketchCoincident>,
     ) -> Result<Self, String> {
         Self::with_complete_spatial_geometry(
             self.id,
@@ -119,13 +168,67 @@ impl SpatialSketch {
             splines,
             self.center_points,
             self.helices,
-            self.constraints,
+            constraints,
             self.axis_constraints,
             self.length_annotations,
             self.radius_annotations,
             self.visible,
         )
     }
+}
+
+/// Evaluate `segments + 1` points along a clamped open-uniform B-spline curve.
+pub fn sample_bspline_curve(positions: &[[f64; 3]], segments: usize) -> Vec<[f64; 3]> {
+    let n = positions.len();
+    if n < 2 {
+        return positions.to_vec();
+    }
+    let degree = 3.min(n - 1);
+    let knots = clamped_uniform_knots(n, degree);
+    let count = segments.max(8);
+    (0..=count)
+        .map(|idx| {
+            let t = idx as f64 / count as f64;
+            evaluate_bspline(positions, degree, &knots, t)
+        })
+        .collect()
+}
+
+/// Evaluate a smooth Catmull-Rom interpolation spline passing through every point in `positions`.
+pub fn sample_interpolation_spline(positions: &[[f64; 3]], segments: usize) -> Vec<[f64; 3]> {
+    let n = positions.len();
+    if n < 2 {
+        return positions.to_vec();
+    }
+    let spans = n - 1;
+    let per_span = (segments / spans).max(4);
+    let mut out = Vec::with_capacity(spans * per_span + 1);
+    for i in 0..spans {
+        let p0 = positions[i.saturating_sub(1)];
+        let p1 = positions[i];
+        let p2 = positions[i + 1];
+        let p3 = positions[(i + 2).min(n - 1)];
+        let start = usize::from(i > 0);
+        for s in start..=per_span {
+            let t = s as f64 / per_span as f64;
+            out.push(catmull_rom(p0, p1, p2, p3, t));
+        }
+    }
+    out
+}
+
+fn catmull_rom(p0: [f64; 3], p1: [f64; 3], p2: [f64; 3], p3: [f64; 3], t: f64) -> [f64; 3] {
+    let t2 = t * t;
+    let t3 = t2 * t;
+    let mut out = [0.0; 3];
+    for c in 0..3 {
+        out[c] = 0.5
+            * ((2.0 * p1[c])
+                + (-p0[c] + p2[c]) * t
+                + (2.0 * p0[c] - 5.0 * p1[c] + 4.0 * p2[c] - p3[c]) * t2
+                + (-p0[c] + 3.0 * p1[c] - 3.0 * p2[c] + p3[c]) * t3);
+    }
+    out
 }
 
 fn clamped_uniform_knots(n: usize, degree: usize) -> Vec<f64> {

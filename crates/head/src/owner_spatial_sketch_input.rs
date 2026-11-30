@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Point placement, commit, and live keyboard/motion input for 3D Sketch Line.
-use super::line::SpatialLineToolState;
-use super::overlay::{plane_basis, plane_normal};
+use super::overlay::plane_normal;
 use super::pick::{
     collect_candidates_near, distance3, intersect_ray_with_plane, numeric_key_char,
     parse_leading_number,
@@ -150,6 +149,7 @@ impl<
                             point: pt_id,
                             curve: curve_id,
                             hidden: false,
+                            external_sketch: None,
                         });
                     }
                 }
@@ -170,12 +170,13 @@ impl<
                         value_mm,
                     });
                 }
-                let updated = SpatialSketch::with_all_geometry(
+                let updated = SpatialSketch::with_complete_spatial_geometry(
                     current.id(),
                     current.name().map(str::to_owned),
                     points,
                     lines,
                     current.arcs().to_vec(),
+                    current.splines().to_vec(),
                     current.center_points().to_vec(),
                     current.helices().to_vec(),
                     constraints,
@@ -293,6 +294,12 @@ impl<
             st.pick_cue = None;
             return true;
         }
+        if st.spline.active {
+            st.spline.active = false;
+            st.spline.points.clear();
+            st.pick_cue = None;
+            return true;
+        }
         if st.point.active {
             st.point.active = false;
             st.point.clear_coords();
@@ -311,6 +318,11 @@ impl<
         }
         if st.arc.selected_point.is_some() {
             st.arc.clear_selection();
+            st.pick_cue = None;
+            return true;
+        }
+        if st.spline.has_selection() {
+            st.spline.clear_selection();
             st.pick_cue = None;
             return true;
         }
@@ -339,6 +351,7 @@ impl<
             st.selected_constraint = None;
             st.arc.clear_selection();
             st.bend.clear_selection();
+            st.spline.clear_selection();
             st.candidates.clear();
             return Ok(true);
         }
@@ -469,30 +482,5 @@ impl<
         );
         self.create_features.spatial_sketch.line.candidates = entries;
         Ok(true)
-    }
-}
-
-impl SpatialLineToolState {
-    pub(in crate::owner) fn preview_endpoint(&self) -> Option<[f64; 3]> {
-        let (start, _, _) = self.first_point?;
-        if let Some(len_mm) = parse_leading_number(&self.length_text)
-            && len_mm > 0.0
-        {
-            let len_cm = len_mm * 0.1;
-            let angle_deg = parse_leading_number(&self.second_text).unwrap_or(0.0);
-            let (u, v) = plane_basis(self.plane_index);
-            let rad = angle_deg.to_radians();
-            let dir = [
-                u[0] * rad.cos() + v[0] * rad.sin(),
-                u[1] * rad.cos() + v[1] * rad.sin(),
-                u[2] * rad.cos() + v[2] * rad.sin(),
-            ];
-            return Some([
-                start[0] + dir[0] * len_cm,
-                start[1] + dir[1] * len_cm,
-                start[2] + dir[2] * len_cm,
-            ]);
-        }
-        self.hover_point
     }
 }

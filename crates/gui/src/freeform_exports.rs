@@ -103,7 +103,7 @@ pub use crate::helical_curve_dialog::line_types::{
     GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialCurveOnFaceState,
     GuiSpatialDimensionAnnotation, GuiSpatialDimensionEditorState, GuiSpatialDimensionState,
     GuiSpatialIncludeGeometryState, GuiSpatialLastCommand, GuiSpatialLineState,
-    GuiSpatialMirrorPickMode, GuiSpatialMirrorState, GuiSpatialPointState,
+    GuiSpatialMirrorPickMode, GuiSpatialMirrorState, GuiSpatialPointState, GuiSpatialSplineState,
 };
 pub use crate::helical_curve_dialog::transform_types::{
     GuiSpatialTransformInlineInput, GuiSpatialTransformMode, GuiSpatialTransformPickMode,

@@ -312,6 +312,10 @@ fn activate_oblique_spline_handle(world: &mut ApplicationWorld) {
 
 #[given("no sketch command is active and the handle is the only selected object")]
 fn select_only_spline_handle(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_some() {
+        super::super::sketch3d_spline::select_only_spatial_spline_handle(world);
+        return;
+    }
     world.expect_ready();
     let geometry = world.edited_geometry();
     let handle = geometry.spline_handles()[0];
