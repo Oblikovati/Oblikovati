@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Contextual 3D Sketch ribbon Constrain panel controls.
+use super::super::*;
+use crate::GuiSpatialSketchAction;
+use oblikovati_model::spatial_sketch::SpatialAxis;
+
+pub(crate) fn constrain_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let w0 = [54.0, 20.0];
+    let w1 = [70.0, 20.0];
+    let w2 = [82.0, 20.0];
+    let w3 = [102.0, 20.0];
+    let w4 = [108.0, 20.0];
+    let (c0, c1, c2, c3, c4) = (0.0, 57.0, 130.0, 215.0, 320.0);
+
+    icons.cursor(ui, origin, [c1, 0.0]);
+    icons.command_button(
+        ui,
+        "Dimension",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartDimension),
+        state,
+        w1,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Dimension");
+            ui.separator();
+            ui.text("Adds length, angle, or radius dimensions to 3D sketch geometry.");
+        });
+    }
+    icons.cursor(ui, origin, [c1, 22.0]);
+    icons.command_button(
+        ui,
+        "Coincident",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartCoincident),
+        state,
+        w1,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Coincident");
+            ui.separator();
+            ui.text("Constrains points to other geometry in 2D and 3D sketches.");
+            ui.text(
+                "In 3D sketches, constrains curve endpoints, work points, curves, and other geometry.",
+            );
+            ui.text(
+                "Successive curves placed with Line receive an automatic coincident constraint at their endpoints.",
+            );
+        });
+    }
+    icons.cursor(ui, origin, [c1, 44.0]);
+    icons.command_button(
+        ui,
+        "Colinear",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartColinear),
+        state,
+        w1,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Colinear");
+            ui.separator();
+            ui.text("Causes two 3D sketch lines to lie along the same line.");
+        });
+    }
+    icons.cursor(ui, origin, [c0, 0.0]);
+    icons.command_button(
+        ui,
+        "Equal",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartEqual),
+        state,
+        w0,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Equal");
+            ui.separator();
+            ui.text("Constrains selected 3D sketch lines to equal length or arcs to equal radius.");
+        });
+    }
+    icons.cursor(ui, origin, [c0, 22.0]);
+    icons.command_button(
+        ui,
+        "Fix",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartFix),
+        state,
+        w0,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Fix");
+            ui.separator();
+            ui.text("Constrains 3D sketch points, lines, or arcs to a fixed position in space.");
+        });
+    }
+    icons.cursor(ui, origin, [c0, 44.0]);
+    icons.command_button(
+        ui,
+        "Tangent",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartTangent),
+        state,
+        w0,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Tangent");
+            ui.separator();
+            ui.text("Constrains a 3D spline tangent to a connected curve.");
+        });
+    }
+    icons.cursor(ui, origin, [c2, 0.0]);
+    icons.command_button(
+        ui,
+        "Parallel",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartParallel),
+        state,
+        w2,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Parallel");
+            ui.separator();
+            ui.text("Constrains selected linear geometry to lie parallel.");
+            ui.text("Select sketch geometry, axes, planes, spline handles, or model geometry.");
+        });
+    }
+    icons.cursor(ui, origin, [c2, 22.0]);
+    icons.command_button(
+        ui,
+        "X Parallel",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartParallelAxis(SpatialAxis::X)),
+        state,
+        w2,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Parallel with X Axis");
+            ui.separator();
+            ui.text("Constrains selected linear geometry parallel to the X axis.");
+            ui.text("Select sketch geometry or spline handles.");
+        });
+    }
+    icons.cursor(ui, origin, [c2, 44.0]);
+    icons.command_button(
+        ui,
+        "Perpendicular",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartPerpendicular),
+        state,
+        w2,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Perpendicular");
+            ui.separator();
+            ui.text("Constrains selected linear geometry to lie perpendicular.");
+        });
+    }
+    icons.cursor(ui, origin, [c3, 0.0]);
+    icons.command_button(
+        ui,
+        "Show Constraints",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartShowConstraints),
+        state,
+        w3,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Show Constraints");
+            ui.separator();
+            ui.text("Displays constraint information for selected sketch geometry.");
+            ui.text("Constraint Visibility applies display filters.");
+        });
+    }
+    let line = state.spatial_line.as_ref();
+    let snap = line.is_none_or(|l| l.snap_object);
+    let infer = line.is_none_or(|l| l.infer_constraints);
+    let show = line.is_some_and(|l| l.show_constraints);
+    let items = [
+        (
+            "Snap Object",
+            GuiSpatialSketchAction::ToggleSnapObject(!snap),
+            [c3, 22.0],
+            w3,
+        ),
+        (
+            "Infer Constraints",
+            GuiSpatialSketchAction::ToggleInferConstraints(!infer),
+            [c3, 44.0],
+            w3,
+        ),
+        (
+            "Show All Constraints",
+            GuiSpatialSketchAction::ToggleShowConstraints(!show),
+            [c4, 0.0],
+            w4,
+        ),
+    ];
+    for (label, action, pos, size) in items {
+        icons.cursor(ui, origin, pos);
+        icons.command_button(
+            ui,
+            label,
+            GuiShellAction::SpatialSketch(action),
+            state,
+            size,
+            actions,
+        );
+    }
+}

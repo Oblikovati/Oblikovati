@@ -82,6 +82,9 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::Coincident => include_str!("../../assets/identity/cmd-sketch-coincident-32.svg"),
         IconGlyph::Collinear => include_str!("../../assets/identity/cmd-sketch-collinear-32.svg"),
         IconGlyph::Parallel => include_str!("../../assets/identity/cmd-sketch-parallel-32.svg"),
+        IconGlyph::ParallelX => {
+            include_str!("../../assets/identity/cmd-sketch3d-parallel-x-32.svg")
+        }
         IconGlyph::Perpendicular => {
             include_str!("../../assets/identity/cmd-sketch-perpendicular-32.svg")
         }

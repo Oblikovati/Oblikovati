@@ -335,7 +335,9 @@ fn draw_row(
             && panel == RibbonPanel::PartSimplification;
         let user_commands_fit = collapsed::user_commands_fit(context, tab, panel, widths[index]);
         // Keep Finish directly available when other groups collapse (#3956).
-        let width = if (index < expanded || panel == RibbonPanel::Exit || user_commands_fit)
+        let width = if (index < expanded
+            || matches!(panel, RibbonPanel::Exit | RibbonPanel::Sketch3DExit)
+            || user_commands_fit)
             && !force_compact
         {
             let (width, local_action) = draw_expanded(context, tab, panel, [x, 0.], layout, None);

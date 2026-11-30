@@ -148,3 +148,56 @@ fn parallel_constraint_validates_and_round_trips() {
         );
     }
 }
+
+#[test]
+fn align_segment_parallel_to_axis_aligns_diagonal_to_x_and_planes() {
+    use oblikovati_model::spatial_sketch::{
+        SpatialAxis, SpatialSketchAxisConstraint, align_segment_parallel_to_axis,
+    };
+    let a = [0.0, 0.0, 0.0];
+    let b = [1.0, 2.0, 3.0];
+    let orig_len = (1.0_f64 + 4.0 + 9.0).sqrt();
+    let (nx, bx) = align_segment_parallel_to_axis(a, b, SpatialAxis::X).unwrap();
+    assert!((nx[1] - 1.0).abs() < 1e-9 && (bx[1] - 1.0).abs() < 1e-9);
+    assert!((nx[2] - 1.5).abs() < 1e-9 && (bx[2] - 1.5).abs() < 1e-9);
+    assert!(((bx[0] - nx[0]) - orig_len).abs() < 1e-9);
+
+    let (nxy, bxy) = align_segment_parallel_to_axis(a, b, SpatialAxis::Xy).unwrap();
+    assert!((nxy[2] - bxy[2]).abs() < 1e-9);
+    let (nxz, bxz) = align_segment_parallel_to_axis(a, b, SpatialAxis::Xz).unwrap();
+    assert!((nxz[1] - bxz[1]).abs() < 1e-9);
+    assert!(align_segment_parallel_to_axis(a, a, SpatialAxis::X).is_err());
+
+    let points = vec![
+        SpatialSketchPoint {
+            id: SketchEntityId(1),
+            position: nx,
+        },
+        SpatialSketchPoint {
+            id: SketchEntityId(2),
+            position: bx,
+        },
+    ];
+    let lines = vec![SpatialSketchLine {
+        id: SketchEntityId(10),
+        endpoints: [SketchEntityId(1), SketchEntityId(2)],
+        construction: false,
+    }];
+    let base = SpatialSketch::new(
+        DocumentSketchId(1),
+        Some("3D Sketch1".into()),
+        points.clone(),
+        lines,
+    )
+    .unwrap();
+    let axis = vec![SpatialSketchAxisConstraint {
+        id: SketchEntityId(20),
+        line: SketchEntityId(10),
+        axis: SpatialAxis::X,
+        hidden: false,
+    }];
+    let updated = base
+        .with_points_and_axis_constraints(points, axis.clone())
+        .unwrap();
+    assert_eq!(updated.axis_constraints(), &axis);
+}

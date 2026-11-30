@@ -29,7 +29,9 @@ mod on_face;
 pub use on_face::SpatialSketchOnFaceConstraint;
 #[path = "spatial_sketch_parallel.rs"]
 mod parallel;
-pub use parallel::{SpatialSketchParallelConstraint, align_segment_parallel_to_line};
+pub use parallel::{
+    SpatialSketchParallelConstraint, align_segment_parallel_to_axis, align_segment_parallel_to_line,
+};
 #[path = "spatial_sketch_perpendicular.rs"]
 mod perpendicular;
 pub use perpendicular::{

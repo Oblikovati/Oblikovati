@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Parallel constraint tool, Show Constraints glyph overlay, and helpers.
+#[path = "owner_spatial_sketch_parallel_axis.rs"]
+mod axis;
+
 use super::line::SpatialLineToolState;
 use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
     spatial_sketch::{
-        SpatialSketch, SpatialSketchParallelConstraint, align_segment_parallel_to_line,
+        SpatialAxis, SpatialSketch, SpatialSketchParallelConstraint, align_segment_parallel_to_line,
     },
     theme::Rgba,
 };
@@ -32,19 +35,21 @@ const PARALLEL_NEUTRAL: Rgba = Rgba {
 pub(in crate::owner) struct SpatialParallelToolState {
     pub active: bool,
     pub first_line: Option<(DocumentSketchId, SketchEntityId)>,
+    pub axis: Option<SpatialAxis>,
 }
 
 impl SpatialParallelToolState {
     pub(in crate::owner) fn reset_for_sketch(&mut self) {
         self.active = false;
         self.first_line = None;
+        self.axis = None;
     }
 
     pub(in crate::owner) fn status_prompt(&self) -> Option<&'static str> {
         if !self.active {
             return None;
         }
-        Some(if self.first_line.is_some() {
+        Some(if self.axis.is_none() && self.first_line.is_some() {
             PARALLEL_SECOND_PROMPT
         } else {
             PARALLEL_FIRST_PROMPT
@@ -168,6 +173,13 @@ impl<
         st.pick_cue = None;
         st.parallel.active = true;
         st.parallel.first_line = None;
+        st.parallel.axis = None;
+        true
+    }
+
+    pub(in crate::owner) fn start_spatial_parallel_axis(&mut self, axis: SpatialAxis) -> bool {
+        self.start_spatial_parallel();
+        self.create_features.spatial_sketch.line.parallel.axis = Some(axis);
         true
     }
 
@@ -192,6 +204,10 @@ impl<
         let Some(line_id) = picked else {
             return Ok(false);
         };
+        if let Some(axis) = self.create_features.spatial_sketch.line.parallel.axis {
+            self.apply_spatial_parallel_axis(document, sketch_id, line_id, axis)?;
+            return Ok(true);
+        }
         let Some((first_sketch, first_id)) =
             self.create_features.spatial_sketch.line.parallel.first_line
         else {

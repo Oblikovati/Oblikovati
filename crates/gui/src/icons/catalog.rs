@@ -39,6 +39,7 @@ glyph_catalog! {
     OnCurve => "inference-on-curve",
     Collinear => "collinear",
     Parallel => "parallel",
+    ParallelX => "parallel-x",
     Perpendicular => "perpendicular",
     Horizontal => "horizontal",
     Vertical => "vertical",

@@ -92,6 +92,9 @@ impl<
             GuiSpatialSketchAction::StartEqualFromSearch => self.start_spatial_equal(true),
             GuiSpatialSketchAction::StartFix => self.start_spatial_fix(),
             GuiSpatialSketchAction::StartParallel => self.start_spatial_parallel(),
+            GuiSpatialSketchAction::StartParallelAxis(axis) => {
+                self.start_spatial_parallel_axis(axis)
+            }
             GuiSpatialSketchAction::StartPerpendicular => self.start_spatial_perpendicular(true),
             GuiSpatialSketchAction::StartPerpendicularFromSearch => {
                 self.start_spatial_perpendicular(false)

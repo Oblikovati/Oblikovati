@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="t d">
+  <title id="t">Parallel to X Axis</title>
+  <desc id="d">Teal sketch line constrained parallel to the red X coordinate axis.</desc>
+  <g id="layer-body">
+    <path class="s-vp-triad-x" d="M5,22 L23,22 M20.44,23.57 L23,22 L20.44,20.43" fill="none" stroke="#EF4444" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path class="f-vp-triad-x" d="M28.09,24.74L26.96,22.57L25.84,24.74L24.51,24.74L26.2,21.73L24.62,18.86L25.92,18.86L26.98,20.91L28.01,18.86L29.31,18.86L27.74,21.73L29.49,24.74Z" fill-rule="evenodd" fill="#EF4444"/>
+  </g>
+  <g id="layer-accent">
+    <line class="s-accent-selection-bright" x1="6" y1="12" x2="24" y2="12" stroke="#2DD4BF" stroke-width="2.2" stroke-linecap="round"/><circle class="f-icon-line-active s-icon-cutout" cx="6" cy="12" r="1.8" fill="#8172FA" stroke="#121317" stroke-width="0.65"/><circle class="f-icon-line-active s-icon-cutout" cx="24" cy="12" r="1.8" fill="#8172FA" stroke="#121317" stroke-width="0.65"/>
+  </g>
+</svg>
