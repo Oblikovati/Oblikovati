@@ -130,6 +130,17 @@ impl<
             }
             GuiSpatialSketchAction::ApplyMirror => return Some(self.apply_spatial_mirror()),
             GuiSpatialSketchAction::CloseMirror => self.close_spatial_mirror(),
+            GuiSpatialSketchAction::StartInsertAcad => {
+                let st = &mut self.create_features.spatial_sketch.line;
+                st.active = false;
+                st.arc.mode = None;
+                st.arc.points.clear();
+                st.bend.active = false;
+                reset_constraint_tools(st);
+                st.clear_pending_input();
+                true
+            }
+            GuiSpatialSketchAction::CancelInsertAcad => false,
             _ => return self.handle_spatial_visibility_action(&action).map(Ok),
         };
         Some(Ok(handled))

@@ -100,6 +100,7 @@ pub(crate) enum RibbonPanel {
     Sketch3DPattern,
     Sketch3DConstrain,
     Sketch3DFormat,
+    Sketch3DInsert,
     Sketch3DExit,
 }
 impl RibbonPanel {
@@ -195,6 +196,7 @@ impl RibbonPanel {
             Self::Sketch3DPattern => "Pattern",
             Self::Sketch3DConstrain => "Constrain",
             Self::Sketch3DFormat => "Format",
+            Self::Sketch3DInsert => "Insert",
             Self::Sketch3DExit => "Exit",
         }
     }
@@ -408,6 +410,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
             Sketch3DPattern,
             Sketch3DConstrain,
             Sketch3DFormat,
+            Sketch3DInsert,
             Sketch3DExit,
         ],
         RibbonTab::Repair => vec![RepairTools, RepairModify, RepairExit],

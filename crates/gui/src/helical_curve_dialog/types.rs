@@ -118,6 +118,8 @@ pub enum GuiSpatialSketchAction {
     StartInterpolationSpline,
     RepeatControlVertexSpline,
     CompleteSpline,
+    StartInsertAcad,
+    CancelInsertAcad,
     ConvertSelectedSpline,
     InsertSplineVertex,
     StartBend,
@@ -421,6 +423,8 @@ impl GuiSpatialSketchAction {
             | Self::EditSilhouetteAfterError
             | Self::HideSelectedConstraint
             | Self::ClearSelection
+            | Self::StartInsertAcad
+            | Self::CancelInsertAcad
             | Self::OpenHelicalCurve => in_spatial,
             Self::OpenEditHelicalCurve { sketch, helix } => {
                 can_part

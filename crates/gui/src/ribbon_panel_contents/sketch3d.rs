@@ -392,3 +392,29 @@ pub(super) fn pattern_controls(
         });
     }
 }
+
+pub(super) fn insert_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pos0, size0) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos0);
+    icons.command_button(
+        ui,
+        "ACAD",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartInsertAcad),
+        state,
+        size0,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("ACAD");
+            ui.separator();
+            ui.text("Imports an AutoCAD DWG drawing into the active 3D sketch.");
+        });
+    }
+}

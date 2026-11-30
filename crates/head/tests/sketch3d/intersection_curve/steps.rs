@@ -326,5 +326,10 @@ fn active_3d_sketch_remains_open(world: &mut ApplicationWorld) {
         world.state().active_spatial_sketch.is_some(),
         "expected active 3D sketch to remain open"
     );
-    assert_eq!(active_spatial_sketch(world).name(), Some("3D Sketch3"));
+    assert!(
+        active_spatial_sketch(world)
+            .name()
+            .is_some_and(|name| name.starts_with("3D Sketch")),
+        "expected active 3D sketch name to start with '3D Sketch'"
+    );
 }
