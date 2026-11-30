@@ -484,13 +484,12 @@ pub use part_update::{
     slot_datums_for_face,
 };
 mod body_commands;
-pub use body_commands::BODY_COMMAND_METHODS;
-mod themes;
-pub use themes::{THEME_QUERY_METHODS, ThemeQueryHost};
+mod body_queries;
+mod brep_host;
 mod color_schemes;
 mod keymap;
 mod marking_menu;
-pub use color_schemes::COLOR_SCHEME_METHODS;
+mod themes;
 
 #[cfg(test)]
 #[allow(dead_code)]

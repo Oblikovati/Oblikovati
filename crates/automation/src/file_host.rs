@@ -20,6 +20,7 @@ mod feature;
 pub use assembly_references::{AssemblyReferenceFailure, AssemblyReferenceReport};
 pub use document_update::DOCUMENT_UPDATE_METHODS;
 mod assembly_snapshots;
+mod body_brep;
 mod close;
 mod derived_links;
 mod drawing_snapshots;
@@ -110,6 +111,8 @@ struct FileContext<'a, O: TransactionObserver, W, F> {
     part_preferences:
         Option<&'a mut dyn oblikovati_model::application_options::PartPreferenceAccess>,
     startup_project_origin: bool,
+    transient_brep: crate::brep_host::TransientBrepStore<'a>,
+    facet_cache: crate::body_queries::BodyFacetCache,
 }
 mod builders;
 impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'a, O, W, F> {
@@ -147,6 +150,8 @@ impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHos
                 drawing_views: None,
                 sketch_construction: None,
                 sketch_corner_construction: None,
+                transient_brep: Default::default(),
+                facet_cache: Default::default(),
             }),
         }
     }
@@ -388,21 +393,8 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 decode(method, request)?,
             );
         }
-        if crate::BODY_COMMAND_METHODS.contains(&method) {
-            return crate::body_commands::apply(
-                self.files,
-                &mut self.part_topology,
-                method,
-                request,
-            );
-        }
-        if crate::BODY_QUERY_METHODS.contains(&method) {
-            return crate::part_topology::query(
-                self.files,
-                &mut self.part_topology,
-                method,
-                request,
-            );
+        if let Some(reply) = self.body_or_brep_command(method, request)? {
+            return Ok(reply);
         }
         if crate::ASSET_ASSIGNMENT_METHODS.contains(&method) {
             return crate::asset_assignments::apply(
