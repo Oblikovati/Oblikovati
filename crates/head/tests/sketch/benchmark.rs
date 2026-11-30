@@ -284,6 +284,9 @@ mod sketch_preferences_hud;
 #[path = "sketch-visibility/steps.rs"]
 mod sketch_visibility;
 #[cfg(target_os = "linux")]
+#[path = "slot-center-point-arc/mod.rs"]
+mod slot_center_point_arc;
+#[cfg(target_os = "linux")]
 #[path = "slot-center-point/edit_steps.rs"]
 mod slot_center_point_edit_steps;
 #[cfg(target_os = "linux")]
@@ -444,6 +447,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rotate",
     "scale",
     "slot-center-point",
+    "slot-center-point-arc",
     "slot-center-to-center",
     "slot-overall",
     "smooth",

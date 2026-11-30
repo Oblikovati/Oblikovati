@@ -260,6 +260,9 @@ impl<
         if !tool.enter_finishes_shape() {
             if tool.accept_typed_stage()? {
                 self.evaluate_placement_fields(tool)?;
+                if tool.at_finishing_stage() {
+                    self.refresh_placement_fields(tool);
+                }
                 self.placement_notice(tool.prompt());
             }
             return Ok(false);
@@ -314,7 +317,7 @@ impl<
                 tool.resolved_preview = preview;
                 self.placement_notice(tool.field_prompt());
             }
-            Err(_) if tool.tool == crate::SketchPlacementTool::SlotOverall => {
+            Err(_) if tool.tool.tolerates_hover_preview_error() => {
                 self.placement_notice(tool.field_prompt());
             }
             Err(cause) => {

@@ -25,6 +25,7 @@ pub enum GuiSketchTool {
     SlotCenterToCenter,
     SlotOverall,
     SlotCenterPoint,
+    SlotCenterPointArc,
 }
 pub(crate) const SECONDARY_SKETCH_TOOLS: [GuiSketchTool; 6] = [
     GuiSketchTool::Circle,
@@ -47,6 +48,7 @@ impl GuiSketchTool {
             Self::SlotCenterToCenter => "Center to Center Slot",
             Self::SlotOverall => "Overall Slot",
             Self::SlotCenterPoint => "Center Point Slot",
+            Self::SlotCenterPointArc => "Center Point Arc Slot",
             other => other.label(),
         }
     }
@@ -76,6 +78,7 @@ impl GuiSketchTool {
             Self::SlotCenterToCenter => "Slot",
             Self::SlotOverall => "Overall Slot",
             Self::SlotCenterPoint => "Center Point Slot",
+            Self::SlotCenterPointArc => "Center Point Arc Slot",
         }
     }
 }
