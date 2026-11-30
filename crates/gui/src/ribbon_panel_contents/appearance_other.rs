@@ -158,9 +158,14 @@ fn assemble_relationships(
     drop(disabled);
     let (position, size) = icons.appearance.cell(1);
     icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(true);
-    icons.button(ui, "Constrain", Glyph::Coincident, size);
-    unavailable_tooltip(ui);
+    let constrain_enabled =
+        !owners.home_active && !state.transaction_open && state.document.is_some();
+    let disabled = ui.begin_disabled(!constrain_enabled);
+    if icons.button(ui, "Constrain", Glyph::Coincident, size) {
+        actions.push(GuiShellAction::AssemblyConstraint(
+            crate::GuiAssemblyConstraintAction::OpenPlace,
+        ));
+    }
     drop(disabled);
 }
 fn assemble_work_features(

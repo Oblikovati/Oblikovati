@@ -3,22 +3,134 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+use crate::assembly_constraint::{
+    AssemblyConstraintRef, AssemblyConstraintTab, AssemblyConstraintUnit, AssemblyDriveSettings,
+    AssemblyRelationshipLimits, format_constraint_value,
+};
+
 /// Supported assembly relationship kinds listed in the model browser.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AssemblyRelationshipKind {
+    Mate,
+    #[default]
     Flush,
+    Angle,
+    Tangent,
+    Insert,
+    Symmetry,
+    Rotation,
+    RotationTranslation,
+    Transitional,
     Rigid,
+    Rotational,
+}
+
+impl AssemblyRelationshipKind {
+    /// Dialog tab and type index corresponding to this relationship kind.
+    pub fn dialog_tab_and_type(self) -> (AssemblyConstraintTab, u8) {
+        match self {
+            Self::Mate | Self::Flush | Self::Rigid | Self::Rotational => {
+                (AssemblyConstraintTab::Assembly, 0)
+            }
+            Self::Angle => (AssemblyConstraintTab::Assembly, 1),
+            Self::Tangent => (AssemblyConstraintTab::Assembly, 2),
+            Self::Insert => (AssemblyConstraintTab::Assembly, 3),
+            Self::Symmetry => (AssemblyConstraintTab::Assembly, 4),
+            Self::Rotation => (AssemblyConstraintTab::Motion, 0),
+            Self::RotationTranslation => (AssemblyConstraintTab::Motion, 1),
+            Self::Transitional => (AssemblyConstraintTab::Transitional, 0),
+        }
+    }
+
+    /// Primary parameter unit for this relationship kind.
+    pub fn unit(self) -> AssemblyConstraintUnit {
+        match self {
+            Self::Mate | Self::Flush | Self::Tangent | Self::Insert | Self::RotationTranslation => {
+                AssemblyConstraintUnit::Millimeters
+            }
+            Self::Angle => AssemblyConstraintUnit::Degrees,
+            Self::Rotation => AssemblyConstraintUnit::Unitless,
+            Self::Symmetry | Self::Transitional | Self::Rigid | Self::Rotational => {
+                AssemblyConstraintUnit::None
+            }
+        }
+    }
+
+    /// Default name prefix when numbering newly created relationships.
+    pub fn name_prefix(self) -> &'static str {
+        match self {
+            Self::Mate => "Mate",
+            Self::Flush => "Flush",
+            Self::Angle => "Angle",
+            Self::Tangent => "Tangent",
+            Self::Insert => "Insert",
+            Self::Symmetry => "Symmetry",
+            Self::Rotation => "Rotation",
+            Self::RotationTranslation => "Rotation-Translation",
+            Self::Transitional => "Transitional",
+            Self::Rigid => "Rigid",
+            Self::Rotational => "Rotational",
+        }
+    }
 }
 
 /// One authored assembly relationship attached to an occurrence.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct AssemblyRelationshipRecipe {
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub id: u64,
     pub name: String,
     pub kind: AssemblyRelationshipKind,
     pub plane: String,
     pub offset: f64,
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub solution: u8,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub references: Vec<AssemblyConstraintRef>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub suppressed: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub visible: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lock_rotation: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inconsistent: bool,
+    #[serde(
+        default,
+        skip_serializing_if = "AssemblyRelationshipLimits::is_default"
+    )]
+    pub limits: AssemblyRelationshipLimits,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drive_history: Option<AssemblyDriveSettings>,
+}
+
+fn is_zero_u64(v: &u64) -> bool {
+    *v == 0
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+impl AssemblyRelationshipRecipe {
+    /// Browser display label including value or `+/-` limit marker when applicable.
+    /// Example: `recipe.browser_label()`.
+    pub fn browser_label(&self) -> String {
+        if self.limits.any_enabled() {
+            return format!("{} (+/-)", self.name);
+        }
+        let unit = self.kind.unit();
+        if unit == AssemblyConstraintUnit::None {
+            return self.name.clone();
+        }
+        format!(
+            "{} ({})",
+            self.name,
+            format_constraint_value(self.offset, unit)
+        )
+    }
 }
 
 /// One Go-compatible occurrence recipe; example: `AssemblyOccurrenceRecipe::default()`.
@@ -143,6 +255,7 @@ mod tests {
             kind: AssemblyRelationshipKind::Rigid,
             plane: "LayoutComponent:1 <-> LayoutComponent:2".into(),
             offset: 0.0,
+            ..Default::default()
         });
         assert_eq!(occurrence.relationships.len(), 1);
         assert_eq!(
@@ -173,6 +286,7 @@ mod tests {
             kind: AssemblyRelationshipKind::Rigid,
             plane: "Part:1 <-> Part:2".into(),
             offset: 0.0,
+            ..Default::default()
         });
         let custom_json = serde_json::to_string(&custom).unwrap();
         let decoded: AssemblyOccurrenceRecipe = serde_json::from_str(&custom_json).unwrap();

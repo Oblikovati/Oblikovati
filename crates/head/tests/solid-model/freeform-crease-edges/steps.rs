@@ -187,6 +187,9 @@ fn when_selects_freeform_edge(world: &mut ApplicationWorld) {
 
 #[then("the edge is highlighted and OK is enabled")]
 fn then_edge_highlighted_and_ok_enabled(world: &mut ApplicationWorld) {
+    if super::assembly_constraint_dialog::handle_edge_highlighted_ok_enabled(world) {
+        return;
+    }
     let state = world
         .state()
         .freeform_crease

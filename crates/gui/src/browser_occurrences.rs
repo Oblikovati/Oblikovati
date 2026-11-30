@@ -48,7 +48,17 @@ fn occurrence_branch(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let selected = browser.selected_occurrence.as_ref() == Some(&row.path);
-    let default_open = !row.children.is_empty() || !row.relationships.is_empty();
+    let force_open = state
+        .assembly_constraint
+        .as_ref()
+        .is_some_and(|ac| ac.expanded_occurrences.iter().any(|name| name == &row.name));
+    let has_rels = !row.relationships.is_empty()
+        || state.assembly_constraint.as_ref().is_some_and(|ac| {
+            ac.relationships
+                .iter()
+                .any(|rel| rel.occurrences.iter().any(|o| o == &row.name))
+        });
+    let default_open = !row.children.is_empty() || has_rels || force_open;
     let node = ui
         .tree_node_config(&row.name)
         .open_on_arrow(true)
@@ -56,6 +66,7 @@ fn occurrence_branch(
         .selected(selected);
     let token = match expansion {
         Some(open) => node.opened(open, imgui::Condition::Always).push(),
+        None if force_open => node.opened(true, imgui::Condition::Always).push(),
         None => node.push(),
     };
     if ui.is_item_clicked() && !ui.is_item_toggled_open() {
@@ -73,13 +84,19 @@ fn occurrence_branch(
             if let Some(_reps) = reps_token {
                 ui.text_disabled("Model State: Primary");
             }
-            ui.text_disabled("Origin");
+            crate::browser_assembly_relationships::draw_occurrence_origin(
+                ui, state, &row.name, expansion, actions,
+            );
         } else {
             draw_occurrences(ui, state, browser, &row.children, expansion, actions);
         }
-        for relationship in &row.relationships {
-            ui.text(relationship);
-        }
+        crate::browser_assembly_relationships::draw_occurrence_relationships(
+            ui,
+            state,
+            &row.name,
+            &row.relationships,
+            actions,
+        );
     }
 }
 

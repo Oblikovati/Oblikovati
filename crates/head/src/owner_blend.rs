@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview and commit blends from exact desktop edge selections (#4045, #4046).
 use super::*;
+#[path = "owner_assembly_constraint.rs"]
+pub(super) mod owner_assembly_constraint;
+#[path = "owner_assembly_constraint_commit.rs"]
+pub(super) mod owner_assembly_constraint_commit;
+#[path = "owner_assembly_constraint_drive.rs"]
+pub(super) mod owner_assembly_constraint_drive;
+#[path = "owner_assembly_constraint_ops.rs"]
+pub(super) mod owner_assembly_constraint_ops;
+#[path = "owner_assembly_constraint_view.rs"]
+pub(super) mod owner_assembly_constraint_view;
 #[path = "owner_assembly_free_move.rs"]
 pub(super) mod owner_assembly_free_move;
 #[path = "owner_assembly_mirror.rs"]
@@ -160,6 +170,7 @@ pub(super) struct CreateFeatureState {
     pub(super) extend_surface: owner_extend_surface::ExtendSurfaceOwnerState,
     pub(super) boundary_patch: owner_boundary_patch::BoundaryPatchOwnerState,
     pub(super) mirror: owner_mirror::MirrorOwnerState,
+    pub(super) assembly_constraint: owner_assembly_constraint::AssemblyConstraintOwnerState,
     pub(super) assembly_mirror: owner_assembly_mirror::AssemblyMirrorOwnerState,
     pub(super) assembly_pattern: owner_assembly_pattern::AssemblyPatternOwnerState,
     pub(super) move_body: owner_move_body::MoveBodyOwnerState,

@@ -24,6 +24,9 @@ fn missing_warning(world: &mut ApplicationWorld) {
 }
 #[when("the user acknowledges the warning")]
 fn acknowledge_warning(world: &mut ApplicationWorld) {
+    if super::super::assembly_constraint_dialog::handle_acknowledge_warning(world) {
+        return;
+    }
     let active: Vec<_> = ["File Not Found", "Text Width"]
         .into_iter()
         .filter(|title| diagnostics::window_geometry(title).is_some())

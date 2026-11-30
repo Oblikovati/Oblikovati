@@ -39,6 +39,12 @@ macro_rules! model_state_table_work_methods {
         ) -> Result<bool, String> {
             self.set_typed_document_property(request)
         }
+        fn assembly_constraint_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiAssemblyConstraintAction,
+        ) -> Result<bool, String> {
+            self.assembly_constraint_command(action)
+        }
         fn assembly_mirror_from_gui(
             &mut self,
             action: oblikovati_gui::GuiAssemblyMirrorAction,

@@ -199,6 +199,8 @@ mod assembly_component_mirror;
 mod assembly_component_pattern;
 #[path = "../assembly/assembly-component-placement/steps.rs"]
 mod assembly_component_placement;
+#[path = "../assembly/assembly-constraint-dialog/steps.rs"]
+mod assembly_constraint_dialog;
 #[path = "../assembly/assembly-document-basics/steps.rs"]
 mod assembly_document_basics;
 #[path = "../assembly/assembly-document-creation/steps.rs"]

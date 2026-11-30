@@ -184,18 +184,23 @@ impl BrowserTree<'_> {
             self.ui.text_disabled("View: Default");
             self.ui.text_disabled("Position");
         }
-        if let Some(_rels) = self.branch(
-            "Relationships",
-            !self.browser.assembly_relationships.is_empty(),
-        ) {
-            if self.browser.assembly_relationships.is_empty() {
-                self.ui.text_disabled("(none)");
-            } else {
-                for name in &self.browser.assembly_relationships {
-                    self.ui.text(name);
-                }
-            }
+        let has_rels = !self.browser.assembly_relationships.is_empty()
+            || self
+                .state
+                .assembly_constraint
+                .as_ref()
+                .is_some_and(|ac| !ac.relationships.is_empty());
+        if let Some(_rels) = self.branch("Relationships", has_rels) {
+            crate::browser_assembly_relationships::draw_root_relationships(
+                self.ui,
+                self.state,
+                &self.browser.assembly_relationships,
+                actions,
+            );
         }
+        crate::browser_assembly_relationships::draw_assembly_work_planes(
+            self.ui, self.state, actions,
+        );
         self.modeling("End of Assembly", view, actions);
     }
     fn occurrences(&self, rows: &[GuiBrowserOccurrence], actions: &mut Vec<GuiShellAction>) {
