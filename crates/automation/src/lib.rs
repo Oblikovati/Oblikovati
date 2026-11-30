@@ -474,6 +474,7 @@ mod marking_menu;
 mod part_sketch_continuity;
 mod part_topology;
 mod part_update;
+mod shell_ui_api;
 mod themes;
 
 #[cfg(test)]
