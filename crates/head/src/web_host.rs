@@ -99,7 +99,25 @@ impl WebDesktopHost {
         self.window.backing_scale()
     }
 
-    /// Advance the exact desktop owner/GUI/viewport frame loop without blocking the worker.
+    /// Advance the desktop owner/GUI/viewport loop by a single animation frame.
+    /// Returns `wake_after_ms: Some(0)` when more work is pending so the browser schedules
+    /// the next `requestAnimationFrame` without blocking the current frame.
+    pub fn step_frame(&mut self) -> Result<WebStepOutcome, String> {
+        let activity = run_owner_frame(&mut self.window, &mut self.owner, &mut self.control)?;
+        let wake_after_ms = if activity.pending {
+            Some(0)
+        } else {
+            activity
+                .wake_after
+                .map(|d| d.as_millis().min(u32::MAX as u128) as u32)
+        };
+        Ok(WebStepOutcome {
+            wake_after_ms,
+            closed: false,
+        })
+    }
+
+    /// Advance the exact desktop owner/GUI/viewport frame loop until settled (up to `MAX_SETTLE_TICKS`).
     pub fn step(&mut self) -> Result<WebStepOutcome, String> {
         let mut wake_after = None;
         for _ in 0..MAX_SETTLE_TICKS {
@@ -137,8 +155,8 @@ impl WebDesktopHost {
         self.files
             .insert(&virtual_path, bytes.to_vec())
             .map_err(|cause| format!("upload {file_name:?}: {cause}"))?;
+        self.owner.begin_document_loading(&file_name);
         crate::startup::open_startup_documents(&mut self.owner, &[virtual_path])?;
-        let _ = self.step()?;
         Ok(())
     }
 

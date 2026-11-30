@@ -42,7 +42,7 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
-    pub(super) fn begin_document_loading(&mut self, path: &str) {
+    pub(crate) fn begin_document_loading(&mut self, path: &str) {
         self.document_loading = Some(DocumentLoadingOverlay::for_path(path));
     }
 
