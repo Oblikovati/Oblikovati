@@ -11,14 +11,14 @@ pub(crate) fn constrain_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let w0 = [44.0, 20.0];
+    let w0 = [50.0, 20.0];
     let w1 = [54.0, 20.0];
     let w2 = [64.0, 20.0];
-    let w3 = [72.0, 20.0];
-    let w4 = [74.0, 20.0];
+    let w3 = [68.0, 20.0];
+    let w4 = [72.0, 20.0];
     let w5 = [54.0, 20.0];
     let w6 = [54.0, 20.0];
-    let (c0, c1, c2, c3, c4, c5, c6) = (0.0, 46.0, 102.0, 168.0, 242.0, 318.0, 374.0);
+    let (c0, c1, c2, c3, c4, c5, c6) = (0.0, 52.0, 108.0, 174.0, 244.0, 318.0, 374.0);
 
     icons.cursor(ui, origin, [c1, 0.0]);
     icons.command_button(
