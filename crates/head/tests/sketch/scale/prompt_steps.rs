@@ -20,6 +20,17 @@ fn open_scale_prompt_select_oblique_base(world: &mut ApplicationWorld) {
 #[given("the dimensional-relaxation question is open with Always show this message selected")]
 #[given("the dimensional-relaxation question is open")]
 fn dim_question_open_always(world: &mut ApplicationWorld) {
+    if let Some(status) = world.state().sketch_stretch {
+        assert_eq!(
+            status.stage,
+            oblikovati_gui::GuiSketchStretchStage::ConfirmDimRelax
+        );
+        assert_eq!(
+            status.prompt_frequency,
+            oblikovati_gui::GuiStretchPromptFrequency::Always
+        );
+        return;
+    }
     let status = world.state().sketch_scale.expect("Scale");
     assert_eq!(status.stage, GuiSketchScaleStage::ConfirmDimRelax);
     assert_eq!(status.prompt_frequency, GuiScalePromptFrequency::Always);

@@ -231,6 +231,30 @@ mod sketch_preferences_hud;
 mod sketch_visibility;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
+#[path = "stretch/core_steps.rs"]
+mod stretch_core_steps;
+#[path = "stretch/detached_steps.rs"]
+mod stretch_detached_steps;
+#[path = "stretch/dimension_steps.rs"]
+mod stretch_dimension_steps;
+#[path = "stretch/expression_steps.rs"]
+mod stretch_expression_steps;
+#[path = "stretch/geometry_helpers.rs"]
+mod stretch_geometry_helpers;
+#[path = "stretch/helpers.rs"]
+mod stretch_helpers;
+#[path = "stretch/measure_steps.rs"]
+mod stretch_measure_steps;
+#[path = "stretch/multi_steps.rs"]
+mod stretch_multi_steps;
+#[path = "stretch/policy_steps.rs"]
+mod stretch_policy_steps;
+#[path = "stretch/precise_steps.rs"]
+mod stretch_precise_steps;
+#[path = "stretch/prompt_steps.rs"]
+mod stretch_prompt_steps;
+#[path = "stretch/triad_steps.rs"]
+mod stretch_triad_steps;
 #[cfg(target_os = "linux")]
 #[path = "symmetric/circles.rs"]
 mod symmetric_circles;
@@ -310,6 +334,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "rotate",
     "scale",
     "spline-interpolation",
+    "stretch",
     "symmetric",
     "tangent",
     "trim",

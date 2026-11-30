@@ -8,6 +8,8 @@ use imgui::Ui;
 pub enum GuiPromptId {
     ScaleDimRelax,
     ScaleGeomRemove,
+    StretchDimRelax,
+    StretchGeomRemove,
 }
 
 /// Prompt display mode shown in Application Options -> Prompts.

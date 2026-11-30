@@ -98,6 +98,33 @@ impl PreciseInputBar {
         self.open.set_open(enabled);
     }
 
+    pub(crate) fn sync_stretch_context(&mut self, status: Option<crate::GuiSketchStretchStatus>) {
+        let Some(status) = status else {
+            self.stretch_active = false;
+            return;
+        };
+        if !self.stretch_active {
+            if self.open.is_requested() {
+                self.stretch_option = true;
+            } else {
+                self.open.set_open(self.stretch_option);
+            }
+            self.stretch_base_generation = status.base_generation;
+            self.stretch_active = true;
+        } else if status.base_generation != self.stretch_base_generation {
+            self.stretch_base_generation = status.base_generation;
+        }
+    }
+
+    pub(crate) fn stretch_option(&self) -> bool {
+        self.stretch_option
+    }
+
+    pub(crate) fn set_stretch_option(&mut self, enabled: bool) {
+        self.stretch_option = enabled;
+        self.open.set_open(enabled);
+    }
+
     pub(super) fn toggle_visibility(&mut self) {
         self.open.set_open(!self.open.is_requested());
         let requested = self.open.is_requested();
@@ -113,6 +140,9 @@ impl PreciseInputBar {
         if self.scale_active {
             self.scale_option = requested;
         }
+        if self.stretch_active {
+            self.stretch_option = requested;
+        }
     }
 
     pub(super) fn handle_toolbar_close(&mut self, actions: &mut Vec<GuiShellAction>) {
@@ -122,6 +152,9 @@ impl PreciseInputBar {
         }
         if self.scale_active {
             self.scale_option = false;
+        }
+        if self.stretch_active {
+            self.stretch_option = false;
         }
         if self.rotate_active {
             actions.push(GuiShellAction::SketchRotate(

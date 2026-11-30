@@ -79,6 +79,7 @@ impl<
             .or_else(|| self.copy_precise_target())
             .or_else(|| self.rotate_precise_target())
             .or_else(|| self.scale_precise_target())
+            .or_else(|| self.stretch_precise_target())
     }
 
     pub(in crate::owner) fn precise_transform_point(
@@ -103,6 +104,10 @@ impl<
                 let r = self.precise_scale_point(&mut t, point);
                 (SketchToolState::Scale(t), r)
             }
+            SketchToolState::Stretch(mut t) => {
+                let r = self.precise_stretch_point(&mut t, point);
+                (SketchToolState::Stretch(t), r)
+            }
             other => (
                 other,
                 Err(format!("precise point {point:?}: expected a point tool")),
@@ -113,6 +118,9 @@ impl<
     pub(in crate::owner) fn reset_precise_triad(&mut self) {
         self.sketch_memory.triad = None;
         if let Some(SketchToolState::Copy(tool)) = self.sketch_tool.as_mut() {
+            tool.pointer = None;
+        }
+        if let Some(SketchToolState::Stretch(tool)) = self.sketch_tool.as_mut() {
             tool.pointer = None;
         }
     }

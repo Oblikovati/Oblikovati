@@ -201,6 +201,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("sketch/scale_tool.rs", "modal:DIM_RELAX_POPUP"),
     ("sketch/scale_tool.rs", "modal:GEOM_REMOVE_POPUP"),
     ("sketch/scale_tool.rs", "modal:REJECTION_POPUP"),
+    // Transient confirmations; the Stretch tool itself remains dockable (#4207).
+    ("sketch/stretch_tool.rs", "modal:DIM_RELAX_POPUP"),
+    ("sketch/stretch_tool.rs", "modal:GEOM_REMOVE_POPUP"),
+    ("sketch/stretch_tool.rs", "modal:REJECTION_POPUP"),
     // Cut rejection blocks acceptance while the owning Sweep tool remains dockable (#3917).
     ("sweep_output.rs", "modal:EDIT_WARNING"),
     // The failed edit and intermediate section prompts keep their draft in the dockable Loft.

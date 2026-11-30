@@ -3,7 +3,8 @@
 use oblikovati_gui::{
     GuiCurvatureAction, GuiDimensionAction, GuiPromptId, GuiPromptMode, GuiSketchChamferAction,
     GuiSketchConstraint, GuiSketchCopyAction, GuiSketchMoveAction, GuiSketchRotateAction,
-    GuiSketchScaleAction, GuiSketchTextAction, GuiSketchTool, GuiSketchTrimAction, GuiSplineAction,
+    GuiSketchScaleAction, GuiSketchStretchAction, GuiSketchTextAction, GuiSketchTool,
+    GuiSketchTrimAction, GuiSplineAction,
 };
 /// Route sketch editing to its owner; example: `work.edit_sketch_from_gui(true)?`.
 pub trait HeadSketchWork {
@@ -385,6 +386,12 @@ pub trait HeadSketchWork {
     fn sketch_scale_from_gui(&mut self, action: GuiSketchScaleAction) -> Result<bool, String> {
         Err(format!(
             "sketch scale {action:?}: expected an active sketch owner"
+        ))
+    }
+    /// Start or finish the sketch Stretch tool; example: `work.sketch_stretch_from_gui(action)?`.
+    fn sketch_stretch_from_gui(&mut self, action: GuiSketchStretchAction) -> Result<bool, String> {
+        Err(format!(
+            "sketch stretch {action:?}: expected an active sketch owner"
         ))
     }
     /// Update an Application Options prompt mode; example: `work.set_prompt_mode_from_gui(id, mode)?`.

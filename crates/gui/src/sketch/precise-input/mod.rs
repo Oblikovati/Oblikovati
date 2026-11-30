@@ -113,6 +113,9 @@ pub(crate) struct PreciseInputBar {
     rotate_active: bool,
     scale_option: bool,
     scale_active: bool,
+    stretch_option: bool,
+    stretch_active: bool,
+    stretch_base_generation: u64,
     first: PreciseField,
     second: PreciseField,
     mode: GuiPreciseMode,
@@ -199,6 +202,16 @@ impl PreciseInputBar {
                 WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_ACTIVE_ITEM,
             );
             let expanded = self.show_full_controls(hovered);
+            if self.stretch_active
+                && self.popup_open
+                && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
+            {
+                self.popup_open = false;
+                actions.push(GuiShellAction::SketchStretch(
+                    crate::GuiSketchStretchAction::Done,
+                ));
+                return;
+            }
             self.popup_open = false;
             if expanded {
                 self.reference_control(ui);
@@ -347,6 +360,13 @@ impl PreciseInputBar {
             return;
         };
         self.popup_open = true;
+        if self.stretch_active && ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+            ui.close_current_popup();
+            actions.push(GuiShellAction::SketchStretch(
+                crate::GuiSketchStretchAction::Done,
+            ));
+            return;
+        }
         if ui
             .menu_item_config("Pin Mini-Toolbar Position")
             .selected(self.pinned)

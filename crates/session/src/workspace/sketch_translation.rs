@@ -89,4 +89,16 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
         self.session
             .scale_sketch_entities(sketch, entities, base, factor, options)
     }
+    /// Stretch sketch entities with optional constraint removal and dimension relaxation in one history step.
+    /// Example: `commands.stretch_sketch_entities(sketch, &[line], [0.5, 0.0], &crate::SketchStretchOptions::default())?;`.
+    pub fn stretch_sketch_entities(
+        &mut self,
+        sketch: DocumentSketchId,
+        entities: &[SketchEntityId],
+        vector: [f64; 2],
+        options: &crate::SketchStretchOptions,
+    ) -> Result<Vec<SketchEntityId>, CommandError<SketchError>> {
+        self.session
+            .stretch_sketch_entities(sketch, entities, vector, options)
+    }
 }

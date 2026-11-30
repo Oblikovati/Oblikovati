@@ -334,6 +334,12 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_scale_command(action)
     }
+    fn sketch_stretch_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchStretchAction,
+    ) -> Result<bool, String> {
+        self.sketch_stretch_command(action)
+    }
     fn set_prompt_mode_from_gui(
         &mut self,
         id: oblikovati_gui::GuiPromptId,

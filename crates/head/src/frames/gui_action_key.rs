@@ -139,6 +139,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SketchCopy(_)
         | GuiShellAction::SketchRotate(_)
         | GuiShellAction::SketchScale(_)
+        | GuiShellAction::SketchStretch(_)
         | GuiShellAction::SetPromptMode { .. }
         | GuiShellAction::SketchChamfer(_)
         | GuiShellAction::SketchTrim(_)

@@ -203,6 +203,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_scale_from_gui(action)
         }
+        fn sketch_stretch_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchStretchAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_stretch_from_gui(action)
+        }
         fn set_prompt_mode_from_gui(
             &mut self,
             id: oblikovati_gui::GuiPromptId,

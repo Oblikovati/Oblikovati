@@ -326,3 +326,35 @@ pub(super) fn sketch_scale(state: &GuiCommandState, action: &crate::GuiSketchSca
             .is_some_and(|status| status.stage == Stage::ConstrainedRejection),
     }
 }
+
+pub(super) fn sketch_stretch(
+    state: &GuiCommandState,
+    action: &crate::GuiSketchStretchAction,
+) -> bool {
+    use crate::{GuiSketchStretchAction as Action, GuiSketchStretchStage as Stage};
+    match action {
+        Action::Start => state.sketch_at_ready && !state.transaction_open,
+        Action::Done
+        | Action::Select
+        | Action::SelectAll
+        | Action::SetOptimizeSingle(_)
+        | Action::SetDimPolicy(_)
+        | Action::SetGeomPolicy(_)
+        | Action::SetPromptFrequency(_) => state.sketch_stretch.is_some(),
+        Action::ChooseBasePoint => {
+            state
+                .sketch_stretch
+                .is_some_and(|status| status.stage != Stage::BasePoint)
+                && !state.transaction_open
+        }
+        Action::RespondDimRelax(_) => state
+            .sketch_stretch
+            .is_some_and(|status| status.stage == Stage::ConfirmDimRelax),
+        Action::RespondGeomRemove(_) => state
+            .sketch_stretch
+            .is_some_and(|status| status.stage == Stage::ConfirmGeomRemove),
+        Action::CancelRejection => state
+            .sketch_stretch
+            .is_some_and(|status| status.stage == Stage::ConstrainedRejection),
+    }
+}

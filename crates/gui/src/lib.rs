@@ -136,10 +136,8 @@ pub use sketch::{
         GuiSketchRotateAction, GuiSketchRotateDimPolicy, GuiSketchRotateGeomPolicy,
         GuiSketchRotateStage, GuiSketchRotateStatus,
     },
-    scale_tool::{
-        GuiScalePromptFrequency, GuiSketchScaleAction, GuiSketchScaleDimPolicy,
-        GuiSketchScaleGeomPolicy, GuiSketchScaleStage, GuiSketchScaleStatus,
-    },
+    scale_tool::*,
+    stretch_tool::*,
     text::*,
     trim::GuiSketchTrimAction,
 };

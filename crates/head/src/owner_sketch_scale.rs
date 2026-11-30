@@ -117,6 +117,18 @@ impl<
                     self.sketch_memory.scale_geom_prompt_response = None;
                 }
             }
+            GuiPromptId::StretchDimRelax => {
+                self.sketch_memory.stretch_dim_prompt_mode = mode;
+                if mode == GuiPromptMode::AlwaysPrompt {
+                    self.sketch_memory.stretch_dim_prompt_response = None;
+                }
+            }
+            GuiPromptId::StretchGeomRemove => {
+                self.sketch_memory.stretch_geom_prompt_mode = mode;
+                if mode == GuiPromptMode::AlwaysPrompt {
+                    self.sketch_memory.stretch_geom_prompt_response = None;
+                }
+            }
         }
         Ok(true)
     }
@@ -136,6 +148,22 @@ impl<
                 message: "Remove constraints to other geometry",
                 response: self.sketch_memory.scale_geom_prompt_response,
                 prompt_mode: self.sketch_memory.scale_geom_prompt_mode,
+                once_per_operation_allowed: false,
+                permanent_suppression_allowed: false,
+            },
+            GuiPromptRow {
+                id: GuiPromptId::StretchDimRelax,
+                message: "Stretch: Relax existing dimensions if necessary",
+                response: self.sketch_memory.stretch_dim_prompt_response,
+                prompt_mode: self.sketch_memory.stretch_dim_prompt_mode,
+                once_per_operation_allowed: false,
+                permanent_suppression_allowed: false,
+            },
+            GuiPromptRow {
+                id: GuiPromptId::StretchGeomRemove,
+                message: "Stretch: Remove constraints to other geometry",
+                response: self.sketch_memory.stretch_geom_prompt_response,
+                prompt_mode: self.sketch_memory.stretch_geom_prompt_mode,
                 once_per_operation_allowed: false,
                 permanent_suppression_allowed: false,
             },
