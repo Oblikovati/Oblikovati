@@ -43,6 +43,7 @@ pub(super) struct FileHostExtState {
     pub(super) sketch_ext: crate::sketches::ext_state::SketchExtState,
     views_styles: crate::views_styles_api::ViewsStylesState,
     pub(super) shell_ui: crate::shell_ui_api::ShellUiState,
+    pub(super) w3a: crate::w3a::Wave3aState,
     sub_types: Vec<DocumentSubTypeInfo>,
     browser_panes: Vec<BrowserPaneSpec>,
     replaced_refs: BTreeMap<(String, String), String>,
@@ -55,6 +56,7 @@ impl Default for FileHostExtState {
             sketch_ext: Default::default(),
             views_styles: Default::default(),
             shell_ui: Default::default(),
+            w3a: Default::default(),
             sub_types: documents_ext::default_sub_types(),
             browser_panes: Vec::new(),
             replaced_refs: BTreeMap::new(),
@@ -165,8 +167,9 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             }
             _ => self
                 .ext
-                .views_styles
+                .w3a
                 .dispatch(self.files, method, request)
+                .or_else(|| self.ext.views_styles.dispatch(self.files, method, request))
                 .or_else(|| {
                     self.ext.shell_ui.dispatch(
                         self.files,

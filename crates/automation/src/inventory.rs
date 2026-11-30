@@ -81,6 +81,14 @@ const FILE_METHOD_GROUPS: &[&[&str]] = &[
     &shell_ui_api::host_services::ADDIN_METHODS,
     &shell_ui_api::host_services::HELP_METHODS,
     &shell_ui_api::host_services::SHELL_MISC_METHODS,
+    &w3a::SHEET_METAL_METHODS,
+    &w3a::FLAT_PATTERN_METHODS,
+    &w3a::POINT_CLOUD_METHODS,
+    &w3a::FREEFORM_METHODS,
+    &w3a::THREAD_API_METHODS,
+    &w3a::IMPORT_EXCHANGE_METHODS,
+    &w3a::EXPORT_EXCHANGE_METHODS,
+    &w3a::INTERFERENCE_METHODS,
 ];
 /// Discover the ported file-owner routes in stable order; argument/owner preconditions still apply.
 /// Example: `ScriptProgram { methods: file_host_methods(), ..program }` builds its Lua groups from these names.

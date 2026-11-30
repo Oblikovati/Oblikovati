@@ -478,6 +478,7 @@ mod part_update;
 mod shell_ui_api;
 mod themes;
 mod views_styles_api;
+mod w3a;
 
 #[cfg(test)]
 #[allow(dead_code)]
