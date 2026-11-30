@@ -56,6 +56,28 @@ pub(super) fn apply_quick_access(
     if requests.open_parameters {
         parameters.0.open(parameters.1.document);
     }
+    let mut open_properties_sketch = None;
+    selected.retain(|action| {
+        if let GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::OpenIncludedCurveProperties { sketch, .. },
+        ) = action
+        {
+            open_properties_sketch = Some(*sketch);
+            false
+        } else {
+            true
+        }
+    });
+    if let Some(sketch) = open_properties_sketch {
+        let style = parameters
+            .1
+            .browser
+            .as_ref()
+            .and_then(|b| b.sketches.iter().find(|s| s.id == sketch))
+            .map(|s| s.line_style.clone())
+            .unwrap_or_default();
+        workspace.view.geometry.request(sketch, style);
+    }
     if selected.iter().any(|action| {
         matches!(
             action,

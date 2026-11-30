@@ -181,6 +181,10 @@ impl<
             super::line::curve_on_face::ray_hits_curve_on_face(ray, spatial, c, tol)
                 .map(|pos| (c.id, pos))
         });
+        let hit_included_curve = spatial.included_curves().iter().find_map(|c| {
+            super::line::include_geometry::ray_hits_included_curve(ray, spatial, c, tol)
+                .map(|pos| (c.id, pos))
+        });
         let hit_line = spatial
             .lines()
             .iter()
@@ -198,6 +202,7 @@ impl<
         st.bend.clear_selection();
         st.spline.clear_selection();
         st.curve_on_face.clear_selection();
+        st.include_geometry.clear_selection();
         st.candidates.clear();
         if let Some(ann_id) = hit_rad {
             st.bend.selected_annotation = Some((sketch_id, ann_id));
@@ -228,6 +233,11 @@ impl<
         }
         if let Some((cid, _)) = hit_curve_on_face {
             st.curve_on_face.selected_curve = Some((sketch_id, cid));
+            st.pick_cue = Some(format!("1. Curve ({sketch_name})"));
+            return Ok(Some(true));
+        }
+        if let Some((cid, _)) = hit_included_curve {
+            st.include_geometry.selected_curve = Some((sketch_id, cid));
             st.pick_cue = Some(format!("1. Curve ({sketch_name})"));
             return Ok(Some(true));
         }
@@ -285,6 +295,10 @@ impl<
             .arcs()
             .iter()
             .find_map(|arc| ray_hits_arc(ray, spatial, arc, tol).map(|pos| (arc.id, pos)));
+        let hit_included_curve = spatial.included_curves().iter().find_map(|c| {
+            super::line::include_geometry::ray_hits_included_curve(ray, spatial, c, tol)
+                .map(|pos| (c.id, pos))
+        });
         let hit_line_id = spatial
             .lines()
             .iter()
@@ -331,6 +345,7 @@ impl<
             || st.arc.selected_arc.is_some()
             || st.arc.selected_point.is_some()
             || st.spline.selected_spline.is_some()
+            || st.include_geometry.selected_curve.is_some()
             || st.bend.selected_annotation.is_some()
             || st.bend.selected_axis_constraint.is_some();
         if has_selection {
@@ -355,6 +370,8 @@ impl<
         } else if let Some((aid, pos)) = hit_arc {
             st.arc.selected_arc = Some((sketch_id, aid));
             st.arc.last_pick_pos = Some(pos);
+        } else if let Some((cid, _)) = hit_included_curve {
+            st.include_geometry.selected_curve = Some((sketch_id, cid));
         } else if let Some(lid) = hit_line_id {
             st.selected_line = Some((sketch_id, lid));
         }

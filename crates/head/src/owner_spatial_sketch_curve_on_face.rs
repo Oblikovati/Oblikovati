@@ -144,7 +144,7 @@ impl<
             A::DeleteCurveOnFace { sketch, curve } => {
                 Some(self.delete_spatial_curve_on_face(document, *sketch, *curve))
             }
-            _ => None,
+            _ => self.dispatch_spatial_include_geometry_action(document, action),
         }
     }
 
