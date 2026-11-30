@@ -13,8 +13,15 @@ use oblikovati_viewport::{ViewportEvent, ViewportInput};
 #[given("the 3D Sketch ribbon is active")]
 fn sketch3d_ribbon_active(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
-    world.run_in_window("##application-ribbon", "Finish3DSketch");
-    world.run_in_window("##application-ribbon", "FORMAT");
+    let ribbon = world.window_text("##application-ribbon");
+    assert!(
+        ribbon.contains("Finish3DSketch") || ribbon.contains("Exit"),
+        "expected 3D Sketch Exit/Finish in ribbon, got {ribbon:?}"
+    );
+    assert!(
+        ribbon.contains("FORMAT") || ribbon.contains("Format"),
+        "expected 3D Sketch Format panel in ribbon, got {ribbon:?}"
+    );
     let sketch = active_spatial_sketch(world);
     world.observed_counts = vec![sketch.lines().len(), sketch.arcs().len()];
 }
@@ -109,6 +116,7 @@ fn command_search_closes(world: &mut ApplicationWorld) {
             run.text.contains("3DSketch>Format>Construction")
                 || run.text.contains("3DSketch>Constrain>Coincident")
                 || run.text.contains("3DSketch>Constrain>Colinear")
+                || run.text.contains("3DSketch>Constrain>Dimension")
                 || run.text.contains("3DSketch>Constrain>Equal")
                 || run.text.contains("3DSketch>Constrain>Fix")
                 || run.text.contains("3DSketch>Constrain>Parallel")

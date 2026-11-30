@@ -14,6 +14,13 @@ pub use constraints::{
     SpatialSketchRadiusAnnotation, align_segment_colinear_to_line,
     project_point_onto_supporting_line,
 };
+#[path = "spatial_sketch_dimension.rs"]
+mod dimension;
+pub use dimension::{
+    SpatialSketchDimension, SpatialSketchDimensionKind, connected_lines_shared_vertex,
+    format_rounded_mm, included_angle_deg, parse_spatial_dimension_angle_deg,
+    parse_spatial_dimension_length_mm, rotate_connected_endpoint_to_angle,
+};
 #[path = "spatial_sketch_equal.rs"]
 mod equal;
 pub use equal::{SpatialSketchEqualConstraint, resize_arc_to_radius, resize_segment_to_length};
@@ -108,6 +115,7 @@ pub struct SpatialSketch {
     tangent_constraints: Vec<SpatialSketchTangentConstraint>,
     length_annotations: Vec<SpatialSketchLengthAnnotation>,
     radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
+    dimensions: Vec<SpatialSketchDimension>,
     visible: bool,
 }
 
@@ -147,6 +155,8 @@ pub struct SpatialSketchRecipe {
     pub length_annotations: Vec<SpatialSketchLengthAnnotation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dimensions: Vec<SpatialSketchDimension>,
     #[serde(default = "default_visible", skip_serializing_if = "is_true")]
     pub visible: bool,
 }
@@ -378,39 +388,9 @@ impl SpatialSketch {
             tangent_constraints,
             length_annotations,
             radius_annotations,
+            dimensions: Vec::new(),
             visible,
         })
-    }
-
-    /// Replace points, lines, constraints, and length annotations while preserving arcs, splines, helices, and bend data.
-    pub fn with_lines_and_constraints(
-        self,
-        points: Vec<SpatialSketchPoint>,
-        lines: Vec<SpatialSketchLine>,
-        constraints: Vec<SpatialSketchCoincident>,
-        length_annotations: Vec<SpatialSketchLengthAnnotation>,
-    ) -> Result<Self, String> {
-        Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
     }
 
     /// Rename the sketch without modifying geometry.
