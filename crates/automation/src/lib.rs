@@ -458,40 +458,22 @@ pub use drawing_views::{
     with_current_drawing_part,
 };
 mod sketch3d;
-pub use sketch3d::{SKETCH3D_COMMAND_METHODS, SKETCH3D_QUERY_METHODS};
 mod wire_json;
-pub use wire_json::{decode_wire_arguments, encode_wire_reply};
 pub(crate) use wire_json::{decode_wire_arguments as decode, encode_wire_reply as encode};
-mod inventory;
-pub use inventory::file_host_methods;
-mod assets;
-pub use assets::ASSET_QUERY_METHODS;
-mod asset_commands;
-pub use asset_commands::ASSET_COMMAND_METHODS;
-mod asset_assignments;
-pub use asset_assignments::ASSET_ASSIGNMENT_METHODS;
-mod part_topology;
-pub use feature_lifecycle::{
-    FEATURE_LIFECYCLE_METHODS, apply_chamfer_distance_edit, apply_feature_distance_edit,
-    apply_feature_extrusion_edit, apply_fillet_radius_edit,
-};
-pub use part_topology::{BODY_QUERY_METHODS, PartTopologyAccess, TopologyEntityKind};
-mod part_sketch_continuity;
-pub use part_sketch_continuity::PartSketchContinuity;
-mod part_update;
-pub use part_update::{
-    CertifiedCheckpointCandidate, CertifiedCheckpointPrefix, CertifiedPartCandidate,
-    CertifiedPartPrefix, PartReplayService, PartUpdateAccess, part_feature_errors,
-    part_replay_is_stale, preview_part_datums, refresh_part_sketches, resolve_slot_face,
-    slot_datums_for_face,
-};
 mod assembly_api;
+mod asset_assignments;
+mod asset_commands;
+mod assets;
 mod body_commands;
 mod body_queries;
 mod brep_host;
 mod color_schemes;
+mod inventory;
 mod keymap;
 mod marking_menu;
+mod part_sketch_continuity;
+mod part_topology;
+mod part_update;
 mod themes;
 
 #[cfg(test)]
