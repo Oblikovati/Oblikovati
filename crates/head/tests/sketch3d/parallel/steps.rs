@@ -184,6 +184,27 @@ fn red_double_slash_glyph_appears(world: &mut ApplicationWorld) {
 fn relation_glyph_remains_visible(world: &mut ApplicationWorld) {
     let sketch = active_spatial_sketch(world);
     let st = spatial_state(world);
+    if !st.visible_axis_glyphs.is_empty() && sketch.lines().len() == 1 {
+        let (a, b) = sketch
+            .line_endpoints(&sketch.lines()[0])
+            .expect("line endpoints");
+        let mid = midpoint(a, b);
+        let expected = [mid[0], mid[1] + 0.35, mid[2]];
+        let overlay = world.app().owner.datum_overlay_for_test();
+        let glyph_segs = overlay
+            .axes
+            .iter()
+            .filter(|ax| {
+                let m = midpoint(ax.endpoints[0], ax.endpoints[1]);
+                ax.color.r > 0.85 && ax.color.g > 0.70 && dist3(m, expected) < 0.35
+            })
+            .count();
+        assert!(
+            glyph_segs >= 2,
+            "expected axis relation glyph to remain visible near {expected:?}, saw {glyph_segs}"
+        );
+        return;
+    }
     let has_glyph =
         !st.visible_parallel_glyphs.is_empty() || !st.visible_perpendicular_glyphs.is_empty();
     assert!(

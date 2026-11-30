@@ -3,6 +3,7 @@
 use super::super::line::SpatialLineToolState;
 use super::super::spline::ActiveSpatialSplineHandle;
 use super::super::*;
+use oblikovati_gui::GuiOriginPlaneKind;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
@@ -11,7 +12,20 @@ use oblikovati_model::{
     },
     theme::Rgba,
 };
-use oblikovati_viewport::ViewportDatumAxis;
+use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
+
+const PARALLEL_PLANE_FILL: Rgba = Rgba {
+    r: 0.18,
+    g: 0.80,
+    b: 0.34,
+    a: 0.28,
+};
+const PARALLEL_PLANE_BORDER: Rgba = Rgba {
+    r: 0.20,
+    g: 0.90,
+    b: 0.38,
+    a: 0.85,
+};
 
 const HANDLE_TEAL: Rgba = Rgba {
     r: 0.18,
@@ -78,6 +92,16 @@ impl<
                     .map_err(|cause| cause.to_string())
             })
             .map_err(|cause| cause.to_string())?;
+        self.create_features
+            .spatial_sketch
+            .line
+            .parallel
+            .highlighted_plane = match axis {
+            SpatialAxis::Xy => Some(GuiOriginPlaneKind::Xy),
+            SpatialAxis::Xz => Some(GuiOriginPlaneKind::Xz),
+            SpatialAxis::Yz => Some(GuiOriginPlaneKind::Yz),
+            SpatialAxis::X | SpatialAxis::Y | SpatialAxis::Z => None,
+        };
         self.part_scenes.invalidate_presentation();
         Ok(())
     }
@@ -284,5 +308,43 @@ pub(in crate::owner) fn append_spline_handle_overlays(
         if seg.validate().is_ok() {
             axes.push(seg);
         }
+    }
+}
+
+pub(in crate::owner) fn append_parallel_plane_overlay(
+    planes: &mut Vec<ViewportDatumPlane>,
+    state: &SpatialLineToolState,
+) {
+    if !state.parallel.active {
+        return;
+    }
+    let Some(plane_kind) = state.parallel.highlighted_plane else {
+        return;
+    };
+    let (u, v) = match plane_kind {
+        GuiOriginPlaneKind::Xy => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        GuiOriginPlaneKind::Xz => ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+        GuiOriginPlaneKind::Yz => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+    };
+    let span = 12.0;
+    let corner = |su: f64, sv: f64| -> [f64; 3] {
+        [
+            (u[0] * su + v[0] * sv) * span,
+            (u[1] * su + v[1] * sv) * span,
+            (u[2] * su + v[2] * sv) * span,
+        ]
+    };
+    let datum = ViewportDatumPlane {
+        corners: [
+            corner(-1.0, -1.0),
+            corner(1.0, -1.0),
+            corner(1.0, 1.0),
+            corner(-1.0, 1.0),
+        ],
+        fill: PARALLEL_PLANE_FILL,
+        border: PARALLEL_PLANE_BORDER,
+    };
+    if datum.validate().is_ok() {
+        planes.push(datum);
     }
 }

@@ -94,6 +94,9 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::ParallelXy => {
             include_str!("../../assets/identity/cmd-sketch3d-parallel-xy-plane-32.svg")
         }
+        IconGlyph::ParallelXz => {
+            include_str!("../../assets/identity/cmd-sketch3d-parallel-xz-plane-32.svg")
+        }
         IconGlyph::Perpendicular => {
             include_str!("../../assets/identity/cmd-sketch-perpendicular-32.svg")
         }

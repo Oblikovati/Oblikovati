@@ -274,4 +274,21 @@ pub(crate) fn constrain_controls(
             ui.text("Select line, arc, or spline.");
         });
     }
+    icons.cursor(ui, origin, [c5, 22.0]);
+    icons.command_button(
+        ui,
+        "XZ Parallel",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartParallelAxis(SpatialAxis::Xz)),
+        state,
+        w5,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Parallel with XZ Plane");
+            ui.separator();
+            ui.text("Constrains selected geometry parallel to the XZ plane.");
+            ui.text("Select line, arc, or spline.");
+        });
+    }
 }

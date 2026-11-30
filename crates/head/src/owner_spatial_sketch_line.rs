@@ -209,6 +209,7 @@ impl<
             parallel_active: st.parallel.active,
             parallel_has_first: st.parallel.first_line.is_some(),
             parallel_axis: st.parallel.axis,
+            parallel_highlighted_plane: st.parallel.highlighted_plane,
             perpendicular_active: st.perpendicular.active,
             perpendicular_has_first: st.perpendicular.first_line.is_some(),
             tangent_active: st.tangent.active,
