@@ -148,7 +148,7 @@ fn shell_rejects_invalid_resolved_values_and_recipes() {
             .is_err()
     );
     let mut recipe = definition.recipe();
-    recipe.version = 2;
+    recipe.version = 3;
     assert!(ShellDefinition::from_recipe(&recipe).is_err());
     let mut value = serde_json::to_value(definition.recipe()).unwrap();
     value

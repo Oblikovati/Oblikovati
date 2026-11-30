@@ -85,7 +85,7 @@ fn native_yaml_retains_linked_text_parameter_identity() {
     let decoded = DocumentPackage::decode(&bytes).unwrap();
     let restored = decoded.restore_sketches().unwrap();
     let geometry = restored.sketches.get(PLACED).unwrap().geometry();
-    assert_eq!(geometry.recipe().version, SKETCH_RECIPE_VERSION);
+    assert_eq!(geometry.recipe().version, 23);
     assert_eq!(geometry.text(TEXT).unwrap(), &text);
     assert_eq!(decoded.encode().unwrap(), bytes);
 }
