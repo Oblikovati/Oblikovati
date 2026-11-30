@@ -4,6 +4,7 @@ use crate::{
     EvaluationPhase as Phase,
 };
 mod certified;
+mod certified_placement;
 pub(crate) use certified::{retain_certified_tapered_prism, retain_certified_tapered_prisms};
 pub(crate) mod input;
 pub use certified::{

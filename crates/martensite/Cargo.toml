@@ -63,6 +63,10 @@ name = "profile_regions"
 path = "tests/profile_regions.rs"
 
 [[test]]
+name = "tilted_arc_profile"
+path = "tests/tilted_arc_profile.rs"
+
+[[test]]
 name = "planar_intersections"
 path = "tests/planar_intersections.rs"
 
