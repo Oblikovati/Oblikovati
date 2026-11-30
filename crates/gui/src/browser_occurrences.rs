@@ -133,7 +133,7 @@ fn draw_occurrence_subtree(
         None => reps.push(),
     };
     if let Some(_reps) = reps_token {
-        ui.text_disabled("Model State: Primary");
+        ui.text_disabled("Model State: [Primary]");
     }
     match row.component_kind {
         InPlaceComponentKind::SheetMetal => {

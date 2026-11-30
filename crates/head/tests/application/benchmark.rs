@@ -87,6 +87,8 @@ mod assembly_free_move;
 mod assembly_in_place_component;
 #[path = "../assembly/assembly-joint-dialog/steps.rs"]
 mod assembly_joint_dialog;
+#[path = "../assembly/occurrence-browser-tree/steps.rs"]
+mod assembly_occurrence_browser_tree;
 #[path = "../assembly/occurrence-enabled/steps.rs"]
 mod assembly_occurrence_enabled;
 #[path = "../assembly/occurrence-grounding/steps.rs"]
