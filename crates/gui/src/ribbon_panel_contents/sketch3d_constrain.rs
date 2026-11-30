@@ -12,13 +12,13 @@ pub(crate) fn constrain_controls(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let w0 = [48.0, 20.0];
-    let w1 = [60.0, 20.0];
-    let w2 = [72.0, 20.0];
-    let w3 = [86.0, 20.0];
-    let w4 = [90.0, 20.0];
-    let w5 = [62.0, 20.0];
-    let w6 = [62.0, 20.0];
-    let (c0, c1, c2, c3, c4, c5, c6) = (0.0, 50.0, 112.0, 186.0, 274.0, 366.0, 430.0);
+    let w1 = [56.0, 20.0];
+    let w2 = [64.0, 20.0];
+    let w3 = [72.0, 20.0];
+    let w4 = [74.0, 20.0];
+    let w5 = [52.0, 20.0];
+    let w6 = [48.0, 20.0];
+    let (c0, c1, c2, c3, c4, c5, c6) = (0.0, 50.0, 108.0, 174.0, 248.0, 324.0, 378.0);
 
     icons.cursor(ui, origin, [c1, 0.0]);
     icons.command_button(
