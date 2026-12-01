@@ -242,7 +242,7 @@ fn sketch3d_entities_points_lines_arcs_splines_helices_and_equations() {
             y_expr: "sin(t)".into(),
             z_expr: "0".into(),
             t0: 0.0,
-            t1: 3.14,
+            t1: std::f64::consts::PI,
             ..Default::default()
         })
         .expect("add equation curve");

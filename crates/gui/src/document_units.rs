@@ -250,7 +250,7 @@ fn unit_actions(
     units: &DocumentUnitsInfo,
     sketch_current: Option<&oblikovati_api::types::SketchSettings>,
     draft: &mut crate::document_units_draft::UnitDraft,
-    mut sketch_draft: Option<&mut crate::document_sketch_settings::SketchGridDraft>,
+    sketch_draft: Option<&mut crate::document_sketch_settings::SketchGridDraft>,
     actions: &mut Vec<GuiShellAction>,
     transaction_open: bool,
 ) -> bool {
@@ -273,7 +273,7 @@ fn unit_actions(
         if let Some(request) = draft.submit(units) {
             actions.push(GuiShellAction::SetDocumentUnits { document, request });
         }
-        if let (Some(sketch), Some(current)) = (sketch_draft.as_deref_mut(), sketch_current)
+        if let (Some(sketch), Some(current)) = (sketch_draft, sketch_current)
             && let Some(action) = sketch.submit(document, current, units)
         {
             actions.push(action);

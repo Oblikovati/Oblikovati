@@ -171,8 +171,7 @@ pub(super) fn draw(
             .document_area(context.ui.io().display_size, context.ribbon_bottom);
         if draw_window(
             context,
-            key.0,
-            key.1,
+            key,
             area,
             expansion,
             display,
@@ -191,8 +190,7 @@ pub(super) fn draw(
 }
 fn draw_window(
     context: &mut PanelDrawContext<'_>,
-    tab: RibbonTab,
-    panel: RibbonPanel,
+    (tab, panel): (RibbonTab, RibbonPanel),
     area: crate::application::document_creation::workspaces::WorkspaceArea,
     expansion: &mut Expansion,
     display: &mut RibbonDisplayState,
