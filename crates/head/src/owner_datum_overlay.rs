@@ -20,7 +20,7 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "linux"))]
     pub(crate) fn datum_planes_for_view_test(
         &mut self,
     ) -> Result<crate::HeadDatumPlaneUpdate, String> {
