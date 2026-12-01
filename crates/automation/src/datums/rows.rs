@@ -160,9 +160,9 @@ fn work_point_kind(
         Construction::OnVertex(_) => WORK_POINT_ON_POINT.0.into_owned(),
         Construction::LoopCenter(_) => "loop-center".into(),
         Construction::Grounded(_) => WORK_POINT_POSITION.0.into_owned(),
-        Construction::TwoLines { .. } => "two-lines".into(),
-        Construction::PlaneAndLine { .. } => "plane-and-line".into(),
-        Construction::ThreePlanes(_) => "three-planes".into(),
+        Construction::TwoLines { .. } => WORK_POINT_TWO_LINES.0.into_owned(),
+        Construction::PlaneAndLine { .. } => WORK_POINT_PLANE_AXIS_INTERSECTION.0.into_owned(),
+        Construction::ThreePlanes(_) => WORK_POINT_THREE_PLANES.0.into_owned(),
     }
 }
 pub(super) fn creation_reply(

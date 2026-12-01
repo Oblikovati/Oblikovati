@@ -301,18 +301,18 @@ impl WorkspaceLayout {
     /// Show which origin row is chosen, in the view; example: each frame, under the panels.
     pub(crate) fn draw_selected_origin(&mut self, ui: &Ui, request: &crate::GuiFrameRequest) {
         self.view.layout_scale = request.layout_scale();
-        let vis = &request.commands.origin_visibility;
-        let obj = &self.object_visibility;
+        let (vis, obj) = (&request.commands.origin_visibility, &self.object_visibility);
         let shown = oblikovati_model::origin_visibility::OriginItem::ALL
             .into_iter()
             .enumerate()
             .filter(|(row, item)| vis.is_visible(*item) && obj.shows_origin_row(*row))
             .map(|(row, _)| row);
-        let selected = self
+        let sel = self
             .view
             .selected_origin_row
-            .filter(|row| obj.shows_origin_row(*row));
-        browser_origin::draw_selected_origin(ui, request, selected, shown, &self.view);
+            .filter(|r| obj.shows_origin_row(*r));
+        let pts = obj.shows_user_work_points();
+        browser_origin::draw_selected_origin(ui, request, sel, shown, &self.view, pts);
     }
     pub(crate) fn reserve_for_ribbon(&mut self, left: f32, right: f32) {
         self.ribbon_left = left;
