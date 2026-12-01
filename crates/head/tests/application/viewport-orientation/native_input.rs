@@ -302,7 +302,7 @@ fn native_origin_plane_fill_matches_studio_opacity_on_the_viewport() {
     let probe = diagnostics::pointer_pixels([label[0], label[1] - 30.]).map(|edge| edge as usize);
     world.escape();
     world.pump(Vec::new());
-    for (theme, channel, amber, opacity) in [("Dark", 0, 245., 0.14), ("Light", 2, 6., 0.12)] {
+    for (theme, channel, tint, opacity) in [("Dark", 2, 245., 0.14), ("Light", 0, 61., 0.12)] {
         world.app().owner.select_theme_from_gui(theme).unwrap();
         world.pump(Vec::new());
         let clear = f32::from(world.pixel_at(probe)[channel]);
@@ -310,7 +310,7 @@ fn native_origin_plane_fill_matches_studio_opacity_on_the_viewport() {
         world.pump(Vec::new());
         let tinted = f32::from(world.pixel_at(probe)[channel]);
         world.save_capture(&format!("plane-opacity-{theme}"));
-        let apparent = (tinted - clear) / (amber - clear);
+        let apparent = (tinted - clear) / (tint - clear);
         assert!(
             (apparent - opacity).abs() < 0.025,
             "{theme} fill opacity {apparent:.3}, expected {opacity:.3} ({clear} to {tinted})"
@@ -337,9 +337,61 @@ fn native_origin_planes_composite_through_the_viewcube_margin() {
     let before = world.pixel_at(pixel);
     world.click_text("Start 2D Sketch");
     assert!(
-        world.pixel_at(pixel)[0] > before[0],
-        "the plane fill should continue through the transparent cube margin"
+        world.pixel_at(pixel)[2] > before[2],
+        "the blue XY plane fill should continue through the transparent cube margin"
     );
     world.save_capture("origin-through-viewcube-margin");
+    world.close();
+}
+
+#[test]
+fn native_start_sketch_shows_all_three_rgb_origin_planes_and_highlights_on_hover() {
+    let mut world = ApplicationWorld::new();
+    world.add_part();
+    press_part(&mut world, |layout| layout.home);
+    world.pump(Vec::new());
+    let wings = [
+        ("XY Plane", [4.0, -4.0, 0.0], 2usize),
+        ("XZ Plane", [4.0, 0.0, -4.0], 1usize),
+        ("YZ Plane", [0.0, -4.0, 4.0], 0usize),
+    ];
+    let wing_pixels: Vec<(&str, [i32; 2], usize)> = wings
+        .into_iter()
+        .map(|(name, pt, ch)| {
+            let px = crate::HeadWindow::model_pixel(&world.app().window, pt)
+                .unwrap_or_else(|e| panic!("failed to project {name} wing {pt:?}: {e}"));
+            (name, px, ch)
+        })
+        .collect();
+    let clear_pixels: Vec<[u8; 4]> = wing_pixels
+        .iter()
+        .map(|&(_, px, _)| world.pixel_at([px[0] as usize, px[1] as usize]))
+        .collect();
+    world.click_text("Start 2D Sketch");
+    world.pump(Vec::new());
+    world.save_capture("start-sketch-isometric-planes");
+    let idle_pixels: Vec<[u8; 4]> = wing_pixels
+        .iter()
+        .map(|&(_, px, _)| world.pixel_at([px[0] as usize, px[1] as usize]))
+        .collect();
+    for ((&(name, _, ch), clear), idle) in wing_pixels.iter().zip(&clear_pixels).zip(&idle_pixels) {
+        assert!(
+            idle[ch] > clear[ch] + 5,
+            "{name} should be visibly tinted in channel {ch}: clear={clear:?}, idle={idle:?}"
+        );
+    }
+    for (&(name, px, ch), idle) in wing_pixels.iter().zip(&idle_pixels) {
+        world.hover(px);
+        world.pump(Vec::new());
+        let hover_px = world.pixel_at([px[0] as usize, px[1] as usize]);
+        world.save_capture(&format!(
+            "start-sketch-hover-{}",
+            name.to_lowercase().replace(' ', "-")
+        ));
+        assert!(
+            hover_px[ch] > idle[ch] + 10,
+            "hovering {name} should brighten channel {ch} (idle={idle:?}, hover={hover_px:?})"
+        );
+    }
     world.close();
 }
