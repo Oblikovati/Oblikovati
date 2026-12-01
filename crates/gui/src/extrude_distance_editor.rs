@@ -398,7 +398,12 @@ impl super::ExtrudeDialog {
             }
         }
         if self.edit_feature.is_none() {
-            edited |= self.reference.draw(ui, through_all_available);
+            let bodies = state
+                .browser
+                .as_ref()
+                .map(|browser| browser.bodies.as_slice())
+                .unwrap_or(&[]);
+            edited |= self.reference.draw(ui, through_all_available, bodies);
             if !was_through_all
                 && self.reference.through_all()
                 && matches!(

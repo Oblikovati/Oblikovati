@@ -106,6 +106,7 @@ fn gui_directional_extent_and_flip_side_to_cut_match_api_parity() {
             }),
         }),
         flip_side_to_cut: false,
+        taper: None,
     };
     assert!(owner.extrusion_preview_from_gui(Some(&draft)).unwrap());
     assert!(owner.commit_extrusion_draft(&draft, None, false).unwrap());

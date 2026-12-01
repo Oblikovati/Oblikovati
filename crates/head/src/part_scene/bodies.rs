@@ -99,6 +99,60 @@ impl DesktopPartScenes {
         }
         Ok(rows)
     }
+    pub(crate) fn sketch_cut_positive_sides<
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &self,
+        files: &FileWorkspace<O, W, F>,
+        document: u64,
+    ) -> Vec<oblikovati_model::document_sketch::DocumentSketchId> {
+        let mut positive = Vec::new();
+        let workspace = files.workspace();
+        let Ok(session) = workspace.session(document) else {
+            return positive;
+        };
+        let Ok(identity) = workspace.identity(document) else {
+            return positive;
+        };
+        let Ok(evaluated) = self.current(session) else {
+            return positive;
+        };
+        let solids: Vec<_> = evaluated
+            .ordered_body_outputs()
+            .filter(|(_, body)| !body.is_surface())
+            .collect();
+        if solids.len() != 1 {
+            return positive;
+        }
+        let body = solids[0].1;
+        let Ok(encoded) = body.body_reference_key(session.history(), identity.internal_name) else {
+            return positive;
+        };
+        let Ok(props) =
+            body.physical_properties(session.history(), identity.internal_name, encoded)
+        else {
+            return positive;
+        };
+        let centroid = props.geometry.centroid;
+        let datums = evaluated.datum_evaluation();
+        let snapshot = session.snapshot();
+        for sketch in snapshot.sketches.sketches() {
+            let Ok(plane) = snapshot.resolve_sketch_plane_with_datums(sketch.id(), &datums) else {
+                continue;
+            };
+            let origin = plane.recipe().origin;
+            let normal = plane.normal();
+            let signed = (centroid[0] - origin[0]) * normal[0]
+                + (centroid[1] - origin[1]) * normal[1]
+                + (centroid[2] - origin[2]) * normal[2];
+            if signed > 1e-6 {
+                positive.push(sketch.id());
+            }
+        }
+        positive
+    }
 }
 fn native_body_info<O: TransactionObserver>(
     session: &DocumentSession<O>,

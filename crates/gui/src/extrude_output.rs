@@ -140,7 +140,10 @@ impl ExtrudeDialog {
         if !ui.collapsing_header("Output", imgui::TreeNodeFlags::DEFAULT_OPEN) {
             return (self.operation, self.flip_side_to_cut) != previous;
         }
-        self.draw_operation(ui, icons, boolean_available, through_all);
+        let cut_into_positive = self
+            .sketch
+            .is_some_and(|id| browser.sketch_cut_positive.contains(&id));
+        self.draw_operation(ui, icons, boolean_available, through_all, cut_into_positive);
         if self.operation == Some(PrismBoolean::Cut) {
             ui.checkbox("Flip side to cut", &mut self.flip_side_to_cut);
         }
@@ -159,6 +162,7 @@ impl ExtrudeDialog {
         icons: &GuiRibbonIcons,
         available: bool,
         through_all: bool,
+        cut_into_positive: bool,
     ) {
         let style = if available && !through_all {
             self.operation_style
@@ -180,7 +184,7 @@ impl ExtrudeDialog {
             &OPERATIONS,
             enabled,
         ) {
-            Some(Some(operation)) => self.choose_boolean_operation(operation),
+            Some(Some(operation)) => self.choose_boolean_operation(operation, cut_into_positive),
             Some(None) => self.operation = None,
             None => {}
         }
@@ -217,11 +221,12 @@ impl ExtrudeDialog {
         }
     }
 
-    fn choose_boolean_operation(&mut self, operation: PrismBoolean) {
+    fn choose_boolean_operation(&mut self, operation: PrismBoolean, cut_into_positive: bool) {
         if !self.manual_boolean
             && matches!(operation, PrismBoolean::Cut | PrismBoolean::Intersect)
             && self.operation != Some(operation)
             && self.direction == GuiExtrudeDirection::Positive
+            && !cut_into_positive
         {
             self.direction = GuiExtrudeDirection::Negative;
         }
@@ -237,11 +242,13 @@ impl ExtrudeDialog {
         let named_new_solid = request.operation.is_none()
             && request.additional_profiles.is_empty()
             && request.reference_extent.is_none()
+            && request.taper.is_none()
             && !body_name.is_empty();
         if keep_sketch
             || !request.additional_profiles.is_empty()
             || request.reference_extent.is_some()
             || request.operation.is_some()
+            || request.taper.is_some()
             || named_new_solid
         {
             return GuiShellAction::CommitExtrudeDraft(

@@ -105,11 +105,9 @@ impl<
             .identity(document)
             .map_err(|cause| cause.to_string())?
             .internal_name;
-        let body = self
-            .part_scenes
-            .current(session)?
-            .body(*feature)
-            .ok_or_else(|| format!("face feature {feature:?}: expected a current body"))?;
+        let Some(body) = self.part_scenes.current(session)?.body(*feature) else {
+            return Ok(None);
+        };
         if body.face_topology(session.history(), guid, face)?.surface
             != oblikovati_martensite::PrismSurfaceKind::Plane
         {

@@ -104,6 +104,7 @@ pub struct GuiExtrudePreview {
     pub operation: Option<oblikovati_model::feature::sketch_prism::PrismBoolean>,
     pub reference_extent: Option<GuiExtrudeReferenceExtent>,
     pub flip_side_to_cut: bool,
+    pub taper: Option<String>,
 }
 /// A viewport selection scoped to the current sketch and document generation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

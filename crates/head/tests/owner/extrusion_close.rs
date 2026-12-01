@@ -17,6 +17,7 @@ fn closing_the_document_clears_its_preview_from_the_scene() {
         operation: None,
         reference_extent: None,
         flip_side_to_cut: false,
+        taper: None,
         direction: Default::default(),
     };
     owner.extrusion_preview_from_gui(Some(&preview)).unwrap();
