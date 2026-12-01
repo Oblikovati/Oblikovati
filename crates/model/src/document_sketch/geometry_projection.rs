@@ -25,6 +25,12 @@ pub enum SketchProjectionSource {
     SolidVertex { feature: FeatureId, key: Vec<u8> },
     /// Cut-edge curve produced by intersecting a visible solid body with the sketch plane.
     CutEdge { feature: FeatureId, index: u32 },
+    /// Unfolded sheet-metal face boundary segment created by Project Flat Pattern.
+    FlatPatternFace {
+        feature: FeatureId,
+        key: Vec<u8>,
+        index: u32,
+    },
 }
 
 /// One 2D curve produced by intersecting a solid body with an active sketch plane.

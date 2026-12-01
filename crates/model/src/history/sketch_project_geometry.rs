@@ -4,6 +4,8 @@
 mod create;
 #[path = "sketch_cut_edges.rs"]
 mod cut_edges;
+#[path = "sketch_flat_pattern.rs"]
+mod flat_pattern;
 use super::{DocumentSnapshot, RecipeReservations};
 use crate::{
     document_sketch::{DocumentSketchId, SketchProjectionSource},

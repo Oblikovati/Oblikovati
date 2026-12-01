@@ -293,6 +293,8 @@ mod precise_input;
 mod project_cut_edges;
 #[path = "project-dwg-geometry/mod.rs"]
 mod project_dwg_geometry;
+#[path = "project-flat-pattern/mod.rs"]
+mod project_flat_pattern;
 #[path = "project-geometry/mod.rs"]
 mod project_geometry;
 #[path = "rectangle-center/steps.rs"]

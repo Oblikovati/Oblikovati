@@ -334,7 +334,7 @@ fn document_ribbon_key(state: &GuiCommandState) -> RibbonKey {
         _ => UNKNOWN_DOCUMENT_RIBBON,
     }
 }
-fn active_sheet_metal(state: &GuiCommandState) -> bool {
+pub(crate) fn active_sheet_metal(state: &GuiCommandState) -> bool {
     if let Some(edit) = state
         .assembly_in_place
         .as_ref()

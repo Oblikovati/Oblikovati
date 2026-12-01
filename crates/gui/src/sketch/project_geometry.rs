@@ -5,12 +5,13 @@ use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_model::{feature::work_axis::WorkAxisReference, sketch::SketchEntityId};
 
-/// Active mode of the 2D Sketch Project Geometry / Replace Reference / Project DWG tool.
+/// Active mode of the 2D Sketch Project Geometry / Replace Reference / Project DWG / Flat Pattern tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiSketchProjectGeometryMode {
     Project,
     ReplaceReference,
     ProjectDwg(GuiSketchProjectDwgStatus),
+    ProjectFlatPattern,
 }
 
 /// Diagnostic state shown when Project Cut Edges produces no output geometry.
@@ -22,12 +23,14 @@ pub struct GuiCutEdgesDiagnostic {
     pub expanded: bool,
 }
 
-/// Interactive 2D Sketch Project Geometry, Project Cut Edges, and Project DWG Geometry actions.
+/// Interactive 2D Sketch Project Geometry, Project Cut Edges, Project Flat Pattern, and Project DWG actions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiSketchProjectGeometryAction {
     Start,
     ProjectCutEdges,
+    ProjectFlatPattern,
     ProjectDwgGeometry,
+    ProjectTo3DSketch,
     SetDwgSelectionMode(GuiProjectDwgSelectionMode),
     ToggleDwgOptionsMenu,
     ToggleDwgPin,
@@ -51,7 +54,13 @@ impl GuiSketchProjectGeometryAction {
             Self::Start
             | Self::ProjectCutEdges
             | Self::ProjectDwgGeometry
+            | Self::ProjectTo3DSketch
             | Self::OpenProjectionFlyout => state.sketch_at_ready && !state.transaction_open,
+            Self::ProjectFlatPattern => {
+                state.sketch_at_ready
+                    && !state.transaction_open
+                    && crate::ribbon::active_sheet_metal(state)
+            }
             Self::SetDwgSelectionMode(_)
             | Self::ToggleDwgOptionsMenu
             | Self::ToggleDwgPin
@@ -142,12 +151,35 @@ pub(crate) fn projection_flyout(
         ));
         ui.close_current_popup();
     }
+    let flat_enabled = GuiSketchProjectGeometryAction::ProjectFlatPattern.enabled(state);
+    if ui
+        .menu_item_config("Project Flat Pattern")
+        .enabled(flat_enabled)
+        .build()
+    {
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::CloseProjectionFlyout,
+        ));
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::ProjectFlatPattern,
+        ));
+        ui.close_current_popup();
+    }
     if ui.menu_item("Project DWG Geometry") {
         actions.push(GuiShellAction::SketchProjectGeometry(
             GuiSketchProjectGeometryAction::CloseProjectionFlyout,
         ));
         actions.push(GuiShellAction::SketchProjectGeometry(
             GuiSketchProjectGeometryAction::ProjectDwgGeometry,
+        ));
+        ui.close_current_popup();
+    }
+    if ui.menu_item("Project to 3D Sketch") {
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::CloseProjectionFlyout,
+        ));
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::ProjectTo3DSketch,
         ));
         ui.close_current_popup();
     }
@@ -204,7 +236,14 @@ pub(crate) fn command_menu(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<G
     let Some(_popup) = ui.begin_popup(MENU_ID) else {
         return;
     };
-    if ui.menu_item("OK") {
+    let confirm_label = if state.sketch_project_geometry
+        == Some(GuiSketchProjectGeometryMode::ProjectFlatPattern)
+    {
+        "Done"
+    } else {
+        "OK"
+    };
+    if ui.menu_item(confirm_label) {
         actions.push(GuiShellAction::SketchProjectGeometry(
             GuiSketchProjectGeometryAction::ConfirmOk,
         ));

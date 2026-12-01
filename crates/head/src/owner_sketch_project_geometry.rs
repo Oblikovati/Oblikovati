@@ -4,6 +4,8 @@
 pub(in crate::owner) mod cut_edges;
 #[path = "owner_sketch_project_dwg.rs"]
 mod dwg;
+#[path = "owner_sketch_project_flat_pattern.rs"]
+mod flat_pattern;
 #[path = "owner_sketch_project_geometry_pick.rs"]
 mod pick;
 
@@ -41,9 +43,13 @@ impl<
         match action {
             GuiSketchProjectGeometryAction::Start => self.start_sketch_project_geometry(),
             GuiSketchProjectGeometryAction::ProjectCutEdges => self.invoke_project_cut_edges(),
+            GuiSketchProjectGeometryAction::ProjectFlatPattern => {
+                self.start_sketch_project_flat_pattern()
+            }
             GuiSketchProjectGeometryAction::ProjectDwgGeometry => {
                 self.start_sketch_project_dwg_geometry()
             }
+            GuiSketchProjectGeometryAction::ProjectTo3DSketch => self.close_projection_flyout(),
             GuiSketchProjectGeometryAction::SetDwgSelectionMode(mode) => {
                 self.set_sketch_project_dwg_mode(mode)
             }
@@ -292,6 +298,14 @@ impl<
                 let consumed = self.handle_sketch_project_dwg_click(status);
                 self.sketch_tool = Some(SketchToolState::ProjectGeometry(tool));
                 consumed
+            }
+            GuiSketchProjectGeometryMode::ProjectFlatPattern => {
+                let outcome = self.project_flat_pattern_at_pixel(&mut tool, pixel, window);
+                self.sketch_tool = Some(SketchToolState::ProjectGeometry(tool));
+                outcome.unwrap_or_else(|cause| {
+                    self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
+                    true
+                })
             }
         }
     }
