@@ -426,6 +426,39 @@ mod tests {
     }
 }
 
+pub(super) fn dispatch_constraint_settings(
+    window: &mut dyn super::HeadWindow,
+    owner: &mut dyn HeadWork,
+    action: &GuiShellAction,
+    document: u64,
+    expected: &oblikovati_api::types::SketchSettings,
+    settings: &oblikovati_api::types::SketchSettings,
+) -> Result<bool, String> {
+    // #4172: the owner call and acknowledgement run in one dispatcher turn, without another GUI frame.
+    let active = match owner.gui_command_state() {
+        Ok(state) => state.document,
+        Err(error) => {
+            window.acknowledge_gui_constraint_settings(action, Some(document), Err(error))?;
+            return Ok(true);
+        }
+    };
+    if active != Some(document) {
+        window.acknowledge_gui_constraint_settings(
+            action,
+            active,
+            Err(format!(
+                "sketch settings document {document}: expected the active document"
+            )),
+        )?;
+        return Ok(true);
+    }
+    let result = window
+        .validate_gui_constraint_settings(action)
+        .and_then(|()| owner.set_document_sketch_settings_from_gui(document, expected, settings));
+    window.acknowledge_gui_constraint_settings(action, active, result.map(|_| ()))?;
+    Ok(true)
+}
+
 #[cfg(test)]
 mod browser_selection_tests {
     use super::*;

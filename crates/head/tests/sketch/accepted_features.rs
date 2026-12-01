@@ -58,6 +58,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "slot-center-to-center",
     "slot-overall",
     "smooth",
+    "snap-to-grid",
     "spline-interpolation",
     "split",
     "stretch",

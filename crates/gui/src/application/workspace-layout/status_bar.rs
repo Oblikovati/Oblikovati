@@ -108,40 +108,90 @@ fn telemetry(ui: &Ui, commands: &crate::GuiCommandState, width: f32, prompt_righ
     let dof = commands
         .dimensions_needed
         .map(|needed| format!("DOF {needed}"));
+    let snap_control = commands
+        .active_sketch_plane
+        .and(commands.sketch_options.as_ref())
+        .map(|options| ("Snap to Grid", options.snap_to_grid));
     let cells = [
-        (coordinates.as_deref(), false),
-        (dof.as_deref(), false),
+        (coordinates.as_deref(), CellTone::Normal),
+        (dof.as_deref(), CellTone::Normal),
         (
             selection_or_constraint.as_deref(),
-            commands.dimensions_needed == Some(0),
+            if commands.dimensions_needed == Some(0) {
+                CellTone::Success
+            } else {
+                CellTone::Normal
+            },
         ),
-        (units.map(|units| units.length_unit.as_str()), false),
-        (zoom.as_deref(), false),
+        (
+            snap_control.map(|(label, _)| label),
+            if snap_control.is_some_and(|(_, active)| active) {
+                CellTone::Highlighted
+            } else {
+                CellTone::Normal
+            },
+        ),
+        (
+            units.map(|units| units.length_unit.as_str()),
+            CellTone::Normal,
+        ),
+        (zoom.as_deref(), CellTone::Normal),
     ];
     draw_telemetry(ui, cells, width - STATUS_RIGHT_INSET, prompt_right);
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CellTone {
+    Normal,
+    Success,
+    Highlighted,
+}
+
 fn draw_telemetry(
     ui: &Ui,
-    cells: [(Option<&str>, bool); 5],
+    cells: [(Option<&str>, CellTone); 6],
     trailing_edge: f32,
     prompt_right: f32,
 ) {
     let mut right = trailing_edge;
     let y = ((STATUS_BAR_HEIGHT - ui.current_font_size()) * 0.5).floor();
-    for (cell, successful) in cells.into_iter().rev() {
+    let [win_x, win_y] = ui.window_pos();
+    for (cell, tone) in cells.into_iter().rev() {
         let Some(cell) = cell else { continue };
-        let left = right - ui.calc_text_size(cell)[0];
+        let text_width = ui.calc_text_size(cell)[0];
+        let left = right - text_width;
         if left < prompt_right {
             continue;
         }
         if right < trailing_edge {
             telemetry_separator(ui, right + CELL_GAP);
         }
+        if tone == CellTone::Highlighted {
+            let accent = ui.style_color(StyleColor::NavHighlight);
+            ui.get_window_draw_list()
+                .add_rect(
+                    [win_x + left - 5., win_y + 2.],
+                    [win_x + right + 5., win_y + STATUS_BAR_HEIGHT - 2.],
+                    [accent[0], accent[1], accent[2], 0.35],
+                )
+                .filled(true)
+                .rounding(3.)
+                .build();
+        }
         crate::widget_abi::cursor_position(ui, [left, y]);
-        let _color = successful.then(|| {
-            crate::widget_abi::push_style_color(ui, StyleColor::Text, constraint_success_color(ui))
-        });
+        let _color = match tone {
+            CellTone::Normal => None,
+            CellTone::Success => Some(crate::widget_abi::push_style_color(
+                ui,
+                StyleColor::Text,
+                constraint_success_color(ui),
+            )),
+            CellTone::Highlighted => Some(crate::widget_abi::push_style_color(
+                ui,
+                StyleColor::Text,
+                ui.style_color(StyleColor::NavHighlight),
+            )),
+        };
         ui.text(cell);
         right = left - 2. * CELL_GAP;
     }

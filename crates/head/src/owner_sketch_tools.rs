@@ -114,4 +114,29 @@ impl<
         }
         window.sketch_point(pixel, tool.plane)
     }
+    /// Snap a sketch coordinate to the active document's X/Y grid increments when enabled.
+    pub(super) fn snap_point_to_grid(&self, document: u64, point: [f64; 2]) -> [f64; 2] {
+        if !self.sketch_options.snap_to_grid {
+            return point;
+        }
+        let settings = self
+            .files
+            .workspace()
+            .session(document)
+            .ok()
+            .map(|session| session.snapshot().effective_sketch_settings())
+            .unwrap_or_else(oblikovati_model::sketch_settings::default_sketch_settings);
+        [
+            snap_grid_axis(point[0], settings.x_snap_spacing),
+            snap_grid_axis(point[1], settings.y_snap_spacing),
+        ]
+    }
+}
+
+fn snap_grid_axis(value: f64, spacing: f64) -> f64 {
+    if !value.is_finite() || !spacing.is_finite() || spacing <= 0.0 {
+        return value;
+    }
+    let snapped = (value / spacing).round() * spacing;
+    if snapped == 0.0 { 0.0 } else { snapped }
 }

@@ -114,6 +114,7 @@ impl<
             active_sketch: active_edit.map(|edit| edit.sketch),
             active_sketch_plane: active_edit.map(|edit| edit.plane),
             sketch_axes: Vec::new(),
+            sketch_grid: Default::default(),
             documents: self.gui_document_rows()?,
             document_model_states: self.gui_document_model_states()?,
             document_storage: self.gui_document_storage()?,
@@ -489,9 +490,7 @@ impl<
             active_spatial_sketch: self.active_spatial_sketch_for(document),
             helical_curve_preview: self.gui_helical_curve_preview(document),
             helical_curve_pick: sp.last_pick.clone().filter(|p| p.document == document),
-            context_helix: sp
-                .context_helix
-                .and_then(|(d, s, h)| (d == document).then_some((s, h))),
+            context_helix: sp.context_helix.and_then(|(d, s, h)| (d == document).then_some((s, h))),
             spatial_line: self.gui_spatial_line_state(document),
             document_loading: self.gui_document_loading(),
         })

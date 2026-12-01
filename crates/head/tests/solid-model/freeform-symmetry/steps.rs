@@ -124,7 +124,13 @@ fn then_reports_cannot_determine_symmetry(world: &mut ApplicationWorld) {
 
 #[when("the warning is dismissed")]
 fn when_warning_dismissed(world: &mut ApplicationWorld) {
-    let ok = world.run_in_window(WARNING_WINDOW, "OK").center();
+    let window = if super::super::diagnostics::window_geometry("Sketch Settings Warning").is_some()
+    {
+        "Sketch Settings Warning"
+    } else {
+        WARNING_WINDOW
+    };
+    let ok = world.run_in_window(window, "OK").center();
     let position = super::super::diagnostics::pointer_pixels(ok);
     world.pump(vec![oblikovati_viewport::ViewportEvent::Input(
         oblikovati_viewport::ViewportInput::Motion {
@@ -137,8 +143,8 @@ fn when_warning_dismissed(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
     world.pump(Vec::new());
     assert!(
-        super::super::diagnostics::window_geometry(WARNING_WINDOW).is_none(),
-        "expected Symmetry Warning modal to close after OK"
+        super::super::diagnostics::window_geometry(window).is_none(),
+        "expected {window} modal to close after OK"
     );
 }
 

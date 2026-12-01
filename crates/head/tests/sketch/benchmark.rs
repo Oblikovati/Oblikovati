@@ -339,6 +339,8 @@ mod smooth_helpers;
 #[cfg(target_os = "linux")]
 #[path = "smooth/splines.rs"]
 mod smooth_splines;
+#[path = "snap-to-grid/steps.rs"]
+mod snap_to_grid;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
 #[path = "split/steps.rs"]
