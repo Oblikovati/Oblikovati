@@ -48,6 +48,55 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
+    pub(super) fn orient_section_plane_to_body(
+        &self,
+        document: u64,
+        mut spec: SectionPlaneSpec,
+    ) -> SectionPlaneSpec {
+        if let Some([lo, hi]) = self.section_body_bounds(document) {
+            let corners = [lo, hi];
+            let max_d = corners
+                .iter()
+                .map(|p| {
+                    (p[0] - spec.origin[0]) * spec.normal[0]
+                        + (p[1] - spec.origin[1]) * spec.normal[1]
+                        + (p[2] - spec.origin[2]) * spec.normal[2]
+                })
+                .fold(f64::NEG_INFINITY, f64::max);
+            let min_d = corners
+                .iter()
+                .map(|p| {
+                    (p[0] - spec.origin[0]) * spec.normal[0]
+                        + (p[1] - spec.origin[1]) * spec.normal[1]
+                        + (p[2] - spec.origin[2]) * spec.normal[2]
+                })
+                .fold(f64::INFINITY, f64::min);
+            if min_d >= -1e-4 && max_d > 1e-3 {
+                spec = spec.flipped();
+            }
+        }
+        spec
+    }
+
+    pub(super) fn resolve_section_work_plane(
+        &self,
+        document: u64,
+        plane_id: FeatureId,
+    ) -> Result<SectionPlaneSpec, String> {
+        use oblikovati_model::feature::work_plane::WorkPlaneResolver;
+        let workspace = self.files.workspace();
+        let session = workspace
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let frame = self
+            .part_scenes
+            .current(session)?
+            .datum_evaluation()
+            .plane(plane_id)
+            .map_err(|cause| cause.to_string())?;
+        plane_spec_from_sketch_plane(frame)
+    }
+
     pub(in crate::owner) fn pick_section_view_geometry(
         &mut self,
         document: u64,

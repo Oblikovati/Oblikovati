@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended authored options for Hole v2 recipes (types, seats, drill points, termination surfaces).
-use super::DatumLength;
+use super::{DatumLength, FeatureId};
 use crate::parameter::ParameterCollection;
 
 /// Hole feature classification matching the four Hole Properties type icons.
@@ -58,11 +58,12 @@ impl HoleOriginPlane {
     }
 }
 
-/// Named surface or origin plane terminating a `To Surface` Hole.
+/// Named surface, origin plane, or custom work plane terminating a `To Surface` Hole or Slot.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", content = "value", deny_unknown_fields)]
 pub enum HoleTerminationSurface {
     OriginPlane(HoleOriginPlane),
+    WorkPlane(FeatureId),
     Face(Vec<u8>),
 }
 

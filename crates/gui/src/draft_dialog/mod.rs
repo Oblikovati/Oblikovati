@@ -196,9 +196,9 @@ impl DraftDialog {
     fn consume_picks(&mut self, state: &GuiCommandState, browser_plane: Option<&str>) {
         if let Some(plane_ref) = browser_plane
             && self.mode == DraftMode::PartingTool
-            && let Some(origin_plane) = parse_browser_origin_plane(plane_ref)
+            && let Some(parting_tool) = parse_browser_parting_plane(plane_ref)
         {
-            self.parting_tool = Some(DraftPartingTool::OriginPlane(origin_plane));
+            self.parting_tool = Some(parting_tool);
             if self.pull_direction.is_some() {
                 self.pick_target = GuiDraftPickTarget::Faces;
             }
@@ -329,15 +329,40 @@ pub(super) fn parting_tool_label(tool: &DraftPartingTool) -> &'static str {
     }
 }
 
-fn parse_browser_origin_plane(reference: &str) -> Option<HoleOriginPlane> {
-    let lower = reference.trim().to_ascii_lowercase();
+fn parse_browser_parting_plane(reference: &str) -> Option<DraftPartingTool> {
+    let trimmed = reference.trim();
+    if let Some(raw_id) = trimmed.strip_prefix("datum/v1/")
+        && let Ok(id) = raw_id.parse::<u64>()
+        && id != 0
+    {
+        return Some(DraftPartingTool::WorkPlane(FeatureId(id)));
+    }
+    let lower = trimmed.to_ascii_lowercase();
     if lower.contains("xy") {
-        Some(HoleOriginPlane::Xy)
+        Some(DraftPartingTool::OriginPlane(HoleOriginPlane::Xy))
     } else if lower.contains("xz") {
-        Some(HoleOriginPlane::Xz)
+        Some(DraftPartingTool::OriginPlane(HoleOriginPlane::Xz))
     } else if lower.contains("yz") {
-        Some(HoleOriginPlane::Yz)
+        Some(DraftPartingTool::OriginPlane(HoleOriginPlane::Yz))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_browser_parting_plane_accepts_origin_and_custom_work_planes() {
+        assert_eq!(
+            parse_browser_parting_plane("origin/v1/yz"),
+            Some(DraftPartingTool::OriginPlane(HoleOriginPlane::Yz))
+        );
+        assert_eq!(
+            parse_browser_parting_plane("datum/v1/9"),
+            Some(DraftPartingTool::WorkPlane(FeatureId(9)))
+        );
+        assert_eq!(parse_browser_parting_plane("datum/v1/0"), None);
     }
 }

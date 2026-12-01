@@ -305,10 +305,20 @@ impl<
             .identity(document)
             .map_err(|cause| cause.to_string())?
             .internal_name;
-        let resolved = definition
+        let mut resolved = definition
             .resolve(&session.snapshot().parameters)
             .map_err(|cause| cause.to_string())?;
         let evaluation = self.part_scenes.current(session)?;
+        if let Some(oblikovati_model::feature::hole::HoleTerminationSurface::WorkPlane(plane_id)) =
+            resolved.termination_surface
+        {
+            use oblikovati_model::feature::work_plane::WorkPlaneResolver;
+            let frame = evaluation
+                .datum_evaluation()
+                .plane(plane_id)
+                .map_err(|cause| cause.to_string())?;
+            resolved.termination_work_plane = Some((frame.recipe().origin, frame.normal()));
+        }
         for body in evaluation.ordered_bodies() {
             let Ok(key) = body.body_reference_key(session.history(), guid) else {
                 continue;
