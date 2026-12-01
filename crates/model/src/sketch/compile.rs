@@ -32,6 +32,7 @@ pub(super) fn prepare(
     append_arc_sources(sketch, parameters, &mut prepared)?;
     append_pattern_point_sources(sketch, parameters, &mut prepared)?;
     append_pattern_radius_sources(sketch, &mut prepared)?;
+    super::equation_curve_solve::append_equation_curve_sources(sketch, &mut prepared)?;
     Ok(prepared)
 }
 impl Sketch2D {

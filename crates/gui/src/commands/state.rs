@@ -463,6 +463,7 @@ pub struct GuiCommandState {
     pub freeform_mirror_preview: Option<crate::GuiFreeformMirrorPreviewState>,
     pub freeform_mirror_pick: Option<crate::GuiFreeformMirrorPick>,
     pub sketch_polygon: Option<crate::GuiSketchPolygonStatus>,
+    pub sketch_equation_curve: Option<crate::GuiSketchEquationCurveStatus>,
     /// Latest browser occurrence pick routed to the active Assembly Mirror Components dialog.
     pub assembly_constraint: Option<crate::GuiAssemblyConstraintState>,
     pub assembly_in_place: Option<crate::GuiAssemblyInPlaceState>,

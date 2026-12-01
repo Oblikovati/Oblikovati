@@ -192,6 +192,14 @@ fn cancel(world: &mut ApplicationWorld) {
 
 #[when("the user click Apply")]
 fn apply_settings(world: &mut ApplicationWorld) {
+    if world.state().sketch_equation_curve.is_some() {
+        let _ = crate::work_sketch::HeadSketchWork::sketch_equation_curve_from_gui(
+            &mut world.app().owner,
+            oblikovati_gui::GuiSketchEquationCurveAction::Apply,
+        );
+        world.pump(Vec::new());
+        return;
+    }
     let candidate = world.state().curvature_settings;
     native_click_text(world, "Apply");
     let Some(candidate) = candidate else {

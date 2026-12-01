@@ -123,6 +123,18 @@ mod equal_circles;
 #[cfg(target_os = "linux")]
 #[path = "equal/fixtures.rs"]
 mod equal_fixtures;
+#[path = "equation-curve/creation_steps.rs"]
+mod equation_curve_creation_steps;
+#[path = "equation-curve/editing_steps.rs"]
+mod equation_curve_editing_steps;
+#[path = "equation-curve/helpers.rs"]
+mod equation_curve_helpers;
+#[path = "equation-curve/polar_steps.rs"]
+mod equation_curve_polar_steps;
+#[path = "equation-curve/selection_context_steps.rs"]
+mod equation_curve_selection_context_steps;
+#[path = "equation-curve/selection_steps.rs"]
+mod equation_curve_selection_steps;
 #[path = "explode-block/steps.rs"]
 mod explode_block;
 #[path = "explode-block/history.rs"]

@@ -41,6 +41,8 @@ pub struct GuiModelBrowser {
     pub projected_curves: Vec<GuiBrowserProjectedCurve>,
     /// Silhouette curves owned by each 3D sketch.
     pub silhouette_curves: Vec<GuiBrowserSilhouetteCurve>,
+    /// 2D equation curves owned by each planar sketch.
+    pub equation_curves: Vec<GuiBrowserEquationCurve>,
     pub features: Vec<GuiBrowserFeature>,
     /// Authored datum features currently marked hidden in the model.
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,
@@ -263,6 +265,13 @@ pub struct GuiBrowserProjectedCurve {
 /// One associative 3D Silhouette Curve entry listed under a 3D sketch in the model browser.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserSilhouetteCurve {
+    pub sketch: DocumentSketchId,
+    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub ordinal: u64,
+}
+/// One 2D sketch Equation Curve child row in the Model browser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuiBrowserEquationCurve {
     pub sketch: DocumentSketchId,
     pub id: oblikovati_model::sketch::SketchEntityId,
     pub ordinal: u64,

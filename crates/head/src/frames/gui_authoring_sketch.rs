@@ -258,6 +258,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SketchChamfer(action) => owner.sketch_chamfer_from_gui(action.clone()),
         GuiShellAction::SketchFillet(action) => owner.sketch_fillet_from_gui(action.clone()),
         GuiShellAction::SketchPolygon(action) => owner.sketch_polygon_from_gui(action.clone()),
+        GuiShellAction::SketchEquationCurve(action) => {
+            owner.sketch_equation_curve_from_gui(action.clone())
+        }
         GuiShellAction::DismissSketchPlacementFailure => owner.dismiss_sketch_placement_failure(),
         GuiShellAction::SelectSketchHudField(index) => owner.select_sketch_hud_field(*index),
         GuiShellAction::SketchTrim(action) => owner.sketch_trim_from_gui(*action),

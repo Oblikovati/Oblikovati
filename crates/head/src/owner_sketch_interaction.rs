@@ -153,6 +153,9 @@ impl<
             Some(SketchToolState::Polygon(tool)) => {
                 self.process_sketch_polygon(tool, event, window)
             }
+            Some(SketchToolState::EquationCurve(tool)) => {
+                self.process_sketch_equation_curve(tool, event, window)
+            }
             Some(SketchToolState::BridgeCurve(tool)) => {
                 self.process_sketch_bridge_curve(tool, event, window)
             }

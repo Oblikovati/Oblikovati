@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_gui::{
-    GuiCurvatureAction, GuiLineCommand, GuiOriginPlaneKind, GuiSketchChamferAction,
-    GuiSketchEntityFormatPatch, GuiSketchExtendAction, GuiSketchLineStyle, GuiSketchMirrorAction,
-    GuiSketchOffsetAction, GuiSketchPolygonAction, GuiSketchProjectGeometryAction, GuiSketchRepeat,
-    GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTool, GuiSketchTrimAction,
-    GuiSplineAction,
-};
+use oblikovati_gui::*;
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
 impl<
@@ -364,6 +358,12 @@ impl<
     fn sketch_polygon_from_gui(&mut self, action: GuiSketchPolygonAction) -> Result<bool, String> {
         self.sketch_polygon_command(action)
     }
+    fn sketch_equation_curve_from_gui(
+        &mut self,
+        action: GuiSketchEquationCurveAction,
+    ) -> Result<bool, String> {
+        self.sketch_equation_curve_command(action)
+    }
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
         self.dismiss_sketch_placement_failure_command()
     }
@@ -442,6 +442,7 @@ impl<
             GuiSketchTool::BridgeCurve => self.start_sketch_bridge_curve(document, sketch)?,
             GuiSketchTool::Text => self.start_sketch_text(document, sketch)?,
             GuiSketchTool::Polygon => self.start_sketch_polygon(document, sketch)?,
+            GuiSketchTool::EquationCurve => self.start_sketch_equation_curve(document, sketch)?,
             _ => {
                 let scale = self
                     .files
@@ -485,8 +486,8 @@ impl<
         let opened = self.sketch_opened_while_hidden().or(sweep);
         let active = self.active_sketch_edit().map(|e| e.sketch).or(sweep);
         let curvature = self.curvature_scene();
-        self.sketch_scenes
-            .refresh(&mut self.files, &mut self.part_scenes, opened, active, curvature)
+        let (f, p) = (&mut self.files, &mut self.part_scenes);
+        self.sketch_scenes.refresh(f, p, opened, active, curvature)
     }
     fn set_sketch_overlays(&mut self, visible: bool) -> bool {
         self.sketch_scenes.set_overlays_visible(visible)

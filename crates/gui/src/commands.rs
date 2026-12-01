@@ -92,6 +92,7 @@ pub enum GuiShellAction {
     SketchChamfer(crate::GuiSketchChamferAction),
     SketchFillet(crate::GuiSketchFilletAction),
     SketchPolygon(crate::GuiSketchPolygonAction),
+    SketchEquationCurve(crate::GuiSketchEquationCurveAction),
     DismissSketchPlacementFailure,
     SelectSketchHudField(usize),
     SketchTrim(crate::GuiSketchTrimAction),

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Everything the GUI draws from in one frame, read from the owner's documents and settings.
 #[path = "owner_bom.rs"]
 mod bom;
 #[path = "owner_command_state_helpers.rs"]
@@ -47,10 +46,8 @@ impl<
         let (inference_scope, inference_scope_error) = self.gui_inference_scope()?;
         let active_edit = self.active_sketch_edit().filter(|e| e.document == document);
         let (face_toolbar_anchor, model_pick_cue) = self.gui_model_pick_presentation();
-        let (wp, sp) = (
-            &self.create_features.work_plane,
-            &self.create_features.spatial_sketch,
-        );
+        let cf = &self.create_features;
+        let (wp, sp) = (&cf.work_plane, &cf.spatial_sketch);
         Ok(oblikovati_gui::GuiCommandState {
             window_maximized: false,
             window_chrome: oblikovati_gui::GuiWindowChrome::Application,
@@ -425,6 +422,7 @@ impl<
             sketch_chamfer: self.gui_sketch_chamfer_status(),
             sketch_fillet: self.gui_sketch_fillet_status(),
             sketch_polygon: self.gui_sketch_polygon_status(),
+            sketch_equation_curve: self.gui_sketch_equation_curve_status(),
             sketch_placement_failure: self.placement_state().and_then(|tool| tool.failure.clone()),
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),
@@ -491,7 +489,9 @@ impl<
             active_spatial_sketch: self.active_spatial_sketch_for(document),
             helical_curve_preview: self.gui_helical_curve_preview(document),
             helical_curve_pick: sp.last_pick.clone().filter(|p| p.document == document),
-            context_helix: sp.context_helix.and_then(|(d, s, h)| (d == document).then_some((s, h))),
+            context_helix: sp
+                .context_helix
+                .and_then(|(d, s, h)| (d == document).then_some((s, h))),
             spatial_line: self.gui_spatial_line_state(document),
             document_loading: self.gui_document_loading(),
         })

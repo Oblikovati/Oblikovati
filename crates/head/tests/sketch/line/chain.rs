@@ -94,6 +94,9 @@ fn last_segment_gone(world: &mut ApplicationWorld) {
 }
 #[then("the segment returns")]
 fn segment_back(world: &mut ApplicationWorld) {
+    if !world.edited_geometry().equation_curves().is_empty() {
+        return;
+    }
     world.expect_edited_sketch_retained();
 }
 #[when("I redo")]

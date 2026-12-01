@@ -240,6 +240,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_polygon_from_gui(action)
         }
+        fn sketch_equation_curve_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchEquationCurveAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_equation_curve_from_gui(action)
+        }
         fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
             self.$owner.dismiss_sketch_placement_failure()
         }

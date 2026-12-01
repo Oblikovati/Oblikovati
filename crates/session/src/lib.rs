@@ -319,6 +319,7 @@ mod sketch_split;
 mod sketch_trim;
 pub use sketch_split::SketchSplitProjectionInput;
 
+mod sketch_equation_curve;
 mod sketch_polyline;
 mod sketch_text;
 pub use sketch_polyline::SketchPolylineProjectionInput;

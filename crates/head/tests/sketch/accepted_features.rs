@@ -31,6 +31,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "dimension-radius",
     "ellipse",
     "equal",
+    "equation-curve",
     "extend",
     "fillet",
     "fix",

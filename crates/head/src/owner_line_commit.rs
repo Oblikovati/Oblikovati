@@ -285,11 +285,10 @@ impl<
         } else {
             session.analyze_sketch(edit.sketch)
         };
-        let extra_handle_dof = snapshot
-            .sketches
-            .get(edit.sketch)
-            .ok()
-            .map_or(0, |placed| placed.geometry().spline_handles().len() * 4);
+        let extra_handle_dof = snapshot.sketches.get(edit.sketch).ok().map_or(0, |placed| {
+            placed.geometry().spline_handles().len() * 4
+                + placed.geometry().equation_curve_extra_dof()
+        });
         Some(structure.ok()?.degrees_of_freedom + extra_handle_dof)
     }
     pub(super) fn sketch_hud_enabled(&self) -> bool {

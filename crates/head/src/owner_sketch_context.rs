@@ -48,6 +48,8 @@ pub(in crate::owner) fn context_target(
     });
     let selection_kind = if point.is_some() {
         Some(oblikovati_gui::GuiSketchSelectionContext::Point)
+    } else if curve.is_some_and(|id| geometry.equation_curve(id).is_ok()) {
+        Some(oblikovati_gui::GuiSketchSelectionContext::EquationCurve)
     } else if curve.is_some_and(|id| geometry.spline(id).is_ok()) {
         Some(oblikovati_gui::GuiSketchSelectionContext::SplineCurve)
     } else if !dimensions.is_empty() {
@@ -95,7 +97,9 @@ pub(in crate::owner) fn apply_selection_context(
         return;
     }
     if let Some(id) = target.curve {
-        target.selection_kind = Some(if geometry.spline(id).is_ok() {
+        target.selection_kind = Some(if geometry.equation_curve(id).is_ok() {
+            GuiSketchSelectionContext::EquationCurve
+        } else if geometry.spline(id).is_ok() {
             GuiSketchSelectionContext::SplineCurve
         } else {
             GuiSketchSelectionContext::Curve
@@ -117,7 +121,9 @@ pub(in crate::owner) fn apply_selection_context(
         SketchPickTarget::Entity(id) => {
             target.curve = Some(id);
             target.close_loop = is_open_curve(geometry, id);
-            target.selection_kind = Some(if geometry.spline(id).is_ok() {
+            target.selection_kind = Some(if geometry.equation_curve(id).is_ok() {
+                GuiSketchSelectionContext::EquationCurve
+            } else if geometry.spline(id).is_ok() {
                 GuiSketchSelectionContext::SplineCurve
             } else {
                 GuiSketchSelectionContext::Curve

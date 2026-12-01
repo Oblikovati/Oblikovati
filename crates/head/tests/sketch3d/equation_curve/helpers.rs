@@ -241,3 +241,68 @@ pub(super) fn eq_curve_end_point(world: &mut ApplicationWorld) -> [f64; 3] {
         .expect("equation curve t=1 endpoint")
         .position
 }
+
+pub(super) fn right_click_2d_equation_curve_interior(world: &mut ApplicationWorld) {
+    let curve = world
+        .edited_geometry()
+        .equation_curves()
+        .last()
+        .expect("2D curve")
+        .clone();
+    let px = world.sketch_pixel_of(curve.samples[curve.samples.len() / 2]);
+    let m = ViewportModifiers::default();
+    world.pump(vec![
+        ViewportEvent::Input(ViewportInput::Motion {
+            position: px,
+            modifiers: m,
+        }),
+        ViewportEvent::Input(ViewportInput::Button {
+            button: ViewportButton::Right,
+            pressed: true,
+            position: px,
+            modifiers: m,
+        }),
+    ]);
+    world.pump(vec![ViewportEvent::Input(ViewportInput::Button {
+        button: ViewportButton::Right,
+        pressed: false,
+        position: px,
+        modifiers: m,
+    })]);
+    world.pump(Vec::new());
+}
+
+pub(super) fn assert_2d_equation_curve_selected(
+    world: &mut ApplicationWorld,
+    expect_construction: Option<bool>,
+) {
+    let edit = world.app().owner.active_sketch_edit().expect("sketch edit");
+    let curve = world
+        .edited_geometry()
+        .equation_curves()
+        .last()
+        .expect("2D curve")
+        .clone();
+    let picks = world
+        .app()
+        .owner
+        .documents()
+        .workspace()
+        .session(edit.document)
+        .expect("session")
+        .selected_sketch_picks(edit.sketch);
+    assert_eq!(picks.len(), 1);
+    assert_eq!(
+        picks[0].target(),
+        oblikovati_session::selection::SketchPickTarget::Entity(curve.id)
+    );
+    if let Some(expected) = expect_construction {
+        assert_eq!(
+            world
+                .edited_geometry()
+                .is_construction(curve.id)
+                .expect("construction"),
+            expected
+        );
+    }
+}
