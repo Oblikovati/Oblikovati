@@ -145,10 +145,8 @@ mod equation_curve_polar_steps;
 mod equation_curve_selection_context_steps;
 #[path = "equation-curve/selection_steps.rs"]
 mod equation_curve_selection_steps;
-#[path = "explode-block/steps.rs"]
+#[path = "explode-block/mod.rs"]
 mod explode_block;
-#[path = "explode-block/history.rs"]
-mod explode_block_history;
 #[path = "extend/steps.rs"]
 mod extend;
 #[cfg(target_os = "linux")]
