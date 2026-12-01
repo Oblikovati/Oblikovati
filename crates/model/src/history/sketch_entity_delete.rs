@@ -46,11 +46,20 @@ impl DocumentSnapshot {
             .copied()
             .filter(|binding| !report.entities.contains(&binding.anchor))
             .collect();
+        let geometry_projections = placed
+            .geometry_projections()
+            .iter()
+            .filter(|proj| !report.entities.contains(&proj.entity))
+            .cloned()
+            .collect();
         let mut candidate = self.clone();
         report
             .entities
             .extend(candidate.sketches.remove_block_instances(sketch, blocks)?);
         candidate.sketches.set_point_projections(sketch, bindings)?;
+        candidate
+            .sketches
+            .set_geometry_projections(sketch, geometry_projections)?;
         candidate.sketches.replace_geometry(sketch, geometry)?;
         candidate.remove_retired_dimension_sources(sources)?;
         *self = candidate;

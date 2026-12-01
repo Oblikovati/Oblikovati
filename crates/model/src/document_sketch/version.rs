@@ -3,6 +3,9 @@
 use super::*;
 impl PlacedSketch {
     pub(super) fn recipe_version(&self) -> u32 {
+        if !self.geometry_projections.is_empty() {
+            return 19;
+        }
         if !self.images.is_empty() {
             return 18;
         }
@@ -44,6 +47,13 @@ impl PlacedSketch {
 }
 impl DocumentSketches {
     pub(super) fn placement_recipe_version(&self) -> u32 {
+        if self
+            .sketches
+            .iter()
+            .any(|sketch| !sketch.geometry_projections.is_empty())
+        {
+            return 19;
+        }
         if self.sketches.iter().any(|sketch| !sketch.images.is_empty()) {
             return 18;
         }

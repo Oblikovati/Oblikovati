@@ -261,6 +261,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_offset_from_gui(action)
         }
+        fn sketch_project_geometry_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchProjectGeometryAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_project_geometry_from_gui(action)
+        }
         fn sketch_mirror_from_gui(
             &mut self,
             action: oblikovati_gui::GuiSketchMirrorAction,

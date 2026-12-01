@@ -78,6 +78,9 @@ fn append_arc_sources(
     prepared: &mut PreparedSketch,
 ) -> Result<(), SketchError> {
     for arc in &sketch.arcs {
+        if arc_radius::arc_fully_grounded(sketch, arc) {
+            continue;
+        }
         let source = match arc_radius::collapsed_arc_source(sketch, parameters, arc)? {
             Some(collapsed) => collapsed,
             None => PreparedConstraint {

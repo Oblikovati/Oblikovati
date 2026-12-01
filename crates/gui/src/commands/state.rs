@@ -306,6 +306,7 @@ pub struct GuiCommandState {
     pub sketch_extend_active: bool,
     pub sketch_split_active: bool,
     pub sketch_offset: Option<crate::GuiSketchOffsetStatus>,
+    pub sketch_project_geometry: Option<crate::GuiSketchProjectGeometryMode>,
     pub sketch_text: Option<crate::GuiSketchTextDraft>,
     pub sketch_text_existing: bool,
     pub sketch_text_preset: Option<crate::GuiSketchTextPresetId>,

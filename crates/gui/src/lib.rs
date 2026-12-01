@@ -121,7 +121,8 @@ pub use application::workspace_layout::{
     object_visibility::GuiOverlayCategory,
 };
 pub use sketch::{
-    GuiSketchExtendAction, GuiSketchSplitAction, GuiSketchTrimAction,
+    GuiSketchExtendAction, GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode,
+    GuiSketchSplitAction, GuiSketchTrimAction,
     auto_dimension::{GuiAutoDimensionAction, GuiAutoDimensionStatus},
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},
     constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState},

@@ -2,8 +2,8 @@
 use super::*;
 use oblikovati_gui::{
     GuiCurvatureAction, GuiSketchChamferAction, GuiSketchExtendAction, GuiSketchMirrorAction,
-    GuiSketchOffsetAction, GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTrimAction,
-    GuiSplineAction,
+    GuiSketchOffsetAction, GuiSketchPolygonAction, GuiSketchProjectGeometryAction,
+    GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTrimAction, GuiSplineAction,
 };
 use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
 impl<
@@ -355,10 +355,7 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_fillet_command(action)
     }
-    fn sketch_polygon_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchPolygonAction,
-    ) -> Result<bool, String> {
+    fn sketch_polygon_from_gui(&mut self, action: GuiSketchPolygonAction) -> Result<bool, String> {
         self.sketch_polygon_command(action)
     }
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
@@ -375,6 +372,12 @@ impl<
     }
     fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
         self.sketch_offset_command(action)
+    }
+    fn sketch_project_geometry_from_gui(
+        &mut self,
+        action: GuiSketchProjectGeometryAction,
+    ) -> Result<bool, String> {
+        self.sketch_project_geometry_command(action)
     }
     fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
         self.sketch_mirror_command(action)

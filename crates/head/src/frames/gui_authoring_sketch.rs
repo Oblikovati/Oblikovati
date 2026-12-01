@@ -260,6 +260,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SketchExtend(action) => owner.sketch_extend_from_gui(*action),
         GuiShellAction::SketchSplit(action) => owner.sketch_split_from_gui(*action),
         GuiShellAction::SketchOffset(action) => owner.sketch_offset_from_gui(*action),
+        GuiShellAction::SketchProjectGeometry(action) => {
+            owner.sketch_project_geometry_from_gui(*action)
+        }
         GuiShellAction::SketchMirror(action) => owner.sketch_mirror_from_gui(*action),
         GuiShellAction::SketchText(action) => owner.sketch_text_from_gui(action.clone()),
         GuiShellAction::ConstrainSketch(choice) => owner.constrain_sketch_from_gui(*choice),

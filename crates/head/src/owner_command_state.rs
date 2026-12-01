@@ -429,6 +429,7 @@ impl<
             sketch_extend_active: self.gui_sketch_extend_active(),
             sketch_split_active: self.gui_sketch_split_active(),
             sketch_offset: self.gui_sketch_offset_status(),
+            sketch_project_geometry: self.gui_sketch_project_geometry_mode(),
             sketch_mirror: self.gui_sketch_mirror_status(),
             sketch_text: self.gui_sketch_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),

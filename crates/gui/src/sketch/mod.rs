@@ -50,16 +50,18 @@ pub(crate) mod extend;
 pub(crate) mod mirror_tool;
 pub(crate) mod move_tool;
 pub(crate) mod offset_tool;
+pub(crate) mod project_geometry;
 pub(crate) mod rotate_tool;
 pub(crate) mod scale_tool;
 pub(crate) mod split;
 pub(crate) mod stretch_tool;
 pub(crate) mod trim;
 pub use extend::GuiSketchExtendAction;
+pub use project_geometry::{GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode};
 pub use split::GuiSketchSplitAction;
 pub use trim::GuiSketchTrimAction;
 
-/// Render active sketch modify command context menus (Trim, Extend, Split).
+/// Render active sketch modify command context menus (Trim, Extend, Split, Project Geometry).
 pub(crate) fn draw_command_menus(
     ui: &imgui::Ui,
     state: &crate::GuiCommandState,
@@ -68,4 +70,5 @@ pub(crate) fn draw_command_menus(
     trim::command_menu(ui, state, actions);
     extend::command_menu(ui, state, actions);
     split::command_menu(ui, state, actions);
+    project_geometry::command_menu(ui, state, actions);
 }

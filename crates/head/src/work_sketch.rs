@@ -408,35 +408,33 @@ pub trait HeadSketchWork {
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
         missing_sketch_owner("dismiss sketch placement failure")
     }
-    /// Start or cancel the sketch Trim tool; example: `work.sketch_trim_from_gui(action)?`.
     fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch trim {action:?}"))
     }
-    /// Start or cancel the sketch Extend tool; example: `work.sketch_extend_from_gui(action)?`.
     fn sketch_extend_from_gui(&mut self, action: GuiSketchExtendAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch extend {action:?}"))
     }
-    /// Start or cancel the sketch Split tool; example: `work.sketch_split_from_gui(action)?`.
     fn sketch_split_from_gui(&mut self, action: GuiSketchSplitAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch split {action:?}"))
     }
-    /// Start, toggle, continue, or cancel the sketch Offset tool.
     fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch offset {action:?}"))
     }
-    /// Start, pick, toggle Self Symmetric, apply, or close the sketch Mirror tool.
+    fn sketch_project_geometry_from_gui(
+        &mut self,
+        action: GuiSketchProjectGeometryAction,
+    ) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch project geometry {action:?}"))
+    }
     fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch mirror {action:?}"))
     }
-    /// Apply a curve display intent. Example: `work.sketch_curvature_from_gui(action)?`.
     fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch curvature {action:?}"))
     }
-    /// Apply a spline editing or placement intent.
     fn sketch_spline_from_gui(&mut self, action: GuiSplineAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch spline {action:?}"))
     }
-    /// Open a text hit in a Ready sketch, for example `work.edit_sketch_text_at(pixel, window)?`.
     fn edit_sketch_text_at(
         &mut self,
         _: [i32; 2],
