@@ -448,15 +448,16 @@ impl<
                 self.start_sketch_placement(document, sketch, gui_placement_tool(tool, scale)?)?;
             }
         }
+        self.remember_circle_tool(tool);
         self.sketch_memory.repeat_command = Some(GuiSketchRepeat::Placement(tool));
         Ok(true)
     }
     fn edit_sketch_from_gui(&mut self, start: bool) -> Result<bool, String> {
-        if !start {
-            self.finish_sketch_edit()?;
-            return Ok(true);
+        if start {
+            self.start_sketch_on_plane_from_gui(GuiOriginPlaneKind::Xy)
+        } else {
+            self.finish_editing_block_or_sketch()
         }
-        self.start_sketch_on_plane_from_gui(GuiOriginPlaneKind::Xy)
     }
     fn decline_sketch_edit(&mut self, cause: String) -> Result<(), String> {
         if let Some((document, _, _)) = self.sketch_edit.as_ref() {

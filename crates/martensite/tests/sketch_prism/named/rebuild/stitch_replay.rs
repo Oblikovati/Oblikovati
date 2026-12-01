@@ -3,12 +3,12 @@
 use super::*;
 use oblikovati_martensite::analyze_stitch_surfaces;
 use oblikovati_model::feature::{
+    AuthoredFeature, FeatureEvaluationStatus,
     stitch::{StitchDefinition, StitchRecipe},
     thicken_offset::{
         ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
         ThickenOffsetDefinition, ThickenOffsetRecipe, ThickenOutputMode,
     },
-    AuthoredFeature, FeatureEvaluationStatus,
 };
 
 fn zero_offset_surface_recipe(body: Vec<u8>, face: Vec<u8>) -> ThickenOffsetRecipe {

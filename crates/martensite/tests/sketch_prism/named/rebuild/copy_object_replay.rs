@@ -4,10 +4,10 @@ use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
+        AuthoredFeature, FeatureSequence,
         copy_object::{CopyObjectDefinition, CopyObjectMethod, CopyObjectOutput, CopyObjectRecipe},
         sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
         work_plane::WorkPlaneOrigin,
-        AuthoredFeature, FeatureSequence,
     },
     identity::RecipeIdAllocator,
     sketch::{Sketch2D, SketchEntityId},

@@ -53,7 +53,7 @@ mod sketch_corner;
 mod sketch_line;
 mod sketch_point;
 mod sketch_primitive;
-pub use sketch_corner::*;
+pub use {sketch_block_create::*, sketch_corner::*};
 mod sketch_relation_create;
 mod sketch_relation_delete;
 mod sketch_spline_edit;

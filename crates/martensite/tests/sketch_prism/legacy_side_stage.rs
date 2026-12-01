@@ -190,9 +190,10 @@ fn side_stage_declines_before_lineage_without_qualified_precision() {
     );
     assert!(base.sketches.same_recipe(&before.sketches));
     assert!(base.parameters.same_recipe(&before.parameters));
-    assert!(base
-        .work_geometry
-        .same_work_geometry_recipe(&before.work_geometry));
+    assert!(
+        base.work_geometry
+            .same_work_geometry_recipe(&before.work_geometry)
+    );
 }
 
 struct RejectSideTarget(TestOnlyGoSideEvidence);
@@ -261,7 +262,8 @@ fn side_stage_refuses_unverified_current_target_without_mutating_the_source() {
     );
     assert!(base.same_metadata_recipe(&before));
     assert!(base.sketches.same_recipe(&before.sketches));
-    assert!(base
-        .work_geometry
-        .same_work_geometry_recipe(&before.work_geometry));
+    assert!(
+        base.work_geometry
+            .same_work_geometry_recipe(&before.work_geometry)
+    );
 }

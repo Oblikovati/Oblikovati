@@ -104,7 +104,7 @@ impl WebDesktopHost {
     /// the next `requestAnimationFrame` without blocking the current frame.
     pub fn step_frame(&mut self) -> Result<WebStepOutcome, String> {
         let activity = run_owner_frame(&mut self.window, &mut self.owner, &mut self.control)?;
-        let wake_after_ms = if activity.pending {
+        let wake_after_ms = if activity.pending || self.control.has_pending_frame() {
             Some(0)
         } else {
             activity
@@ -123,7 +123,7 @@ impl WebDesktopHost {
         for _ in 0..MAX_SETTLE_TICKS {
             let activity = run_owner_frame(&mut self.window, &mut self.owner, &mut self.control)?;
             wake_after = activity.wake_after;
-            if !activity.pending {
+            if !activity.pending && !self.control.has_pending_frame() {
                 break;
             }
         }

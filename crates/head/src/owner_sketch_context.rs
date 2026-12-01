@@ -22,6 +22,7 @@ pub(in crate::owner) struct SketchContextTarget {
     pub(in crate::owner) close_loop: bool,
     pub(in crate::owner) spline_point: Option<(SketchEntityId, usize)>,
     pub(in crate::owner) spline_handle_selected: bool,
+    pub(in crate::owner) cv_polygon: Option<(SketchEntityId, usize)>,
 }
 /// A right press acts on a point within this reach, in pixels.
 const CONTEXT_POINT_REACH: f64 = 6.;
@@ -75,6 +76,7 @@ pub(in crate::owner) fn context_target(
         close_loop,
         spline_point,
         spline_handle_selected: false,
+        cv_polygon: None,
     })
 }
 
@@ -133,6 +135,13 @@ pub(in crate::owner) fn apply_selection_context(
             target.spline_point = Some((parent, fit_index));
             target.spline_handle_selected = true;
             target.selection_kind = Some(GuiSketchSelectionContext::SplineHandle);
+        }
+        SketchPickTarget::SplineControlPolygon {
+            parent,
+            segment_index,
+        } => {
+            target.cv_polygon = Some((parent, segment_index));
+            target.selection_kind = Some(GuiSketchSelectionContext::SplineControlPolygon);
         }
         SketchPickTarget::Dimension(_) => {
             target.selection_kind = Some(GuiSketchSelectionContext::Dimension);

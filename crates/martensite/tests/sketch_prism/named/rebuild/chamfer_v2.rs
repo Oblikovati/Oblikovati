@@ -3,9 +3,9 @@
 use super::*;
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::feature::{
+    FeatureEvaluationStatus,
     chamfer::ChamferDefinition,
     chamfer_options::{ChamferDrivenDimension, ChamferMode, ChamferOptions, ChamferPartialSpec},
-    FeatureEvaluationStatus,
 };
 
 #[test]
@@ -51,10 +51,12 @@ fn chamfer_v2_modes_and_partial_edge_exact_volume() {
         .snapshot()
         .evaluate_part_features(&mut backend)
         .unwrap();
-    assert!(da_res
-        .health()
-        .iter()
-        .all(|h| h.status == FeatureEvaluationStatus::Healthy));
+    assert!(
+        da_res
+            .health()
+            .iter()
+            .all(|h| h.status == FeatureEvaluationStatus::Healthy)
+    );
     let da_vol = da_res
         .body(da_id)
         .unwrap()
@@ -90,10 +92,12 @@ fn chamfer_v2_modes_and_partial_edge_exact_volume() {
         .snapshot()
         .evaluate_part_features(&mut backend)
         .unwrap();
-    assert!(td_res
-        .health()
-        .iter()
-        .all(|h| h.status == FeatureEvaluationStatus::Healthy));
+    assert!(
+        td_res
+            .health()
+            .iter()
+            .all(|h| h.status == FeatureEvaluationStatus::Healthy)
+    );
     let td_vol = td_res
         .body(td_id)
         .unwrap()
@@ -139,10 +143,12 @@ fn chamfer_v2_modes_and_partial_edge_exact_volume() {
         .snapshot()
         .evaluate_part_features(&mut backend)
         .unwrap();
-    assert!(p_res
-        .health()
-        .iter()
-        .all(|h| h.status == FeatureEvaluationStatus::Healthy));
+    assert!(
+        p_res
+            .health()
+            .iter()
+            .all(|h| h.status == FeatureEvaluationStatus::Healthy)
+    );
     let p_vol = p_res
         .body(p_id)
         .unwrap()

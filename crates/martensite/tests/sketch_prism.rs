@@ -2,7 +2,7 @@
 #[path = "../../../test-utilities/rust/selected_sketch_prism.rs"]
 mod fixtures;
 use fixtures::*;
-use oblikovati_martensite::{retain_selected_sketch_prism, PrismFaceRole, PrismMeshOptions};
+use oblikovati_martensite::{PrismFaceRole, PrismMeshOptions, retain_selected_sketch_prism};
 use oblikovati_model::sketch::SketchPlane;
 #[test]
 fn parameter_driven_prism_consumes_current_fully_constrained_sketch() {
@@ -82,10 +82,12 @@ mod stored;
 
 fn assert_source_roles(report: &oblikovati_martensite::PrismProbeReport) {
     for key in 101..=104 {
-        assert!(report
-            .faces
-            .iter()
-            .any(|face| face.role == PrismFaceRole::ProfileEdge(key)));
+        assert!(
+            report
+                .faces
+                .iter()
+                .any(|face| face.role == PrismFaceRole::ProfileEdge(key))
+        );
     }
 }
 #[path = "sketch_prism/named.rs"]

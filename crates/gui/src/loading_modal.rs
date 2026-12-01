@@ -103,12 +103,14 @@ mod tests {
     #[test]
     fn loading_modal_renders_when_active_and_disappears_when_cleared() {
         let mut engine = GuiFrameEngine::new().unwrap();
-        let mut commands = GuiCommandState::default();
-        commands.document_loading = Some(GuiDocumentLoadingState::new(
-            "piston.opd",
-            0.45,
-            "Evaluating model...",
-        ));
+        let commands = GuiCommandState {
+            document_loading: Some(GuiDocumentLoadingState::new(
+                "piston.opd",
+                0.45,
+                "Evaluating model...",
+            )),
+            ..Default::default()
+        };
         let request = test_request(commands);
         let active_frame = engine.frame(&request).unwrap();
         assert!(!active_frame.draws.batches.is_empty());

@@ -45,6 +45,15 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub context_serial: u64,
     pub curvature: crate::owner::sketch_curvature::CurvaturePresentation,
     pub spline_tension: Option<crate::owner::sketch_tools_gui::sketch_spline::SplineTensionDraft>,
+    pub hidden_spline_polygons: Vec<(DocumentSketchId, SketchEntityId)>,
+    pub close_loop_dialog: Option<(
+        crate::HeadSketchEdit,
+        SketchEntityId,
+        oblikovati_gui::GuiCloseLoopMessagePref,
+    )>,
+    pub close_loop_pref: oblikovati_gui::GuiCloseLoopMessagePref,
+    pub spline_autoproject: bool,
+    pub spline_properties_open: bool,
     pub recent_constraints: Vec<(DocumentSketchId, SketchConstraintId)>,
     pub constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     pub driven_style_error: Option<String>,
@@ -56,6 +65,8 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub projection_flyout_open: bool,
     pub cut_edges_diagnostic: Option<oblikovati_gui::GuiCutEdgesDiagnostic>,
     pub equation: crate::owner::sketch_tools_gui::equation_curve::SketchEquationCurveSession,
+    pub block_autoproject: bool,
+    pub block_definition_edit: Option<crate::owner::block_placement::BlockDefinitionEdit>,
 }
 
 impl Default for SketchCommandMemory {
@@ -96,6 +107,11 @@ impl Default for SketchCommandMemory {
             context_serial: 0,
             curvature: Default::default(),
             spline_tension: None,
+            hidden_spline_polygons: Vec::new(),
+            close_loop_dialog: None,
+            close_loop_pref: oblikovati_gui::GuiCloseLoopMessagePref::AlwaysShow,
+            spline_autoproject: true,
+            spline_properties_open: false,
             recent_constraints: Vec::new(),
             constraint_dialog: None,
             driven_style_error: None,
@@ -107,6 +123,8 @@ impl Default for SketchCommandMemory {
             projection_flyout_open: false,
             cut_edges_diagnostic: None,
             equation: Default::default(),
+            block_autoproject: true,
+            block_definition_edit: None,
         }
     }
 }

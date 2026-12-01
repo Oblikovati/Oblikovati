@@ -3,7 +3,7 @@
 use martensite_tkbo::{bop_algo::BuilderFace, brep_algo_api::BRepAlgoAPIBuilderAlgo};
 use martensite_tkbrep::{
     topexp,
-    topods::{edge, face, Shape},
+    topods::{Shape, edge, face},
     toptools::IndexedMapOfShape,
 };
 use martensite_tkernel::{ncollection::List, standard::Failure};
@@ -229,9 +229,11 @@ fn single_closed_curves_expose_the_recorded_general_fuse_limit() {
             fuse.has_error(AlertTooFewArguments::static_type()),
             "{case}: {failures}"
         );
-        assert!(include_str!("profile_regions/occt-8.0.0-declines.csv")
-            .lines()
-            .any(|line| line == format!("{case},BOPAlgo_AlertTooFewArguments")));
+        assert!(
+            include_str!("profile_regions/occt-8.0.0-declines.csv")
+                .lines()
+                .any(|line| line == format!("{case},BOPAlgo_AlertTooFewArguments"))
+        );
         assert!(fuse.shape().is_null());
     }
 }

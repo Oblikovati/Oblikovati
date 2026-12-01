@@ -4,16 +4,16 @@
 mod document_snapshot;
 
 use oblikovati_martensite::{
-    import::{inspect_step, inspect_stl},
     CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy,
+    import::{inspect_step, inspect_stl},
 };
 use oblikovati_model::{
     feature::{
+        FeatureSequence,
         imported_model::{
             ImportMode, ImportedFileKind, ImportedModelDefinition, ImportedModelRecipe,
             StepImportOptions, StlImportOptions, StlImportUnits,
         },
-        FeatureSequence,
     },
     history::DocumentEditHistory,
     identity::{DocumentGuid, RecipeIdAllocator},

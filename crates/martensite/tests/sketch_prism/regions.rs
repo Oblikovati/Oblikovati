@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_martensite::{certified_sketch_regions, PrismResolution};
+use oblikovati_martensite::{PrismResolution, certified_sketch_regions};
 use oblikovati_model::sketch::{SketchEntityId, SketchSpline2D, SketchSplineKind};
 fn resolution() -> PrismResolution {
     PrismResolution {
@@ -246,7 +246,7 @@ fn free_open_profile_does_not_discover_a_bounded_region() {
 
 #[test]
 fn rounded_profile_offset_preserves_requested_spans_in_sketch_coordinates() {
-    use oblikovati_martensite::{offset_sketch_profile, PrismResolutionPolicy};
+    use oblikovati_martensite::{PrismResolutionPolicy, offset_sketch_profile};
 
     let mut document = selected_sketch_document();
     document

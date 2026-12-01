@@ -91,6 +91,8 @@ mod copy_helpers;
 mod copy_hourglass_steps;
 #[path = "copy/precise_steps.rs"]
 mod copy_precise_steps;
+#[path = "create-block/mod.rs"]
+mod create_block;
 #[path = "degrees-of-freedom/steps.rs"]
 mod degrees_of_freedom;
 #[path = "dimension-aligned/steps.rs"]
@@ -179,6 +181,8 @@ mod horizontal_points;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/targets.rs"]
 mod horizontal_targets;
+#[path = "insert-block/mod.rs"]
+mod insert_block;
 #[path = "line/steps.rs"]
 mod line;
 #[path = "line-midpoint/native.rs"]
@@ -309,6 +313,8 @@ mod scale_measure_steps;
 mod scale_policy_steps;
 #[path = "scale/prompt_steps.rs"]
 mod scale_prompt_steps;
+#[path = "sketch-doctor/mod.rs"]
+mod sketch_doctor;
 #[path = "sketch-preferences/axes.rs"]
 mod sketch_preferences_axes;
 #[path = "sketch-preferences/hud.rs"]
@@ -367,6 +373,8 @@ mod smooth_helpers;
 mod smooth_splines;
 #[path = "snap-to-grid/steps.rs"]
 mod snap_to_grid;
+#[path = "spline-control-vertex/mod.rs"]
+pub(in crate::native::gui_loop_tests::application_bdd) mod spline_control_vertex;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
 #[path = "split/steps.rs"]

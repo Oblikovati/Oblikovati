@@ -87,8 +87,10 @@ fn geometrically_equal_distinct_endpoints_need_kernel_arrangement() {
         .replace_geometry(SKETCH, geometry)
         .unwrap();
     solve_selected_sketches(&mut document);
-    assert!(refusal(&document, &selected_sketch_boundary())
-        .contains("distinct coincident points require kernel profile arrangement"));
+    assert!(
+        refusal(&document, &selected_sketch_boundary())
+            .contains("distinct coincident points require kernel profile arrangement")
+    );
 }
 #[test]
 fn invalid_displacement_retains_the_source_sketch_in_the_kernel_decline() {

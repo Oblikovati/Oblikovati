@@ -97,8 +97,29 @@ fn project_segments(
     let Ok(pixels) = window.sketch_pixels(plane, endpoints) else {
         return Vec::new();
     };
-    pixels
-        .chunks_exact(2)
-        .map(|pair| [pair[0], pair[1]])
-        .collect()
+    pixels.as_chunks::<2>().0.to_vec()
+}
+
+pub(super) fn project_sketch_doctor_highlight(
+    window: &dyn HeadWindow,
+    commands: &mut oblikovati_gui::GuiCommandState,
+) {
+    let Some(plane) = commands.active_sketch_plane else {
+        return;
+    };
+    let Some(highlight) = commands.sketch_doctor.highlight.as_mut() else {
+        return;
+    };
+    highlight.screen_polylines = highlight
+        .sketch_polylines
+        .iter()
+        .filter_map(|poly| window.sketch_pixels(plane, poly).ok())
+        .collect();
+    highlight.screen_crossings = if highlight.sketch_crossings.is_empty() {
+        Vec::new()
+    } else {
+        window
+            .sketch_pixels(plane, &highlight.sketch_crossings)
+            .unwrap_or_default()
+    };
 }

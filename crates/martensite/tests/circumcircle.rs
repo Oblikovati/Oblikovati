@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use oblikovati_martensite::planar_curve::{
-    construct_planar_circumcircle, CircumcircleOptions, PlanarCurveFailureKind,
+    CircumcircleOptions, PlanarCurveFailureKind, construct_planar_circumcircle,
 };
 fn options(bound: f64) -> CircumcircleOptions {
     CircumcircleOptions {
@@ -52,9 +52,11 @@ fn invalid_bounds_and_each_nonfinite_input_axis_have_typed_context() {
                 input[index][axis] = bad;
                 let error = construct_planar_circumcircle(input, options(1.0)).unwrap_err();
                 assert_eq!(error.kind(), PlanarCurveFailureKind::InvalidInput);
-                assert!(error
-                    .to_string()
-                    .contains(&format!("point {index} axis {axis}")));
+                assert!(
+                    error
+                        .to_string()
+                        .contains(&format!("point {index} axis {axis}"))
+                );
             }
         }
     }
@@ -168,11 +170,13 @@ fn unrepresentable_tiny_center_retains_the_native_exception_as_its_source() {
     let points = [[1.0, 1.0], [next, 1.0], [1.0, next]];
     let error = construct_planar_circumcircle(points, options(1e-12)).unwrap_err();
     assert_eq!(error.kind(), PlanarCurveFailureKind::Kernel);
-    assert!(error
-        .source()
-        .unwrap()
-        .downcast_ref::<martensite_tkernel::standard::Failure>()
-        .is_some());
+    assert!(
+        error
+            .source()
+            .unwrap()
+            .downcast_ref::<martensite_tkernel::standard::Failure>()
+            .is_some()
+    );
     assert!(error.to_string().contains("zero norm"));
 }
 #[test]
@@ -237,9 +241,11 @@ fn injected_constructor_and_final_verifier_keep_the_same_owned_geometry_contract
     let error = backend
         .circumcircle([[0.0; 2]; 3], options(0.0))
         .unwrap_err();
-    assert!(error
-        .downcast_ref::<oblikovati_martensite::planar_curve::PlanarCurveFailure>()
-        .is_some());
+    assert!(
+        error
+            .downcast_ref::<oblikovati_martensite::planar_curve::PlanarCurveFailure>()
+            .is_some()
+    );
 }
 
 #[test]
@@ -251,15 +257,21 @@ fn centered_arc_winding_uses_exact_orientation_and_accepts_semicircles() {
         let center = [0., 0.];
         let start = [scale, 0.];
         assert!(backend.arc_direction([center, start, [0., scale]]).unwrap());
-        assert!(!backend
-            .arc_direction([center, start, [0., -scale]])
-            .unwrap());
-        assert!(!backend
-            .arc_direction([center, start, [-scale, 0.]])
-            .unwrap());
-        assert!(!backend
-            .arc_direction([center, [0., scale], [0., -scale]])
-            .unwrap());
+        assert!(
+            !backend
+                .arc_direction([center, start, [0., -scale]])
+                .unwrap()
+        );
+        assert!(
+            !backend
+                .arc_direction([center, start, [-scale, 0.]])
+                .unwrap()
+        );
+        assert!(
+            !backend
+                .arc_direction([center, [0., scale], [0., -scale]])
+                .unwrap()
+        );
     }
 }
 #[test]

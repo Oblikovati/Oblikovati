@@ -120,15 +120,15 @@ pub(super) fn equation_curves(
                 },
             ));
         }
-        if let Some(_popup) = ui.begin_popup_context_item() {
-            if ui.menu_item("Edit Equation Curve") {
-                actions.push(GuiShellAction::SketchEquationCurve(
-                    crate::GuiSketchEquationCurveAction::EditExisting {
-                        sketch,
-                        entity: row.id,
-                    },
-                ));
-            }
+        if let Some(_popup) = ui.begin_popup_context_item()
+            && ui.menu_item("Edit Equation Curve")
+        {
+            actions.push(GuiShellAction::SketchEquationCurve(
+                crate::GuiSketchEquationCurveAction::EditExisting {
+                    sketch,
+                    entity: row.id,
+                },
+            ));
         }
         crate::widget_abi::literal_text(
             ui,

@@ -203,13 +203,15 @@ fn cancel(world: &mut ApplicationWorld) {
         return;
     }
     for title in [
+        "Create Block Failure",
+        "Create Block",
+        "Geometry Properties",
         "Open Line Type File",
         "Load Line Types",
         "Select Line Type",
         "Color",
         "Constraint Settings",
         "Dimension Properties",
-        "Geometry Properties",
     ] {
         if super::super::diagnostics::window_geometry(title).is_some() {
             let pos = super::super::diagnostics::pointer_pixels(
@@ -233,7 +235,11 @@ fn cancel(world: &mut ApplicationWorld) {
 
 #[when("the user click Apply")]
 fn apply_settings(world: &mut ApplicationWorld) {
-    for title in ["Dimension Properties", "Geometry Properties"] {
+    for title in [
+        "Create Block",
+        "Geometry Properties",
+        "Dimension Properties",
+    ] {
         if super::super::diagnostics::window_geometry(title).is_some() {
             let pos = super::super::diagnostics::pointer_pixels(
                 world.run_in_window(title, "Apply").center(),

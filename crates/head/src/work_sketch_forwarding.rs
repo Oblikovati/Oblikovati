@@ -17,6 +17,12 @@ macro_rules! forward_owner_sketch_work {
         fn place_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
             self.$owner.place_sketch_block_from_gui(name)
         }
+        fn sketch_block_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiSketchBlockAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_block_from_gui(action)
+        }
         fn explode_sketch_block_from_gui(
             &mut self,
             document: u64,

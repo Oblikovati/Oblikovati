@@ -44,11 +44,7 @@ fn malformed_or_legacy_block_recipes_are_refused() {
     let mut recipe = document().recipe();
     recipe.block_definitions = vec![SketchBlockDefinitionRecipe {
         name: "Rib".into(),
-        geometry: None,
-        color: None,
-        line_type: None,
-        line_weight: None,
-        line_scale: None,
+        ..Default::default()
     }];
     assert!(DocumentSketches::from_recipe(&recipe).is_err());
     recipe.version = 8;
@@ -65,10 +61,7 @@ fn definition_recipes_refuse_constraints_owned_by_a_sketch() {
     recipe.block_definitions.push(SketchBlockDefinitionRecipe {
         name: "Rib".into(),
         geometry: Some(source.get(DocumentSketchId(1)).unwrap().geometry().recipe()),
-        color: None,
-        line_type: None,
-        line_weight: None,
-        line_scale: None,
+        ..Default::default()
     });
     assert!(
         DocumentSketches::from_recipe(&recipe)
@@ -173,5 +166,31 @@ fn captured_center_point_keeps_its_role() {
         sketches.block_definitions()[0]
             .geometry()
             .is_center_point(SketchEntityId(1))
+    );
+}
+
+#[test]
+fn replace_block_definition_geometry_updates_existing_and_rejects_unknown() {
+    let mut sketches = document();
+    sketches.define_empty_block("Rib").unwrap();
+    let mut updated = oblikovati_model::sketch::Sketch2D::default();
+    updated.add_point(SketchEntityId(1), [1.0, 2.0]).unwrap();
+    updated
+        .add_circle(SketchEntityId(2), SketchEntityId(1), 0.5)
+        .unwrap();
+    sketches
+        .replace_block_definition_geometry("Rib", updated)
+        .unwrap();
+    assert_eq!(
+        sketches.block_definitions()[0].geometry().circles().len(),
+        1
+    );
+    assert!(
+        sketches
+            .replace_block_definition_geometry(
+                "Missing",
+                oblikovati_model::sketch::Sketch2D::default(),
+            )
+            .is_err()
     );
 }

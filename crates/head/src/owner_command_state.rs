@@ -94,7 +94,9 @@ impl<
             model_pick_cue,
             face_toolbar_anchor,
             sketch_block_names: browser_selection::gui_sketch_block_names(session),
-            sketch_block_created: self.block_created.clone(),
+            sketch_block_created: self.block_dialog.created.clone(),
+            sketch_block: self.gui_sketch_block_state(session),
+            sketch_block_placement: self.gui_sketch_block_placement_status(),
             sketch_pattern_created: self.pattern_result,
             sketch_pattern_available: true,
             active_sketch: active_edit.map(|edit| edit.sketch),
@@ -461,6 +463,7 @@ impl<
             curvature_settings: self.gui_curvature_settings(),
             spline_tension: self.gui_spline_tension(),
             spline_placement: self.gui_spline_placement_overlay(),
+            spline_cv: self.gui_spline_cv_state(),
             repeat_command: self.sketch_memory.repeat_command,
             line_command: self.gui_line_command_menu(),
             work_plane_pick: wp.last_pick.clone().filter(|p| p.document == document),
@@ -475,6 +478,7 @@ impl<
             spatial_line: self.gui_spatial_line_state(document),
             document_loading: self.gui_document_loading(),
             sketch_coordinate_system: self.gui_sketch_coord_state(document),
+            sketch_doctor: self.gui_sketch_doctor_state(),
         })
     }
 }

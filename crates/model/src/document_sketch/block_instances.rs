@@ -51,8 +51,8 @@ impl SketchBlockInstance {
         super::block_color::validate_block_color(self.color.as_ref())?;
         super::block_color::validate_block_line_props(self.line_weight, self.line_scale)?;
         if self.id.0 == 0
-            || self.definition.trim().is_empty()
             || self.definition.contains('\0')
+            || (!self.definition.is_empty() && self.definition.trim().is_empty())
             || self.position.iter().any(|value| !value.is_finite())
             || !self.rotation.is_finite()
             || !self.scale.is_finite()

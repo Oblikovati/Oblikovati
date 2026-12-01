@@ -276,7 +276,6 @@ fn activate_dimension_click_d37(world: &mut ApplicationWorld) {
     let g = world.edited_geometry();
     let (constraint, _) = g
         .dimensional_constraints()
-        .into_iter()
         .next()
         .expect("expected d37 dimension");
     let text_pt = g

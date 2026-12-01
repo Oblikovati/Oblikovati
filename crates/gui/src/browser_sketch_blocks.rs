@@ -49,6 +49,17 @@ fn block_instance_row(
         actions.push(action);
     }
     if let Some(_popup) = ui.begin_popup_context_item() {
+        let edit_block = GuiShellAction::SketchBlock(crate::GuiSketchBlockAction::EditBlock {
+            definition: instance.definition.clone(),
+            instance: Some(instance.id),
+        });
+        if ui
+            .menu_item_config("Edit Block")
+            .enabled(edit_block.dispatchable(state))
+            .build()
+        {
+            actions.push(edit_block);
+        }
         let explode = GuiShellAction::ExplodeSketchBlock {
             document: state.document.unwrap_or(0),
             sketch: instance.sketch,

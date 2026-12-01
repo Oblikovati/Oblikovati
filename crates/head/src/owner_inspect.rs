@@ -131,6 +131,9 @@ impl<
             }
             SetDegreesOfFreedomShown(s) => self.set_degrees_of_freedom_shown(s)?,
             SetConstraintsShown(shown) => self.set_constraints_shown(shown)?,
+            SketchDoctor(action) => {
+                self.sketch_doctor_from_gui(action)?;
+            }
         }
         Ok(true)
     }
@@ -393,7 +396,10 @@ impl<
             .get(tool.edit.sketch)
             .map_err(|cause| cause.to_string())?
             .geometry();
-        let region = oblikovati_martensite::sketch_region::sketch_region_at(geometry, point)
+        let tol = window
+            .sketch_point([pixel[0] + 10, pixel[1]], tool.edit.plane)?
+            .map_or(0.0, |q| (q[0] - point[0]).hypot(q[1] - point[1]));
+        let region = oblikovati_martensite::sketch_region::sketch_region_near(geometry, point, tol)
             .map_err(|cause| cause.to_string())?;
         let Some(region) = region else {
             return Ok(false);

@@ -16,6 +16,8 @@ mod curvature;
 mod entity_style;
 #[path = "sketch_display/spline_handles.rs"]
 mod spline_handles;
+#[path = "sketch_display/spline_polygon.rs"]
+mod spline_polygon;
 pub(super) use entity_style::curve_role_line_style;
 #[cfg(test)]
 use entity_style::{entity_line_style, entity_line_width};
@@ -154,6 +156,7 @@ impl SketchDisplayOverlay {
             self.append_block(viewer, sketch, block, deflection);
         }
         self.append_spline_handles(viewer, sketch);
+        self.append_spline_polygons(viewer, sketch);
         self.append_curvature(viewer, sketch);
         Ok(())
     }

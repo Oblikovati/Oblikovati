@@ -12,6 +12,14 @@ use oblikovati_viewport::{
 const DOUBLE_CLICK_REACH: i32 = 4;
 const DRAG_MIN_PIXELS: f64 = 6.0;
 
+pub(in crate::owner) fn is_spline_tool(tool: crate::SketchPlacementTool) -> bool {
+    matches!(
+        tool,
+        crate::SketchPlacementTool::SplineInterpolation
+            | crate::SketchPlacementTool::SplineControlVertex
+    )
+}
+
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -196,7 +204,11 @@ impl<
         else {
             return Ok(false);
         };
-        if tool.tool != crate::SketchPlacementTool::SplineInterpolation || !tool.spline.can_accept()
+        if !matches!(
+            tool.tool,
+            crate::SketchPlacementTool::SplineInterpolation
+                | crate::SketchPlacementTool::SplineControlVertex
+        ) || !tool.spline.can_accept()
         {
             self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));
             return Ok(false);
@@ -250,11 +262,16 @@ impl<
     }
 
     fn commit_spline_points(&mut self, tool: &SketchPlacementState) -> Result<(), String> {
+        let kind = if tool.tool == crate::SketchPlacementTool::SplineControlVertex {
+            SketchSplineKind::Control
+        } else {
+            SketchSplineKind::Fit {
+                method: SPLINE_FIT_SMOOTH,
+            }
+        };
         let creation = SketchPrimitiveCreation::Spline {
             points: tool.spline.points.clone(),
-            kind: SketchSplineKind::Fit {
-                method: SPLINE_FIT_SMOOTH,
-            },
+            kind,
             closed: false,
             construction: tool.formats.construction,
         };
@@ -279,14 +296,26 @@ impl<
             tool.resolved_preview = None;
             return;
         }
-        tool.resolved_preview = build_open_fit_preview(tool.plane, &pts, tool.formats.construction);
+        let kind = if tool.tool == crate::SketchPlacementTool::SplineControlVertex {
+            SketchSplineKind::Control
+        } else {
+            SketchSplineKind::Fit {
+                method: SPLINE_FIT_SMOOTH,
+            }
+        };
+        tool.resolved_preview =
+            build_open_spline_preview(tool.plane, &pts, kind, tool.formats.construction);
     }
 
     pub(in crate::owner) fn gui_spline_placement_overlay(
         &self,
     ) -> Option<oblikovati_gui::GuiSplinePlacementOverlay> {
         let tool = self.placement_state()?;
-        if tool.tool != crate::SketchPlacementTool::SplineInterpolation {
+        if !matches!(
+            tool.tool,
+            crate::SketchPlacementTool::SplineInterpolation
+                | crate::SketchPlacementTool::SplineControlVertex
+        ) {
             return None;
         }
         Some(oblikovati_gui::GuiSplinePlacementOverlay {
@@ -297,9 +326,10 @@ impl<
     }
 }
 
-fn build_open_fit_preview(
+fn build_open_spline_preview(
     plane: oblikovati_model::sketch::SketchPlane,
     points: &[[f64; 2]],
+    kind: SketchSplineKind,
     construction: bool,
 ) -> Option<ViewportSketchPreview> {
     use oblikovati_model::sketch::{Sketch2D, SketchEntityId, SketchSpline2D};
@@ -310,22 +340,28 @@ fn build_open_fit_preview(
         temp.add_point(id, pos).ok()?;
         ids.push(id);
     }
-    let spline_id = SketchEntityId((points.len() + 1) as u64);
-    let spline = SketchSpline2D::new(
-        spline_id,
-        ids,
-        false,
-        SketchSplineKind::Fit {
-            method: SPLINE_FIT_SMOOTH,
-        },
-    )
-    .ok()?;
+    let mut next_id = (points.len() + 1) as u64;
+    let spline_id = SketchEntityId(next_id);
+    next_id += 1;
+    let spline = SketchSpline2D::new(spline_id, ids.clone(), false, kind).ok()?;
     temp.add_spline(spline).ok()?;
     let _ = temp.set_curve_construction(&[spline_id], construction);
+    let mut members = vec![spline_id];
+    if kind == SketchSplineKind::Control {
+        for pair in ids.windows(2) {
+            let seg_id = SketchEntityId(next_id);
+            next_id += 1;
+            if temp.add_line(seg_id, [pair[0], pair[1]]).is_ok() {
+                let _ = temp.set_curve_construction(&[seg_id], true);
+                members.push(seg_id);
+            }
+        }
+        members.extend(ids);
+    }
     Some(ViewportSketchPreview::Resolved {
         plane,
         geometry: Box::new(temp),
-        members: vec![spline_id],
+        members,
     })
 }
 

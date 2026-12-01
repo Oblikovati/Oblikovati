@@ -50,12 +50,14 @@ fn surface_keys(
     let NamedSolid::Derived(shell) = surface else {
         panic!("expected a named derived shell");
     };
-    assert!(!shell
-        .display_triangles(oblikovati_martensite::PrismMeshOptions {
-            angular_error: 0.25,
-            chord_error: 0.01,
-        })
-        .unwrap()
-        .is_empty());
+    assert!(
+        !shell
+            .display_triangles(oblikovati_martensite::PrismMeshOptions {
+                angular_error: 0.25,
+                chord_error: 0.01,
+            })
+            .unwrap()
+            .is_empty()
+    );
     surface.subentity_reference_keys(history, document).unwrap()
 }

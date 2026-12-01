@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use oblikovati_martensite::{
-    probe_planar_prism, retain_planar_prism, PrismFaceRole, PrismProbeDefinition, PrismProbeLoop,
+    PrismFaceRole, PrismProbeDefinition, PrismProbeLoop, probe_planar_prism, retain_planar_prism,
 };
 fn rectangle() -> PrismProbeDefinition {
     PrismProbeDefinition {
@@ -20,10 +20,12 @@ fn closed_profile_prism_has_analytic_caps_sides_and_complete_source_roles() {
     assert_eq!(report.faces.len(), 6);
     verify_caps(&report, 12., 1);
     for key in definition.outer.edge_keys() {
-        assert!(report
-            .faces
-            .iter()
-            .any(|face| face.role == PrismFaceRole::ProfileEdge(key)));
+        assert!(
+            report
+                .faces
+                .iter()
+                .any(|face| face.role == PrismFaceRole::ProfileEdge(key))
+        );
     }
 }
 #[test]
@@ -36,10 +38,12 @@ fn analytic_circle_profile_uses_one_exact_source_edge() {
     let report = probe_planar_prism(&definition).unwrap();
     assert!((report.properties.volume - 20. * std::f64::consts::PI).abs() < 1e-9);
     assert_eq!(report.faces.len(), 3);
-    assert!(report
-        .faces
-        .iter()
-        .any(|face| face.role == PrismFaceRole::ProfileEdge(9)));
+    assert!(
+        report
+            .faces
+            .iter()
+            .any(|face| face.role == PrismFaceRole::ProfileEdge(9))
+    );
 }
 fn verify_caps(report: &oblikovati_martensite::PrismProbeReport, area: f64, loops: usize) {
     let start = report
@@ -93,9 +97,11 @@ fn malformed_profile_and_direction_inputs_are_declined_before_construction() {
     ] {
         let mut definition = rectangle();
         definition.displacement = vector;
-        assert!(probe_planar_prism(&definition)
-            .unwrap_err()
-            .contains("displacement"));
+        assert!(
+            probe_planar_prism(&definition)
+                .unwrap_err()
+                .contains("displacement")
+        );
     }
 }
 #[test]
@@ -103,28 +109,36 @@ fn malformed_profile_keys_and_loop_shapes_are_declined_before_construction() {
     for keys in [vec![1, 2], vec![0, 2, 3, 4], vec![1, 2, 1, 4]] {
         let mut definition = rectangle();
         *polygon_mut(&mut definition.outer).0 = keys;
-        assert!(probe_planar_prism(&definition)
-            .unwrap_err()
-            .contains("expected"));
+        assert!(
+            probe_planar_prism(&definition)
+                .unwrap_err()
+                .contains("expected")
+        );
     }
     let mut definition = with_hole();
     polygon_mut(&mut definition.holes[0]).0[0] = 1;
-    assert!(probe_planar_prism(&definition)
-        .unwrap_err()
-        .contains("unique"));
+    assert!(
+        probe_planar_prism(&definition)
+            .unwrap_err()
+            .contains("unique")
+    );
 }
 #[test]
 fn collapsed_and_nonfinite_segments_are_refused_with_the_source_identity() {
     let mut definition = rectangle();
     let vertices = &mut polygon_mut(&mut definition.outer).1;
     vertices[1] = vertices[0];
-    assert!(probe_planar_prism(&definition)
-        .unwrap_err()
-        .contains("edge 1"));
+    assert!(
+        probe_planar_prism(&definition)
+            .unwrap_err()
+            .contains("edge 1")
+    );
     polygon_mut(&mut definition.outer).1[1] = [1e-10, 0.];
-    assert!(probe_planar_prism(&definition)
-        .unwrap_err()
-        .contains("collapsed"));
+    assert!(
+        probe_planar_prism(&definition)
+            .unwrap_err()
+            .contains("collapsed")
+    );
     polygon_mut(&mut definition.outer).1[1] = [f64::INFINITY, 0.];
     let error = probe_planar_prism(&definition).unwrap_err();
     assert!(error.contains("finite XY"));

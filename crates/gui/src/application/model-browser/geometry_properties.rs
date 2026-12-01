@@ -29,6 +29,9 @@ pub(super) struct Editing {
     pub(super) target: PropertiesTarget,
     pub(super) applied: GuiSketchLineStyle,
     pub(super) style: GuiSketchLineStyle,
+    pub(super) applied_mixed_color: bool,
+    pub(super) mixed_color: bool,
+    pub(super) mixed_scale: bool,
     pub(super) scale_checked: bool,
     pub(super) scale_shown: f32,
     pub(super) scale_text: String,
@@ -38,13 +41,21 @@ pub(super) struct Editing {
 }
 
 impl Editing {
-    fn new(target: PropertiesTarget, style: GuiSketchLineStyle) -> Self {
-        let scale_checked = style.scale.is_some();
+    fn new(
+        target: PropertiesTarget,
+        style: GuiSketchLineStyle,
+        mixed_color: bool,
+        mixed_scale: bool,
+    ) -> Self {
+        let scale_checked = !mixed_scale && style.scale.is_some();
         let scale_shown = style.scale.unwrap_or(1.);
         Self {
             target,
             applied: style.clone(),
             style,
+            applied_mixed_color: mixed_color,
+            mixed_color,
+            mixed_scale,
             scale_checked,
             scale_shown,
             scale_text: format!("{scale_shown:.2}"),
@@ -75,7 +86,7 @@ impl GeometryProperties {
     }
     /// Open on a sketch's present style; example: from its row's Properties.
     pub(crate) fn request(&mut self, sketch: DocumentSketchId, style: GuiSketchLineStyle) {
-        self.open_target(PropertiesTarget::Sketch(sketch), style);
+        self.open_target(PropertiesTarget::Sketch(sketch), style, false, false);
     }
     /// Open on a placed block instance's present style.
     pub(crate) fn request_block_instance(
@@ -84,14 +95,41 @@ impl GeometryProperties {
         instance: SketchEntityId,
         style: GuiSketchLineStyle,
     ) {
-        self.open_target(PropertiesTarget::BlockInstance { sketch, instance }, style);
+        self.open_target(
+            PropertiesTarget::BlockInstance { sketch, instance },
+            style,
+            false,
+            false,
+        );
     }
-    /// Open on a block definition's present style.
-    pub(crate) fn request_block_definition(&mut self, name: String, style: GuiSketchLineStyle) {
-        self.open_target(PropertiesTarget::BlockDefinition(name), style);
+    /// Open on a block definition's present properties, including mixed instance states.
+    pub(crate) fn request_block_definition(
+        &mut self,
+        props: crate::GuiBlockDefinitionProperties,
+        mut style: GuiSketchLineStyle,
+    ) {
+        if props.color.is_some() {
+            style.color = props.color;
+        }
+        if props.scale.is_some() {
+            style.scale = props.scale;
+        }
+        let mixed_scale = props.mixed_color && style.scale.is_none();
+        self.open_target(
+            PropertiesTarget::BlockDefinition(props.name),
+            style,
+            props.mixed_color,
+            mixed_scale,
+        );
     }
-    fn open_target(&mut self, target: PropertiesTarget, style: GuiSketchLineStyle) {
-        self.editing = Some(Editing::new(target, style));
+    fn open_target(
+        &mut self,
+        target: PropertiesTarget,
+        style: GuiSketchLineStyle,
+        mixed_color: bool,
+        mixed_scale: bool,
+    ) {
+        self.editing = Some(Editing::new(target, style, mixed_color, mixed_scale));
         self.opening = true;
         self.scale_warning_opening = false;
         self.dock_state.set_open(true);
@@ -168,6 +206,7 @@ impl GeometryProperties {
             (self.colors.panel(ui), &mut self.editing)
         {
             editing.style.color = Some(color);
+            editing.mixed_color = false;
         }
     }
     fn scale_warning_popup(&mut self, ui: &Ui) {
@@ -191,7 +230,7 @@ impl GeometryProperties {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use controls::{DEFAULT, color_label, parse_scale, weight_label};
+    use controls::{DEFAULT, VARIES, color_label, parse_scale, weight_label};
 
     #[test]
     fn document_change_closes_nested_window_before_docking() {
@@ -213,11 +252,12 @@ mod tests {
     #[test]
     fn labels_name_a_style_as_its_lists_do() {
         let mut style = GuiSketchLineStyle::default();
-        assert_eq!(color_label(&style), DEFAULT);
+        assert_eq!(color_label(&style, false), DEFAULT);
+        assert_eq!(color_label(&style, true), VARIES);
         style.color = Some([255, 0, 0]);
-        assert_eq!(color_label(&style), "Red");
+        assert_eq!(color_label(&style, false), "Red");
         style.color = Some([255, 128, 64]);
-        assert_eq!(color_label(&style), "(255)(128)(64)");
+        assert_eq!(color_label(&style, false), "(255)(128)(64)");
         assert_eq!(weight_label(None), DEFAULT);
         assert_eq!(weight_label(Some(0.25)), "0.25 mm");
         assert_eq!(weight_label(Some(0.61)), "0.61 mm");

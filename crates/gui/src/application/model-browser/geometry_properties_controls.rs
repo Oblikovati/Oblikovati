@@ -6,6 +6,7 @@ use imgui::{ComboBoxFlags, ImColor32, StyleColor, Ui};
 
 pub(super) const CONTROL_WIDTH: f32 = 200.;
 pub(super) const DEFAULT: &str = "Default";
+pub(super) const VARIES: &str = "Varies...";
 const SELECT: &str = "Select";
 const WEIGHT_POPUP: &str = "##line-weight-alt-down";
 const SWATCH_SIZE: f32 = 16.;
@@ -39,7 +40,10 @@ const SAMPLE_PIXELS_PER_MILLIMETER: f32 = 4.;
 const SAMPLE_WIDTH: f32 = 90.;
 const SAMPLE_ROW: [f32; 2] = [0., 20.];
 
-pub(super) fn color_label(style: &GuiSketchLineStyle) -> String {
+pub(super) fn color_label(style: &GuiSketchLineStyle, mixed: bool) -> String {
+    if mixed {
+        return VARIES.to_owned();
+    }
     let Some(color) = style.color else {
         return DEFAULT.to_owned();
     };
@@ -80,18 +84,34 @@ fn list_row(ui: &Ui, label: &str, selected: bool) -> bool {
 pub(super) fn color_row(ui: &Ui, editing: &mut Editing) -> bool {
     let mut selecting = false;
     ui.set_next_item_width(CONTROL_WIDTH);
-    if let Some(_list) = tall_list(ui, "Line Color", &color_label(&editing.style)) {
-        if list_row(ui, DEFAULT, editing.style.color.is_none()) {
+    if let Some(_list) = tall_list(
+        ui,
+        "Line Color",
+        &color_label(&editing.style, editing.mixed_color),
+    ) {
+        if list_row(
+            ui,
+            DEFAULT,
+            !editing.mixed_color && editing.style.color.is_none(),
+        ) {
             editing.style.color = None;
+            editing.mixed_color = false;
         }
         for (name, color) in NAMED_COLORS {
-            if list_row(ui, name, editing.style.color == Some(color)) {
+            if list_row(
+                ui,
+                name,
+                !editing.mixed_color && editing.style.color == Some(color),
+            ) {
                 editing.style.color = Some(color);
+                editing.mixed_color = false;
             }
         }
         selecting = list_row(ui, SELECT, false);
     }
-    if let Some([r, g, b]) = editing.style.color {
+    if !editing.mixed_color
+        && let Some([r, g, b]) = editing.style.color
+    {
         ui.same_line();
         let origin = ui.cursor_screen_pos();
         crate::widget_abi::dummy(ui, [SWATCH_SIZE, SWATCH_SIZE]);
@@ -196,8 +216,9 @@ fn weight_sample_row(ui: &Ui, weight: f32, selected: bool) -> bool {
 
 /// The value stays beside its box, kept for when Scale is checked again.
 pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
-    let mut scaled = editing.scale_checked;
+    let mut scaled = !editing.mixed_scale && editing.scale_checked;
     if ui.checkbox("Scale", &mut scaled) {
+        editing.mixed_scale = false;
         editing.scale_checked = scaled;
         if scaled {
             editing.style.scale = parse_scale(&editing.scale_text).or(Some(editing.scale_shown));
@@ -206,11 +227,18 @@ pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
         }
     }
     ui.same_line();
-    let _muted = ui.begin_disabled(!editing.scale_checked);
+    let _muted = ui.begin_disabled(!scaled);
+    ui.set_next_item_width(CONTROL_WIDTH / 2.);
+    if editing.mixed_scale {
+        let mut varies = VARIES.to_owned();
+        ui.input_text("##line-scale", &mut varies)
+            .read_only(true)
+            .build();
+        return;
+    }
     let invalid = editing.scale_checked && parse_scale(&editing.scale_text).is_none();
     let _invalid_color = invalid
         .then(|| crate::widget_abi::push_style_color(ui, StyleColor::Text, INVALID_TEXT_COLOR));
-    ui.set_next_item_width(CONTROL_WIDTH / 2.);
     if std::mem::take(&mut editing.refocus_scale) {
         ui.set_keyboard_focus_here();
     }
@@ -218,11 +246,12 @@ pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
         .input_text("##line-scale", &mut editing.scale_text)
         .auto_select_all(true)
         .build();
-    if edited && editing.scale_checked {
-        if let Some(value) = parse_scale(&editing.scale_text) {
-            editing.scale_shown = value;
-            editing.style.scale = Some(value);
-        }
+    if edited
+        && editing.scale_checked
+        && let Some(value) = parse_scale(&editing.scale_text)
+    {
+        editing.scale_shown = value;
+        editing.style.scale = Some(value);
     }
 }
 
@@ -238,8 +267,11 @@ pub(super) fn answer_row(
     editing: &mut Editing,
     actions: &mut Vec<GuiShellAction>,
 ) -> AnswerOutcome {
-    let invalid = editing.scale_checked && parse_scale(&editing.scale_text).is_none();
-    let changed = editing.style != editing.applied || invalid;
+    let invalid =
+        !editing.mixed_scale && editing.scale_checked && parse_scale(&editing.scale_text).is_none();
+    let changed = editing.style != editing.applied
+        || editing.mixed_color != editing.applied_mixed_color
+        || invalid;
     let ok = crate::widget_abi::button(ui, "OK", [80., 0.]);
     ui.same_line();
     let cancel = crate::widget_abi::button(ui, "Cancel", [80., 0.]);
@@ -253,7 +285,18 @@ pub(super) fn answer_row(
             return AnswerOutcome::InvalidScale;
         }
         emit_apply(state, editing, actions);
+        if matches!(editing.target, PropertiesTarget::BlockDefinition(_))
+            && editing.applied_mixed_color
+            && editing.style.color.is_some()
+        {
+            editing.mixed_scale = false;
+            editing.scale_checked = true;
+            editing.style.scale = Some(1.0);
+            editing.scale_shown = 1.0;
+            editing.scale_text = "1.00".to_owned();
+        }
         editing.applied = editing.style.clone();
+        editing.applied_mixed_color = editing.mixed_color;
     }
     if ok || cancel {
         AnswerOutcome::Close

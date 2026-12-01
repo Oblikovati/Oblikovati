@@ -62,6 +62,12 @@ pub struct ViewportSketchSelection {
         usize,
     )>,
     pub spline_handles_hidden: bool,
+    pub spline_polygon_segments: Vec<(
+        DocumentSketchId,
+        oblikovati_model::sketch::SketchEntityId,
+        usize,
+    )>,
+    pub hidden_spline_polygons: Vec<(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)>,
     /// When true, Show Format is toggled off so entity color/type/weight overrides render as default.
     pub formats_hidden: bool,
 }
@@ -106,6 +112,14 @@ impl ViewportSketchSelection {
             .spline_handles
             .sort_by_key(|(sketch, parent, fit)| (sketch.0, parent.0, *fit));
         selection.spline_handles.dedup();
+        selection
+            .spline_polygon_segments
+            .sort_by_key(|(sketch, parent, seg)| (sketch.0, parent.0, *seg));
+        selection.spline_polygon_segments.dedup();
+        selection
+            .hidden_spline_polygons
+            .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
+        selection.hidden_spline_polygons.dedup();
         selection
     }
 }

@@ -2,17 +2,17 @@
 use super::document_snapshot;
 
 use oblikovati_martensite::{
-    certified_sketch_regions_with_policy, CertifiedNamedSolidEvaluator, NamedSolid,
-    PrismResolution, PrismResolutionPolicy,
+    CertifiedNamedSolidEvaluator, NamedSolid, PrismResolution, PrismResolutionPolicy,
+    certified_sketch_regions_with_policy,
 };
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
+        AuthoredFeature, FeatureId, FeatureReadKey, FeatureSequence,
         part::PartFeatureDefinition,
         sketch_prism::{PrismBoolean, SketchPrismDefinition},
         sketch_revolve::{SketchRevolveDefinition, SketchRevolveDirection},
         work_geometry::{DatumAngle, DatumLength},
-        AuthoredFeature, FeatureId, FeatureReadKey, FeatureSequence,
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, RecipeIdAllocator},
@@ -123,12 +123,14 @@ fn full_revolve_replays_through_history_undo_redo_and_reopen() {
         .unwrap();
     history.commit(&token, false).unwrap();
 
-    assert!(!history
-        .snapshot()
-        .sketches
-        .get(PROFILE_SKETCH)
-        .unwrap()
-        .visible());
+    assert!(
+        !history
+            .snapshot()
+            .sketches
+            .get(PROFILE_SKETCH)
+            .unwrap()
+            .visible()
+    );
     let mut program = history.snapshot().work_geometry.part_recipe().unwrap();
     assert_eq!(program.version, 44);
     program.version = 43;
@@ -141,12 +143,14 @@ fn full_revolve_replays_through_history_undo_redo_and_reopen() {
     let subentities = solid.subentity_reference_keys(&history, document).unwrap();
 
     assert_eq!(history.undo().unwrap(), "Revolution1");
-    assert!(history
-        .snapshot()
-        .sketches
-        .get(PROFILE_SKETCH)
-        .unwrap()
-        .visible());
+    assert!(
+        history
+            .snapshot()
+            .sketches
+            .get(PROFILE_SKETCH)
+            .unwrap()
+            .visible()
+    );
     assert_eq!(history.redo().unwrap(), "Revolution1");
 
     let reopened = reopen(&history);
@@ -376,14 +380,16 @@ fn revolve_booleans_join_cut_and_intersect_match_analytic_volumes() {
             })
             .unwrap();
         history.commit(&token, false).unwrap();
-        assert!(history
-            .snapshot()
-            .work_geometry
-            .get(feature)
-            .unwrap()
-            .reads()
-            .keys()
-            .contains(&FeatureReadKey::Feature(base_feature)));
+        assert!(
+            history
+                .snapshot()
+                .work_geometry
+                .get(feature)
+                .unwrap()
+                .reads()
+                .keys()
+                .contains(&FeatureReadKey::Feature(base_feature))
+        );
         let reopened = reopen(&history);
         let solid = eval_single(&reopened, feature);
         assert_eq!(

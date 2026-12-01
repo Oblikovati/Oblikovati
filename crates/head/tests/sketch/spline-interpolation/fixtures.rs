@@ -73,7 +73,7 @@ fn orient_right_view(world: &mut ApplicationWorld) {
 }
 
 #[given(
-    regex = r"^a writable copy of `(fixtures/cad/(?:spline-interpolation/[^`]+|planar-sketch-empty-xy)\.opd)` is open with (Sketch1|Sketch2) being edited( in RIGHT view)?$"
+    regex = r"^a writable copy of `(fixtures/cad/spline-interpolation/[^`]+\.opd)` is open with (Sketch1|Sketch2) being edited( in RIGHT view)?$"
 )]
 fn open_spline_fixture(
     world: &mut ApplicationWorld,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_martensite::{evaluate_planar_spline, PlanarSplineDefinition, PlanarSplineSample};
+use oblikovati_martensite::{PlanarSplineDefinition, PlanarSplineSample, evaluate_planar_spline};
 fn definition(kind: u8, scale: f64) -> PlanarSplineDefinition {
     let mut poles = vec![[0.0, 0.0], [scale, 2.0 * scale], [3.0 * scale, 0.0]];
     if kind == 2 {
@@ -103,9 +103,11 @@ fn assert_bad_definition(slot: u8) {
         1 => curve.knots[0] = f64::NAN,
         _ => curve.weights.as_mut().unwrap()[0] = f64::INFINITY,
     }
-    assert!(evaluate_planar_spline(&curve, 0.5, 0.0)
-        .unwrap_err()
-        .contains("expected finite"));
+    assert!(
+        evaluate_planar_spline(&curve, 0.5, 0.0)
+            .unwrap_err()
+            .contains("expected finite")
+    );
 }
 #[test]
 fn malformed_native_representations_do_not_become_polygons() {
@@ -122,9 +124,11 @@ fn assert_native_decline(slot: u8) {
         3 => curve.weights = Some(vec![1.0]),
         _ => curve.weights = Some(vec![1.0, -1.0, 1.0]),
     }
-    assert!(evaluate_planar_spline(&curve, 0.5, 0.0)
-        .unwrap_err()
-        .contains("expected a valid analytic B-spline"));
+    assert!(
+        evaluate_planar_spline(&curve, 0.5, 0.0)
+            .unwrap_err()
+            .contains("expected a valid analytic B-spline")
+    );
 }
 #[test]
 fn stationary_parent_is_refused_for_nonzero_offset_without_perturbation() {

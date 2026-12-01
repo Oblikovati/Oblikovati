@@ -27,6 +27,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         }
         GuiShellAction::SetKeymap(delta) => owner.set_keymap_from_gui(delta),
         GuiShellAction::PlaceSketchBlock(name) => owner.place_sketch_block_from_gui(name),
+        GuiShellAction::SketchBlock(action) => owner.sketch_block_from_gui(action),
         GuiShellAction::UpdatePart => owner.update_part_from_gui(),
         GuiShellAction::SelectInferenceGeometry(entities) => {
             owner.select_inference_geometry_from_gui(entities.as_deref())
@@ -143,6 +144,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.set_center_point_from_gui(*point, *center)
         }
         GuiShellAction::Inspect(action) => owner.inspect_from_gui(*action),
+        GuiShellAction::SketchDoctor(action) => {
+            owner.inspect_from_gui(oblikovati_gui::GuiInspectAction::SketchDoctor(*action))
+        }
         GuiShellAction::OpenFaceProperties { document, key } => {
             owner.open_face_properties_from_gui(*document, key)
         }

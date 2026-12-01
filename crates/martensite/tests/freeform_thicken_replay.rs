@@ -7,8 +7,8 @@ use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, Prism
 use oblikovati_model::{
     feature::{
         freeform::{
-            FreeformDefinition, FreeformPlaneSpec, FreeformThickenDirection, FreeformThickenOp,
-            FreeformThickenType, DEFAULT_THICKEN_THICKNESS_CM,
+            DEFAULT_THICKEN_THICKNESS_CM, FreeformDefinition, FreeformPlaneSpec,
+            FreeformThickenDirection, FreeformThickenOp, FreeformThickenType,
         },
         part::PartFeatureDefinition,
         work_axis::WorkAxisReference,
