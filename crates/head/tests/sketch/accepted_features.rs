@@ -50,6 +50,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "insert-block",
     "line",
     "line-midpoint",
+    "measure-entity-picking",
     "mirror",
     "new-sketch",
     "offset",
