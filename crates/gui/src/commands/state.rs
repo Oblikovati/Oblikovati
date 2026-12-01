@@ -59,6 +59,8 @@ pub struct GuiCommandState {
     pub active_sketch_plane: Option<oblikovati_model::sketch::SketchPlane>,
     /// Sketch axes projected into framebuffer pixels by the desktop frame.
     pub sketch_axes: Vec<[[i32; 2]; 2]>,
+    /// Projected active-sketch minor and major grid lines.
+    pub sketch_grid: crate::GuiSketchGrid,
     pub color_scheme: Option<crate::GuiColorSchemeState>,
     pub theme: Option<crate::GuiThemeState>,
     pub browser: Option<crate::GuiModelBrowser>,
@@ -102,6 +104,8 @@ pub struct GuiCommandState {
     pub document_properties: Vec<oblikovati_api::wire::PropertyInfo>,
     /// Open sketch Dimension Properties dialog target, if any.
     pub dimension_properties: Option<crate::GuiDimensionPropertiesSnapshot>,
+    /// Active document's sketch dimension display mode.
+    pub dimension_display_type: oblikovati_api::types::DimensionDisplayType,
     /// Component occurrence tree projected for the Assembly Bill of Materials window.
     pub assembly_bom_components: Vec<oblikovati_model::assembly_bom::BomSourceComponent>,
     /// The active part model-state property table.
@@ -306,6 +310,7 @@ pub struct GuiCommandState {
     pub sketch_extend_active: bool,
     pub sketch_split_active: bool,
     pub sketch_offset: Option<crate::GuiSketchOffsetStatus>,
+    pub sketch_project_geometry: Option<crate::GuiSketchProjectGeometryMode>,
     pub sketch_text: Option<crate::GuiSketchTextDraft>,
     pub sketch_text_existing: bool,
     pub sketch_text_preset: Option<crate::GuiSketchTextPresetId>,
@@ -364,6 +369,7 @@ pub struct GuiCommandState {
     pub sketch_format_available: bool,
     pub sketch_formats: oblikovati_api::types::SketchFormatModes,
     pub sketch_geometry_format: crate::GuiSketchGeometryFormatState,
+    pub sketch_entity_format: crate::GuiSketchEntityFormatState,
     /// Active Freeform feature being edited in the Freeform environment, if any.
     pub active_freeform_feature: Option<oblikovati_model::feature::FeatureId>,
     /// True when Toggle Smooth has switched the active Freeform display to faceted control-cage view.

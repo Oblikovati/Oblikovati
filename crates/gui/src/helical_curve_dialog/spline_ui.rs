@@ -141,6 +141,14 @@ pub(super) fn draw_spline_context_menu(
                 GuiSpatialSketchAction::DeleteSelectedEntity,
             ));
         }
+        if ui.menu_item("Undo") {
+            actions.push(GuiShellAction::Undo);
+        }
+        if ui.menu_item("Finish 3D Sketch") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::Finish,
+            ));
+        }
         if line.spline.selected_spline_is_interpolation {
             if ui.menu_item("Convert to CV Spline") {
                 actions.push(GuiShellAction::SpatialSketch(

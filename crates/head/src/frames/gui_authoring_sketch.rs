@@ -235,6 +235,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SketchGeometryFormat(action) => {
             owner.apply_sketch_geometry_format_from_gui(action)
         }
+        GuiShellAction::SetSketchEntityFormat(patch) => {
+            owner.set_sketch_entity_format_from_gui(patch)
+        }
         GuiShellAction::DeleteSketchSelection => owner.delete_sketch_selection_from_gui(),
         GuiShellAction::Dimension(action) => owner.dimension_tool_from_gui(action),
         GuiShellAction::PreviewSketchPattern(request) => {
@@ -259,10 +262,14 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SketchFillet(action) => owner.sketch_fillet_from_gui(action.clone()),
         GuiShellAction::SketchPolygon(action) => owner.sketch_polygon_from_gui(action.clone()),
         GuiShellAction::DismissSketchPlacementFailure => owner.dismiss_sketch_placement_failure(),
+        GuiShellAction::SelectSketchHudField(index) => owner.select_sketch_hud_field(*index),
         GuiShellAction::SketchTrim(action) => owner.sketch_trim_from_gui(*action),
         GuiShellAction::SketchExtend(action) => owner.sketch_extend_from_gui(*action),
         GuiShellAction::SketchSplit(action) => owner.sketch_split_from_gui(*action),
         GuiShellAction::SketchOffset(action) => owner.sketch_offset_from_gui(*action),
+        GuiShellAction::SketchProjectGeometry(action) => {
+            owner.sketch_project_geometry_from_gui(*action)
+        }
         GuiShellAction::SketchMirror(action) => owner.sketch_mirror_from_gui(*action),
         GuiShellAction::SketchText(action) => owner.sketch_text_from_gui(action.clone()),
         GuiShellAction::ConstrainSketch(choice) => owner.constrain_sketch_from_gui(*choice),

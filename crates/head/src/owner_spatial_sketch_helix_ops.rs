@@ -335,6 +335,7 @@ pub(in crate::owner) fn append_helix_candidates_near(
                 helix_id: Some(h.id),
                 helix_axis_id: None,
                 constraint_id: None,
+                dimension_id: None,
             });
         }
         if super::point_distance_to_helix_axis(target, h) <= tol {
@@ -352,6 +353,7 @@ pub(in crate::owner) fn append_helix_candidates_near(
                 helix_id: None,
                 helix_axis_id: Some(h.id),
                 constraint_id: None,
+                dimension_id: None,
             });
         }
     }
@@ -383,6 +385,7 @@ pub(in crate::owner) fn append_ray_helix_candidates(
                 helix_id: Some(h.id),
                 helix_axis_id: None,
                 constraint_id: None,
+                dimension_id: None,
             };
             if let Some(axis_idx) = entries.iter().position(|e| e.helix_axis_id == Some(h.id)) {
                 entries.insert(axis_idx, entry);
@@ -407,6 +410,7 @@ pub(in crate::owner) fn append_ray_helix_candidates(
                 helix_id: None,
                 helix_axis_id: Some(h.id),
                 constraint_id: None,
+                dimension_id: None,
             });
         }
     }

@@ -10,7 +10,9 @@ impl<O: TransactionObserver> DocumentSession<O> {
         &self,
         sketch: DocumentSketchId,
     ) -> Result<BrowserSketchPick, SketchError> {
-        self.snapshot().sketches.get(sketch)?;
+        if self.snapshot().sketches.spatial(sketch).is_none() {
+            self.snapshot().sketches.get(sketch)?;
+        }
         Ok(BrowserSketchPick {
             document: self.document,
             sketch,
@@ -37,7 +39,10 @@ impl<O: TransactionObserver> DocumentSession<O> {
         self.browser_selection
             .items()
             .iter()
-            .filter(|pick| self.snapshot().sketches.get(pick.sketch()).is_ok())
+            .filter(|pick| {
+                self.snapshot().sketches.get(pick.sketch()).is_ok()
+                    || self.snapshot().sketches.spatial(pick.sketch()).is_some()
+            })
             .map(|pick| pick.sketch())
             .collect()
     }
@@ -187,7 +192,9 @@ impl<O: TransactionObserver> DocumentSession<O> {
                 self.document
             )));
         }
-        self.snapshot().sketches.get(pick.sketch)?;
+        if self.snapshot().sketches.spatial(pick.sketch).is_none() {
+            self.snapshot().sketches.get(pick.sketch)?;
+        }
         Ok(())
     }
 }

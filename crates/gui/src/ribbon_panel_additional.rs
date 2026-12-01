@@ -207,7 +207,7 @@ fn draw_window(
     let right = viewport_width.max(1.);
     let appearance = context.owners.icons.appearance;
     let command_rows = appearance == crate::ribbon_command_layout::RibbonAppearance::Normal
-        || panel == RibbonPanel::ToolOptions;
+        || matches!(panel, RibbonPanel::ToolOptions | RibbonPanel::Format);
     let preferred_width = if command_rows {
         ADDITIONAL_WIDTH
     } else {
@@ -312,6 +312,7 @@ fn draw_window(
             if !expansion.pinned
                 && !expansion.bend_notice.active()
                 && !format_popup_active
+                && !crate::widget_abi::any_popup_open(ui)
                 && !preserve_tab_press
                 && ui.is_mouse_clicked(imgui::MouseButton::Left)
                 && !inside_window(ui)

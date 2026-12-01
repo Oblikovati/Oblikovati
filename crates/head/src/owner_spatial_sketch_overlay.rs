@@ -175,8 +175,18 @@ fn append_saved_spatial_lines(
                     .is_selected_curve(sketch.id(), line.id)
                 || state.transform.is_selected_line(sketch.id(), line.id)
                 || state.dimension.is_selected_line(sketch.id(), line.id);
-            let color =
-                super::fix::spatial_line_color(sketch, line, state, selected, axis_selected);
+            let axis_hovered = state
+                .hovered_axis_constraint
+                .filter(|(sid, _)| *sid == sketch.id())
+                .and_then(|(_, cid)| sketch.axis_constraints().iter().find(|c| c.id == cid))
+                .is_some_and(|c| c.line == line.id);
+            let hovered =
+                !selected && (state.hovered_line == Some((sketch.id(), line.id)) || axis_hovered);
+            let color = if hovered {
+                MARKER_GREEN
+            } else {
+                super::fix::spatial_line_color(sketch, line, state, selected, axis_selected)
+            };
             let width = if selected { 2.6 } else { 2.0 };
             if line.construction {
                 super::spline::append_dashed_segment(axes, a, b, color, width, selected);
@@ -293,16 +303,25 @@ fn append_visible_planar_sketches(
             if let (Ok(a), Ok(b)) = (geom.point(line.endpoints[0]), geom.point(line.endpoints[1]))
                 && let (Ok(a3), Ok(b3)) = (plane.to_model(a.position), plane.to_model(b.position))
             {
-                let selected = state.selected_line == Some((sketch.id(), line.id));
-                let color = if selected {
+                let key = (
+                    sketch.id(),
+                    line.id.0,
+                    oblikovati_gui::GuiSpatialPlanarSelectionKind::Line,
+                );
+                let sel = state.selected_line == Some((sketch.id(), line.id))
+                    || state.planar_selection == Some(key);
+                let hov = !sel && state.hovered_planar == Some(key);
+                let color = if sel {
                     LINE_SELECTED_BLUE
+                } else if hov {
+                    MARKER_GREEN
                 } else {
                     PLANAR_GRAY
                 };
-                let width = if selected { 2.6 } else { 1.8 };
-                push_segment(axes, a3, b3, color, width, selected);
+                push_segment(axes, a3, b3, color, if sel { 2.6 } else { 1.8 }, sel);
             }
         }
+        super::planar_pick::append_visible_planar_extras(axes, sketch, &plane, state);
         for pt in geom.points() {
             if let Ok(p3) = plane.to_model(pt.position) {
                 push_cross_marker(axes, p3, 0.16, PLANAR_GRAY);

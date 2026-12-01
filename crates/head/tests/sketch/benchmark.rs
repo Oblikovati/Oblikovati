@@ -93,6 +93,10 @@ mod copy_precise_steps;
 mod degrees_of_freedom;
 #[path = "dimension-aligned/steps.rs"]
 mod dimension_aligned;
+#[path = "dimension-angular/steps.rs"]
+mod dimension_angular;
+#[path = "dimension-arc-length/steps.rs"]
+mod dimension_arc_length;
 #[path = "dimension-diameter/steps.rs"]
 mod dimension_diameter;
 #[path = "dimension-driven/steps.rs"]
@@ -108,6 +112,8 @@ pub(super) mod dimension_label_overlap;
 mod dimension_linear;
 #[path = "dimension-radius/steps.rs"]
 mod dimension_radius;
+#[path = "dimension-settings/steps.rs"]
+mod dimension_settings;
 #[path = "ellipse/steps.rs"]
 mod ellipse;
 #[cfg(target_os = "linux")]
@@ -146,6 +152,8 @@ pub(super) mod fixtures;
 mod fixtures_midpoint;
 #[path = "geometry-format/mod.rs"]
 mod geometry_format;
+#[path = "geometry-properties/steps.rs"]
+mod geometry_properties;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/fixtures.rs"]
 mod horizontal_fixtures;
@@ -249,6 +257,8 @@ mod polygon_placement_steps;
 mod polygon_validation_steps;
 #[path = "precise-input/steps.rs"]
 mod precise_input;
+#[path = "project-geometry/mod.rs"]
+mod project_geometry;
 #[path = "rectangle-center/steps.rs"]
 mod rectangle_center;
 #[path = "rectangle-three-point/steps.rs"]
@@ -285,6 +295,11 @@ mod sketch_preferences_axes;
 mod sketch_preferences_hud;
 #[path = "sketch-visibility/steps.rs"]
 mod sketch_visibility;
+#[path = "slot-arc/mod.rs"]
+mod slot_arc;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-point-arc/mod.rs"]
+mod slot_center_point_arc;
 #[cfg(target_os = "linux")]
 #[path = "slot-center-point/edit_steps.rs"]
 mod slot_center_point_edit_steps;
@@ -330,6 +345,8 @@ mod smooth_helpers;
 #[cfg(target_os = "linux")]
 #[path = "smooth/splines.rs"]
 mod smooth_splines;
+#[path = "snap-to-grid/steps.rs"]
+mod snap_to_grid;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
 #[path = "split/steps.rs"]
@@ -397,68 +414,9 @@ mod vertical_targets;
 #[path = "viewport-entity-interaction/steps.rs"]
 mod viewport_entity_interaction;
 
-/// Features the gate requires; each is one finished folder under `features/sketch`.
-const ACCEPTED_FEATURES: &[&str] = &[
-    "arc-center-point",
-    "arc-tangent",
-    "arc-three-point",
-    "auto-dimension",
-    "bridge-curve",
-    "centerline",
-    "chamfer",
-    "circle-center-point",
-    "circle-tangent",
-    "coincident",
-    "collinear",
-    "concentric",
-    "constraint-settings",
-    "constraint-state-display",
-    "construction",
-    "copy",
-    "degrees-of-freedom",
-    "dimension-aligned",
-    "dimension-diameter",
-    "dimension-driven",
-    "dimension-edit",
-    "dimension-expression",
-    "dimension-linear",
-    "dimension-radius",
-    "ellipse",
-    "equal",
-    "extend",
-    "fillet",
-    "fix",
-    "geometry-format",
-    "horizontal",
-    "line",
-    "line-midpoint",
-    "mirror",
-    "new-sketch",
-    "offset",
-    "parallel",
-    "perpendicular",
-    "point",
-    "polygon",
-    "precise-input",
-    "rectangle-center",
-    "rectangle-three-point",
-    "rectangle-three-point-center",
-    "rectangle-two-point",
-    "rotate",
-    "scale",
-    "slot-center-point",
-    "slot-center-to-center",
-    "slot-overall",
-    "smooth",
-    "spline-interpolation",
-    "split",
-    "stretch",
-    "symmetric",
-    "tangent",
-    "text",
-    "trim",
-    "vertical",
-];
+#[path = "accepted_features.rs"]
+mod accepted_features;
+use accepted_features::ACCEPTED_FEATURES;
 #[test]
 fn sketch_step_binding_diagnostic() {
     super::binding_inventory::report_step_bindings(

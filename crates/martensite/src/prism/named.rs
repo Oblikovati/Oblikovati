@@ -355,6 +355,8 @@ pub fn named_part_properties<'a>(
 mod base_view;
 #[path = "named/discretize.rs"]
 mod discretize;
+#[path = "named/face_geom_match.rs"]
+mod face_geom_match;
 #[path = "named/projection.rs"]
 mod projection;
 #[path = "named/work_axis_queries.rs"]

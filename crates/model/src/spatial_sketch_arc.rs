@@ -292,7 +292,7 @@ impl super::SpatialSketch {
         arcs: Vec<SpatialSketchArc>,
         center_points: Vec<SketchEntityId>,
     ) -> Result<Self, String> {
-        Self::build_validated(
+        let mut built = Self::build_validated(
             self.id,
             self.name,
             points,
@@ -312,6 +312,8 @@ impl super::SpatialSketch {
             self.length_annotations,
             self.radius_annotations,
             self.visible,
-        )
+        )?;
+        built.set_validated_dimensions(self.dimensions)?;
+        Ok(built)
     }
 }

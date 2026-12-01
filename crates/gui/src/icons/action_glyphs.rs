@@ -18,6 +18,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start) => IconGlyph::Scale,
         GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Start) => IconGlyph::Stretch,
         GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start) => IconGlyph::Offset,
+        GuiShellAction::SketchProjectGeometry(crate::GuiSketchProjectGeometryAction::Start) => {
+            IconGlyph::ProjectGeometry
+        }
         GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(_)) => {
             IconGlyph::FreeMove
         }
@@ -343,6 +346,8 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::SlotCenterToCenter => IconGlyph::SlotCenterToCenter,
         GuiSketchTool::SlotOverall => IconGlyph::SlotOverall,
         GuiSketchTool::SlotCenterPoint => IconGlyph::SlotCenterPoint,
+        GuiSketchTool::SlotArc => IconGlyph::SlotArc,
+        GuiSketchTool::SlotCenterPointArc => IconGlyph::SlotCenterPointArc,
         GuiSketchTool::SplineInterpolation => IconGlyph::SplineInterpolation,
         GuiSketchTool::BridgeCurve => IconGlyph::BridgeCurve,
         GuiSketchTool::Fillet => IconGlyph::SketchFillet,

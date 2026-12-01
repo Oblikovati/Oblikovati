@@ -18,12 +18,7 @@ impl<
         &mut self,
     ) -> Result<oblikovati_gui::GuiCommandState, String> {
         let theme = self.gui_theme_snapshot();
-        let color_scheme = Some(
-            oblikovati_gui::GuiColorSchemeState::from_registry_and_theme(
-                &self.color_schemes,
-                theme.as_ref().map(oblikovati_gui::GuiThemeState::palette),
-            )?,
-        );
+        let color_scheme = Some(self.gui_color_scheme_snapshot(theme.as_ref())?);
         let (template_sizes, template_size_issue) = document_creation::template_size_snapshot();
         let template_materials = document_creation::gui_template_materials(&self.files);
         let Some(document) = self.files.workspace().active_document() else {
@@ -98,6 +93,7 @@ impl<
             dimension_draft: self.gui_dimension_draft()?,
             sketch_formats: self.sketch_formats.clone(),
             sketch_geometry_format: self.gui_sketch_geometry_format_state(),
+            sketch_entity_format: self.gui_sketch_entity_format(session),
             sketch_format_available: self.gui_sketch_format_available(),
             dimension_labels: Vec::new(),
             sketch_delete_available: self.sketch_delete_available(document),
@@ -115,6 +111,7 @@ impl<
             active_sketch: active_edit.map(|edit| edit.sketch),
             active_sketch_plane: active_edit.map(|edit| edit.plane),
             sketch_axes: Vec::new(),
+            sketch_grid: Default::default(),
             documents: self.gui_document_rows()?,
             document_model_states: self.gui_document_model_states()?,
             document_storage: self.gui_document_storage()?,
@@ -186,6 +183,7 @@ impl<
                 })
                 .collect(),
             dimension_properties: self.dimension_properties_snapshot(),
+            dimension_display_type: self.dimension_display_type(),
             assembly_bom_components: bom::components(&self.files, document),
             authoring: self.gui_authoring_context(document)?,
             undo_label: session.undo_label().map(str::to_owned),
@@ -430,6 +428,7 @@ impl<
             sketch_extend_active: self.gui_sketch_extend_active(),
             sketch_split_active: self.gui_sketch_split_active(),
             sketch_offset: self.gui_sketch_offset_status(),
+            sketch_project_geometry: self.gui_sketch_project_geometry_mode(),
             sketch_mirror: self.gui_sketch_mirror_status(),
             sketch_text: self.gui_sketch_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),

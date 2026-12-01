@@ -452,6 +452,7 @@ fn selection_is_empty(world: &mut ApplicationWorld) {
                 && st.selected_point.is_none()
                 && st.selected_constraint.is_none()
                 && st.selected_axis_constraint.is_none()
+                && st.planar_selection.is_none()
                 && st.spline.selected_polygon_segment.is_none()
                 && st.spline.selected_handle.is_none()
                 && st.spline.selected_handle_constraint.is_none(),

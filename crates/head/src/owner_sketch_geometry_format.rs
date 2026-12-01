@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session state and undoable commands for 2D sketch Geometry Format overrides.
-use super::*;
+use super::super::*;
 use oblikovati_api::types::{Color, OVERRIDE_COLOR_SOURCE, SketchEntityFormat, SketchLineType};
 use oblikovati_gui::{GuiSketchGeometryFormatAction, GuiSketchGeometryFormatState};
 use oblikovati_model::sketch::SketchEntityId;
@@ -87,8 +87,18 @@ impl<
         self.sketch_geometry_format.browser_start_dir = dir;
     }
 
+    pub(in super::super) fn gui_color_scheme_snapshot(
+        &self,
+        theme: Option<&oblikovati_gui::GuiThemeState>,
+    ) -> Result<oblikovati_gui::GuiColorSchemeState, String> {
+        oblikovati_gui::GuiColorSchemeState::from_registry_and_theme(
+            &self.color_schemes,
+            theme.map(oblikovati_gui::GuiThemeState::palette),
+        )
+    }
+
     /// Selection packet including the current Show Format visibility toggle.
-    pub(super) fn gui_sketch_selection_state(
+    pub(in super::super) fn gui_sketch_selection_state(
         &self,
         session: &oblikovati_session::DocumentSession<O>,
     ) -> oblikovati_viewport::ViewportSketchSelection {
@@ -96,7 +106,9 @@ impl<
     }
 
     /// Snapshot of Geometry Format controls for the ribbon (reflects selection when present).
-    pub(super) fn gui_sketch_geometry_format_state(&self) -> GuiSketchGeometryFormatState {
+    pub(in super::super) fn gui_sketch_geometry_format_state(
+        &self,
+    ) -> GuiSketchGeometryFormatState {
         let mut state = GuiSketchGeometryFormatState {
             show_format: self.sketch_geometry_format.show_format,
             line_type: self.sketch_geometry_format.line_type.clone(),
@@ -134,7 +146,7 @@ impl<
         state
     }
 
-    pub(super) fn apply_gui_sketch_geometry_format(
+    pub(in super::super) fn apply_gui_sketch_geometry_format(
         &mut self,
         action: &GuiSketchGeometryFormatAction,
     ) -> Result<bool, String> {
@@ -224,7 +236,7 @@ impl<
         Ok(true)
     }
 
-    pub(super) fn apply_creation_format_to_members(
+    pub(in super::super) fn apply_creation_format_to_members(
         &mut self,
         document: u64,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,

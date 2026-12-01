@@ -351,7 +351,12 @@ impl GuiScalePreferences {
                     }
                 }
                 ui.same_line_with_spacing(0., 6.);
-                if crate::theme::property_cancel(ui) {
+                let dismiss = if dirty {
+                    crate::theme::property_cancel(ui)
+                } else {
+                    crate::theme::secondary_button(ui, "Close", [68., 28.])
+                };
+                if dismiss {
                     self.part_draft.clear();
                     self.sketch_draft.clear();
                     self.prompts_draft.clear();

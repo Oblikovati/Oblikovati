@@ -16,6 +16,12 @@ macro_rules! sketch_geometry_format_work_methods {
 }
 macro_rules! sketch_geometry_format_owner_methods {
     () => {
+        fn toggle_sketch_format_from_gui(
+            &mut self,
+            format: oblikovati_model::sketch::SketchCurveFormat,
+        ) -> Result<bool, String> {
+            self.toggle_gui_sketch_format(format)
+        }
         fn apply_sketch_geometry_format_from_gui(
             &mut self,
             action: &oblikovati_gui::GuiSketchGeometryFormatAction,

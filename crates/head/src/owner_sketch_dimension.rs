@@ -50,6 +50,7 @@ impl<
             GuiDimensionAction::ApplyDocumentSettings(settings) => {
                 self.apply_document_dimension_settings(settings)
             }
+            GuiDimensionAction::SetDisplayType(mode) => self.set_dimension_display_type(*mode),
             GuiDimensionAction::Apply {
                 id,
                 expression,
@@ -168,9 +169,7 @@ impl<
         let duplicate = tool.duplicate_warning;
         let had_committed = tool.committed.is_some();
         let linear = tool.proposal.as_ref().is_some_and(|proposal| {
-            proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_DISTANCE.0.as_ref()
-                || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_OFFSET.0.as_ref()
-                || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_RADIUS.0.as_ref()
+            crate::sketch_dimension::single_escape_dimension_kind(&proposal.kind)
         });
         if duplicate {
             let edit = tool.edit;
@@ -430,6 +429,7 @@ impl<
             sketch,
             constraint.id,
             parameter,
+            self.decimal_comma,
         )?
         .and_then(|label| label.edit)
         .ok_or_else(|| format!("dimension index {index}: expected an editable placed annotation"))

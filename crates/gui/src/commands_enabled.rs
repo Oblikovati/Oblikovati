@@ -66,6 +66,7 @@ impl GuiShellAction {
             Self::SketchExtend(action) => action.enabled(state),
             Self::SketchSplit(action) => action.enabled(state),
             Self::SketchOffset(action) => action.enabled(state),
+            Self::SketchProjectGeometry(action) => action.enabled(state),
             Self::SketchMove(action) => sketch_enabled::sketch_move(state, *action),
             Self::SketchCopy(action) => sketch_enabled::sketch_copy(state, *action),
             Self::SketchRotate(action) => sketch_enabled::sketch_rotate(state, action),
@@ -77,6 +78,7 @@ impl GuiShellAction {
             Self::SketchFillet(_) => state.sketch_fillet.is_some(),
             Self::SketchPolygon(_) => state.sketch_polygon.is_some(),
             Self::DismissSketchPlacementFailure => state.sketch_placement_failure.is_some(),
+            Self::SelectSketchHudField(_) => state.sketch_hud.is_some(),
             Self::PlaceSketchBlock(name) => {
                 state.authoring == GuiAuthoringContext::Sketch
                     && !state.transaction_open
@@ -477,7 +479,9 @@ impl GuiShellAction {
             | Self::StartSketchAt { .. } => state.authoring == GuiAuthoringContext::Part,
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
             Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
-            Self::ToggleSketchFormat(_) => sketch_enabled::format_available(state),
+            Self::ToggleSketchFormat(_) | Self::SetSketchEntityFormat(_) => {
+                sketch_enabled::format_available(state)
+            }
             Self::SketchGeometryFormat(_) => state.authoring == GuiAuthoringContext::Sketch,
             Self::PlaceSketchTool(tool) => sketch_enabled::placement_available(state, *tool),
             Self::ConstrainSketch(_) | Self::FinishSketch => {

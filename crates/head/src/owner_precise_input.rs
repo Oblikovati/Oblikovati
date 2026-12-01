@@ -144,7 +144,7 @@ impl<
             return Ok(());
         };
         let acquired = self.point_vertex_under_pointer(tool, window, pixel)?;
-        let position = acquired.map_or(at, |(position, _)| position);
+        let position = acquired.map_or(self.snap_point_to_grid(tool.document, at), |(p, _)| p);
         self.commit_point(tool, position, acquired.map(|(_, vertex)| vertex))
     }
     /// What the toolbar acts on: any placement command's next point.

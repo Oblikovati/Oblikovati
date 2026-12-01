@@ -67,6 +67,11 @@ impl<
             Err(cause) => return Some(history_failure(action, cause.to_string())),
             _ => {}
         }
+        if action == DesktopHistoryAction::Undo
+            && matches!(self.try_undo_finish_spatial_sketch(document), Ok(true))
+        {
+            return Some(DesktopCommandNotice::HistoryCompleted { document, action });
+        }
         Some(self.call_document_history(document, action, window))
     }
     fn call_document_history(

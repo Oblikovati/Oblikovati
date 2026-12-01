@@ -170,28 +170,8 @@ impl SketchPlacementState {
     pub(crate) fn placement_field_range(&self) -> std::ops::Range<usize> {
         self.tool.stage_fields(self.accepted.len())
     }
-    /// A field's value before there is a shape to read it from, as the pointer gives it.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
-    pub(crate) fn stage_field_value(&self, index: usize) -> f64 {
-        let typed = self.fields.typed_values().get(index).copied().flatten();
-        let preview = self.preview.as_ref().and_then(|r| r.fields.get(index));
-        if let Some(value) = typed.or_else(|| preview.map(|f| f.value)) {
-            return value;
-        }
-        if index == 0 && self.least_typed_radius() > 0. {
-            return self.least_typed_radius();
-        }
-        let (Some(first), Some(cursor)) = (self.accepted.first(), self.cursor_point) else {
-            return 0.;
-        };
-        let delta = [cursor[0] - first[0], cursor[1] - first[1]];
-        if self.tool.typed_field_dimension(index) == oblikovati_model::quantity::Dimension::Angle {
-            return delta[1].atan2(delta[0]);
-        }
-        delta[0].hypot(delta[1]) * self.first_axis_scale()
-    }
     /// A centered rectangle's second point is half a side from its center.
-    fn first_axis_scale(&self) -> f64 {
+    pub(super) fn first_axis_scale(&self) -> f64 {
         if matches!(
             self.tool,
             crate::SketchPlacementTool::ThreePointCenterRectangle
@@ -290,6 +270,7 @@ impl SketchPlacementState {
         recipe: &SketchPlacementRecipe,
     ) -> Result<Vec<Option<oblikovati_model::history::SketchPlacementFieldLock>>, String> {
         let mut locks = self.fields.preview_locks();
+        self.filter_steering_locks(&mut locks);
         fields::validate_dimension_locks(&recipe.fields, &locks)?;
         for (lock, field) in locks.iter_mut().zip(&recipe.fields) {
             if let Some(lock) = lock {
@@ -415,9 +396,7 @@ impl SketchPlacementState {
         self.repeated_click = false;
         if self.accepted.len() + 1 < self.tool.point_count() {
             if place {
-                let point = self.typed_stage_point(self.arc_start_at_radius(point));
-                self.accept_stage_point(point)?;
-                self.capture_anchor_vertex(point);
+                self.accept_intermediate_point(point, construction)?;
             }
             return Ok(None);
         }

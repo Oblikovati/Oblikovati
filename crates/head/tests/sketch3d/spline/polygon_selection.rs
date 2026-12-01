@@ -229,11 +229,6 @@ fn chooser_lists_point_and_one_curve(world: &mut ApplicationWorld) {
     assert_eq!(cands[1].kind, GuiSpatialCandidateKind::Curve);
 }
 
-#[when("the user chooses the Point candidate")]
-fn choose_point_candidate(world: &mut ApplicationWorld) {
-    dispatch_spatial(world, GuiSpatialSketchAction::SelectCandidate(0));
-}
-
 #[then("the chooser closes and the endpoint is selected in blue while the spline curve remains unselected")]
 fn chooser_closed_endpoint_selected(world: &mut ApplicationWorld) {
     let st = spatial_state(world);

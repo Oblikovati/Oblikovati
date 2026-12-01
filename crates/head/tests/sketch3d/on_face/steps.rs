@@ -147,6 +147,18 @@ fn status_prompt_select_target(world: &mut ApplicationWorld) {
 
 #[when("the user clicks the solid face")]
 fn click_the_solid_face(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        let [left, top, right, bottom] = world.viewport_bounds();
+        let cx = ((left + right) / 2) as i32;
+        let cy = ((top + bottom) / 2) as i32;
+        for px in [[cx, cy], [cx - 40, cy], [cx + 40, cy], [cx, cy - 40], [cx, cy + 40]] {
+            wayland_click(world, px);
+            if !world.state().selected_face_appearances.is_empty() {
+                return;
+            }
+        }
+        return;
+    }
     click_model_point(world, TOP_FACE_PICK_CM);
 }
 

@@ -130,12 +130,22 @@ pub(super) fn surface_label(surface: &HoleTerminationSurface) -> &'static str {
         HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xy) => "1 Surface (XY Plane)",
         HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xz) => "1 Surface (XZ Plane)",
         HoleTerminationSurface::OriginPlane(HoleOriginPlane::Yz) => "1 Surface (YZ Plane)",
+        HoleTerminationSurface::WorkPlane(_) => "1 Surface (Work Plane)",
         HoleTerminationSurface::Face(_) => "1 Surface",
     }
 }
 
 pub(super) fn parse_browser_plane(reference: &str) -> Option<HoleTerminationSurface> {
-    let lower = reference.trim().to_ascii_lowercase();
+    let trimmed = reference.trim();
+    if let Some(raw_id) = trimmed.strip_prefix("datum/v1/")
+        && let Ok(id) = raw_id.parse::<u64>()
+        && id != 0
+    {
+        return Some(HoleTerminationSurface::WorkPlane(
+            oblikovati_model::feature::FeatureId(id),
+        ));
+    }
+    let lower = trimmed.to_ascii_lowercase();
     if lower.contains("xy") {
         Some(HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xy))
     } else if lower.contains("xz") {
@@ -218,4 +228,27 @@ pub(super) fn validate_fields(dialog: &super::HoleDialog) -> Option<&'static str
         return Some("Drill point angle must be between 0° and 180°");
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oblikovati_model::feature::FeatureId;
+
+    #[test]
+    fn parse_browser_plane_accepts_origin_and_custom_work_planes() {
+        assert_eq!(
+            parse_browser_plane("origin/v1/xy"),
+            Some(HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xy))
+        );
+        assert_eq!(
+            parse_browser_plane("datum/v1/7"),
+            Some(HoleTerminationSurface::WorkPlane(FeatureId(7)))
+        );
+        assert_eq!(parse_browser_plane("datum/v1/0"), None);
+        assert_eq!(
+            surface_label(&HoleTerminationSurface::WorkPlane(FeatureId(7))),
+            "1 Surface (Work Plane)"
+        );
+    }
 }

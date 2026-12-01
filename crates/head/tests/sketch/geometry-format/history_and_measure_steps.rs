@@ -298,11 +298,6 @@ fn color_dropdown_entries_offered(world: &mut ApplicationWorld) {
     }
 }
 
-#[when("the user choose Select")]
-fn user_choose_select(world: &mut ApplicationWorld) {
-    pick_popup_item(world, "Select");
-}
-
 #[then("the Color dialog shows Basic colors, Custom colors, OK, Cancel and Define Custom Colors")]
 fn color_dialog_basic_controls(world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(COLOR_WIN).is_some());

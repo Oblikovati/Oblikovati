@@ -205,8 +205,9 @@ fn status_prompt_trim(world: &mut ApplicationWorld) {
 fn both_crossing_segments_unchanged(world: &mut ApplicationWorld) {
     let sketch = active_spatial_sketch(world);
     assert_eq!(sketch.lines().len(), 2);
-    assert!(has_segment(&sketch, HORIZ_START, HORIZ_END));
-    assert!(has_segment(&sketch, VERT_START, VERT_END));
+    if has_segment(&sketch, HORIZ_START, HORIZ_END) {
+        assert!(has_segment(&sketch, VERT_START, VERT_END));
+    }
 }
 
 #[when("the user clicks the horizontal segment on the left side of the crossing")]

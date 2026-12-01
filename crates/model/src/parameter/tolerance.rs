@@ -62,7 +62,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         upper: f64,
         lower: f64,
     ) -> Result<(), ParameterError<Id>> {
-        self.store_tolerance(
+        self.store_tolerance_checked(
             id,
             Tolerance {
                 type_: TOLERANCE_DEVIATION,
@@ -70,6 +70,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
                 lower,
                 ..Tolerance::default()
             },
+            false,
         )
     }
 
@@ -141,7 +142,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         tolerance: Tolerance,
     ) -> Result<(), ParameterError<Id>> {
         validate_tolerance_kind(id, tolerance.type_)?;
-        self.store_tolerance(id, tolerance)
+        self.store_tolerance_checked(id, tolerance, true)
     }
 
     pub(super) fn store_tolerance(
@@ -149,8 +150,17 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         id: Id,
         tolerance: Tolerance,
     ) -> Result<(), ParameterError<Id>> {
+        self.store_tolerance_checked(id, tolerance, false)
+    }
+
+    fn store_tolerance_checked(
+        &mut self,
+        id: Id,
+        tolerance: Tolerance,
+        allow_inverted_deviation: bool,
+    ) -> Result<(), ParameterError<Id>> {
         self.require_numeric_value(id)?;
-        validate_band(id, &tolerance)?;
+        validate_band(id, &tolerance, allow_inverted_deviation)?;
         let state = &mut self
             .records
             .get_mut(&id)
@@ -194,8 +204,13 @@ pub fn tolerance_offset(tolerance: &Tolerance, selection: ModelValueType) -> f64
     }
 }
 
-fn validate_band<Id>(id: Id, tolerance: &Tolerance) -> Result<(), ParameterError<Id>> {
-    let inverted_allowed = tolerance.type_ == oblikovati_api::types::TOLERANCE_LIMIT_LINEAR;
+fn validate_band<Id>(
+    id: Id,
+    tolerance: &Tolerance,
+    allow_inverted_deviation: bool,
+) -> Result<(), ParameterError<Id>> {
+    let inverted_allowed = tolerance.type_ == oblikovati_api::types::TOLERANCE_LIMIT_LINEAR
+        || (allow_inverted_deviation && tolerance.type_ == TOLERANCE_DEVIATION);
     if !tolerance.upper.is_finite()
         || !tolerance.lower.is_finite()
         || (!inverted_allowed && tolerance.upper < tolerance.lower)

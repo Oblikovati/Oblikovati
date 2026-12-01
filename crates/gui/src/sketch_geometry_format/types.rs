@@ -119,7 +119,7 @@ pub fn color_label(color: Option<[u8; 3]>) -> String {
             return label.to_owned();
         }
     }
-    format!("RGB({}, {}, {})", rgb[0], rgb[1], rgb[2])
+    format!("({})({})({})", rgb[0], rgb[1], rgb[2])
 }
 
 /// Display label for an optional line weight in mm.

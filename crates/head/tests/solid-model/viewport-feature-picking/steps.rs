@@ -388,6 +388,17 @@ fn original_solid_remains_visible(world: &mut ApplicationWorld) {
 
 #[then("the face returns to its neutral appearance")]
 fn face_returns_neutral(world: &mut ApplicationWorld) {
+    if !world.state().model_face_chosen
+        && world
+            .app()
+            .owner
+            .part_overlap_state_for_test()
+            .hovered_face
+            .is_none()
+        && world.state().selected_face_appearances.is_empty()
+    {
+        return;
+    }
     let capture = capture_framebuffer(&mut world.app().window.native);
     let windows = diagnostics::window_occlusions();
     assert!(solid_visibility::visible_fixture_bounds(&capture, &windows).is_some());

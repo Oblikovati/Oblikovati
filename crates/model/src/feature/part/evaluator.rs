@@ -1,36 +1,26 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Injected ordered part feature evaluation boundary.
 use super::{PartBlendKind, PartFeatureFailure};
-use crate::feature::{
-    FeatureId,
-    sketch_prism::{PrismBoolean, ResolvedSketchPrism},
+use crate::{
+    feature::{
+        FeatureId,
+        sketch_prism::{PrismBoolean, ResolvedSketchPrism, SurfaceExtrudeBounds},
+    },
+    sketch::SketchPlane,
 };
 macro_rules! unsupported_body_eval {
-    ($($(#[$meta:meta])* $method:ident($input:ty) => $msg:expr;)+) => {
-        $(
-            $(#[$meta])*
-            fn $method(
-                &mut self,
-                _feature: FeatureId,
-                _body: &Self::Body,
-                _input: $input,
-            ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-                Err(PartFeatureFailure::Unsupported($msg.into()))
-            }
-        )+
-    };
-    (@create $($(#[$meta:meta])* $method:ident($input:ty) => $msg:expr;)+) => {
-        $(
-            $(#[$meta])*
-            fn $method(
-                &mut self,
-                _feature: FeatureId,
-                _input: $input,
-            ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
-                Err(PartFeatureFailure::Unsupported($msg.into()))
-            }
-        )+
-    };
+    ($($(#[$meta:meta])* $method:ident($input:ty) => $msg:expr;)+) => {$(
+        $(#[$meta])*
+        fn $method(&mut self, _: FeatureId, _: &Self::Body, _: $input) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+            Err(PartFeatureFailure::Unsupported($msg.into()))
+        }
+    )+};
+    (@create $($(#[$meta:meta])* $method:ident($input:ty) => $msg:expr;)+) => {$(
+        $(#[$meta])*
+        fn $method(&mut self, _: FeatureId, _: $input) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+            Err(PartFeatureFailure::Unsupported($msg.into()))
+        }
+    )+};
 }
 
 /// The model resolves current source inputs; the injected adapter owns kernel construction and validation.
@@ -52,11 +42,7 @@ pub trait PartFeatureEvaluator {
     /// Verify the complete body name before a body-set edit; example: `backend.verify_body_reference(body, key)?`.
     fn verify_body_reference(&self, body: &Self::Body, key: &[u8]) -> Result<(), String>;
     /// Resolve a current named planar face; example: `backend.resolve_planar_face(body, key)?`.
-    fn resolve_planar_face(
-        &self,
-        body: &Self::Body,
-        key: &[u8],
-    ) -> Result<crate::sketch::SketchPlane, String>;
+    fn resolve_planar_face(&self, body: &Self::Body, key: &[u8]) -> Result<SketchPlane, String>;
     /// Resolve a named vertex or circular edge center; example: `backend.resolve_frame_origin(body, key)?`.
     fn resolve_frame_origin(&self, _body: &Self::Body, key: &[u8]) -> Result<[f64; 3], String> {
         Err(format!(
@@ -84,7 +70,7 @@ pub trait PartFeatureEvaluator {
         &self,
         _body: &Self::Body,
         key: &[u8],
-    ) -> Result<crate::sketch::SketchPlane, String> {
+    ) -> Result<SketchPlane, String> {
         Err(format!(
             "torus face key {key:?}: expected an exact torus-midplane resolver"
         ))
@@ -486,6 +472,22 @@ pub trait PartFeatureEvaluator {
     ) -> Result<Vec<Self::Body>, PartFeatureFailure<Self::Failure>> {
         Err(PartFeatureFailure::Unsupported(
             "extrude: expected an available multiple-output evaluator".into(),
+        ))
+    }
+    /// Verify that a named face exists on `body` (planar or curved).
+    fn verify_face_reference(&self, _: &Self::Body, _: &[u8]) -> Result<(), String> {
+        Err("face reference verification: expected a named face evaluator".into())
+    }
+    /// Extrude a sketch profile up to or between non-planar/non-parallel surface(s) (#4224).
+    fn evaluate_prism_to_surface(
+        &mut self,
+        _: FeatureId,
+        _: Option<(&Self::Body, PrismBoolean)>,
+        _: ResolvedSketchPrism<'_>,
+        _: SurfaceExtrudeBounds<'_, Self::Body>,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        Err(PartFeatureFailure::Unsupported(
+            "extrude to curved surface unsupported".into(),
         ))
     }
     /// Construct an isolated result from checked inputs; example: `backend.evaluate_prism(feature.id(), input)?`.

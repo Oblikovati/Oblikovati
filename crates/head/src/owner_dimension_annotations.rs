@@ -46,13 +46,13 @@ impl<
             .filter(|sketch| crate::sketch_scene::sketch_shows(sketch, &called_up, visible))
             .filter(|sketch| !sketch.line_style().dimensions_hidden)
         {
-            collect_dimension_annotations(snapshot, sketch, &mut output);
+            collect_dimension_annotations(snapshot, sketch, self.decimal_comma, &mut output);
         }
         if let Some((_, feature)) = self
             .shown_feature_dimensions
             .filter(|(id, _)| *id == document)
         {
-            collect_feature_annotations(snapshot, feature, &mut output);
+            collect_feature_annotations(snapshot, feature, self.decimal_comma, &mut output);
         }
         match self.dimension_preview_annotation() {
             Ok(Some(label)) => output.labels.push(label),
@@ -122,6 +122,7 @@ fn annotation_value(quantity: oblikovati_model::quantity::Quantity, shown: Strin
 fn collect_feature_annotations(
     snapshot: &DocumentSnapshot,
     feature: oblikovati_model::feature::FeatureId,
+    decimal_comma: bool,
     output: &mut HeadDimensionAnnotations,
 ) {
     let source = snapshot
@@ -132,7 +133,7 @@ fn collect_feature_annotations(
     let Some(sketch) = source else {
         return;
     };
-    collect_dimension_annotations(snapshot, sketch, output);
+    collect_dimension_annotations(snapshot, sketch, decimal_comma, output);
     let Some(last) = output.labels.last().cloned() else {
         return;
     };
@@ -195,10 +196,11 @@ fn feature_depth_text(
 fn collect_dimension_annotations(
     snapshot: &DocumentSnapshot,
     sketch: &PlacedSketch,
+    decimal_comma: bool,
     output: &mut HeadDimensionAnnotations,
 ) {
     for (constraint, parameter) in sketch.geometry().dimensional_constraints() {
-        match dimension_annotation(snapshot, sketch, constraint.id, parameter) {
+        match dimension_annotation(snapshot, sketch, constraint.id, parameter, decimal_comma) {
             Ok(Some(label)) => output.labels.push(label),
             Ok(None) => {}
             Err(cause) => output.declines.push(format!(
@@ -214,8 +216,12 @@ pub(super) fn dimension_annotation(
     sketch: &PlacedSketch,
     id: oblikovati_model::sketch::SketchConstraintId,
     parameter: u64,
+    decimal_comma: bool,
 ) -> Result<Option<HeadDimensionAnnotation>, String> {
     let geometry = sketch.geometry();
+    if is_collapsed_arc_length(geometry, id) {
+        return Ok(None);
+    }
     let Some(position) = geometry
         .dimension_text_point(id)
         .map_err(|cause| cause.to_string())?
@@ -251,8 +257,30 @@ pub(super) fn dimension_annotation(
     let stored = stored_expression(snapshot, state, quantity.dimension);
     let (text, basic_box) = match (&role, &state.health) {
         (GuiDimensionLabelRole::Driven, _) => {
-            let value = annotation_value(quantity, value);
-            let shown = if linear_diameter {
+            use oblikovati_api::types::{
+                DIMENSION_DISPLAY_EXPRESSION, DIMENSION_DISPLAY_NAME,
+                DIMENSION_DISPLAY_PRECISE_VALUE,
+            };
+            let display_mode = snapshot.parameters.settings().dimension_display_type;
+            let value = dimension_tolerance_text::apply_decimal_sep(
+                annotation_value(quantity, value),
+                decimal_comma,
+            );
+            let shown = if display_mode == DIMENSION_DISPLAY_NAME {
+                format!("({})", state.name)
+            } else if display_mode == DIMENSION_DISPLAY_EXPRESSION {
+                format!("({} = {value})", state.name)
+            } else if display_mode == DIMENSION_DISPLAY_PRECISE_VALUE {
+                let precise = snapshot
+                    .parameters
+                    .units()
+                    .format_precise(quantity)
+                    .unwrap_or_else(|_| value.clone());
+                format!(
+                    "({})",
+                    dimension_tolerance_text::apply_decimal_sep(precise, decimal_comma)
+                )
+            } else if linear_diameter {
                 format!("(\u{2300}{value})")
             } else {
                 format!("({value})")
@@ -271,6 +299,7 @@ pub(super) fn dimension_annotation(
                 state,
                 &stored,
                 has_drivers,
+                decimal_comma,
             );
             let text = if linear_diameter {
                 format!("\u{2300}{}", formatted.text)
@@ -315,6 +344,21 @@ pub(super) fn dimension_annotation(
         role,
         edit,
     }))
+}
+fn is_collapsed_arc_length(
+    geometry: &oblikovati_model::sketch::Sketch2D,
+    id: oblikovati_model::sketch::SketchConstraintId,
+) -> bool {
+    geometry.constraints().iter().any(|row| {
+        row.id == id
+            && matches!(row.relation, oblikovati_model::sketch::PlanarConstraint::ArcLength { arc, .. }
+                if geometry.arc(arc).ok().is_some_and(|a| {
+                    let (Ok(c), Ok(s)) = (geometry.point(a.center), geometry.point(a.start)) else {
+                        return false;
+                    };
+                    (s.position[0] - c.position[0]).hypot(s.position[1] - c.position[1]) <= 1e-6
+                }))
+    })
 }
 fn is_linear_diameter(
     geometry: &oblikovati_model::sketch::Sketch2D,

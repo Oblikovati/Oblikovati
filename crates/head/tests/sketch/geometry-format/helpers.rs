@@ -340,9 +340,24 @@ pub(super) fn has_text(haystack: &str, needle: &str) -> bool {
 }
 
 pub(super) fn format_combo_pixel(world: &ApplicationWorld, label: &str) -> [i32; 2] {
-    let needle = compact(label);
-    let label_run = world.run_in_window(FORMAT_WIN, &needle);
-    diagnostics::pointer_pixels([label_run.minimum[0] + 40., label_run.maximum[1] + 12.])
+    let index = match label {
+        "Line Type" => 0,
+        "Color" => 1,
+        "Line Weight" => 2,
+        other => panic!("unknown Format combo label {other:?}"),
+    };
+    let list = diagnostics::window_draw_list(FORMAT_WIN).expect("expected Format expansion window");
+    let mut runs: Vec<_> = world
+        .frame
+        .runs
+        .iter()
+        .filter(|run| run.list == list && run.text != "Pin" && run.text != "Format")
+        .collect();
+    runs.sort_by(|a, b| a.center()[1].total_cmp(&b.center()[1]));
+    let target = runs
+        .get(index)
+        .unwrap_or_else(|| panic!("expected combo {index} ({label}) in Format window"));
+    diagnostics::pointer_pixels(target.center())
 }
 
 pub(super) fn open_format_combo(world: &mut ApplicationWorld, label: &str) {

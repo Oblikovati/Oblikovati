@@ -149,6 +149,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SketchExtend(_)
         | GuiShellAction::SketchSplit(_)
         | GuiShellAction::SketchOffset(_)
+        | GuiShellAction::SketchProjectGeometry(_)
         | GuiShellAction::SketchMirror(_)
         | GuiShellAction::SketchCurvature(_)
         | GuiShellAction::SketchSpline(_)
@@ -157,6 +158,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::PlaceSketchTool(_)
         | GuiShellAction::ToggleSketchFormat(_)
         | GuiShellAction::SketchGeometryFormat(_)
+        | GuiShellAction::SetSketchEntityFormat(_)
         | GuiShellAction::DeleteSketchSelection
         | GuiShellAction::CreateDocument(_)
         | GuiShellAction::CreateProjectTemplate(_)
@@ -272,7 +274,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::PreviewExtrude(_)
         | GuiShellAction::CommitExtrudeDraft(..)
         | GuiShellAction::Extrude { .. }
-        | GuiShellAction::DismissSketchPlacementFailure => {
+        | GuiShellAction::DismissSketchPlacementFailure
+        | GuiShellAction::SelectSketchHudField(_) => {
             return None;
         }
         GuiShellAction::Save => ViewportKey::Save,

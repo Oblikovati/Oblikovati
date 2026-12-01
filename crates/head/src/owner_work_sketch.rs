@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_gui::{
-    GuiCurvatureAction, GuiSketchChamferAction, GuiSketchExtendAction, GuiSketchMirrorAction,
-    GuiSketchOffsetAction, GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTrimAction,
+    GuiCurvatureAction, GuiLineCommand, GuiOriginPlaneKind, GuiSketchChamferAction,
+    GuiSketchEntityFormatPatch, GuiSketchExtendAction, GuiSketchLineStyle, GuiSketchMirrorAction,
+    GuiSketchOffsetAction, GuiSketchPolygonAction, GuiSketchProjectGeometryAction, GuiSketchRepeat,
+    GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTool, GuiSketchTrimAction,
     GuiSplineAction,
 };
+use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
 impl<
     O: TransactionObserver,
@@ -217,16 +220,13 @@ impl<
     fn set_center_point_from_gui(&mut self, point: u64, center: bool) -> Result<bool, String> {
         DesktopOwner::set_center_point_from_gui(self, point, center)
     }
-    fn line_command_from_gui(
-        &mut self,
-        command: oblikovati_gui::GuiLineCommand,
-    ) -> Result<bool, String> {
+    fn line_command_from_gui(&mut self, command: GuiLineCommand) -> Result<bool, String> {
         DesktopOwner::line_command_from_gui(self, command)
     }
     fn select_browser_sketch_from_gui(
         &mut self,
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: DocumentSketchId,
         toggle: bool,
     ) -> Result<bool, String> {
         self.select_browser_sketch(document, sketch, toggle)
@@ -234,15 +234,21 @@ impl<
     fn set_sketch_line_style_from_gui(
         &mut self,
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        style: &oblikovati_gui::GuiSketchLineStyle,
+        sketch: DocumentSketchId,
+        style: &GuiSketchLineStyle,
     ) -> Result<bool, String> {
         self.set_sketch_line_style(document, sketch, style)
+    }
+    fn set_sketch_entity_format_from_gui(
+        &mut self,
+        patch: &GuiSketchEntityFormatPatch,
+    ) -> Result<bool, String> {
+        self.apply_gui_sketch_entity_format(patch)
     }
     fn set_sketch_visibility_from_gui(
         &mut self,
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: DocumentSketchId,
         visible: bool,
     ) -> Result<bool, String> {
         self.set_browser_sketch_visibility(document, sketch, visible)
@@ -250,7 +256,7 @@ impl<
     fn edit_existing_sketch_from_gui(
         &mut self,
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: DocumentSketchId,
     ) -> Result<bool, String> {
         self.begin_sketch_edit(document, sketch)?;
         Ok(true)
@@ -263,12 +269,6 @@ impl<
         action: &oblikovati_gui::GuiDimensionAction,
     ) -> Result<bool, String> {
         self.apply_dimension_intent(action)
-    }
-    fn toggle_sketch_format_from_gui(
-        &mut self,
-        format: oblikovati_model::sketch::SketchCurveFormat,
-    ) -> Result<bool, String> {
-        self.toggle_gui_sketch_format(format)
     }
     crate::work_sketch_geometry_format::sketch_geometry_format_owner_methods!();
     fn place_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
@@ -356,14 +356,14 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_fillet_command(action)
     }
-    fn sketch_polygon_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchPolygonAction,
-    ) -> Result<bool, String> {
+    fn sketch_polygon_from_gui(&mut self, action: GuiSketchPolygonAction) -> Result<bool, String> {
         self.sketch_polygon_command(action)
     }
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
         self.dismiss_sketch_placement_failure_command()
+    }
+    fn select_sketch_hud_field(&mut self, index: usize) -> Result<bool, String> {
+        self.select_sketch_hud_field_command(index)
     }
     fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         self.sketch_trim_command(action)
@@ -376,6 +376,12 @@ impl<
     }
     fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
         self.sketch_offset_command(action)
+    }
+    fn sketch_project_geometry_from_gui(
+        &mut self,
+        action: GuiSketchProjectGeometryAction,
+    ) -> Result<bool, String> {
+        self.sketch_project_geometry_command(action)
     }
     fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
         self.sketch_mirror_command(action)
@@ -418,23 +424,19 @@ impl<
         }
         Ok(started)
     }
-    fn place_sketch_tool_from_gui(
-        &mut self,
-        tool: oblikovati_gui::GuiSketchTool,
-    ) -> Result<bool, String> {
+    fn place_sketch_tool_from_gui(&mut self, tool: GuiSketchTool) -> Result<bool, String> {
         let (document, sketch) = match self.active_sketch_edit() {
             Some(edit) => (edit.document, edit.sketch),
             None => self.gui_command_snapshot()?.placement_sketch_entry().ok_or_else(|| {
                 format!("{tool:?}: expected an active sketch edit or one existing sketch in the active part")
             })?,
         };
-        use oblikovati_gui::GuiSketchTool as Tool;
         match tool {
-            Tool::Fillet => self.start_sketch_fillet(document, sketch)?,
-            Tool::Chamfer => self.start_sketch_chamfer(document, sketch)?,
-            Tool::BridgeCurve => self.start_sketch_bridge_curve(document, sketch)?,
-            Tool::Text => self.start_sketch_text(document, sketch)?,
-            Tool::Polygon => self.start_sketch_polygon(document, sketch)?,
+            GuiSketchTool::Fillet => self.start_sketch_fillet(document, sketch)?,
+            GuiSketchTool::Chamfer => self.start_sketch_chamfer(document, sketch)?,
+            GuiSketchTool::BridgeCurve => self.start_sketch_bridge_curve(document, sketch)?,
+            GuiSketchTool::Text => self.start_sketch_text(document, sketch)?,
+            GuiSketchTool::Polygon => self.start_sketch_polygon(document, sketch)?,
             _ => {
                 let scale = self
                     .files
@@ -448,7 +450,7 @@ impl<
                 self.start_sketch_placement(document, sketch, gui_placement_tool(tool, scale)?)?;
             }
         }
-        self.sketch_memory.repeat_command = Some(oblikovati_gui::GuiSketchRepeat::Placement(tool));
+        self.sketch_memory.repeat_command = Some(GuiSketchRepeat::Placement(tool));
         Ok(true)
     }
     fn edit_sketch_from_gui(&mut self, start: bool) -> Result<bool, String> {
@@ -456,7 +458,7 @@ impl<
             self.finish_sketch_edit()?;
             return Ok(true);
         }
-        self.start_sketch_on_plane_from_gui(oblikovati_gui::GuiOriginPlaneKind::Xy)
+        self.start_sketch_on_plane_from_gui(GuiOriginPlaneKind::Xy)
     }
     fn decline_sketch_edit(&mut self, cause: String) -> Result<(), String> {
         if let Some((document, _, _)) = self.sketch_edit.as_ref() {
@@ -474,13 +476,9 @@ impl<
         self.build_sketch_preview()
     }
     fn take_sketch_scene(&mut self) -> Result<Option<crate::HeadSketchSceneUpdate>, String> {
-        let opened = self
-            .sketch_opened_while_hidden()
-            .or(self.sweep_profile_pick_sketch());
-        let active = self
-            .active_sketch_edit()
-            .map(|edit| edit.sketch)
-            .or(self.sweep_profile_pick_sketch());
+        let sweep = self.sweep_profile_pick_sketch();
+        let opened = self.sketch_opened_while_hidden().or(sweep);
+        let active = self.active_sketch_edit().map(|e| e.sketch).or(sweep);
         let curvature = self.curvature_scene();
         self.sketch_scenes.refresh(
             &mut self.files,

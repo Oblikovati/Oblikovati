@@ -315,7 +315,7 @@ impl SpatialSketch {
         self,
         axis_constraints: Vec<SpatialSketchAxisConstraint>,
     ) -> Result<Self, String> {
-        Self::build_validated(
+        let mut built = Self::build_validated(
             self.id,
             self.name,
             self.points,
@@ -335,7 +335,9 @@ impl SpatialSketch {
             self.length_annotations,
             self.radius_annotations,
             self.visible,
-        )
+        )?;
+        built.set_validated_dimensions(self.dimensions)?;
+        Ok(built)
     }
 
     /// Replace the sketch's helical curves after validating identities and parameters.

@@ -34,11 +34,15 @@ impl<
             return Ok(None);
         }
         let snapshot = session.snapshot();
-        let geometry = snapshot
+        let placed = snapshot
             .sketches
             .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
+            .map_err(|e| e.to_string())?;
+        let geometry = placed.geometry();
+        let projected_entity = target
+            .curve
+            .or(target.point)
+            .and_then(|id| placed.geometry_projection_for(id).map(|proj| proj.entity));
         let point = target.point.filter(|point| geometry.point(*point).is_ok());
         let relations = if let Some(curve) = target.curve {
             let index =
@@ -112,6 +116,7 @@ impl<
                 target.spline_point,
                 target.spline_handle_selected,
             ),
+            projected_entity,
         }))
     }
     pub(super) fn select_sketch_context_glyph(

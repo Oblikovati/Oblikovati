@@ -28,6 +28,19 @@ pub enum SketchPrismExtent {
     },
 }
 
+/// Resolved non-planar or non-parallel surface bound for `ToFace` / `FromTo` extrusions (#4224).
+pub enum SurfaceExtrudeBound<'a, Body> {
+    Face(&'a Body, &'a [u8]),
+    Plane([f64; 3], [f64; 3]),
+}
+
+/// Resolved bounds for a surface-terminated extrusion (#4224).
+pub struct SurfaceExtrudeBounds<'a, Body> {
+    pub from: Option<SurfaceExtrudeBound<'a, Body>>,
+    pub to: Option<SurfaceExtrudeBound<'a, Body>>,
+    pub direction: SketchPrismDirection,
+}
+
 /// Sides of the sketch plane covered by a through-all Cut.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]

@@ -93,10 +93,12 @@ pub enum GuiShellAction {
     SketchFillet(crate::GuiSketchFilletAction),
     SketchPolygon(crate::GuiSketchPolygonAction),
     DismissSketchPlacementFailure,
+    SelectSketchHudField(usize),
     SketchTrim(crate::GuiSketchTrimAction),
     SketchExtend(crate::GuiSketchExtendAction),
     SketchSplit(crate::GuiSketchSplitAction),
     SketchOffset(crate::GuiSketchOffsetAction),
+    SketchProjectGeometry(crate::GuiSketchProjectGeometryAction),
     SketchCurvature(crate::GuiCurvatureAction),
     SketchSpline(crate::GuiSplineAction),
     SketchText(crate::GuiSketchTextAction),
@@ -456,6 +458,7 @@ pub enum GuiShellAction {
     DeleteSketchSelection,
     ToggleSketchFormat(oblikovati_model::sketch::SketchCurveFormat),
     SketchGeometryFormat(crate::GuiSketchGeometryFormatAction),
+    SetSketchEntityFormat(GuiSketchEntityFormatPatch),
     PlaceSketchTool(crate::GuiSketchTool),
     ConstrainSketch(crate::GuiSketchConstraint),
     Dimension(crate::GuiDimensionAction),
@@ -494,6 +497,3 @@ mod presentation;
 mod reexports;
 mod state;
 pub use reexports::*;
-#[cfg(test)]
-#[path = "../tests/commands/unit.rs"]
-mod tests;

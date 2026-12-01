@@ -18,6 +18,7 @@ pub(crate) struct SketchGeometryFormatDialogs {
     color_dialog: ColorDialog,
     open_color_pending: bool,
     color_open: bool,
+    recent_custom_color: Option<[u8; 3]>,
     select_open: bool,
     selected_type: Option<String>,
     load_open: bool,
@@ -32,6 +33,10 @@ pub(crate) struct SketchGeometryFormatDialogs {
 }
 
 impl SketchGeometryFormatDialogs {
+    pub(crate) fn recent_custom_color(&self) -> Option<[u8; 3]> {
+        self.recent_custom_color
+    }
+
     pub(crate) fn any_open(&self) -> bool {
         self.color_open || self.select_open || self.load_open || self.browse_open
     }
@@ -71,6 +76,12 @@ impl SketchGeometryFormatDialogs {
         if let Some(answer) = self.color_dialog.panel(ui) {
             self.color_open = false;
             if let ColorAnswer::Chosen(rgb) = answer {
+                let is_named = super::types::NAMED_COLORS
+                    .iter()
+                    .any(|&(_, swatch)| swatch == rgb);
+                if !is_named {
+                    self.recent_custom_color = Some(rgb);
+                }
                 actions.push(GuiShellAction::SketchGeometryFormat(
                     GuiSketchGeometryFormatAction::SetColor(Some(rgb)),
                 ));

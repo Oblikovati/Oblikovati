@@ -63,6 +63,7 @@ impl GuiDimensionPropertiesDialog {
             digits,
             &snap.display_unit,
             snap.is_angle,
+            snap.decimal_comma,
         );
         let _disabled = ui.begin_disabled(true);
         ui.input_text("Value", &mut shown).read_only(true).build();
@@ -86,6 +87,7 @@ impl GuiDimensionPropertiesDialog {
     fn on_type_changed(&mut self, new_kind: ToleranceType, snap: &GuiDimensionPropertiesSnapshot) {
         let digits = self.effective_precision(snap).clamp(0, 8) as usize;
         let unit = &snap.display_unit;
+        let comma = snap.decimal_comma;
         self.tol_type = new_kind;
         self.dim_dirty = true;
         if types::is_fit_type(new_kind) {
@@ -104,16 +106,22 @@ impl GuiDimensionPropertiesDialog {
                 snap.is_angle,
                 snap.working_scale,
             );
-            self.upper_text = types::format_with_unit(snap.nominal_display + up, digits, unit);
-            self.lower_text = types::format_with_unit(snap.nominal_display + lo, digits, unit);
+            self.upper_text =
+                types::format_with_unit(snap.nominal_display + up, digits, unit, comma);
+            self.lower_text =
+                types::format_with_unit(snap.nominal_display + lo, digits, unit, comma);
             self.upper_negative = false;
             self.lower_negative = false;
+        } else if new_kind == TOLERANCE_DEVIATION {
+            self.upper_negative = self.committed_tolerance.upper < -1e-12;
+            self.lower_negative = self.committed_tolerance.lower < -1e-12;
         }
     }
 
     pub(super) fn recompute_fit_fields(&mut self, snap: &GuiDimensionPropertiesSnapshot) {
         let digits = self.effective_precision(snap).clamp(0, 8) as usize;
         let unit = &snap.display_unit;
+        let comma = snap.decimal_comma;
         let hole = if self.hole == "N/A" { "" } else { &self.hole };
         let shaft = if self.shaft == "N/A" { "" } else { &self.shaft };
         let nom = types::display_to_working(snap.nominal_display, false, snap.working_scale);
@@ -123,15 +131,17 @@ impl GuiDimensionPropertiesDialog {
         let up = types::working_to_display(band.upper, false, snap.working_scale);
         let lo = types::working_to_display(band.lower, false, snap.working_scale);
         if self.tol_type == TOLERANCE_LIMITS_FITS_SHOW_SIZE {
-            self.upper_text = types::format_with_unit(snap.nominal_display + up, digits, unit);
-            self.lower_text = types::format_with_unit(snap.nominal_display + lo, digits, unit);
+            self.upper_text =
+                types::format_with_unit(snap.nominal_display + up, digits, unit, comma);
+            self.lower_text =
+                types::format_with_unit(snap.nominal_display + lo, digits, unit, comma);
             self.upper_negative = false;
             self.lower_negative = false;
         } else {
             self.upper_negative = up < -1e-12;
             self.lower_negative = lo < -1e-12;
-            self.upper_text = types::format_with_unit(up.abs(), digits, unit);
-            self.lower_text = types::format_with_unit(lo.abs(), digits, unit);
+            self.upper_text = types::format_with_unit(up.abs(), digits, unit, comma);
+            self.lower_text = types::format_with_unit(lo.abs(), digits, unit, comma);
         }
     }
 

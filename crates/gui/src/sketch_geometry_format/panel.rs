@@ -72,7 +72,6 @@ fn line_type_combo(
     let current = &state.sketch_geometry_format.line_type;
     let preview = line_type_label(current);
     let current_is_other = is_other_line_type(current);
-    ui.text("Line Type");
     ui.set_next_item_width(DROPDOWN_WIDTH);
     let Some(_combo) = ui.begin_combo_with_flags(
         "##format-line-type",
@@ -108,7 +107,6 @@ fn color_combo(
 ) -> bool {
     let current = state.sketch_geometry_format.color;
     let preview = color_label(current);
-    ui.text("Color");
     ui.set_next_item_width(DROPDOWN_WIDTH);
     let Some(_combo) =
         ui.begin_combo_with_flags("##format-color", &preview, ComboBoxFlags::HEIGHT_LARGE)
@@ -132,6 +130,15 @@ fn color_combo(
             ));
         }
     }
+    if let Some(custom) = dialogs.recent_custom_color() {
+        let label = color_label(Some(custom));
+        let selected = current == Some(custom);
+        if ui.selectable_config(&label).selected(selected).build() {
+            actions.push(GuiShellAction::SketchGeometryFormat(
+                GuiSketchGeometryFormatAction::SetColor(Some(custom)),
+            ));
+        }
+    }
     if ui.selectable_config("Select").selected(false).build() {
         dialogs.open_color_dialog(current);
     }
@@ -141,12 +148,11 @@ fn color_combo(
 fn line_weight_combo(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) -> bool {
     let current = state.sketch_geometry_format.line_weight_mm;
     let preview = weight_label(current);
-    ui.text("Line Weight");
     ui.set_next_item_width(DROPDOWN_WIDTH);
     let Some(_combo) = ui.begin_combo_with_flags(
         "##format-line-weight",
         &preview,
-        ComboBoxFlags::HEIGHT_REGULAR,
+        ComboBoxFlags::HEIGHT_LARGE,
     ) else {
         return false;
     };

@@ -22,6 +22,22 @@ pub(super) fn resolve_body_slot<B: PartFeatureEvaluator>(
     .map(|(id, ())| id)
 }
 
+pub(super) fn resolve_body_face_slot<B: PartFeatureEvaluator>(
+    bodies: &BTreeMap<BodySlot, B::Body>,
+    lineage: &BodyLineageIndex,
+    backend: &B,
+    reference: &WorkPlaneFaceReference,
+) -> Result<BodySlot, String> {
+    resolve_reference(
+        bodies,
+        lineage,
+        reference.source(),
+        reference.key(),
+        |body| backend.verify_face_reference(body, reference.key()),
+    )
+    .map(|(slot, ())| slot)
+}
+
 pub(super) fn resolve_body_face<B: PartFeatureEvaluator>(
     bodies: &BTreeMap<BodySlot, B::Body>,
     lineage: &BodyLineageIndex,

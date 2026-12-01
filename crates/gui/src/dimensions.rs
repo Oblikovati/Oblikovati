@@ -44,6 +44,7 @@ pub enum GuiDimensionAction {
     CloseProperties,
     ApplyProperties(crate::GuiDimensionPropertiesEdit),
     ApplyDocumentSettings(crate::GuiDocumentDimensionSettings),
+    SetDisplayType(oblikovati_api::types::DimensionDisplayType),
     Apply {
         id: u64,
         expression: String,

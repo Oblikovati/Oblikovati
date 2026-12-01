@@ -42,6 +42,12 @@ macro_rules! forward_owner_sketch_work {
             self.$owner
                 .set_sketch_line_style_from_gui(document, sketch, style)
         }
+        fn set_sketch_entity_format_from_gui(
+            &mut self,
+            patch: &oblikovati_gui::GuiSketchEntityFormatPatch,
+        ) -> Result<bool, String> {
+            self.$owner.set_sketch_entity_format_from_gui(patch)
+        }
         fn start_sketch_on_face_from_gui(
             &mut self,
             document: u64,
@@ -243,6 +249,9 @@ macro_rules! forward_owner_sketch_work {
         fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
             self.$owner.dismiss_sketch_placement_failure()
         }
+        fn select_sketch_hud_field(&mut self, index: usize) -> Result<bool, String> {
+            self.$owner.select_sketch_hud_field(index)
+        }
         fn sketch_trim_from_gui(
             &mut self,
             action: oblikovati_gui::GuiSketchTrimAction,
@@ -266,6 +275,12 @@ macro_rules! forward_owner_sketch_work {
             action: oblikovati_gui::GuiSketchOffsetAction,
         ) -> Result<bool, String> {
             self.$owner.sketch_offset_from_gui(action)
+        }
+        fn sketch_project_geometry_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchProjectGeometryAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_project_geometry_from_gui(action)
         }
         fn sketch_mirror_from_gui(
             &mut self,

@@ -139,6 +139,8 @@ pub struct GuiSketchContext {
     pub close_loop: bool,
     /// Interpolation-spline curve or fit-point/handle actions for this context.
     pub spline: crate::GuiSplineContext,
+    /// Projected geometry entity under the context pointer, when Break Link / Replace Reference apply.
+    pub projected_entity: Option<oblikovati_model::sketch::SketchEntityId>,
 }
 /// One identifiable selectable under the sketch context pointer.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -233,6 +235,20 @@ fn center_point_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
         },
         None => GuiShellAction::ToggleCenterPointFormat,
     });
+}
+fn snap_to_grid_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    let Some(options) = state.sketch_options.as_ref() else {
+        return;
+    };
+    if ui
+        .menu_item_config("Snap to Grid")
+        .selected(options.snap_to_grid)
+        .build()
+    {
+        let mut updated = options.clone();
+        updated.snap_to_grid = !options.snap_to_grid;
+        actions.push(GuiShellAction::SetSketchOptions(updated));
+    }
 }
 fn delete_selection_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     let action = GuiShellAction::DeleteSketchSelection;
@@ -358,6 +374,7 @@ pub(crate) fn canvas_menu(
             && state.marking_menu_display.overflow
                 != oblikovati_model::marking_menu::MarkingMenuOverflow::Full
         {
+            super::project_geometry::context_menu_rows(ui, state, actions);
             return;
         }
     } else if let Some(menu) = &state.sketch_marking_menu {
@@ -375,6 +392,7 @@ pub(crate) fn canvas_menu(
     super::text::edit_menu_row(ui, state, actions);
     super::curvature::context_menu(ui, state, actions);
     super::spline::context_menu(ui, state, actions);
+    super::project_geometry::context_menu_rows(ui, state, actions);
     close_loop_row(ui, state);
     repeat_row(ui, state, actions);
     center_point_row(ui, state, actions);
@@ -384,6 +402,8 @@ pub(crate) fn canvas_menu(
     select_other_row(ui, state, actions);
     isolation_rows(ui, state, actions);
     super::freedom_glyphs::context_menu_row(ui, state, actions);
+    snap_to_grid_row(ui, state, actions);
+    super::dimension_properties::dimension_display_menu(ui, state, actions);
     if ui.menu_item("Measure") {
         actions.push(GuiShellAction::Inspect(GuiInspectAction::StartMeasure));
     }

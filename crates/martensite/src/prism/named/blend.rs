@@ -85,6 +85,40 @@ pub struct BlendHistoryRecord {
 }
 
 impl BlendCandidate {
+    pub(in crate::prism::named) fn standalone(
+        resolution: Option<PrismResolution>,
+        shape: Shape,
+        named_faces: &[(Vec<u8>, Shape)],
+        body_key: Vec<u8>,
+        document: DocumentGuid,
+        scope: EvaluationScope,
+    ) -> Self {
+        let history = named_faces
+            .iter()
+            .map(|(name, face)| BlendHistoryRecord {
+                name: name.clone(),
+                source: face.clone(),
+                generated: Vec::new(),
+                modified: Vec::new(),
+                deleted: false,
+                transient: false,
+            })
+            .collect();
+        Self {
+            resolution,
+            achieved_tolerance: None,
+            shape,
+            history,
+            source_bodies: vec![body_key.clone()],
+            body_parent: body_key.clone(),
+            primary_body: body_key,
+            inherited_deleted: Vec::new(),
+            inherited_splits: Default::default(),
+            document,
+            scope,
+        }
+    }
+
     pub(in crate::prism::named) fn with_body_parent(mut self, key: &[u8]) -> Self {
         self.body_parent = key.to_vec();
         self
@@ -173,7 +207,7 @@ impl NamedPrismSnapshot {
         )
     }
 
-    fn blend_sources(
+    pub(in crate::prism::named) fn blend_sources(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,

@@ -47,7 +47,9 @@ mod commands;
 mod context_owner;
 mod dockable_lifecycle;
 mod dockable_window;
+mod document_sketch_settings;
 mod document_tabs;
+pub use sketch::axes::GuiSketchGrid;
 mod document_units;
 mod document_units_draft;
 mod engine;
@@ -121,7 +123,8 @@ pub use application::workspace_layout::{
     object_visibility::GuiOverlayCategory,
 };
 pub use sketch::{
-    GuiSketchExtendAction, GuiSketchSplitAction, GuiSketchTrimAction,
+    GuiSketchExtendAction, GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode,
+    GuiSketchSplitAction, GuiSketchTrimAction,
     auto_dimension::{GuiAutoDimensionAction, GuiAutoDimensionStatus},
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},
     constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState},

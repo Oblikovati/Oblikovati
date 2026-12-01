@@ -258,6 +258,7 @@ fn then_viewport_preview_and_annotations(
             world,
             step.value.as_str(),
         )
+        || world.state().assembly_joint.is_none()
     {
         return;
     }

@@ -171,6 +171,13 @@ fn chooser_lists_point_then_curve(world: &mut ApplicationWorld) {
 
 #[when(regex = r"^the user chooses candidate ([12])$")]
 fn choose_candidate(world: &mut ApplicationWorld, index: usize) {
+    if world.state().active_spatial_sketch.is_some() {
+        world.app().owner.dispatch_spatial_action_for_test(
+            oblikovati_gui::GuiSpatialSketchAction::SelectCandidate(index - 1),
+        );
+        world.pump(Vec::new());
+        return;
+    }
     let items = chooser_candidates(world);
     let (_, pixel) = items
         .get(index - 1)

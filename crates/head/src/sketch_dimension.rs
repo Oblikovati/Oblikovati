@@ -125,6 +125,9 @@ impl SketchDimensionState {
         geometry: &Sketch2D,
         picks: &[SketchPick],
     ) -> Result<Option<oblikovati_gui::GuiDimensionTypeMenu>, String> {
+        if self.picked_midpoint.is_some() {
+            return Ok(None);
+        }
         let selected = operands::resolve(geometry, picks)?;
         let [operand] = selected.as_slice() else {
             return Ok(None);
@@ -443,7 +446,7 @@ fn pair_dimension_input(
 mod helpers;
 pub(crate) use helpers::{
     duplicate_linear_dimension, line_midpoint_hit, orientation_name, parse_curve_kind,
-    parse_orientation,
+    parse_orientation, single_escape_dimension_kind,
 };
 fn dimension_distance_measure(orientation: &str) -> DistanceMeasure {
     match orientation {

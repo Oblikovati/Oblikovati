@@ -5,8 +5,7 @@ use oblikovati_api::wire::featureargs::GeomFaceSel;
 use oblikovati_model::feature::work_plane::{WorkPlaneFaceReference, WorkPlaneReference};
 use serde_json::Value;
 
-const NORMAL_COS_TOL: f64 = 0.999;
-const PLANE_DIST_TOL_CM: f64 = 1e-3;
+const SURFACE_DIST_TOL_CM: f64 = 1e-2;
 
 #[derive(Default)]
 pub(super) struct ResolvedGeomFaces {
@@ -110,9 +109,15 @@ fn resolve_face<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     };
     owner.ensure_part(files, document).map_err(Error)?;
     let session = files.workspace().session(document).map_err(api_error)?;
-    let scale = session.snapshot().parameters.units().working_scale();
-    let query_point = [point[0] / scale, point[1] / scale, point[2] / scale];
-    let plane_tol = PLANE_DIST_TOL_CM / scale;
+    let units = session.snapshot().parameters.units();
+    let scale = units.working_scale();
+    let pref_point = point.map(|v| {
+        units
+            .from_preferred(v, oblikovati_model::quantity::Dimension::Length)
+            .value
+    });
+    let raw_cm_point = [point[0] / scale, point[1] / scale, point[2] / scale];
+    let dist_tol = (SURFACE_DIST_TOL_CM / scale).max(1e-3);
     let history = session.history();
     let guid = files
         .workspace()
@@ -121,43 +126,36 @@ fn resolve_face<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         .internal_name;
     let current = owner.current_part(files, document).map_err(Error)?;
 
-    let mut best: Option<(bool, f64, f64, Vec<u8>)> = None;
-    for body in current.ordered_bodies() {
-        let face_keys = body.face_reference_keys(history, guid).map_err(Error)?;
-        for key in face_keys {
-            let Ok(plane) = body.face_plane(history, guid, &key) else {
+    type FaceMatch = (bool, f64, f64, Vec<u8>);
+    let find_best = |query_point: [f64; 3]| -> Result<Option<FaceMatch>, Error> {
+        let mut best: Option<FaceMatch> = None;
+        for body in current.ordered_bodies() {
+            let Some(candidate) = body
+                .match_face_by_point_and_normal(history, guid, query_point, unit_normal, dist_tol)
+                .map_err(Error)?
+            else {
                 continue;
             };
-            let face_normal = plane.normal();
-            let dot = dot3(face_normal, unit_normal);
-            if dot.abs() < NORMAL_COS_TOL {
-                continue;
-            }
-            let plane_origin = plane.recipe().origin;
-            let plane_dist = dot3(sub3(query_point, plane_origin), face_normal).abs();
-            if plane_dist > plane_tol {
-                continue;
-            }
-            let center = body
-                .face_bounds_center(history, guid, &key)
-                .unwrap_or(plane_origin);
-            let center_dist = dist3(query_point, center);
-            let flipped = dot < 0.0;
             let replace = match &best {
                 None => true,
-                Some((best_flipped, best_center, best_plane, _)) => {
-                    (flipped, center_dist, plane_dist) < (*best_flipped, *best_center, *best_plane)
-                }
+                Some((bf, bc, bd, _)) => (candidate.0, candidate.1, candidate.2) < (*bf, *bc, *bd),
             };
             if replace {
-                best = Some((flipped, center_dist, plane_dist, key));
+                best = Some(candidate);
             }
         }
-    }
+        Ok(best)
+    };
+
+    let best = match find_best(pref_point)? {
+        Some(hit) => Some(hit),
+        None if pref_point != raw_cm_point => find_best(raw_cm_point)?,
+        None => None,
+    };
 
     let (_, _, _, matched_key) = best.ok_or_else(|| {
         Error(format!(
-            "extrude {field}: no planar face matched point {point:?} and normal {raw_normal:?}"
+            "extrude {field}: no face matched point {point:?} and normal {raw_normal:?}"
         ))
     })?;
     WorkPlaneFaceReference::new(matched_key)
@@ -202,13 +200,4 @@ fn vec3(values: Option<&[f64]>, field: &str, label: &str) -> Result<[f64; 3], Er
 
 fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let d = sub3(a, b);
-    dot3(d, d).sqrt()
 }
