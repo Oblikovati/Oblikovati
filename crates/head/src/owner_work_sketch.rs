@@ -398,6 +398,12 @@ impl<
     fn create_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
         self.create_selected_sketch_block(name)
     }
+    fn sketch_block_action_from_gui(
+        &mut self,
+        action: &oblikovati_gui::GuiSketchBlockAction,
+    ) -> Result<bool, String> {
+        self.handle_sketch_block_action(action)
+    }
     fn explode_sketch_block_from_gui(
         &mut self,
         document: u64,
@@ -438,27 +444,25 @@ impl<
             GuiSketchTool::Text => self.start_sketch_text(document, sketch)?,
             GuiSketchTool::Polygon => self.start_sketch_polygon(document, sketch)?,
             _ => {
-                let scale = self
+                let session = self
                     .files
                     .workspace()
                     .session(document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot()
-                    .parameters
-                    .units()
-                    .working_scale();
+                    .map_err(|e| e.to_string())?;
+                let scale = session.snapshot().parameters.units().working_scale();
                 self.start_sketch_placement(document, sketch, gui_placement_tool(tool, scale)?)?;
             }
         }
+        self.remember_circle_tool(tool);
         self.sketch_memory.repeat_command = Some(GuiSketchRepeat::Placement(tool));
         Ok(true)
     }
     fn edit_sketch_from_gui(&mut self, start: bool) -> Result<bool, String> {
-        if !start {
-            self.finish_sketch_edit()?;
-            return Ok(true);
+        if start {
+            self.start_sketch_on_plane_from_gui(GuiOriginPlaneKind::Xy)
+        } else {
+            self.finish_editing_block_or_sketch()
         }
-        self.start_sketch_on_plane_from_gui(GuiOriginPlaneKind::Xy)
     }
     fn decline_sketch_edit(&mut self, cause: String) -> Result<(), String> {
         if let Some((document, _, _)) = self.sketch_edit.as_ref() {

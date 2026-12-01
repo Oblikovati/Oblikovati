@@ -37,6 +37,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.select_block_geometry_from_gui(*active)
         }
         GuiShellAction::CreateSketchBlock(name) => owner.create_sketch_block_from_gui(name),
+        GuiShellAction::SketchBlock(action) => owner.sketch_block_action_from_gui(action),
         GuiShellAction::ExplodeSketchBlock {
             document,
             sketch,

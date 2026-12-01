@@ -25,10 +25,15 @@ pub(crate) fn sketch_tool_flyout_button(
         crate::ribbon_command_layout::RibbonAppearance::Normal => [108., 20.],
         _ => icons.appearance.cell(0).1,
     };
+    let active_primary = if primary == GuiSketchTool::Circle {
+        state.sketch_block.last_circle_tool.unwrap_or(primary)
+    } else {
+        primary
+    };
     icons.command_button(
         ui,
         primary.label(),
-        GuiShellAction::PlaceSketchTool(primary),
+        GuiShellAction::PlaceSketchTool(active_primary),
         state,
         size,
         actions,

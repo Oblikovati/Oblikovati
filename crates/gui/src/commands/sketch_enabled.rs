@@ -35,10 +35,36 @@ pub(super) fn delete_selection(state: &GuiCommandState) -> bool {
 pub(super) fn create_block(state: &GuiCommandState, name: &str) -> bool {
     state.sketch_at_ready
         && !state.transaction_open
-        && !name.trim().is_empty()
         && !name.contains('\0')
-        && !state.sketch_block_names.iter().any(|item| item == name)
         && !state.sketch_selection.entities.is_empty()
+}
+
+pub(super) fn sketch_block_action(
+    state: &GuiCommandState,
+    action: &crate::GuiSketchBlockAction,
+) -> bool {
+    use crate::GuiSketchBlockAction;
+    match action {
+        GuiSketchBlockAction::SetPickMode { .. } => {
+            state.sketch_at_ready && !state.transaction_open
+        }
+        GuiSketchBlockAction::Create { name, .. } => create_block(state, name),
+        GuiSketchBlockAction::ResetCreateFailure => true,
+        GuiSketchBlockAction::EditBlock { definition, .. } => {
+            state.sketch_at_ready
+                && !state.transaction_open
+                && state.sketch_block.editing_block.is_none()
+                && state
+                    .sketch_block_names
+                    .iter()
+                    .any(|item| item == definition)
+        }
+        GuiSketchBlockAction::SetDefinitionColor { name, .. } => {
+            state.document.is_some()
+                && !state.transaction_open
+                && state.sketch_block_names.iter().any(|item| item == name)
+        }
+    }
 }
 
 pub(super) fn select_browser_block(

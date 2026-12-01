@@ -105,6 +105,7 @@ impl GuiShellAction {
             Self::SelectBlockGeometry(false) => true,
             Self::SelectBlockGeometry(true) => state.sketch_at_ready && !state.transaction_open,
             Self::CreateSketchBlock(name) => sketch_enabled::create_block(state, name),
+            Self::SketchBlock(action) => sketch_enabled::sketch_block_action(state, action),
             Self::SetDocumentUnits { document, .. } => {
                 state.document == Some(*document)
                     && state.document_units.is_some()

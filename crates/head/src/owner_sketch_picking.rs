@@ -160,17 +160,18 @@ impl<
         if self.placement_active() || window.navigation_active() {
             return Ok(false);
         }
-        let Some(edit) = self.active_sketch_edit() else {
+        let (Some(edit), Some((position, mode))) =
+            (self.active_sketch_edit(), ordinary_click(event))
+        else {
             return Ok(false);
         };
-        let Some((position, mode)) = ordinary_click(event) else {
-            return Ok(false);
-        };
-        let mode = if self.block_selection == Some(edit) {
-            SelectionClickMode::Toggle
-        } else {
-            mode
-        };
+        if self.try_pick_block_insertion_point(edit, position, window)? {
+            return Ok(true);
+        }
+        let mode = self
+            .block_selection
+            .filter(|&b| b == edit)
+            .map_or(mode, |_| SelectionClickMode::Toggle);
         let picked = if self.block_selection != Some(edit)
             && let Some((sketch, candidates)) = window.hovered_constraint_glyphs()
             && sketch == edit.sketch

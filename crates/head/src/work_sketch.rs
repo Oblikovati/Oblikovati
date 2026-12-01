@@ -40,26 +40,26 @@ pub trait HeadSketchWork {
     ) -> (bool, Option<oblikovati_gui::GuiShellAction>) {
         (false, None)
     }
-    /// Start repeated block placement; example: `work.place_sketch_block_from_gui("Rib")?`.
     fn place_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
         missing_sketch_owner(&format!("block {name:?}"))
     }
-    /// Group the selected sketch geometry; example: `work.create_sketch_block_from_gui("Block1")?`.
     fn create_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
         missing_sketch_owner(&format!("block name {name:?}"))
     }
-    /// Explode a selected browser placement; example: `work.explode_sketch_block_from_gui(document, sketch, instance)`.
+    fn sketch_block_action_from_gui(
+        &mut self,
+        action: &oblikovati_gui::GuiSketchBlockAction,
+    ) -> Result<bool, String> {
+        missing_sketch_owner(&format!("block action {action:?}"))
+    }
     fn explode_sketch_block_from_gui(
         &mut self,
         document: u64,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
         instance: oblikovati_model::sketch::SketchEntityId,
     ) -> Result<bool, String> {
-        missing_sketch_owner(&format!(
-            "block instance {instance:?} in {sketch:?}/{document}"
-        ))
+        missing_sketch_owner(&format!("block {instance:?} in {sketch:?}/{document}"))
     }
-    /// Explode the block offered by a current canvas context; example: `work.explode_sketch_context_from_gui(token, instance)`.
     fn explode_sketch_context_from_gui(
         &mut self,
         token: u64,
@@ -67,7 +67,6 @@ pub trait HeadSketchWork {
     ) -> Result<bool, String> {
         missing_sketch_owner(&format!("block context {token}, instance {instance:?}"))
     }
-    /// Apply a document sketch settings draft; example: `work.set_document_sketch_settings_from_gui(id, &old, &settings)?`.
     fn set_document_sketch_settings_from_gui(
         &mut self,
         document: u64,

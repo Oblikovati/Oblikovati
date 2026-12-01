@@ -37,8 +37,12 @@ const SAMPLE_PIXELS_PER_MILLIMETER: f32 = 4.;
 const SAMPLE_WIDTH: f32 = 90.;
 const SAMPLE_ROW: [f32; 2] = [0., 20.];
 const SCALE_FORMAT: &str = "%.2f";
+const VARIES: &str = "Varies...";
 
-fn color_label(style: &GuiSketchLineStyle) -> String {
+fn color_label(style: &GuiSketchLineStyle, mixed: bool) -> String {
+    if mixed {
+        return VARIES.to_owned();
+    }
     let Some(color) = style.color else {
         return DEFAULT.to_owned();
     };
@@ -53,11 +57,19 @@ fn weight_label(weight: Option<f32>) -> String {
         |millimeters| format!("{millimeters} mm"),
     )
 }
+#[derive(Debug, Clone, PartialEq)]
+enum PropertiesTarget {
+    Sketch(DocumentSketchId),
+    BlockDefinition(String),
+}
 #[derive(Debug)]
 struct Editing {
-    sketch: DocumentSketchId,
+    target: PropertiesTarget,
     applied: GuiSketchLineStyle,
     style: GuiSketchLineStyle,
+    applied_mixed_color: bool,
+    mixed_color: bool,
+    mixed_scale: bool,
     scale_shown: f32,
 }
 #[derive(Debug, Default)]
@@ -80,10 +92,33 @@ impl GeometryProperties {
     /// Open on a sketch's present style; example: from its row's Properties.
     pub(crate) fn request(&mut self, sketch: DocumentSketchId, style: GuiSketchLineStyle) {
         self.editing = Some(Editing {
-            sketch,
+            target: PropertiesTarget::Sketch(sketch),
             applied: style.clone(),
             scale_shown: style.scale.unwrap_or(1.),
             style,
+            applied_mixed_color: false,
+            mixed_color: false,
+            mixed_scale: false,
+        });
+        self.opening = true;
+        self.dock_state.set_open(true);
+    }
+    /// Open on a block definition's present properties, including mixed instance states.
+    pub(crate) fn request_block_definition(&mut self, props: crate::GuiBlockDefinitionProperties) {
+        let style = GuiSketchLineStyle {
+            color: props.color,
+            line_type: None,
+            weight: None,
+            scale: props.scale,
+        };
+        self.editing = Some(Editing {
+            target: PropertiesTarget::BlockDefinition(props.name),
+            applied: style.clone(),
+            scale_shown: style.scale.unwrap_or(1.),
+            style,
+            applied_mixed_color: props.mixed_color,
+            mixed_color: props.mixed_color,
+            mixed_scale: props.mixed_color && props.scale.is_none(),
         });
         self.opening = true;
         self.dock_state.set_open(true);
@@ -123,19 +158,17 @@ impl GeometryProperties {
         let mut open = true;
         let mut closed = false;
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            let editing = self
-                .editing
-                .as_mut()
-                .expect("expected geometry properties draft");
-            self.color_opening |= color_row(ui, editing);
-            type_row(ui, editing);
-            weight_row(ui, editing);
-            scale_row(ui, editing);
-            ui.separator();
-            closed = answer_row(ui, state, editing, actions)
-                || (!crate::widget_abi::any_popup_open(ui)
-                    && ui.is_window_focused()
-                    && ui.is_key_pressed_no_repeat(imgui::Key::Escape));
+            if let Some(editing) = self.editing.as_mut() {
+                self.color_opening |= color_row(ui, editing);
+                type_row(ui, editing);
+                weight_row(ui, editing);
+                scale_row(ui, editing);
+                ui.separator();
+                closed = answer_row(ui, state, editing, actions)
+                    || (!crate::widget_abi::any_popup_open(ui)
+                        && ui.is_window_focused()
+                        && ui.is_key_pressed_no_repeat(imgui::Key::Escape));
+            }
             self.color_popup(ui);
         });
         if closed || !open {
@@ -154,6 +187,7 @@ impl GeometryProperties {
             (self.colors.panel(ui), &mut self.editing)
         {
             editing.style.color = Some(color);
+            editing.mixed_color = false;
         }
     }
 }
@@ -169,13 +203,27 @@ fn list_row(ui: &Ui, label: &str, selected: bool) -> bool {
 fn color_row(ui: &Ui, editing: &mut Editing) -> bool {
     let mut selecting = false;
     ui.set_next_item_width(CONTROL_WIDTH);
-    if let Some(_list) = tall_list(ui, "Line Color", &color_label(&editing.style)) {
-        if list_row(ui, DEFAULT, editing.style.color.is_none()) {
+    if let Some(_list) = tall_list(
+        ui,
+        "Line Color",
+        &color_label(&editing.style, editing.mixed_color),
+    ) {
+        if list_row(
+            ui,
+            DEFAULT,
+            !editing.mixed_color && editing.style.color.is_none(),
+        ) {
             editing.style.color = None;
+            editing.mixed_color = false;
         }
         for (name, color) in NAMED_COLORS {
-            if list_row(ui, name, editing.style.color == Some(color)) {
+            if list_row(
+                ui,
+                name,
+                !editing.mixed_color && editing.style.color == Some(color),
+            ) {
                 editing.style.color = Some(color);
+                editing.mixed_color = false;
             }
         }
         selecting = list_row(ui, SELECT, false);
@@ -227,19 +275,27 @@ fn weight_sample_row(ui: &Ui, weight: f32, selected: bool) -> bool {
 }
 /// The value stays beside its box, kept for when Scale is checked again.
 fn scale_row(ui: &Ui, editing: &mut Editing) {
-    let mut scaled = editing.style.scale.is_some();
+    let mut scaled = !editing.mixed_scale && editing.style.scale.is_some();
     if ui.checkbox("Scale", &mut scaled) {
+        editing.mixed_scale = false;
         editing.style.scale = scaled.then_some(editing.scale_shown);
     }
     ui.same_line();
     let _muted = ui.begin_disabled(!scaled);
     ui.set_next_item_width(CONTROL_WIDTH / 2.);
-    let edited = ui
-        .input_float("##line-scale", &mut editing.scale_shown)
-        .display_format(SCALE_FORMAT)
-        .build();
-    if edited && scaled {
-        editing.style.scale = Some(editing.scale_shown);
+    if editing.mixed_scale {
+        let mut varies = VARIES.to_owned();
+        ui.input_text("##line-scale", &mut varies)
+            .read_only(true)
+            .build();
+    } else {
+        let edited = ui
+            .input_float("##line-scale", &mut editing.scale_shown)
+            .display_format(SCALE_FORMAT)
+            .build();
+        if edited && scaled {
+            editing.style.scale = Some(editing.scale_shown);
+        }
     }
 }
 /// True when the dialog closes.
@@ -249,14 +305,33 @@ fn answer_row(
     editing: &mut Editing,
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
-    let changed = editing.style != editing.applied;
+    let changed =
+        editing.style != editing.applied || editing.mixed_color != editing.applied_mixed_color;
     let apply = |editing: &mut Editing, actions: &mut Vec<GuiShellAction>| {
-        actions.push(GuiShellAction::SetSketchLineStyle {
-            document: state.document.unwrap_or(0),
-            sketch: editing.sketch,
-            style: editing.style.clone(),
-        });
+        match &editing.target {
+            PropertiesTarget::Sketch(sketch) => {
+                actions.push(GuiShellAction::SetSketchLineStyle {
+                    document: state.document.unwrap_or(0),
+                    sketch: *sketch,
+                    style: editing.style.clone(),
+                });
+            }
+            PropertiesTarget::BlockDefinition(name) => {
+                actions.push(GuiShellAction::SketchBlock(
+                    crate::GuiSketchBlockAction::SetDefinitionColor {
+                        name: name.clone(),
+                        color: editing.style.color,
+                    },
+                ));
+                if editing.style.color.is_some() {
+                    editing.mixed_scale = false;
+                    editing.style.scale = Some(1.0);
+                    editing.scale_shown = 1.0;
+                }
+            }
+        }
         editing.applied = editing.style.clone();
+        editing.applied_mixed_color = editing.mixed_color;
     };
     let ok = crate::widget_abi::button(ui, "OK", [80., 0.]);
     ui.same_line();
@@ -295,11 +370,12 @@ mod tests {
     #[test]
     fn labels_name_a_style_as_its_lists_do() {
         let mut style = GuiSketchLineStyle::default();
-        assert_eq!(color_label(&style), DEFAULT);
+        assert_eq!(color_label(&style, false), DEFAULT);
+        assert_eq!(color_label(&style, true), VARIES);
         style.color = Some([255, 0, 0]);
-        assert_eq!(color_label(&style), "Red");
+        assert_eq!(color_label(&style, false), "Red");
         style.color = Some([1, 2, 3]);
-        assert_eq!(color_label(&style), CUSTOM);
+        assert_eq!(color_label(&style, false), CUSTOM);
         assert_eq!(weight_label(None), DEFAULT);
         assert_eq!(weight_label(Some(0.25)), "0.25 mm");
     }

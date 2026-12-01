@@ -14,6 +14,7 @@ pub enum GuiShellAction {
     SelectInferenceGeometry(Option<Vec<u64>>),
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
     CreateSketchBlock(String),
+    SketchBlock(crate::GuiSketchBlockAction),
     ExplodeSketchBlock {
         document: u64,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,

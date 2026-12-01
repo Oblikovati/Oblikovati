@@ -89,6 +89,8 @@ mod copy_helpers;
 mod copy_hourglass_steps;
 #[path = "copy/precise_steps.rs"]
 mod copy_precise_steps;
+#[path = "create-block/mod.rs"]
+mod create_block;
 #[path = "degrees-of-freedom/steps.rs"]
 mod degrees_of_freedom;
 #[path = "dimension-aligned/steps.rs"]

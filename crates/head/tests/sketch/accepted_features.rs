@@ -19,6 +19,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "constraint-state-display",
     "construction",
     "copy",
+    "create-block",
     "degrees-of-freedom",
     "dimension-aligned",
     "dimension-angular",

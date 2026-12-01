@@ -418,17 +418,19 @@ impl<
         locks: Vec<Option<oblikovati_model::history::SketchPlacementFieldLock>>,
     ) -> Result<bool, String> {
         use super::placement::PlacementFailure;
-        match self.try_commit_sketch_placement(tool.document, tool.sketch, &recipe, &locks) {
-            Ok(_) => {}
-            Err(PlacementFailure::Choice(index)) => {
-                self.set_pending_dimension(
-                    tool,
-                    index,
-                    crate::placement_input::PendingDimensionPlacement::Recipe { recipe, locks },
-                )?;
-                return Ok(false);
+        if self.is_editing_block(tool.document, tool.sketch) {
+            self.commit_recipe_to_editing_block(tool.document, tool.sketch, &recipe)?;
+        } else {
+            match self.try_commit_sketch_placement(tool.document, tool.sketch, &recipe, &locks) {
+                Ok(_) => {}
+                Err(PlacementFailure::Choice(index)) => {
+                    let placement =
+                        crate::placement_input::PendingDimensionPlacement::Recipe { recipe, locks };
+                    self.set_pending_dimension(tool, index, placement)?;
+                    return Ok(false);
+                }
+                Err(PlacementFailure::Other(error)) => return Err(error),
             }
-            Err(PlacementFailure::Other(error)) => return Err(error),
         }
         let generation = self
             .files

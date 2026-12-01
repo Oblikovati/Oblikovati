@@ -193,6 +193,9 @@ fn cancel(world: &mut ApplicationWorld) {
         return;
     }
     for title in [
+        "Create Block Failure",
+        "Create Block",
+        "Geometry Properties",
         "Open Line Type File",
         "Load Line Types",
         "Select Line Type",
@@ -222,16 +225,20 @@ fn cancel(world: &mut ApplicationWorld) {
 
 #[when("the user click Apply")]
 fn apply_settings(world: &mut ApplicationWorld) {
-    if super::super::diagnostics::window_geometry("Dimension Properties").is_some() {
-        let pos = super::super::diagnostics::pointer_pixels(
-            world
-                .run_in_window("Dimension Properties", "Apply")
-                .center(),
-        );
-        world.click(pos);
-        world.pump(Vec::new());
-        world.pump(Vec::new());
-        return;
+    for title in [
+        "Create Block",
+        "Geometry Properties",
+        "Dimension Properties",
+    ] {
+        if super::super::diagnostics::window_geometry(title).is_some() {
+            let pos = super::super::diagnostics::pointer_pixels(
+                world.run_in_window(title, "Apply").center(),
+            );
+            world.click(pos);
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
     }
     let candidate = world.state().curvature_settings;
     native_click_text(world, "Apply");

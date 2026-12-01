@@ -153,7 +153,7 @@ impl BrowserTree<'_> {
         self.origin(view, actions);
         browser_import::third_party_folder(self.ui, self.browser, self.expansion);
         self.parameters();
-        self.blocks(actions);
+        self.blocks(view, actions);
         self.sketches(view, actions);
         self.features(view, actions);
         if let Some(sg) = self.state.shape_generator.as_ref() {

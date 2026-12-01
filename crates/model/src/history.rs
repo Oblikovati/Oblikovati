@@ -31,6 +31,7 @@ mod revolve_create;
 mod scalar_ownership;
 mod shell_create;
 mod sketch_block_create;
+pub use sketch_block_create::SketchBlockCreationOptions;
 mod sketch_block_explode;
 mod sketch_create;
 mod sketch_current_geometry;

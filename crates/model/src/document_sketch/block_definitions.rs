@@ -9,14 +9,20 @@ use crate::sketch::SketchEntityId;
 #[derive(Clone, Debug, PartialEq)]
 pub struct SketchBlockDefinition {
     name: String,
+    description: String,
+    insertion_point_visible: bool,
     geometry: Sketch2D,
     pub(super) color: Option<oblikovati_api::types::Color>,
 }
-/// Saved definition; example: `SketchBlockDefinitionRecipe { name: "Rib".into(), geometry: None, color: None }`.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+/// Saved definition; example: `SketchBlockDefinitionRecipe { name: "Rib".into(), ..Default::default() }`.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SketchBlockDefinitionRecipe {
     pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub insertion_point_visible: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub geometry: Option<SketchRecipe>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -26,6 +32,14 @@ impl SketchBlockDefinition {
     /// Return the registry name; example: `assert_eq!(definition.name(), "Rib")`.
     pub fn name(&self) -> &str {
         &self.name
+    }
+    /// Return the optional user description; example: `definition.description()`.
+    pub fn description(&self) -> &str {
+        &self.description
+    }
+    /// Whether the block insertion point marker is visible; example: `definition.insertion_point_visible()`.
+    pub fn insertion_point_visible(&self) -> bool {
+        self.insertion_point_visible
     }
     /// Return definition-local geometry; example: `definition.geometry().entity_ids()`.
     pub fn geometry(&self) -> &Sketch2D {
@@ -43,7 +57,14 @@ impl DocumentSketches {
     }
     /// Add an empty definition; example: `sketches.define_empty_block("Rib")?`.
     pub fn define_empty_block(&mut self, name: &str) -> Result<usize, SketchError> {
-        validate_name(name)?;
+        self.define_empty_block_inner(name, false)
+    }
+    fn define_empty_block_inner(
+        &mut self,
+        name: &str,
+        allow_empty_name: bool,
+    ) -> Result<usize, SketchError> {
+        validate_name(name, allow_empty_name)?;
         if self.block_definitions.iter().any(|item| item.name == name) {
             return Err(SketchError::Definition(format!(
                 "block definition {name:?}: expected a unique name"
@@ -52,10 +73,27 @@ impl DocumentSketches {
         let index = self.block_definitions.len();
         self.block_definitions.push(SketchBlockDefinition {
             name: name.into(),
+            description: String::new(),
+            insertion_point_visible: false,
             geometry: Sketch2D::default(),
             color: None,
         });
         Ok(index)
+    }
+    /// Mutably borrow one block definition's geometry for in-place block editing.
+    pub fn block_definition_geometry_mut(
+        &mut self,
+        name: &str,
+    ) -> Result<&mut Sketch2D, SketchError> {
+        self.block_definitions
+            .iter_mut()
+            .find(|item| item.name == name)
+            .map(|item| &mut item.geometry)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "block definition {name:?}: expected an existing name"
+                ))
+            })
     }
     /// Capture a selection in definition-local identities without changing the source sketch.
     /// Example: `sketches.capture_block_definition("Rib", sketch, &[line])?;`.
@@ -73,7 +111,19 @@ impl DocumentSketches {
         name: &str,
         geometry: Sketch2D,
     ) -> Result<usize, SketchError> {
-        let index = self.define_empty_block(name)?;
+        self.define_block_geometry_with_metadata(name, String::new(), false, geometry, false)
+    }
+    pub(crate) fn define_block_geometry_with_metadata(
+        &mut self,
+        name: &str,
+        description: String,
+        insertion_point_visible: bool,
+        geometry: Sketch2D,
+        allow_empty_name: bool,
+    ) -> Result<usize, SketchError> {
+        let index = self.define_empty_block_inner(name, allow_empty_name)?;
+        self.block_definitions[index].description = description;
+        self.block_definitions[index].insertion_point_visible = insertion_point_visible;
         self.block_definitions[index].geometry = geometry;
         Ok(index)
     }
@@ -112,6 +162,8 @@ impl DocumentSketches {
             .iter()
             .map(|item| SketchBlockDefinitionRecipe {
                 name: item.name.clone(),
+                description: item.description.clone(),
+                insertion_point_visible: item.insertion_point_visible,
                 geometry: (!item.geometry.owned_entity_ids().is_empty())
                     .then(|| item.geometry.recipe()),
                 color: item.color.clone(),
@@ -153,7 +205,9 @@ impl DocumentSketches {
                     item.name
                 )));
             }
-            let index = self.define_empty_block(&item.name)?;
+            let index = self.define_empty_block_inner(&item.name, true)?;
+            self.block_definitions[index].description = item.description.clone();
+            self.block_definitions[index].insertion_point_visible = item.insertion_point_visible;
             self.block_definitions[index].geometry = geometry;
             self.set_block_definition_color(&item.name, item.color.clone())?;
         }
@@ -166,12 +220,21 @@ impl DocumentSketches {
                 .iter()
                 .zip(&other.block_definitions)
                 .all(|(a, b)| {
-                    a.name == b.name && a.color == b.color && a.geometry.same_recipe(&b.geometry)
+                    a.name == b.name
+                        && a.description == b.description
+                        && a.insertion_point_visible == b.insertion_point_visible
+                        && a.color == b.color
+                        && a.geometry.same_recipe(&b.geometry)
                 })
     }
 }
-fn validate_name(name: &str) -> Result<(), SketchError> {
-    if name.trim().is_empty() || name.contains('\0') {
+fn validate_name(name: &str, allow_empty: bool) -> Result<(), SketchError> {
+    let invalid_empty = if allow_empty {
+        !name.is_empty() && name.trim().is_empty()
+    } else {
+        name.trim().is_empty()
+    };
+    if invalid_empty || name.contains('\0') {
         return Err(SketchError::Definition(format!(
             "block definition name {name:?}: expected nonempty text without NUL"
         )));
