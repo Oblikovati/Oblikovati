@@ -17,7 +17,9 @@ impl<O: TransactionObserver> DocumentSession<O> {
         let geometry = placed.geometry();
         match target {
             SketchPickTarget::Entity(id) => {
-                geometry.entity_kind(id)?;
+                if placed.image(id).is_none() {
+                    geometry.entity_kind(id)?;
+                }
             }
             SketchPickTarget::BlockInstance(id) => {
                 if !placed

@@ -455,6 +455,9 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::SketchFillet(_) => state.sketch_fillet.is_some(),
         GuiShellAction::SketchPolygon(_) => state.sketch_polygon.is_some(),
         GuiShellAction::SketchBlock(action) => action.enabled(state),
+        GuiShellAction::SketchImage(action) => {
+            crate::sketch::image_state::action_enabled(state, action)
+        }
         GuiShellAction::SketchEquationCurve(_) => crate::sketch::equation_curve::enabled(state),
         GuiShellAction::DismissSketchPlacementFailure => state.sketch_placement_failure.is_some(),
         GuiShellAction::SelectSketchHudField(_) => state.sketch_hud.is_some(),

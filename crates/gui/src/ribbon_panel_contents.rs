@@ -70,16 +70,15 @@ pub(crate) fn draw_panel_content(
             );
             return opened;
         }
-        RibbonPanel::Insert => muted_icon_commands(
-            ui,
-            origin,
-            owners.icons,
-            &[
-                ("Image", Some(crate::icons::IconGlyph::InsertImage)),
-                ("Points", Some(crate::icons::IconGlyph::Point)),
-            ],
-            false,
-        ),
+        RibbonPanel::Insert => {
+            crate::sketch::image_dialog::ribbon_insert_panel(
+                ui,
+                origin,
+                state,
+                owners.icons,
+                actions,
+            );
+        }
         RibbonPanel::ManageInsert => {
             muted::manage_insert_commands(ui, origin, state, owners.icons, actions)
         }

@@ -37,6 +37,7 @@ pub(super) fn sketch_row(
         .insert(row.id.0, [ui.item_rect_min(), ui.item_rect_max()]);
     sketch_context_menu(ui, state, row, view, action, actions);
     block_instances(ui, state, row.id, actions);
+    super::browser_sketch_images::sketch_images(ui, state, row.id, actions);
     rectangular_patterns(ui, state, row.id, actions);
     circular_patterns(ui, state, row.id, actions);
     curves_on_face(ui, state, row.id, actions);

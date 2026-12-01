@@ -125,6 +125,22 @@ impl<
             .workspace()
             .session(tool.edit.document)
             .map_err(|e| e.to_string())?;
+        if let Ok(placed) = session.snapshot().sketches.get(tool.edit.sketch)
+            && !tool.entities.is_empty()
+            && tool.entities.iter().all(|id| placed.image(*id).is_some())
+        {
+            let rects: Vec<[[f64; 2]; 4]> = tool
+                .entities
+                .iter()
+                .filter_map(|id| placed.image(*id))
+                .map(|img| img.corners().map(|c| [c[0] + vector[0], c[1] + vector[1]]))
+                .collect();
+            return crate::owner::sketch_tools_gui::sketch_image::props::image_boundary_preview(
+                tool.edit.plane,
+                &rects,
+            )
+            .ok_or_else(|| "move image preview: failed to build preview".into());
+        }
         let preview = if self.sketch_memory.move_copy {
             session
                 .preview_sketch_copy(tool.edit.sketch, &tool.entities, vector)
@@ -188,7 +204,36 @@ impl<
         tool: &mut SketchMoveState,
         vector: [f64; 2],
     ) -> Result<(), String> {
-        if !self.sketch_memory.move_copy
+        let image_ids: Vec<SketchEntityId> = self
+            .files
+            .workspace()
+            .session(tool.edit.document)
+            .ok()
+            .and_then(|s| s.snapshot().sketches.get(tool.edit.sketch).ok())
+            .map(|placed| {
+                tool.entities
+                    .iter()
+                    .copied()
+                    .filter(|id| placed.image(*id).is_some())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !image_ids.is_empty() && image_ids.len() == tool.entities.len() {
+            let sketch = tool.edit.sketch;
+            self.files
+                .commands(tool.edit.document)
+                .map_err(|e| e.to_string())?
+                .run("Move", |snapshot, _| {
+                    for id in &image_ids {
+                        snapshot
+                            .sketches
+                            .translate_image(sketch, *id, vector)
+                            .map_err(|e| e.to_string())?;
+                    }
+                    Ok::<(), String>(())
+                })
+                .map_err(|e| e.to_string())?;
+        } else if !self.sketch_memory.move_copy
             && tool.remove_constraints
             && !tool.blocking_constraints.is_empty()
         {

@@ -164,6 +164,9 @@ impl<
             }
             Some(SketchToolState::Text(tool)) => self.process_sketch_text(tool, event, window),
             Some(SketchToolState::Block(tool)) => self.process_block_placement(tool, event, window),
+            Some(SketchToolState::Image(tool)) => {
+                self.process_sketch_image_placement(tool, event, window)
+            }
             Some(SketchToolState::Move(tool)) => self.process_sketch_move(tool, event, window),
             Some(SketchToolState::Copy(tool)) => self.process_sketch_copy(tool, event, window),
             Some(SketchToolState::Rotate(tool)) => self.process_sketch_rotate(tool, event, window),

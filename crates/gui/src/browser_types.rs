@@ -43,6 +43,8 @@ pub struct GuiModelBrowser {
     pub silhouette_curves: Vec<GuiBrowserSilhouetteCurve>,
     /// 2D equation curves owned by each planar sketch.
     pub equation_curves: Vec<GuiBrowserEquationCurve>,
+    /// Placed raster images owned by each planar sketch.
+    pub images: Vec<crate::GuiBrowserSketchImage>,
     pub features: Vec<GuiBrowserFeature>,
     /// Authored datum features currently marked hidden in the model.
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,

@@ -21,6 +21,15 @@ macro_rules! sketch_geometry_format_work_methods {
                 "sketch block {action:?}: expected an active sketch owner"
             ))
         }
+        /// Apply a 2D Sketch Image action from the ribbon, chooser, properties, or browser.
+        fn sketch_image_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchImageAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "sketch image {action:?}: expected an active sketch owner"
+            ))
+        }
     };
 }
 macro_rules! sketch_geometry_format_owner_methods {
@@ -42,6 +51,12 @@ macro_rules! sketch_geometry_format_owner_methods {
             action: &oblikovati_gui::GuiSketchBlockAction,
         ) -> Result<bool, String> {
             self.sketch_block_command(action)
+        }
+        fn sketch_image_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchImageAction,
+        ) -> Result<bool, String> {
+            self.sketch_image_command(action)
         }
     };
 }

@@ -35,6 +35,8 @@ pub use native_services::NativeAddInDesktop;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod addin_discovery;
 mod arguments;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+pub(crate) mod sketch_image_decode;
 pub use arguments::{HeadCommand, HeadOptions, parse_arguments};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod camera_automation;

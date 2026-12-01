@@ -220,8 +220,15 @@ impl<
             ScaleStage::Factor(_) => GuiSketchScaleStage::Factor,
             ScaleStage::ConstrainedRejection => GuiSketchScaleStage::ConstrainedRejection,
         };
+        let has_image = self
+            .files
+            .workspace()
+            .session(tool.edit.document)
+            .ok()
+            .and_then(|s| s.snapshot().sketches.get(tool.edit.sketch).ok())
+            .is_some_and(|placed| tool.entities.iter().any(|id| placed.image(*id).is_some()));
         let apply_enabled = matches!(tool.stage, ScaleStage::Factor(_))
-            && tool.factor_value.is_some()
+            && tool.factor_value.is_some_and(|v| !has_image || v > 0.0)
             && !tool.factor_invalid;
         Some(GuiSketchScaleStatus {
             stage,

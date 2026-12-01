@@ -41,6 +41,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "geometry-format",
     "geometry-properties",
     "horizontal",
+    "image",
     "insert-block",
     "line",
     "line-midpoint",

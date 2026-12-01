@@ -342,6 +342,31 @@ impl<
         factor: f64,
     ) -> Option<ViewportSketchPreview> {
         let session = self.files.workspace().session(tool.edit.document).ok()?;
+        if let Ok(placed) = session.snapshot().sketches.get(tool.edit.sketch)
+            && !tool.entities.is_empty()
+            && tool.entities.iter().all(|id| placed.image(*id).is_some())
+        {
+            if factor <= 0.0 {
+                return None;
+            }
+            let rects: Vec<[[f64; 2]; 4]> = tool
+                .entities
+                .iter()
+                .filter_map(|id| placed.image(*id))
+                .map(|img| {
+                    img.corners().map(|c| {
+                        [
+                            base[0] + (c[0] - base[0]) * factor,
+                            base[1] + (c[1] - base[1]) * factor,
+                        ]
+                    })
+                })
+                .collect();
+            return crate::owner::sketch_tools_gui::sketch_image::props::image_boundary_preview(
+                tool.edit.plane,
+                &rects,
+            );
+        }
         let opts = Self::scale_options(tool);
         let preview = session
             .preview_sketch_scale(tool.edit.sketch, &tool.entities, base, factor, &opts)
@@ -391,12 +416,44 @@ impl<
             self.sketch_memory.scale_recent_factors.truncate(6);
         }
         let edit = tool.edit;
-        let opts = Self::scale_options(&tool);
-        let commit = self
+        let image_ids: Vec<SketchEntityId> = self
             .files
-            .commands(edit.document)
-            .map_err(|e| e.to_string())?
-            .scale_sketch_entities(edit.sketch, &tool.entities, base, factor, &opts);
+            .workspace()
+            .session(edit.document)
+            .ok()
+            .and_then(|s| s.snapshot().sketches.get(edit.sketch).ok())
+            .map(|placed| {
+                tool.entities
+                    .iter()
+                    .copied()
+                    .filter(|id| placed.image(*id).is_some())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let commit: Result<(), String> =
+            if !image_ids.is_empty() && image_ids.len() == tool.entities.len() {
+                self.files
+                    .commands(edit.document)
+                    .map_err(|e| e.to_string())?
+                    .run("Scale", |snapshot, _| {
+                        for id in &image_ids {
+                            snapshot
+                                .sketches
+                                .scale_image(edit.sketch, *id, base, factor)
+                                .map_err(|e| e.to_string())?;
+                        }
+                        Ok::<(), String>(())
+                    })
+                    .map_err(|e| e.to_string())
+            } else {
+                let opts = Self::scale_options(&tool);
+                self.files
+                    .commands(edit.document)
+                    .map_err(|e| e.to_string())?
+                    .scale_sketch_entities(edit.sketch, &tool.entities, base, factor, &opts)
+                    .map(|_| ())
+                    .map_err(|e| e.to_string())
+            };
         match commit {
             Ok(_) => {
                 tool.generation = self.capture_sketch_tool_context()?.1;

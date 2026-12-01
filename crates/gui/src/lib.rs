@@ -486,3 +486,4 @@ mod model_state_table_rows;
 pub use sketch::edit_coordinate_system::{
     GuiSketchCoordAction, GuiSketchCoordState, GuiSketchCoordTarget, GuiSketchCoordView,
 };
+pub use sketch::image_state::*;

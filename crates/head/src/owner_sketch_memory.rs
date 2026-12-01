@@ -67,6 +67,7 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub equation: crate::owner::sketch_tools_gui::equation_curve::SketchEquationCurveSession,
     pub block_autoproject: bool,
     pub block_definition_edit: Option<crate::owner::block_placement::BlockDefinitionEdit>,
+    pub image: crate::owner::sketch_tools_gui::sketch_image::SketchImageSession,
 }
 
 impl Default for SketchCommandMemory {
@@ -125,6 +126,7 @@ impl Default for SketchCommandMemory {
             equation: Default::default(),
             block_autoproject: true,
             block_definition_edit: None,
+            image: Default::default(),
         }
     }
 }

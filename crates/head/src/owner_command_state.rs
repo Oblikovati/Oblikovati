@@ -96,6 +96,7 @@ impl<
             sketch_block_names: browser_selection::gui_sketch_block_names(session),
             sketch_block_created: self.block_dialog.created.clone(),
             sketch_block: self.gui_sketch_block_state(session),
+            sketch_image: self.gui_sketch_image_state(Some(document), None),
             sketch_block_placement: self.gui_sketch_block_placement_status(),
             sketch_pattern_created: self.pattern_result,
             sketch_pattern_available: true,
