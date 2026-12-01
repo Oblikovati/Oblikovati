@@ -43,7 +43,7 @@ fn brep_section_delete_faces_silhouette_offset_ruled_imprint_identical_and_defin
     assert!(!sec_wires.is_empty());
     for w in sec_wires {
         let pts = w.points.as_ref().unwrap();
-        for triple in pts.chunks_exact(3) {
+        for triple in pts.as_chunks::<3>().0 {
             approx(triple[2], 1.0, 1e-4);
         }
     }

@@ -335,10 +335,10 @@ impl SketchGeometryFormatDialogs {
                     .enter_returns_true(true)
                     .build();
                 ui.same_line();
-                if crate::widget_abi::button(ui, "Open##lin-browse", [72., 0.]) || file_enter {
-                    if self.load_selected_lin_file() {
-                        close_now = true;
-                    }
+                if (crate::widget_abi::button(ui, "Open##lin-browse", [72., 0.]) || file_enter)
+                    && self.load_selected_lin_file()
+                {
+                    close_now = true;
                 }
                 ui.same_line();
                 if crate::widget_abi::button(ui, "Cancel##lin-browse", [72., 0.]) {
