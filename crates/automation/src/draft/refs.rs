@@ -26,6 +26,8 @@ pub(super) enum PullDirectionArg {
     Geom(GeomFaceSelector),
 }
 
+const SUPPORTED_NEUTRAL_PLANES: &str = "origin plane (origin/plane/xy, origin/plane/xz, origin/plane/yz), work plane (plane/<index>, datum/v1/<id>: fixed-frame, offset, angle), or planar face reference";
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn resolve_parting_tool<
     O: TransactionObserver,
@@ -76,7 +78,11 @@ pub(super) fn resolve_parting_tool<
             .snapshot();
         return resolve_work_plane_parting(snapshot, trimmed);
     }
-    let face = crate::reference_bytes::hex_bytes(trimmed)?;
+    let face = crate::reference_bytes::hex_bytes(trimmed).map_err(|_| {
+        Error(format!(
+            "draft neutral plane {raw:?}: unsupported plane kind; supported kinds: {SUPPORTED_NEUTRAL_PLANES}"
+        ))
+    })?;
     let candidate_body = crate::hole::current_face_body(owner, files, document, guid, &face)?;
     if candidate_body != target_body {
         return Err(Error(format!(
@@ -301,11 +307,15 @@ fn resolve_work_plane_parting(
             ))),
             SketchPlacement::WorkPlane(id) => Ok(Some(DraftPartingTool::WorkPlane(id))),
             _ => Err(Error(format!(
-                "draft partingTool {trimmed:?}: expected a work plane"
+                "draft partingTool {trimmed:?}: unsupported plane kind; supported kinds: {SUPPORTED_NEUTRAL_PLANES}"
             ))),
         };
     }
-    let id = crate::datums::resolve_work_plane_reference(snapshot, trimmed)?;
+    let id = crate::datums::resolve_work_plane_reference(snapshot, trimmed).map_err(|cause| {
+        Error(format!(
+            "draft neutral plane {trimmed:?}: {cause}; supported kinds: {SUPPORTED_NEUTRAL_PLANES}"
+        ))
+    })?;
     Ok(Some(DraftPartingTool::WorkPlane(id)))
 }
 

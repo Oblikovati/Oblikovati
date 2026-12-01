@@ -98,9 +98,20 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         feature: FeatureId,
         definition: &crate::feature::draft::DraftDefinition,
     ) -> Result<(), PartFeatureFailure<Failure>> {
-        let input = definition
+        let mut input = definition
             .resolve()
             .map_err(PartFeatureFailure::DraftInput)?;
+        if let Some(crate::feature::draft::DraftPartingTool::WorkPlane(plane_id)) =
+            input.parting_tool
+        {
+            use crate::feature::work_plane::WorkPlaneResolver;
+            let frame = self.datums.plane(plane_id).map_err(|cause| {
+                PartFeatureFailure::DraftInput(format!(
+                    "draft neutral work plane {plane_id:?}: {cause}; supported neutral plane kinds: origin plane, work plane (fixed-frame, offset, angle), or planar face"
+                ))
+            })?;
+            input.parting_work_plane = Some((frame.recipe().origin, frame.normal()));
+        }
         let slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,

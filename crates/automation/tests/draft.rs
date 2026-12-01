@@ -4,6 +4,8 @@ use oblikovati_api::{client::Client, json::JsonValue, wire::AddFeatureArgs};
 use oblikovati_automation::FileHost;
 use serde_json::json;
 
+#[path = "draft/custom_work_planes.rs"]
+mod custom_work_planes;
 #[path = "draft/harness.rs"]
 mod harness;
 use harness::{add_extruded_block_40x20x30_mm, current_volume_and_normals, part_workspace_mm};
