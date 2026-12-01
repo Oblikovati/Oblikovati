@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Desktop Wayland BDD bindings for Part Modify Draft scenarios (draft-01..draft-06, #3918).
+//! Desktop Wayland BDD bindings for Part Modify Draft scenarios (draft-01..draft-11, #3918, #4228).
+mod priority;
+mod priority_fixtures;
 mod setup;
 
 use super::super::*;

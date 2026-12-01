@@ -24,6 +24,7 @@ fn evaluate_draft_volume(
         angle_mode,
         direction_flipped: false,
         automatic_blending: true,
+        tangent_propagation: true,
     };
     let definition = DraftDefinition::from_recipe(recipe).unwrap();
     let token = history.begin("FaceDraft").unwrap();

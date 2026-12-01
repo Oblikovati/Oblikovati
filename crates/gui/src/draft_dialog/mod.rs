@@ -32,6 +32,7 @@ pub(crate) struct DraftDialog {
     pub(super) angle_mode: DraftAngleMode,
     pub(super) direction_flipped: bool,
     pub(super) automatic_blending: bool,
+    pub(super) tangent_propagation: bool,
     pub(super) pick_target: GuiDraftPickTarget,
     pub(super) options_expanded: bool,
     preview_hidden: bool,
@@ -58,6 +59,7 @@ impl Default for DraftDialog {
             angle_mode: DraftAngleMode::Absolute,
             direction_flipped: false,
             automatic_blending: true,
+            tangent_propagation: true,
             pick_target: GuiDraftPickTarget::PullDirection,
             options_expanded: false,
             preview_hidden: false,
@@ -100,13 +102,15 @@ impl DraftDialog {
         {
             self.body = Some(seed.body.clone());
             self.mode = seed.mode;
-            self.pull_direction = Some(seed.pull_direction.clone());
+            self.pull_direction =
+                (!seed.pull_direction.is_empty()).then(|| seed.pull_direction.clone());
             self.parting_tool = seed.parting_tool.clone();
             self.faces = seed.faces.clone();
             self.angle = seed.angle.clone();
             self.angle_mode = seed.angle_mode;
             self.direction_flipped = seed.direction_flipped;
             self.automatic_blending = seed.automatic_blending;
+            self.tangent_propagation = seed.tangent_propagation;
             self.pick_target = GuiDraftPickTarget::Faces;
             return;
         }
@@ -119,6 +123,7 @@ impl DraftDialog {
         self.angle_mode = DraftAngleMode::Absolute;
         self.direction_flipped = false;
         self.automatic_blending = true;
+        self.tangent_propagation = true;
         self.pick_target = GuiDraftPickTarget::PullDirection;
     }
 
@@ -154,7 +159,8 @@ impl DraftDialog {
 
     pub(super) fn faces_selector_enabled(&self) -> bool {
         match self.mode {
-            DraftMode::FixedEdge | DraftMode::FixedPlane => self.pull_direction.is_some(),
+            DraftMode::FixedEdge => self.pull_direction.is_some(),
+            DraftMode::FixedPlane => self.pull_direction.is_some() || self.parting_tool.is_some(),
             DraftMode::PartingTool => self.pull_direction.is_some() && self.parting_tool.is_some(),
         }
     }
@@ -164,12 +170,30 @@ impl DraftDialog {
     }
 
     pub(super) fn sync_pick_target_after_mode_change(&mut self) {
-        if self.pull_direction.is_none() {
-            self.pick_target = GuiDraftPickTarget::PullDirection;
-        } else if self.mode == DraftMode::PartingTool && self.parting_tool.is_none() {
-            self.pick_target = GuiDraftPickTarget::PartingTool;
-        } else {
-            self.pick_target = GuiDraftPickTarget::Faces;
+        match self.mode {
+            DraftMode::FixedEdge => {
+                self.pick_target = if self.pull_direction.is_none() {
+                    GuiDraftPickTarget::PullDirection
+                } else {
+                    GuiDraftPickTarget::Faces
+                };
+            }
+            DraftMode::FixedPlane => {
+                self.pick_target = if self.pull_direction.is_none() && self.parting_tool.is_none() {
+                    GuiDraftPickTarget::PullDirection
+                } else {
+                    GuiDraftPickTarget::Faces
+                };
+            }
+            DraftMode::PartingTool => {
+                self.pick_target = if self.pull_direction.is_none() {
+                    GuiDraftPickTarget::PullDirection
+                } else if self.parting_tool.is_none() {
+                    GuiDraftPickTarget::PartingTool
+                } else {
+                    GuiDraftPickTarget::Faces
+                };
+            }
         }
     }
 
@@ -189,18 +213,28 @@ impl DraftDialog {
             angle_mode: self.angle_mode,
             direction_flipped: self.direction_flipped,
             automatic_blending: self.automatic_blending,
+            tangent_propagation: self.tangent_propagation,
             preview_hidden: self.preview_hidden,
         })
     }
 
     fn consume_picks(&mut self, state: &GuiCommandState, browser_plane: Option<&str>) {
         if let Some(plane_ref) = browser_plane
-            && self.mode == DraftMode::PartingTool
             && let Some(parting_tool) = parse_browser_parting_plane(plane_ref)
         {
-            self.parting_tool = Some(parting_tool);
-            if self.pull_direction.is_some() {
-                self.pick_target = GuiDraftPickTarget::Faces;
+            match self.mode {
+                DraftMode::PartingTool => {
+                    self.parting_tool = Some(parting_tool);
+                    if self.pull_direction.is_some() {
+                        self.pick_target = GuiDraftPickTarget::Faces;
+                    }
+                }
+                DraftMode::FixedPlane => {
+                    self.parting_tool = Some(parting_tool);
+                    self.pull_direction = None;
+                    self.pick_target = GuiDraftPickTarget::Faces;
+                }
+                DraftMode::FixedEdge => {}
             }
         }
         let Some(pick) = &state.draft_pick else {
@@ -216,6 +250,9 @@ impl DraftDialog {
         match self.pick_target {
             GuiDraftPickTarget::PullDirection => {
                 self.pull_direction = Some(pick.face.clone());
+                if self.mode == DraftMode::FixedPlane {
+                    self.parting_tool = None;
+                }
                 self.faces.retain(|f| f != &pick.face);
                 self.sync_pick_target_after_mode_change();
             }
@@ -254,7 +291,7 @@ impl DraftDialog {
         } else {
             305.0
         };
-        let extra_h: f32 = if self.options_expanded { 76.0 } else { 0.0 };
+        let extra_h: f32 = if self.options_expanded { 104.0 } else { 0.0 };
         let height = (base_h + extra_h)
             .min((area.bottom - area.top) - 24.0)
             .max(240.0);

@@ -35,6 +35,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         // Direction with an outer shell wall face cannot preserve the inner shell wall thickness
         // cleanly; verify loop topology if the pull face is a hollow rim on a shelled body.
         if input.mode == DraftMode::FixedEdge
+            && input.has_shell_feature
+            && !input.pull_direction.is_empty()
             && let Ok(loops) =
                 body.face_loop_count(self.history, self.document, &input.pull_direction)
             && loops > 1
@@ -54,6 +56,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             angle_deg: input.angle_deg,
             angle_mode: input.angle_mode,
             direction_flipped: input.direction_flipped,
+            tangent_propagation: input.tangent_propagation,
         };
         let candidate = match body {
             NamedSolid::Prism(body) => body.draft_candidate(self.history, self.document, &request),

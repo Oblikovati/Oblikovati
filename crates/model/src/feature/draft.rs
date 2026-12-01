@@ -34,6 +34,10 @@ pub enum DraftPartingTool {
     Face(Vec<u8>),
 }
 
+fn default_true() -> bool {
+    true
+}
+
 /// Persisted Part Modify Draft recipe (Part program version 57, source version 47).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -53,6 +57,8 @@ pub struct DraftRecipe {
     pub direction_flipped: bool,
     #[serde(default)]
     pub automatic_blending: bool,
+    #[serde(default = "default_true")]
+    pub tangent_propagation: bool,
 }
 
 /// Validated authored Draft definition.
@@ -60,7 +66,7 @@ pub struct DraftRecipe {
 pub struct DraftDefinition {
     recipe: DraftRecipe,
     body_source: FeatureId,
-    pull_source: FeatureId,
+    pull_source: Option<FeatureId>,
     face_sources: Vec<FeatureId>,
     parting_source: Option<FeatureId>,
 }
@@ -76,6 +82,8 @@ pub struct ResolvedDraft {
     pub angle_deg: f64,
     pub angle_mode: DraftAngleMode,
     pub direction_flipped: bool,
+    pub tangent_propagation: bool,
+    pub has_shell_feature: bool,
 }
 
 impl DraftDefinition {
@@ -89,13 +97,24 @@ impl DraftDefinition {
             ));
         }
         let (document, body_source) = reference_identity(&recipe.body, 4, "draft body")?;
-        let (pull_doc, pull_source) =
-            reference_identity(&recipe.pull_direction, 1, "draft pull direction")?;
-        if pull_doc != document {
-            return Err(format!(
-                "draft pull direction document {pull_doc:?}: expected body document {document:?}"
-            ));
-        }
+        let uses_fixed_neutral_plane = recipe.pull_direction.is_empty()
+            && recipe.mode == DraftMode::FixedPlane
+            && matches!(
+                recipe.parting_tool,
+                Some(DraftPartingTool::OriginPlane(_) | DraftPartingTool::WorkPlane(_))
+            );
+        let pull_source = if uses_fixed_neutral_plane {
+            None
+        } else {
+            let (pull_doc, pull_source) =
+                reference_identity(&recipe.pull_direction, 1, "draft pull direction")?;
+            if pull_doc != document {
+                return Err(format!(
+                    "draft pull direction document {pull_doc:?}: expected body document {document:?}"
+                ));
+            }
+            Some(pull_source)
+        };
         if recipe.faces.is_empty() {
             return Err("draft faces: expected at least one face to draft".into());
         }
@@ -105,7 +124,7 @@ impl DraftDefinition {
             if !unique_faces.insert(face) {
                 return Err("draft faces: expected unique face references".into());
             }
-            if face == &recipe.pull_direction {
+            if !recipe.pull_direction.is_empty() && face == &recipe.pull_direction {
                 return Err(
                     "draft faces: pull direction face cannot also be selected as a drafted face"
                         .into(),
@@ -177,7 +196,9 @@ impl DraftDefinition {
     pub fn reads(&self) -> FeatureReadFootprint {
         let mut keys = BTreeSet::new();
         keys.insert(FeatureReadKey::Feature(self.body_source));
-        keys.insert(FeatureReadKey::Feature(self.pull_source));
+        if let Some(pull_source) = self.pull_source {
+            keys.insert(FeatureReadKey::Feature(pull_source));
+        }
         for source in &self.face_sources {
             keys.insert(FeatureReadKey::Feature(*source));
         }
@@ -198,6 +219,8 @@ impl DraftDefinition {
             angle_deg: self.recipe.angle_deg,
             angle_mode: self.recipe.angle_mode,
             direction_flipped: self.recipe.direction_flipped,
+            tangent_propagation: self.recipe.tangent_propagation,
+            has_shell_feature: false,
         })
     }
 }
@@ -241,13 +264,29 @@ mod tests {
             angle_mode: DraftAngleMode::Relative,
             direction_flipped: false,
             automatic_blending: true,
+            tangent_propagation: true,
         };
         let def = DraftDefinition::from_recipe(valid.clone()).unwrap();
         assert_eq!(def.resolve().unwrap().angle_deg, 2.5);
+        assert!(def.resolve().unwrap().tangent_propagation);
         assert!(
             def.reads()
                 .keys()
                 .contains(&FeatureReadKey::Feature(FeatureId(1)))
+        );
+
+        let fixed_work_plane = DraftRecipe {
+            mode: DraftMode::FixedPlane,
+            pull_direction: Vec::new(),
+            parting_tool: Some(DraftPartingTool::WorkPlane(FeatureId(5))),
+            ..valid.clone()
+        };
+        let wp_def = DraftDefinition::from_recipe(fixed_work_plane).unwrap();
+        assert!(
+            wp_def
+                .reads()
+                .keys()
+                .contains(&FeatureReadKey::Feature(FeatureId(5)))
         );
 
         let zero = DraftRecipe {

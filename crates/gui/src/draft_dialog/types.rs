@@ -27,6 +27,7 @@ pub struct GuiDraftEditSeed {
     pub angle_mode: DraftAngleMode,
     pub direction_flipped: bool,
     pub automatic_blending: bool,
+    pub tangent_propagation: bool,
 }
 
 /// Generation-scoped viewport face pick resolved by the desktop owner for Draft.
@@ -54,6 +55,7 @@ pub struct GuiDraftRequest {
     pub angle_mode: DraftAngleMode,
     pub direction_flipped: bool,
     pub automatic_blending: bool,
+    pub tangent_propagation: bool,
     pub preview_hidden: bool,
 }
 

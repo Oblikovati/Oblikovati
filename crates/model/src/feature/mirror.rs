@@ -3,6 +3,7 @@
 use super::{
     FeatureId, FeatureReadFootprint, FeatureReadKey,
     chamfer_options::ResolvedChamfer,
+    draft::ResolvedDraft,
     extrusion_pattern::{ExtrusionPatternOccurrence, validate_sources},
     fillet::reference_identity,
     fillet_options::ResolvedFillet,
@@ -206,6 +207,10 @@ pub enum ResolvedMirrorFeatureKind<'a> {
         source: FeatureId,
         edges: Vec<Vec<u8>>,
         fillet: ResolvedFillet,
+    },
+    Draft {
+        source: FeatureId,
+        draft: ResolvedDraft,
     },
 }
 

@@ -197,21 +197,35 @@ impl<
     }
 
     fn preview_draft(&mut self, request: &GuiDraftRequest) -> Result<DraftOutcome, String> {
-        let Some(pull_direction) = request.pull_direction.clone() else {
-            self.clear_extrusion_preview();
-            return Ok(DraftOutcome::Incomplete);
+        let uses_fixed_plane_tool = request.pull_direction.is_none()
+            && request.mode == DraftMode::FixedPlane
+            && request.parting_tool.is_some();
+        let pull_direction = match request.pull_direction.clone() {
+            Some(face) => face,
+            None if uses_fixed_plane_tool => Vec::new(),
+            None => {
+                self.clear_extrusion_preview();
+                return Ok(DraftOutcome::Incomplete);
+            }
         };
         if request.mode == DraftMode::PartingTool && request.parting_tool.is_none() {
             self.clear_extrusion_preview();
             return Ok(DraftOutcome::Incomplete);
         }
-        if request.faces.is_empty() {
+        let Some(first_face) = request.faces.first() else {
             self.clear_extrusion_preview();
             return Ok(DraftOutcome::Incomplete);
-        }
+        };
         let body = match request.body.clone() {
             Some(body) => body,
-            None => self.resolve_draft_body_for_face(request.document, &pull_direction)?,
+            None => {
+                let reference_face = if pull_direction.is_empty() {
+                    first_face.as_slice()
+                } else {
+                    pull_direction.as_slice()
+                };
+                self.resolve_draft_body_for_face(request.document, reference_face)?
+            }
         };
         let inputs = match seed::request_to_inputs(request, body, pull_direction) {
             Ok(inputs) => inputs,

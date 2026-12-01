@@ -26,6 +26,7 @@ pub struct DraftFeatureInputs {
     pub angle_mode: DraftAngleMode,
     pub direction_flipped: bool,
     pub automatic_blending: bool,
+    pub tangent_propagation: bool,
 }
 
 /// A validated Draft recipe shared by preview and commit.
@@ -66,6 +67,7 @@ pub fn build_draft_definition(inputs: &DraftFeatureInputs) -> Result<DraftDefini
         angle_mode: inputs.angle_mode,
         direction_flipped: inputs.direction_flipped,
         automatic_blending: inputs.automatic_blending,
+        tangent_propagation: inputs.tangent_propagation,
     };
     let definition = DraftDefinition::from_recipe(recipe).map_err(Error)?;
     definition.resolve().map_err(Error)?;

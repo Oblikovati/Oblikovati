@@ -18,6 +18,7 @@ pub(in crate::prism::named) struct DraftRequest<'a> {
     pub angle_deg: f64,
     pub angle_mode: DraftAngleMode,
     pub direction_flipped: bool,
+    pub tangent_propagation: bool,
 }
 
 impl NamedPrismSnapshot {
@@ -60,15 +61,21 @@ pub(super) fn build_draft_candidate(
     let sources = copy_named_sources(&mut copier, input.source)?;
     let body = copier.shape().map_err(|cause| cause.to_string())?.clone();
 
-    let pull_shape = named_face_source(&sources, request.pull_direction, "pull direction")?;
-    let pull_frame = super::super::face_topology::planar_shape_frame(&body, pull_shape)?;
-    let mut pull_vec = pull_frame.normal();
+    let (pull_origin, mut pull_vec) = if !request.pull_direction.is_empty() {
+        let pull_shape = named_face_source(&sources, request.pull_direction, "pull direction")?;
+        let pull_frame = super::super::face_topology::planar_shape_frame(&body, pull_shape)?;
+        (pull_frame.recipe().origin, pull_frame.normal())
+    } else {
+        request.parting_plane.ok_or(
+            "draft neutral plane: expected a resolved origin or work plane; errors during the part update",
+        )?
+    };
     if request.direction_flipped {
         pull_vec = pull_vec.map(|c| -c);
     }
     let pull_dir = Direction3::new(pull_vec[0], pull_vec[1], pull_vec[2])
         .map_err(|cause| format!("draft pull direction: {cause}"))?;
-    let neutral_plane = resolve_neutral_plane(request, pull_frame.recipe().origin, pull_vec)?;
+    let neutral_plane = resolve_neutral_plane(request, pull_origin, pull_vec)?;
     let angle_rad = request.angle_deg.to_radians();
 
     let mut maker = BRepOffsetAPIDraftAngle::with_shape(&body)
@@ -78,7 +85,13 @@ pub(super) fn build_draft_candidate(
         let face = topods::face(shape)
             .map_err(|cause| format!("draft face {key:?}: expected a face: {cause}"))?;
         maker
-            .add(&face, pull_dir, angle_rad, &neutral_plane, true)
+            .add(
+                &face,
+                pull_dir,
+                angle_rad,
+                &neutral_plane,
+                request.tangent_propagation,
+            )
             .map_err(|cause| {
                 format!(
                     "draft face {key:?}, angle {} deg: {cause}; errors during the part update",
@@ -236,9 +249,16 @@ fn validate_draft_inputs(
             unique.len()
         ));
     }
-    let _ = named_face_source(sources, request.pull_direction, "pull direction")?;
+    if !request.pull_direction.is_empty() {
+        let _ = named_face_source(sources, request.pull_direction, "pull direction")?;
+    } else if request.parting_plane.is_none() {
+        return Err(
+            "draft neutral plane: expected a resolved origin or work plane; errors during the part update"
+                .into(),
+        );
+    }
     for key in request.faces {
-        if key.as_slice() == request.pull_direction {
+        if !request.pull_direction.is_empty() && key.as_slice() == request.pull_direction {
             return Err(
                 "draft face matches pull direction face; errors during the part update".into(),
             );

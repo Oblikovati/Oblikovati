@@ -122,32 +122,15 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 "solid mirror: expected at least one mirrored output body".into(),
             ));
         }
-        if definition.replaces_target_body() {
-            if results.len() == 1 {
-                let result = results.remove(0);
-                backend
-                    .verify_body_reference(&result, target_key)
-                    .map_err(PartFeatureFailure::BodyReference)?;
-                self.body_lineage
-                    .replace(target_slot, feature)
-                    .map_err(PartFeatureFailure::BodyReference)?;
-                self.bodies.remove(&target_slot);
-                self.bodies.insert(feature.into(), result);
-            } else {
-                let slots: Vec<_> = (0..results.len())
-                    .map(|index| BodySlot {
-                        feature,
-                        output: index as u32,
-                    })
-                    .collect();
-                let slot_set: BTreeSet<_> = slots.iter().copied().collect();
-                self.body_lineage
-                    .replace_with_outputs(target_slot, feature, slot_set)
-                    .map_err(PartFeatureFailure::BodyReference)?;
-                self.bodies.remove(&target_slot);
-                self.bodies.extend(slots.into_iter().zip(results));
-            }
-            return Ok(());
+        if definition.replaces_target_body() && results.len() == 1 {
+            let result = results.remove(0);
+            return self.commit_mirror_feature_result(
+                backend,
+                feature,
+                target_slot,
+                &[target_key.to_vec()],
+                result,
+            );
         }
         let slots: Vec<_> = (0..results.len())
             .map(|index| BodySlot {
@@ -156,9 +139,16 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             })
             .collect();
         let slot_set: BTreeSet<_> = slots.iter().copied().collect();
-        self.body_lineage
-            .register_outputs(feature, slot_set)
-            .map_err(PartFeatureFailure::BodyReference)?;
+        if definition.replaces_target_body() {
+            self.body_lineage
+                .replace_with_outputs(target_slot, feature, slot_set)
+                .map_err(PartFeatureFailure::BodyReference)?;
+            self.bodies.remove(&target_slot);
+        } else {
+            self.body_lineage
+                .register_outputs(feature, slot_set)
+                .map_err(PartFeatureFailure::BodyReference)?;
+        }
         self.bodies.extend(slots.into_iter().zip(results));
         Ok(())
     }
@@ -172,112 +162,254 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         plane: ResolvedMirrorPlane,
     ) -> Result<(), PartFeatureFailure<Failure>> {
         let recipe = definition.recipe();
-        let first_id = *recipe.sources.first().ok_or_else(|| {
-            PartFeatureFailure::Unsupported("mirror: expected at least one source feature".into())
-        })?;
-        let first = snapshot
-            .work_geometry
-            .get(first_id)
-            .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
-        if matches!(first.definition(), PartFeatureDefinition::SketchPrism(_)) {
-            return self.evaluate_mirror_prisms(snapshot, backend, feature, definition, plane);
-        }
-        if recipe.sources.len() != 1 {
+        if recipe.sources.is_empty() {
             return Err(PartFeatureFailure::Unsupported(
-                "mirror non-extrusion features: expected a single source feature".into(),
+                "mirror: expected at least one source feature".into(),
             ));
         }
-        let (slot, target_key, kind) = match first.definition() {
-            PartFeatureDefinition::SketchEmboss(emboss) => {
-                let (key, source) = emboss.target_body();
-                let slot =
-                    resolve_body_slot(&self.bodies, &self.body_lineage, backend, source, key)
-                        .map_err(PartFeatureFailure::BodyReference)?;
-                let resolved = emboss
-                    .resolve_for_replay(snapshot, &self.datums)
-                    .map_err(PartFeatureFailure::EmbossInput)?;
-                (
-                    slot,
-                    key,
-                    ResolvedMirrorFeatureKind::Emboss {
-                        source: first_id,
-                        emboss: resolved,
-                    },
-                )
-            }
-            PartFeatureDefinition::Chamfer(chamfer) => {
-                let key = chamfer.body();
-                let slot = resolve_body_slot(
-                    &self.bodies,
-                    &self.body_lineage,
-                    backend,
-                    chamfer.body_source(),
-                    key,
-                )
-                .map_err(PartFeatureFailure::BodyReference)?;
-                let resolved = chamfer
-                    .resolve(&snapshot.parameters)
-                    .map_err(PartFeatureFailure::ChamferInput)?;
-                (
-                    slot,
-                    key,
-                    ResolvedMirrorFeatureKind::Chamfer {
-                        source: first_id,
-                        edges: chamfer.edges().to_vec(),
-                        chamfer: resolved,
-                    },
-                )
-            }
-            PartFeatureDefinition::Fillet(fillet) => {
-                let key = fillet.body();
-                let slot = resolve_body_slot(
-                    &self.bodies,
-                    &self.body_lineage,
-                    backend,
-                    fillet.body_source(),
-                    key,
-                )
-                .map_err(PartFeatureFailure::BodyReference)?;
-                let resolved = fillet
-                    .resolve(&snapshot.parameters)
-                    .map_err(PartFeatureFailure::FilletInput)?;
-                (
-                    slot,
-                    key,
-                    ResolvedMirrorFeatureKind::Fillet {
-                        source: first_id,
-                        edges: fillet.edges().to_vec(),
-                        fillet: resolved,
-                    },
-                )
-            }
-            other => {
-                return Err(PartFeatureFailure::Unsupported(format!(
-                    "mirror source {first_id:?} ({}): expected an extrusion, emboss, chamfer, or fillet",
-                    other.kind()
+        let all_prisms = recipe.sources.iter().all(|id| {
+            snapshot
+                .work_geometry
+                .get(*id)
+                .is_ok_and(|f| matches!(f.definition(), PartFeatureDefinition::SketchPrism(_)))
+        });
+        if all_prisms {
+            return self.evaluate_mirror_prisms(snapshot, backend, feature, definition, plane);
+        }
+        self.evaluate_mirror_mixed_features(snapshot, backend, feature, definition, plane)
+    }
+
+    fn evaluate_mirror_mixed_features<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut B,
+        feature: FeatureId,
+        definition: &MirrorDefinition,
+        plane: ResolvedMirrorPlane,
+    ) -> Result<(), PartFeatureFailure<Failure>> {
+        let recipe = definition.recipe();
+        let ordered = order_mirror_sources(snapshot, &recipe.sources);
+        let occurrence = crate::feature::extrusion_pattern::ExtrusionPatternOccurrence {
+            offset: [1, 0],
+            motion: crate::feature::move_body::ResolvedBodyMotion::Reflection {
+                origin: plane.origin,
+                normal: plane.normal,
+            },
+        };
+        let mut slot: Option<BodySlot> = None;
+        let mut target_keys: Vec<Vec<u8>> = Vec::new();
+        let mut working: Option<Body> = None;
+        for source_id in ordered {
+            let authored = snapshot
+                .work_geometry
+                .get(source_id)
+                .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
+            let (source_slot, key) =
+                self.mirror_source_slot(backend, source_id, authored.definition())?;
+            if slot.is_some_and(|existing| existing != source_slot) {
+                return Err(PartFeatureFailure::BodyReference(format!(
+                    "mirror source {source_id:?}: expected all mirrored features on the same body"
                 )));
             }
-        };
-        let input = ResolvedMirrorFeature {
-            plane,
-            compute_method: recipe.compute_method,
-            target: kind,
-        };
-        let body = self.bodies.get(&slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "mirror feature target slot {slot:?}: expected an active body"
-            ))
+            slot = Some(source_slot);
+            target_keys.push(key);
+            let active_body = match working.as_ref() {
+                Some(body) => body,
+                None => self.bodies.get(&source_slot).ok_or_else(|| {
+                    PartFeatureFailure::BodyReference(format!(
+                        "mirror feature target slot {source_slot:?}: expected an active body"
+                    ))
+                })?,
+            };
+            let next = match authored.definition() {
+                PartFeatureDefinition::SketchPrism(prism) => {
+                    let source = self.resolve_mirror_prism_source(
+                        snapshot,
+                        backend,
+                        source_id,
+                        prism,
+                        active_body,
+                    )?;
+                    backend.evaluate_extrusion_pattern(
+                        feature,
+                        active_body,
+                        &[source],
+                        &[occurrence],
+                    )?
+                }
+                other => {
+                    let kind = self.resolve_non_prism_mirror_kind(snapshot, source_id, other)?;
+                    let input = ResolvedMirrorFeature {
+                        plane,
+                        compute_method: recipe.compute_method,
+                        target: kind,
+                    };
+                    backend.evaluate_mirror_feature(feature, active_body, input)?
+                }
+            };
+            working = Some(next);
+        }
+        let slot = slot.ok_or_else(|| {
+            PartFeatureFailure::BodyReference("mirror: expected a source body".into())
         })?;
-        let result = backend.evaluate_mirror_feature(feature, body, input)?;
-        backend
-            .verify_body_reference(&result, target_key)
-            .map_err(PartFeatureFailure::BodyReference)?;
+        let result = working.ok_or_else(|| {
+            PartFeatureFailure::BodyReference("mirror: expected a mirrored result body".into())
+        })?;
+        self.commit_mirror_feature_result(backend, feature, slot, &target_keys, result)
+    }
+
+    fn commit_mirror_feature_result<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+        &mut self,
+        backend: &B,
+        feature: FeatureId,
+        slot: BodySlot,
+        target_keys: &[Vec<u8>],
+        result: Body,
+    ) -> Result<(), PartFeatureFailure<Failure>> {
+        for key in target_keys {
+            backend
+                .verify_body_reference(&result, key)
+                .map_err(PartFeatureFailure::BodyReference)?;
+        }
         self.body_lineage
             .replace(slot, feature)
             .map_err(PartFeatureFailure::BodyReference)?;
         self.bodies.remove(&slot);
         self.bodies.insert(feature.into(), result);
         Ok(())
+    }
+
+    fn mirror_source_slot<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+        &self,
+        backend: &B,
+        source_id: FeatureId,
+        definition: &PartFeatureDefinition,
+    ) -> Result<(BodySlot, Vec<u8>), PartFeatureFailure<Failure>> {
+        let (source_feature, key) = match definition {
+            PartFeatureDefinition::SketchPrism(prism) => {
+                let target = prism.boolean_target().ok_or_else(|| {
+                    PartFeatureFailure::Unsupported(format!(
+                        "mirror source {source_id:?}: expected a Join or Cut extrusion"
+                    ))
+                })?;
+                (target.source(), target.key().to_vec())
+            }
+            PartFeatureDefinition::SketchEmboss(emboss) => {
+                let (key, source) = emboss.target_body();
+                (source, key.to_vec())
+            }
+            PartFeatureDefinition::Chamfer(chamfer) => {
+                (chamfer.body_source(), chamfer.body().to_vec())
+            }
+            PartFeatureDefinition::Fillet(fillet) => (fillet.body_source(), fillet.body().to_vec()),
+            PartFeatureDefinition::Draft(draft) => (draft.body_source(), draft.body().to_vec()),
+            other => {
+                return Err(PartFeatureFailure::Unsupported(format!(
+                    "mirror source {source_id:?} ({}): expected an extrusion, draft, emboss, chamfer, or fillet",
+                    other.kind()
+                )));
+            }
+        };
+        let slot = resolve_body_slot(
+            &self.bodies,
+            &self.body_lineage,
+            backend,
+            source_feature,
+            &key,
+        )
+        .map_err(PartFeatureFailure::BodyReference)?;
+        Ok((slot, key))
+    }
+
+    fn resolve_non_prism_mirror_kind<'a>(
+        &self,
+        snapshot: &'a DocumentSnapshot,
+        source_id: FeatureId,
+        definition: &'a PartFeatureDefinition,
+    ) -> Result<ResolvedMirrorFeatureKind<'a>, PartFeatureFailure<Failure>> {
+        match definition {
+            PartFeatureDefinition::SketchEmboss(emboss) => {
+                let resolved = emboss
+                    .resolve_for_replay(snapshot, &self.datums)
+                    .map_err(PartFeatureFailure::EmbossInput)?;
+                Ok(ResolvedMirrorFeatureKind::Emboss {
+                    source: source_id,
+                    emboss: resolved,
+                })
+            }
+            PartFeatureDefinition::Chamfer(chamfer) => {
+                let resolved = chamfer
+                    .resolve(&snapshot.parameters)
+                    .map_err(PartFeatureFailure::ChamferInput)?;
+                Ok(ResolvedMirrorFeatureKind::Chamfer {
+                    source: source_id,
+                    edges: chamfer.edges().to_vec(),
+                    chamfer: resolved,
+                })
+            }
+            PartFeatureDefinition::Fillet(fillet) => {
+                let resolved = fillet
+                    .resolve(&snapshot.parameters)
+                    .map_err(PartFeatureFailure::FilletInput)?;
+                Ok(ResolvedMirrorFeatureKind::Fillet {
+                    source: source_id,
+                    edges: fillet.edges().to_vec(),
+                    fillet: resolved,
+                })
+            }
+            PartFeatureDefinition::Draft(draft) => {
+                let mut resolved = draft.resolve().map_err(PartFeatureFailure::DraftInput)?;
+                if let Some(crate::feature::draft::DraftPartingTool::WorkPlane(plane_id)) =
+                    resolved.parting_tool
+                {
+                    let frame = self.datums.plane(plane_id).map_err(|cause| {
+                        PartFeatureFailure::DraftInput(format!(
+                            "draft neutral work plane {plane_id:?}: {cause}"
+                        ))
+                    })?;
+                    resolved.parting_work_plane = Some((frame.recipe().origin, frame.normal()));
+                }
+                Ok(ResolvedMirrorFeatureKind::Draft {
+                    source: source_id,
+                    draft: resolved,
+                })
+            }
+            other => Err(PartFeatureFailure::Unsupported(format!(
+                "mirror source {source_id:?} ({}): expected an extrusion, draft, emboss, chamfer, or fillet",
+                other.kind()
+            ))),
+        }
+    }
+
+    fn resolve_mirror_prism_source<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+        &self,
+        snapshot: &'a DocumentSnapshot,
+        backend: &B,
+        source_id: FeatureId,
+        prism: &'a crate::feature::sketch_prism::SketchPrismDefinition,
+        body: &Body,
+    ) -> Result<PatternPrismSource<'a>, PartFeatureFailure<Failure>> {
+        let target = prism.boolean_target().ok_or_else(|| {
+            PartFeatureFailure::Unsupported(format!(
+                "mirror source {source_id:?}: expected a Join or Cut extrusion"
+            ))
+        })?;
+        let resolver = DatumFaceResolver {
+            datums: &self.datums,
+            resolve_face: &|reference: &WorkPlaneFaceReference| {
+                resolve_body_face(&self.bodies, &self.body_lineage, backend, reference)
+            },
+        };
+        let input = prism
+            .resolve_with_datums(snapshot, &self.datums, &resolver, |p, direction| {
+                backend.prism_through_all_span(body, p, direction)
+            })
+            .map_err(PartFeatureFailure::Inputs)?;
+        Ok(PatternPrismSource {
+            source: source_id,
+            prism: input,
+            operation: target.operation(),
+        })
     }
 
     fn evaluate_mirror_prisms<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
@@ -292,12 +424,6 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         let mut slot = None;
         let mut sources = Vec::new();
         let mut target_keys = Vec::new();
-        let resolver = DatumFaceResolver {
-            datums: &self.datums,
-            resolve_face: &|reference: &WorkPlaneFaceReference| {
-                resolve_body_face(&self.bodies, &self.body_lineage, backend, reference)
-            },
-        };
         for source in &recipe.sources {
             let authored = snapshot
                 .work_geometry
@@ -308,19 +434,8 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                     "extrusion pattern source {source:?}: expected an extrusion"
                 )));
             };
-            let target = prism.boolean_target().ok_or_else(|| {
-                PartFeatureFailure::Unsupported(format!(
-                    "extrusion pattern source {source:?}: expected a Join or Cut extrusion"
-                ))
-            })?;
-            let current = resolve_body_slot(
-                &self.bodies,
-                &self.body_lineage,
-                backend,
-                target.source(),
-                target.key(),
-            )
-            .map_err(PartFeatureFailure::BodyReference)?;
+            let (current, key) =
+                self.mirror_source_slot(backend, *source, authored.definition())?;
             if slot.is_some_and(|other| current != other)
                 || !self
                     .body_lineage
@@ -331,18 +446,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                     "extrusion pattern source {source:?}: expected a healthy source on the common current body"
                 )));
             }
-            let body = &self.bodies[&current];
-            let input = prism
-                .resolve_with_datums(snapshot, &self.datums, &resolver, |p, direction| {
-                    backend.prism_through_all_span(body, p, direction)
-                })
-                .map_err(PartFeatureFailure::Inputs)?;
-            sources.push(PatternPrismSource {
-                source: *source,
-                prism: input,
-                operation: target.operation(),
-            });
-            target_keys.push(target.key());
+            sources.push(self.resolve_mirror_prism_source(
+                snapshot,
+                backend,
+                *source,
+                prism,
+                &self.bodies[&current],
+            )?);
+            target_keys.push(key);
             slot = Some(current);
         }
         let slot = slot.ok_or_else(|| {
@@ -361,16 +472,23 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             &sources,
             &[occurrence],
         )?;
-        for key in target_keys {
-            backend
-                .verify_body_reference(&result, key)
-                .map_err(PartFeatureFailure::BodyReference)?;
-        }
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        self.commit_mirror_feature_result(backend, feature, slot, &target_keys, result)
     }
+}
+
+fn order_mirror_sources(snapshot: &DocumentSnapshot, sources: &[FeatureId]) -> Vec<FeatureId> {
+    let features = snapshot.work_geometry.features();
+    let mut ordered: Vec<_> = sources
+        .iter()
+        .enumerate()
+        .map(|(i, &id)| {
+            let pos = features
+                .iter()
+                .position(|f| f.id() == id)
+                .unwrap_or(usize::MAX - sources.len() + i);
+            (pos, id)
+        })
+        .collect();
+    ordered.sort_by_key(|(pos, _)| *pos);
+    ordered.into_iter().map(|(_, id)| id).collect()
 }
