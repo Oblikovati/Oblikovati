@@ -34,6 +34,8 @@ pub(crate) use tangent_arc::TangentArcSource;
 mod pending_dimension;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub(crate) use pending_dimension::{PendingDimensionChoice, PendingDimensionPlacement};
+#[path = "stage_preview.rs"]
+mod stage_preview;
 #[path = "typed_stage.rs"]
 mod typed_stage;
 pub(crate) struct SketchPlacementState {
@@ -47,6 +49,7 @@ pub(crate) struct SketchPlacementState {
     pub plane: SketchPlane,
     pub tool: crate::SketchPlacementTool,
     pub preview: Option<SketchPlacementRecipe>,
+    pub stage_preview: Option<SketchPlacementRecipe>,
     pub resolved_preview: Option<oblikovati_viewport::ViewportSketchPreview>,
     accepted: Vec<[f64; 2]>,
     midpoint_vertex: Option<oblikovati_model::sketch::SketchEntityId>,
@@ -108,6 +111,7 @@ impl SketchPlacementState {
             plane,
             tool,
             preview: None,
+            stage_preview: None,
             resolved_preview: None,
             accepted: Vec::new(),
             midpoint_vertex: None,
@@ -383,6 +387,7 @@ impl SketchPlacementState {
     ) -> Result<Option<SketchPlacementRecipe>, String> {
         self.resolved_preview = None;
         self.preview = None;
+        self.stage_preview = None;
         self.cursor_point = point;
         let Some(point) = point else {
             self.press = None;
@@ -397,6 +402,8 @@ impl SketchPlacementState {
         if self.accepted.len() + 1 < self.tool.point_count() {
             if place {
                 self.accept_intermediate_point(point, construction)?;
+            } else {
+                self.refresh_stage_preview(construction);
             }
             return Ok(None);
         }
@@ -421,6 +428,7 @@ impl SketchPlacementState {
         self.resolved_preview = None;
         self.press = None;
         self.preview = None;
+        self.stage_preview = None;
     }
     pub(crate) fn restart(&mut self, generation: u64) {
         self.resolved_preview = None;
@@ -438,6 +446,7 @@ impl SketchPlacementState {
         self.cursor_vertex = None;
         self.press = None;
         self.preview = None;
+        self.stage_preview = None;
     }
     pub(crate) fn prompt(&self) -> String {
         if self.tool == crate::SketchPlacementTool::Line {
