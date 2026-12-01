@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `features/sketch` on the same native window and owner as the application scenarios.
 use super::*;
+#[path = "acad-import/mod.rs"]
+mod acad_import;
 #[path = "arc-center-point/steps.rs"]
 mod arc_center_point;
 #[path = "arc-tangent/steps.rs"]

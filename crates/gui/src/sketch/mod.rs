@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch commands, one folder per scenario feature under `features/sketch/`.
+pub(crate) mod acad_import;
 pub(crate) mod auto_dimension;
 pub(crate) mod block_placement;
 pub(crate) mod block_state;

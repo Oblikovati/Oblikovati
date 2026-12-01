@@ -479,6 +479,7 @@ impl<
             document_loading: self.gui_document_loading(),
             sketch_coordinate_system: self.gui_sketch_coord_state(document),
             sketch_doctor: self.gui_sketch_doctor_state(),
+            sketch_acad_import: self.gui_sketch_acad_import_state(),
         })
     }
 }

@@ -250,9 +250,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenHelicalCurve) => {
             IconGlyph::Coil
         }
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad) => {
-            IconGlyph::InsertImage
-        }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad)
+        | GuiShellAction::SketchAcadImport(_) => IconGlyph::InsertImage,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Finish) => {
             IconGlyph::FinishSketch
         }

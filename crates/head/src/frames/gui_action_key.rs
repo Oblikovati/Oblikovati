@@ -67,6 +67,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::ExplodeSketchContext { .. }
         | GuiShellAction::Inspect(_)
         | GuiShellAction::SketchDoctor(_)
+        | GuiShellAction::SketchAcadImport(_)
         | GuiShellAction::MeasureSelectedFace { .. }
         | GuiShellAction::OpenFaceProperties { .. }
         | GuiShellAction::CloseFaceProperties

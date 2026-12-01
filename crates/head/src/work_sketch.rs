@@ -485,6 +485,12 @@ pub trait HeadSketchWork {
     fn sketch_preview(&self) -> Option<oblikovati_viewport::ViewportSketchPreview> {
         None
     }
+    fn sketch_acad_import_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchAcadImportAction,
+    ) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch acad import {action:?}"))
+    }
     crate::work_sketch_geometry_format::sketch_geometry_format_work_methods!();
 }
 fn missing_sketch_owner(action: &str) -> Result<bool, String> {

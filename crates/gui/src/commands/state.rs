@@ -2,6 +2,8 @@
 //! Snapshot of command availability and validation.
 use super::*;
 pub use methods::{GuiAuthoringContext, GuiWindowChrome};
+use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_model::sketch::SketchEntityId;
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiCommandState {
@@ -484,15 +486,13 @@ pub struct GuiCommandState {
     pub active_spatial_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
     pub helical_curve_preview: Option<crate::GuiHelicalCurvePreviewState>,
     pub helical_curve_pick: Option<crate::GuiHelicalCurveViewportPick>,
-    pub context_helix: Option<(
-        oblikovati_model::document_sketch::DocumentSketchId,
-        oblikovati_model::sketch::SketchEntityId,
-    )>,
+    pub context_helix: Option<(DocumentSketchId, SketchEntityId)>,
     pub spatial_line: Option<crate::GuiSpatialLineState>,
     /// Active document-loading progress modal; `None` once loading completes.
     pub document_loading: Option<crate::GuiDocumentLoadingState>,
     pub sketch_coordinate_system: crate::GuiSketchCoordState,
     pub sketch_doctor: crate::GuiSketchDoctorState,
+    pub sketch_acad_import: crate::GuiSketchAcadImportState,
 }
 
 #[path = "state_methods.rs"]

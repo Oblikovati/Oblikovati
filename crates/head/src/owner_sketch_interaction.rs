@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+#[path = "owner_sketch_acad_import.rs"]
+pub(crate) mod sketch_acad_import;
 #[path = "owner_sketch_circular_pattern.rs"]
 pub(crate) mod sketch_circular_pattern;
 #[path = "owner_sketch_copy.rs"]
@@ -205,6 +207,9 @@ impl<
             }
             Some(SketchToolState::CloseLoop(tool)) => {
                 self.process_close_loop_event(tool, event, window)
+            }
+            Some(SketchToolState::AcadImport(tool)) => {
+                self.process_sketch_acad_import_event(tool, event)
             }
             Some(SketchToolState::InsertSplinePoint(tool)) => {
                 self.process_insert_point_event(tool, event, window)

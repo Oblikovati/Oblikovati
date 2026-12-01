@@ -489,4 +489,5 @@ pub enum GuiShellAction {
     Home,
     SketchCoordinateSystem(crate::GuiSketchCoordAction),
     SketchDoctor(crate::GuiSketchDoctorAction),
+    SketchAcadImport(crate::GuiSketchAcadImportAction),
 }

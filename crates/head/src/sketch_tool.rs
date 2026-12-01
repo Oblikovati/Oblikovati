@@ -35,6 +35,7 @@ pub(crate) enum SketchToolState {
     Region(Box<crate::sketch_inspect::region_properties::SketchRegionState>),
     SketchDoctor(Box<crate::sketch_inspect::sketch_doctor::SketchDoctorState>),
     CloseLoop(Box<crate::sketch_inspect::sketch_doctor::CloseLoopState>),
+    AcadImport(Box<crate::sketch_inspect::acad_import::SketchAcadImportState>),
     InsertSplinePoint(Box<crate::owner::sketch_tools_gui::sketch_spline::SketchInsertPointState>),
     SplineCloseLoop(Box<crate::owner::sketch_tools_gui::sketch_spline::cv::SketchCloseLoopState>),
 }
@@ -68,6 +69,7 @@ impl SketchToolState {
             Self::Region(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::SketchDoctor(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::CloseLoop(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::AcadImport(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::InsertSplinePoint(tool) => {
                 (tool.edit.document, tool.edit.sketch, tool.generation)
             }
@@ -102,6 +104,7 @@ impl SketchToolState {
             Self::Region(_) => "Region Properties",
             Self::SketchDoctor(_) => "Sketch Diagnostics",
             Self::CloseLoop(_) => "Close Loop",
+            Self::AcadImport(_) => "Import Drawing",
             Self::InsertSplinePoint(_) => "Insert Point",
             Self::SplineCloseLoop(_) => "Close Loop",
             Self::EquationCurve(_) => "Equation Curve",

@@ -483,6 +483,10 @@ mod model_state_table_acceptance;
 mod model_state_table_cells;
 mod model_state_table_extra;
 mod model_state_table_rows;
+pub use sketch::acad_import::{
+    GuiAcadImportUnit, GuiAcadUnitMode, GuiSketchAcadImportAction, GuiSketchAcadImportStage,
+    GuiSketchAcadImportState,
+};
 pub use sketch::edit_coordinate_system::{
     GuiSketchCoordAction, GuiSketchCoordState, GuiSketchCoordTarget, GuiSketchCoordView,
 };
