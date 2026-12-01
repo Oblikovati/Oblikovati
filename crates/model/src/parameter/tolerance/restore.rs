@@ -17,7 +17,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         if tolerance != Tolerance::default() {
             validate_tolerance_kind(id, tolerance.type_)?;
         }
-        validate_band(id, &tolerance)?;
+        validate_band(id, &tolerance, true)?;
         require_selection(selection)?;
         let mut candidate = self.records[&id].state.clone();
         candidate.last_good_value = last_good.map(ParameterValue::Numeric);

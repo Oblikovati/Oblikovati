@@ -206,6 +206,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     pattern_result: Option<(u64, bool)>,
     dimension_serial: u64,
     dimension_properties_target: Option<(u64, u64, u64, u64)>,
+    decimal_comma: bool,
     sketch_formats: oblikovati_api::types::SketchFormatModes,
     sketch_memory: owner_precise_input::SketchCommandMemory,
     sketch_pick_cue: Option<sketch_pick_cue::SketchPickCue>,
@@ -355,6 +356,7 @@ impl<
             pattern_result: None,
             dimension_serial: 0,
             dimension_properties_target: None,
+            decimal_comma: false,
             parked_sketch_edits: Default::default(),
             sketch_edit: None,
         }

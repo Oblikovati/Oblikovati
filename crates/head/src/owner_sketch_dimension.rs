@@ -50,6 +50,7 @@ impl<
             GuiDimensionAction::ApplyDocumentSettings(settings) => {
                 self.apply_document_dimension_settings(settings)
             }
+            GuiDimensionAction::SetDisplayType(mode) => self.set_dimension_display_type(*mode),
             GuiDimensionAction::Apply {
                 id,
                 expression,
@@ -430,6 +431,7 @@ impl<
             sketch,
             constraint.id,
             parameter,
+            self.decimal_comma,
         )?
         .and_then(|label| label.edit)
         .ok_or_else(|| format!("dimension index {index}: expected an editable placed annotation"))

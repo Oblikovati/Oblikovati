@@ -175,13 +175,14 @@ impl GuiDimensionPropertiesDialog {
     fn sync_bound_texts(&mut self, snap: &GuiDimensionPropertiesSnapshot) {
         let digits = self.effective_precision(snap).clamp(0, 8) as usize;
         let unit = &snap.display_unit;
+        let comma = snap.decimal_comma;
         if self.tol_type == TOLERANCE_DEFAULT {
             let val = self
                 .committed_std_tol_display
                 .as_deref()
                 .and_then(types::parse_numeric_field)
                 .unwrap_or(0.0);
-            let text = types::format_with_unit(val, digits, unit);
+            let text = types::format_with_unit(val, digits, unit, comma);
             self.upper_text = text.clone();
             self.lower_text = text;
             self.upper_negative = false;
@@ -195,23 +196,25 @@ impl GuiDimensionPropertiesDialog {
         if types::is_absolute_limits(self.tol_type)
             || self.tol_type == TOLERANCE_LIMITS_FITS_SHOW_SIZE
         {
-            self.upper_text = types::format_with_unit(snap.nominal_display + up_disp, digits, unit);
-            self.lower_text = types::format_with_unit(snap.nominal_display + lo_disp, digits, unit);
+            self.upper_text =
+                types::format_with_unit(snap.nominal_display + up_disp, digits, unit, comma);
+            self.lower_text =
+                types::format_with_unit(snap.nominal_display + lo_disp, digits, unit, comma);
             self.upper_negative = false;
             self.lower_negative = false;
         } else if self.tol_type == TOLERANCE_DEVIATION || types::is_fit_type(self.tol_type) {
             self.upper_negative = up_disp < -1e-12;
             self.lower_negative = lo_disp < -1e-12;
-            self.upper_text = types::format_with_unit(up_disp.abs(), digits, unit);
-            self.lower_text = types::format_with_unit(lo_disp.abs(), digits, unit);
+            self.upper_text = types::format_with_unit(up_disp.abs(), digits, unit, comma);
+            self.lower_text = types::format_with_unit(lo_disp.abs(), digits, unit, comma);
         } else if self.tol_type == TOLERANCE_SYMMETRIC {
-            let text = types::format_with_unit(up_disp.abs(), digits, unit);
+            let text = types::format_with_unit(up_disp.abs(), digits, unit, comma);
             self.upper_text = text.clone();
             self.lower_text = text;
             self.upper_negative = false;
             self.lower_negative = false;
         } else {
-            let zero = types::format_with_unit(0.0, digits, unit);
+            let zero = types::format_with_unit(0.0, digits, unit, comma);
             self.upper_text = zero.clone();
             self.lower_text = zero;
             self.upper_negative = false;
@@ -338,6 +341,29 @@ impl GuiDimensionPropertiesDialog {
             self.failure_detail = None;
             self.failure_expanded = false;
             self.focus_name = true;
+        }
+    }
+}
+
+/// Sketch canvas context-menu submenu for changing the document dimension display mode.
+pub(crate) fn dimension_display_menu(
+    ui: &Ui,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(_menu) = ui.begin_menu("Dimension Display") else {
+        return;
+    };
+    let current = if state.dimension_display_type.0 == 0 {
+        oblikovati_api::types::DIMENSION_DISPLAY_VALUE
+    } else {
+        state.dimension_display_type
+    };
+    for (mode, label) in types::CONTEXT_DISPLAY_MODES {
+        if ui.menu_item_config(label).selected(current == mode).build() {
+            actions.push(GuiShellAction::Dimension(
+                GuiDimensionAction::SetDisplayType(mode),
+            ));
         }
     }
 }

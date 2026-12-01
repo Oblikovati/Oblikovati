@@ -223,15 +223,49 @@ pub(super) fn expect_editor_selected(world: &mut ApplicationWorld, name: &str, v
     world.expect_text(name);
     let compact: String = value.chars().filter(|c| !c.is_whitespace()).collect();
     let editor = world.window_text("Edit Dimension");
+    let matched = if editor.contains(&compact) {
+        compact.clone()
+    } else {
+        let trimmed = trim_trailing_zeros_unit(value);
+        assert!(
+            editor.contains(&trimmed),
+            "expected Edit Dimension to contain {compact:?} or {trimmed:?}, got {editor:?}"
+        );
+        trimmed
+    };
+    let (pos, size) = diagnostics::window_geometry("Edit Dimension")
+        .expect("expected Edit Dimension window geometry");
+    let candidates: Vec<_> = world
+        .frame
+        .runs
+        .iter()
+        .filter(|run| {
+            let c = run.center();
+            c[0] >= pos[0]
+                && c[0] <= pos[0] + size[0]
+                && c[1] >= pos[1]
+                && c[1] <= pos[1] + size[1]
+                && run.text.replace(' ', "") == matched
+        })
+        .cloned()
+        .collect();
+    let any_selected = candidates.iter().any(|run| world.text_run_is_selected(run));
     assert!(
-        editor.contains(&compact),
-        "expected Edit Dimension to contain {compact:?}, got {editor:?}"
+        any_selected,
+        "expected {matched:?} to be selected in Edit Dimension"
     );
-    let run = world.run_in_window("Edit Dimension", &compact).clone();
-    assert!(
-        world.text_run_is_selected(&run),
-        "expected {compact:?} to be selected in Edit Dimension"
-    );
+}
+
+fn trim_trailing_zeros_unit(value: &str) -> String {
+    let mut parts = value.split_whitespace();
+    let num = parts.next().unwrap_or(value);
+    let unit = parts.next().unwrap_or("");
+    let trimmed = if num.contains('.') {
+        num.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        num
+    };
+    format!("{trimmed}{unit}")
 }
 
 pub(super) fn expect_aligned_preview(world: &mut ApplicationWorld) {

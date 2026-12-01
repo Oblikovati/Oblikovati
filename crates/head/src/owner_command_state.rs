@@ -185,6 +185,7 @@ impl<
                 })
                 .collect(),
             dimension_properties: self.dimension_properties_snapshot(),
+            dimension_display_type: self.dimension_display_type(),
             assembly_bom_components: bom::components(&self.files, document),
             authoring: self.gui_authoring_context(document)?,
             undo_label: session.undo_label().map(str::to_owned),
