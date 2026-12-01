@@ -22,4 +22,12 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
     ) -> Result<(), SketchError> {
         self.session.set_browser_feature_selection(feature)
     }
+    /// Toggle one feature row while preserving other selected browser sketches and features.
+    /// Example: `commands.toggle_browser_feature_selection(feature)?;`.
+    pub fn toggle_browser_feature_selection(
+        &mut self,
+        feature: oblikovati_model::feature::FeatureId,
+    ) -> Result<bool, SketchError> {
+        self.session.toggle_browser_feature_selection(feature)
+    }
 }

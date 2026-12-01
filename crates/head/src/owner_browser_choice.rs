@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Apply model browser selections and representation commands.
+#[path = "owner_browser/delete.rs"]
+mod delete;
 use super::*;
 use oblikovati_session::selection::SelectionClickMode;
 impl<
@@ -18,13 +20,13 @@ impl<
     ) -> Result<bool, String> {
         use oblikovati_gui::GuiBrowserChoice::{
             ActivateIpartMember, ActivateModelState, ActivatePartView, AddRigidRelationship, Body,
-            BodyVisible, CopyModelState, CopyPartView, CreateModelState, DatumVisible,
+            BodyVisible, CopyModelState, CopyPartView, CreateModelState, DatumVisible, DeleteItems,
             LockPartView, Nothing, Occurrence, OriginVisible, PartViewAnnotationScale,
             PartViewAutosave, PartViewBodyVisibility, PublishPartView, RenameModelState,
             RenamePartView, RestorePartViewCamera, Root, SavePartViewCamera, SelectOtherChoose,
             SelectOtherOpen, SelectOtherToggleList, SetOccurrenceEnabled, SetOccurrenceGrounded,
             SetOccurrenceSuppressed, SetOccurrenceVisible, ShowFeatureDimensions,
-            SketchDimensionsShown, ToggleModelStateEditScope,
+            SketchDimensionsShown, ToggleFeatureSelection, ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
         if let Body { key, feature, .. } = choice
@@ -249,6 +251,12 @@ impl<
                 .map_err(|cause| cause.to_string())?
                 .set_origin_visibility(*item, *visible);
         }
+        if let ToggleFeatureSelection(feature) = choice {
+            return self.toggle_browser_feature(document, *feature);
+        }
+        if let DeleteItems { sketches, features } = choice {
+            return self.delete_browser_items(document, sketches, features);
+        }
         if let BodyVisible { key, visible } = choice {
             use oblikovati_api::contract::PartDesignView as _;
             let active = self
@@ -300,7 +308,9 @@ impl<
             | ShowFeatureDimensions(_)
             | SketchDimensionsShown { .. }
             | DatumVisible { .. }
+            | DeleteItems { .. }
             | OriginVisible { .. }
+            | ToggleFeatureSelection(_)
             | SetOccurrenceEnabled { .. }
             | SetOccurrenceGrounded { .. }
             | AddRigidRelationship { .. }

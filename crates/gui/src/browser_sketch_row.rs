@@ -28,6 +28,8 @@ pub(super) fn sketch_row(
             .as_ref()
             .is_some_and(|browser| browser.selected_sketches.contains(&row.id)),
     ) {
+        view.selected_origin_row = None;
+        view.origin_folder_chosen = false;
         sketch_activation(ui, state, row.id, &action, actions);
     }
     #[cfg(test)]
@@ -331,6 +333,8 @@ fn sketch_context_menu(
     let may_choose =
         select.dispatchable(state) && state.authoring != crate::GuiAuthoringContext::Sketch;
     if may_choose && ui.is_item_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Right) {
+        view.selected_origin_row = None;
+        view.origin_folder_chosen = false;
         actions.push(select);
     }
     let Some(_popup) = ui.begin_popup_context_item() else {
@@ -377,6 +381,7 @@ fn sketch_context_menu(
     if ui.menu_item("Properties") {
         view.geometry.request(row.id, row.line_style.clone());
     }
+    crate::sketch_delete::sketch_delete_menu(ui, state, row, view, actions);
     muted_menu_item(ui, "Measure");
     sketch_visibility_menu(ui, state, row, actions);
     #[cfg(test)]

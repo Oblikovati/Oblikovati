@@ -104,13 +104,9 @@ impl<
         } else if !browser.bodies.is_empty() {
             browser.appearances = self.gui_appearance_choices(document, None)?;
         }
-        browser.selected_feature = self
-            .files
-            .workspace()
-            .session(document)
-            .ok()
-            .and_then(|session| session.selected_browser_feature());
         if let Ok(session) = self.files.workspace().session(document) {
+            browser.selected_feature = session.selected_browser_feature();
+            browser.selected_features = session.selected_browser_features();
             browser.selected_body = session.selected_browser_body().map(|(_, feature)| feature);
             browser.root_selected = session.browser_root_selected();
         }
