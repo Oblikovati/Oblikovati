@@ -169,3 +169,29 @@ fn captured_center_point_keeps_its_role() {
             .is_center_point(SketchEntityId(1))
     );
 }
+
+#[test]
+fn replace_block_definition_geometry_updates_existing_and_rejects_unknown() {
+    let mut sketches = document();
+    sketches.define_empty_block("Rib").unwrap();
+    let mut updated = oblikovati_model::sketch::Sketch2D::default();
+    updated.add_point(SketchEntityId(1), [1.0, 2.0]).unwrap();
+    updated
+        .add_circle(SketchEntityId(2), SketchEntityId(1), 0.5)
+        .unwrap();
+    sketches
+        .replace_block_definition_geometry("Rib", updated)
+        .unwrap();
+    assert_eq!(
+        sketches.block_definitions()[0].geometry().circles().len(),
+        1
+    );
+    assert!(
+        sketches
+            .replace_block_definition_geometry(
+                "Missing",
+                oblikovati_model::sketch::Sketch2D::default(),
+            )
+            .is_err()
+    );
+}

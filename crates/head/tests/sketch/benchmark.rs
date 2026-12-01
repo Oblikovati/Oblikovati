@@ -177,6 +177,8 @@ mod horizontal_points;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/targets.rs"]
 mod horizontal_targets;
+#[path = "insert-block/mod.rs"]
+mod insert_block;
 #[path = "line/steps.rs"]
 mod line;
 #[path = "line-midpoint/native.rs"]

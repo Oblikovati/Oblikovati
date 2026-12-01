@@ -26,14 +26,24 @@ impl BrowserTree<'_> {
         let Some(_menu) = self.ui.begin_popup_context_item() else {
             return;
         };
-        let action = GuiShellAction::PlaceSketchBlock(name.into());
+        let place = GuiShellAction::PlaceSketchBlock(name.into());
         if self
             .ui
             .menu_item_config("Place Block")
-            .enabled(action.dispatchable(self.state))
+            .enabled(place.dispatchable(self.state))
             .build()
         {
-            actions.push(action);
+            actions.push(place);
+        }
+        let edit =
+            GuiShellAction::SketchBlock(crate::GuiSketchBlockAction::EditDefinition(name.into()));
+        if self
+            .ui
+            .menu_item_config("Edit Block")
+            .enabled(edit.dispatchable(self.state))
+            .build()
+        {
+            actions.push(edit);
         }
     }
 }

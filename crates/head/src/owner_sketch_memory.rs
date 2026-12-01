@@ -56,6 +56,8 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub projection_flyout_open: bool,
     pub cut_edges_diagnostic: Option<oblikovati_gui::GuiCutEdgesDiagnostic>,
     pub equation: crate::owner::sketch_tools_gui::equation_curve::SketchEquationCurveSession,
+    pub block_autoproject: bool,
+    pub block_definition_edit: Option<crate::owner::block_placement::BlockDefinitionEdit>,
 }
 
 impl Default for SketchCommandMemory {
@@ -107,6 +109,8 @@ impl Default for SketchCommandMemory {
             projection_flyout_open: false,
             cut_edges_diagnostic: None,
             equation: Default::default(),
+            block_autoproject: true,
+            block_definition_edit: None,
         }
     }
 }

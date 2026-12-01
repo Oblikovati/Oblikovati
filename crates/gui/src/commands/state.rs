@@ -47,10 +47,9 @@ pub struct GuiCommandState {
     pub model_pick_cue: Option<crate::GuiModelPickCue>,
     /// The picked point remains the toolbar anchor until the selected face changes.
     pub face_toolbar_anchor: Option<crate::GuiModelPickCue>,
-    /// Names in the active document's block registry.
     pub sketch_block_names: Vec<String>,
-    /// Last block creation acknowledged by the document owner during this dialog.
     pub sketch_block_created: Option<String>,
+    pub sketch_block_placement: Option<crate::GuiSketchBlockPlacementStatus>,
     pub sketch_pattern_created: Option<(u64, bool)>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,

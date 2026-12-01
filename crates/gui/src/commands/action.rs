@@ -10,6 +10,7 @@ pub enum GuiShellAction {
     SetMarkingMenuPreferences(Vec<MarkingMenuView>, MarkingMenuDisplay),
     SetKeymap(oblikovati_model::keymap::KeymapPreferences),
     PlaceSketchBlock(String),
+    SketchBlock(crate::GuiSketchBlockAction),
     SelectBlockGeometry(bool),
     OpenInferenceScope,
     SelectInferenceGeometry(Option<Vec<u64>>),
