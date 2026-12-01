@@ -122,6 +122,7 @@ fn multibody_boolean_preview_requires_explicit_target_body() {
             target_body: target_body.map(str::to_owned),
             reference_extent: None,
             flip_side_to_cut: false,
+            taper: None,
         }))
     };
 
