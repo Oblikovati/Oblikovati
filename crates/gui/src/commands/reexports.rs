@@ -46,5 +46,7 @@ pub use super::presentation::{
 };
 pub use super::state::{GuiAuthoringContext, GuiCommandState, GuiWindowChrome};
 #[cfg(test)]
+use super::GuiShellAction;
+#[cfg(test)]
 #[path = "../../tests/commands/unit.rs"]
 mod tests;
