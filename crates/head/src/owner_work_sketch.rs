@@ -270,12 +270,7 @@ impl<
     ) -> Result<bool, String> {
         self.apply_dimension_intent(action)
     }
-    fn toggle_sketch_format_from_gui(
-        &mut self,
-        format: oblikovati_model::sketch::SketchCurveFormat,
-    ) -> Result<bool, String> {
-        self.toggle_gui_sketch_format(format)
-    }
+    crate::work_sketch_geometry_format::sketch_geometry_format_owner_methods!();
     fn place_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
         self.start_block_placement(name)
     }
@@ -485,8 +480,13 @@ impl<
         let opened = self.sketch_opened_while_hidden().or(sweep);
         let active = self.active_sketch_edit().map(|e| e.sketch).or(sweep);
         let curvature = self.curvature_scene();
-        self.sketch_scenes
-            .refresh(&mut self.files, &mut self.part_scenes, opened, active, curvature)
+        self.sketch_scenes.refresh(
+            &mut self.files,
+            &mut self.part_scenes,
+            opened,
+            active,
+            curvature,
+        )
     }
     fn set_sketch_overlays(&mut self, visible: bool) -> bool {
         self.sketch_scenes.set_overlays_visible(visible)

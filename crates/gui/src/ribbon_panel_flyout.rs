@@ -29,13 +29,17 @@ pub(super) fn draw_panel_popup(
         return;
     }
     let before = context.actions.len();
+    let had_additional = layout.additional.has_open();
     let (measured, local_action) = draw_expanded(context, tab, panel, [0.; 2], layout, None);
     // Retain the compact Work Features position after regrouping its Plane choices.
     // A change in the ribbon width will measure the group again.
     if panel != RibbonPanel::PartWorkFeatures || measured >= width {
         layout.record_width(tab, panel, measured);
     }
-    if context.actions.len() != before || local_action {
+    if context.actions.len() != before
+        || local_action
+        || (!had_additional && layout.additional.has_open())
+    {
         ui.close_current_popup();
     }
 }

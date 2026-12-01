@@ -235,6 +235,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             second_distance.as_deref(),
         ),
         GuiShellAction::ToggleSketchFormat(format) => owner.toggle_sketch_format_from_gui(*format),
+        GuiShellAction::SketchGeometryFormat(action) => {
+            owner.apply_sketch_geometry_format_from_gui(action)
+        }
         GuiShellAction::SetSketchEntityFormat(patch) => {
             owner.set_sketch_entity_format_from_gui(patch)
         }

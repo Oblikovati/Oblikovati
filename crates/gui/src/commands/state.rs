@@ -370,6 +370,7 @@ pub struct GuiCommandState {
     pub sketch_delete_available: bool,
     pub sketch_format_available: bool,
     pub sketch_formats: oblikovati_api::types::SketchFormatModes,
+    pub sketch_geometry_format: crate::GuiSketchGeometryFormatState,
     pub sketch_entity_format: crate::GuiSketchEntityFormatState,
     /// Active Freeform feature being edited in the Freeform environment, if any.
     pub active_freeform_feature: Option<oblikovati_model::feature::FeatureId>,

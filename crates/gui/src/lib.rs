@@ -157,8 +157,9 @@ pub use sketch::{
     text::*,
 };
 mod sketch_flyouts;
-mod sketch_format_expansion;
 mod sketch_formats;
+mod sketch_geometry_format;
+pub use sketch_geometry_format::{GuiSketchGeometryFormatAction, GuiSketchGeometryFormatState};
 mod sketch_tools;
 mod snapshot;
 mod theme;

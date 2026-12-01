@@ -157,6 +157,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::ConstrainSketch(_)
         | GuiShellAction::PlaceSketchTool(_)
         | GuiShellAction::ToggleSketchFormat(_)
+        | GuiShellAction::SketchGeometryFormat(_)
         | GuiShellAction::SetSketchEntityFormat(_)
         | GuiShellAction::DeleteSketchSelection
         | GuiShellAction::CreateDocument(_)

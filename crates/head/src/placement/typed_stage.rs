@@ -24,8 +24,7 @@ impl SketchPlacementState {
         point: [f64; 2],
         construction: &dyn oblikovati_model::sketch::SketchCircleConstruction,
     ) -> Result<(), String> {
-        let point =
-            self.typed_stage_point(self.arc_end_at_sweep(self.arc_start_at_radius(point)));
+        let point = self.typed_stage_point(self.arc_end_at_sweep(self.arc_start_at_radius(point)));
         if self
             .tool
             .has_no_curve_through(&self.accepted, point, construction)

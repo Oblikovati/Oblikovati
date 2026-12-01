@@ -137,7 +137,9 @@ impl<
         if self.needs_dimension_choice_preview(document, locks.iter().any(Option::is_some))? {
             self.preview_placement_candidate(document, sketch, recipe, locks)?;
         }
-        self.commit_placement_candidate(document, sketch, recipe, locks)
+        let report = self.commit_placement_candidate(document, sketch, recipe, locks)?;
+        self.apply_creation_format_to_members(document, sketch, &report.members);
+        Ok(report)
     }
     fn needs_dimension_choice_preview(
         &self,
@@ -294,11 +296,19 @@ impl<
         if self.needs_dimension_choice_preview(document, input.locks.iter().any(Option::is_some))? {
             self.try_preview_sketch_line_chain(document, sketch, input)?;
         }
-        self.files
+        let report = self
+            .files
             .commands(document)
             .map_err(|e| PlacementFailure::Other(e.to_string()))?
             .create_inferred_sketch_line_chain(sketch, input)
-            .map_err(line_failure)
+            .map_err(line_failure)?;
+        let created: Vec<_> = report
+            .lines
+            .iter()
+            .map(|line| line.primitive.entity)
+            .collect();
+        self.apply_creation_format_to_members(document, sketch, &created);
+        Ok(report)
     }
 }
 pub(super) fn placement_preview_packet(

@@ -192,26 +192,23 @@ fn cancel(world: &mut ApplicationWorld) {
         world.click(pos);
         return;
     }
-    if super::super::diagnostics::window_geometry("Constraint Settings").is_some() {
-        let pos = super::super::diagnostics::pointer_pixels(
-            world
-                .run_in_window("Constraint Settings", "Cancel")
-                .center(),
-        );
-        world.click(pos);
-        world.pump(Vec::new());
-        return;
-    }
-    if super::super::diagnostics::window_geometry("Dimension Properties").is_some() {
-        let pos = super::super::diagnostics::pointer_pixels(
-            world
-                .run_in_window("Dimension Properties", "Cancel")
-                .center(),
-        );
-        world.click(pos);
-        world.pump(Vec::new());
-        world.pump(Vec::new());
-        return;
+    for title in [
+        "Open Line Type File",
+        "Load Line Types",
+        "Select Line Type",
+        "Color",
+        "Constraint Settings",
+        "Dimension Properties",
+    ] {
+        if super::super::diagnostics::window_geometry(title).is_some() {
+            let pos = super::super::diagnostics::pointer_pixels(
+                world.run_in_window(title, "Cancel").center(),
+            );
+            world.click(pos);
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
     }
     let curvature_open = world.state().curvature_settings.is_some();
     if curvature_open {

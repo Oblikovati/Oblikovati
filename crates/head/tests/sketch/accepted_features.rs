@@ -36,6 +36,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "extend",
     "fillet",
     "fix",
+    "geometry-format",
     "geometry-properties",
     "horizontal",
     "line",
