@@ -252,7 +252,7 @@ impl RevolveDialog {
             return;
         }
 
-        crate::widget_abi::fit_viewport_properties(ui, "Revolution", area, [280., 530.]);
+        crate::widget_abi::fit_viewport_properties(ui, "Revolution", area, [280., 620.]);
         let _border = crate::theme::property_window_border(ui);
         Self::dockable_window(ui, "Revolution", &mut keep_open)
             .scroll_bar(false)

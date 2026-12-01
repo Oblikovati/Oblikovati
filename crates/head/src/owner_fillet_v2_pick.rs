@@ -197,6 +197,103 @@ impl<
         }
         Err("fillet: expected a current solid edge".into())
     }
+
+    pub(in crate::owner) fn record_fillet_edge_pick(
+        &mut self,
+        document: u64,
+        generation: u64,
+        feature: FeatureId,
+        key: &[u8],
+        toggle: bool,
+    ) {
+        let seeds = &mut self.create_features.fillet_v2.seed_edges;
+        if !toggle
+            || seeds
+                .iter()
+                .any(|edge| edge.document != document || edge.generation != generation)
+        {
+            seeds.clear();
+        }
+        if let Some(index) = seeds.iter().position(|edge| edge.key.as_slice() == key) {
+            if toggle {
+                seeds.remove(index);
+            }
+        } else {
+            seeds.push(browser_selection::ChosenModelEdge {
+                document,
+                generation,
+                feature,
+                key: key.to_vec(),
+            });
+        }
+        if self.create_features.fillet_v2.tangent_propagation
+            && self
+                .create_features
+                .fillet_v2
+                .active_mode
+                .is_none_or(|mode| mode == GuiFilletSelectionMode::Edge)
+        {
+            self.expand_fillet_tangent_edges(document, generation);
+        }
+    }
+
+    pub(super) fn refresh_fillet_tangent_edges(&mut self) {
+        if self.create_features.fillet_v2.seed_edges.is_empty() && !self.model_edges.is_empty() {
+            self.create_features.fillet_v2.seed_edges = self.model_edges.clone();
+        }
+        let Some(first) = self.create_features.fillet_v2.seed_edges.first().cloned() else {
+            return;
+        };
+        if self.create_features.fillet_v2.tangent_propagation {
+            self.expand_fillet_tangent_edges(first.document, first.generation);
+        } else {
+            self.model_edges = self.create_features.fillet_v2.seed_edges.clone();
+        }
+    }
+
+    fn expand_fillet_tangent_edges(&mut self, document: u64, generation: u64) {
+        let seeds = self.create_features.fillet_v2.seed_edges.clone();
+        let workspace = self.files.workspace();
+        let Ok(session) = workspace.session(document) else {
+            return;
+        };
+        if session.generation() != generation {
+            return;
+        }
+        let Ok(identity) = workspace.identity(document) else {
+            return;
+        };
+        let guid = identity.internal_name;
+        let Ok(evaluation) = self.part_scenes.current(session) else {
+            return;
+        };
+        let mut expanded = Vec::new();
+        for seed in &seeds {
+            let chain = evaluation
+                .body(seed.feature)
+                .and_then(|body| {
+                    body.tangent_edge_chain(session.history(), guid, &seed.key)
+                        .ok()
+                })
+                .unwrap_or_else(|| vec![seed.key.clone()]);
+            for edge_key in chain {
+                if !expanded
+                    .iter()
+                    .any(|e: &browser_selection::ChosenModelEdge| e.key == edge_key)
+                {
+                    expanded.push(browser_selection::ChosenModelEdge {
+                        document,
+                        generation,
+                        feature: seed.feature,
+                        key: edge_key,
+                    });
+                }
+            }
+        }
+        if !expanded.is_empty() {
+            self.model_edges = expanded;
+        }
+    }
 }
 
 fn nearest_vertex_to_ray(

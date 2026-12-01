@@ -116,6 +116,7 @@ pub struct GuiFilletV2PreviewState {
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiFilletV2Action {
     SetSelectionMode(GuiFilletSelectionMode),
+    SetTangentPropagation(bool),
     Clear,
     Preview(Box<GuiFilletV2Request>),
     Commit(Box<GuiFilletV2Request>),
@@ -129,7 +130,7 @@ impl GuiFilletV2Action {
             && state.authoring == GuiAuthoringContext::Part
             && !state.transaction_open;
         match self {
-            Self::SetSelectionMode(_) => base,
+            Self::SetSelectionMode(_) | Self::SetTangentPropagation(_) => base,
             Self::Clear => true,
             Self::Preview(request) => {
                 base && state.document == Some(request.document)

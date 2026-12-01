@@ -32,7 +32,7 @@ pub(super) fn pan_clear_of_panel(world: &mut ApplicationWorld) {
     .unwrap();
     crate::HeadWindow::navigate_view(
         &mut world.app().window.native,
-        ViewportNavigation::Pan([380, 0]),
+        ViewportNavigation::Pan([180, 0]),
     )
     .unwrap();
     world.pump(Vec::new());
@@ -164,7 +164,7 @@ pub(super) fn select_three_origin_edges(world: &mut ApplicationWorld) {
     .unwrap();
     crate::HeadWindow::navigate_view(
         &mut world.app().window.native,
-        ViewportNavigation::Pan([380, 0]),
+        ViewportNavigation::Pan([180, 0]),
     )
     .unwrap();
     world.pump(Vec::new());

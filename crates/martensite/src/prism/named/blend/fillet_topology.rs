@@ -251,6 +251,57 @@ impl NamedSolid {
         }
         (kept, failed)
     }
+    /// Expand a seed named edge to all G1 tangent-continuous edges on this solid.
+    pub fn tangent_edge_chain(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        seed_edge: &[u8],
+    ) -> Result<Vec<Vec<u8>>, String> {
+        type EdgeEnds = (Vec<u8>, [([f64; 3], [f64; 3]); 2]);
+        let all_edges = self.edge_reference_keys(history, document)?;
+        let mut endpoints: Vec<EdgeEnds> = Vec::new();
+        for key in all_edges {
+            if let Ok(segs) = self.edge_display_segments(history, document, &key, 0.001)
+                && let (Some(first), Some(last)) = (segs.first(), segs.last())
+                && let Some(t_start) = unit_vec3(sub3(first[1], first[0]))
+                && let Some(t_end) = unit_vec3(sub3(last[0], last[1]))
+            {
+                endpoints.push((key, [(first[0], t_start), (last[1], t_end)]));
+            }
+        }
+        let Some(seed_idx) = endpoints
+            .iter()
+            .position(|(k, _)| k.as_slice() == seed_edge)
+        else {
+            return Ok(vec![seed_edge.to_vec()]);
+        };
+        let mut visited = vec![false; endpoints.len()];
+        let mut queue = std::collections::VecDeque::new();
+        let mut chain = Vec::new();
+        visited[seed_idx] = true;
+        queue.push_back(seed_idx);
+        while let Some(cur) = queue.pop_front() {
+            chain.push(endpoints[cur].0.clone());
+            let cur_ends = endpoints[cur].1;
+            for (next_idx, (_, next_ends)) in endpoints.iter().enumerate() {
+                if visited[next_idx] {
+                    continue;
+                }
+                let tangent_link = cur_ends.iter().any(|(cp, ct)| {
+                    next_ends
+                        .iter()
+                        .any(|(np, nt)| dist3(*cp, *np) < 1e-3 && dot3(*ct, *nt) < -0.985)
+                });
+                if tangent_link {
+                    visited[next_idx] = true;
+                    queue.push_back(next_idx);
+                }
+            }
+        }
+        Ok(chain)
+    }
+
     /// Expand a clicked rounded/curved face to its tangent face chain; planar clicks return only themselves.
     pub fn shell_tangent_face_chain(
         &self,
@@ -342,4 +393,17 @@ fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
     let dy = a[1] - b[1];
     let dz = a[2] - b[2];
     (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn unit_vec3(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    (len > 1e-9).then_some([v[0] / len, v[1] / len, v[2] / len])
 }

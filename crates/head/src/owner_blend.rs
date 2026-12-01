@@ -375,6 +375,8 @@ impl<
             .features()
             .add_feature(&request)
             .map_err(|cause| cause.to_string())?;
+        self.model_edges.clear();
+        self.create_features.fillet_v2.seed_edges.clear();
         self.clear_extrusion_preview();
         Ok(true)
     }
@@ -399,6 +401,8 @@ impl<
             .features()
             .add_feature(&request)
             .map_err(|cause| cause.to_string())?;
+        self.model_edges.clear();
+        self.create_features.fillet_v2.seed_edges.clear();
         self.clear_extrusion_preview();
         Ok(true)
     }

@@ -45,6 +45,8 @@ pub(in crate::owner) struct FilletV2Preview {
 #[derive(Default)]
 pub(in crate::owner) struct FilletV2OwnerState {
     pub(in crate::owner) active_mode: Option<GuiFilletSelectionMode>,
+    pub(in crate::owner) tangent_propagation: bool,
+    pub(in crate::owner) seed_edges: Vec<browser_selection::ChosenModelEdge>,
     pub(in crate::owner) pick_seq: u64,
     pub(in crate::owner) pick: Option<GuiFilletV2Pick>,
     pub(in crate::owner) preview: Option<FilletV2Preview>,
@@ -135,10 +137,18 @@ impl<
                 self.create_features.fillet_v2.active_mode = Some(mode);
                 Ok(true)
             }
+            GuiFilletV2Action::SetTangentPropagation(enabled) => {
+                self.create_features.fillet_v2.tangent_propagation = enabled;
+                self.refresh_fillet_tangent_edges();
+                Ok(true)
+            }
             GuiFilletV2Action::Clear => {
                 let had = self.create_features.fillet_v2.active_mode.take().is_some()
                     | self.create_features.fillet_v2.preview.take().is_some()
-                    | self.create_features.fillet_v2.pick.take().is_some();
+                    | self.create_features.fillet_v2.pick.take().is_some()
+                    | self.create_features.fillet_v2.tangent_propagation;
+                self.create_features.fillet_v2.tangent_propagation = false;
+                self.create_features.fillet_v2.seed_edges.clear();
                 Ok(had | self.clear_extrusion_preview())
             }
             GuiFilletV2Action::Preview(request) => {
@@ -175,6 +185,7 @@ impl<
                 self.create_features.fillet_v2.preview = None;
                 self.create_features.fillet_v2.pick = None;
                 self.create_features.fillet_v2.active_mode = None;
+                self.create_features.fillet_v2.seed_edges.clear();
                 self.model_edges.clear();
                 self.clear_extrusion_preview();
                 Ok(true)

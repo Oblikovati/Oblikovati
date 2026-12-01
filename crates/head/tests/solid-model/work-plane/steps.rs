@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop Wayland BDD bindings for Solid Model Work Plane (work-plane-01..12, #3918).
 
+mod piston_steps;
 mod setup;
 
 use super::super::*;

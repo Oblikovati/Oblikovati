@@ -209,6 +209,28 @@ impl BlendDialog {
         }
     }
 
+    fn sync_fillet_apply(&mut self, state: &GuiCommandState) {
+        let pick_seq = state.fillet_v2_pick.as_ref().map_or(0, |p| p.sequence);
+        if self
+            .v2
+            .submitted_v1_apply
+            .as_ref()
+            .is_some_and(|req| state.document_generation != Some(req.generation))
+        {
+            self.attempted = None;
+            self.v2.reset_after_apply(&self.radius, pick_seq);
+        }
+        if self
+            .v2
+            .submitted_apply
+            .as_ref()
+            .is_some_and(|req| state.document_generation != Some(req.generation))
+        {
+            self.attempted = None;
+            self.v2.reset_after_apply(&self.radius, pick_seq);
+        }
+    }
+
     fn draw_fillet_panel(
         &mut self,
         ui: &Ui,
@@ -216,9 +238,18 @@ impl BlendDialog {
         actions: &mut Vec<GuiShellAction>,
         area: crate::application::document_creation::workspaces::WorkspaceArea,
     ) {
+        self.sync_fillet_apply(state);
         self.v2
             .sync_ambient_edges(state, &self.radius, self.edit.is_some());
         self.v2.consume_pick(state, &self.radius);
+        if self.edit.is_none()
+            && self.v2.synced_tangent_propagation != Some(self.v2.tangent_propagation)
+        {
+            self.v2.synced_tangent_propagation = Some(self.v2.tangent_propagation);
+            actions.push(GuiShellAction::FilletV2(
+                GuiFilletV2Action::SetTangentPropagation(self.v2.tangent_propagation),
+            ));
+        }
 
         let height = ((area.bottom - area.top) - 24.0).clamp(280.0, 520.0);
         crate::widget_abi::fit_viewport_properties(ui, "Fillet", area, [280.0, height]);
@@ -258,6 +289,18 @@ impl BlendDialog {
                 }
             } else {
                 self.controls(ui, state, actions);
+                if self.edit.is_none() {
+                    let apply_req = self
+                        .request(state)
+                        .filter(|req| self.create_action(req.clone()).dispatchable(state));
+                    ui.same_line_with_spacing(0.0, 6.0);
+                    if crate::theme::property_apply_new(ui, apply_req.is_some())
+                        && let Some(req) = apply_req
+                    {
+                        self.v2.submitted_v1_apply = Some(req.clone());
+                        actions.push(self.create_action(req));
+                    }
+                }
             }
         });
         if self.v2.draw_partial_modal(ui, actions) {
@@ -322,7 +365,7 @@ impl BlendDialog {
         let can_ok = req.is_some();
         let accepted = crate::theme::property_accept(ui, can_ok)
             || (can_ok && ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Enter));
-        if accepted && let Some(req) = req {
+        if accepted && let Some(req) = req.clone() {
             if let Some(preview) = &state.fillet_v2_preview
                 && let GuiFilletV2Preview::PartialFailure {
                     failed_count,
@@ -350,6 +393,17 @@ impl BlendDialog {
                 && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
         {
             self.close(actions);
+        }
+        if self.edit.is_none() {
+            ui.same_line_with_spacing(0.0, 6.0);
+            if crate::theme::property_apply_new(ui, can_ok)
+                && let Some(req) = req
+            {
+                self.v2.submitted_apply = Some(req.clone());
+                actions.push(GuiShellAction::FilletV2(GuiFilletV2Action::Commit(
+                    Box::new(req),
+                )));
+            }
         }
     }
 }
