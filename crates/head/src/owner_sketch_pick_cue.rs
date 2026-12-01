@@ -172,25 +172,7 @@ impl<
                 },
             ));
         }
-        let edit = self.active_sketch_edit()?;
-        let session = self.files.workspace().session(edit.document).ok()?;
-        let picks = session.selected_sketch_picks(edit.sketch);
-        let [pick] = picks.as_slice() else {
-            return None;
-        };
-        let SketchPickTarget::GeometricConstraint(constraint) = pick.target() else {
-            return None;
-        };
-        let sketch = session.snapshot().sketches.get(edit.sketch).ok()?;
-        let mark = super::owner_precise_input::relation_marks(sketch.geometry())
-            .into_iter()
-            .find(|mark| mark.id == constraint)?;
-        (!mark.related.is_empty()).then_some(oblikovati_viewport::ViewportSketchFeedback::Entities(
-            oblikovati_viewport::ViewportSketchHover {
-                sketch: edit.sketch,
-                entities: mark.related,
-            },
-        ))
+        None
     }
     fn record_single_pick_cue(&mut self, pixel: [i32; 2], window: &dyn crate::HeadWindow) {
         if !matches!(

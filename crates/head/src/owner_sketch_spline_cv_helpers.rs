@@ -147,6 +147,7 @@ pub(in crate::owner) fn build_viewport_sketch_selection(
                 _ => None,
             })
             .collect(),
+        related_entities: Vec::new(),
         spline_handles: picks
             .iter()
             .filter_map(|pick| match pick.target() {

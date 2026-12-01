@@ -26,6 +26,7 @@ fn request() -> GuiFrameRequest {
                 related: vec![SketchEntityId(5), SketchEntityId(6)],
                 pixel: [600, 400],
                 text: "//".into(),
+                selected: false,
             }],
             ..Default::default()
         },
@@ -87,6 +88,7 @@ fn dense_overlapping_glyph_candidates_are_stable_and_complete() {
             related: vec![SketchEntityId(5)],
             pixel: [600, 400],
             text: "H".into(),
+            selected: false,
         })
         .collect();
     request.events = vec![GuiInputEvent::PointerMoved([610., 410.])];
@@ -114,6 +116,7 @@ fn dense_overlap_frame_timing() {
             related: vec![SketchEntityId(5)],
             pixel: [600, 400],
             text: "H".into(),
+            selected: false,
         })
         .collect();
     for (name, position) in [("unhovered", [400., 400.]), ("overlap", [610., 410.])] {

@@ -56,6 +56,8 @@ pub struct ViewportSketchDecline {
 pub struct ViewportSketchSelection {
     pub sketches: Vec<DocumentSketchId>,
     pub entities: Vec<(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)>,
+    /// Entities visually highlighted in selection color via a selected geometric constraint.
+    pub related_entities: Vec<(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)>,
     pub spline_handles: Vec<(
         DocumentSketchId,
         oblikovati_model::sketch::SketchEntityId,
@@ -108,6 +110,10 @@ impl ViewportSketchSelection {
             .entities
             .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
         selection.entities.dedup();
+        selection
+            .related_entities
+            .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
+        selection.related_entities.dedup();
         selection
             .spline_handles
             .sort_by_key(|(sketch, parent, fit)| (sketch.0, parent.0, *fit));

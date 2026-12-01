@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Native pointer coverage for a parallel constraint mark.
+mod helpers;
+mod selection;
 use super::super::ApplicationWorld;
 use crate::HeadSketchWork;
 use cucumber::{given, then, when};

@@ -95,6 +95,7 @@ fn project_constraint_marks(
                 related: mark.related,
                 pixel: pixel?,
                 text: mark.text,
+                selected: mark.selected,
             })
         })
         .collect()
