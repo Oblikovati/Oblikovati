@@ -53,6 +53,8 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub chamfer: crate::owner::sketch_fillet::sketch_chamfer::SketchChamferSession,
     pub fillet: crate::owner::sketch_fillet::SketchFilletSession,
     pub polygon: crate::owner::sketch_tools_gui::sketch_polygon::SketchPolygonSession,
+    pub projection_flyout_open: bool,
+    pub cut_edges_diagnostic: Option<oblikovati_gui::GuiCutEdgesDiagnostic>,
 }
 
 impl Default for SketchCommandMemory {
@@ -101,6 +103,8 @@ impl Default for SketchCommandMemory {
             chamfer: Default::default(),
             fillet: Default::default(),
             polygon: Default::default(),
+            projection_flyout_open: false,
+            cut_edges_diagnostic: None,
         }
     }
 }

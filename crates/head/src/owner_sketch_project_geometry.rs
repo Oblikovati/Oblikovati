@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 2D Sketch Project Geometry, Break Link, and Replace Reference tool.
+#[path = "owner_sketch_cut_edges.rs"]
+pub(in crate::owner) mod cut_edges;
 #[path = "owner_sketch_project_geometry_pick.rs"]
 mod pick;
 
@@ -36,6 +38,15 @@ impl<
     ) -> Result<bool, String> {
         match action {
             GuiSketchProjectGeometryAction::Start => self.start_sketch_project_geometry(),
+            GuiSketchProjectGeometryAction::ProjectCutEdges => self.invoke_project_cut_edges(),
+            GuiSketchProjectGeometryAction::OpenProjectionFlyout => self.open_projection_flyout(),
+            GuiSketchProjectGeometryAction::CloseProjectionFlyout => self.close_projection_flyout(),
+            GuiSketchProjectGeometryAction::ToggleCutEdgesDiagnosticDetails => {
+                self.toggle_cut_edges_diagnostic_details()
+            }
+            GuiSketchProjectGeometryAction::DismissCutEdgesDiagnostic => {
+                self.dismiss_cut_edges_diagnostic()
+            }
             GuiSketchProjectGeometryAction::ConfirmOk | GuiSketchProjectGeometryAction::Cancel => {
                 self.cancel_sketch_project_geometry()
             }

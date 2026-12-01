@@ -297,28 +297,7 @@ impl<
             taper,
         )?;
         let edit = feature_distances_request(request.feature.0, &request.distance, second_distance);
-        if let Some(taper) = taper {
-            oblikovati_automation::edit_part_with_checkpoints(
-                &mut self.files,
-                &mut self.part_scenes,
-                request.document,
-                "Edit Extrusion",
-                |snapshot, _| {
-                    oblikovati_automation::apply_feature_extrusion_edit(
-                        snapshot,
-                        &edit,
-                        Some(taper),
-                    )?;
-                    Ok(request.feature)
-                },
-            )
-            .map_err(|cause| cause.to_string())?;
-        } else {
-            oblikovati_api::client::Client::new(self.document_host())
-                .features()
-                .edit(&edit)
-                .map_err(|cause| cause.to_string())?;
-        }
+        self.commit_extrusion_edit_with_cut_edges(request.document, request.feature, &edit, taper)?;
         self.clear_extrusion_preview();
         Ok(true)
     }

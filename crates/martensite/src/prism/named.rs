@@ -353,6 +353,8 @@ pub fn named_part_properties<'a>(
 
 #[path = "named/base_view.rs"]
 mod base_view;
+#[path = "named/cut_edges.rs"]
+mod cut_edges;
 #[path = "named/discretize.rs"]
 mod discretize;
 #[path = "named/face_geom_match.rs"]

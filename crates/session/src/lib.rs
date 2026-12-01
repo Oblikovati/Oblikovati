@@ -155,6 +155,13 @@ impl<O: TransactionObserver> DocumentSession<O> {
         observer: O,
         sketch_options: oblikovati_solve::nonlinear::SolveOptions,
     ) -> Self {
+        let initial_hidden = history
+            .snapshot()
+            .part_design_views
+            .as_ref()
+            .and_then(|views| views.active())
+            .map(|view| view.hidden_body_keys().clone())
+            .unwrap_or_default();
         Self {
             part_replay: Vec::new(),
             pending_sketch_navigation: None,
@@ -170,7 +177,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
             history,
             observer,
             group: None,
-            body_visibility: Default::default(),
+            body_visibility: body_visibility::BodyVisibilityState::from_hidden(initial_hidden),
             sketch_continuity: Default::default(),
             derived_sources: Default::default(),
             sketch_options,

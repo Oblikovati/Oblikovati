@@ -11,10 +11,24 @@ pub enum GuiSketchProjectGeometryMode {
     ReplaceReference,
 }
 
-/// Interactive 2D Sketch Project Geometry actions dispatched from ribbon, menus, or browser.
+/// Diagnostic state shown when Project Cut Edges produces no output geometry.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiCutEdgesDiagnostic {
+    pub title: String,
+    pub summary: String,
+    pub detail: String,
+    pub expanded: bool,
+}
+
+/// Interactive 2D Sketch Project Geometry and Project Cut Edges actions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiSketchProjectGeometryAction {
     Start,
+    ProjectCutEdges,
+    OpenProjectionFlyout,
+    CloseProjectionFlyout,
+    ToggleCutEdgesDiagnosticDetails,
+    DismissCutEdgesDiagnostic,
     ConfirmOk,
     Cancel,
     PickOriginAxis(WorkAxisReference),
@@ -27,7 +41,13 @@ impl GuiSketchProjectGeometryAction {
     /// Whether this Project Geometry action can run in the current GUI state.
     pub fn enabled(self, state: &GuiCommandState) -> bool {
         match self {
-            Self::Start => state.sketch_at_ready && !state.transaction_open,
+            Self::Start | Self::ProjectCutEdges | Self::OpenProjectionFlyout => {
+                state.sketch_at_ready && !state.transaction_open
+            }
+            Self::CloseProjectionFlyout => state.sketch_projection_flyout_open,
+            Self::ToggleCutEdgesDiagnosticDetails | Self::DismissCutEdgesDiagnostic => {
+                state.sketch_cut_edges_diagnostic.is_some()
+            }
             Self::ConfirmOk | Self::Cancel => state.sketch_project_geometry.is_some(),
             Self::PickOriginAxis(_) | Self::PickOriginCenter => {
                 state.sketch_project_geometry == Some(GuiSketchProjectGeometryMode::Project)
@@ -44,6 +64,109 @@ impl GuiSketchProjectGeometryAction {
 }
 
 const MENU_ID: &str = "##project-geometry-command-menu";
+const FLYOUT_ID: &str = "##project-geometry-flyout";
+
+/// Render the Project Geometry / Project Cut Edges split flyout button in the sketch ribbon.
+pub(crate) fn projection_flyout(
+    ui: &Ui,
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    size: [f32; 2],
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let primary_action =
+        GuiShellAction::SketchProjectGeometry(GuiSketchProjectGeometryAction::Start);
+    let primary_size = crate::ribbon_split::primary_size(size);
+    icons.command_button(
+        ui,
+        "Project Geometry",
+        primary_action.clone(),
+        state,
+        primary_size,
+        actions,
+    );
+    let enabled = primary_action.dispatchable(state);
+    let disabled = ui.begin_disabled(!enabled);
+    if crate::ribbon_split::trigger(ui, icons, FLYOUT_ID, size[1]) && enabled {
+        ui.open_popup(FLYOUT_ID);
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::OpenProjectionFlyout,
+        ));
+    }
+    drop(disabled);
+    if state.sketch_projection_flyout_open {
+        ui.open_popup(FLYOUT_ID);
+    }
+    let Some(_popup) = ui.begin_popup(FLYOUT_ID) else {
+        return;
+    };
+    if !state.sketch_projection_flyout_open {
+        ui.close_current_popup();
+        return;
+    }
+    if ui.is_key_pressed(imgui::Key::Escape) {
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::CloseProjectionFlyout,
+        ));
+        ui.close_current_popup();
+        return;
+    }
+    if ui.menu_item("Project Geometry") {
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::CloseProjectionFlyout,
+        ));
+        actions.push(primary_action);
+        ui.close_current_popup();
+    }
+    if ui.menu_item("Project Cut Edges") {
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::CloseProjectionFlyout,
+        ));
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::ProjectCutEdges,
+        ));
+        ui.close_current_popup();
+    }
+}
+
+/// Render the no-output diagnostic dialog for Project Cut Edges when open.
+pub(crate) fn cut_edges_diagnostic_dialog(
+    ui: &Ui,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(diag) = state.sketch_cut_edges_diagnostic.as_ref() else {
+        return;
+    };
+    ui.window(&diag.title)
+        .always_auto_resize(true)
+        .collapsible(false)
+        .build(|| {
+            ui.text(&diag.summary);
+            ui.separator();
+            let toggle_label = if diag.expanded {
+                "Hide Details <<"
+            } else {
+                "Details >>"
+            };
+            if ui.button(toggle_label) {
+                actions.push(GuiShellAction::SketchProjectGeometry(
+                    GuiSketchProjectGeometryAction::ToggleCutEdgesDiagnosticDetails,
+                ));
+            }
+            ui.same_line();
+            if ui.button("Cancel") {
+                actions.push(GuiShellAction::SketchProjectGeometry(
+                    GuiSketchProjectGeometryAction::DismissCutEdgesDiagnostic,
+                ));
+            }
+            if diag.expanded {
+                ui.separator();
+                ui.text_wrapped(&diag.detail);
+                ui.text_wrapped(&diag.summary);
+            }
+        });
+}
 
 /// Render the active Project Geometry marking/context menu when right-clicking over the canvas.
 pub(crate) fn command_menu(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {

@@ -57,7 +57,9 @@ pub(crate) mod split;
 pub(crate) mod stretch_tool;
 pub(crate) mod trim;
 pub use extend::GuiSketchExtendAction;
-pub use project_geometry::{GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode};
+pub use project_geometry::{
+    GuiCutEdgesDiagnostic, GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode,
+};
 pub use split::GuiSketchSplitAction;
 pub use trim::GuiSketchTrimAction;
 
@@ -71,4 +73,5 @@ pub(crate) fn draw_command_menus(
     extend::command_menu(ui, state, actions);
     split::command_menu(ui, state, actions);
     project_geometry::command_menu(ui, state, actions);
+    project_geometry::cut_edges_diagnostic_dialog(ui, state, actions);
 }

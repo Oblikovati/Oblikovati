@@ -114,7 +114,7 @@ pub(super) fn create_projected_line(
     })
 }
 
-fn create_projected_circle(
+pub(super) fn create_projected_circle(
     dst: &mut Sketch2D,
     target: DocumentSketchId,
     center: [f64; 2],
@@ -148,7 +148,7 @@ fn create_projected_circle(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn create_projected_arc(
+pub(super) fn create_projected_arc(
     dst: &mut Sketch2D,
     target: DocumentSketchId,
     center: [f64; 2],

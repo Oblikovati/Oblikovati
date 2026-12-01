@@ -38,14 +38,7 @@ pub(super) fn create(
     );
     let (position, size) = icons.appearance.flyout_cell(8);
     icons.cursor(ui, origin, position);
-    icons.command_button(
-        ui,
-        "Project Geometry",
-        GuiShellAction::SketchProjectGeometry(crate::GuiSketchProjectGeometryAction::Start),
-        state,
-        size,
-        actions,
-    );
+    crate::sketch::project_geometry::projection_flyout(ui, state, icons, size, actions);
     sketch_tool(
         ui,
         origin,
