@@ -349,6 +349,22 @@ impl NamedSolid {
         }
     }
 
+    /// Return the cached or analytic centroid of the current body.
+    pub fn centroid(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<[f64; 3], String> {
+        if let Self::Derived(body) = self
+            && let Some(cached) = body.cached_properties()
+        {
+            return Ok(cached.centroid);
+        }
+        let key = self.body_reference_key(history, document)?;
+        self.physical_properties(history, document, key)
+            .map(|properties| properties.geometry.centroid)
+    }
+
     fn names(
         &self,
         history: &DocumentEditHistory,

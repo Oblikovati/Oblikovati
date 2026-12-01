@@ -160,6 +160,7 @@ pub(super) fn build_rigid(
         inherited_splits: input.inherited_splits,
         document,
         scope: history.evaluation_scope(),
+        cached_properties: None,
     })
 }
 fn moved_history(

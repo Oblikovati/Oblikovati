@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Bounded thread-local cache of certified 2D planar region arrangements (#4217).
+//! Bounded shared cache of certified 2D planar region arrangements with in-flight deduplication (#4217).
 use super::intersecting::ResolvedRegionList;
 use martensite_tkbo::profile_extrusion::{
     ArcSense, ProfileCurve, Resolution, SketchProfile, ToleranceCap,
 };
-use std::{cell::RefCell, collections::VecDeque, rc::Rc};
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Condvar, Mutex, OnceLock},
+};
 
-const MAX_CACHED_ARRANGEMENTS: usize = 64;
+const MAX_CACHED_ARRANGEMENTS: usize = 128;
 
 #[derive(Clone, PartialEq, Eq)]
 struct RegionCacheKey(Vec<u64>);
@@ -160,35 +163,107 @@ fn push_curve(words: &mut Vec<u64>, curve: &ProfileCurve) {
     }
 }
 
-thread_local! {
-    static REGION_CACHE: RefCell<VecDeque<(RegionCacheKey, Rc<ResolvedRegionList>)>> =
-        const { RefCell::new(VecDeque::new()) };
+struct InFlightSlot {
+    done: Mutex<Option<Option<Arc<ResolvedRegionList>>>>,
+    ready: Condvar,
+}
+
+impl InFlightSlot {
+    fn new() -> Self {
+        Self {
+            done: Mutex::new(None),
+            ready: Condvar::new(),
+        }
+    }
+
+    fn wait(&self) -> Option<Arc<ResolvedRegionList>> {
+        let mut guard = self.done.lock().unwrap_or_else(|e| e.into_inner());
+        while guard.is_none() {
+            guard = self.ready.wait(guard).unwrap_or_else(|e| e.into_inner());
+        }
+        guard.as_ref().and_then(|value| value.clone())
+    }
+
+    fn complete(&self, value: Option<Arc<ResolvedRegionList>>) {
+        let mut guard = self.done.lock().unwrap_or_else(|e| e.into_inner());
+        *guard = Some(value);
+        self.ready.notify_all();
+    }
+}
+
+#[derive(Default)]
+struct RegionCacheState {
+    entries: VecDeque<(RegionCacheKey, Arc<ResolvedRegionList>)>,
+    in_flight: Vec<(RegionCacheKey, Arc<InFlightSlot>)>,
+}
+
+fn cache_state() -> &'static Mutex<RegionCacheState> {
+    static STATE: OnceLock<Mutex<RegionCacheState>> = OnceLock::new();
+    STATE.get_or_init(|| Mutex::new(RegionCacheState::default()))
+}
+
+enum LookupOutcome {
+    Hit(Arc<ResolvedRegionList>),
+    Wait(Arc<InFlightSlot>),
+    Compute(Arc<InFlightSlot>),
+}
+
+pub(crate) fn is_cached(profile: &SketchProfile, resolution: Resolution) -> bool {
+    let key = RegionCacheKey::from_inputs(profile, resolution);
+    let guard = cache_state().lock().unwrap_or_else(|e| e.into_inner());
+    guard.entries.iter().any(|(stored, _)| stored == &key)
 }
 
 pub(crate) fn get_or_build(
     profile: &SketchProfile,
     resolution: Resolution,
     build: impl FnOnce() -> Result<ResolvedRegionList, crate::EvaluationFailure>,
-) -> Result<Rc<ResolvedRegionList>, crate::EvaluationFailure> {
+) -> Result<Arc<ResolvedRegionList>, crate::EvaluationFailure> {
     let key = RegionCacheKey::from_inputs(profile, resolution);
-    let hit = REGION_CACHE.with(|cache| {
-        let mut entries = cache.borrow_mut();
-        let position = entries.iter().position(|(stored, _)| stored == &key)?;
-        let entry = entries.remove(position)?;
-        let value = Rc::clone(&entry.1);
-        entries.push_back(entry);
-        Some(value)
-    });
-    if let Some(cached) = hit {
-        return Ok(cached);
-    }
-    let built = Rc::new(build()?);
-    REGION_CACHE.with(|cache| {
-        let mut entries = cache.borrow_mut();
-        if entries.len() >= MAX_CACHED_ARRANGEMENTS {
-            entries.pop_front();
+    let outcome = {
+        let mut guard = cache_state().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(position) = guard.entries.iter().position(|(stored, _)| stored == &key) {
+            if let Some(entry) = guard.entries.remove(position) {
+                let value = Arc::clone(&entry.1);
+                guard.entries.push_back(entry);
+                LookupOutcome::Hit(value)
+            } else {
+                let slot = Arc::new(InFlightSlot::new());
+                guard.in_flight.push((key.clone(), Arc::clone(&slot)));
+                LookupOutcome::Compute(slot)
+            }
+        } else if let Some((_, slot)) = guard.in_flight.iter().find(|(stored, _)| stored == &key) {
+            LookupOutcome::Wait(Arc::clone(slot))
+        } else {
+            let slot = Arc::new(InFlightSlot::new());
+            guard.in_flight.push((key.clone(), Arc::clone(&slot)));
+            LookupOutcome::Compute(slot)
         }
-        entries.push_back((key, Rc::clone(&built)));
-    });
-    Ok(built)
+    };
+
+    match outcome {
+        LookupOutcome::Hit(cached) => Ok(cached),
+        LookupOutcome::Wait(slot) => {
+            if let Some(cached) = slot.wait() {
+                return Ok(cached);
+            }
+            build().map(Arc::new)
+        }
+        LookupOutcome::Compute(slot) => {
+            let result = build().map(Arc::new);
+            let value_for_waiters = result.as_ref().ok().cloned();
+            {
+                let mut guard = cache_state().lock().unwrap_or_else(|e| e.into_inner());
+                guard.in_flight.retain(|(stored, _)| stored != &key);
+                if let Some(built) = &value_for_waiters {
+                    if guard.entries.len() >= MAX_CACHED_ARRANGEMENTS {
+                        guard.entries.pop_front();
+                    }
+                    guard.entries.push_back((key, Arc::clone(built)));
+                }
+            }
+            slot.complete(value_for_waiters);
+            result
+        }
+    }
 }

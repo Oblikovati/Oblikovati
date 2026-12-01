@@ -90,6 +90,7 @@ impl NamedPrismSnapshot {
             kind,
             operation,
             None,
+            None,
         )
     }
     pub(in crate::prism::named) fn boolean_tool(

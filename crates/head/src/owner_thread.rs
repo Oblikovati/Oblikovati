@@ -40,6 +40,7 @@ pub(in crate::owner) struct ThreadOwnerState {
     pub(in crate::owner) active: bool,
     pub(in crate::owner) pick: Option<GuiThreadPick>,
     pub(in crate::owner) preview: Option<ThreadPreview>,
+    pub(in crate::owner) has_threadable_faces_cache: Option<(u64, u64, bool)>,
 }
 
 pub(in crate::owner) fn edit_seeds(
@@ -60,20 +61,31 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
-    pub(in crate::owner) fn part_has_threadable_faces(&self, document: u64) -> bool {
+    pub(in crate::owner) fn part_has_threadable_faces(&mut self, document: u64) -> bool {
         let workspace = self.files.workspace();
         let Ok(session) = workspace.session(document) else {
             return false;
         };
+        let generation = session.generation();
+        if let Some((cached_doc, cached_gen, cached)) =
+            self.create_features.thread.has_threadable_faces_cache
+            && cached_doc == document
+            && cached_gen == generation
+        {
+            return cached;
+        }
         let Ok(identity) = workspace.identity(document) else {
             return false;
         };
         let Ok(evaluation) = self.part_scenes.current(session) else {
             return false;
         };
-        evaluation
+        let result = evaluation
             .ordered_bodies()
-            .any(|body| body.has_threadable_faces(session.history(), identity.internal_name))
+            .any(|body| body.has_threadable_faces(session.history(), identity.internal_name));
+        self.create_features.thread.has_threadable_faces_cache =
+            Some((document, generation, result));
+        result
     }
 
     pub(in crate::owner) fn gui_thread_preview(

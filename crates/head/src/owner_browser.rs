@@ -90,9 +90,12 @@ impl<
                     .selected_projected_2d,
             );
         (browser.bodies, browser.surface_bodies) = self.gui_browser_bodies(document);
-        browser.sketch_cut_positive = self
-            .part_scenes
-            .sketch_cut_positive_sides(&self.files, document);
+        browser.sketch_cut_positive = match retained {
+            Some(cache) => cache.sketch_cut_positive(),
+            None => self
+                .part_scenes
+                .sketch_cut_positive_sides(&self.files, document),
+        };
         browser.analyses = self.gui_browser_analyses(document);
         if matches!(
             browser.kind,

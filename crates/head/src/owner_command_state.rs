@@ -27,6 +27,7 @@ impl<
         let drawing_projections = self.gui_drawing_projections()?;
         let (is_part, model_state_table) = self.gui_model_state_table(document)?;
         let mark_eligibility = self.part_mark_eligibility(document);
+        let has_threadable_faces = self.part_has_threadable_faces(document);
         let ws = self.files.workspace();
         let session = ws.session(document).map_err(|e| e.to_string())?;
         let doc_gen = session.generation();
@@ -236,7 +237,7 @@ impl<
             combine_pick: self.gui_combine_pick(document, session.generation()),
             draft_preview: self.gui_draft_preview(document, session.generation()),
             draft_pick: self.gui_draft_pick(document, session.generation()),
-            has_threadable_faces: self.part_has_threadable_faces(document),
+            has_threadable_faces,
             thread_preview: self.gui_thread_preview(document, session.generation()),
             thread_pick: self.gui_thread_pick(document, session.generation()),
             delete_face_preview: self.gui_delete_face_preview(document, session.generation()),

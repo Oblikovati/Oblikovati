@@ -88,6 +88,15 @@ impl BlendNamedTopology {
         key: &[u8],
     ) -> Result<PrismTopologySummary, String> {
         let shape = self.bindings.bind(history, document, key, 4)?;
+        if shape.is_same(&self.shape) {
+            if let Some(cached) = self.cached_topology_summary.get() {
+                return Ok(cached.clone());
+            }
+            let summary = super::super::super::report::topology_summary(shape)
+                .map_err(|cause| cause.to_string())?;
+            let _ = self.cached_topology_summary.set(summary.clone());
+            return Ok(summary);
+        }
         super::super::super::report::topology_summary(shape).map_err(|cause| cause.to_string())
     }
 

@@ -28,10 +28,17 @@ impl<O: TransactionObserver> DocumentSession<O> {
                 policy,
             )
             .with_derived_sources(&self.derived_sources);
-            let completed = self
-                .prepare_part_evaluation()
-                .recompute_sketches_with_checkpoints(&mut evaluator, self.sketch_solve_options())
-                .map_err(|error| error.to_string())?;
+            let request = self.prepare_part_evaluation();
+            let solve_options = self.sketch_solve_options();
+            let completed = match policy {
+                Some(policy) => oblikovati_martensite::with_prewarmed_sketch_regions(
+                    self.snapshot(),
+                    policy,
+                    || request.recompute_sketches_with_checkpoints(&mut evaluator, solve_options),
+                ),
+                None => request.recompute_sketches_with_checkpoints(&mut evaluator, solve_options),
+            }
+            .map_err(|error| error.to_string())?;
             if self.adopt_owned_sketch_checkpoints(policy, completed)? {
                 return Ok(());
             }
@@ -120,10 +127,16 @@ impl<O: TransactionObserver> DocumentSession<O> {
             CertifiedNamedSolidEvaluator::with_optional_policy(self.history(), document, policy)
                 .with_derived_sources(&self.derived_sources);
         *attempts = attempts.saturating_add(1);
-        let completed = self
-            .prepare_part_evaluation()
-            .evaluate_checkpoints(&mut evaluator)
-            .map_err(|error| error.to_string())?;
+        let request = self.prepare_part_evaluation();
+        let completed = match policy {
+            Some(policy) => oblikovati_martensite::with_prewarmed_sketch_regions(
+                self.snapshot(),
+                policy,
+                || request.evaluate_checkpoints(&mut evaluator),
+            ),
+            None => request.evaluate_checkpoints(&mut evaluator),
+        }
+        .map_err(|error| error.to_string())?;
         self.adopt_owned_full_checkpoints(policy, completed)
     }
 }

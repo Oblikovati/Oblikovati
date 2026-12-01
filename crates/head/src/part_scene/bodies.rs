@@ -127,19 +127,16 @@ impl DesktopPartScenes {
             return positive;
         }
         let body = solids[0].1;
-        let Ok(encoded) = body.body_reference_key(session.history(), identity.internal_name) else {
+        let Ok(centroid) = body.centroid(session.history(), identity.internal_name) else {
             return positive;
         };
-        let Ok(props) =
-            body.physical_properties(session.history(), identity.internal_name, encoded)
-        else {
-            return positive;
-        };
-        let centroid = props.geometry.centroid;
         let datums = evaluated.datum_evaluation();
         let snapshot = session.snapshot();
+        let Ok(frames) = snapshot.bind_sketch_frames(&datums) else {
+            return positive;
+        };
         for sketch in snapshot.sketches.sketches() {
-            let Ok(plane) = snapshot.resolve_sketch_plane_with_datums(sketch.id(), &datums) else {
+            let Ok(plane) = frames.resolve(sketch.id()) else {
                 continue;
             };
             let origin = plane.recipe().origin;

@@ -18,6 +18,7 @@ pub(in crate::owner) struct PlanarInspectionCache {
     rank_tolerance: u64,
     has_part_replay: bool,
     by_sketch: BTreeMap<u64, SketchInfo>,
+    sketch_cut_positive: Vec<DocumentSketchId>,
 }
 
 impl PlanarInspectionCache {
@@ -34,6 +35,7 @@ impl PlanarInspectionCache {
             rank_tolerance: session.sketch_solve_options().rank_tolerance.to_bits(),
             has_part_replay,
             by_sketch: BTreeMap::new(),
+            sketch_cut_positive: Vec::new(),
         }
     }
 
@@ -59,11 +61,16 @@ impl PlanarInspectionCache {
                 (info.plane != "3D").then(|| (row.id.0, info.clone()))
             })
             .collect();
+        self.sketch_cut_positive = browser.sketch_cut_positive.clone();
         self
     }
 
     pub(super) fn inspection(&self, sketch: DocumentSketchId) -> Option<SketchInfo> {
         self.by_sketch.get(&sketch.0).cloned()
+    }
+
+    pub(super) fn sketch_cut_positive(&self) -> Vec<DocumentSketchId> {
+        self.sketch_cut_positive.clone()
     }
 
     #[cfg(test)]

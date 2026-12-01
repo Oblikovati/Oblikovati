@@ -100,6 +100,7 @@ pub(super) fn build_delete_face_candidate(
         inherited_splits: input.inherited_splits,
         document,
         scope: history.evaluation_scope(),
+        cached_properties: None,
     })
 }
 
