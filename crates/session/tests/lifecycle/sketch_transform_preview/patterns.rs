@@ -15,6 +15,7 @@ fn rectangular_pattern_preview_commit_and_history_keep_record_identity() {
         spacing: [1, 1],
         fitted: false,
         suppressed: BTreeSet::new(),
+        options: Default::default(),
     };
     let preview = session
         .preview_rectangular_pattern(DocumentSketchId(1), definition.clone())
@@ -70,6 +71,7 @@ fn rectangular_pattern_edit_preview_cancel_and_undo_redo_keep_member_identity() 
         spacing: [1, 1],
         fitted: false,
         suppressed: BTreeSet::new(),
+        options: Default::default(),
     };
     let original = session
         .create_rectangular_pattern_projected(DocumentSketchId(1), definition.clone(), |result| {
@@ -147,6 +149,8 @@ fn expression_pattern_preview_and_commit_share_parameters_without_preview_reserv
         spacing: ["width".into(), "5 mm".into()],
         fitted: false,
         suppressed: BTreeSet::new(),
+        associative: true,
+        options: Default::default(),
     };
     let before = session.snapshot().clone();
     let preview = session
@@ -212,6 +216,8 @@ fn invalid_pattern_expression_does_not_publish_preview_or_parameters() {
         spacing: ["width".into(), "missing".into()],
         fitted: false,
         suppressed: BTreeSet::new(),
+        associative: true,
+        options: Default::default(),
     };
     let before = session.snapshot().clone();
     assert!(
@@ -251,6 +257,8 @@ fn editing_pattern_expressions_previews_without_mutation_and_undoes_together() {
         spacing: ["10 mm".into(), "5 mm".into()],
         fitted: false,
         suppressed: BTreeSet::new(),
+        associative: true,
+        options: Default::default(),
     };
     let original = session
         .create_pattern_from_expressions_projected(DocumentSketchId(1), request.clone(), |result| {
@@ -332,6 +340,8 @@ fn failed_pattern_expression_edit_keeps_the_record_and_sources() {
         spacing: ["10 mm".into(), "5 mm".into()],
         fitted: false,
         suppressed: BTreeSet::new(),
+        associative: true,
+        options: Default::default(),
     };
     let created = session
         .create_pattern_from_expressions_projected(DocumentSketchId(1), request.clone(), |result| {
@@ -387,6 +397,7 @@ fn editing_a_pattern_does_not_rewrite_shared_user_parameters() {
         spacing: [1, 1],
         fitted: false,
         suppressed: BTreeSet::new(),
+        options: Default::default(),
     };
     let pattern = session
         .create_rectangular_pattern_projected(DocumentSketchId(1), definition, |result| result)
@@ -398,6 +409,8 @@ fn editing_a_pattern_does_not_rewrite_shared_user_parameters() {
         spacing: ["1 cm".into(), "1 cm".into()],
         fitted: false,
         suppressed: BTreeSet::new(),
+        associative: true,
+        options: Default::default(),
     };
     session
         .edit_pattern_from_expressions_projected(

@@ -226,6 +226,8 @@ mod parallel_fixtures;
 #[cfg(target_os = "linux")]
 #[path = "parallel/history.rs"]
 mod parallel_history;
+#[path = "pattern-rectangular/mod.rs"]
+mod pattern_rectangular;
 #[cfg(target_os = "linux")]
 #[path = "perpendicular/ellipse.rs"]
 mod perpendicular_ellipse;

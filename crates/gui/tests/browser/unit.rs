@@ -248,6 +248,7 @@ fn pattern_rows_require_unique_identities_current_sketches_and_safe_text() {
             spacing: [1, 2],
             fitted: false,
             suppressed: BTreeSet::new(),
+            options: Default::default(),
         },
         members: vec![],
     };

@@ -132,6 +132,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::EditSketch { .. }
         | GuiShellAction::Dimension(_)
         | GuiShellAction::PreviewSketchPattern(_)
+        | GuiShellAction::SketchPatternPickMode(_)
         | GuiShellAction::CreateSketchPattern(_)
         | GuiShellAction::OpenSketchPattern { .. }
         | GuiShellAction::PreviewSketchPatternEdit { .. }

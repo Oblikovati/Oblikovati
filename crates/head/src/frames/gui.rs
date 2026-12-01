@@ -75,6 +75,7 @@ pub(super) fn advance_gui(
     commands.sketch_axes = dimension_labels::projected_sketch_axes(window, &commands);
     commands.sketch_grid = sketch_grid::projected_sketch_grid(window, &commands);
     dimension_labels::project_precise_triad(window, owner, &mut commands);
+    commands.sketch_pattern_ui.overlay = owner.projected_sketch_pattern_overlay(window);
     let mut update = window.gui_frame(event, &commands)?;
     update.changed |= metadata_changed || projection_resized || camera_changed;
     update.wake_after = earliest_wake(update.wake_after, camera_wake);

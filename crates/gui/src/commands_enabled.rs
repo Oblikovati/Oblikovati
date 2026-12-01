@@ -51,7 +51,7 @@ impl GuiShellAction {
             Self::SelectSketchContextDimension { token, dimension } => {
                 sketch_enabled::context_dimension(state, *token, *dimension)
             }
-            Self::PreviewSketchPattern(None) => true,
+            Self::PreviewSketchPattern(None) | Self::SketchPatternPickMode(_) => true,
             Self::OpenSketchPattern { sketch, pattern } => {
                 sketch_enabled::open_pattern(state, *sketch, *pattern)
             }

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#[path = "owner_sketch_pattern_overlay.rs"]
+mod overlay;
+#[path = "owner_sketch_pattern_pick.rs"]
+mod pick;
 use super::*;
 use oblikovati_model::history::SketchRectangularPatternRequest;
 use oblikovati_viewport::ViewportSketchPreview;
+pub(in crate::owner) use pick::SketchPatternOwnerUi;
 
 impl<
     O: TransactionObserver,
@@ -17,6 +22,7 @@ impl<
         request: Option<SketchRectangularPatternRequest>,
     ) -> Result<bool, String> {
         let cleared = self.pattern_preview.take().is_some();
+        self.pattern_ui.preview_request = request.clone();
         let Some(request) = request else {
             return Ok(cleared);
         };
@@ -45,6 +51,7 @@ impl<
         request: SketchRectangularPatternRequest,
     ) -> Result<bool, String> {
         self.pattern_preview = None;
+        self.pattern_ui.preview_request = None;
         let outcome = self.commit_gui_pattern(request);
         self.pattern_completed(outcome)
     }
@@ -54,6 +61,7 @@ impl<
         request: SketchRectangularPatternRequest,
     ) -> Result<bool, String> {
         self.pattern_preview = None;
+        self.pattern_ui.preview_request = Some(request.clone());
         let (edit, generation) = self.pattern_context()?;
         let session = self
             .files
@@ -80,6 +88,7 @@ impl<
         request: SketchRectangularPatternRequest,
     ) -> Result<bool, String> {
         self.pattern_preview = None;
+        self.pattern_ui.preview_request = None;
         let outcome = self.commit_gui_pattern_edit(pattern, request);
         self.pattern_completed(outcome)
     }

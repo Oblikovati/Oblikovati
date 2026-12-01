@@ -125,6 +125,8 @@ fn prepare(request: AddSketchPatternArgs) -> Result<SketchRectangularPatternRequ
         spacing: [request.spacing1, request.spacing2],
         fitted: false,
         suppressed: BTreeSet::new(),
+        associative: true,
+        options: Default::default(),
     })
 }
 fn count(value: i64) -> Result<u32, Error> {

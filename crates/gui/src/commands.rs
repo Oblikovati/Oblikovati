@@ -103,6 +103,7 @@ pub enum GuiShellAction {
     SketchSpline(crate::GuiSplineAction),
     SketchText(crate::GuiSketchTextAction),
     PreviewSketchPattern(Option<oblikovati_model::history::SketchRectangularPatternRequest>),
+    SketchPatternPickMode(Option<crate::GuiSketchPatternPickMode>),
     CreateSketchPattern(oblikovati_model::history::SketchRectangularPatternRequest),
     OpenSketchPattern {
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
@@ -119,7 +120,6 @@ pub enum GuiShellAction {
     LineCommand(crate::GuiLineCommand),
     PrecisePoint(crate::GuiPrecisePoint),
     PreciseTriad(crate::GuiTriadCommand),
-    /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
     SetCenterPoint {
         point: u64,

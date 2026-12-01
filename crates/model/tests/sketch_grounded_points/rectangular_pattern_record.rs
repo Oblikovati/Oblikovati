@@ -13,6 +13,7 @@ fn definition() -> SketchRectangularPatternDefinition {
         spacing: [1, 1],
         fitted: false,
         suppressed: BTreeSet::new(),
+        options: Default::default(),
     }
 }
 fn circle() -> Sketch2D {

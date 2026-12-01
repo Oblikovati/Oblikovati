@@ -11,7 +11,10 @@ fn grid() -> SketchRectangularPatternLayout {
         counts: [3, 2],
         vectors: [[-10., 0.], [0., 5.]],
         fitted: false,
+        symmetric: [false; 2],
         suppressed: BTreeSet::new(),
+        boundary_excluded: BTreeSet::new(),
+        preview_counts: None,
     }
 }
 fn offsets(layout: &SketchRectangularPatternLayout) -> Vec<([u32; 2], [f64; 2])> {

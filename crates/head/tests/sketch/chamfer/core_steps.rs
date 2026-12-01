@@ -118,6 +118,14 @@ fn then_chamfer_remains_open(_world: &mut ApplicationWorld) {
 
 #[when("the user click OK")]
 fn when_click_ok(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Rectangular Pattern").is_some() {
+        let at =
+            diagnostics::pointer_pixels(world.run_in_window("Rectangular Pattern", "OK").center());
+        world.click(at);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     if world
         .state()
         .sketch_polygon

@@ -122,6 +122,10 @@ pub use application::workspace_layout::{
     browser_origin::GuiOriginAxis,
     object_visibility::GuiOverlayCategory,
 };
+pub use sketch::rectangular_pattern::types::{
+    GuiSketchPatternOverlay, GuiSketchPatternPick, GuiSketchPatternPickMode,
+    GuiSketchPatternPickPayload, GuiSketchPatternUiState,
+};
 pub use sketch::{
     GuiCutEdgesDiagnostic, GuiSketchExtendAction, GuiSketchProjectGeometryAction,
     GuiSketchProjectGeometryMode, GuiSketchSplitAction, GuiSketchTrimAction,

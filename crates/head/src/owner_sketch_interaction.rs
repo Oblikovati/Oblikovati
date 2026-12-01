@@ -190,26 +190,31 @@ impl<
             Some(SketchToolState::InsertSplinePoint(tool)) => {
                 self.process_insert_point_event(tool, event, window)
             }
-            None => match self
-                .note_sketch_context(event, window)
-                .and_then(|()| self.sketch_clipboard_event(event, window))
-                .and_then(|handled| {
-                    if handled {
-                        Ok(true)
-                    } else {
-                        self.sketch_ready_key(event)
+            None => {
+                if self.process_sketch_pattern_pick(event, window) {
+                    return true;
+                }
+                match self
+                    .note_sketch_context(event, window)
+                    .and_then(|()| self.sketch_clipboard_event(event, window))
+                    .and_then(|handled| {
+                        if handled {
+                            Ok(true)
+                        } else {
+                            self.sketch_ready_key(event)
+                        }
+                    }) {
+                    Ok(true) => true,
+                    Ok(false) => {
+                        let changed = self.process_sketch_pick(event, window);
+                        self.update_sketch_pick_cue(event, changed, window) || changed
                     }
-                }) {
-                Ok(true) => true,
-                Ok(false) => {
-                    let changed = self.process_sketch_pick(event, window);
-                    self.update_sketch_pick_cue(event, changed, window) || changed
+                    Err(cause) => {
+                        self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
+                        true
+                    }
                 }
-                Err(cause) => {
-                    self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
-                    true
-                }
-            },
+            }
         }
     }
 }

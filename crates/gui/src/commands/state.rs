@@ -491,6 +491,7 @@ pub struct GuiCommandState {
     /// Active document-loading progress modal; `None` once loading completes.
     pub document_loading: Option<crate::GuiDocumentLoadingState>,
     pub sketch_coordinate_system: crate::GuiSketchCoordState,
+    pub sketch_pattern_ui: crate::GuiSketchPatternUiState,
 }
 
 #[path = "state_methods.rs"]
