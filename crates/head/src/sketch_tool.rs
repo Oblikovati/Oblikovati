@@ -33,6 +33,8 @@ pub(crate) enum SketchToolState {
     AutoDimension(Box<crate::owner::sketch_tools_gui::auto_dimension::SketchAutoDimensionState>),
     Measure(Box<crate::sketch_inspect::measure::SketchMeasureState>),
     Region(Box<crate::sketch_inspect::region_properties::SketchRegionState>),
+    SketchDoctor(Box<crate::sketch_inspect::sketch_doctor::SketchDoctorState>),
+    CloseLoop(Box<crate::sketch_inspect::sketch_doctor::CloseLoopState>),
     InsertSplinePoint(Box<crate::owner::sketch_tools_gui::sketch_spline::SketchInsertPointState>),
     CloseLoop(Box<crate::owner::sketch_tools_gui::sketch_spline::cv::SketchCloseLoopState>),
 }
@@ -64,6 +66,8 @@ impl SketchToolState {
             Self::AutoDimension(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Measure(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Region(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::SketchDoctor(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::CloseLoop(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::InsertSplinePoint(tool) => {
                 (tool.edit.document, tool.edit.sketch, tool.generation)
             }
@@ -96,6 +100,8 @@ impl SketchToolState {
             Self::AutoDimension(_) => "Auto Dimension",
             Self::Measure(_) => "Measure",
             Self::Region(_) => "Region Properties",
+            Self::SketchDoctor(_) => "Sketch Diagnostics",
+            Self::CloseLoop(_) => "Close Loop",
             Self::InsertSplinePoint(_) => "Insert Point",
             Self::CloseLoop(_) => "Close Loop",
             Self::EquationCurve(_) => "Equation Curve",

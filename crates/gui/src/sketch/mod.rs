@@ -29,6 +29,7 @@ pub(crate) mod precise_input;
 pub(crate) mod rectangular_pattern;
 #[path = "region-properties/mod.rs"]
 pub(crate) mod region_properties;
+pub(crate) mod sketch_doctor;
 pub(crate) mod spline;
 pub(crate) mod text;
 
@@ -43,6 +44,7 @@ pub(crate) fn draw_viewport_overlays(
     crate::sketch_pick_cue::draw_sketch_pick_cue(ui, request);
     crate::sketch_pick_cue::draw_model_pick_cue(ui, request);
     axes::draw(ui, request);
+    sketch_doctor::draw_highlight_overlay(ui, request);
     constraint_dialog::draw_tool_aids(ui, request);
     crate::dimension_labels::draw_dimension_labels(ui, request, dimension_positions);
     freedom_glyphs::draw_freedom_indicators(ui, request);
@@ -81,4 +83,5 @@ pub(crate) fn draw_command_menus(
     project_geometry::command_menu(ui, state, actions);
     project_geometry::cut_edges_diagnostic_dialog(ui, state, actions);
     block_placement::command_menu(ui, state, actions);
+    sketch_doctor::close_loop_command_menu(ui, state, actions);
 }

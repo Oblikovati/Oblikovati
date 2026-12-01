@@ -3,3 +3,5 @@
 pub(crate) mod measure;
 #[path = "region-properties/mod.rs"]
 pub(crate) mod region_properties;
+#[path = "sketch-doctor/mod.rs"]
+pub(crate) mod sketch_doctor;

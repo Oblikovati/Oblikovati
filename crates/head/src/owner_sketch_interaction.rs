@@ -4,6 +4,8 @@ use super::*;
 pub(crate) mod sketch_circular_pattern;
 #[path = "owner_sketch_copy.rs"]
 pub(crate) mod sketch_copy;
+#[path = "owner_sketch_doctor.rs"]
+pub(crate) mod sketch_doctor;
 #[path = "owner_sketch_extend.rs"]
 pub(crate) mod sketch_extend;
 #[path = "owner_sketch_mirror.rs"]
@@ -90,6 +92,7 @@ impl<
             Some(SketchToolState::Mirror(tool)) => tool.edit,
             Some(SketchToolState::CircularPattern(tool)) => tool.edit,
             Some(SketchToolState::ProjectGeometry(tool)) => tool.edit,
+            Some(SketchToolState::CloseLoop(tool)) => tool.edit,
             _ => return Ok(()),
         };
         if !self.files.workspace().documents().contains(&edit.document) {
@@ -196,6 +199,12 @@ impl<
             }
             Some(SketchToolState::Measure(tool)) => self.process_measure_event(tool, event, window),
             Some(SketchToolState::Region(tool)) => self.process_region_event(tool, event, window),
+            Some(SketchToolState::SketchDoctor(tool)) => {
+                self.process_sketch_doctor_event(tool, event)
+            }
+            Some(SketchToolState::CloseLoop(tool)) => {
+                self.process_close_loop_event(tool, event, window)
+            }
             Some(SketchToolState::InsertSplinePoint(tool)) => {
                 self.process_insert_point_event(tool, event, window)
             }

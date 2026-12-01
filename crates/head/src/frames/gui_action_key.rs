@@ -66,6 +66,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetContextConstraintGlyphs { .. }
         | GuiShellAction::ExplodeSketchContext { .. }
         | GuiShellAction::Inspect(_)
+        | GuiShellAction::SketchDoctor(_)
         | GuiShellAction::MeasureSelectedFace { .. }
         | GuiShellAction::OpenFaceProperties { .. }
         | GuiShellAction::CloseFaceProperties
