@@ -180,20 +180,15 @@ impl BlendNamedTopology {
             .encoded_keys(history, document)?
             .map(<[u8]>::to_vec)
             .collect();
-        Ok(Self {
+        Ok(Self::from_derived_bindings(
             resolution,
-            achieved_tolerance: None,
             live,
             deleted,
-            splits: BTreeMap::new(),
             bindings,
             active_body,
             primary_body,
             shape,
-            thread_overlays: Vec::new(),
-            mark_overlays: Vec::new(),
-            finish_face_colors: BTreeMap::new(),
-        })
+        ))
     }
 
     pub(crate) fn from_unwrap_shell(
@@ -479,19 +474,14 @@ impl BlendNamedTopology {
             .encoded_keys(history, document)?
             .map(<[u8]>::to_vec)
             .collect();
-        Ok(Self {
+        Ok(Self::from_derived_bindings(
             resolution,
-            achieved_tolerance: None,
             live,
             deleted,
-            splits: BTreeMap::new(),
             bindings,
             active_body,
             primary_body,
             shape,
-            thread_overlays: Vec::new(),
-            mark_overlays: Vec::new(),
-            finish_face_colors: BTreeMap::new(),
-        })
+        ))
     }
 }

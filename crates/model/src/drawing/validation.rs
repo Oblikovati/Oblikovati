@@ -97,6 +97,16 @@ pub(super) fn validate_sheet(sheet: &DrawingSheetRecipe) -> Result<(), DrawingEr
             )));
         }
     }
+    let mut sketch_names = BTreeSet::new();
+    for sketch in &sheet.sketches {
+        sketch.validate()?;
+        if !sketch_names.insert(&sketch.name) {
+            return Err(DrawingError(format!(
+                "drawing sketch {:?}: expected a unique name within its sheet",
+                sketch.name
+            )));
+        }
+    }
     Ok(())
 }
 fn validate_sheet_format(sheet: &DrawingSheetRecipe) -> Result<(), DrawingError> {

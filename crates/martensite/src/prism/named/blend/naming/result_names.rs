@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Distinguish the descendants of a split by exact topology history.
+use super::history_index::{HistoryIndex, UpperIncidenceIndex};
 use super::*;
 
 type Entry = (Vec<u8>, Shape);
@@ -16,6 +17,7 @@ impl BlendCandidate {
         document: DocumentGuid,
         feature: FeatureId,
     ) -> Result<ResultNames, String> {
+        let history_index = HistoryIndex::build(&self.history)?;
         let mut entries = Vec::new();
         let mut upper = Vec::new();
         let mut splits = SplitTopologyNames::new();
@@ -24,11 +26,25 @@ impl BlendCandidate {
             (2, ShapeEnum::Edge),
             (3, ShapeEnum::Vertex),
         ] {
-            let names = self.names_of_kind(document, feature, kind, shape_kind, &upper)?;
+            let incidence = if upper.is_empty() {
+                None
+            } else {
+                Some(UpperIncidenceIndex::build(&upper, shape_kind)?)
+            };
+            let names = self.names_of_kind(
+                document,
+                feature,
+                kind,
+                shape_kind,
+                &upper,
+                &history_index,
+                incidence.as_ref(),
+            )?;
             upper = split_names(
                 names,
-                &self.history,
+                &history_index,
                 &upper,
+                incidence.as_ref(),
                 document,
                 feature,
                 kind,
@@ -39,6 +55,7 @@ impl BlendCandidate {
         Ok(ResultNames { entries, splits })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn names_of_kind(
         &self,
         document: DocumentGuid,
@@ -46,15 +63,20 @@ impl BlendCandidate {
         kind: u32,
         shape_kind: ShapeEnum,
         upper: &[Entry],
+        history_index: &HistoryIndex<'_>,
+        incidence: Option<&UpperIncidenceIndex>,
     ) -> Result<Entries, String> {
         shapes(&self.shape, shape_kind)?
             .into_iter()
             .map(|shape| {
-                let name = match direct_name(&self.history, &shape, kind, document, feature)? {
+                let name = match history_index.direct_name(&shape, kind, document, feature)? {
                     Some(key) => key,
-                    None if kind != 1 => {
-                        incident_name(document, feature, kind, shape_kind, &shape, upper)?
-                    }
+                    None if kind != 1 => match incidence {
+                        Some(index) => {
+                            incident_name_indexed(document, feature, kind, &shape, upper, index)?
+                        }
+                        None => incident_name(document, feature, kind, shape_kind, &shape, upper)?,
+                    },
                     None => return Err("blend face: expected kernel history".into()),
                 };
                 Ok((name, shape))
@@ -63,10 +85,12 @@ impl BlendCandidate {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn split_names(
     names: Entries,
-    history: &[BlendHistoryRecord],
+    history_index: &HistoryIndex<'_>,
     upper: &[Entry],
+    incidence: Option<&UpperIncidenceIndex>,
     document: DocumentGuid,
     feature: FeatureId,
     kind: u32,
@@ -84,7 +108,7 @@ fn split_names(
         }
         let mut witnesses = descendants
             .iter()
-            .map(|shape| incident_sources(shape, history, upper, kind))
+            .map(|shape| incident_sources(shape, history_index, upper, incidence, kind))
             .collect::<Result<Vec<_>, _>>()?;
         disambiguate_identical_siblings(&descendants, &mut witnesses, document, feature, kind)?;
         let mut child_names = encode_split_names(&parent, &witnesses, document, feature, kind)?;
@@ -199,45 +223,50 @@ fn distinguishing_signatures(
 
 fn incident_sources(
     shape: &Shape,
-    history: &[BlendHistoryRecord],
+    history_index: &HistoryIndex<'_>,
     upper: &[Entry],
+    incidence: Option<&UpperIncidenceIndex>,
     kind: u32,
 ) -> Result<BTreeSet<Vec<u8>>, String> {
-    let mut entities = vec![shape.clone()];
+    let mut parents = BTreeSet::new();
+    history_index.contributing_names(shape, &mut parents);
     if kind == 1 {
-        entities.extend(shapes(shape, ShapeEnum::Edge)?);
+        for edge in shapes(shape, ShapeEnum::Edge)? {
+            history_index.contributing_names(&edge, &mut parents);
+        }
     }
     if kind <= 2 {
-        entities.extend(shapes(shape, ShapeEnum::Vertex)?);
+        for vertex in shapes(shape, ShapeEnum::Vertex)? {
+            history_index.contributing_names(&vertex, &mut parents);
+        }
     }
-    let mut parents: BTreeSet<_> = history
-        .iter()
-        .filter(|record| entities.iter().any(|entity| contributes(record, entity)))
-        .map(|record| record.name.clone())
-        .collect();
-    let shape_kind = if kind == 2 {
-        ShapeEnum::Edge
-    } else {
-        ShapeEnum::Vertex
-    };
-    for (name, incident) in upper {
-        if shapes(incident, shape_kind)?
-            .iter()
-            .any(|item| item.is_same(shape))
-        {
-            parents.insert(name.clone());
+    if let Some(index) = incidence {
+        for &idx in index.parent_indices(shape) {
+            parents.insert(upper[idx].0.clone());
         }
     }
     Ok(parents)
 }
 
-fn contributes(record: &BlendHistoryRecord, entity: &Shape) -> bool {
-    record.source.is_same(entity)
-        || record
-            .modified
-            .iter()
-            .chain(&record.generated)
-            .any(|child| child.is_same(entity))
+fn incident_name_indexed(
+    document: DocumentGuid,
+    feature: FeatureId,
+    target_kind: u32,
+    shape: &Shape,
+    upper: &[(Vec<u8>, Shape)],
+    incidence: &UpperIncidenceIndex,
+) -> Result<Vec<u8>, String> {
+    let parents: Vec<Vec<u8>> = incidence
+        .parent_indices(shape)
+        .iter()
+        .map(|&idx| upper[idx].0.clone())
+        .collect();
+    if parents.is_empty() {
+        return Err(format!(
+            "blend result kind {target_kind}: expected named incident entities"
+        ));
+    }
+    DerivedReferenceName::new(document, feature.0, target_kind, "incidence", &parents)?.encode()
 }
 
 pub(super) fn incident_name(
@@ -315,11 +344,14 @@ mod tests {
             transient: true,
         };
         let feature = FeatureId(3);
+        let witness_history = std::slice::from_ref(&witness);
+        let witness_index = HistoryIndex::build(witness_history).unwrap();
         let mut first = SplitTopologyNames::new();
         let bound = split_names(
             entries.clone(),
-            std::slice::from_ref(&witness),
+            &witness_index,
             &[],
+            None,
             document,
             feature,
             1,
@@ -331,8 +363,9 @@ mod tests {
         let mut second = SplitTopologyNames::new();
         let rebound = split_names(
             reversed.clone(),
-            &[witness],
+            &witness_index,
             &[],
+            None,
             document,
             feature,
             1,
@@ -349,10 +382,12 @@ mod tests {
             );
             assert_ne!(key, name(1, 1));
         }
+        let empty_index = HistoryIndex::build(&[]).unwrap();
         let ambiguous = split_names(
             reversed,
+            &empty_index,
             &[],
-            &[],
+            None,
             document,
             feature,
             1,

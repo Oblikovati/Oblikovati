@@ -41,10 +41,15 @@ struct QueuedRequest {
     reply: Sender<Result<Vec<u8>, Error>>,
     state: Arc<AtomicU8>,
 }
+struct ActiveRequest {
+    method: String,
+    started: Instant,
+}
 struct QueueStatus {
     closed: bool,
     next_id: u64,
     requests: VecDeque<QueuedRequest>,
+    active: Option<ActiveRequest>,
 }
 struct SharedQueue<W> {
     status: Mutex<QueueStatus>,
@@ -77,6 +82,7 @@ pub fn owner_dispatch<W: DispatchWakeup>(
             closed: false,
             next_id: 1,
             requests: VecDeque::new(),
+            active: None,
         }),
         capacity_available: Condvar::new(),
         capacity: capacity.max(1),

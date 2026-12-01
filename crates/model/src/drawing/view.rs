@@ -5,9 +5,10 @@ use super::{
     crop_view, overlay_view, slice_view, spelling, validation::require_label,
 };
 use oblikovati_api::types::{
-    BaseViewOrientation, DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL,
-    DRAWING_VIEW_PROJECTED, DRAWING_VIEW_SECTION, DrawingViewStyle, DrawingViewType,
-    FROM_BASE_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
+    BaseViewOrientation, DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_BREAK,
+    DRAWING_VIEW_BREAKOUT, DRAWING_VIEW_DETAIL, DRAWING_VIEW_DRAFT, DRAWING_VIEW_OVERLAY,
+    DRAWING_VIEW_PROJECTED, DRAWING_VIEW_SECTION, DRAWING_VIEW_SLICE, DrawingViewStyle,
+    DrawingViewType, FROM_BASE_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
 };
 use serde::{Deserialize, Serialize};
 
@@ -121,6 +122,22 @@ pub struct DrawingBaseViewDefinition {
     pub crop: Option<DrawingCropSpec>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sketches: Vec<DrawingViewSketchSpec>,
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub display_tangent_edges: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub projected_direction: Option<String>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub fold_angle_deg: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aligned_to: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft_size_mm: Option<[f64; 2]>,
 }
 impl DrawingBaseViewDefinition {
     /// Define a base view without inventing its projection; example: `DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1., [100.,100.])?`.
@@ -160,6 +177,14 @@ impl DrawingBaseViewDefinition {
             overlays: Vec::new(),
             crop: None,
             sketches: Vec::new(),
+            display_tangent_edges: true,
+            projected_direction: None,
+            fold_angle_deg: 0.,
+            section_type: None,
+            aligned_to: None,
+            alignment: None,
+            justification: None,
+            draft_size_mm: None,
         };
         view.validate()?;
         Ok(view)
@@ -353,6 +378,11 @@ impl DrawingBaseViewDefinition {
                 | DRAWING_VIEW_AUXILIARY
                 | DRAWING_VIEW_SECTION
                 | DRAWING_VIEW_DETAIL
+                | DRAWING_VIEW_BREAK
+                | DRAWING_VIEW_SLICE
+                | DRAWING_VIEW_BREAKOUT
+                | DRAWING_VIEW_DRAFT
+                | DRAWING_VIEW_OVERLAY
         ) || spelling::base_orientation::name(&self.orientation).is_none()
             || spelling::view_style::name(&self.style).is_none()
         {
@@ -415,4 +445,10 @@ fn is_zero(value: &f64) -> bool {
 }
 fn is_false(value: &bool) -> bool {
     !*value
+}
+fn default_true() -> bool {
+    true
+}
+fn is_true(value: &bool) -> bool {
+    *value
 }

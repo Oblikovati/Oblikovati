@@ -161,29 +161,43 @@ fn resolve_neutral_plane(
     pull_vec: [f64; 3],
 ) -> Result<Plane3, String> {
     let (origin, normal) = match request.mode {
-        DraftMode::FixedEdge | DraftMode::FixedPlane => (pull_origin, pull_vec),
+        DraftMode::FixedEdge => (pull_origin, pull_vec),
+        DraftMode::FixedPlane => match request.parting_plane {
+            Some((part_origin, part_normal)) => {
+                orient_neutral_plane(part_origin, part_normal, pull_vec)
+            }
+            None => (pull_origin, pull_vec),
+        },
         DraftMode::PartingTool => {
             let (part_origin, part_normal) = request
                 .parting_plane
                 .ok_or("draft parting tool: expected a resolved parting plane")?;
-            let alignment = (part_normal[0] * pull_vec[0]
-                + part_normal[1] * pull_vec[1]
-                + part_normal[2] * pull_vec[2])
-                .abs();
-            // When the parting plane is transverse to the pull direction, use it directly.
-            // When parallel to pull_dir (e.g. XZ origin plane on a Z-extruded block), anchor the
-            // neutral plane at the parting plane's origin normal to the pull direction.
-            if alignment > 1e-3 {
-                (part_origin, part_normal)
-            } else {
-                (part_origin, pull_vec)
-            }
+            orient_neutral_plane(part_origin, part_normal, pull_vec)
         }
     };
     let dir = Direction3::new(normal[0], normal[1], normal[2])
         .map_err(|cause| format!("draft neutral plane normal: {cause}"))?;
     Plane3::new(Point3::new(origin[0], origin[1], origin[2]), dir)
         .map_err(|cause| format!("draft neutral plane: {cause}"))
+}
+
+fn orient_neutral_plane(
+    part_origin: [f64; 3],
+    part_normal: [f64; 3],
+    pull_vec: [f64; 3],
+) -> ([f64; 3], [f64; 3]) {
+    let alignment = (part_normal[0] * pull_vec[0]
+        + part_normal[1] * pull_vec[1]
+        + part_normal[2] * pull_vec[2])
+        .abs();
+    // When the parting plane is transverse to the pull direction, use it directly.
+    // When parallel to pull_dir (e.g. XZ origin plane on a Z-extruded block), anchor the
+    // neutral plane at the parting plane's origin normal to the pull direction.
+    if alignment > 1e-3 {
+        (part_origin, part_normal)
+    } else {
+        (part_origin, pull_vec)
+    }
 }
 
 fn draft_history_records(

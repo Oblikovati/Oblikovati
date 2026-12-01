@@ -368,11 +368,6 @@ fn type_90_separate_return(world: &mut ApplicationWorld) {
     h::press_enter(world);
 }
 
-#[then("Select point on slot is active")]
-fn select_point_on_slot_active(world: &mut ApplicationWorld) {
-    world.expect_status("Select point on slot");
-}
-
 #[then("its pointer-derived width preview displays 8.000 mm")]
 fn width_preview_displays_8_000_mm(world: &mut ApplicationWorld) {
     let hud = world.state().sketch_hud.expect("expected width HUD");
@@ -410,13 +405,6 @@ fn red_width_remains_select_point_stays(world: &mut ApplicationWorld) {
         "expected invalid/red width field, got {:?}",
         hud.fields
     );
-}
-
-#[when("the user presses Ctrl+A, replace width with 2 and press Return")]
-fn ctrl_a_replace_width_2_return(world: &mut ApplicationWorld) {
-    h::press_ctrl_a(world);
-    h::type_digits_separately(world, "2");
-    h::press_enter(world);
 }
 
 #[then("the curved profile appears with numeric annotations")]

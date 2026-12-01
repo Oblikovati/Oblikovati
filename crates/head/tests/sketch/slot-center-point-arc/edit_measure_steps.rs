@@ -65,17 +65,9 @@ fn created_recorded_arc_slot_4_0_90_2(world: &mut ApplicationWorld) {
     h::create_numeric_arc_slot(world, Some(h::RECORDED_CENTER_MM), "4", "0", "90", "2");
 }
 
-#[when("the user opens Measure and select its outer and inner side Curves")]
 #[when("the user opens Measure and select the two side Curves")]
-#[when("the user opens Measure and select the outer and inner side Curves")]
 fn open_measure_select_outer_inner(world: &mut ApplicationWorld) {
     select_outer_and_inner_in_measure(world);
-}
-
-#[then("their radii are 5.000 mm and 3.000 mm")]
-fn radii_5_and_3(world: &mut ApplicationWorld) {
-    world.expect_measure("Radius 5.000 mm");
-    world.expect_measure("Radius 3.000 mm");
 }
 
 #[then("both sweeps are 90.00 degrees with matching displayed centers")]
@@ -95,25 +87,9 @@ fn both_centers_0_5_079_9_113(world: &mut ApplicationWorld) {
     );
 }
 
-#[then("Center Distance is 0.000 mm and Minimum Distance is 2.000 mm")]
-fn center_dist_0_min_dist_2(world: &mut ApplicationWorld) {
-    world.expect_measure("Center distance 0.000 mm");
-    world.expect_measure("Minimum distance 2.000 mm");
-}
-
 #[then("Maximum Distance is 5.831 mm")]
 fn max_dist_5_831(world: &mut ApplicationWorld) {
     world.expect_measure("Maximum distance 5.831 mm");
-}
-
-#[then("Measure closes and the contour remains")]
-fn measure_closes_contour_remains(world: &mut ApplicationWorld) {
-    assert!(
-        world.window_text("Measure").is_empty(),
-        "expected Measure to close"
-    );
-    let slot = h::latest_arc_slot(world);
-    assert!(slot.inner.is_some(), "expected contour to remain");
 }
 
 // slot-center-point-arc-17 & 18
@@ -151,12 +127,6 @@ fn edit_dimension_shows_retained_2_mm(world: &mut ApplicationWorld) {
 fn width_dim_open_retained_2(world: &mut ApplicationWorld) {
     h::open_arc_slot_dimension(world, h::ArcSlotDimKind::Width, "2");
     edit_dimension_shows_retained_2_mm(world);
-}
-
-#[when("the user types 3 and press Return")]
-fn type_3_press_return(world: &mut ApplicationWorld) {
-    h::type_digits_separately(world, "3");
-    h::press_enter(world);
 }
 
 #[then("the curved band and caps visibly widen")]
@@ -198,13 +168,6 @@ fn created_recorded_then_width_3(world: &mut ApplicationWorld) {
 #[given("the earlier displayed common center was (0, 5.079, 9.113) mm and sweep was 90.00 degrees")]
 fn earlier_center_and_sweep_recorded(_world: &mut ApplicationWorld) {}
 
-#[then("their radii are 5.500 mm and 2.500 mm")]
-fn radii_5_5_and_2_5(world: &mut ApplicationWorld) {
-    world.expect_measure("Radius 5.500 mm");
-    world.expect_measure("Radius 2.500 mm");
-}
-
-#[then("Minimum Distance is 3.000 mm and Center Distance is 0.000 mm")]
 #[then("Center Distance is 0.000 mm and Minimum Distance is 3.000 mm")]
 fn min_dist_3_center_dist_0(world: &mut ApplicationWorld) {
     world.expect_measure("Minimum distance 3.000 mm");
@@ -235,26 +198,6 @@ fn create_empty_yz_arc_slot_4_0_90_2(world: &mut ApplicationWorld) {
 )]
 fn exit_and_edit_width_3(world: &mut ApplicationWorld) {
     edit_width_to_3(world);
-}
-
-#[then("width 2 and the narrower band return")]
-fn width_2_narrower_returns(world: &mut ApplicationWorld) {
-    world.expect_annotation("2");
-    let outer_r = slot_outer_radius_mm(world);
-    assert!(
-        (outer_r - 5.0).abs() < 0.05,
-        "expected outer radius ~5.0 mm after undo, got {outer_r}"
-    );
-}
-
-#[then("width 3 and the wider band return")]
-fn width_3_wider_returns(world: &mut ApplicationWorld) {
-    world.expect_annotation("3");
-    let outer_r = slot_outer_radius_mm(world);
-    assert!(
-        (outer_r - 5.5).abs() < 0.05,
-        "expected outer radius ~5.5 mm after redo, got {outer_r}"
-    );
 }
 
 // slot-center-point-arc-21

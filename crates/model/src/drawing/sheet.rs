@@ -50,6 +50,7 @@ impl DrawingSheetRecipe {
             exclude_from_printing: false,
             views: Vec::new(),
             annotations: Vec::new(),
+            sketches: Vec::new(),
         }
     }
     /// Return the human-readable sheet size label shown in Edit Sheet and the title block.

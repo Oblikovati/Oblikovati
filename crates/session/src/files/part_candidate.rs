@@ -30,7 +30,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
         let completed = candidate.complete(document, guid, policy, session, transition)?;
         self.commands(document)
             .map_err(|error| Error(error.to_string()))?
-            .adopt_owned_part(policy, completed)
+            .adopt_owned_part_preserving_checkpoints(policy, completed, guid)
             .map_err(Error)
     }
 }

@@ -89,6 +89,9 @@ pub(super) fn source(glyph: IconGlyph, light: bool) -> Option<&'static str> {
         IconGlyph::SlotCenterPoint => {
             include_str!("../../assets/identity/cmd-sketch-slot-center-point-32.svg")
         }
+        IconGlyph::SlotArc => {
+            include_str!("../../assets/identity/cmd-sketch-slot-arc-32.svg")
+        }
         IconGlyph::SlotCenterPointArc => {
             include_str!("../../assets/identity/cmd-sketch-slot-center-point-arc-32.svg")
         }

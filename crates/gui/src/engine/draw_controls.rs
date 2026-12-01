@@ -129,7 +129,7 @@ impl GuiFrameEngine {
             .dimension_positions(ui, request, area);
         let constraint_hover =
             crate::sketch::draw_viewport_overlays(ui, request, &dimension_positions);
-        let over_fields = crate::sketch::line::hud_panel(ui, request);
+        let over_fields = crate::sketch::line::hud_panel(ui, request, &mut selected);
         crate::sketch::line::placement_failure_modal(ui, &request.commands, &mut selected);
         self.document_tabs.previews.synchronize(&request.commands);
         self.document_tabs.panel(
@@ -453,6 +453,7 @@ impl GuiFrameEngine {
             self.document_tabs.previews.showing = None;
         }
         self.document_tabs.previews.enqueue_picture(&mut selected);
+        crate::loading_modal::draw(ui, request);
         let constraint_hover =
             crate::sketch::constraint_glyphs::unobstructed_hover(ui, constraint_hover);
         self.external_docks.observe_actions(&selected);

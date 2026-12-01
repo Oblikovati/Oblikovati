@@ -476,13 +476,7 @@ fn undo_placement(world: &mut ApplicationWorld) {
 }
 #[then("the annotation disappears")]
 fn annotation_disappears(world: &mut ApplicationWorld) {
-    let expected = usize::from(
-        world.edited_geometry().lines().len() > 1 && world.state().auto_dimension.is_none(),
-    ) * 2;
-    assert_eq!(
-        world.edited_geometry().dimensional_constraints().count(),
-        expected
-    );
+    super::fixture::expect_placed_annotation_disappeared(world);
 }
 #[when("the user redo the placement")]
 fn redo_placement(world: &mut ApplicationWorld) {
@@ -491,6 +485,5 @@ fn redo_placement(world: &mut ApplicationWorld) {
 }
 #[then("the annotation returns")]
 fn annotation_returns(world: &mut ApplicationWorld) {
-    let sole = world.edited_geometry().dimensional_constraints().count() == 1;
-    world.expect_annotation(if sole { "45" } else { "33.739" });
+    super::fixture::expect_placed_annotation_returned(world);
 }

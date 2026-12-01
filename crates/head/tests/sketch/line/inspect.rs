@@ -125,7 +125,13 @@ fn reopen_annotation(world: &mut ApplicationWorld) {
         .opened_value
         .clone()
         .expect("expected an opened dimension");
-    world.open_dimension_label(&value);
+    if world.state().dimension_tool_active {
+        let at = world.exact_run_center(&value);
+        world.click(at);
+        world.pump(Vec::new());
+    } else {
+        world.open_dimension_label(&value);
+    }
 }
 #[then("the stored expression is 4 mm")]
 fn expression_four(world: &mut ApplicationWorld) {

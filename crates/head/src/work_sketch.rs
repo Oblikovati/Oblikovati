@@ -408,7 +408,9 @@ pub trait HeadSketchWork {
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
         missing_sketch_owner("dismiss sketch placement failure")
     }
-    /// Start or cancel the sketch Trim tool; example: `work.sketch_trim_from_gui(action)?`.
+    fn select_sketch_hud_field(&mut self, index: usize) -> Result<bool, String> {
+        missing_sketch_owner(&format!("select sketch hud field {index}"))
+    }
     fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch trim {action:?}"))
     }
@@ -484,11 +486,9 @@ pub trait HeadSketchWork {
     fn decline_sketch_edit(&mut self, cause: String) -> Result<(), String> {
         missing_sketch_owner(&format!("sketch edit framing {cause}")).map(|_| ())
     }
-    /// Copy the current placed sketch edit; example: `work.sketch_edit()` before camera synchronization.
     fn sketch_edit(&self) -> Option<crate::HeadSketchEdit> {
         None
     }
-    /// Copy the current transient authoring graph; example: `work.sketch_preview()` before drawing.
     fn sketch_preview(&self) -> Option<oblikovati_viewport::ViewportSketchPreview> {
         None
     }

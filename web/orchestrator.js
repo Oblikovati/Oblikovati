@@ -8,6 +8,28 @@ let runtime = null;
 let addInHost = null;
 let timerId = null;
 let rafScheduled = false;
+let validationEnabled = false;
+let pendingPointerMove = null;
+
+function flushPendingPointerMove() {
+  if (!pendingPointerMove || !runtime) return;
+  const msg = pendingPointerMove;
+  pendingPointerMove = null;
+  runtime.pointer_event(
+    2,
+    msg.cssX,
+    msg.cssY,
+    msg.button,
+    msg.shift,
+    msg.control,
+    msg.alt,
+    msg.meta,
+  );
+}
+
+function readValidationErrors() {
+  return validationEnabled ? JSON.parse(runtime.validation_errors_json()) : [];
+}
 
 function cancelScheduledTick() {
   if (timerId !== null) {
@@ -15,6 +37,7 @@ function cancelScheduledTick() {
     timerId = null;
   }
   rafScheduled = false;
+  pendingPointerMove = null;
 }
 
 function scheduleWake(wakeAfterMs) {
@@ -26,6 +49,7 @@ function scheduleWake(wakeAfterMs) {
       rafScheduled = false;
       if (!runtime) return;
       try {
+        flushPendingPointerMove();
         scheduleWake(runtime.tick());
       } catch (error) {
         self.postMessage({ type: "error", message: String(error) });
@@ -43,6 +67,7 @@ function scheduleWake(wakeAfterMs) {
     timerId = null;
     if (!runtime) return;
     try {
+      flushPendingPointerMove();
       scheduleWake(runtime.tick());
     } catch (error) {
       self.postMessage({ type: "error", message: String(error) });
@@ -95,6 +120,7 @@ self.onmessage = async (event) => {
 
   try {
     if (msg.type === "init") {
+      validationEnabled = Boolean(msg.validation);
       const glueUrl = new URL("./pkg/oblikovati_web.js", self.location.href).href;
       const wasmMod = await import(glueUrl);
       await wasmMod.default();
@@ -103,7 +129,7 @@ self.onmessage = async (event) => {
         msg.dpr || 1,
         msg.maxWorkers || 0,
         glueUrl,
-        Boolean(msg.validation),
+        validationEnabled,
       );
       addInHost = new WebAddInHost({
         callApi: (method, reqBytes) => {
@@ -135,23 +161,31 @@ self.onmessage = async (event) => {
 
     switch (msg.type) {
       case "pointer":
-        scheduleWake(
-          runtime.pointer_event(
-            msg.kind,
-            msg.cssX,
-            msg.cssY,
-            msg.button,
-            msg.shift,
-            msg.control,
-            msg.alt,
-            msg.meta,
-          ),
-        );
+        if (msg.kind === 2) {
+          pendingPointerMove = msg;
+          scheduleWake(0);
+        } else {
+          flushPendingPointerMove();
+          scheduleWake(
+            runtime.pointer_event(
+              msg.kind,
+              msg.cssX,
+              msg.cssY,
+              msg.button,
+              msg.shift,
+              msg.control,
+              msg.alt,
+              msg.meta,
+            ),
+          );
+        }
         break;
       case "wheel":
+        flushPendingPointerMove();
         scheduleWake(runtime.wheel_event(msg.cssX, msg.cssY, msg.deltaY, msg.deltaMode));
         break;
       case "key":
+        flushPendingPointerMove();
         scheduleWake(
           runtime.key_event(
             msg.code,
@@ -165,12 +199,15 @@ self.onmessage = async (event) => {
         );
         break;
       case "focus":
+        flushPendingPointerMove();
         scheduleWake(runtime.focus_event(Boolean(msg.focused)));
         break;
       case "resize":
+        flushPendingPointerMove();
         queueCanvasResize(msg, reply);
         break;
       case "openDocument": {
+        flushPendingPointerMove();
         const bytes = new Uint8Array(msg.bytes);
         scheduleWake(runtime.open_document_bytes(msg.name, bytes));
         const status = JSON.parse(runtime.status_json());
@@ -178,16 +215,17 @@ self.onmessage = async (event) => {
         break;
       }
       case "capture": {
+        flushPendingPointerMove();
         const rgba = await runtime.capture_rgba_async();
         const status = JSON.parse(runtime.status_json());
-        const validationErrors = JSON.parse(runtime.validation_errors_json());
+        const validationErrors = readValidationErrors();
         const copy = rgba.slice().buffer;
         reply({ ok: true, rgba: copy, status, validationErrors }, [copy]);
         break;
       }
       case "status": {
         const status = JSON.parse(runtime.status_json());
-        const validationErrors = JSON.parse(runtime.validation_errors_json());
+        const validationErrors = readValidationErrors();
         reply({ ok: true, status, validationErrors });
         break;
       }

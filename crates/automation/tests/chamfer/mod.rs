@@ -33,10 +33,6 @@ fn unsupported_chamfer_options_are_refused() {
             partial_length: "1 mm".into(),
             ..Default::default()
         },
-        Chamfer {
-            edges_geom: Some(vec![GeomEdgeSel::default()]),
-            ..Default::default()
-        },
     ];
     for input in cases {
         assert!(validate_options(&input).is_err(), "{input:?}");
@@ -45,6 +41,7 @@ fn unsupported_chamfer_options_are_refused() {
         validate_options(&Chamfer {
             chamfer_type: "distance".into(),
             concave_strategy: "outward".into(),
+            edges_geom: Some(vec![GeomEdgeSel::default()]),
             ..Default::default()
         })
         .is_ok()
@@ -52,17 +49,17 @@ fn unsupported_chamfer_options_are_refused() {
 }
 
 #[test]
-fn edge_selection_requires_nonempty_valid_hex_keys() {
-    assert!(parse_edges(&Chamfer::default()).is_err());
+fn edge_selection_requires_valid_hex_keys() {
+    assert!(parse_edge_refs(&Chamfer::default()).unwrap().is_empty());
     assert!(
-        parse_edges(&Chamfer {
+        parse_edge_refs(&Chamfer {
             edge_refs: Some(vec!["xx".into()]),
             ..Default::default()
         })
         .is_err()
     );
     assert_eq!(
-        parse_edges(&Chamfer {
+        parse_edge_refs(&Chamfer {
             edge_refs: Some(vec!["0102".into()]),
             ..Default::default()
         })

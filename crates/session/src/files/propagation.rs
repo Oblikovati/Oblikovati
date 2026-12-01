@@ -43,9 +43,20 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
                 "source document {source}: expected a closed transaction before propagation"
             )));
         }
+        if !self.has_derived_tables() {
+            return Ok(DerivedRefreshReport::default());
+        }
         let graph = self.derived_graph()?;
         let order = graph.recompute_order(source).map_err(graph_error)?;
         self.refresh_order(&graph, order)
+    }
+
+    fn has_derived_tables(&self) -> bool {
+        self.workspace.documents().iter().any(|&id| {
+            self.workspace
+                .session(id)
+                .is_ok_and(|session| !session.snapshot().parameters.derived_tables().is_empty())
+        })
     }
 
     /// Refresh all open links after sources are opened, closed, or rebound.

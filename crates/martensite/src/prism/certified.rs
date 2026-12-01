@@ -100,7 +100,7 @@ pub(crate) fn retain_certified_tapered_prism(
 
 struct CertifiedPrismRegions<'a> {
     profile: &'a SketchProfile,
-    regions: crate::sketch_prism::intersecting::ResolvedRegionList,
+    regions: std::rc::Rc<crate::sketch_prism::intersecting::ResolvedRegionList>,
     placement: super::certified_placement::CertifiedPlanePlacement,
     resolution: Resolution,
     maximum: f64,
@@ -205,28 +205,19 @@ fn retain_result(
         &mut subentities,
         maximum,
     )?;
-    let (solid_ref, lineage_ref, sources_ref, base_achieved) = match &placed {
-        Some(placed) => (
-            &placed.solid,
-            placed.lineage.as_slice(),
-            placed.sources.as_slice(),
-            placed.achieved,
-        ),
-        None => {
-            let achieved = result.achieved_tolerance();
-            (
+    let (body, subentity_shapes, achieved_tolerance) = if let Some(taper) = taper {
+        let (solid_ref, lineage_ref, sources_ref) = match &placed {
+            Some(placed) => (
+                &placed.solid,
+                placed.lineage.as_slice(),
+                placed.sources.as_slice(),
+            ),
+            None => (
                 result.solid().as_ref(),
                 lineage.as_slice(),
                 sources.as_slice(),
-                PrismAchievedTolerance {
-                    vertex: achieved.vertex,
-                    edge: achieved.edge,
-                    face: achieved.face,
-                },
-            )
-        }
-    };
-    let (body, subentity_shapes, achieved_tolerance) = if let Some(taper) = taper {
+            ),
+        };
         let tapered = taper.apply(solid_ref, lineage_ref, sources_ref)?;
         for (record, shape) in subentities
             .edges
@@ -244,10 +235,29 @@ fn retain_result(
             &tapered.subentities,
         )?;
         (body, subentity_shapes, achieved)
+    } else if let Some(placed) = placed {
+        let (body, subentity_shapes) = snapshot::capture_certified_prism_with_subentities(
+            placed.solid,
+            placed.lineage,
+            placed.sources,
+        )?;
+        (body, subentity_shapes, placed.achieved)
     } else {
-        let (body, subentity_shapes) =
-            snapshot::capture_prism_with_subentities(solid_ref, lineage_ref, sources_ref)?;
-        (body, subentity_shapes, base_achieved)
+        let achieved = result.achieved_tolerance();
+        let (body, subentity_shapes) = snapshot::capture_certified_prism_with_subentities(
+            result.solid().as_ref().clone(),
+            lineage,
+            sources,
+        )?;
+        (
+            body,
+            subentity_shapes,
+            PrismAchievedTolerance {
+                vertex: achieved.vertex,
+                edge: achieved.edge,
+                face: achieved.face,
+            },
+        )
     };
     Ok(CertifiedPrismSnapshot {
         body,

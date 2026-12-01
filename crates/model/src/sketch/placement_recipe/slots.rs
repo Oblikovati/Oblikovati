@@ -328,6 +328,21 @@ impl SketchPlacementRecipe {
             fields,
         })
     }
+    /// Build a three-point arc slot with its construction center arc and 4 tangent constraints.
+    pub fn three_point_arc_slot(
+        center: [f64; 2],
+        endpoints: [[f64; 2]; 2],
+        width: f64,
+        ccw: bool,
+    ) -> Result<Self, SketchError> {
+        let mut recipe = Self::arc_slot(center, endpoints, width, ccw)?;
+        recipe.members.push(SketchPlacementMember {
+            centerline: false,
+            geometry: SketchPlacementGeometry::Path(arc(0, [5, 6], ccw)),
+            construction: true,
+        });
+        Ok(recipe)
+    }
     /// Derive the width of an arc slot from a point on its boundary (twice its distance to the center arc).
     pub fn arc_slot_width_from_point(
         center: [f64; 2],

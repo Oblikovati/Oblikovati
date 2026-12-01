@@ -317,7 +317,7 @@ impl<
                 tool.resolved_preview = preview;
                 self.placement_notice(tool.field_prompt());
             }
-            Err(_) if tool.tool.tolerates_hover_preview_error() => {
+            Err(_) if tool.tool.allows_invalid_width_preview() => {
                 self.placement_notice(tool.field_prompt());
             }
             Err(cause) => {

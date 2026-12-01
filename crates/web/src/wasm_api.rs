@@ -65,16 +65,16 @@ impl WebCadRuntime {
         Ok(Self { host, pool })
     }
 
-    /// Advance the desktop UI and owner loop by one tick; returns next wake delay in ms or `-1`.
+    /// Advance the desktop UI and owner loop by one animation frame; returns next wake delay in ms or `-1`.
     pub fn tick(&mut self) -> Result<i32, JsValue> {
         let outcome = self
             .host
-            .step()
+            .step_frame()
             .map_err(|error| JsValue::from_str(&error))?;
         Ok(encode_wake_ms(outcome))
     }
 
-    /// Forward a browser pointer event (`kind`: 0=down, 1=up, 2=move); returns next wake delay ms.
+    /// Queue a browser pointer event (`kind`: 0=down, 1=up, 2=move) for the next animation frame.
     #[allow(clippy::too_many_arguments)]
     pub fn pointer_event(
         &mut self,
@@ -108,10 +108,10 @@ impl WebCadRuntime {
         if let Some(translated) = translate_web_pointer(event, dpr) {
             self.host.push_event(translated);
         }
-        self.tick()
+        Ok(0)
     }
 
-    /// Forward a browser wheel event; returns next wake delay in ms or `-1`.
+    /// Queue a browser wheel event for the next animation frame.
     pub fn wheel_event(
         &mut self,
         css_x: f64,
@@ -129,10 +129,10 @@ impl WebCadRuntime {
         if let Some(translated) = translate_web_wheel(event, dpr) {
             self.host.push_event(translated);
         }
-        self.tick()
+        Ok(0)
     }
 
-    /// Forward a browser keyboard event (both physical key and text); returns next wake delay ms.
+    /// Queue a browser keyboard event (both physical key and text) for the next animation frame.
     #[allow(clippy::too_many_arguments)]
     pub fn key_event(
         &mut self,
@@ -158,13 +158,13 @@ impl WebCadRuntime {
         for translated in translate_web_key(&event) {
             self.host.push_event(translated);
         }
-        self.tick()
+        Ok(0)
     }
 
-    /// Forward canvas focus or blur state to the desktop UI.
+    /// Queue canvas focus or blur state for the next animation frame.
     pub fn focus_event(&mut self, focused: bool) -> Result<i32, JsValue> {
         self.host.push_event(ViewportEvent::Focus(focused));
-        self.tick()
+        Ok(0)
     }
 
     /// Resize the WebGPU canvas from CSS dimensions and device pixel ratio.

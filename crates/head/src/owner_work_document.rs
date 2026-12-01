@@ -57,6 +57,7 @@ macro_rules! desktop_document_work {
                 .documents()
                 .open(request)
                 .map_err(|cause| cause.to_string())?;
+            self.begin_document_loading(&request.full_document_name);
             self.note_recent_file(&request.full_document_name);
             self.command_notice = Some(DesktopCommandNotice::DocumentOpened {
                 document: opened.id,
@@ -69,6 +70,7 @@ macro_rules! desktop_document_work {
                 .document_host()
                 .open_deferred_drawing_path(std::path::Path::new(path))
                 .map_err(|cause| cause.to_string())?;
+            self.begin_document_loading(path);
             self.note_recent_file(path);
             self.command_notice = Some(DesktopCommandNotice::DocumentOpened {
                 document,

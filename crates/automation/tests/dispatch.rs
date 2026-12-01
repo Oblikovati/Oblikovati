@@ -108,6 +108,56 @@ fn wait_pending<W: DispatchWakeup>(owner: &OwnerDispatch<W>) {
         thread::yield_now();
     }
 }
+
+struct BlockingCaller {
+    started: Sender<()>,
+    release: Receiver<()>,
+}
+impl Caller for BlockingCaller {
+    fn call(&self, _method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
+        let _ = self.started.send(());
+        let _ = self.release.recv();
+        Ok(request.to_vec())
+    }
+}
+
+#[test]
+fn in_progress_request_reports_status_waits_past_timeout_and_labels_blocked_waiters() {
+    let (mut owner, caller, awake) = timed_fixture(4, Duration::from_millis(80));
+    let (started_tx, started_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel();
+    let slow = start_call(caller.clone(), "features.add", b"ok");
+    wait_awake(&awake);
+
+    let inspector = caller.clone();
+    let blocked_caller = caller.clone();
+    let probe = thread::spawn(move || {
+        started_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        let active = inspector.in_progress().unwrap();
+        assert_eq!(
+            active.as_ref().map(|(m, _)| m.as_str()),
+            Some("features.add")
+        );
+        let err = blocked_caller
+            .call("model.getPhysicalProperties", b"")
+            .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("owner request \"features.add\" is still in progress"),
+            "unexpected timeout error: {err}"
+        );
+        let _ = release_tx.send(());
+    });
+
+    let host = BlockingCaller {
+        started: started_tx,
+        release: release_rx,
+    };
+    assert_eq!(owner.drain(0, &host).unwrap(), 1);
+    probe.join().unwrap();
+    assert_eq!(slow.join().unwrap().unwrap(), b"ok");
+    assert!(caller.in_progress().unwrap().is_none());
+}
 #[test]
 fn owner_thread_calls_refuse_before_enqueue_or_wakeup() {
     let (mut owner, caller, awake) = queue_fixture(1);

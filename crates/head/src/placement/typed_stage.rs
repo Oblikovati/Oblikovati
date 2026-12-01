@@ -6,7 +6,10 @@ impl SketchPlacementState {
     /// Accept a point and move the fields on to the next stage's.
     pub(super) fn accept_stage_point(&mut self, point: [f64; 2]) -> Result<(), String> {
         self.accept_point(point)?;
-        if matches!(self.tool, crate::SketchPlacementTool::ThreePointArc { .. }) {
+        if matches!(self.tool, crate::SketchPlacementTool::ThreePointArc { .. })
+            || (matches!(self.tool, crate::SketchPlacementTool::SlotArc { .. })
+                && self.accepted.len() == 2)
+        {
             // An arc keeps no dimension of its chord: those values are spent on the end point.
             self.fields = Default::default();
             return Ok(());
@@ -15,12 +18,40 @@ impl SketchPlacementState {
         self.fields.advance_to_field(next);
         Ok(())
     }
+    /// Accept an intermediate placement click, ignoring collinear points on circular stages.
+    pub(super) fn accept_intermediate_point(
+        &mut self,
+        point: [f64; 2],
+        construction: &dyn oblikovati_model::sketch::SketchCircleConstruction,
+    ) -> Result<(), String> {
+        let point =
+            self.typed_stage_point(self.arc_end_at_sweep(self.arc_start_at_radius(point)));
+        if self
+            .tool
+            .has_no_curve_through(&self.accepted, point, construction)
+        {
+            return Ok(());
+        }
+        self.accept_stage_point(point)?;
+        self.capture_anchor_vertex(point);
+        Ok(())
+    }
+    /// Focus and select one visible HUD field by its 0-based position in the current stage.
+    pub(crate) fn select_hud_field(&mut self, index: usize) {
+        let range = self.tool.stage_fields(self.accepted.len());
+        if let Some(field) = range.start.checked_add(index).filter(|&f| f < range.end) {
+            self.fields.select_field(field, range.end);
+        }
+    }
     /// Typed values name a three-point rectangle's second point, whatever the pointer says.
     pub(super) fn typed_stage_point(&self, point: [f64; 2]) -> [f64; 2] {
         use crate::SketchPlacementTool::{
-            SlotCenterPoint, SlotCenterToCenter, SlotOverall, ThreePointArc,
+            SlotArc, SlotCenterPoint, SlotCenterToCenter, SlotOverall, ThreePointArc,
             ThreePointCenterRectangle, ThreePointRectangle,
         };
+        if matches!(self.tool, SlotArc { .. }) && self.accepted.len() == 2 {
+            return self.arc_point_at_radius(point);
+        }
         let (
             [first],
             ThreePointRectangle
@@ -28,6 +59,7 @@ impl SketchPlacementState {
             | SlotCenterToCenter
             | SlotOverall
             | SlotCenterPoint
+            | SlotArc { .. }
             | ThreePointArc { .. },
         ) = (self.accepted.as_slice(), self.tool)
         else {
@@ -52,7 +84,7 @@ impl SketchPlacementState {
     /// Enter at a stage short of the end: its values name that stage's point.
     pub(crate) fn accept_typed_stage(&mut self) -> Result<bool, String> {
         use crate::SketchPlacementTool::{
-            SlotCenterPoint, SlotCenterToCenter, SlotOverall, ThreePointArc,
+            SlotArc, SlotCenterPoint, SlotCenterToCenter, SlotOverall, ThreePointArc,
             ThreePointCenterRectangle, ThreePointRectangle,
         };
         if matches!(self.tool, ThreePointArc { .. }) && self.accepted.len() == 2 {
@@ -75,6 +107,13 @@ impl SketchPlacementState {
             self.accept_stage_point(point)?;
             return Ok(true);
         }
+        if matches!(self.tool, SlotArc { .. }) && self.accepted.len() == 2 {
+            self.fields.lock_typed();
+            let cursor = self.cursor_point.unwrap_or(self.accepted[0]);
+            let point = self.arc_point_at_radius(cursor);
+            self.accept_stage_point(point)?;
+            return Ok(true);
+        }
         if !matches!(
             self.tool,
             ThreePointRectangle
@@ -82,6 +121,7 @@ impl SketchPlacementState {
                 | SlotCenterToCenter
                 | SlotOverall
                 | SlotCenterPoint
+                | SlotArc { .. }
                 | ThreePointArc { .. }
         ) || self.accepted.len() != 1
         {
@@ -182,23 +222,28 @@ impl SketchPlacementState {
             center[1] + radial[0] * sin + radial[1] * cos,
         ]
     }
-    /// A typed width places the finishing point radially off the start cap center.
+    /// A typed width places the finishing point radially off an arc slot's center arc.
     pub(super) fn typed_arc_slot_width_point(&self) -> Option<[f64; 2]> {
-        let (crate::SketchPlacementTool::SlotCenterPointArc, [center, start, _]) =
-            (self.tool, self.accepted.as_slice())
-        else {
-            return None;
+        let (center, anchor, width) = match (self.tool, self.accepted.as_slice()) {
+            (crate::SketchPlacementTool::SlotCenterPointArc, [center, start, _]) => {
+                (*center, *start, self.fields.typed_values()[3]?)
+            }
+            (crate::SketchPlacementTool::SlotArc { .. }, [start, end, through]) => (
+                circumcenter_2d(*start, *through, *end)?,
+                *through,
+                self.fields.typed_values()[2]?,
+            ),
+            _ => return None,
         };
-        let width = self.fields.typed_values()[3]?;
-        let radial = [start[0] - center[0], start[1] - center[1]];
+        let radial = [anchor[0] - center[0], anchor[1] - center[1]];
         let radius = radial[0].hypot(radial[1]);
-        if radius <= 0. {
+        if !radius.is_finite() || radius <= 0. {
             return None;
         }
-        let half = width / 2.;
+        let half = width * 0.5;
         Some([
-            start[0] + radial[0] / radius * half,
-            start[1] + radial[1] / radius * half,
+            anchor[0] + radial[0] / radius * half,
+            anchor[1] + radial[1] / radius * half,
         ])
     }
     /// Pointer-derived sweep (stage 2) or width (stage 3) for a center-point arc slot.
@@ -265,9 +310,11 @@ impl SketchPlacementState {
     /// The shortest radius that still reaches both ends of an arc; zero for anything else.
     pub(crate) fn least_typed_radius(&self) -> f64 {
         match (self.tool, self.accepted.as_slice()) {
-            (crate::SketchPlacementTool::ThreePointArc { .. }, [start, end]) => {
-                (end[0] - start[0]).hypot(end[1] - start[1]) / 2.
-            }
+            (
+                crate::SketchPlacementTool::ThreePointArc { .. }
+                | crate::SketchPlacementTool::SlotArc { .. },
+                [start, end],
+            ) => (end[0] - start[0]).hypot(end[1] - start[1]) / 2.,
             _ => 0.,
         }
     }
@@ -354,4 +401,22 @@ impl SketchPlacementState {
         };
         [start[0] + offset[0], start[1] + offset[1]]
     }
+}
+
+fn circumcenter_2d(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Option<[f64; 2]> {
+    let ax = a[0];
+    let ay = a[1];
+    let bx = b[0] - ax;
+    let by = b[1] - ay;
+    let cx = c[0] - ax;
+    let cy = c[1] - ay;
+    let denom = 2.0 * (bx * cy - by * cx);
+    if !denom.is_finite() || denom.abs() < 1e-12 {
+        return None;
+    }
+    let b2 = bx * bx + by * by;
+    let c2 = cx * cx + cy * cy;
+    let ux = (cy * b2 - by * c2) / denom;
+    let uy = (bx * c2 - cx * b2) / denom;
+    Some([ax + ux, ay + uy])
 }

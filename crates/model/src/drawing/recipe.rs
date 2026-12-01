@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     DrawingAnnotationDefinition, DrawingBaseViewDefinition, DrawingDimensionStyle,
-    DrawingSheetFormat, spelling,
+    DrawingSheetFormat, DrawingSheetSketch, spelling,
 };
 use oblikovati_api::types::{
     BorderLabelMode, DraftingStandard, SheetOrientation, SheetSize, TitleBlockLocation,
@@ -73,6 +73,8 @@ pub struct DrawingSheetRecipe {
     pub views: Vec<DrawingBaseViewDefinition>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub annotations: Vec<DrawingAnnotationDefinition>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sketches: Vec<DrawingSheetSketch>,
 }
 
 fn is_false(value: &bool) -> bool {

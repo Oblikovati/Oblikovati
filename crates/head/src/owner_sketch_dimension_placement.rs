@@ -244,6 +244,29 @@ impl<
         }
         Ok(())
     }
+    pub(in crate::owner) fn commit_dimension_value_edit(
+        &mut self,
+        document: u64,
+        value: &oblikovati_gui::GuiDimensionValue,
+        auto_scale: bool,
+        record_unchanged: bool,
+    ) -> Result<(), String> {
+        let sketch = oblikovati_model::document_sketch::DocumentSketchId(value.sketch);
+        let dim = oblikovati_model::sketch::SketchConstraintId(value.constraint);
+        let req = oblikovati_model::history::SketchDimensionEdit {
+            target_expression: Some(value.expression.clone()),
+            resolve_once: false,
+            reference: None,
+            drive_limits: None,
+        };
+        let mut cmds = self.files.commands(document).map_err(|c| c.to_string())?;
+        if record_unchanged {
+            cmds.edit_sketch_dimension_confirm(sketch, dim, &req, auto_scale)
+        } else {
+            cmds.edit_sketch_dimension_auto_scale(sketch, dim, &req, auto_scale)
+        }
+        .map_err(|cause| cause.to_string())
+    }
 }
 
 fn placement_reference_lock(
