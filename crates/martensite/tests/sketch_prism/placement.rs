@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_model::feature::{
-    AuthoredFeature, FeatureId,
     work_plane::{WorkPlaneDefinition, WorkPlaneDistance, WorkPlaneOrigin, WorkPlaneReference},
+    AuthoredFeature, FeatureId,
 };
 fn linked_document() -> oblikovati_model::history::DocumentSnapshot {
     let mut document = selected_sketch_document();
@@ -59,8 +59,11 @@ fn suppressed_host_plane_has_no_last_good_kernel_input() {
         .work_geometry
         .set_suppressed(FeatureId(1), true)
         .unwrap();
-    assert!(
-        retain_selected_sketch_prism(&document, SKETCH, &selected_sketch_boundary(), [0., 0., 2.])
-            .is_err()
-    );
+    assert!(retain_selected_sketch_prism(
+        &document,
+        SKETCH,
+        &selected_sketch_boundary(),
+        [0., 0., 2.]
+    )
+    .is_err());
 }

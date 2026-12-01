@@ -3,11 +3,11 @@
 use super::*;
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismSurfaceKind};
 use oblikovati_model::feature::{
-    AuthoredFeature, FeatureEvaluationStatus,
     simplify::{
         SimplifyBodyMode, SimplifyDefinition, SimplifyEnvelopeMode, SimplifyEnvelopeType,
         SimplifyPreset, SimplifyRecipe,
     },
+    AuthoredFeature, FeatureEvaluationStatus,
 };
 
 #[test]
@@ -45,12 +45,10 @@ fn simplify_replaces_solid_with_box_and_cylinder_envelopes_and_excludes_by_size(
         ))
         .unwrap();
     let box_eval = box_snap.evaluate_part_features(&mut evaluator).unwrap();
-    assert!(
-        box_eval
-            .health()
-            .iter()
-            .all(|record| record.status == FeatureEvaluationStatus::Healthy)
-    );
+    assert!(box_eval
+        .health()
+        .iter()
+        .all(|record| record.status == FeatureEvaluationStatus::Healthy));
     let box_bodies: Vec<_> = box_eval.ordered_bodies().collect();
     assert_eq!(box_bodies.len(), 1);
     let box_faces = box_bodies[0].face_reference_keys(&history, doc).unwrap();

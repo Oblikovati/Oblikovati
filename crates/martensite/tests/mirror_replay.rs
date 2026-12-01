@@ -8,7 +8,6 @@ use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, Prism
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
-        FeatureEvaluationStatus, FeatureId,
         chamfer::ChamferDefinition,
         mirror::{
             MirrorComputeMethod, MirrorDefinition, MirrorMode, MirrorOriginPlane, MirrorPlaneRef,
@@ -23,6 +22,7 @@ use oblikovati_model::{
             ThickenDirection, ThickenOffsetDefinition, ThickenOffsetRecipe, ThickenOutputMode,
         },
         work_geometry::{DatumAngle, DatumLength},
+        FeatureEvaluationStatus, FeatureId,
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, RecipeIdAllocator},
@@ -97,6 +97,7 @@ fn box_part(x0: f64, x1: f64, y0: f64, y1: f64, height: f64) -> DocumentEditHist
         taper: None,
         reversed_normal: false,
         centered_normal: false,
+        flip_side_to_cut: false,
         second_depth: None,
         extent: None,
         cut_target: None,

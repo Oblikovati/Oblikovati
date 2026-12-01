@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use oblikovati_martensite::planar_curve::sketch::{
-    PlacementPreviewMember, SketchDisplayPrimitive, SketchSamplingOptionsV1,
-    sample_placement_preview,
+    sample_placement_preview, PlacementPreviewMember, SketchDisplayPrimitive,
+    SketchSamplingOptionsV1,
 };
 use oblikovati_model::sketch::{SketchPathMember, SketchPlacementGeometry, SketchPlacementRecipe};
 fn options(deflection: f64) -> SketchSamplingOptionsV1 {
@@ -110,11 +110,9 @@ fn preview_refuses_invalid_options_and_excessive_native_sampling() {
 fn preview_refuses_malformed_recipe_indices() {
     let mut recipe = arc(true);
     recipe.members[0].geometry = SketchPlacementGeometry::Path(SketchPathMember::Line([0, 999]));
-    assert!(
-        sample_placement_preview(&recipe, options(0.1))
-            .unwrap_err()
-            .contains("999")
-    );
+    assert!(sample_placement_preview(&recipe, options(0.1))
+        .unwrap_err()
+        .contains("999"));
 }
 
 #[test]
@@ -156,19 +154,15 @@ fn preview_refuses_failed_solve_and_circular_postconditions() {
             maximum_point_residual: 0.,
         },
     });
-    assert!(
-        sample_placement_preview(&circle, options(0.01))
-            .unwrap_err()
-            .contains("verification")
-    );
+    assert!(sample_placement_preview(&circle, options(0.01))
+        .unwrap_err()
+        .contains("verification"));
     let mut arc = SketchPlacementRecipe::arc([0., 0.], [[5., 0.], [0., 2.]], true).unwrap();
     arc.points[0] = [-f64::MAX, 0.];
     arc.points[1] = [f64::MAX, 0.];
-    assert!(
-        sample_placement_preview(&arc, options(0.01))
-            .unwrap_err()
-            .contains("preview solve")
-    );
+    assert!(sample_placement_preview(&arc, options(0.01))
+        .unwrap_err()
+        .contains("preview solve"));
 }
 
 #[test]
@@ -251,11 +245,9 @@ fn three_point_slot_preview_checks_solved_centerline_and_rejects_wrong_caps() {
         4
     );
     recipe.circular_checks[0].cap_members = Some([1, 3]);
-    assert!(
-        sample_placement_preview(&recipe, options(0.01))
-            .unwrap_err()
-            .contains("displacement")
-    );
+    assert!(sample_placement_preview(&recipe, options(0.01))
+        .unwrap_err()
+        .contains("displacement"));
     recipe.circular_checks[0].cap_members = Some([3, 99]);
     assert!(sample_placement_preview(&recipe, options(0.01)).is_err());
 }
@@ -391,11 +383,9 @@ fn preview_retains_independent_axis_roles_and_effective_construction() {
 fn preview_declines_an_axis_role_on_non_line_geometry() {
     let mut recipe = SketchPlacementRecipe::circle([0.; 2], 2.).unwrap();
     recipe.members[0].centerline = true;
-    assert!(
-        sample_placement_preview(&recipe, options(0.01))
-            .unwrap_err()
-            .contains("expected a line")
-    );
+    assert!(sample_placement_preview(&recipe, options(0.01))
+        .unwrap_err()
+        .contains("expected a line"));
 }
 
 #[test]

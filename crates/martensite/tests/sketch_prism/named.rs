@@ -2,7 +2,7 @@
 use super::*;
 #[path = "named/hole_placement.rs"]
 mod hole_placement;
-use oblikovati_martensite::{NamedPrismSnapshot, retain_named_sketch_prism};
+use oblikovati_martensite::{retain_named_sketch_prism, NamedPrismSnapshot};
 use oblikovati_model::{
     feature::FeatureId,
     history::{DocumentEditHistory, DocumentSnapshot},
@@ -73,11 +73,9 @@ fn named_faces_follow_depth_edits_and_undo_without_reusing_old_handles() {
             .unwrap(),
         key("side", &[1, 101])
     );
-    assert!(
-        first
-            .face_key_for_role(&history, document(), PrismFaceRole::ProfileEdge(999))
-            .is_err()
-    );
+    assert!(first
+        .face_key_for_role(&history, document(), PrismFaceRole::ProfileEdge(999))
+        .is_err());
     assert_eq!(
         first.body_reference_key(&history, document()).unwrap(),
         key("body", &[1])
@@ -91,26 +89,20 @@ fn named_faces_follow_depth_edits_and_undo_without_reusing_old_handles() {
         .unwrap();
     history.commit(&token, false).unwrap();
     assert!(first.reference_keys(&history, document()).is_err());
-    assert!(
-        first
-            .face_key_for_role(&history, document(), PrismFaceRole::End)
-            .is_err()
-    );
+    assert!(first
+        .face_key_for_role(&history, document(), PrismFaceRole::End)
+        .is_err());
     assert!(first.body_reference_key(&history, document()).is_err());
-    assert!(
-        first
-            .physical_properties(&history, document(), &key("body", &[1]))
-            .is_err()
-    );
+    assert!(first
+        .physical_properties(&history, document(), &key("body", &[1]))
+        .is_err());
     let changed = named(&history);
     assert_eq!(changed.reference_keys(&history, document()).unwrap(), keys);
     assert_faces(&changed, &history, 3.);
     history.undo().unwrap();
-    assert!(
-        changed
-            .face_report(&history, document(), &key("start", &[1]))
-            .is_err()
-    );
+    assert!(changed
+        .face_report(&history, document(), &key("start", &[1]))
+        .is_err());
     assert_faces(&named(&history), &history, 2.);
 }
 #[test]
@@ -126,20 +118,17 @@ fn exact_names_reject_wrong_kind_source_feature_document_and_history() {
         24.,
     );
     assert!(body.face_report(&history, document(), &body_key).is_err());
-    assert!(
-        body.body_report(&history, document(), &key("start", &[1]))
-            .is_err()
-    );
-    assert!(
-        body.face_report(&history, document(), &key("side", &[1, 999]))
-            .is_err()
-    );
+    assert!(body
+        .body_report(&history, document(), &key("start", &[1]))
+        .is_err());
+    assert!(body
+        .face_report(&history, document(), &key("side", &[1, 999]))
+        .is_err());
     let other_doc = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".parse().unwrap();
     assert!(body.body_report(&history, other_doc, &body_key).is_err());
-    assert!(
-        body.body_report(&owner(selected_prism_document()), document(), &body_key)
-            .is_err()
-    );
+    assert!(body
+        .body_report(&owner(selected_prism_document()), document(), &body_key)
+        .is_err());
     assert!(retain_named_sketch_prism(&history, document(), FeatureId(99)).is_err());
 }
 #[test]
@@ -224,10 +213,9 @@ fn selection_centers_use_exact_named_body_and_face_bounds() {
             .unwrap(),
         [2., 1.5, 2.],
     );
-    assert!(
-        body.face_bounds_center(&history, document(), &key("body", &[1]))
-            .is_err()
-    );
+    assert!(body
+        .face_bounds_center(&history, document(), &key("body", &[1]))
+        .is_err());
 }
 
 #[test]
@@ -248,11 +236,9 @@ fn selection_center_rebinds_after_edit_undo_and_redo() {
         })
         .unwrap();
     history.commit(&transaction, false).unwrap();
-    assert!(
-        initial
-            .face_bounds_center(&history, document(), &end)
-            .is_err()
-    );
+    assert!(initial
+        .face_bounds_center(&history, document(), &end)
+        .is_err());
     assert_centroid(
         named(&history)
             .face_bounds_center(&history, document(), &end)

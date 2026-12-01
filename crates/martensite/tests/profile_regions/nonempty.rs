@@ -116,9 +116,7 @@ fn empty_inputs_remain_a_named_decline_with_no_output_shape() {
     assert!(builder.0.shape().is_null());
     let mut messages = Vec::new();
     builder.0.options().dump_errors(&mut messages).unwrap();
-    assert!(
-        String::from_utf8(messages)
-            .unwrap()
-            .contains("TooFewArguments")
-    );
+    assert!(String::from_utf8(messages)
+        .unwrap()
+        .contains("TooFewArguments"));
 }

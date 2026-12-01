@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_model::{
-    feature::{FeatureId, sketch_prism::SketchPrismDefinition, work_geometry::DatumLength},
+    feature::{sketch_prism::SketchPrismDefinition, work_geometry::DatumLength, FeatureId},
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::RecipeIdAllocator,
 };
@@ -129,7 +129,7 @@ fn stored_condition_failure_has_no_last_good_result_and_manual_suppression_wins(
 #[test]
 fn stored_datum_is_declined_as_a_non_body_definition() {
     use oblikovati_model::{
-        feature::{AuthoredFeature, work_plane::WorkPlaneDefinition},
+        feature::{work_plane::WorkPlaneDefinition, AuthoredFeature},
         sketch::SketchPlane,
     };
     let mut snapshot = stored_owner().snapshot().clone();

@@ -50,12 +50,10 @@ fn through_hole_has_valid_analytic_volume_and_faces() {
     let (_, _, cut) = cylindrical_cut(-1., 12.);
     assert!(cut.is_done() && !cut.has_errors());
     let result = cut.shape();
-    assert!(
-        BRepCheckAnalyzer::new(result, true, false, true)
-            .unwrap()
-            .is_valid()
-            .unwrap()
-    );
+    assert!(BRepCheckAnalyzer::new(result, true, false, true)
+        .unwrap()
+        .is_valid()
+        .unwrap());
     let mut volume = GProps::new();
     BRepGProp::volume_properties(result, &mut volume, true, false, false).unwrap();
     let expected = 1000. - 10. * std::f64::consts::PI;
@@ -157,12 +155,10 @@ fn blind_hole_at_the_placement_face_has_valid_analytic_geometry() {
     let (_, _, cut) = cylindrical_cut(5., 5.);
     assert!(cut.is_done() && !cut.has_errors());
     let result = cut.shape();
-    assert!(
-        BRepCheckAnalyzer::new(result, true, false, true)
-            .unwrap()
-            .is_valid()
-            .unwrap()
-    );
+    assert!(BRepCheckAnalyzer::new(result, true, false, true)
+        .unwrap()
+        .is_valid()
+        .unwrap());
     let mut volume = GProps::new();
     BRepGProp::volume_properties(result, &mut volume, true, false, false).unwrap();
     let expected = 1000. - 5. * std::f64::consts::PI;
@@ -190,12 +186,10 @@ fn through_hole_with_both_caps_on_the_body_is_valid() {
     let (_, _, cut) = cylindrical_cut(0., 10.);
     assert!(cut.is_done() && !cut.has_errors());
     let result = cut.shape();
-    assert!(
-        BRepCheckAnalyzer::new(result, true, false, true)
-            .unwrap()
-            .is_valid()
-            .unwrap()
-    );
+    assert!(BRepCheckAnalyzer::new(result, true, false, true)
+        .unwrap()
+        .is_valid()
+        .unwrap());
     let mut volume = GProps::new();
     BRepGProp::volume_properties(result, &mut volume, true, false, false).unwrap();
     let expected = 1000. - 10. * std::f64::consts::PI;

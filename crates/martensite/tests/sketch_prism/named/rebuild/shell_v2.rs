@@ -3,8 +3,8 @@
 use super::*;
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::feature::{
-    FeatureEvaluationStatus,
     shell::{ShellDefinition, ShellDirection, ShellFaceThickness, ShellOptions, ShellType},
+    FeatureEvaluationStatus,
 };
 
 #[test]
@@ -38,11 +38,10 @@ fn shell_v2_directions_overrides_and_rounded_type() {
     h1.commit(&tok, false).unwrap();
     let mut backend = CertifiedNamedSolidEvaluator::new(&h1, document(), certified_resolution());
     let r1 = h1.snapshot().evaluate_part_features(&mut backend).unwrap();
-    assert!(
-        r1.health()
-            .iter()
-            .all(|h| h.status == FeatureEvaluationStatus::Healthy)
-    );
+    assert!(r1
+        .health()
+        .iter()
+        .all(|h| h.status == FeatureEvaluationStatus::Healthy));
     let v_in = r1.body(id1).unwrap().volume(&h1, document()).unwrap();
     assert!(
         v_in > 0.0 && v_in < base_vol,

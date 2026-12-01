@@ -32,24 +32,20 @@ fn exact_segment_pick_reports_named_edges_in_depth_order() {
         .edge_display_segments(&history, document(), &expected, 0.01)
         .unwrap();
     assert!(!segments.is_empty());
-    assert!(
-        segments
-            .iter()
-            .flatten()
-            .flatten()
-            .all(|value| value.is_finite())
-    );
-    assert!(
-        body.edge_hits_on_segment(&history, document(), [[0.; 3], [0.; 3]])
-            .is_err()
-    );
-    assert!(
-        body.edge_hits_on_ray(&history, document(), [[20., 20., 3.], [0., 0., -1.]], 0.01)
-            .unwrap()
-            .is_empty()
-    );
-    assert!(
-        body.edge_hits_on_ray(
+    assert!(segments
+        .iter()
+        .flatten()
+        .flatten()
+        .all(|value| value.is_finite()));
+    assert!(body
+        .edge_hits_on_segment(&history, document(), [[0.; 3], [0.; 3]])
+        .is_err());
+    assert!(body
+        .edge_hits_on_ray(&history, document(), [[20., 20., 3.], [0., 0., -1.]], 0.01)
+        .unwrap()
+        .is_empty());
+    assert!(body
+        .edge_hits_on_ray(
             &history,
             document(),
             [[0.5, -0.005, 3.], [0., 0., -1.]],
@@ -57,8 +53,7 @@ fn exact_segment_pick_reports_named_edges_in_depth_order() {
         )
         .unwrap()
         .iter()
-        .any(|hit| hit.distance <= 0.01)
-    );
+        .any(|hit| hit.distance <= 0.01));
 }
 
 #[test]
@@ -164,10 +159,9 @@ fn fillet_candidate_rejects_invalid_edge_and_radius_inputs() {
         (vec![face], 0.2),
         (vec![b"foreign".to_vec()], 0.2),
     ] {
-        assert!(
-            body.fillet_candidate(&history, document(), &edges, radius)
-                .is_err()
-        );
+        assert!(body
+            .fillet_candidate(&history, document(), &edges, radius)
+            .is_err());
     }
 }
 
@@ -235,11 +229,9 @@ fn named_fillet_result_accepts_another_edge_and_keeps_deleted_history() {
         body.face_plane(&history, document(), &face).unwrap()
     );
     assert!(first.deleted_keys().contains(&edges[0]));
-    assert!(
-        first
-            .fillet_candidate(&history, document(), &edges[..1], 0.1)
-            .is_err()
-    );
+    assert!(first
+        .fillet_candidate(&history, document(), &edges[..1], 0.1)
+        .is_err());
     let second = first
         .fillet_candidate(&history, document(), &edges[1..], 0.1)
         .unwrap();
@@ -255,12 +247,11 @@ fn named_fillet_result_accepts_another_edge_and_keeps_deleted_history() {
         })
         .unwrap();
     assert!(!mesh.is_empty());
-    assert!(
-        mesh.iter()
-            .flatten()
-            .flatten()
-            .all(|coordinate| coordinate.is_finite())
-    );
+    assert!(mesh
+        .iter()
+        .flatten()
+        .flatten()
+        .all(|coordinate| coordinate.is_finite()));
     let signed_volume: f64 = mesh
         .iter()
         .map(|[a, b, c]| {
@@ -288,8 +279,7 @@ fn named_fillet_result_accepts_another_edge_and_keeps_deleted_history() {
         .edge_hits_on_segment(&history, document(), [[0.5, -1., -1.], [0.5, 2., 2.]])
         .unwrap();
     assert!(!hits.is_empty());
-    assert!(
-        hits.iter()
-            .all(|hit| !edges.contains(&hit.key) && hit.distance.is_finite())
-    );
+    assert!(hits
+        .iter()
+        .all(|hit| !edges.contains(&hit.key) && hit.distance.is_finite()));
 }

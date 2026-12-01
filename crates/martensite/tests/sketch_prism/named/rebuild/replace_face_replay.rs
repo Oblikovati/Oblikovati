@@ -4,7 +4,6 @@ use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
-        AuthoredFeature,
         replace_face::{ReplaceFaceDefinition, ReplaceFaceRecipe, ReplaceFaceTarget},
         sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
         sketch_revolve::SketchRevolveDefinition,
@@ -14,6 +13,7 @@ use oblikovati_model::{
         },
         work_geometry::DatumAngle,
         work_plane::WorkPlaneOrigin,
+        AuthoredFeature,
     },
     sketch::{Sketch2D, SketchEntityId},
 };

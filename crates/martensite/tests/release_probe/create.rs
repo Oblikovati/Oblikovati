@@ -65,10 +65,8 @@ fn verify_surface_boundary(shell: &Shape, boundary: &Shape) -> Result<(), Failur
     assert_eq!(boundary.shape_type()?, ShapeEnum::Wire);
     let edges = Explorer::new(boundary, ShapeEnum::Edge, ShapeEnum::Shape)?.collect::<Vec<_>>();
     assert_eq!(edges.len(), 1);
-    assert!(
-        Explorer::new(shell, ShapeEnum::Edge, ShapeEnum::Shape)?
-            .any(|edge| edge.is_same(&edges[0]))
-    );
+    assert!(Explorer::new(shell, ShapeEnum::Edge, ShapeEnum::Shape)?
+        .any(|edge| edge.is_same(&edges[0])));
     let mut length = GProps::default();
     BRepGProp::linear_properties(boundary, &mut length, true, false)?;
     assert!((length.mass() - PI).abs() < 1e-8, "{length:?}");

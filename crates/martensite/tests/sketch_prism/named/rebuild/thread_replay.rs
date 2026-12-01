@@ -161,13 +161,11 @@ fn internal_cylindrical_thread_replays_and_updates_overlay_density_and_visibilit
             .evaluate_part_features(&mut backend)
             .unwrap()
     };
-    assert!(
-        eval_hidden
-            .body(thread_id)
-            .unwrap()
-            .thread_overlay_triangles()
-            .is_empty()
-    );
+    assert!(eval_hidden
+        .body(thread_id)
+        .unwrap()
+        .thread_overlay_triangles()
+        .is_empty());
 
     // Offset beyond face length also hides overlay while keeping feature Healthy.
     let mut offset_recipe = base_recipe;
@@ -192,11 +190,9 @@ fn internal_cylindrical_thread_replays_and_updates_overlay_density_and_visibilit
             .evaluate_part_features(&mut backend)
             .unwrap()
     };
-    assert!(
-        eval_offset
-            .body(thread_id)
-            .unwrap()
-            .thread_overlay_triangles()
-            .is_empty()
-    );
+    assert!(eval_offset
+        .body(thread_id)
+        .unwrap()
+        .thread_overlay_triangles()
+        .is_empty());
 }

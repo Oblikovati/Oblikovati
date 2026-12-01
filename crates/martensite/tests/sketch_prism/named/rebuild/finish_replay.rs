@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Martensite unit and ordered replay tests for Part Modify Finish (#3918).
 use super::*;
-use oblikovati_martensite::{CertifiedNamedSolidEvaluator, finish_appearance_rgba};
+use oblikovati_martensite::{finish_appearance_rgba, CertifiedNamedSolidEvaluator};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
-        AuthoredFeature, FeatureEvaluationStatus,
         finish::{FinishDefinition, FinishRecipe, FinishType},
         sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
         work_plane::WorkPlaneOrigin,
+        AuthoredFeature, FeatureEvaluationStatus,
     },
     sketch::{Sketch2D, SketchEntityId},
 };

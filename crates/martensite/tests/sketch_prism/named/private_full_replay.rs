@@ -55,12 +55,10 @@ fn prepared_real_body_and_name_indices_publish_with_the_candidate() {
     let (checkpoints, _) = oblikovati_model::history::publish_prepared(candidate, body).unwrap();
     let body = checkpoints.result().body(FeatureId(1)).unwrap();
     assert_analytic_scalar(body.volume(&history, document()).unwrap(), 36.);
-    assert!(
-        !body
-            .reference_keys(&history, document())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(!body
+        .reference_keys(&history, document())
+        .unwrap()
+        .is_empty());
 }
 
 #[test]
@@ -105,7 +103,7 @@ fn abandoned_real_body_cannot_publish_a_later_candidate_or_dependent() {
 #[test]
 fn source_and_dependent_real_solids_publish_under_their_own_scopes() {
     use oblikovati_model::history::{
-        PreparedDependentPublication, PreparedDependentRefresh, publish_prepared,
+        publish_prepared, PreparedDependentPublication, PreparedDependentRefresh,
     };
     let mut history = owner(selected_prism_document());
     let mut dependent = owner(selected_prism_document());
@@ -141,10 +139,8 @@ fn source_and_dependent_real_solids_publish_under_their_own_scopes() {
     let dependent_body = dependent_bodies.result().body(FeatureId(1)).unwrap();
     assert_analytic_scalar(source_body.volume(&history, document()).unwrap(), 36.);
     assert_analytic_scalar(dependent_body.volume(&dependent, document()).unwrap(), 48.);
-    assert!(
-        !dependent_body
-            .reference_keys(&dependent, document())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(!dependent_body
+        .reference_keys(&dependent, document())
+        .unwrap()
+        .is_empty());
 }

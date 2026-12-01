@@ -22,20 +22,16 @@ fn certified_cube_projects_exact_hidden_and_visible_curves() {
     for curve in projection.visible.iter().chain(&projection.hidden) {
         let [first, last] = curve.parameter_range(&history, document()).unwrap();
         assert!(first < last);
-        assert!(
-            curve
-                .point_at(&history, document(), first)
-                .unwrap()
-                .iter()
-                .all(|value| value.is_finite())
-        );
-        assert!(
-            curve
-                .point_at(&history, document(), last)
-                .unwrap()
-                .iter()
-                .all(|value| value.is_finite())
-        );
+        assert!(curve
+            .point_at(&history, document(), first)
+            .unwrap()
+            .iter()
+            .all(|value| value.is_finite()));
+        assert!(curve
+            .point_at(&history, document(), last)
+            .unwrap()
+            .iter()
+            .all(|value| value.is_finite()));
         assert!(curve.point_at(&history, document(), f64::NAN).is_err());
     }
     let top = DrawingProjectionFrame {
@@ -114,21 +110,17 @@ fn certified_cube_projects_exact_hidden_and_visible_curves() {
         );
     }
     let other = owner(cube_document());
-    assert!(
-        body.drawing_projection(&other, document(), &key, frame)
-            .is_err()
-    );
-    assert!(
-        projection.visible[0]
-            .parameter_range(&other, document())
-            .is_err()
-    );
+    assert!(body
+        .drawing_projection(&other, document(), &key, frame)
+        .is_err());
+    assert!(projection.visible[0]
+        .parameter_range(&other, document())
+        .is_err());
     let mut invalid = frame;
     invalid.x_direction = invalid.normal;
-    assert!(
-        body.drawing_projection(&history, document(), &key, invalid)
-            .is_err()
-    );
+    assert!(body
+        .drawing_projection(&history, document(), &key, invalid)
+        .is_err());
     let token = history.begin("Size").unwrap();
     history
         .edit(&token, |snapshot, _| {
@@ -138,16 +130,12 @@ fn certified_cube_projects_exact_hidden_and_visible_curves() {
         })
         .unwrap();
     history.commit(&token, false).unwrap();
-    assert!(
-        projection.visible[0]
-            .parameter_range(&history, document())
-            .is_err()
-    );
-    assert!(
-        projection.visible[0]
-            .point_at(&history, document(), 0.)
-            .is_err()
-    );
+    assert!(projection.visible[0]
+        .parameter_range(&history, document())
+        .is_err());
+    assert!(projection.visible[0]
+        .point_at(&history, document(), 0.)
+        .is_err());
     assert_projected_top_width(&history, 2.);
     history.undo().unwrap();
     assert_projected_top_width(&history, 1.);
@@ -241,24 +229,21 @@ fn standard_base_view_centers_and_scales_current_cube_on_sheet() {
         for (actual, expected) in bounds.into_iter().zip([97.5, 77.5, 102.5, 82.5]) {
             assert!((actual - expected).abs() < 1e-8, "sheet bounds {bounds:?}");
         }
-        assert!(
-            view.sheet_point(true, usize::MAX, &history, document(), 0.)
-                .is_err()
-        );
+        assert!(view
+            .sheet_point(true, usize::MAX, &history, document(), 0.)
+            .is_err());
     }
     let definition = DrawingBaseViewDefinition::new("View", BASE_VIEW_TOP, 1., [0., 0.]).unwrap();
     let mut invalid = definition.clone();
     invalid.scale = f64::NAN;
-    assert!(
-        body.drawing_base_view(&history, document(), key, &invalid)
-            .is_err()
-    );
+    assert!(body
+        .drawing_base_view(&history, document(), key, &invalid)
+        .is_err());
     invalid = definition.clone();
     invalid.orientation = oblikovati_api::types::BaseViewOrientation(255);
-    assert!(
-        body.drawing_base_view(&history, document(), key, &invalid)
-            .is_err()
-    );
+    assert!(body
+        .drawing_base_view(&history, document(), key, &invalid)
+        .is_err());
     let view = body
         .drawing_base_view(&history, document(), key, &definition)
         .unwrap();
@@ -274,10 +259,9 @@ fn standard_base_view_centers_and_scales_current_cube_on_sheet() {
         view.sheet_point(true, 0, &history, document(), parameter)
             .unwrap()
     );
-    assert!(
-        view.sheet_polyline(true, 0, &history, document(), 0.)
-            .is_err()
-    );
+    assert!(view
+        .sheet_polyline(true, 0, &history, document(), 0.)
+        .is_err());
     let token = history.begin("Size").unwrap();
     history
         .edit(&token, |snapshot, _| {
@@ -285,20 +269,18 @@ fn standard_base_view_centers_and_scales_current_cube_on_sheet() {
         })
         .unwrap();
     history.commit(&token, false).unwrap();
-    assert!(
-        view.sheet_point(true, 0, &history, document(), parameter)
-            .is_err()
-    );
-    assert!(
-        view.sheet_polyline(true, 0, &history, document(), 0.05)
-            .is_err()
-    );
+    assert!(view
+        .sheet_point(true, 0, &history, document(), parameter)
+        .is_err());
+    assert!(view
+        .sheet_polyline(true, 0, &history, document(), 0.05)
+        .is_err());
 }
 
 #[test]
 fn standard_view_projects_all_current_part_bodies_together() {
     use oblikovati_api::types::BASE_VIEW_FRONT;
-    use oblikovati_martensite::{CertifiedNamedSolidEvaluator, drawing_base_view_bodies};
+    use oblikovati_martensite::{drawing_base_view_bodies, CertifiedNamedSolidEvaluator};
     use oblikovati_model::{drawing::DrawingBaseViewDefinition, feature::AuthoredFeature};
     let mut snapshot = cube_document();
     let definition = SketchPrismDefinition::new(
@@ -378,8 +360,7 @@ fn standard_view_projects_all_current_part_bodies_together() {
         })
         .unwrap();
     history.commit(&token, false).unwrap();
-    assert!(
-        view.sheet_point(true, 0, &history, document(), parameter)
-            .is_err()
-    );
+    assert!(view
+        .sheet_point(true, 0, &history, document(), parameter)
+        .is_err());
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use oblikovati_martensite::planar_curve::sketch::{
-    SketchDisplayPrimitive, SketchSamplingOptionsV1, sample_sketch_display, sample_sketch_entity,
+    sample_sketch_display, sample_sketch_entity, SketchDisplayPrimitive, SketchSamplingOptionsV1,
 };
 // Linux CI provisions the native font runtime for glyph rendering checks.
 #[cfg(target_os = "linux")]

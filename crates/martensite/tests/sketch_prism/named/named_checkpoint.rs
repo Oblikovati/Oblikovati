@@ -8,8 +8,8 @@ use oblikovati_model::feature::{
     sketch_prism::ResolvedSketchPrism,
 };
 use oblikovati_session::{
-    DocumentSession, TransactionObserver,
     part_evaluation::{PartCheckpointSlot, PartEvaluationSlot},
+    DocumentSession, TransactionObserver,
 };
 
 struct CheckpointObserver;
@@ -180,14 +180,12 @@ fn changed_named_fillet_replays_from_the_prism_checkpoint() {
     history
         .refresh(|snapshot| snapshot.parameters.set_expression(1, "20 mm"))
         .unwrap();
-    assert!(
-        checkpoints
-            .result()
-            .body(FeatureId(2))
-            .unwrap()
-            .volume(&history, document())
-            .is_err()
-    );
+    assert!(checkpoints
+        .result()
+        .body(FeatureId(2))
+        .unwrap()
+        .volume(&history, document())
+        .is_err());
 }
 
 #[test]

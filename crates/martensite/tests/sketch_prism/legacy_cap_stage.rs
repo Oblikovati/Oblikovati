@@ -182,10 +182,9 @@ fn staging_declines_current_solve_without_precision_qualification() {
     );
     assert!(base.sketches.same_recipe(&original.sketches));
     assert!(base.parameters.same_recipe(&original.parameters));
-    assert!(
-        base.work_geometry
-            .same_work_geometry_recipe(&original.work_geometry)
-    );
+    assert!(base
+        .work_geometry
+        .same_work_geometry_recipe(&original.work_geometry));
 }
 
 #[test]
@@ -206,10 +205,9 @@ fn staging_preserves_a_qualifier_decline_and_skips_cap_verification() {
         "{error}"
     );
     assert!(base.sketches.same_recipe(&original.sketches));
-    assert!(
-        base.work_geometry
-            .same_work_geometry_recipe(&original.work_geometry)
-    );
+    assert!(base
+        .work_geometry
+        .same_work_geometry_recipe(&original.work_geometry));
 }
 
 struct NoSolve;
@@ -255,18 +253,15 @@ fn staging_refuses_unsolved_or_mutated_source_without_changing_the_base() {
     let (candidate, base) = candidate_and_base(CAP_PLANE);
     let original = base.clone();
     for verifier in [&NoSolve as &dyn LegacyCapStageVerifier, &TamperingSolve] {
-        assert!(
-            candidate
-                .stage_cap_program(&base, document_guid(), &identity_mapping(), verifier)
-                .is_err()
-        );
+        assert!(candidate
+            .stage_cap_program(&base, document_guid(), &identity_mapping(), verifier)
+            .is_err());
         assert!(base.same_metadata_recipe(&original));
         assert!(base.sketches.same_recipe(&original.sketches));
         assert!(base.parameters.same_recipe(&original.parameters));
-        assert!(
-            base.work_geometry
-                .same_work_geometry_recipe(&original.work_geometry)
-        );
+        assert!(base
+            .work_geometry
+            .same_work_geometry_recipe(&original.work_geometry));
     }
 }
 
@@ -286,11 +281,9 @@ fn staging_refuses_missing_duplicate_and_extra_feature_assignments() {
         },
     );
     for mapping in [missing, duplicate, extra] {
-        assert!(
-            candidate
-                .stage_cap_program(&base, document_guid(), &mapping, &CurrentBodyVerifier)
-                .is_err()
-        );
+        assert!(candidate
+            .stage_cap_program(&base, document_guid(), &mapping, &CurrentBodyVerifier)
+            .is_err());
     }
 }
 

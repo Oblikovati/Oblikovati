@@ -3,8 +3,8 @@ use super::*;
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, NamedSolid};
 use oblikovati_model::history::SnapshotReplay;
 use oblikovati_session::{
-    DocumentSession, TransactionObserver,
     part_evaluation::{PartEvaluationError, PartEvaluationSlot},
+    DocumentSession, TransactionObserver,
 };
 #[derive(Default)]
 struct NativeResultObserver;
@@ -237,14 +237,12 @@ fn closed_native_owner_marks_retained_presentation_stale_and_cancels_queued_inpu
     assert!(!retained.is_current);
     assert!(retained.evaluation.body(FeatureId(1)).is_some());
     assert!(queued.is_superseded());
-    assert!(
-        queued
-            .evaluate(&mut CertifiedNamedSolidEvaluator::with_optional_policy(
-                replay.history(),
-                stored_document_guid(),
-                None
-            ))
-            .is_err()
-    );
+    assert!(queued
+        .evaluate(&mut CertifiedNamedSolidEvaluator::with_optional_policy(
+            replay.history(),
+            stored_document_guid(),
+            None
+        ))
+        .is_err());
     slot.clear();
 }

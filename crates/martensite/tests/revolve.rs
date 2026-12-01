@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use oblikovati_martensite::{
-    PlanarProfileLoop, RevolveFaceRole, RevolveProbeDefinition, probe_planar_revolve,
+    probe_planar_revolve, PlanarProfileLoop, RevolveFaceRole, RevolveProbeDefinition,
 };
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -22,18 +22,14 @@ fn partial_revolution_has_caps_and_one_face_per_profile_edge() {
     let report = probe_planar_revolve(&definition).unwrap();
     assert!((report.properties.volume - 3. * PI / 4.).abs() < 1e-10);
     assert_eq!(report.faces.len(), 6);
-    assert!(
-        report
-            .faces
-            .iter()
-            .any(|face| face.role == RevolveFaceRole::Start)
-    );
-    assert!(
-        report
-            .faces
-            .iter()
-            .any(|face| face.role == RevolveFaceRole::End)
-    );
+    assert!(report
+        .faces
+        .iter()
+        .any(|face| face.role == RevolveFaceRole::Start));
+    assert!(report
+        .faces
+        .iter()
+        .any(|face| face.role == RevolveFaceRole::End));
     require_source_faces(&report, &definition.outer.edge_keys());
 }
 
@@ -57,11 +53,9 @@ fn axis_crossing_profile_is_a_named_decline() {
 
 fn require_source_faces(report: &oblikovati_martensite::RevolveProbeReport, keys: &[u64]) {
     for key in keys {
-        assert!(
-            report
-                .faces
-                .iter()
-                .any(|face| { face.role == RevolveFaceRole::ProfileEdge(*key) })
-        );
+        assert!(report
+            .faces
+            .iter()
+            .any(|face| { face.role == RevolveFaceRole::ProfileEdge(*key) }));
     }
 }

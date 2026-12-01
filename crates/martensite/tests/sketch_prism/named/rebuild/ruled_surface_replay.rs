@@ -2,7 +2,6 @@
 //! Real-kernel verification of Ruled Surface modes (Normal, Tangent, Sweep), Angle, Flip, and Edit (#3918).
 use super::*;
 use oblikovati_model::feature::{
-    AuthoredFeature,
     ruled_surface::{
         RuledSurfaceDefinition, RuledSurfaceRecipe, RuledSurfaceType, RuledSurfaceVector,
     },
@@ -10,6 +9,7 @@ use oblikovati_model::feature::{
         ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
         ThickenOffsetDefinition, ThickenOffsetRecipe, ThickenOutputMode,
     },
+    AuthoredFeature,
 };
 
 fn setup_offset_surface_snapshot() -> (DocumentSnapshot, Vec<u8>, Vec<Vec<u8>>) {

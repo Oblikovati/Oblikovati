@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Phase timings for the analytic candidate path (#4035).
-use oblikovati_martensite::planar_curve::{PlanarPickOptionsV1, sketch::SketchPickQuery};
+use oblikovati_martensite::planar_curve::{sketch::SketchPickQuery, PlanarPickOptionsV1};
 use oblikovati_model::sketch::{Sketch2D, SketchEntityId};
 use std::time::{Duration, Instant};
 

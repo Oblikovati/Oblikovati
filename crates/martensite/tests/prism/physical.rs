@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_martensite::{AnalyticBodyProperties, retain_planar_prism};
+use oblikovati_martensite::{retain_planar_prism, AnalyticBodyProperties};
 fn metric(actual: f64, expected: f64) {
     assert!(
         (actual - expected).abs() <= expected.abs().max(1.) * 1e-10,

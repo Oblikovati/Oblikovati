@@ -2,11 +2,11 @@
 //! Real-kernel verification of Thicken NewSolid/Join/Cut failure and OffsetSrf surface shells (#3918).
 use super::*;
 use oblikovati_model::feature::{
-    AuthoredFeature, FeatureEvaluationStatus,
     thicken_offset::{
         ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
         ThickenOffsetDefinition, ThickenOffsetRecipe, ThickenOutputMode,
     },
+    AuthoredFeature, FeatureEvaluationStatus,
 };
 
 fn base_recipe(body: Vec<u8>, faces: Vec<Vec<u8>>) -> ThickenOffsetRecipe {

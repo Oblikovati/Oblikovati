@@ -2,16 +2,17 @@
 use super::document_snapshot;
 
 use oblikovati_martensite::{
-    PrismResolution, PrismResolutionPolicy, certified_sketch_regions_with_policy,
-    sweep::{SweepFaceRole, build_sweep},
+    certified_sketch_regions_with_policy,
+    sweep::{build_sweep, SweepFaceRole},
+    PrismResolution, PrismResolutionPolicy,
 };
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
-        AuthoredFeature, FeatureId, FeatureReadKey,
         sketch_prism::SketchDirectedCurve,
         sketch_sweep::{SketchSweepDefinition, SketchSweepRecipe},
         work_geometry::WorkGeometryDefinition,
+        AuthoredFeature, FeatureId, FeatureReadKey,
     },
     history::DocumentSnapshot,
     sketch::{Sketch2D, SketchEntityId, SketchPlane},
@@ -57,7 +58,7 @@ fn surface_sweep_resolves_sources_and_retains_trim_and_face_roles() {
 
 #[test]
 fn surface_sweep_refuses_fixed_orientation_until_it_can_preserve_the_trims() {
-    use oblikovati_martensite::{EvaluationFailureKind, sweep::build_surface_sweep};
+    use oblikovati_martensite::{sweep::build_surface_sweep, EvaluationFailureKind};
 
     let (snapshot, sweep) = fixture();
     let sweep = sweep.with_fixed_orientation();

@@ -9,18 +9,18 @@ use martensite_tkbo::profile_extrusion::{
     Resolution, SketchProfile, ToleranceCap,
 };
 use oblikovati_martensite::{
-    CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy,
     certified_sketch_region_measures, certified_sketch_regions_with_policy,
-    retain_certified_profile_prism,
+    retain_certified_profile_prism, CertifiedNamedSolidEvaluator, PrismResolution,
+    PrismResolutionPolicy,
 };
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
-        FeatureEvaluationStatus,
         sketch_prism::{
             SketchDirectedCurve, SketchPrismDefinition, SketchPrismRecipe, SketchPrismSelection,
         },
         work_geometry::DatumLength,
+        FeatureEvaluationStatus,
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, RecipeIdAllocator},
@@ -197,6 +197,7 @@ fn build_part_with_cylinder(
         taper: None,
         reversed_normal: false,
         centered_normal: false,
+        flip_side_to_cut: false,
         second_depth: None,
         extent: None,
         cut_target: None,
@@ -307,6 +308,7 @@ fn add_extrude(
         taper: None,
         reversed_normal,
         centered_normal: false,
+        flip_side_to_cut: false,
         second_depth: None,
         extent: None,
         cut_target,

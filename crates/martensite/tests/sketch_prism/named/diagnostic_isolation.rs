@@ -2,7 +2,7 @@
 //! Diagnostic prism queries isolate failures on independent bodies.
 use super::*;
 use oblikovati_model::feature::{
-    AuthoredFeature, fillet::FilletDefinition, part::PartFeatureDefinition,
+    fillet::FilletDefinition, part::PartFeatureDefinition, AuthoredFeature,
 };
 
 #[test]

@@ -20,11 +20,9 @@ fn corner_orientation_classifies_each_exact_branch_and_rejects_nonfinite_inputs(
     for (points, expected) in cases {
         assert_eq!(predicate.turn(points).unwrap(), expected);
     }
-    assert!(
-        predicate
-            .turn([[0., 0.], [1., 0.], [f64::NAN, 1.]])
-            .is_err()
-    );
+    assert!(predicate
+        .turn([[0., 0.], [1., 0.], [f64::NAN, 1.]])
+        .is_err());
 }
 
 #[test]
@@ -58,20 +56,16 @@ fn injected_corner_constructor_refuses_degenerate_and_unrepresentable_inputs() {
     ] {
         assert!(backend.construct_corner(points, size, 0.).is_err());
     }
-    assert!(
-        backend
-            .construct_corner(
-                [[0., 0.], [1., 0.], [2., 0.]],
-                SketchCornerSize::Fillet(1.),
-                0.
-            )
-            .is_err()
-    );
-    assert!(
-        backend
-            .construct_corner(points, SketchCornerSize::Fillet(1.), f64::NAN)
-            .is_err()
-    );
+    assert!(backend
+        .construct_corner(
+            [[0., 0.], [1., 0.], [2., 0.]],
+            SketchCornerSize::Fillet(1.),
+            0.
+        )
+        .is_err());
+    assert!(backend
+        .construct_corner(points, SketchCornerSize::Fillet(1.), f64::NAN)
+        .is_err());
 }
 
 #[test]
@@ -87,9 +81,7 @@ fn oblique_corner_seed_checks_tangent_geometry_and_rejects_lost_precision() {
         assert!(((endpoint[0] - center[0]).hypot(endpoint[1] - center[1]) - 1.).abs() < 1e-12);
     }
     let distant = [[1e16, 1e16], [1e16 + 10., 1e16], [1e16, 1e16 + 10.]];
-    assert!(
-        backend
-            .construct_corner(distant, SketchCornerSize::Fillet(1.), 0.)
-            .is_err()
-    );
+    assert!(backend
+        .construct_corner(distant, SketchCornerSize::Fillet(1.), 0.)
+        .is_err());
 }

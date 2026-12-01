@@ -199,12 +199,10 @@ fn inward_sweep_cut_preserves_the_body_key_through_reopen() {
 
     let reopened = reopen(&history);
     let restored = reopened.snapshot().work_geometry.get(feature).unwrap();
-    assert!(
-        restored
-            .reads()
-            .keys()
-            .contains(&FeatureReadKey::Feature(base))
-    );
+    assert!(restored
+        .reads()
+        .keys()
+        .contains(&FeatureReadKey::Feature(base)));
     assert!(matches!(restored.definition(),
         PartFeatureDefinition::SketchSweep(sweep)
             if sweep.boolean_target() == Some((PrismBoolean::Cut, body_key.as_slice(), base))));
@@ -292,11 +290,9 @@ fn keys(
             .count(),
         2
     );
-    assert!(
-        edge_lengths
-            .iter()
-            .any(|length| (*length - height).abs() < 1e-8)
-    );
+    assert!(edge_lengths
+        .iter()
+        .any(|length| (*length - height).abs() < 1e-8));
     keys.extend(subentities);
     keys
 }
@@ -384,7 +380,7 @@ fn tapered_sweep_keeps_named_topology_when_restored_or_set_to_zero() {
 
 #[test]
 fn coaxial_twist_reopens_with_its_angle_and_analytic_tapered_body() {
-    use oblikovati_model::feature::{FeatureSequence, work_geometry::DatumAngle};
+    use oblikovati_model::feature::{work_geometry::DatumAngle, FeatureSequence};
 
     let (snapshot, sweep) = fixture();
     let taper = 5_f64.to_radians();

@@ -9,7 +9,6 @@ use oblikovati_martensite::{
 };
 use oblikovati_model::{
     feature::{
-        FeatureId, FeatureSequence,
         imported_model::{
             ImportMode, ImportedFileKind, ImportedModelDefinition, ImportedModelRecipe,
             StepImportOptions,
@@ -17,6 +16,7 @@ use oblikovati_model::{
         repair_bodies::{
             RepairBodiesDefinition, RepairBodiesRecipe, RepairBodyOperation, RepairBodyStatus,
         },
+        FeatureId, FeatureSequence,
     },
     history::DocumentEditHistory,
     identity::{DocumentGuid, RecipeIdAllocator},

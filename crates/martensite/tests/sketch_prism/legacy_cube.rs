@@ -2,7 +2,7 @@
 use super::*;
 use martensite_tkbo::profile_extrusion::{DisplayTolerance, Resolution, ToleranceCap};
 use oblikovati_martensite::{
-    PrismResolution, certified_sketch_regions, retain_certified_sketch_prism,
+    certified_sketch_regions, retain_certified_sketch_prism, PrismResolution,
 };
 use oblikovati_model::{
     document_sketch::DocumentSketchId, feature::sketch_prism::SketchPrismSelection,
@@ -100,14 +100,12 @@ fn go_cube_candidate_replays_as_a_certified_solid_and_keeps_fixed_depth() {
     assert_analytic_scalar(second.body.report().properties.volume, 4.0);
     assert!(second.body.report().topology.solid);
     assert_eq!(second.body.report().faces.len(), 6);
-    assert!(
-        second
-            .body
-            .report()
-            .faces
-            .iter()
-            .all(|face| face.loops == 1)
-    );
+    assert!(second
+        .body
+        .report()
+        .faces
+        .iter()
+        .all(|face| face.loops == 1));
     let mut areas: Vec<_> = second
         .body
         .report()

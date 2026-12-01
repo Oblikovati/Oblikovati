@@ -3,11 +3,11 @@
 use super::*;
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::feature::{
-    FeatureEvaluationStatus,
     fillet::FilletDefinition,
     fillet_options::{
         FilletContinuity, FilletEdgeSet, FilletMode, FilletOptions, FilletVariablePoint,
     },
+    FeatureEvaluationStatus,
 };
 
 #[test]

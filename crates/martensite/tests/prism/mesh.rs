@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_martensite::{PrismMeshOptions, retain_planar_prism};
+use oblikovati_martensite::{retain_planar_prism, PrismMeshOptions};
 pub(super) fn options() -> PrismMeshOptions {
     PrismMeshOptions {
         chord_error: 0.05,
@@ -37,12 +37,10 @@ fn derived_mesh_keeps_all_face_roles_and_preserves_analytic_snapshot_queries() {
 fn malformed_mesh_approximation_limits_are_named_refusals() {
     let snapshot = retain_planar_prism(&rectangle()).unwrap();
     for limits in malformed_options() {
-        assert!(
-            snapshot
-                .presentation(limits)
-                .unwrap_err()
-                .contains("finite positive")
-        );
+        assert!(snapshot
+            .presentation(limits)
+            .unwrap_err()
+            .contains("finite positive"));
     }
 }
 

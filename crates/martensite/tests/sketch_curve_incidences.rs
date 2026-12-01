@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use oblikovati_martensite::planar_curve::{
-    PlanarCurveFailureKind, PlanarGeometry, PlanarIntersectionOptions, sketch::*,
+    sketch::*, PlanarCurveFailureKind, PlanarGeometry, PlanarIntersectionOptions,
 };
 use oblikovati_model::sketch::{
     Sketch2D, SketchEllipse2D, SketchEntityId, SketchSpline2D, SketchSplineKind,
@@ -145,12 +145,10 @@ fn full_conics_keep_axes_radii_identity_and_all_roots_in_numeric_identity_order(
     for (&actual, expected) in xs.iter().zip([4.0, 6.0, 8.0, 10.0]) {
         assert!((actual - expected).abs() < 1e-10);
     }
-    assert!(
-        report
-            .targets
-            .iter()
-            .all(|row| row.target.endpoint_residuals.is_none())
-    );
+    assert!(report
+        .targets
+        .iter()
+        .all(|row| row.target.endpoint_residuals.is_none()));
     assert!(matches!(
         report.targets[1].target.definition.geometry,
         PlanarGeometry::Ellipse {
@@ -194,14 +192,12 @@ fn directed_arcs_keep_the_authored_sweep_including_the_complementary_clockwise_a
                 < 1e-10
         );
         assert_eq!(target.target.definition.bounds.unwrap()[0], 0.0);
-        assert!(
-            target
-                .target
-                .endpoint_residuals
-                .unwrap()
-                .into_iter()
-                .all(|v| v <= options().maximum_endpoint_residual)
-        );
+        assert!(target
+            .target
+            .endpoint_residuals
+            .unwrap()
+            .into_iter()
+            .all(|v| v <= options().maximum_endpoint_residual));
     }
 }
 #[test]
@@ -260,27 +256,23 @@ fn invalid_source_and_options_fail_even_when_no_target_curves_exist() {
             maximum_endpoint_residual: limit,
             ..options()
         };
-        assert!(
-            intersect_sketch_line(
-                &sketch,
-                SketchEntityId(10),
-                SketchLineDomain::Support,
-                policy
-            )
-            .is_err()
-        );
-    }
-    let mut policy = options();
-    policy.intersection.intersection_tolerance = 0.0;
-    assert!(
-        intersect_sketch_line(
+        assert!(intersect_sketch_line(
             &sketch,
             SketchEntityId(10),
             SketchLineDomain::Support,
             policy
         )
-        .is_err()
-    );
+        .is_err());
+    }
+    let mut policy = options();
+    policy.intersection.intersection_tolerance = 0.0;
+    assert!(intersect_sketch_line(
+        &sketch,
+        SketchEntityId(10),
+        SketchLineDomain::Support,
+        policy
+    )
+    .is_err());
 }
 #[test]
 fn native_failures_keep_the_entity_and_original_exception_chain() {

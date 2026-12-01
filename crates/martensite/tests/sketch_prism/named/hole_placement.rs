@@ -53,22 +53,20 @@ fn hole_position_rejects_outside_off_plane_boundary_and_wrong_names() {
             "unexpectedly accepted {point:?}"
         );
     }
-    assert!(
-        body.hole_axis(
+    assert!(body
+        .hole_axis(
             &history,
             document(),
             &key("body", &[1]),
             None,
             certified_resolution()
         )
-        .is_err()
-    );
+        .is_err());
     let mut resolution = certified_resolution();
     resolution.sew = 0.;
-    assert!(
-        body.hole_axis(&history, document(), &key("end", &[1]), None, resolution)
-            .is_err()
-    );
+    assert!(body
+        .hole_axis(&history, document(), &key("end", &[1]), None, resolution)
+        .is_err());
 }
 
 #[test]
@@ -82,16 +80,15 @@ fn hole_placement_refuses_a_stale_named_body_after_an_edit() {
         })
         .unwrap();
     history.commit(&token, false).unwrap();
-    assert!(
-        body.hole_axis(
+    assert!(body
+        .hole_axis(
             &history,
             document(),
             &key("end", &[1]),
             None,
             certified_resolution()
         )
-        .is_err()
-    );
+        .is_err());
     let axis = solid(&history)
         .hole_axis(
             &history,
@@ -109,10 +106,9 @@ fn face_centroid_inside_an_existing_opening_is_refused() {
     let history = owner(holed_document(0));
     let body = solid(&history);
     let face = key("start", &[1]);
-    assert!(
-        body.hole_axis(&history, document(), &face, None, certified_resolution())
-            .is_err()
-    );
+    assert!(body
+        .hole_axis(&history, document(), &face, None, certified_resolution())
+        .is_err());
     let axis = body
         .hole_axis(
             &history,

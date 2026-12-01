@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{PlanarCurveDefinition, sample_planar_curvature, station};
+use super::{sample_planar_curvature, station, PlanarCurveDefinition};
 use crate::planar_curve::{PlanarConicFrame, PlanarCurveFailureKind, PlanarGeometry};
 
 fn ellipse(counterclockwise: bool) -> PlanarCurveDefinition {

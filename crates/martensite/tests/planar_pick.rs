@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_martensite::{PlanarSplineDefinition, planar_curve::*};
+use oblikovati_martensite::{planar_curve::*, PlanarSplineDefinition};
 fn line(bounds: Option<[f64; 2]>) -> PlanarCurveDefinition {
     PlanarCurveDefinition {
         geometry: PlanarGeometry::Line {

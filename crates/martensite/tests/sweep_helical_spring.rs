@@ -4,8 +4,8 @@
 mod document_snapshot;
 
 use oblikovati_martensite::{
-    BodyPresentationSource, CertifiedNamedSolidEvaluator, PrismMeshOptions, PrismResolution,
-    PrismResolutionPolicy, certified_sketch_regions_with_policy, sweep::build_sweep,
+    certified_sketch_regions_with_policy, sweep::build_sweep, BodyPresentationSource,
+    CertifiedNamedSolidEvaluator, PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
 };
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -206,7 +206,7 @@ fn helical_spring_sweep_meshes_with_display_mesh() {
 #[test]
 fn helical_spring_recomputes_when_helix_diameter_changes() {
     use oblikovati_model::feature::{
-        AuthoredFeature, part::PartFeatureDefinition, work_plane::WorkPlaneExtendedDefinition,
+        part::PartFeatureDefinition, work_plane::WorkPlaneExtendedDefinition, AuthoredFeature,
     };
     let mut snapshot = document_snapshot::empty_snapshot();
     let helix20 = SpatialSketchHelix {

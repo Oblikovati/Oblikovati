@@ -9,7 +9,6 @@ use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, Prism
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
-        FeatureEvaluationStatus, FeatureId,
         circular_pattern::{
             CircularPatternAxisRef, CircularPatternComputeMethod, CircularPatternDefinition,
             CircularPatternExtents, CircularPatternInclusion, CircularPatternIrregularMember,
@@ -21,6 +20,7 @@ use oblikovati_model::{
             SketchDirectedCurve, SketchPrismDefinition, SketchPrismRecipe, SketchPrismSelection,
         },
         work_geometry::{DatumAngle, DatumLength},
+        FeatureEvaluationStatus, FeatureId,
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, RecipeIdAllocator},
@@ -134,6 +134,7 @@ fn centered_emboss_part() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
         taper: None,
         reversed_normal: false,
         centered_normal: false,
+        flip_side_to_cut: false,
         second_depth: None,
         extent: None,
         cut_target: None,
@@ -307,12 +308,10 @@ fn circular_pattern_irregular_member_and_count_one_and_optimized_failure() {
         .unwrap()
         .restore_work_planes()
         .unwrap();
-    assert!(
-        history
-            .snapshot()
-            .work_geometry
-            .same_work_plane_recipe(&restored.program)
-    );
+    assert!(history
+        .snapshot()
+        .work_geometry
+        .same_work_plane_recipe(&restored.program));
 
     // Count = 1 preserves body cleanly.
     let mut count_one = recipe.clone();

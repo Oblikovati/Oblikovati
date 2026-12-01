@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Mark eligibility, face chaining, zero-volume rejection, and replay (#3918).
 use super::*;
-use oblikovati_martensite::{MarkEligibility, check_mark_eligibility};
+use oblikovati_martensite::{check_mark_eligibility, MarkEligibility};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::mark::{

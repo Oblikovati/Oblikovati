@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_martensite::{PrismProbeSnapshot, retain_planar_prism, retain_prism_on_plane};
+use oblikovati_martensite::{retain_planar_prism, retain_prism_on_plane, PrismProbeSnapshot};
 use oblikovati_model::sketch::SketchPlane;
 fn oracle_plane(index: usize) -> SketchPlane {
     let (x, y) = match index {
@@ -54,13 +54,12 @@ fn placed_mesh_preserves_the_authored_axes_and_analytic_reports() {
     let snapshot = retain_prism_on_plane(&rectangle(), plane).unwrap();
     let expected = plane.to_model([4., 0.]).unwrap();
     let mesh = snapshot.presentation(mesh::options()).unwrap();
-    assert!(
-        mesh.faces
-            .iter()
-            .flat_map(|face| &face.triangles)
-            .flatten()
-            .any(|point| *point == expected)
-    );
+    assert!(mesh
+        .faces
+        .iter()
+        .flat_map(|face| &face.triangles)
+        .flatten()
+        .any(|point| *point == expected));
     assert_eq!(snapshot.report(), snapshot.detached().unwrap().report());
 }
 #[test]
@@ -68,18 +67,14 @@ fn placement_overflow_and_kernel_resolution_loss_are_named_declines() {
     let huge = huge_origin_plane();
     let mut definition = rectangle();
     polygon_mut(&mut definition.outer).1[1][0] = f64::MAX;
-    assert!(
-        retain_prism_on_plane(&definition, huge)
-            .err()
-            .unwrap()
-            .contains("finite")
-    );
-    assert!(
-        retain_prism_on_plane(&rectangle(), huge)
-            .err()
-            .unwrap()
-            .contains("kernel collapsed")
-    );
+    assert!(retain_prism_on_plane(&definition, huge)
+        .err()
+        .unwrap()
+        .contains("finite"));
+    assert!(retain_prism_on_plane(&rectangle(), huge)
+        .err()
+        .unwrap()
+        .contains("kernel collapsed"));
 }
 
 fn huge_origin_plane() -> SketchPlane {

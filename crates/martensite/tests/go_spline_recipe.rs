@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_martensite::{PlanarSplineDefinition, evaluate_planar_spline};
+use oblikovati_martensite::{evaluate_planar_spline, PlanarSplineDefinition};
 #[path = "planar_spline/go_recipe_fixture.rs"]
 mod fixture;
-use fixture::{FIT_POINTS, GoSplineOracle};
+use fixture::{GoSplineOracle, FIT_POINTS};
 
 #[test]
 fn published_kernel_evaluates_all_go_fit_methods_without_changing_the_recipe() {

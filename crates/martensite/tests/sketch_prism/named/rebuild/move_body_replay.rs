@@ -3,9 +3,9 @@
 use super::*;
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::feature::{
-    FeatureEvaluationStatus,
     move_body::{MoveBodyDefinition, MoveBodyOperation},
     work_geometry::DatumAngle,
+    FeatureEvaluationStatus,
 };
 
 fn moving_document() -> DocumentSnapshot {
@@ -100,7 +100,7 @@ fn moved_body_recomputes_undoes_redoes_and_reopens_its_named_face() {
 
 #[test]
 fn candidate_tail_moves_a_retained_body_without_mutating_the_prefix() {
-    use oblikovati_model::feature::{AuthoredFeature, part::PartFeatureDefinition};
+    use oblikovati_model::feature::{part::PartFeatureDefinition, AuthoredFeature};
     let history = owner(moving_document());
     let mut backend =
         CertifiedNamedSolidEvaluator::new(&history, document(), certified_resolution());

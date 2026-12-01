@@ -8,7 +8,6 @@ use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, Prism
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
-        FeatureEvaluationStatus, FeatureId,
         sketch_driven_pattern::{
             SketchDrivenPatternBasePoint, SketchDrivenPatternComputeMethod,
             SketchDrivenPatternDefinition, SketchDrivenPatternOrientation,
@@ -19,6 +18,7 @@ use oblikovati_model::{
             SketchDirectedCurve, SketchPrismDefinition, SketchPrismRecipe, SketchPrismSelection,
         },
         work_geometry::{DatumAngle, DatumLength},
+        FeatureEvaluationStatus, FeatureId,
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, RecipeIdAllocator},
@@ -148,6 +148,7 @@ fn emboss_with_points_part(
         taper: None,
         reversed_normal: false,
         centered_normal: false,
+        flip_side_to_cut: false,
         second_depth: None,
         extent: None,
         cut_target: None,
@@ -261,12 +262,10 @@ fn sketch_driven_pattern_creates_two_raised_emboss_occurrences_and_persists_v82(
     let encoded = pkg.encode().unwrap();
     let decoded = DocumentPackage::decode(&encoded).unwrap();
     let restored = decoded.restore_work_planes().unwrap();
-    assert!(
-        history
-            .snapshot()
-            .work_geometry
-            .same_work_plane_recipe(&restored.program)
-    );
+    assert!(history
+        .snapshot()
+        .work_geometry
+        .same_work_plane_recipe(&restored.program));
 }
 
 #[test]

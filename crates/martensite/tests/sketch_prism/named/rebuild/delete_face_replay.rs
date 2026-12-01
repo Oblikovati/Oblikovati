@@ -4,11 +4,11 @@ use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
-        AuthoredFeature,
         delete_face::{DeleteFaceDefinition, DeleteFaceRecipe},
         fillet::FilletDefinition,
         sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
         work_plane::WorkPlaneOrigin,
+        AuthoredFeature,
     },
     identity::ReferenceEnvelope,
     sketch::{Sketch2D, SketchEntityId},

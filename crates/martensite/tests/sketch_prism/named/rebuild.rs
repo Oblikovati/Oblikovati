@@ -279,11 +279,9 @@ fn one_size_parameter_drives_certified_cube_replay_and_saved_names() {
     assert_cube(&history, 2., &keys);
     assert_eq!(subentity_signatures(&history), subentities);
     assert_eq!(subentity_keys(&history), lower_keys);
-    assert!(
-        retained
-            .subentity_provenance(&history, document(), &lower_keys[0])
-            .is_err()
-    );
+    assert!(retained
+        .subentity_provenance(&history, document(), &lower_keys[0])
+        .is_err());
     history.undo().unwrap();
     assert_cube(&history, 1., &keys);
     assert_eq!(subentity_signatures(&history), subentities);

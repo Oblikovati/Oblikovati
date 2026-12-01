@@ -59,23 +59,19 @@ fn ordered_part_replay_builds_a_named_fillet() {
         oblikovati_martensite::retain_named_sketch_prism(&history, document(), FeatureId(1))
             .is_ok()
     );
-    assert!(
-        oblikovati_martensite::retain_certified_named_sketch_prism(
-            &history,
-            document(),
-            FeatureId(1),
-            certified_resolution()
-        )
-        .is_ok()
-    );
-    assert!(
-        history
-            .snapshot()
-            .work_geometry
-            .features()
-            .iter()
-            .all(|feature| feature.id() != FeatureId(2))
-    );
+    assert!(oblikovati_martensite::retain_certified_named_sketch_prism(
+        &history,
+        document(),
+        FeatureId(1),
+        certified_resolution()
+    )
+    .is_ok());
+    assert!(history
+        .snapshot()
+        .work_geometry
+        .features()
+        .iter()
+        .all(|feature| feature.id() != FeatureId(2)));
     history.redo().unwrap();
     assert_consumed_prism(&history);
     assert_fillet_replay(&history, 1.);
@@ -112,7 +108,7 @@ fn assert_consumed_prism(history: &DocumentEditHistory) {
 
 fn assert_fillet_replay(history: &DocumentEditHistory, size: f64) {
     use oblikovati_martensite::CertifiedNamedSolidEvaluator;
-    use oblikovati_model::feature::{FeatureEvaluationStatus, work_plane::WorkPlaneFaceReference};
+    use oblikovati_model::feature::{work_plane::WorkPlaneFaceReference, FeatureEvaluationStatus};
     let mut evaluator =
         CertifiedNamedSolidEvaluator::new(history, document(), certified_resolution());
     let replay = history
@@ -249,13 +245,11 @@ fn assert_fillet_replay(history: &DocumentEditHistory, size: f64) {
         })
         .unwrap();
     assert!(result.edge_length(history, document(), edge).unwrap() > 0.);
-    assert!(
-        result
-            .subentity_point(history, document(), edge)
-            .unwrap()
-            .iter()
-            .all(|coordinate| coordinate.is_finite())
-    );
+    assert!(result
+        .subentity_point(history, document(), edge)
+        .unwrap()
+        .iter()
+        .all(|coordinate| coordinate.is_finite()));
     let line = [[size / 2., size / 2., size + 2.], [0., 0., -1.]];
     let (picked, distance) = result
         .face_key_on_line(history, document(), line)
@@ -267,18 +261,14 @@ fn assert_fillet_replay(history: &DocumentEditHistory, size: f64) {
         chord_error: 0.01,
         angular_error: 0.2,
     };
-    assert!(
-        !result
-            .face_outlines(history, document(), Some(&picked), options)
-            .unwrap()
-            .is_empty()
-    );
-    assert!(
-        replay
-            .health()
-            .iter()
-            .all(|record| record.status == FeatureEvaluationStatus::Healthy)
-    );
+    assert!(!result
+        .face_outlines(history, document(), Some(&picked), options)
+        .unwrap()
+        .is_empty());
+    assert!(replay
+        .health()
+        .iter()
+        .all(|record| record.status == FeatureEvaluationStatus::Healthy));
     let face = WorkPlaneFaceReference::new(key("end", &[1])).unwrap();
     assert!(replay.datum_evaluation_for_face(&evaluator, &face).is_ok());
 }
@@ -391,14 +381,11 @@ fn fillet_candidate_rejects_stale_names_and_leaves_edited_document_usable() {
         })
         .unwrap();
     history.commit(&token, false).unwrap();
-    assert!(
-        body.fillet_candidate(&history, document(), std::slice::from_ref(&edge), 0.1)
-            .is_err()
-    );
+    assert!(body
+        .fillet_candidate(&history, document(), std::slice::from_ref(&edge), 0.1)
+        .is_err());
     let rebuilt = certified(&history);
-    assert!(
-        rebuilt
-            .fillet_candidate(&history, document(), &[edge], 0.1)
-            .is_ok()
-    );
+    assert!(rebuilt
+        .fillet_candidate(&history, document(), &[edge], 0.1)
+        .is_ok());
 }

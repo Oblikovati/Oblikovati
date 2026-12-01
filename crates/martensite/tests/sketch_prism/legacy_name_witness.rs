@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_martensite::{PrismFaceRole, retain_certified_named_sketch_prism};
+use oblikovati_martensite::{retain_certified_named_sketch_prism, PrismFaceRole};
 use oblikovati_model::{
     feature::{AuthoredFeature, FeatureId},
     history::DocumentEditHistory,
@@ -171,11 +171,9 @@ fn named_planar_face_frame_tracks_the_go_dependent_plane_witness() {
         })
         .unwrap();
     history.commit(&token, false).unwrap();
-    assert!(
-        prior
-            .face_plane(&history, document_guid(), &face_key)
-            .is_err()
-    );
+    assert!(prior
+        .face_plane(&history, document_guid(), &face_key)
+        .is_err());
     check_cube_frames(&history, 2.0);
     history.undo().unwrap();
     check_cube_frames(&history, 1.0);
@@ -210,17 +208,13 @@ fn check_cube_frames(history: &DocumentEditHistory, size: f64) {
         assert_frame_values(plane.recipe().origin, origin);
         assert_frame_values(plane.normal(), normal);
     }
-    assert!(
-        named
-            .face_plane(history, document_guid(), b"invalid")
-            .is_err()
-    );
+    assert!(named
+        .face_plane(history, document_guid(), b"invalid")
+        .is_err());
     let body_key = named.body_reference_key(history, document_guid()).unwrap();
-    assert!(
-        named
-            .face_plane(history, document_guid(), body_key)
-            .is_err()
-    );
+    assert!(named
+        .face_plane(history, document_guid(), body_key)
+        .is_err());
 }
 fn assert_frame_values(actual: [f64; 3], expected: [f64; 3]) {
     for (actual, expected) in actual.into_iter().zip(expected) {

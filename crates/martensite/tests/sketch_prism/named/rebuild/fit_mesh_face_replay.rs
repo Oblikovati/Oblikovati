@@ -3,12 +3,12 @@
 use super::*;
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismSurfaceKind};
 use oblikovati_model::feature::{
-    AuthoredFeature, FeatureEvaluationStatus,
     fit_mesh_face::{FitMeshFaceDefinition, FitMeshFaceRecipe, FitMeshFaceType},
     imported_model::{
         ImportMode, ImportedFileKind, ImportedModelDefinition, ImportedModelRecipe,
         StlImportOptions, StlImportUnits,
     },
+    AuthoredFeature, FeatureEvaluationStatus,
 };
 use std::path::PathBuf;
 

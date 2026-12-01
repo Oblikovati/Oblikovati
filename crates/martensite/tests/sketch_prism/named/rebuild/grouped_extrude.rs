@@ -4,9 +4,9 @@ use super::*;
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, EvaluationFailure, NamedSolid};
 use oblikovati_model::{
     feature::{
-        AuthoredFeature, FeatureEvaluationStatus,
         part::{DeleteBodyDefinition, PartFeatureEvaluation},
         sketch_prism::{SketchDirectedCurve, SketchPrismOutput, SketchPrismSelection},
+        AuthoredFeature, FeatureEvaluationStatus,
     },
     sketch::{PlanarConstraint, SketchConstraintId, SketchEntityId},
 };
@@ -89,12 +89,10 @@ fn verify_pair(
     result: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     depth: f64,
 ) -> BTreeSet<Vec<u8>> {
-    assert!(
-        result
-            .health()
-            .iter()
-            .all(|item| item.status == FeatureEvaluationStatus::Healthy)
-    );
+    assert!(result
+        .health()
+        .iter()
+        .all(|item| item.status == FeatureEvaluationStatus::Healthy));
     let bodies: Vec<_> = result.ordered_bodies().collect();
     let [rect, circle] = bodies.as_slice() else {
         panic!("expected two bodies, got {}", bodies.len());
