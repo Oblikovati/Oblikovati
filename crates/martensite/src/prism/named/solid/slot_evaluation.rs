@@ -32,9 +32,16 @@ impl NamedSolid {
         }
         let depth = match (input.depth, input.termination_surface.as_ref()) {
             (Some(depth), _) => depth,
-            (None, Some(surface)) => {
-                surface_depth(history, document, self, shape, axis, surface).unwrap_or(inward_depth)
-            }
+            (None, Some(surface)) => surface_depth(
+                history,
+                document,
+                self,
+                shape,
+                axis,
+                surface,
+                input.termination_work_plane,
+            )
+            .unwrap_or(inward_depth),
             (None, None) => through_depth(bounds, axis).unwrap_or(inward_depth),
         };
         let request = blend::SlotRequest {
@@ -98,10 +105,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
         }
         let depth = match (input.depth, input.termination_surface.as_ref()) {
             (Some(depth), _) => depth,
-            (None, Some(surface)) => {
-                surface_depth(self.history, self.document, body, shape, axis, surface)
-                    .map_err(|message| slot_failure(feature, message))?
-            }
+            (None, Some(surface)) => surface_depth(
+                self.history,
+                self.document,
+                body,
+                shape,
+                axis,
+                surface,
+                input.termination_work_plane,
+            )
+            .map_err(|message| slot_failure(feature, message))?,
             (None, None) => {
                 through_depth(bounds, axis).map_err(|message| slot_failure(feature, message))?
             }

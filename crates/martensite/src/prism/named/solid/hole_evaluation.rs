@@ -45,8 +45,16 @@ impl NamedSolid {
         let (depth, finite_depth) = match (input.depth, input.termination_surface.as_ref()) {
             (Some(depth), _) => (depth, true),
             (None, Some(surface)) => (
-                surface_depth(history, document, self, shape, axis, surface)
-                    .unwrap_or(inward_depth),
+                surface_depth(
+                    history,
+                    document,
+                    self,
+                    shape,
+                    axis,
+                    surface,
+                    input.termination_work_plane,
+                )
+                .unwrap_or(inward_depth),
                 false,
             ),
             (None, None) => (through_depth(bounds, axis).unwrap_or(inward_depth), false),
@@ -109,8 +117,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let (depth, finite_depth) = match (input.depth, input.termination_surface.as_ref()) {
             (Some(depth), _) => (depth, true),
             (None, Some(surface)) => {
-                let d = surface_depth(self.history, self.document, body, shape, axis, surface)
-                    .map_err(|message| hole_failure(feature, message))?;
+                let d = surface_depth(
+                    self.history,
+                    self.document,
+                    body,
+                    shape,
+                    axis,
+                    surface,
+                    input.termination_work_plane,
+                )
+                .map_err(|message| hole_failure(feature, message))?;
                 (d, false)
             }
             (None, None) => (
@@ -192,9 +208,15 @@ pub(super) fn surface_depth(
     shape: &Shape,
     axis: [[f64; 3]; 2],
     surface: &HoleTerminationSurface,
+    work_plane_frame: Option<([f64; 3], [f64; 3])>,
 ) -> Result<f64, String> {
     let (plane_origin, plane_normal) = match surface {
         HoleTerminationSurface::OriginPlane(plane) => plane.frame(),
+        HoleTerminationSurface::WorkPlane(plane_id) => work_plane_frame.ok_or_else(|| {
+            format!(
+                "hole terminating work plane {plane_id:?}: expected a resolved work plane frame"
+            )
+        })?,
         HoleTerminationSurface::Face(face_key) => {
             let target = body.native_face(history, document, face_key)?;
             let frame = super::super::face_topology::planar_shape_frame(shape, target)?;

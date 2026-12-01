@@ -17,9 +17,20 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         feature: FeatureId,
         definition: &HoleDefinition,
     ) -> Result<(), PartFeatureFailure<Failure>> {
-        let input = definition
+        let mut input = definition
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::HoleInput)?;
+        if let Some(crate::feature::hole::HoleTerminationSurface::WorkPlane(plane_id)) =
+            input.termination_surface
+        {
+            use crate::feature::work_plane::WorkPlaneResolver;
+            let frame = self.datums.plane(plane_id).map_err(|cause| {
+                PartFeatureFailure::HoleInput(format!(
+                    "hole termination work plane {plane_id:?}: {cause}"
+                ))
+            })?;
+            input.termination_work_plane = Some((frame.recipe().origin, frame.normal()));
+        }
         let slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,
@@ -58,9 +69,20 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         feature: FeatureId,
         definition: &crate::feature::slot::SlotDefinition,
     ) -> Result<(), PartFeatureFailure<Failure>> {
-        let input = definition
+        let mut input = definition
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::HoleInput)?;
+        if let Some(crate::feature::hole::HoleTerminationSurface::WorkPlane(plane_id)) =
+            input.termination_surface
+        {
+            use crate::feature::work_plane::WorkPlaneResolver;
+            let frame = self.datums.plane(plane_id).map_err(|cause| {
+                PartFeatureFailure::HoleInput(format!(
+                    "slot termination work plane {plane_id:?}: {cause}"
+                ))
+            })?;
+            input.termination_work_plane = Some((frame.recipe().origin, frame.normal()));
+        }
         let slot = resolve_body_slot(
             &self.bodies,
             &self.body_lineage,

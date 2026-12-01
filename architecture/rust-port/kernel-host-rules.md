@@ -49,6 +49,17 @@ as a port of OCCT, Martensite API now evolves to fit the needs of Oblikovati.
 - Never derive identity from returned order, coordinate rank, or proximity.
 - Certify pruning bounds and root choices; report exhausted search as incomplete.
 
+### Work plane uniformity
+
+- Origin planes (`XY`, `XZ`, `YZ`) are not special compared with any custom work plane type
+  (fixed-frame, plane-offset, plane-point, three-points, line-point, normal-to-curve, two-lines,
+  line-plane-angle, midplane, tangent, etc.).
+- Every modeling feature, kernel evaluator, automation entry point, and GUI/viewport/browser plane
+  picker across `model`, `martensite`, `session`, `automation`, `gui`, and `head` must accept
+  custom work planes everywhere an origin plane is accepted.
+- The only difference between origin planes and custom work planes is that origin planes are
+  pre-seeded in every document's Origin folder and cannot be deleted or moved.
+
 ### Ownership and thread safety
 
 - Published results are immutable, `Send`, and `Sync`; reading them takes no lock.

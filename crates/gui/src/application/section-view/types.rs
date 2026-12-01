@@ -99,6 +99,7 @@ pub enum GuiSectionViewAction {
     PromptReplaceExisting,
     PromptCancel,
     PickOriginPlane(crate::GuiOriginPlaneKind),
+    PickWorkPlane(oblikovati_model::feature::FeatureId),
     Flip,
     SetManipulationMode(GuiSectionManipulationMode),
     SetOffsetMm(f64),
