@@ -415,9 +415,7 @@ impl SketchPlacementState {
         self.repeated_click = false;
         if self.accepted.len() + 1 < self.tool.point_count() {
             if place {
-                let point = self.typed_stage_point(self.arc_start_at_radius(point));
-                self.accept_stage_point(point)?;
-                self.capture_anchor_vertex(point);
+                self.accept_intermediate_point(point, construction)?;
             }
             return Ok(None);
         }

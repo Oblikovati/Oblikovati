@@ -256,6 +256,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SketchFillet(action) => owner.sketch_fillet_from_gui(action.clone()),
         GuiShellAction::SketchPolygon(action) => owner.sketch_polygon_from_gui(action.clone()),
         GuiShellAction::DismissSketchPlacementFailure => owner.dismiss_sketch_placement_failure(),
+        GuiShellAction::SelectSketchHudField(index) => owner.select_sketch_hud_field(*index),
         GuiShellAction::SketchTrim(action) => owner.sketch_trim_from_gui(*action),
         GuiShellAction::SketchExtend(action) => owner.sketch_extend_from_gui(*action),
         GuiShellAction::SketchSplit(action) => owner.sketch_split_from_gui(*action),
