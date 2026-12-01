@@ -95,6 +95,7 @@ pub enum GuiSketchSelectionContext {
     Curve,
     SplineCurve,
     SplineHandle,
+    SplineControlPolygon,
     Point,
     Dimension,
 }
@@ -309,6 +310,7 @@ fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
                 });
             }
         }
+        super::spline::cv_select_other_rows(ui, context, actions);
         for (index, constraint) in context.constraint_candidates.iter().enumerate() {
             if ui.menu_item(format!("Constraint##constraint-candidate-{index}")) {
                 actions.push(GuiShellAction::SelectContextConstraintGlyph {

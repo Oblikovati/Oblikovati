@@ -182,7 +182,8 @@ pub use engine::{
 pub use extrude_handle::GuiExtrudeHandle;
 pub use oblikovati_model::feature::sketch_prism::SketchPrismDirection as GuiExtrudeDirection;
 pub use sketch::spline::{
-    GuiSplineAction, GuiSplineContext, GuiSplineCurveContext, GuiSplinePlacementOverlay,
+    GuiCloseLoopMessagePref, GuiCvSplineCurveContext, GuiCvSplinePointContext, GuiSplineAction,
+    GuiSplineContext, GuiSplineCurveContext, GuiSplineCvState, GuiSplinePlacementOverlay,
     GuiSplinePointContext, GuiSplineTensionDialog,
 };
 pub use sketch_pick_cue::{GuiModelPickCue, GuiPickCueCandidate, GuiSketchPickCue};

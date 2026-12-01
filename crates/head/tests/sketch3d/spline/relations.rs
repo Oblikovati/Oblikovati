@@ -45,6 +45,9 @@ fn line_glyphs_initial_visibility(world: &mut ApplicationWorld, vis: String) {
 
 #[given("the user selects the spline curve")]
 fn select_spline_curve(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return crate::native::gui_loop_tests::application_bdd::sketch::spline_control_vertex::shared_2d::select_spline_curve_2d(world);
+    }
     let mid = spline_body_midpoint(world);
     click_model(world, mid);
     assert!(spatial_state(world).selected_spline.is_some());
@@ -122,6 +125,9 @@ fn assert_sole_selected_entity(world: &mut ApplicationWorld, expected: String) {
 
 #[then("the spline returns to its unselected color")]
 fn spline_returns_to_unselected_color(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return crate::native::gui_loop_tests::application_bdd::sketch::spline_control_vertex::shared_2d::spline_unselected_2d(world);
+    }
     assert!(spatial_state(world).selected_spline.is_none());
     let ov = world.app().owner.datum_overlay_for_test();
     assert!(ov.axes.iter().any(|a| !a.selected && is_purple(&a.color)));

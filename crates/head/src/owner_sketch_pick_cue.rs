@@ -354,7 +354,9 @@ fn pick_kind(
         SketchPickTarget::BlockInstance(_) => Ok("Block".into()),
         SketchPickTarget::Dimension(_) => Ok("Dimension".into()),
         SketchPickTarget::GeometricConstraint(_) => Ok("Constraint".into()),
-        SketchPickTarget::SplineHandle { .. } => Ok("Spline".into()),
+        SketchPickTarget::SplineHandle { .. } | SketchPickTarget::SplineControlPolygon { .. } => {
+            Ok("Spline".into())
+        }
     }
 }
 fn kind_label(kind: &str) -> &str {

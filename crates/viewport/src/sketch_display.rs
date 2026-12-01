@@ -58,6 +58,12 @@ pub struct ViewportSketchSelection {
         usize,
     )>,
     pub spline_handles_hidden: bool,
+    pub spline_polygon_segments: Vec<(
+        DocumentSketchId,
+        oblikovati_model::sketch::SketchEntityId,
+        usize,
+    )>,
+    pub hidden_spline_polygons: Vec<(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)>,
 }
 /// Transient candidate entities; example: a hovered parallel-constraint glyph.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,6 +106,14 @@ impl ViewportSketchSelection {
             .spline_handles
             .sort_by_key(|(sketch, parent, fit)| (sketch.0, parent.0, *fit));
         selection.spline_handles.dedup();
+        selection
+            .spline_polygon_segments
+            .sort_by_key(|(sketch, parent, seg)| (sketch.0, parent.0, *seg));
+        selection.spline_polygon_segments.dedup();
+        selection
+            .hidden_spline_polygons
+            .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
+        selection.hidden_spline_polygons.dedup();
         selection
     }
 }

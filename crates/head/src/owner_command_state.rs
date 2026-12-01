@@ -28,13 +28,21 @@ impl<
         let template_materials = document_creation::gui_template_materials(&self.files);
         let Some(document) = self.files.workspace().active_document() else {
             return Ok(self.gui_empty_command_snapshot(
-                theme, color_scheme, template_sizes, template_size_issue, template_materials,
+                theme,
+                color_scheme,
+                template_sizes,
+                template_size_issue,
+                template_materials,
             ));
         };
         let drawing_projections = self.gui_drawing_projections()?;
         let (is_part, model_state_table) = self.gui_model_state_table(document)?;
         let mark_eligibility = self.part_mark_eligibility(document);
-        let session = self.files.workspace().session(document).map_err(|e| e.to_string())?;
+        let session = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|e| e.to_string())?;
         let doc_gen = session.generation();
         let (inference_scope, inference_scope_error) = self.gui_inference_scope()?;
         let active_edit = self.active_sketch_edit().filter(|e| e.document == document);
@@ -91,7 +99,10 @@ impl<
             sketch_format_available: self.gui_sketch_format_available(),
             dimension_labels: Vec::new(),
             sketch_delete_available: self.sketch_delete_available(document),
-            sketch_selection: browser_selection::gui_sketch_selection(session),
+            sketch_selection: browser_selection::gui_sketch_selection(
+                session,
+                &self.sketch_memory.hidden_spline_polygons,
+            ),
             selected_sketch_dimensions: browser_selection::gui_selected_sketch_dimensions(session),
             sketch_inference_scope: inference_scope,
             sketch_inference_scope_error: inference_scope_error,
@@ -468,6 +479,7 @@ impl<
             curvature_settings: self.gui_curvature_settings(),
             spline_tension: self.gui_spline_tension(),
             spline_placement: self.gui_spline_placement_overlay(),
+            spline_cv: self.gui_spline_cv_state(),
             repeat_command: self.sketch_memory.repeat_command,
             line_command: self.gui_line_command_menu(),
             work_plane_pick: wp.last_pick.clone().filter(|p| p.document == document),
@@ -476,7 +488,9 @@ impl<
             active_spatial_sketch: self.active_spatial_sketch_for(document),
             helical_curve_preview: self.gui_helical_curve_preview(document),
             helical_curve_pick: sp.last_pick.clone().filter(|p| p.document == document),
-            context_helix: sp.context_helix.and_then(|(d, s, h)| (d == document).then_some((s, h))),
+            context_helix: sp
+                .context_helix
+                .and_then(|(d, s, h)| (d == document).then_some((s, h))),
             spatial_line: self.gui_spatial_line_state(document),
             document_loading: self.gui_document_loading(),
             sketch_coordinate_system: self.gui_sketch_coord_state(document),

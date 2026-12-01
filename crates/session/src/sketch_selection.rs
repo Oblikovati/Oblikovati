@@ -44,6 +44,17 @@ impl<O: TransactionObserver> DocumentSession<O> {
                     )));
                 }
             }
+            SketchPickTarget::SplineControlPolygon {
+                parent,
+                segment_index,
+            } => {
+                let spline = geometry.spline(parent)?;
+                if segment_index >= spline.points().len() {
+                    return Err(SketchError::Definition(format!(
+                        "spline polygon ({parent:?}, {segment_index}) in sketch {sketch:?}: segment index out of range"
+                    )));
+                }
+            }
         }
         Ok(SketchPick::checked(
             self.document,

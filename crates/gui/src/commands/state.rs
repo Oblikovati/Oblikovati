@@ -283,6 +283,7 @@ pub struct GuiCommandState {
     pub curvature_settings: Option<crate::GuiCurvatureSettings>,
     pub spline_tension: Option<crate::GuiSplineTensionDialog>,
     pub spline_placement: Option<crate::GuiSplinePlacementOverlay>,
+    pub spline_cv: crate::GuiSplineCvState,
     /// The command the canvas menu offers to run again.
     pub repeat_command: Option<crate::GuiSketchRepeat>,
     pub line_command: Option<crate::GuiLineCommandMenu>,

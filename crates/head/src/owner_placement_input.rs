@@ -169,7 +169,7 @@ impl<
             self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));
             return false;
         }
-        if tool.tool == crate::SketchPlacementTool::SplineInterpolation {
+        if super::sketch_tools_gui::spline_placement::is_spline_tool(tool.tool) {
             let completed = self.process_spline_placement_event(&mut tool, event, window);
             if !completed {
                 self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));

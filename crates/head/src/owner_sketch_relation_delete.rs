@@ -72,15 +72,17 @@ impl<
                 .filter(|id| geometry.has_geometric_relation(*id)),
             glyph_candidates: target.glyph_candidates.clone(),
             center_point: point.is_some_and(|point| geometry.is_center_point(point)),
-            construction: target
-                .curve
-                .is_some_and(|curve| geometry.is_explicit_construction(curve).unwrap_or(false)),
+            construction: target.cv_polygon.is_some()
+                || target
+                    .curve
+                    .is_some_and(|curve| geometry.is_explicit_construction(curve).unwrap_or(false)),
             centerline: target
                 .curve
                 .is_some_and(|curve| geometry.is_centerline(curve).unwrap_or(false)),
-            centerline_applicable: target
-                .curve
-                .is_some_and(|curve| geometry.line(curve).is_ok()),
+            centerline_applicable: target.cv_polygon.is_some()
+                || target
+                    .curve
+                    .is_some_and(|curve| geometry.line(curve).is_ok()),
             driven_dimension: session
                 .selected_sketch_picks(edit.sketch)
                 .into_iter()
@@ -109,13 +111,25 @@ impl<
             relations,
             selection_kind: target.selection_kind,
             close_loop: target.close_loop,
-            spline: super::sketch_tools_gui::sketch_spline::spline_context_for(
-                geometry,
-                target.curve,
-                point,
-                target.spline_point,
-                target.spline_handle_selected,
-            ),
+            spline: {
+                let mut ctx = super::sketch_tools_gui::sketch_spline::spline_context_for(
+                    geometry,
+                    target.curve,
+                    point,
+                    target.spline_point,
+                    target.spline_handle_selected,
+                );
+                super::sketch_tools_gui::sketch_spline::cv::populate_cv_context(
+                    &mut ctx,
+                    edit.sketch,
+                    geometry,
+                    target.curve,
+                    point,
+                    target.cv_polygon,
+                    &self.sketch_memory.hidden_spline_polygons,
+                );
+                ctx
+            },
             projected_entity,
         }))
     }

@@ -31,6 +31,9 @@ pub enum SketchSplinePropertyEdit {
     ConvertToControl {
         spline: SketchEntityId,
     },
+    ConvertToInterpolation {
+        spline: SketchEntityId,
+    },
     InsertFitPoint {
         spline: SketchEntityId,
         index: usize,
@@ -89,6 +92,14 @@ fn apply_spline_edit(
             geometry
                 .spline_mut(spline)?
                 .set_kind(SketchSplineKind::Control)?;
+            Ok(None)
+        }
+        SketchSplinePropertyEdit::ConvertToInterpolation { spline } => {
+            geometry
+                .spline_mut(spline)?
+                .set_kind(SketchSplineKind::Fit {
+                    method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
+                })?;
             Ok(None)
         }
         SketchSplinePropertyEdit::InsertFitPoint {

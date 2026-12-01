@@ -13,6 +13,8 @@ pub(super) mod blocks;
 mod curvature;
 #[path = "sketch_display/spline_handles.rs"]
 mod spline_handles;
+#[path = "sketch_display/spline_polygon.rs"]
+mod spline_polygon;
 type SketchTextIdentity = (
     oblikovati_model::document_sketch::DocumentSketchId,
     oblikovati_model::sketch::SketchEntityId,
@@ -148,6 +150,7 @@ impl SketchDisplayOverlay {
             self.append_block(viewer, sketch, block, deflection);
         }
         self.append_spline_handles(viewer, sketch);
+        self.append_spline_polygons(viewer, sketch);
         self.append_curvature(viewer, sketch);
         Ok(())
     }

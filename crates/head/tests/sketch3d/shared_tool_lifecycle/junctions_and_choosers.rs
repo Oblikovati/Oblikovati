@@ -116,6 +116,9 @@ fn then_point_curve_identify_active_sketch(world: &mut ApplicationWorld) {
 
 #[when(regex = r"^the user chooses the (Point|Curve for the newly created line|Curve for the original line) candidate$")]
 fn when_choose_t_junction_target(world: &mut ApplicationWorld, target: String) {
+    if target == "Point" && world.app().owner.active_sketch_edit().is_some() {
+        return crate::native::gui_loop_tests::application_bdd::sketch::spline_control_vertex::shared_2d::choose_point_candidate_2d(world);
+    }
     let idx = match target.as_str() {
         "Point" => spatial_state(world)
             .candidates
