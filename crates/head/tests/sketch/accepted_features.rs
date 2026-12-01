@@ -3,6 +3,7 @@
 
 /// Features the gate requires; each is one finished folder under `features/sketch`.
 pub(super) const ACCEPTED_FEATURES: &[&str] = &[
+    "acad-import",
     "arc-center-point",
     "arc-tangent",
     "arc-three-point",

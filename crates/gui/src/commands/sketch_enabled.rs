@@ -489,6 +489,7 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         }
         GuiShellAction::CreateSketchBlock(name) => create_block(state, name),
         GuiShellAction::SketchDoctor(action) => action.enabled(state),
+        GuiShellAction::SketchAcadImport(action) => action.enabled(state),
         _ => return None,
     })
 }
