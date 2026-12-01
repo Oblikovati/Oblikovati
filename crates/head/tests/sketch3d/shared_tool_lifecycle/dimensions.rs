@@ -85,7 +85,6 @@ fn then_dim_selected_blue(world: &mut ApplicationWorld) {
 }
 
 #[then("the context list offers Dimension Properties")]
-#[then("the context menu offers Dimension Properties")]
 #[then("the dimension context list offers Dimension Properties")]
 fn then_context_offers_dim_props(world: &mut ApplicationWorld) {
     assert_menu_has(world, "Dimension Properties");
@@ -200,7 +199,6 @@ fn when_click_axis2_and_rclick_empty(world: &mut ApplicationWorld) {
 }
 
 #[then("the relation context list offers Hide")]
-#[then("the context menu offers Hide")]
 #[then("the relation context menu offers Hide")]
 #[then("the constraint context menu offers Hide")]
 fn then_relation_offers_hide(world: &mut ApplicationWorld) {

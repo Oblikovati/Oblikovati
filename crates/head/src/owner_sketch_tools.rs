@@ -33,6 +33,8 @@ pub(super) fn gui_placement_tool(tool: Gui, scale: f64) -> Result<Tool, String> 
         Gui::ThreePointCenterRectangle => Tool::ThreePointCenterRectangle,
         Gui::SlotCenterToCenter => Tool::SlotCenterToCenter,
         Gui::SlotOverall => Tool::SlotOverall,
+        Gui::SlotCenterPoint => Tool::SlotCenterPoint,
+        Gui::SlotArc => Tool::SlotArc { options },
         Gui::Fillet | Gui::Chamfer | Gui::Text | Gui::BridgeCurve | Gui::Polygon => {
             return Err(format!("{tool:?}: expected a point placement tool"));
         }
@@ -78,6 +80,14 @@ impl<
         tool.restart(generation);
         let prompt = tool.prompt();
         self.placement_notice(prompt);
+        Ok(false)
+    }
+    pub(super) fn select_sketch_hud_field_command(&mut self, index: usize) -> Result<bool, String> {
+        if let Some(crate::sketch_tool::SketchToolState::Placement(tool)) =
+            self.sketch_tool.as_mut()
+        {
+            tool.select_hud_field(index);
+        }
         Ok(false)
     }
     pub(super) fn record_placement_failure(

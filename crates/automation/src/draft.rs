@@ -9,6 +9,11 @@ use oblikovati_model::{
     history::{DocumentSnapshot, RecipeReservations},
 };
 
+pub(crate) mod geom;
+mod refs;
+mod wire;
+pub(crate) use wire::apply;
+
 /// Typed desktop/automation inputs for creating or editing a Part Modify Draft.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DraftFeatureInputs {

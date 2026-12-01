@@ -132,7 +132,7 @@ pub(in crate::datums) fn prepare_topology_plane(
 ) -> Result<PreparedDatum, Error> {
     let refs = args.refs.as_deref().unwrap_or_default();
     let definition = match args.kind.as_str() {
-        k if k == WORK_PLANE_OFFSET.0 => {
+        k if k == WORK_PLANE_OFFSET.0 || k == "offsetFromPlane" => {
             let [reference] = refs else {
                 return Err(Error(format!(
                     "offset references {refs:?}: expected one plane or face reference"

@@ -117,7 +117,11 @@ fn then_point_curve_identify_active_sketch(world: &mut ApplicationWorld) {
 #[when(regex = r"^the user chooses the (Point|Curve for the newly created line|Curve for the original line) candidate$")]
 fn when_choose_t_junction_target(world: &mut ApplicationWorld, target: String) {
     let idx = match target.as_str() {
-        "Point" => 1,
+        "Point" => spatial_state(world)
+            .candidates
+            .iter()
+            .position(|c| c.kind == oblikovati_gui::GuiSpatialCandidateKind::Point)
+            .expect("expected Point candidate"),
         "Curve for the newly created line" => 2,
         "Curve for the original line" => 3,
         _ => panic!("unknown target {target}"),

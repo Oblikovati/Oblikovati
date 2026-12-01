@@ -79,7 +79,7 @@ mod helix;
 pub use helix::{HelixFrame, SpatialSketchHelix};
 #[path = "spatial_sketch_spline.rs"]
 mod spline;
-pub use spline::SpatialSketchControlVertexSpline;
+pub use spline::*;
 #[path = "spatial_sketch_extend.rs"]
 mod extend;
 pub use extend::{SpatialLineExtendOutcome, plan_line_extend, ray_segment_intersection_3d};
@@ -400,5 +400,28 @@ impl SpatialSketch {
     }
     pub fn axis_constraints(&self) -> &[SpatialSketchAxisConstraint] {
         &self.axis_constraints
+    }
+}
+
+/// Geometry creation mode when importing tabular point data into a 3D sketch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SpatialPointImportMode {
+    #[default]
+    CreatePoints,
+    CreateLines,
+    CreateSpline,
+}
+
+impl SpatialPointImportMode {
+    /// Ordered radio choices displayed in File Open Options -> Import Options.
+    pub const ALL: [Self; 3] = [Self::CreatePoints, Self::CreateLines, Self::CreateSpline];
+
+    /// User-facing radio label for this import mode.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::CreatePoints => "Create points",
+            Self::CreateLines => "Create lines",
+            Self::CreateSpline => "Create spline",
+        }
     }
 }

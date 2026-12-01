@@ -16,6 +16,7 @@ pub(in crate::owner) struct PlanarInspectionCache {
     owner: EvaluationScope,
     focus: WorkspaceFocusIdentity,
     rank_tolerance: u64,
+    has_part_replay: bool,
     by_sketch: BTreeMap<u64, SketchInfo>,
 }
 
@@ -24,20 +25,29 @@ impl PlanarInspectionCache {
         document: u64,
         focus: WorkspaceFocusIdentity,
         session: &DocumentSession<O>,
+        has_part_replay: bool,
     ) -> Self {
         Self {
             document,
             owner: session.history().evaluation_scope(),
             focus,
             rank_tolerance: session.sketch_solve_options().rank_tolerance.to_bits(),
+            has_part_replay,
             by_sketch: BTreeMap::new(),
         }
     }
 
-    fn matches(&self, document: u64, history: &DocumentEditHistory, rank_tolerance: u64) -> bool {
+    fn matches(
+        &self,
+        document: u64,
+        history: &DocumentEditHistory,
+        rank_tolerance: u64,
+        has_part_replay: bool,
+    ) -> bool {
         self.document == document
             && self.owner.is_current(history)
             && self.rank_tolerance == rank_tolerance
+            && self.has_part_replay == has_part_replay
     }
 
     fn retain_rows(mut self, browser: &GuiModelBrowser) -> Self {
@@ -88,6 +98,8 @@ impl<
         document: u64,
     ) -> Result<GuiModelBrowser, String> {
         let committed = self.planar_inspection_session(document);
+        let has_part_replay =
+            committed.is_some_and(|session| self.part_scenes.current(session).is_ok());
         let retained = self
             .create_features
             .spatial_sketch
@@ -99,6 +111,7 @@ impl<
                 document,
                 session.history(),
                 session.sketch_solve_options().rank_tolerance.to_bits(),
+                has_part_replay,
             )
         {
             return self.browser_snapshot(document, Some(cached));
@@ -108,6 +121,7 @@ impl<
                 document,
                 self.files.workspace().focus_identity(),
                 session,
+                has_part_replay,
             )
         });
         drop(retained);
@@ -127,24 +141,23 @@ impl<
 
     fn planar_inspection_session(&self, document: u64) -> Option<&DocumentSession<O>> {
         let workspace = self.files.workspace();
-        if workspace.active_document() != Some(document)
-            || self.sketch_edit.is_some()
-            || !self
-                .create_features
-                .spatial_sketch
-                .active
-                .is_some_and(|(doc, _)| doc == document)
-        {
+        if workspace.active_document() != Some(document) || self.sketch_edit.is_some() {
             return None;
         }
         let session = workspace.session(document).ok()?;
-        // Named datum replays and pending planar navigation can change inspection inputs.
-        if session.in_transaction()
-            || session.pending_sketch_navigation().is_some()
-            || oblikovati_automation::requires_part_replay(session.snapshot())
-        {
+        if session.in_transaction() || session.pending_sketch_navigation().is_some() {
             return None;
         }
         Some(session)
     }
+}
+
+pub(super) fn exclusive_sketch_consumer(
+    snapshot: &oblikovati_model::history::DocumentSnapshot,
+    sketch: oblikovati_model::document_sketch::DocumentSketchId,
+) -> Option<oblikovati_model::feature::FeatureId> {
+    let mut consumers = snapshot.work_geometry.sketch_consumers(sketch);
+    let first = consumers.next()?;
+    // Go app/browser.go keeps a sketch at top level when several features share it.
+    consumers.next().is_none().then(|| first.id())
 }

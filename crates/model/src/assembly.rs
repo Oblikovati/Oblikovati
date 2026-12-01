@@ -147,6 +147,10 @@ fn is_zero_u8(v: &u8) -> bool {
     *v == 0
 }
 
+fn is_zero_f64(v: &f64) -> bool {
+    *v == 0.0
+}
+
 impl AssemblyRelationshipRecipe {
     /// Browser display label including value or `+/-` limit marker when applicable.
     /// Example: `recipe.browser_label()`.
@@ -189,6 +193,21 @@ pub struct AssemblyOccurrenceRecipe {
     /// Disabled state override; omitted when enabled for Go package compatibility.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub disabled: bool,
+    /// Transparent display override; omitted when false for Go package compatibility.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub transparent: bool,
+    /// Per-occurrence opacity override (0.0 means default); omitted when zero.
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub opacity: f64,
+    /// Excluded from BOM and mass properties; omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub excluded: bool,
+    /// Reference-only occurrence; omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reference: bool,
+    /// Member of the assembly contact set; omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub contact_set: bool,
     pub grounded: bool,
     pub adaptive: bool,
     pub flexible: bool,

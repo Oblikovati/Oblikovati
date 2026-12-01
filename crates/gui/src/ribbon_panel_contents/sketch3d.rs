@@ -198,6 +198,15 @@ pub(super) fn draw_controls(
             ui.text("Faces in the pull direction are ignored.");
         });
     }
+    icons.cursor(ui, origin, [col3_x, pos4[1] + 22.0]);
+    icons.command_button(
+        ui,
+        "Spline",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartSpline),
+        state,
+        compact_size,
+        actions,
+    );
 }
 
 pub(super) fn modify_controls(
@@ -380,6 +389,51 @@ pub(super) fn pattern_controls(
             ui.text("Mirror");
             ui.separator();
             ui.text("Mirrors selected 3D sketch geometry across a selected plane.");
+        });
+    }
+}
+
+pub(super) fn insert_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pos0, size0) = icons.appearance.cell(0);
+    icons.cursor(ui, origin, pos0);
+    icons.command_button(
+        ui,
+        "Points",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::OpenInsertPoints),
+        state,
+        size0,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("Import Points");
+            ui.separator();
+            ui.text(
+                "Imports tabular point data from an Excel spreadsheet into the active 3D sketch.",
+            );
+        });
+    }
+    let (pos1, size1) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, pos1);
+    icons.command_button(
+        ui,
+        "ACAD",
+        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartInsertAcad),
+        state,
+        size1,
+        actions,
+    );
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip(|| {
+            ui.text("ACAD");
+            ui.separator();
+            ui.text("Imports an AutoCAD DWG drawing into the active 3D sketch.");
         });
     }
 }

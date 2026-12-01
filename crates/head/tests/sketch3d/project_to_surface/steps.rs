@@ -150,6 +150,26 @@ fn direction_selector_below_output(world: &mut ApplicationWorld) {
 
 #[then("OK and Apply are disabled while Cancel is enabled")]
 fn ok_and_apply_disabled_cancel_enabled(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Helical Curve").is_some() {
+        assert!(world.run_in_window("Helical Curve", "OK").alpha < u8::MAX);
+        assert!(world.run_in_window("Helical Curve", "Apply").alpha < u8::MAX);
+        assert_eq!(
+            world.run_in_window("Helical Curve", "Cancel").alpha,
+            u8::MAX
+        );
+        return;
+    }
+    if diagnostics::window_geometry("Create Silhouette Curve").is_some() {
+        let sil = spatial_state(world).silhouette;
+        assert!(!sil.can_ok && !sil.can_apply);
+        assert!(world.run_in_window("Create Silhouette Curve", "OK").alpha < u8::MAX);
+        assert!(world.run_in_window("Create Silhouette Curve", "Apply").alpha < u8::MAX);
+        assert_eq!(
+            world.run_in_window("Create Silhouette Curve", "Cancel").alpha,
+            u8::MAX
+        );
+        return;
+    }
     let pts = spatial_state(world).project_to_surface;
     assert!(!pts.can_ok, "expected OK disabled");
     assert!(!pts.can_apply, "expected Apply disabled");

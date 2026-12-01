@@ -224,7 +224,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartLine) => IconGlyph::Line,
         GuiShellAction::SpatialSketch(
-            crate::GuiSpatialSketchAction::StartPoint | crate::GuiSpatialSketchAction::RepeatPoint,
+            crate::GuiSpatialSketchAction::StartPoint
+            | crate::GuiSpatialSketchAction::RepeatPoint
+            | crate::GuiSpatialSketchAction::OpenInsertPoints,
         ) => IconGlyph::Point,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ToggleCenterPointMode) => {
             IconGlyph::CenterPoint
@@ -240,6 +242,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenHelicalCurve) => {
             IconGlyph::Coil
+        }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad) => {
+            IconGlyph::InsertImage
         }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Finish) => {
             IconGlyph::FinishSketch
@@ -311,6 +316,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartEquationCurve) => {
             IconGlyph::OnCurve
         }
+        GuiShellAction::SpatialSketch(
+            crate::GuiSpatialSketchAction::StartSpline
+            | crate::GuiSpatialSketchAction::StartInterpolationSpline,
+        ) => IconGlyph::SplineInterpolation,
         _ => return None,
     })
 }
@@ -333,6 +342,8 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::Polygon => IconGlyph::Polygon,
         GuiSketchTool::SlotCenterToCenter => IconGlyph::SlotCenterToCenter,
         GuiSketchTool::SlotOverall => IconGlyph::SlotOverall,
+        GuiSketchTool::SlotCenterPoint => IconGlyph::SlotCenterPoint,
+        GuiSketchTool::SlotArc => IconGlyph::SlotArc,
         GuiSketchTool::SplineInterpolation => IconGlyph::SplineInterpolation,
         GuiSketchTool::BridgeCurve => IconGlyph::BridgeCurve,
         GuiSketchTool::Fillet => IconGlyph::SketchFillet,

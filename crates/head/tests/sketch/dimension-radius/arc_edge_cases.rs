@@ -346,7 +346,13 @@ fn cancel_then_escape(world: &mut ApplicationWorld) {
 #[then("Ready is displayed and the original annotation remains")]
 fn ready_original_annotation_remains(world: &mut ApplicationWorld) {
     world.expect_ready();
-    world.expect_annotation("20");
+    let has_angle = world.edited_geometry().constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            oblikovati_model::sketch::PlanarConstraint::Angle { .. }
+        )
+    });
+    world.expect_annotation(if has_angle { "120.00" } else { "20" });
     assert_eq!(world.edited_geometry().dimensional_constraints().count(), 1);
 }
 

@@ -2,7 +2,7 @@
 use oblikovati_api::wire::AddSketchEntityArgs;
 
 pub(super) fn fit_request(method: &str, closed: bool) -> AddSketchEntityArgs {
-    let points = [[0., 0.], [0.2, 1.], [2., 1.5], [3., -0.5], [1., -2.]];
+    let points = [[0., 0.], [2., 10.], [20., 15.], [30., -5.], [10., -20.]];
     AddSketchEntityArgs {
         kind: "spline".into(),
         points: Some(points.iter().map(|point| Some(point.to_vec())).collect()),

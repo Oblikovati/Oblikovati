@@ -239,6 +239,44 @@ impl<
             })
             .map_err(|cause| cause.to_string())
     }
+
+    pub(in crate::owner) fn pick_spatial_line_viewport(
+        &mut self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        tolerance: Option<f64>,
+    ) -> Result<Option<bool>, String> {
+        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
+            return Ok(None);
+        };
+        let tol = tolerance.unwrap_or(0.35).max(0.25);
+        if let Some(handled) = self.pick_spatial_constraint_tool(document, sketch_id, ray, tol)? {
+            return Ok(Some(handled));
+        }
+        if !self.create_features.spatial_sketch.line.tool_active() {
+            return self.pick_spatial_ready_mode(document, sketch_id, ray, tol);
+        }
+        if let Some(handled) =
+            self.pick_spatial_draw_or_surface_tool(document, sketch_id, ray, tol)?
+        {
+            return Ok(Some(handled));
+        }
+        if let Some(handled) =
+            self.pick_spatial_silhouette_or_curve_on_face(document, sketch_id, ray)?
+        {
+            return Ok(Some(handled));
+        }
+        if self
+            .create_features
+            .spatial_sketch
+            .line
+            .equation_curve
+            .active
+        {
+            return Ok(Some(false));
+        }
+        self.pick_spatial_line_or_arc_point(document, sketch_id, ray, tol)
+    }
 }
 
 pub(in crate::owner) fn append_dimension_and_cross_3d_candidates(
@@ -261,6 +299,10 @@ pub(in crate::owner) fn append_dimension_and_cross_3d_candidates(
                     line_id: None,
                     arc_id: None,
                     equation_curve_id: None,
+                    spline_id: None,
+                    spline_polygon_segment: None,
+                    helix_id: None,
+                    helix_axis_id: None,
                     constraint_id: None,
                     dimension_id: Some(dim.id),
                 });
@@ -283,6 +325,10 @@ pub(in crate::owner) fn append_dimension_and_cross_3d_candidates(
                     line_id: None,
                     arc_id: None,
                     equation_curve_id: None,
+                    spline_id: None,
+                    spline_polygon_segment: None,
+                    helix_id: None,
+                    helix_axis_id: None,
                     constraint_id: None,
                     dimension_id: None,
                 });
@@ -301,6 +347,10 @@ pub(in crate::owner) fn append_dimension_and_cross_3d_candidates(
                     line_id: Some(line.id),
                     arc_id: None,
                     equation_curve_id: None,
+                    spline_id: None,
+                    spline_polygon_segment: None,
+                    helix_id: None,
+                    helix_axis_id: None,
                     constraint_id: None,
                     dimension_id: None,
                 });

@@ -3,7 +3,7 @@
 use super::Command;
 use crate::{GuiSketchConstraint, GuiSketchTool, application::viewport_orientation::ZoomAction};
 
-pub(super) const COMMANDS: [Command; 49] = [
+pub(super) const COMMANDS: [Command; 51] = [
     Command::Separator,
     Command::Drawing2D,
     Command::Tool(GuiSketchTool::Line),
@@ -23,6 +23,8 @@ pub(super) const COMMANDS: [Command; 49] = [
     Command::Tool(GuiSketchTool::Polygon),
     Command::Tool(GuiSketchTool::SlotCenterToCenter),
     Command::Tool(GuiSketchTool::SlotOverall),
+    Command::Tool(GuiSketchTool::SlotCenterPoint),
+    Command::Tool(GuiSketchTool::SlotArc),
     Command::Tool(GuiSketchTool::Fillet),
     Command::Tool(GuiSketchTool::Chamfer),
     Command::Tool(GuiSketchTool::Text),

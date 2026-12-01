@@ -152,6 +152,7 @@ impl<
                                 point: p1,
                                 curve: p2,
                                 hidden: false,
+                                external_sketch: None,
                             });
                         }
                         let lines = current.lines().to_vec();
@@ -209,6 +210,7 @@ impl<
                                 point: pt_id,
                                 curve: line_id,
                                 hidden: false,
+                                external_sketch: None,
                             });
                         }
                         let lines = current.lines().to_vec();

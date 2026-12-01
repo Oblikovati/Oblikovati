@@ -56,6 +56,8 @@ mod files;
 mod frame_keys;
 mod history_browser;
 mod input;
+mod loading_modal;
+pub use loading_modal::GuiDocumentLoadingState;
 mod material_browser;
 mod parameter_drafts;
 mod parameter_panel;

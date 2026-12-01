@@ -33,8 +33,17 @@ mod sketch3d_extend;
 #[path = "../sketch3d/fix/steps.rs"]
 mod sketch3d_fix;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/helical_curve/steps.rs"]
+mod sketch3d_helical_curve;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/include_geometry/steps.rs"]
 mod sketch3d_include_geometry;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/insert_acad/steps.rs"]
+mod sketch3d_insert_acad;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/insert_points/steps.rs"]
+mod sketch3d_insert_points;
 #[cfg(target_os = "linux")]
 #[path = "../sketch3d/intersection_curve/steps.rs"]
 mod sketch3d_intersection_curve;
@@ -89,6 +98,9 @@ mod sketch3d_silhouette_curve;
 #[cfg(target_os = "linux")]
 #[path = "../sketch3d/smooth_g2/steps.rs"]
 mod sketch3d_smooth_g2;
+#[cfg(target_os = "linux")]
+#[path = "../sketch3d/spline/steps.rs"]
+mod sketch3d_spline;
 #[cfg(target_os = "linux")]
 #[path = "../sketch3d/split/steps.rs"]
 mod sketch3d_split;

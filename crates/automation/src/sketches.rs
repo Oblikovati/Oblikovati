@@ -11,6 +11,7 @@ mod block_placement;
 mod constraint_glyphs;
 mod constraints;
 mod coordinates;
+mod copy_to;
 pub(crate) mod create;
 mod delete;
 mod delete_constraint;
@@ -19,6 +20,7 @@ mod dimensions;
 mod drive_dimension;
 mod entities;
 mod entity_format;
+pub(crate) mod ext_state;
 mod image;
 mod indices;
 pub(crate) mod inspection;
@@ -27,8 +29,10 @@ pub(crate) mod offset;
 pub(crate) mod owner;
 mod pattern;
 pub(crate) mod profiles;
+mod project;
 mod properties;
 mod references;
+pub(crate) mod region_properties;
 mod spline_handle;
 mod text;
 mod transform;
@@ -48,7 +52,7 @@ use oblikovati_solve::{
 };
 
 /// Geometry commands require a part or assembly; inference preferences use the workspace owner.
-pub const SKETCH_COMMAND_METHODS: [&str; 32] = [
+pub const SKETCH_COMMAND_METHODS: [&str; 44] = [
     METHOD_SKETCH_AUTO_DIMENSION,
     METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
     METHOD_SKETCH_ADD_BLOCK_INSTANCE,
@@ -59,6 +63,18 @@ pub const SKETCH_COMMAND_METHODS: [&str; 32] = [
     METHOD_SKETCH_BLOCK_DEFINITION_CREATE,
     METHOD_SKETCH_BLOCK_DEFINITION_DELETE,
     METHOD_SKETCH_CREATE,
+    METHOD_SKETCH_EDIT,
+    METHOD_SKETCH_EXIT_EDIT,
+    METHOD_SKETCH_COPY_TO,
+    METHOD_SKETCH_ADD_FILL_REGION,
+    METHOD_SKETCH_PLAN_MOVE,
+    METHOD_SKETCH_COMMIT_MOVE,
+    METHOD_SKETCH_SET_CUSTOM_LINE_TYPE,
+    METHOD_SKETCH_SET_FORMAT_MODES,
+    METHOD_SKETCH_PROJECT,
+    METHOD_SKETCH_PROJECT_CUT_EDGES,
+    METHOD_SKETCH_PROJECT_SILHOUETTE,
+    METHOD_SKETCH_SET_TEXT_FONT,
     METHOD_SKETCH_SET_PROPERTY,
     METHOD_SKETCH_SET_INFERENCE_OPTIONS,
     METHOD_SKETCH_SET_INFERENCE_SCOPE,
@@ -83,9 +99,13 @@ pub const SKETCH_COMMAND_METHODS: [&str; 32] = [
     METHOD_SKETCH_SET_SPLINE_HANDLE,
 ];
 /// Read-only sketch queries use one current owner and the canonical API DTOs.
-pub const SKETCH_QUERY_METHODS: [&str; 15] = [
+pub const SKETCH_QUERY_METHODS: [&str; 19] = [
     METHOD_SKETCH_GET_INFERENCE_SCOPE,
     METHOD_SKETCH_GET_ENTITY_FORMAT,
+    METHOD_SKETCH_GET_CUSTOM_LINE_TYPE,
+    METHOD_SKETCH_GET_FORMAT_MODES,
+    METHOD_SKETCH_DEPENDENTS,
+    METHOD_SKETCH_REGION_PROPERTIES,
     METHOD_SKETCH_BLOCK_DEFINITION_LIST,
     METHOD_SKETCH_LIST_BLOCK_INSTANCES,
     METHOD_SKETCH_LIST,
@@ -139,6 +159,22 @@ pub(super) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     }
     if method == METHOD_SKETCH_GET_TEXT {
         return text::get(files, crate::decode(method, request)?);
+    }
+    if method == METHOD_SKETCH_DEPENDENTS {
+        return copy_to::dependents(files, crate::decode(method, request)?);
+    }
+    if method == METHOD_SKETCH_REGION_PROPERTIES {
+        return region_properties::query(files, crate::decode(method, request)?);
+    }
+    if method == METHOD_SKETCH_GET_CUSTOM_LINE_TYPE {
+        let _ = active_sketch(
+            files,
+            crate::decode::<SketchArgs>(method, request)?.sketch_index,
+        )?;
+        return encode(&SketchCustomLineTypeResult::default());
+    }
+    if method == METHOD_SKETCH_GET_FORMAT_MODES {
+        return encode(&SketchFormatModesView::default());
     }
     references::query(files, method, request)
 }
@@ -219,6 +255,19 @@ fn apply_geometry_command<O: TransactionObserver, W: WorkspaceObserver, F: Docum
         METHOD_SKETCH_ADD_IMAGE => image::add(files, crate::decode(method, request)?),
         METHOD_SKETCH_ADD_TEXT => text::add(files, crate::decode(method, request)?),
         METHOD_SKETCH_EDIT_TEXT => text::edit(files, crate::decode(method, request)?),
+        METHOD_SKETCH_SET_TEXT_FONT => {
+            copy_to::set_text_font(files, crate::decode(method, request)?)
+        }
+        METHOD_SKETCH_EDIT => copy_to::set_edit(files, crate::decode(method, request)?, true),
+        METHOD_SKETCH_EXIT_EDIT => copy_to::set_edit(files, crate::decode(method, request)?, false),
+        METHOD_SKETCH_COPY_TO => copy_to::copy_to(files, crate::decode(method, request)?),
+        METHOD_SKETCH_PROJECT => project::project(files, crate::decode(method, request)?),
+        METHOD_SKETCH_PROJECT_CUT_EDGES => {
+            project::project_cut_edges(files, crate::decode(method, request)?)
+        }
+        METHOD_SKETCH_PROJECT_SILHOUETTE => {
+            project::project_silhouette(files, crate::decode(method, request)?)
+        }
         METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY => {
             add_entity::apply(files, crate::decode(method, request)?, None, None)
         }
@@ -253,11 +302,42 @@ fn apply_dimension_command<O: TransactionObserver, W: WorkspaceObserver, F: Docu
         _ => apply_sketch_owner_command(files, method, request),
     }
 }
+pub(crate) fn solve_command<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    use oblikovati_model::document_sketch::{PlacedSketchHealth, SketchEvaluation};
+
+    let request: SketchArgs = crate::decode(METHOD_SKETCH_SOLVE, request)?;
+    let document = owner::active_sketch_host(files)?;
+    let sketch = {
+        let session = files.workspace().session(document).map_err(api_error)?;
+        let snapshot = session.snapshot();
+        let sketch = sketch_at(snapshot, request.sketch_index)?;
+        if session.sketch_solve_options() == oblikovati_solve::nonlinear::SolveOptions::default()
+            && let Ok(PlacedSketchHealth::Current(SketchEvaluation::Numerical(report))) =
+                snapshot.document_sketch_health(sketch)
+            && report.termination == SolveTermination::Converged
+        {
+            return encode(&solve_result_from_structure(
+                report.termination,
+                &report.structure,
+                request.sketch_index,
+            )?);
+        }
+        sketch
+    };
+    let mut commands = files.commands(document).map_err(api_error)?;
+    solve(&mut commands, sketch, request.sketch_index)
+}
 fn apply_sketch_owner_command<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    if method == METHOD_SKETCH_SOLVE {
+        return solve_command(files, request);
+    }
     let request: SketchArgs = crate::decode(method, request)?;
     let (document, sketch) = active_sketch(files, request.sketch_index)?;
     let mut commands = files.commands(document).map_err(api_error)?;
@@ -356,13 +436,20 @@ fn selected_report(
     })
 }
 fn solve_result(numerical: &NonlinearResult, index: i64) -> Result<SolveSketchResult, Error> {
-    let converged = numerical.termination == SolveTermination::Converged;
+    solve_result_from_structure(numerical.termination, &numerical.structure, index)
+}
+fn solve_result_from_structure(
+    termination: SolveTermination,
+    structure: &ConstraintStructure,
+    index: i64,
+) -> Result<SolveSketchResult, Error> {
+    let converged = termination == SolveTermination::Converged;
     Ok(SolveSketchResult {
         sketch_index: index,
-        dof: wire_count(numerical.structure.degrees_of_freedom)?,
-        status: wire_status(numerical.structure.status).into(),
+        dof: wire_count(structure.degrees_of_freedom)?,
+        status: wire_status(structure.status).into(),
         converged,
-        healthy: converged && numerical.structure.status != ConstraintStatus::OverConstrained,
+        healthy: converged && structure.status != ConstraintStatus::OverConstrained,
     })
 }
 fn constraint_reply(structure: &ConstraintStructure) -> Result<ConstraintStatusResult, Error> {

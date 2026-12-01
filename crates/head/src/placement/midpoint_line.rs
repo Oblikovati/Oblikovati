@@ -10,6 +10,7 @@ impl SketchPlacementState {
             crate::SketchPlacementTool::MidpointLine
                 | crate::SketchPlacementTool::SlotCenterToCenter
                 | crate::SketchPlacementTool::SlotOverall
+                | crate::SketchPlacementTool::SlotCenterPoint
         ) && self.accepted.is_empty()
     }
 
@@ -20,6 +21,7 @@ impl SketchPlacementState {
                 crate::SketchPlacementTool::MidpointLine
                     | crate::SketchPlacementTool::SlotCenterToCenter
                     | crate::SketchPlacementTool::SlotOverall
+                    | crate::SketchPlacementTool::SlotCenterPoint
             )
         {
             self.midpoint_vertex = self
@@ -33,7 +35,8 @@ impl SketchPlacementState {
         if let Some(id) = self.midpoint_vertex {
             let index = match self.tool {
                 crate::SketchPlacementTool::SlotCenterToCenter => 5,
-                crate::SketchPlacementTool::SlotOverall => 6,
+                crate::SketchPlacementTool::SlotOverall
+                | crate::SketchPlacementTool::SlotCenterPoint => 6,
                 _ => 2,
             };
             recipe.picked_points.insert(index, id);

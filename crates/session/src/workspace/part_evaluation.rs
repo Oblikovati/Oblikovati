@@ -120,6 +120,18 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
     ) -> Result<(), String> {
         self.session.adopt_owned_part(policy, completed)
     }
+    pub(crate) fn adopt_owned_part_preserving_checkpoints(
+        &mut self,
+        policy: Option<oblikovati_martensite::PrismResolutionPolicy>,
+        completed: CompletedPartEvaluation<
+            oblikovati_martensite::NamedSolid,
+            oblikovati_martensite::EvaluationFailure,
+        >,
+        guid: oblikovati_model::identity::DocumentGuid,
+    ) -> Result<(), String> {
+        self.session
+            .adopt_owned_part_preserving_checkpoints(policy, completed, Some(guid))
+    }
     /// Publish named sketch replay; example: `commands.adopt_owned_sketches(policy, result)?`.
     pub fn adopt_owned_sketches(
         &mut self,

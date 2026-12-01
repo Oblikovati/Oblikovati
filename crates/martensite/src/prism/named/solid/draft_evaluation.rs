@@ -20,10 +20,15 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 Some((frame.recipe().origin, frame.normal()))
             }
             Some(DraftPartingTool::WorkPlane(plane_id)) => {
-                return Err(draft_failure(
-                    feature,
-                    format!("draft parting work plane {plane_id:?}: unsupported custom work plane"),
-                ));
+                let plane = input.parting_work_plane.ok_or_else(|| {
+                    draft_failure(
+                        feature,
+                        format!(
+                            "draft parting work plane {plane_id:?}: missing resolved work plane frame; supported neutral plane kinds: origin plane, work plane (fixed-frame, offset, angle), or planar face"
+                        ),
+                    )
+                })?;
+                Some(plane)
             }
         };
         // In FixedEdge (Face Draft) mode, selecting a multi-loop shelled rim face as Pull

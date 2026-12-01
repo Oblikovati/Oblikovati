@@ -65,10 +65,15 @@ fn circular_tool_menu(
         choices.push(GuiSketchTool::Ellipse);
     } else if primary == GuiSketchTool::CenterPointArc {
         choices.push(GuiSketchTool::TangentArc);
+    } else if primary == GuiSketchTool::SlotCenterToCenter {
+        choices.push(GuiSketchTool::SlotCenterPoint);
+        choices.push(GuiSketchTool::SlotArc);
     } else if primary == GuiSketchTool::ThreePointRectangle {
         choices.push(GuiSketchTool::Polygon);
         choices.push(GuiSketchTool::SlotCenterToCenter);
         choices.push(GuiSketchTool::SlotOverall);
+        choices.push(GuiSketchTool::SlotCenterPoint);
+        choices.push(GuiSketchTool::SlotArc);
     }
     circular_tool_choices(ui, state, actions, &identity, &choices);
 }

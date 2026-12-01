@@ -49,6 +49,7 @@ impl Default for super::SpatialLineToolState {
             project_to_surface:
                 super::project_to_surface::SpatialProjectToSurfaceToolState::default(),
             equation_curve: super::equation_curve::SpatialEquationCurveToolState::default(),
+            helix: super::super::helix::SpatialHelixToolState::default(),
             arc: super::super::arc::SpatialArcToolState::default(),
             bend: super::super::bend::SpatialBendToolState::default(),
             coincident: super::super::coincident::SpatialCoincidentToolState::default(),
@@ -357,4 +358,30 @@ fn pick_connected_line(
         let (a, b) = spatial.line_endpoints(line)?;
         super::super::owner_sweep::ray_hits_segment(ray, [a, b], tol).then_some(line.id)
     })
+}
+
+impl super::SpatialLineToolState {
+    pub(in crate::owner) fn preview_endpoint(&self) -> Option<[f64; 3]> {
+        let (start, _, _) = self.first_point?;
+        if let Some(len_mm) = super::super::pick::parse_leading_number(&self.length_text)
+            && len_mm > 0.0
+        {
+            let len_cm = len_mm * 0.1;
+            let angle_deg =
+                super::super::pick::parse_leading_number(&self.second_text).unwrap_or(0.0);
+            let (u, v) = super::super::overlay::plane_basis(self.plane_index);
+            let rad = angle_deg.to_radians();
+            let dir = [
+                u[0] * rad.cos() + v[0] * rad.sin(),
+                u[1] * rad.cos() + v[1] * rad.sin(),
+                u[2] * rad.cos() + v[2] * rad.sin(),
+            ];
+            return Some([
+                start[0] + dir[0] * len_cm,
+                start[1] + dir[1] * len_cm,
+                start[2] + dir[2] * len_cm,
+            ]);
+        }
+        self.hover_point
+    }
 }

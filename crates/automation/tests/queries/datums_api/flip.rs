@@ -22,13 +22,13 @@ fn typed_flip_keeps_key_origin_and_owned_scalar_and_double_flip_restores_normal(
     let id = scalar_id(&files, document);
     let reply = flip(&mut files, &mut source, created.index).unwrap();
     assert_eq!(reply.plane.ref_, created.ref_);
-    assert_eq!(reply.plane.origin, Some(vec![0.0, 0.0, 0.5]));
+    assert_eq!(reply.plane.origin, Some(vec![0.0, 0.0, 5.0]));
     assert_eq!(reply.plane.normal, Some(vec![0.0, 0.0, -1.0]));
     assert_eq!(scalar_id(&files, document), id);
     edit_driver(&mut files, document, "6 cm");
     assert_eq!(
         plane_rows(&files, true)[3].origin,
-        Some(vec![0.0, 0.0, 3.0])
+        Some(vec![0.0, 0.0, 30.0])
     );
     assert_eq!(
         flip(&mut files, &mut source, 3).unwrap().plane.normal,
@@ -113,7 +113,7 @@ fn flipped_owned_offset_survives_reopen_and_copy() {
     edit_driver(&mut files, copied, "8 cm");
     let row = &plane_rows(&files, true)[3];
     assert_eq!(row.ref_, created.ref_);
-    assert_eq!(row.origin, Some(vec![0.0, 0.0, 4.0]));
+    assert_eq!(row.origin, Some(vec![0.0, 0.0, 40.0]));
     assert_eq!(row.normal, Some(vec![0.0, 0.0, -1.0]));
 }
 

@@ -155,9 +155,6 @@ pub(super) fn draw_repeat_action(
                 GuiSpatialSketchAction::RepeatArcCenterPoint,
             ));
         }
-        GuiSpatialLastCommand::ControlVertexSpline => {
-            let _ = ui.menu_item("Repeat Control Vertex Spline");
-        }
         GuiSpatialLastCommand::Bend if ui.menu_item("Repeat Bend") => {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::StartBend,
@@ -181,6 +178,20 @@ pub(super) fn draw_repeat_action(
         GuiSpatialLastCommand::IncludeGeometry if ui.menu_item("Repeat Include Geometry") => {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::RepeatIncludeGeometry,
+            ));
+        }
+        GuiSpatialLastCommand::ControlVertexSpline
+            if ui.menu_item("Repeat Control Vertex Spline") =>
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::RepeatControlVertexSpline,
+            ));
+        }
+        GuiSpatialLastCommand::InterpolationSpline
+            if ui.menu_item("Repeat Interpolation Spline") =>
+        {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::StartInterpolationSpline,
             ));
         }
         _ => {}

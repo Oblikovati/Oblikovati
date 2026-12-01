@@ -307,6 +307,16 @@ fn line_pair_angle(sketch: &Sketch2D, picks: [MeasurePick; 2]) -> Result<Option<
     let [MeasurePick::Curve(first), MeasurePick::Curve(second)] = picks else {
         return Ok(None);
     };
+    if let Some(row) = sketch.constraints().iter().find(|row| {
+        matches!(
+            row.relation,
+            oblikovati_model::sketch::PlanarConstraint::Angle { lines, .. }
+                if lines == [first, second] || lines == [second, first]
+        )
+    }) && let Ok(measured) = sketch.measure_dimension(row.id)
+    {
+        return Ok(Some(measured.value));
+    }
     if let Some([a, b]) = shared_vertex_rays(sketch, first, second) {
         let cross = a[0] * b[1] - a[1] * b[0];
         let dot = a[0] * b[0] + a[1] * b[1];

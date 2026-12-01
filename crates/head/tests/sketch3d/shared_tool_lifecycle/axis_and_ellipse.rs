@@ -216,7 +216,7 @@ fn is_target_selected(world: &mut ApplicationWorld, name: &str) -> bool {
 }
 
 #[given(regex = r"^the (Parallel to X axis|Parallel to Z axis) relation is the only selected object$")]
-#[given(regex = r"^the (axis relation|arc|planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) is the only selected object$")]
+#[given(regex = r"^the (arc|planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) is the only selected object$")]
 fn given_only_selected(world: &mut ApplicationWorld, target: String) {
     let pos = target_point_for_name(&target);
     click_model(world, pos);
@@ -240,7 +240,7 @@ fn when_lclick_named_target(world: &mut ApplicationWorld, target: String) {
 
 #[then(regex = r"^the (Parallel to X axis|Parallel to Z axis) relation remains the only selected object$")]
 #[then(regex = r"^the current selection contains only the (Parallel to X axis|Parallel to Z axis) relation$")]
-#[then(regex = r"^the (axis relation|arc|planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) (?:remains|is) the only selected object$")]
+#[then(regex = r"^the (arc|planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) (?:remains|is) the only selected object$")]
 fn then_only_selected(world: &mut ApplicationWorld, target: String) {
     assert!(is_target_selected(world, &target), "expected {target} to be the only selected object");
 }

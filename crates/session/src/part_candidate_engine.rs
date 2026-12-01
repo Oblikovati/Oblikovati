@@ -115,7 +115,7 @@ impl OwnedCheckpointReplay {
         self.prefix
             .validate_history(history)
             .map_err(oblikovati_api::Error)?;
-        if candidate.sketches.requires_part_dependency_recompute() {
+        if candidate.requires_named_part_replay() {
             return Ok(None);
         }
         let Some(change) = history.snapshot().part_replay_change(candidate) else {

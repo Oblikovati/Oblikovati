@@ -480,6 +480,8 @@ pub struct GuiCommandState {
         oblikovati_model::sketch::SketchEntityId,
     )>,
     pub spatial_line: Option<crate::GuiSpatialLineState>,
+    /// Active document-loading progress modal; `None` once loading completes.
+    pub document_loading: Option<crate::GuiDocumentLoadingState>,
 }
 
 #[path = "state_methods.rs"]

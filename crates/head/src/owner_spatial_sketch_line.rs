@@ -6,6 +6,8 @@ pub(in crate::owner) mod curve_on_face;
 pub(in crate::owner) mod equation_curve;
 #[path = "owner_spatial_sketch_include.rs"]
 pub(in crate::owner) mod include_geometry;
+#[path = "owner_spatial_sketch_insert_points.rs"]
+pub(in crate::owner) mod insert_points;
 #[path = "owner_spatial_sketch_intersection.rs"]
 pub(in crate::owner) mod intersection;
 #[path = "owner_spatial_sketch_on_face.rs"]
@@ -53,6 +55,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub intersection_curve: intersection::SpatialIntersectionToolState,
     pub project_to_surface: project_to_surface::SpatialProjectToSurfaceToolState,
     pub equation_curve: equation_curve::SpatialEquationCurveToolState,
+    pub helix: super::helix::SpatialHelixToolState,
     pub arc: SpatialArcToolState,
     pub bend: SpatialBendToolState,
     pub coincident: SpatialCoincidentToolState,
@@ -130,7 +133,12 @@ impl<
         let (dyn_dim_vis, dyn_ang_vis, dyn_dim_txt, dyn_ang_txt) =
             st.arc
                 .dynamic_hud_fields(st.dynamic_input_enabled, st.hover_point, st.plane_index);
-        let status_prompt = active_spatial_status_prompt(st);
+        let helix_dialog_open = self.create_features.spatial_sketch.helix_dialog_open;
+        let status_prompt = st
+            .helix
+            .status_prompt(helix_dialog_open)
+            .map(str::to_owned)
+            .or_else(|| active_spatial_status_prompt(st));
         let spatial_snap = self
             .files
             .workspace()
@@ -167,11 +175,15 @@ impl<
         Some(GuiSpatialLineState {
             active: st.active,
             point: st.point.gui_state(),
+            spline: spline_fields.spline_state,
             curve_on_face: st.curve_on_face.gui_state(),
             include_geometry: st.include_geometry.gui_state(spatial_snap),
             intersection_curve: st.intersection_curve.gui_state(),
             project_to_surface: st.project_to_surface.gui_state(),
             equation_curve: st.equation_curve.gui_state(spatial_snap),
+            helix: st
+                .helix
+                .gui_state(sketch_id, spatial_snap, helix_dialog_open),
             arc_mode: st.arc.mode,
             arc_stage: st.arc.points.len() as u8,
             first_point: st.first_point.map(|(p, _, _)| p),
@@ -299,6 +311,9 @@ impl<
         if let Some(res) = self.dispatch_spatial_equation_curve_action(document, &action) {
             return res;
         }
+        if let Some(res) = self.dispatch_spatial_spline_action(document, sketch_id, &action) {
+            return res;
+        }
         if let Some(res) = self.dispatch_spatial_constraint_action(action.clone()) {
             return res;
         }
@@ -357,12 +372,20 @@ impl<
                 self.remove_spatial_fix_from_selected(document)
             }
             GuiSpatialSketchAction::DeleteSelectedEntity => {
-                self.delete_selected_spatial_entity(document)
+                if self.delete_selected_helix(document)? {
+                    Ok(true)
+                } else {
+                    self.delete_selected_spatial_entity(document)
+                }
             }
             GuiSpatialSketchAction::DeleteSelectedConstraints => Ok(true),
             GuiSpatialSketchAction::ToggleConstruction
             | GuiSpatialSketchAction::ToggleSelectedArcConstruction => {
-                self.toggle_spatial_construction(document)
+                if self.toggle_selected_helix_construction(document)? {
+                    Ok(true)
+                } else {
+                    self.toggle_spatial_construction(document)
+                }
             }
             GuiSpatialSketchAction::ToggleSelectedArcCurvature => {
                 Ok(self.toggle_selected_arc_curvature())
@@ -440,45 +463,11 @@ impl<
             GuiSpatialSketchAction::HideSelectedConstraint => {
                 self.hide_selected_spatial_constraint(document)
             }
+            other @ (GuiSpatialSketchAction::OpenInsertPoints
+            | GuiSpatialSketchAction::ImportPoints { .. }) => {
+                self.spatial_insert_points_action(document, other)
+            }
             _ => Ok(false),
         }
-    }
-
-    pub(in crate::owner) fn pick_spatial_line_viewport(
-        &mut self,
-        document: u64,
-        ray: [[f64; 3]; 2],
-        tolerance: Option<f64>,
-    ) -> Result<Option<bool>, String> {
-        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
-            return Ok(None);
-        };
-        let tol = tolerance.unwrap_or(0.35).max(0.25);
-        if let Some(handled) = self.pick_spatial_constraint_tool(document, sketch_id, ray, tol)? {
-            return Ok(Some(handled));
-        }
-        if !self.create_features.spatial_sketch.line.tool_active() {
-            return self.pick_spatial_ready_mode(document, sketch_id, ray, tol);
-        }
-        if let Some(handled) =
-            self.pick_spatial_draw_or_surface_tool(document, sketch_id, ray, tol)?
-        {
-            return Ok(Some(handled));
-        }
-        if let Some(handled) =
-            self.pick_spatial_silhouette_or_curve_on_face(document, sketch_id, ray)?
-        {
-            return Ok(Some(handled));
-        }
-        if self
-            .create_features
-            .spatial_sketch
-            .line
-            .equation_curve
-            .active
-        {
-            return Ok(Some(false));
-        }
-        self.pick_spatial_line_or_arc_point(document, sketch_id, ray, tol)
     }
 }

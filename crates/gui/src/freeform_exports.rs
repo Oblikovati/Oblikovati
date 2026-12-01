@@ -99,6 +99,9 @@ pub use crate::freeform_torus_dialog::{
 };
 pub use crate::freeform_weld_vertices_dialog::{GuiFreeformWeldMode, GuiFreeformWeldState};
 pub use crate::helical_curve_dialog::equation_curve_ui::GuiSpatialEquationCurveState;
+pub use crate::helical_curve_dialog::helix_ui::{
+    GuiHelicalCurveTableRow, GuiHelixEndCondition, GuiSpatialHelixState,
+};
 pub use crate::helical_curve_dialog::line_types::{
     GuiConstraintVisibilityFilters, GuiConstraintVisibilityState, GuiSpatialArcMode,
     GuiSpatialCandidate, GuiSpatialCandidateKind, GuiSpatialCurveOnFaceState,
@@ -106,7 +109,7 @@ pub use crate::helical_curve_dialog::line_types::{
     GuiSpatialIncludeGeometryState, GuiSpatialIntersectionSelector, GuiSpatialIntersectionState,
     GuiSpatialLastCommand, GuiSpatialLineState, GuiSpatialMirrorPickMode, GuiSpatialMirrorState,
     GuiSpatialPlanarSelectionKind, GuiSpatialPointState, GuiSpatialProjectOutputMode,
-    GuiSpatialProjectPickMode, GuiSpatialProjectToSurfaceState,
+    GuiSpatialProjectPickMode, GuiSpatialProjectToSurfaceState, GuiSpatialSplineState,
 };
 pub use crate::helical_curve_dialog::silhouette_types::{
     GuiSpatialSilhouettePickMode, GuiSpatialSilhouetteState,

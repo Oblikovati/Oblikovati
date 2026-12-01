@@ -9,7 +9,6 @@ use oblikovati_viewport::ViewportPhysicalKey;
 
 // Control-vertex spline pick & clear (Sc 62)
 #[given("the user creates and edits a 3D sketch")]
-#[given("the user creates and enters an empty 3D sketch")]
 fn given_create_empty_3d(world: &mut ApplicationWorld) {
     dispatch_spatial(world, GuiSpatialSketchAction::Start);
     frame_front(world);
@@ -339,7 +338,6 @@ fn then_dim_and_seg_visible(world: &mut ApplicationWorld) {
 }
 
 #[then("the context list offers Hide and Hide All Constraints")]
-#[then("the constraint context list offers Hide and Hide All Constraints")]
 fn then_context_hide_and_hide_all(world: &mut ApplicationWorld) {
     assert_menu_has(world, "Hide");
     assert_menu_has(world, "Hide All Constraints");

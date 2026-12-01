@@ -237,6 +237,9 @@ macro_rules! forward_owner_sketch_work {
         fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
             self.$owner.dismiss_sketch_placement_failure()
         }
+        fn select_sketch_hud_field(&mut self, index: usize) -> Result<bool, String> {
+            self.$owner.select_sketch_hud_field(index)
+        }
         fn sketch_trim_from_gui(
             &mut self,
             action: oblikovati_gui::GuiSketchTrimAction,

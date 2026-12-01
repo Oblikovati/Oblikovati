@@ -166,16 +166,19 @@ impl UnitsOfMeasure {
         Ok(number::with_unit(number::shortest(rounded), unit))
     }
 
-    /// Source that keeps a measured length where it is, so a new dimension moves nothing.
+    /// Source that keeps a measured length or angle where it is, so a new dimension moves nothing.
     /// Example: `units.measured_expression(radius)` reads `"4.2941329 mm"`.
     pub fn measured_expression(&self, quantity: Quantity) -> Result<String, UnitError> {
-        if quantity.dimension != Dimension::Length
-            || self.display.length_format != DISPLAY_FORMAT_DECIMAL
-        {
+        let keep_decimal = match quantity.dimension {
+            Dimension::Length => self.display.length_format == DISPLAY_FORMAT_DECIMAL,
+            Dimension::Angle => self.display.angle_format == AngleFormat::Decimal,
+            _ => false,
+        };
+        if !keep_decimal {
             return self.display_rounded_expression(quantity);
         }
         let held = number::round_decimal(self.display_value(quantity)?, MEASURED_DECIMALS)?;
-        let unit = self.preferred_name(Dimension::Length);
+        let unit = self.preferred_name(quantity.dimension);
         Ok(number::with_unit(number::shortest(held), unit))
     }
     fn rounded_length(&self, quantity: Quantity, preferred: f64) -> Result<(f64, &str), UnitError> {

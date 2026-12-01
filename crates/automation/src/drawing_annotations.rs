@@ -253,6 +253,10 @@ fn annotation_info(
 ) -> Result<DrawingAnnotationInfo, Error> {
     let (kind, tag, curves, rows) = annotation_details(annotation, table, centerline_count);
     let count = |value| i64::try_from(value).map_err(api_error);
+    let thread_count = match annotation {
+        DrawingAnnotationDefinition::Markup(markup) => markup.thread_count,
+        _ => 0,
+    };
     Ok(DrawingAnnotationInfo {
         name: annotation.name().into(),
         kind: kind.into(),
@@ -260,13 +264,16 @@ fn annotation_info(
         tag: tag.into(),
         curve_count: count(curves)?,
         row_count: count(rows)?,
-        ..Default::default()
+        thread_count: count(thread_count)?,
     })
 }
 
 fn annotation_view_name(annotation: &DrawingAnnotationDefinition) -> Option<&str> {
     match annotation {
         DrawingAnnotationDefinition::Centerlines { view_name, .. } => Some(view_name),
+        DrawingAnnotationDefinition::Markup(markup) if !markup.view_name.is_empty() => {
+            Some(&markup.view_name)
+        }
         _ => None,
     }
 }
@@ -341,6 +348,12 @@ fn annotation_details<'a>(
             table.rows.len(),
         ),
         DrawingAnnotationDefinition::TextNote(note) => ("textNote", &note.text, 0, 0),
+        DrawingAnnotationDefinition::Markup(markup) => (
+            markup.kind.wire_spelling(),
+            &markup.tag,
+            markup.curve_count,
+            markup.row_count,
+        ),
     }
 }
 

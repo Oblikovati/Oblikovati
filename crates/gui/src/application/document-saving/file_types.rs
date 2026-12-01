@@ -159,12 +159,30 @@ impl FileTypeList {
             rows: vec![(ALL_FILES, FileFilter::Everything)],
         }
     }
+    /// AutoCAD DWG drawing files offered by 3D Sketch Insert ACAD.
+    pub(crate) fn autocad_dwg() -> Self {
+        Self {
+            rows: vec![
+                ("AutoCAD DWG Files (*.dwg)", FileFilter::Extension("dwg")),
+                (ALL_FILES, FileFilter::Everything),
+            ],
+        }
+    }
     /// Image formats accepted by the appearance image chooser.
     pub(crate) fn appearance_images() -> Self {
         Self {
             rows: vec![(
                 "Image Files (*.png;*.jpg;*.jpeg;*.bmp)",
                 FileFilter::Extensions(&["png", "jpg", "jpeg", "bmp"]),
+            )],
+        }
+    }
+    /// Excel spreadsheet formats accepted by the 3D Sketch Insert Points picker.
+    pub(crate) fn excel_points() -> Self {
+        Self {
+            rows: vec![(
+                "Excel Files (*.xls;*.xlsx)",
+                FileFilter::Extensions(&["xls", "xlsx"]),
             )],
         }
     }

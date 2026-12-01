@@ -252,6 +252,7 @@ impl CreateFeatureDialogs {
             || self.import.is_opening()
             || self.extract_ifeature.is_opening()
             || self.insert_ifeature.is_opening()
+            || self.helical_curve.is_opening()
     }
 
     pub(super) fn close_all(&mut self, actions: &mut Vec<GuiShellAction>) {

@@ -260,6 +260,16 @@ fn context_omits_cv_and_tension(world: &mut ApplicationWorld) {
 #[then("the spline and rectangle remain in place")]
 #[then("the handle and spline remain in place")]
 fn spline_remains_in_place(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_some() {
+        let doc = world.state().document.expect("expected active document");
+        let sketch = world
+            .app()
+            .owner
+            .active_spatial_sketch_snapshot_for_test(doc)
+            .expect("expected active 3D sketch");
+        assert!(!sketch.splines().is_empty(), "expected 3D spline in place");
+        return;
+    }
     assert!(!world.edited_geometry().splines().is_empty());
 }
 
@@ -434,14 +444,18 @@ fn selected_curve_shows_handles(world: &mut ApplicationWorld) {
 #[then("the spline curve returns to its ordinary color")]
 #[then("the selection is empty")]
 fn selection_is_empty(world: &mut ApplicationWorld) {
-    if let Some(st) = world.state().spatial_line {
+    if let Some(st) = world.state().spatial_line.as_ref() {
         assert!(
             st.selected_line.is_none()
-                && st.selected_axis_constraint.is_none()
-                && st.selected_constraint.is_none()
-                && st.selected_point.is_none()
                 && st.selected_arc.is_none()
-                && st.planar_selection.is_none(),
+                && st.selected_spline.is_none()
+                && st.selected_point.is_none()
+                && st.selected_constraint.is_none()
+                && st.selected_axis_constraint.is_none()
+                && st.planar_selection.is_none()
+                && st.spline.selected_polygon_segment.is_none()
+                && st.spline.selected_handle.is_none()
+                && st.spline.selected_handle_constraint.is_none(),
             "expected empty 3D sketch selection"
         );
         return;

@@ -125,7 +125,7 @@ pub(crate) fn origin_row(
                 l.project_to_surface.active && l.project_to_surface.direction_enabled
             }) {
                 actions.push(GuiShellAction::SpatialSketch(
-                    crate::GuiSpatialSketchAction::PickProjectToSurfaceDirection(axis.clone()),
+                    crate::GuiSpatialSketchAction::PickProjectToSurfaceDirection(axis),
                 ));
             }
             if state

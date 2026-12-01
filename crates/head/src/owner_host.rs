@@ -51,6 +51,7 @@ impl<
         .with_marking_menus(&mut self.marking_menus)
         .with_keymap(&mut self.keymap)
         .with_color_schemes(&mut self.color_schemes)
+        .with_transient_brep(&mut self.transient_brep)
         .with_startup_projection(self.sketch_options.auto_project_origin);
         let host = match self.part_store.as_mut() {
             Some(store) => host.with_part_preferences(store.as_mut()),

@@ -128,23 +128,44 @@ pub(crate) fn apply_recipe_edit<R, T, E>(
     options: Option<SolveOptions>,
     project: impl FnOnce(&DocumentSnapshot, R) -> Result<T, E>,
 ) -> Result<T, MutationError<E>> {
-    let before = snapshot.clone();
+    let before = options
+        .filter(|_| {
+            snapshot
+                .sketches
+                .sketches()
+                .iter()
+                .any(|sketch| sketch.geometry().has_owned_relations())
+        })
+        .map(|_| snapshot.clone());
     let result = command(snapshot, ids).map_err(MutationError::Command)?;
     snapshot
         .properties
         .sync_exposed_parameters(&snapshot.parameters)
         .map_err(MutationError::Property)?;
     if let Some(options) = options {
-        update_validated_sketches(snapshot, &before, options).map_err(MutationError::Sketch)?;
+        update_validated_sketches(snapshot, before.as_ref(), options)
+            .map_err(MutationError::Sketch)?;
     }
     project(snapshot, result).map_err(MutationError::Command)
 }
 
+fn has_pending_sketches(snapshot: &DocumentSnapshot) -> bool {
+    snapshot.sketches.sketches().iter().any(|placed| {
+        !matches!(
+            snapshot.document_sketch_health(placed.id()),
+            Ok(oblikovati_model::document_sketch::PlacedSketchHealth::Current(_))
+        )
+    })
+}
+
 fn update_validated_sketches(
     snapshot: &mut DocumentSnapshot,
-    before: &DocumentSnapshot,
+    before: Option<&DocumentSnapshot>,
     options: SolveOptions,
 ) -> Result<(), SketchError> {
+    if !has_pending_sketches(snapshot) {
+        return Ok(());
+    }
     let mut outcome = snapshot.solve_pending_document_sketches(options, || false);
     for report in &outcome.report.reports {
         let geometry = outcome.candidate.get(report.sketch)?.geometry();
@@ -163,7 +184,9 @@ fn update_validated_sketches(
             continue;
         }
         for owner in owners {
-            if !corner_inputs_changed(before, snapshot, report.sketch, owner)? {
+            if let Some(before) = before
+                && !corner_inputs_changed(before, snapshot, report.sketch, owner)?
+            {
                 continue;
             }
             let points = outcome

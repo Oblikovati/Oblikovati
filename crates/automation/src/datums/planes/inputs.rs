@@ -18,8 +18,10 @@ fn plane_geometry(
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedGeometry, Error> {
     match request.kind.as_str() {
-        kind if kind == WORK_PLANE_FIXED.0 => fixed_frame(request),
-        kind if kind == WORK_PLANE_OFFSET.0 => offset(request, snapshot),
+        kind if kind == WORK_PLANE_FIXED.0 => fixed_frame(request, snapshot),
+        kind if kind == WORK_PLANE_OFFSET.0 || kind == "offsetFromPlane" => {
+            offset(request, snapshot)
+        }
         kind if kind == WORK_PLANE_LINE_PLANE_ANGLE.0 => line_angle::create(request, snapshot),
         kind if kind == WORK_PLANE_NORMAL_TO_CURVE.0 => {
             axis_point::create(request, snapshot, AxisPointPlaneConstructor::NormalToAxis)
@@ -39,8 +41,11 @@ fn plane_geometry(
         ))),
     }
 }
-fn fixed_frame(request: &CreateWorkPlaneArgs) -> Result<PreparedGeometry, Error> {
-    let origin = input::coordinates(request.origin.as_deref(), "plane origin")?;
+fn fixed_frame(
+    request: &CreateWorkPlaneArgs,
+    snapshot: &DocumentSnapshot,
+) -> Result<PreparedGeometry, Error> {
+    let origin = input::position(request.origin.as_deref(), snapshot, "plane origin")?;
     let x_axis = input::coordinates(request.x_axis.as_deref(), "plane X direction")?;
     let y_axis = input::coordinates(request.y_axis.as_deref(), "plane Y direction")?;
     let frame = SketchPlane::from_directions(origin, x_axis, y_axis, Default::default())

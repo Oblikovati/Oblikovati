@@ -96,7 +96,7 @@ impl ExtrudeProjection<'_> {
         let Some((_, prefix)) = self.prefix else {
             return Ok(None);
         };
-        if candidate.sketches.requires_part_dependency_recompute() {
+        if candidate.requires_named_part_replay() {
             return Ok(None);
         }
         self.backend
@@ -140,9 +140,7 @@ pub(super) fn prepare_owned_prefix<
             .map_err(api_error)?;
         return Ok(Some((policy, replay)));
     }
-    if !session.snapshot().work_geometry.features().is_empty()
-        || session.snapshot().requires_named_part_replay()
-    {
+    if session.snapshot().requires_named_part_replay() {
         return Ok(None);
     }
     files

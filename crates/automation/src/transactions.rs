@@ -36,11 +36,28 @@ pub(super) fn state<O: TransactionObserver, W: WorkspaceObserver>(
     })
 }
 
+pub(super) fn begin(
+    workspace: &mut impl crate::command_owner::CommandOwner,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let id = target_document(workspace.workspace(), 0)?;
+    let request: TransactionBeginArgs = decode(METHOD_TRANSACTION_BEGIN, request)?;
+    workspace
+        .commands(id)
+        .map_err(|error| Error(error.to_string()))?
+        .begin(&request.label)
+        .map_err(|error| Error(error.to_string()))?;
+    Ok(b"{\"ok\":true}".to_vec())
+}
+
 pub(super) fn apply(
     workspace: &mut impl crate::command_owner::CommandOwner,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    if method == METHOD_TRANSACTION_BEGIN {
+        return begin(workspace, request);
+    }
     if method == METHOD_TRANSACTION_JUMP_TO {
         return jump(workspace, decode(method, request)?);
     }

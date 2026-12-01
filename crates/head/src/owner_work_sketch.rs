@@ -364,6 +364,9 @@ impl<
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
         self.dismiss_sketch_placement_failure_command()
     }
+    fn select_sketch_hud_field(&mut self, index: usize) -> Result<bool, String> {
+        self.select_sketch_hud_field_command(index)
+    }
     fn sketch_trim_from_gui(&mut self, action: GuiSketchTrimAction) -> Result<bool, String> {
         self.sketch_trim_command(action)
     }

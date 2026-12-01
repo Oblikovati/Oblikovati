@@ -49,6 +49,7 @@ impl SpatialLineToolState {
         self.fix.reset_for_sketch();
         self.spline.reset_for_sketch();
         self.equation_curve.reset_for_sketch();
+        self.helix.reset_for_sketch();
         self.clear_pending_input();
         self.selected_line = None;
         self.hovered_line = None;
@@ -66,6 +67,7 @@ impl SpatialLineToolState {
     pub(in crate::owner) fn tool_active(&self) -> bool {
         self.active
             || self.point.active
+            || self.spline.active
             || self.curve_on_face.active
             || self.include_geometry.active
             || self.intersection_curve.active
@@ -118,12 +120,18 @@ impl SpatialLineToolState {
             || self.hovered_axis_constraint.is_some()
             || self.hovered_planar.is_some()
             || self.arc.hovered_arc.is_some()
-            || self.arc.hovered_point.is_some();
+            || self.arc.hovered_point.is_some()
+            || self.spline.hovered_spline.is_some()
+            || self.spline.hovered_axis_constraint.is_some()
+            || self.spline.hovered_handle_constraint.is_some()
+            || self.helix.hovered_helix.is_some();
         self.hovered_line = None;
         self.hovered_axis_constraint = None;
         self.hovered_planar = None;
         self.arc.hovered_arc = None;
         self.arc.hovered_point = None;
+        self.spline.clear_hover();
+        self.helix.hovered_helix = None;
         had
     }
 
@@ -132,10 +140,11 @@ impl SpatialLineToolState {
             || self.selected_constraint.is_some()
             || self.arc.selected_arc.is_some()
             || self.arc.selected_point.is_some()
-            || self.spline.selected_spline.is_some()
+            || self.spline.has_selection()
             || self.curve_on_face.selected_curve.is_some()
             || self.include_geometry.selected_curve.is_some()
             || self.equation_curve.selected_curve.is_some()
+            || self.helix.has_selection()
             || self.bend.selected_annotation.is_some()
             || self.bend.selected_axis_constraint.is_some()
             || self.dimension.selected_dimension.is_some()
@@ -152,6 +161,7 @@ impl SpatialLineToolState {
         self.curve_on_face.clear_selection();
         self.include_geometry.clear_selection();
         self.equation_curve.clear_selection();
+        self.helix.clear_selection();
         self.dimension.selected_dimension = None;
         self.planar_selection = None;
         self.clear_hover_only();
@@ -420,6 +430,9 @@ impl<
                 triad_origin,
             )
         };
+        if self.create_features.spatial_sketch.line.spline.active {
+            return Ok(Some(self.place_spatial_spline_point(&resolved)));
+        }
         if self.create_features.spatial_sketch.line.arc.mode.is_some() {
             return self
                 .place_spatial_arc_point(

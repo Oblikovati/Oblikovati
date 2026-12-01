@@ -11,21 +11,23 @@ use oblikovati_model::{
 pub(super) fn reference_extent(
     snapshot: &DocumentSnapshot,
     input: &Extrude,
+    geom: &super::face_geom::ResolvedGeomFaces,
 ) -> Result<Option<SketchPrismExtent>, Error> {
+    let has_from = !input.from_face.trim().is_empty() || input.from_face_geom.is_some();
+    let has_to = !input.to_face.trim().is_empty() || input.to_face_geom.is_some();
     match input.extent.trim().to_ascii_lowercase().as_str() {
-        "" | "distance" if input.from_face.is_empty() && input.to_face.is_empty() => Ok(None),
+        "" | "distance" if !has_from && !has_to => Ok(None),
         "" | "distance" => Err(Error(
-            "extrude distance extent: expected no fromFace or toFace".into(),
+            "extrude distance extent: expected no fromFace, toFace, fromFaceGeom, or toFaceGeom"
+                .into(),
         )),
-        "through-all" => through_all(input).map(Some),
-        "distance-from-face" if input.from_face.trim().is_empty() => {
-            let from = plane_reference(snapshot, "toFace", &input.to_face)?;
-            Ok(Some(SketchPrismExtent::DistanceFromPlane { from }))
+        "through-all" => through_all(input, has_from, has_to).map(Some),
+        "distance-from-face" => {
+            distance_from_face(snapshot, input, geom, has_from, has_to).map(Some)
         }
-        "distance-from-face" => Err(Error(
-            "extrude distance-from-face: expected the start reference in toFace alone".into(),
-        )),
-        "to-face" | "from-to" => parse_plane_extent(snapshot, input).map(Some),
+        "to-face" | "to" | "from-to" => {
+            parse_plane_extent(snapshot, input, geom, has_from).map(Some)
+        }
         _ => Err(Error(format!(
             "extrude extent {:?}: expected distance, through-all, to-face, from-to, or distance-from-face",
             input.extent
@@ -33,12 +35,11 @@ pub(super) fn reference_extent(
     }
 }
 
-fn through_all(input: &Extrude) -> Result<SketchPrismExtent, Error> {
+fn through_all(input: &Extrude, has_from: bool, has_to: bool) -> Result<SketchPrismExtent, Error> {
     if !input.operation.trim().eq_ignore_ascii_case("cut") {
         return Err(Error("extrude Through All: expected operation Cut".into()));
     }
-    if !input.to_face.is_empty() || !input.from_face.is_empty() || !input.second_distance.is_empty()
-    {
+    if has_to || has_from || !input.second_distance.is_empty() {
         return Err(Error(
             "extrude Through All: expected direction without face bounds or Distance B".into(),
         ));
@@ -51,22 +52,87 @@ fn through_all(input: &Extrude) -> Result<SketchPrismExtent, Error> {
     Ok(SketchPrismExtent::ThroughAll { direction })
 }
 
+fn distance_from_face(
+    snapshot: &DocumentSnapshot,
+    input: &Extrude,
+    geom: &super::face_geom::ResolvedGeomFaces,
+    has_from: bool,
+    has_to: bool,
+) -> Result<SketchPrismExtent, Error> {
+    if has_from && has_to {
+        return Err(Error(
+            "extrude distance-from-face: expected a single start reference in fromFace/fromFaceGeom or toFace/toFaceGeom".into(),
+        ));
+    }
+    let from = if has_from {
+        resolve_plane_target(
+            snapshot,
+            "fromFace",
+            &input.from_face,
+            input.from_face_geom.is_some(),
+            geom.from.as_ref(),
+        )?
+    } else {
+        resolve_plane_target(
+            snapshot,
+            "toFace",
+            &input.to_face,
+            input.to_face_geom.is_some(),
+            geom.to.as_ref(),
+        )?
+    };
+    Ok(SketchPrismExtent::DistanceFromPlane { from })
+}
+
 fn parse_plane_extent(
     snapshot: &DocumentSnapshot,
     input: &Extrude,
+    geom: &super::face_geom::ResolvedGeomFaces,
+    has_from: bool,
 ) -> Result<SketchPrismExtent, Error> {
     if !input.second_distance.is_empty() {
         return Err(Error("extrude plane extent: expected no Distance B".into()));
     }
-    let to = plane_reference(snapshot, "toFace", &input.to_face)?;
+    let to = resolve_plane_target(
+        snapshot,
+        "toFace",
+        &input.to_face,
+        input.to_face_geom.is_some(),
+        geom.to.as_ref(),
+    )?;
     if input.extent.trim().eq_ignore_ascii_case("from-to") {
-        let from = plane_reference(snapshot, "fromFace", &input.from_face)?;
+        let from = resolve_plane_target(
+            snapshot,
+            "fromFace",
+            &input.from_face,
+            input.from_face_geom.is_some(),
+            geom.from.as_ref(),
+        )?;
         return Ok(SketchPrismExtent::FromTo { from, to });
     }
-    if !input.from_face.is_empty() {
-        return Err(Error("extrude to-face: expected no fromFace".into()));
+    if has_from {
+        return Err(Error(
+            "extrude to-face: expected no fromFace or fromFaceGeom".into(),
+        ));
     }
     Ok(SketchPrismExtent::ToFace { to })
+}
+
+fn resolve_plane_target(
+    snapshot: &DocumentSnapshot,
+    field: &str,
+    value: &str,
+    has_geom: bool,
+    resolved_geom: Option<&WorkPlaneReference>,
+) -> Result<WorkPlaneReference, Error> {
+    if has_geom {
+        return resolved_geom.cloned().ok_or_else(|| {
+            Error(format!(
+                "extrude {field}Geom: expected an active part replay owner"
+            ))
+        });
+    }
+    plane_reference(snapshot, field, value)
 }
 
 fn plane_reference(

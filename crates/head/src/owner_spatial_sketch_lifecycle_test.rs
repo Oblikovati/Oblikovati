@@ -160,6 +160,7 @@ impl<
                     point: point_id,
                     curve: curve_id,
                     hidden: false,
+                    external_sketch: None,
                 });
                 let updated =
                     current.with_lines_and_constraints(points, lines, constraints, annotations)?;

@@ -91,6 +91,12 @@ mod copy_hourglass_steps;
 mod copy_precise_steps;
 #[path = "degrees-of-freedom/steps.rs"]
 mod degrees_of_freedom;
+#[path = "dimension-aligned/steps.rs"]
+mod dimension_aligned;
+#[path = "dimension-angular/steps.rs"]
+mod dimension_angular;
+#[path = "dimension-arc-length/steps.rs"]
+mod dimension_arc_length;
 #[path = "dimension-diameter/steps.rs"]
 mod dimension_diameter;
 #[path = "dimension-driven/steps.rs"]
@@ -281,6 +287,20 @@ mod sketch_preferences_axes;
 mod sketch_preferences_hud;
 #[path = "sketch-visibility/steps.rs"]
 mod sketch_visibility;
+#[path = "slot-arc/mod.rs"]
+mod slot_arc;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-point/edit_steps.rs"]
+mod slot_center_point_edit_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-point/helpers.rs"]
+mod slot_center_point_helpers;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-point/measure_steps.rs"]
+mod slot_center_point_measure_steps;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-point/placement_steps.rs"]
+mod slot_center_point_placement_steps;
 #[cfg(target_os = "linux")]
 #[path = "slot-center-to-center/helpers.rs"]
 mod slot_center_to_center_helpers;
@@ -381,65 +401,9 @@ mod vertical_targets;
 #[path = "viewport-entity-interaction/steps.rs"]
 mod viewport_entity_interaction;
 
-/// Features the gate requires; each is one finished folder under `features/sketch`.
-const ACCEPTED_FEATURES: &[&str] = &[
-    "arc-center-point",
-    "arc-tangent",
-    "arc-three-point",
-    "auto-dimension",
-    "bridge-curve",
-    "centerline",
-    "chamfer",
-    "circle-center-point",
-    "circle-tangent",
-    "coincident",
-    "collinear",
-    "concentric",
-    "constraint-settings",
-    "constraint-state-display",
-    "construction",
-    "copy",
-    "degrees-of-freedom",
-    "dimension-diameter",
-    "dimension-driven",
-    "dimension-edit",
-    "dimension-expression",
-    "dimension-linear",
-    "dimension-radius",
-    "ellipse",
-    "equal",
-    "extend",
-    "fillet",
-    "fix",
-    "horizontal",
-    "line",
-    "line-midpoint",
-    "mirror",
-    "new-sketch",
-    "offset",
-    "parallel",
-    "perpendicular",
-    "point",
-    "polygon",
-    "precise-input",
-    "rectangle-center",
-    "rectangle-three-point",
-    "rectangle-three-point-center",
-    "rectangle-two-point",
-    "rotate",
-    "scale",
-    "slot-center-to-center",
-    "slot-overall",
-    "smooth",
-    "spline-interpolation",
-    "split",
-    "stretch",
-    "symmetric",
-    "tangent",
-    "text",
-    "trim",
-    "vertical",
-];
+#[path = "accepted_features.rs"]
+mod accepted_features;
+use accepted_features::ACCEPTED_FEATURES;
 #[test]
 fn sketch_step_binding_diagnostic() {
     super::binding_inventory::report_step_bindings(

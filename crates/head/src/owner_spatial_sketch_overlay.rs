@@ -113,11 +113,13 @@ pub(in crate::owner) fn append_spatial_line_overlays(
         super::line::silhouette::append_silhouette_preview(axes, planes, state);
         super::line::equation_curve::append_equation_curve_preview(axes, state);
     }
-    if active_spatial.is_none() || !(state.active || state.arc.mode.is_some() || state.point.active)
+    if active_spatial.is_none()
+        || !(state.active || state.arc.mode.is_some() || state.point.active || state.spline.active)
     {
         return;
     }
     append_triad_and_planes(axes, planes, state);
+    super::spline::ops::append_spline_placement_preview(axes, state);
     if let Some((start, _, _)) = state.first_point
         && let Some(end) = state.preview_endpoint()
     {

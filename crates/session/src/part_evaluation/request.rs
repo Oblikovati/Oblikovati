@@ -80,6 +80,9 @@ impl<Body, Failure> CompletedPartEvaluation<Body, Failure> {
     pub(super) fn scope(&self) -> &EvaluationScope {
         &self.scope
     }
+    pub(crate) fn evaluation(&self) -> &PartFeatureEvaluation<Body, Failure> {
+        &self.evaluation
+    }
     pub(super) fn validate<O: TransactionObserver>(
         &self,
         session: &DocumentSession<O>,

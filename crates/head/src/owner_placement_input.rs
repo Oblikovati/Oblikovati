@@ -314,7 +314,7 @@ impl<
                 tool.resolved_preview = preview;
                 self.placement_notice(tool.field_prompt());
             }
-            Err(_) if tool.tool == crate::SketchPlacementTool::SlotOverall => {
+            Err(_) if tool.tool.allows_invalid_width_preview() => {
                 self.placement_notice(tool.field_prompt());
             }
             Err(cause) => {

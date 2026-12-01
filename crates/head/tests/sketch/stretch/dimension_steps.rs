@@ -146,8 +146,9 @@ fn annotation_remains(world: &mut ApplicationWorld) {
             c.relation,
             oblikovati_model::sketch::PlanarConstraint::Distance { .. }
                 | oblikovati_model::sketch::PlanarConstraint::Offset { .. }
+                | oblikovati_model::sketch::PlanarConstraint::Angle { .. }
         )),
-        "expected distance annotation to remain"
+        "expected dimension annotation to remain"
     );
 }
 

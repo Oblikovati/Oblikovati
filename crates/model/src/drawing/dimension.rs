@@ -152,6 +152,18 @@ pub struct DrawingDimensionDefinition {
     pub style_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub baseline_set_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wire_type: Option<String>,
+    #[serde(default)]
+    pub value_deg: f64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub prefix: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub suffix: String,
+    #[serde(default)]
+    pub dual_unit: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retrieved_from: Option<String>,
 }
 
 /// Formatted drawing dimension text and frame metadata for sheet rendering.
@@ -209,6 +221,12 @@ impl DrawingDimensionDefinition {
             second_arrowhead_style: DrawingArrowheadStyle::ByStyle,
             style_name: None,
             baseline_set_id: None,
+            wire_type: None,
+            value_deg: 0.0,
+            prefix: String::new(),
+            suffix: String::new(),
+            dual_unit: false,
+            retrieved_from: None,
         }
     }
 
