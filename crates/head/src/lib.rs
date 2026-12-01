@@ -88,6 +88,7 @@ mod work_part_view;
 mod work_project;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_shell_feature;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_sketch_geometry_format;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_sweep;
