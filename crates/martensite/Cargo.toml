@@ -192,3 +192,7 @@ path = "tests/freeform_cylinder_replay.rs"
 [[test]]
 name = "mirror_cuts_replay"
 path = "tests/mirror_cuts_replay.rs"
+
+[[test]]
+name = "symmetric_taper_extrude"
+path = "tests/symmetric_taper_extrude.rs"

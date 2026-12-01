@@ -466,5 +466,6 @@ mod split_evaluation;
 mod stitch_evaluation;
 mod surface_extrude;
 mod surface_trim_evaluation;
+mod symmetric_taper;
 mod thicken_offset_evaluation;
 mod thread_evaluation;

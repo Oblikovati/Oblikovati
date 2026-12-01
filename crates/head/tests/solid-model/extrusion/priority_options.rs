@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Native BDD bindings for `extrusion-33`, `extrusion-34`, and `extrusion-35`.
+//! Native BDD bindings for `extrusion-33`, `extrusion-34`, `extrusion-35`, and `extrusion-36`.
 use super::super::ApplicationWorld;
 use super::priority_helpers::*;
 use super::viewport_interaction::click_at;
@@ -214,5 +214,82 @@ fn accept_single_feature_for_two_profiles(world: &mut ApplicationWorld) {
     assert!(
         (total_vol - 10800.0).abs() < 50.0,
         "expected total volume ~10800 mm^3 (excluding third region), got {total_vol:.1}"
+    );
+}
+
+// ── extrusion-36: Symmetric extrude with taper (#4231) ─────────────────────
+
+#[given("a sketch with one closed profile on the XY plane")]
+fn sketch_closed_profile_on_xy(world: &mut ApplicationWorld) {
+    new_metric_part(world);
+    let sk = create_sketch_on_plane(world, "XY");
+    add_rect_mm(world, sk, [-20.0, -10.0], [20.0, 10.0]);
+    world.pump(Vec::new());
+}
+
+#[when(
+    "the user starts Extrude, sets Direction to Symmetric with a total distance of 19.4 mm, and enters a taper of 4 degrees"
+)]
+fn start_symmetric_tapered_extrude(world: &mut ApplicationWorld) {
+    select_browser_sketch(world, "Sketch1");
+    world.click_text("Extrude");
+    world.pump(Vec::new());
+    click_extrude_button(world, "Symmetric");
+    type_in_extrude_row(world, "DistanceA", "19.4 mm");
+    type_in_extrude_row(world, "TaperA", "4 deg");
+}
+
+#[then(
+    "the preview extends 9.7 mm to each side of the sketch plane with both walls leaning inward by 4 degrees"
+)]
+fn assert_symmetric_tapered_preview(world: &mut ApplicationWorld) {
+    let state = world.state();
+    assert!(
+        state.extrude_preview_active,
+        "expected active symmetric tapered extrude preview"
+    );
+    let draft = state.extrude_draft_preview.expect("draft preview");
+    assert_eq!(
+        draft.direction,
+        oblikovati_gui::GuiExtrudeDirection::Symmetric
+    );
+    assert_eq!(draft.taper.as_deref(), Some("4 deg"));
+    assert!(world.run_is_enabled("OK"));
+
+    let mut min_z = f64::INFINITY;
+    let mut max_z = f64::NEG_INFINITY;
+    for tri in &world.app().window.scene_triangles {
+        for pt in tri.positions {
+            min_z = min_z.min(f64::from(pt[2]));
+            max_z = max_z.max(f64::from(pt[2]));
+        }
+    }
+    assert!(
+        (min_z - (-0.97)).abs() < 1e-3 && (max_z - 0.97).abs() < 1e-3,
+        "expected preview Z span [-0.97, 0.97] cm, got [{min_z:.4}, {max_z:.4}]"
+    );
+}
+
+#[then("accepting creates one feature whose volume equals the volume of the two tapered halves")]
+fn accept_symmetric_tapered_and_check_volume(world: &mut ApplicationWorld) {
+    click_extrude_button(world, "OK");
+    world.pump(Vec::new());
+    assert_model_healthy(world);
+    let browser = world.state().browser.expect("browser");
+    assert_eq!(
+        browser.features.len(),
+        1,
+        "expected one symmetric tapered feature, got {}",
+        browser.features.len()
+    );
+    let actual_mm3 = body_volume_mm3(world, 0);
+    let (w, h, half_d) = (40.0_f64, 20.0_f64, 9.7_f64);
+    let s = 2.0 * half_d * 4.0_f64.to_radians().tan();
+    let half_vol = half_d * (w * h + (w + h) * s * 0.5 + s * s / 3.0);
+    let expected_mm3 = 2.0 * half_vol;
+    let rel_err = (actual_mm3 - expected_mm3).abs() / expected_mm3;
+    assert!(
+        rel_err < 1e-4,
+        "symmetric tapered volume mismatch: got {actual_mm3:.4} mm^3, expected {expected_mm3:.4} mm^3 (rel_err={rel_err:.6})"
     );
 }

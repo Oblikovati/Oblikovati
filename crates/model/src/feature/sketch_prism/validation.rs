@@ -27,7 +27,9 @@ pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(),
         if plane_bounds_only
             || !matches!(
                 definition.direction,
-                SketchPrismDirection::Positive | SketchPrismDirection::Negative
+                SketchPrismDirection::Positive
+                    | SketchPrismDirection::Negative
+                    | SketchPrismDirection::Symmetric
             )
             || definition.displacement[..2] != [DatumLength::Constant(0.); 2]
         {

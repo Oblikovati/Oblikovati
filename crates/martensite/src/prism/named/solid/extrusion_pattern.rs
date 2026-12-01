@@ -45,6 +45,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                             additional_outputs: seed.additional_outputs,
                             displacement: seed.displacement,
                             taper_radians: seed.taper_radians,
+                            symmetric: seed.symmetric,
                             flip_side_to_cut: false,
                         },
                     )

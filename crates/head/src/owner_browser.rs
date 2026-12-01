@@ -296,7 +296,9 @@ fn prism_taper_expression(
     use oblikovati_model::quantity::{Dimension, Quantity};
     if !matches!(
         definition.direction(),
-        SketchPrismDirection::Positive | SketchPrismDirection::Negative
+        SketchPrismDirection::Positive
+            | SketchPrismDirection::Negative
+            | SketchPrismDirection::Symmetric
     ) || definition.displacement()[..2] != [DatumLength::Constant(0.); 2]
     {
         return None;

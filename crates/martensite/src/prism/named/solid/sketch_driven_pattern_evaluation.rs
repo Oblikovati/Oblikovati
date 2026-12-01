@@ -130,6 +130,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     additional_outputs: &[],
                     displacement: [0., 0., signed_depth],
                     taper_radians: emboss.taper,
+                    symmetric: false,
                     flip_side_to_cut: false,
                 },
             )
@@ -215,6 +216,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                         additional_outputs: src.prism.additional_outputs,
                         displacement: src.prism.displacement,
                         taper_radians: src.prism.taper_radians,
+                        symmetric: src.prism.symmetric,
                         flip_side_to_cut: false,
                     },
                 )

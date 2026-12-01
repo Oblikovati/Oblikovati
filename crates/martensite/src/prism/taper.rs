@@ -34,6 +34,9 @@ impl PrismTaper {
         faces: &[(PrismFaceRole, Shape)],
         subentities: &[Shape],
     ) -> Result<TaperedPrism, EvaluationFailure> {
+        let distance_mm = self.vector.magnitude() * 10.0;
+        let angle_deg = self.radians.to_degrees();
+        let context = format!("distance {distance_mm:.4} mm, taper {angle_deg:.4} deg");
         let [x, y, z] = self.plane.recipe().origin;
         let direction = Direction3::new(self.vector.x(), self.vector.y(), self.vector.z())
             .map_err(|cause| native(Phase::Placement, Entity::Body, "taper direction", cause))?;
@@ -52,26 +55,50 @@ impl PrismTaper {
                 draft
                     .add(&face, direction, -self.radians, &neutral, true)
                     .map_err(|cause| {
-                        native(Phase::Prism, entity.clone(), "add taper face", cause)
+                        native(
+                            Phase::Prism,
+                            entity.clone(),
+                            &format!("add taper face ({context})"),
+                            cause,
+                        )
                     })?;
                 if !draft.add_done().map_err(|cause| {
                     native(Phase::Prism, entity.clone(), "check taper face", cause)
                 })? {
-                    return Err(draft_decline(&draft, entity));
+                    return Err(draft_decline(&draft, entity, &context));
                 }
             }
         }
-        draft
-            .build(&Default::default())
-            .map_err(|cause| native(Phase::Prism, Entity::Body, "build taper", cause))?;
+        draft.build(&Default::default()).map_err(|cause| {
+            native(
+                Phase::Prism,
+                Entity::Body,
+                &format!("Extrude Taper A cannot be built for {context}"),
+                cause,
+            )
+        })?;
         if !draft.is_done() {
-            return Err(draft_decline(&draft, Entity::Body));
+            return Err(draft_decline(&draft, Entity::Body, &context));
         }
         let shape = draft
             .shape()
             .cloned()
             .map_err(|cause| native(Phase::Prism, Entity::Body, "tapered prism", cause))?;
-        crate::checked_shape::require_geometry(&shape, "tapered extrusion")?;
+        crate::checked_shape::require_geometry(&shape, &format!("tapered extrusion ({context})"))?;
+        let props = crate::checked_shape::analytic_properties(
+            &shape,
+            &format!("tapered extrusion ({context})"),
+        )?;
+        if !props.volume.is_finite() || props.volume <= 0.0 {
+            return Err(Phase::Prism.refused(
+                Kind::InvalidGeometry,
+                Entity::Body,
+                format!(
+                    "Extrude Taper A collapsed the profile for {context} (volume {:.6} cm^3).",
+                    props.volume
+                ),
+            ));
+        }
         let image = |source, entity| {
             draft
                 .modified_shape(source)
@@ -93,14 +120,23 @@ impl PrismTaper {
     }
 }
 
-fn draft_decline(draft: &BRepOffsetAPIDraftAngle, entity: Entity) -> EvaluationFailure {
+fn draft_decline(
+    draft: &BRepOffsetAPIDraftAngle,
+    entity: Entity,
+    context: &str,
+) -> EvaluationFailure {
     match draft.status() {
         Ok(status) => Phase::Prism.refused(
             Kind::InvalidGeometry,
             entity,
-            format!("Extrude Taper A failed with native draft status {status:?}."),
+            format!("Extrude Taper A failed for {context} with native draft status {status:?}."),
         ),
-        Err(cause) => native(Phase::Prism, entity, "taper status", cause),
+        Err(cause) => native(
+            Phase::Prism,
+            entity,
+            &format!("taper status ({context})"),
+            cause,
+        ),
     }
 }
 

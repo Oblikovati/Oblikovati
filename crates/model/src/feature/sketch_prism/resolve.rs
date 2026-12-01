@@ -17,6 +17,7 @@ pub struct ResolvedSketchPrism<'a> {
     pub additional_outputs: &'a [SketchPrismOutput],
     pub displacement: [f64; 3],
     pub taper_radians: f64,
+    pub symmetric: bool,
     pub flip_side_to_cut: bool,
 }
 impl SketchPrismDefinition {
@@ -85,6 +86,7 @@ impl SketchPrismDefinition {
             additional_outputs: &self.additional_outputs,
             displacement: [0., 0., 1.],
             taper_radians,
+            symmetric: false,
             flip_side_to_cut: self.flip_side_to_cut,
         })
     }
@@ -112,6 +114,12 @@ impl SketchPrismDefinition {
             .map_err(|cause| self.decline(SketchPrismCause::Definition(cause.to_string())))?
             .unwrap_or_default();
         validation::require_taper_angle(taper_radians).map_err(|cause| self.decline(cause))?;
+        let symmetric = self.direction == SketchPrismDirection::Symmetric
+            && self.second_depth.is_none()
+            && matches!(
+                self.extent,
+                None | Some(SketchPrismExtent::DistanceFromPlane { .. })
+            );
         Ok(ResolvedSketchPrism {
             sketch,
             sweep_start,
@@ -119,6 +127,7 @@ impl SketchPrismDefinition {
             additional_outputs: &self.additional_outputs,
             displacement,
             taper_radians,
+            symmetric,
             flip_side_to_cut: self.flip_side_to_cut,
         })
     }

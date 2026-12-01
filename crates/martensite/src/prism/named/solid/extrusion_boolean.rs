@@ -10,6 +10,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedSketchPrism<'_>,
         kind: PrismBoolean,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        if input.symmetric && input.taper_radians != 0.0 {
+            return self.evaluate_symmetric_tapered_boolean(feature, body, input, kind);
+        }
         let boolean_failure = |message| {
             PartFeatureFailure::Kernel(
                 Phase::Prism
