@@ -2,8 +2,8 @@
 use super::*;
 use oblikovati_gui::{
     GuiCurvatureAction, GuiSketchChamferAction, GuiSketchExtendAction, GuiSketchMirrorAction,
-    GuiSketchOffsetAction, GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTrimAction,
-    GuiSplineAction,
+    GuiSketchOffsetAction, GuiSketchPolygonAction, GuiSketchProjectGeometryAction,
+    GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTrimAction, GuiSplineAction,
 };
 use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
 impl<
@@ -355,10 +355,7 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_fillet_command(action)
     }
-    fn sketch_polygon_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchPolygonAction,
-    ) -> Result<bool, String> {
+    fn sketch_polygon_from_gui(&mut self, action: GuiSketchPolygonAction) -> Result<bool, String> {
         self.sketch_polygon_command(action)
     }
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
@@ -378,6 +375,12 @@ impl<
     }
     fn sketch_offset_from_gui(&mut self, action: GuiSketchOffsetAction) -> Result<bool, String> {
         self.sketch_offset_command(action)
+    }
+    fn sketch_project_geometry_from_gui(
+        &mut self,
+        action: GuiSketchProjectGeometryAction,
+    ) -> Result<bool, String> {
+        self.sketch_project_geometry_command(action)
     }
     fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
         self.sketch_mirror_command(action)
@@ -476,21 +479,12 @@ impl<
         self.build_sketch_preview()
     }
     fn take_sketch_scene(&mut self) -> Result<Option<crate::HeadSketchSceneUpdate>, String> {
-        let opened = self
-            .sketch_opened_while_hidden()
-            .or(self.sweep_profile_pick_sketch());
-        let active = self
-            .active_sketch_edit()
-            .map(|edit| edit.sketch)
-            .or(self.sweep_profile_pick_sketch());
+        let sweep = self.sweep_profile_pick_sketch();
+        let opened = self.sketch_opened_while_hidden().or(sweep);
+        let active = self.active_sketch_edit().map(|e| e.sketch).or(sweep);
         let curvature = self.curvature_scene();
-        self.sketch_scenes.refresh(
-            &mut self.files,
-            &mut self.part_scenes,
-            opened,
-            active,
-            curvature,
-        )
+        self.sketch_scenes
+            .refresh(&mut self.files, &mut self.part_scenes, opened, active, curvature)
     }
     fn set_sketch_overlays(&mut self, visible: bool) -> bool {
         self.sketch_scenes.set_overlays_visible(visible)

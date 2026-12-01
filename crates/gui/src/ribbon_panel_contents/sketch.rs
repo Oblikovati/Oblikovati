@@ -138,14 +138,14 @@ pub(super) fn sketch_create_controls(
         icons,
     );
     icons.cursor(ui, origin, [472., 0.]);
-    let disabled = ui.begin_disabled(true);
-    icons.button(
+    icons.command_button(
         ui,
         "Project Geometry",
-        crate::icons::IconGlyph::ProjectGeometry,
+        GuiShellAction::SketchProjectGeometry(crate::GuiSketchProjectGeometryAction::Start),
+        state,
         [150., 20.],
+        actions,
     );
-    drop(disabled);
     icons.cursor(ui, origin, [472., 22.]);
     icons.command_button(
         ui,

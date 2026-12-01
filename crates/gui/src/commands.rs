@@ -98,6 +98,7 @@ pub enum GuiShellAction {
     SketchExtend(crate::GuiSketchExtendAction),
     SketchSplit(crate::GuiSketchSplitAction),
     SketchOffset(crate::GuiSketchOffsetAction),
+    SketchProjectGeometry(crate::GuiSketchProjectGeometryAction),
     SketchCurvature(crate::GuiCurvatureAction),
     SketchSpline(crate::GuiSplineAction),
     SketchText(crate::GuiSketchTextAction),
@@ -494,6 +495,3 @@ mod presentation;
 mod reexports;
 mod state;
 pub use reexports::*;
-#[cfg(test)]
-#[path = "../tests/commands/unit.rs"]
-mod tests;

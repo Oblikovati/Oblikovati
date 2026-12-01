@@ -2,6 +2,10 @@
 //! Atomic history edits for fit-spline closure, fit method, tension, insertion, and handle modes.
 #[path = "sketch_bridge_curve.rs"]
 mod sketch_bridge_curve;
+#[path = "sketch_project_geometry.rs"]
+mod sketch_project_geometry;
+#[path = "sketch_project_geometry_sync.rs"]
+mod sketch_project_geometry_sync;
 use super::{DocumentSnapshot, RecipeReservations, SketchSplineHandleEditError};
 use crate::{
     document_sketch::DocumentSketchId,

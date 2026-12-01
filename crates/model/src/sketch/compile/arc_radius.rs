@@ -51,6 +51,16 @@ pub(super) fn arc_radius_source(
         .map(Some)
 }
 
+pub(super) fn arc_fully_grounded(sketch: &Sketch2D, arc: &SketchArc2D) -> bool {
+    let grounded = |id: SketchEntityId| {
+        sketch.constraints().iter().any(|c| match &c.relation {
+            PlanarConstraint::Ground { points } => points.iter().any(|pt| pt.id == id),
+            _ => false,
+        })
+    };
+    grounded(arc.center) && grounded(arc.start) && grounded(arc.end)
+}
+
 pub(super) fn collapsed_arc_source(
     sketch: &Sketch2D,
     parameters: &ParameterCollection<u64>,

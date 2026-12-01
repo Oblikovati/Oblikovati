@@ -45,6 +45,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "point",
     "polygon",
     "precise-input",
+    "project-geometry",
     "rectangle-center",
     "rectangle-three-point",
     "rectangle-three-point-center",

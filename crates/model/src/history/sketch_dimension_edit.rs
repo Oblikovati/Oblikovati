@@ -31,6 +31,7 @@ impl DocumentSnapshot {
     ) -> Result<(), SketchError> {
         let mut candidate = self.clone();
         candidate.apply_dimension_edit(sketch, dimension, edit, false)?;
+        let _ = candidate.sync_dependent_geometry_projections(sketch);
         self.parameters = candidate.parameters;
         self.sketches = candidate.sketches;
         Ok(())
@@ -45,6 +46,7 @@ impl DocumentSnapshot {
     ) -> Result<(), SketchError> {
         let mut candidate = self.clone();
         candidate.apply_dimension_edit(sketch, dimension, edit, auto_scale_initial)?;
+        let _ = candidate.sync_dependent_geometry_projections(sketch);
         self.parameters = candidate.parameters;
         self.sketches = candidate.sketches;
         Ok(())

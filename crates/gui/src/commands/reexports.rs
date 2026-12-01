@@ -45,3 +45,6 @@ pub use super::presentation::{
     GuiProjectSettings,
 };
 pub use super::state::{GuiAuthoringContext, GuiCommandState, GuiWindowChrome};
+#[cfg(test)]
+#[path = "../../tests/commands/unit.rs"]
+mod tests;

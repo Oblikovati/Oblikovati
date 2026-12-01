@@ -251,6 +251,8 @@ mod polygon_placement_steps;
 mod polygon_validation_steps;
 #[path = "precise-input/steps.rs"]
 mod precise_input;
+#[path = "project-geometry/mod.rs"]
+mod project_geometry;
 #[path = "rectangle-center/steps.rs"]
 mod rectangle_center;
 #[path = "rectangle-three-point/steps.rs"]
