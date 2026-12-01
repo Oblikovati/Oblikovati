@@ -112,6 +112,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     additional_outputs: &[],
                     displacement: [0., 0., signed_depth],
                     taper_radians: emboss.taper,
+                    symmetric: false,
                     flip_side_to_cut: false,
                 },
             )

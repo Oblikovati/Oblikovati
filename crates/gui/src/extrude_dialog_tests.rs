@@ -160,3 +160,42 @@ fn multibody_boolean_preview_requires_explicit_target_body() {
     assert!(make_preview(Some("bb02")).dispatchable(&state));
     assert!(!make_preview(Some("cc03")).dispatchable(&state));
 }
+
+#[test]
+fn symmetric_extrude_retains_taper_in_dialog_and_preview() {
+    let mut state = part();
+    state.document_generation = Some(4);
+    let feature = oblikovati_model::feature::FeatureId(11);
+    state.browser.as_mut().unwrap().extrusion_edits.insert(
+        feature,
+        crate::GuiExtrudeEditSeed {
+            sketch: DocumentSketchId(4),
+            profile_count: 1,
+            distance: "19.4 mm".into(),
+            second_distance: None,
+            direction: GuiExtrudeDirection::Symmetric,
+            taper: Some("4 deg".into()),
+        },
+    );
+    let mut dialog = ExtrudeDialog::default();
+    dialog.open_edit(&state, feature);
+    assert_eq!(dialog.direction, GuiExtrudeDirection::Symmetric);
+    assert!(dialog.taper.is_some());
+
+    let preview = GuiShellAction::PreviewExtrude(Some(crate::GuiExtrudePreview {
+        generation: Some(4),
+        document: 7,
+        sketch: DocumentSketchId(4),
+        profile: 0,
+        additional_profiles: Vec::new(),
+        distance: "19.4 mm".into(),
+        second_distance: None,
+        direction: GuiExtrudeDirection::Symmetric,
+        operation: None,
+        target_body: None,
+        reference_extent: None,
+        flip_side_to_cut: false,
+        taper: Some("4 deg".into()),
+    }));
+    assert!(preview.dispatchable(&state));
+}

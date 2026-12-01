@@ -122,6 +122,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     additional_outputs: source.prism.additional_outputs,
                     displacement: source.prism.displacement,
                     taper_radians: source.prism.taper_radians,
+                    symmetric: source.prism.symmetric,
                     flip_side_to_cut: false,
                 },
             )

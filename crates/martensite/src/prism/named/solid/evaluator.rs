@@ -242,6 +242,9 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedSketchPrism<'_>,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        if input.symmetric && input.taper_radians != 0.0 {
+            return self.evaluate_symmetric_tapered_prism_outputs(feature, input);
+        }
         let Some(prism) = &self.prism else {
             return Err(PartFeatureFailure::Unsupported(
                 "extrusion outputs: expected an explicit model resolution policy".into(),
@@ -262,6 +265,9 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedSketchPrism<'_>,
     ) -> Result<NamedSolid, EvaluationFailure> {
+        if input.symmetric && input.taper_radians != 0.0 {
+            return self.evaluate_symmetric_tapered_prism(feature, input);
+        }
         let body = match &mut self.prism {
             Some(prism) => prism.evaluate_prism(feature, input),
             None => self.diagnostic.evaluate_prism(feature, input),

@@ -397,6 +397,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             additional_outputs: &[],
             displacement: [0.0, 0.0, dz],
             taper_radians: input.taper_radians,
+            symmetric: false,
             flip_side_to_cut: false,
         };
         let prism = self.prism.as_mut().ok_or_else(|| {
