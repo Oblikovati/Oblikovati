@@ -437,9 +437,7 @@ pub enum GuiShellAction {
     OpenExtrudeEdit(oblikovati_model::feature::FeatureId),
     /// Commit an existing extrusion's distance through the typed lifecycle operation.
     EditExtrudeDistance(GuiExtrudeEditRequest),
-    /// Preview an existing extrusion on a private candidate.
     PreviewExtrudeEdit(GuiExtrudeEditRequest),
-    /// Commit the chosen sketch profile through the document owner.
     Extrude {
         document: u64,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
