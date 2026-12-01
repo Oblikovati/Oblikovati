@@ -163,16 +163,26 @@ mod mirror_persistence_steps;
 mod move_cancel;
 #[path = "move/close.rs"]
 mod move_close;
+#[path = "move/ellipse_steps.rs"]
+mod move_ellipse_steps;
 #[path = "move/fade.rs"]
 mod move_fade;
+#[path = "move/helpers.rs"]
+mod move_helpers;
+#[path = "move/hourglass_steps.rs"]
+mod move_hourglass_steps;
 #[path = "move/mixed.rs"]
 mod move_mixed;
 #[path = "move/pin.rs"]
 mod move_pin;
 #[path = "move/polar.rs"]
 mod move_polar;
+#[path = "move/policy_steps.rs"]
+mod move_policy_steps;
 #[path = "move/precise.rs"]
 mod move_precise;
+#[path = "move/rectangle_steps.rs"]
+mod move_rectangle_steps;
 #[path = "move/reset.rs"]
 mod move_reset;
 #[path = "new-sketch/steps.rs"]

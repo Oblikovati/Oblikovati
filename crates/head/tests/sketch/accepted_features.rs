@@ -53,6 +53,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "line-midpoint",
     "measure-entity-picking",
     "mirror",
+    "move",
     "new-sketch",
     "offset",
     "parallel",

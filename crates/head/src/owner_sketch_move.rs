@@ -18,6 +18,7 @@ use input::{is_cancel, move_pointer};
 pub(super) enum MoveStage {
     Geometry,
     Base,
+    ConfirmDimRelax([f64; 2]),
     ConfirmConstraintRemoval([f64; 2]),
     Target([f64; 2]),
     ZeroDisplacement,
@@ -28,6 +29,9 @@ pub(crate) struct SketchMoveState {
     pub generation: u64,
     pub(super) stage: MoveStage,
     pub(super) entities: Vec<SketchEntityId>,
+    pub(super) has_driving_dimensions: bool,
+    pub(super) relax_dimensions: bool,
+    pub(super) relax_non_equation_only: bool,
     pub(super) blocking_constraints: Vec<SketchConstraintId>,
     pub(super) remove_constraints: bool,
     pub(super) pointer: Option<[f64; 2]>,
@@ -62,7 +66,10 @@ impl<
             GuiSketchMoveAction::Start => self.start_sketch_move(),
             GuiSketchMoveAction::SetOptimizeSingle(value) => self.set_move_optimize_single(value),
             GuiSketchMoveAction::SetCopy(value) => self.set_move_copy(value),
+            GuiSketchMoveAction::SetDimPolicy(policy) => self.set_move_dim_policy(policy),
+            GuiSketchMoveAction::SetGeomPolicy(policy) => self.set_move_geom_policy(policy),
             GuiSketchMoveAction::ChooseBase => self.choose_move_base(),
+            GuiSketchMoveAction::RespondDimRelax(relax) => self.respond_move_dim_relax(relax),
             GuiSketchMoveAction::RespondConstraintRemoval(remove) => {
                 self.respond_move_constraint_removal(remove)
             }
@@ -88,6 +95,9 @@ impl<
             generation,
             stage: MoveStage::Geometry,
             entities: Vec::new(),
+            has_driving_dimensions: false,
+            relax_dimensions: false,
+            relax_non_equation_only: false,
             blocking_constraints: Vec::new(),
             remove_constraints: false,
             pointer: None,
@@ -120,6 +130,7 @@ impl<
         let stage = match tool.stage {
             MoveStage::Geometry => GuiSketchMoveStage::Geometry,
             MoveStage::Base => GuiSketchMoveStage::Base,
+            MoveStage::ConfirmDimRelax(_) => GuiSketchMoveStage::ConfirmDimRelax,
             MoveStage::ConfirmConstraintRemoval(_) => GuiSketchMoveStage::ConfirmConstraintRemoval,
             MoveStage::Target(_) => GuiSketchMoveStage::Target,
             MoveStage::ZeroDisplacement => GuiSketchMoveStage::ZeroDisplacement,
@@ -130,34 +141,9 @@ impl<
             selection_count: tool.entities.len(),
             optimize_single: self.sketch_memory.move_optimize_single,
             copy: self.sketch_memory.move_copy,
+            dim_policy: self.sketch_memory.move_dim_policy,
+            geom_policy: self.sketch_memory.move_geom_policy,
         })
-    }
-    fn cancel_move_rejection(&mut self) -> Result<bool, String> {
-        let Some(SketchToolState::Move(tool)) = &self.sketch_tool else {
-            return Err("move rejection: expected an active Move tool".into());
-        };
-        if !matches!(
-            tool.stage,
-            MoveStage::ZeroDisplacement | MoveStage::ConstrainedRejection
-        ) {
-            return Err(format!(
-                "move rejection {:?}: expected a rejected endpoint",
-                tool.stage
-            ));
-        }
-        let edit = tool.edit;
-        self.clear_geometric_picks(edit)?;
-        let Some(SketchToolState::Move(tool)) = self.sketch_tool.as_mut() else {
-            return Err("move rejection: expected an active Move tool".into());
-        };
-        tool.stage = MoveStage::Geometry;
-        tool.entities.clear();
-        tool.blocking_constraints.clear();
-        tool.remove_constraints = false;
-        tool.pointer = None;
-        tool.preview = None;
-        self.placement_notice("Move: Select geometry".into());
-        Ok(true)
     }
     fn set_move_copy(&mut self, value: bool) -> Result<bool, String> {
         let Some(SketchToolState::Move(tool)) = &self.sketch_tool else {
@@ -229,7 +215,10 @@ impl<
         if is_cancel(event) {
             return self.cancel_sketch_move(tool.edit);
         }
-        if matches!(tool.stage, MoveStage::ConfirmConstraintRemoval(_)) {
+        if matches!(
+            tool.stage,
+            MoveStage::ConfirmDimRelax(_) | MoveStage::ConfirmConstraintRemoval(_)
+        ) {
             self.sketch_tool = Some(SketchToolState::Move(tool));
             return false;
         }
@@ -264,7 +253,8 @@ impl<
             MoveStage::Geometry if click => self.move_select(tool, position, window),
             MoveStage::Base => self.move_base(tool, position, click, window),
             MoveStage::Target(base) => self.move_target(tool, base, position, click, window),
-            MoveStage::ConfirmConstraintRemoval(_)
+            MoveStage::ConfirmDimRelax(_)
+            | MoveStage::ConfirmConstraintRemoval(_)
             | MoveStage::ZeroDisplacement
             | MoveStage::ConstrainedRejection => Ok(false),
             _ => Ok(false),
@@ -340,7 +330,10 @@ impl<
                     window,
                 )
             });
-        let Some(base) = snapped.or(window.sketch_point(pixel, tool.edit.plane)?) else {
+        let Some(base) = snapped
+            .or_else(|| self.snap_move_sketch_point(tool.edit, pixel, window))
+            .or(window.sketch_point(pixel, tool.edit.plane)?)
+        else {
             return Ok(false);
         };
         tool.pointer = Some(base);
@@ -362,7 +355,10 @@ impl<
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
         tool.preview = None;
-        let Some(point) = window.sketch_point(pixel, tool.edit.plane)? else {
+        let Some(point) = self
+            .snap_move_sketch_point(tool.edit, pixel, window)
+            .or(window.sketch_point(pixel, tool.edit.plane)?)
+        else {
             return Ok(true);
         };
         tool.pointer = Some(point);
@@ -419,6 +415,7 @@ impl<
         if matches!(
             tool.stage,
             MoveStage::Geometry
+                | MoveStage::ConfirmDimRelax(_)
                 | MoveStage::ConfirmConstraintRemoval(_)
                 | MoveStage::ZeroDisplacement
                 | MoveStage::ConstrainedRejection
@@ -445,6 +442,7 @@ impl<
                 self.move_to_point(tool, base, position, true)?;
             }
             MoveStage::Geometry
+            | MoveStage::ConfirmDimRelax(_)
             | MoveStage::ConfirmConstraintRemoval(_)
             | MoveStage::ZeroDisplacement
             | MoveStage::ConstrainedRejection => {
@@ -479,6 +477,7 @@ impl<
             (Some(TriadPick::Target), _) => "Select the triad's new position",
             (None, MoveStage::Geometry) => "Move: Select geometry",
             (None, MoveStage::Base) => "Move: Select base point",
+            (None, MoveStage::ConfirmDimRelax(_)) => "Move: Relax dimensions?",
             (None, MoveStage::ConfirmConstraintRemoval(_)) => "Move: Remove constraints?",
             (None, MoveStage::Target(_)) => "Move: Select end point",
             (None, MoveStage::ZeroDisplacement | MoveStage::ConstrainedRejection) => {

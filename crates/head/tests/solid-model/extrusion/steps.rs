@@ -209,6 +209,14 @@ fn uncommitted_rectangle_preview(world: &mut ApplicationWorld) {
 
 #[when("Cancel is clicked")]
 fn cancel_extrusion(world: &mut ApplicationWorld) {
+    if super::diagnostics::window_geometry("Move could not be completed").is_some() {
+        let button = world
+            .run_in_window("Move could not be completed", "Cancel")
+            .center();
+        world.click(super::diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        return;
+    }
     if super::diagnostics::window_geometry("Rectangular Pattern").is_some() {
         let button = world
             .run_in_window("Rectangular Pattern", "Cancel")

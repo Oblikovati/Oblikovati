@@ -14,7 +14,10 @@ use oblikovati_viewport::ViewportPhysicalKey;
 fn given_finish_sketch_and_save(world: &mut ApplicationWorld) {
     let _ = world.app().owner.finish_sketch_edit();
     world.pump(Vec::new());
-    let path = h::MIRROR_MEM.with(|m| m.borrow().saved_path.clone().expect("saved path"));
+    let path = h::MIRROR_MEM
+        .with(|m| m.borrow().saved_path.clone())
+        .or_else(super::move_helpers::saved_path)
+        .expect("saved path");
     let document = world.active_id();
     oblikovati_api::client::Client::new(world.app().owner.document_host())
         .documents()

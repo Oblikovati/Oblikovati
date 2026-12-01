@@ -214,6 +214,17 @@ fn reopen_and_expand(world: &mut ApplicationWorld) {
 
 #[then("Always and Never remain selected")]
 fn always_never_remain(world: &mut ApplicationWorld) {
+    if let Some(st) = world.state().sketch_move {
+        assert_eq!(
+            st.dim_policy,
+            oblikovati_gui::GuiSketchMoveDimPolicy::Always
+        );
+        assert_eq!(
+            st.geom_policy,
+            oblikovati_gui::GuiSketchMoveGeomPolicy::Never
+        );
+        return;
+    }
     let st = world.state().sketch_stretch.expect("Stretch");
     assert_eq!(st.dim_policy, GuiSketchStretchDimPolicy::Always);
     assert_eq!(st.geom_policy, GuiSketchStretchGeomPolicy::Never);

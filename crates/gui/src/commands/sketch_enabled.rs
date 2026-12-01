@@ -200,29 +200,22 @@ pub(super) fn open_pattern(
 }
 
 pub(super) fn sketch_move(state: &GuiCommandState, action: crate::GuiSketchMoveAction) -> bool {
+    use crate::{GuiSketchMoveAction as A, GuiSketchMoveStage as S};
+    let st = state.sketch_move;
     match action {
-        crate::GuiSketchMoveAction::Start => state.sketch_at_ready && !state.transaction_open,
-        crate::GuiSketchMoveAction::Done => state.sketch_move.is_some(),
-        crate::GuiSketchMoveAction::SetOptimizeSingle(_)
-        | crate::GuiSketchMoveAction::SetCopy(_) => state
-            .sketch_move
-            .is_some_and(|status| status.stage == crate::GuiSketchMoveStage::Geometry),
-        crate::GuiSketchMoveAction::CancelRejection => state.sketch_move.is_some_and(|status| {
-            matches!(
-                status.stage,
-                crate::GuiSketchMoveStage::ZeroDisplacement
-                    | crate::GuiSketchMoveStage::ConstrainedRejection
-            )
-        }),
-        crate::GuiSketchMoveAction::RespondConstraintRemoval(_) => {
-            state.sketch_move.is_some_and(|status| {
-                status.stage == crate::GuiSketchMoveStage::ConfirmConstraintRemoval
-            })
+        A::Start => state.sketch_at_ready && !state.transaction_open,
+        A::Done | A::SetDimPolicy(_) | A::SetGeomPolicy(_) => st.is_some(),
+        A::SetOptimizeSingle(_) | A::SetCopy(_) => st.is_some_and(|s| s.stage == S::Geometry),
+        A::CancelRejection => {
+            st.is_some_and(|s| matches!(s.stage, S::ZeroDisplacement | S::ConstrainedRejection))
         }
-        crate::GuiSketchMoveAction::ChooseBase => {
-            state.sketch_move.is_some_and(|status| {
-                status.stage == crate::GuiSketchMoveStage::Geometry && status.selection_count > 0
-            }) && !state.transaction_open
+        A::RespondDimRelax(_) => st.is_some_and(|s| s.stage == S::ConfirmDimRelax),
+        A::RespondConstraintRemoval(_) => {
+            st.is_some_and(|s| s.stage == S::ConfirmConstraintRemoval)
+        }
+        A::ChooseBase => {
+            st.is_some_and(|s| s.stage == S::Geometry && s.selection_count > 0)
+                && !state.transaction_open
         }
     }
 }

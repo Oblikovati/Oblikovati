@@ -101,6 +101,18 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
         self.session
             .stretch_sketch_entities(sketch, entities, vector, options)
     }
+    /// Move sketch entities with optional constraint removal and dimension relaxation in one history step.
+    /// Example: `commands.move_sketch_entities_with_options(sketch, &[line], [0.5, 0.0], &crate::SketchStretchOptions::default())?;`.
+    pub fn move_sketch_entities_with_options(
+        &mut self,
+        sketch: DocumentSketchId,
+        entities: &[SketchEntityId],
+        vector: [f64; 2],
+        options: &crate::SketchStretchOptions,
+    ) -> Result<Vec<SketchEntityId>, CommandError<SketchError>> {
+        self.session
+            .move_sketch_entities_with_options(sketch, entities, vector, options)
+    }
     /// Offset sketch curves in one atomic history step.
     pub fn offset_sketch_curves(
         &mut self,
