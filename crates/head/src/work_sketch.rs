@@ -42,15 +42,11 @@ pub trait HeadSketchWork {
     }
     /// Start repeated block placement; example: `work.place_sketch_block_from_gui("Rib")?`.
     fn place_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
-        Err(format!(
-            "block {name:?}: expected an active sketch placement owner"
-        ))
+        missing_sketch_owner(&format!("block {name:?}"))
     }
     /// Group the selected sketch geometry; example: `work.create_sketch_block_from_gui("Block1")?`.
     fn create_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
-        Err(format!(
-            "block name {name:?}: expected an active sketch owner"
-        ))
+        missing_sketch_owner(&format!("block name {name:?}"))
     }
     /// Explode a selected browser placement; example: `work.explode_sketch_block_from_gui(document, sketch, instance)`.
     fn explode_sketch_block_from_gui(
@@ -59,8 +55,8 @@ pub trait HeadSketchWork {
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
         instance: oblikovati_model::sketch::SketchEntityId,
     ) -> Result<bool, String> {
-        Err(format!(
-            "block instance {instance:?} in sketch {sketch:?} of document {document}: expected an active sketch owner"
+        missing_sketch_owner(&format!(
+            "block instance {instance:?} in {sketch:?}/{document}"
         ))
     }
     /// Explode the block offered by a current canvas context; example: `work.explode_sketch_context_from_gui(token, instance)`.
@@ -69,9 +65,7 @@ pub trait HeadSketchWork {
         token: u64,
         instance: oblikovati_model::sketch::SketchEntityId,
     ) -> Result<bool, String> {
-        Err(format!(
-            "block context {token}, instance {instance:?}: expected an active sketch owner"
-        ))
+        missing_sketch_owner(&format!("block context {token}, instance {instance:?}"))
     }
     /// Apply a document sketch settings draft; example: `work.set_document_sketch_settings_from_gui(id, &old, &settings)?`.
     fn set_document_sketch_settings_from_gui(
@@ -280,11 +274,17 @@ pub trait HeadSketchWork {
         &mut self,
         document: u64,
         sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        _: &oblikovati_gui::GuiSketchLineStyle,
+        _: &GuiSketchLineStyle,
     ) -> Result<bool, String> {
         Err(format!(
             "sketch {sketch:?}, document {document}: expected a sketch style owner"
         ))
+    }
+    fn set_sketch_entity_format_from_gui(
+        &mut self,
+        _: &GuiSketchEntityFormatPatch,
+    ) -> Result<bool, String> {
+        missing_sketch_owner("GUI sketch entity format")
     }
     /// Change stored sketch visibility; example: `work.set_sketch_visibility_from_gui(document, sketch, false)?`.
     fn set_sketch_visibility_from_gui(

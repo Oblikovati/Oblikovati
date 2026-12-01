@@ -318,7 +318,7 @@ pub(super) fn build_entity(
     color: &Rgba,
     transient: bool,
 ) -> Result<SketchStructure, String> {
-    let kind = entity_line_style(entity);
+    let kind = entity_line_style(sketch, entity);
     match &entity.primitive {
         SketchDisplayPrimitive::Point(point) => {
             // Circle and arc centers read as center points whether or not a role was saved.
@@ -384,7 +384,22 @@ impl super::RenderView {
 
 use martensite_tkservice::graphic3d::Graphic3dStructureSource;
 
-fn entity_line_style(entity: &SketchDisplayEntity) -> AspectTypeOfLine {
+fn entity_line_style(
+    sketch: &ViewportSketchDisplay,
+    entity: &SketchDisplayEntity,
+) -> AspectTypeOfLine {
+    if let Some(format) = sketch
+        .geometry
+        .entity_format_overrides()
+        .get(&entity.entity)
+    {
+        match format.line_type.0.as_ref() {
+            "continuous" => return AspectTypeOfLine::Solid,
+            "dashed" | "hidden" => return AspectTypeOfLine::Dash,
+            "center" | "phantom" => return AspectTypeOfLine::Dotdash,
+            _ => {}
+        }
+    }
     curve_role_line_style(entity.construction, entity.centerline)
 }
 pub(super) fn curve_role_line_style(construction: bool, centerline: bool) -> AspectTypeOfLine {

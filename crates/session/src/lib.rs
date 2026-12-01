@@ -31,6 +31,8 @@ mod sketch_auto_names;
 mod sketch_construction;
 mod sketch_create;
 mod sketch_curve_format;
+mod sketch_entity_format;
+pub use sketch_entity_format::SketchEntityFormatPatch;
 mod sketch_dimension_create;
 mod sketch_dimension_delete;
 mod sketch_entity_delete;

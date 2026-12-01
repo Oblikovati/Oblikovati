@@ -477,7 +477,9 @@ impl GuiShellAction {
             | Self::StartSketchAt { .. } => state.authoring == GuiAuthoringContext::Part,
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
             Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
-            Self::ToggleSketchFormat(_) => sketch_enabled::format_available(state),
+            Self::ToggleSketchFormat(_) | Self::SetSketchEntityFormat(_) => {
+                sketch_enabled::format_available(state)
+            }
             Self::PlaceSketchTool(tool) => sketch_enabled::placement_available(state, *tool),
             Self::ConstrainSketch(_) | Self::FinishSketch => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
