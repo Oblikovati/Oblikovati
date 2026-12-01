@@ -82,6 +82,15 @@ fn file_menu_open(world: &mut ApplicationWorld) {
 #[when("I press Escape")]
 #[when("the user press Escape")]
 fn press_escape(world: &mut ApplicationWorld) {
+    if world.state().sketch_image.chooser.is_some() {
+        use crate::work_sketch::HeadSketchWork as _;
+        let _ = world
+            .app()
+            .owner
+            .sketch_image_from_gui(oblikovati_gui::GuiSketchImageAction::EscapeChooser);
+        world.pump(Vec::new());
+        return;
+    }
     let active = active_document(world);
     world.previous_document.get_or_insert(active);
     world.escape();

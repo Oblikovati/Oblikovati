@@ -20,7 +20,7 @@ mod images;
 mod spatial;
 pub use block_definitions::{SketchBlockDefinition, SketchBlockDefinitionRecipe};
 pub use block_instances::SketchBlockInstance;
-pub use images::SketchImage;
+pub use images::{SketchImage, SketchImageOrientation};
 mod translation;
 mod version;
 mod visibility;

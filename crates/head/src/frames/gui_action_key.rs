@@ -11,7 +11,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SelectBlockGeometry(_)
         | GuiShellAction::CreateSketchBlock(_)
         | GuiShellAction::PlaceSketchBlock(_)
-        | GuiShellAction::SketchBlock(_) => {
+        | GuiShellAction::SketchBlock(_)
+        | GuiShellAction::SketchImage(_) => {
             return None;
         }
         GuiShellAction::SetMarkingMenu(_)

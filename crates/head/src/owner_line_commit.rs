@@ -312,7 +312,8 @@ impl<
                 })
                 .sum()
         });
-        Some(structure.ok()?.degrees_of_freedom + extra_handle_dof + block_dof)
+        let image_dof = placed.map_or(0, |placed| placed.images().len() * 4);
+        Some(structure.ok()?.degrees_of_freedom + extra_handle_dof + block_dof + image_dof)
     }
     pub(super) fn sketch_hud_enabled(&self) -> bool {
         self.sketch_options.heads_up_display

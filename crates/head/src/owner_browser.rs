@@ -212,6 +212,7 @@ fn populate_browser(
         );
     browser.equation_curves =
         super::sketch_tools_gui::equation_curve::ops::browser_equation_curves(snapshot);
+    browser.images = super::sketch_tools_gui::sketch_image::props::browser_sketch_images(snapshot);
     browser.revolve_edits = super::owner_blend::owner_revolve::edit_seeds(snapshot);
     browser.coil_edits = super::owner_blend::owner_coil::edit_seeds(snapshot);
     browser.emboss_edits = super::owner_blend::owner_emboss::edit_seeds(snapshot);

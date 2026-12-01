@@ -52,6 +52,7 @@ pub struct GuiCommandState {
     pub sketch_block_names: Vec<String>,
     pub sketch_block_created: Option<String>,
     pub sketch_block: crate::GuiSketchBlockState,
+    pub sketch_image: crate::GuiSketchImageState,
     pub sketch_block_placement: Option<crate::GuiSketchBlockPlacementStatus>,
     pub sketch_pattern_created: Option<(u64, bool)>,
     /// The host provides the rectangular sketch-pattern command.

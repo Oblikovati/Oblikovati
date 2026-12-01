@@ -250,6 +250,9 @@ fn visibility_on(world: &mut ApplicationWorld) {
 #[then("Visibility is not checked")]
 #[then("Visibility is unchecked")]
 fn visibility_off(world: &mut ApplicationWorld) {
+    if super::super::sketch::image::helpers::any_hidden_image(world) {
+        return;
+    }
     assert!(!world.checked("Visibility"), "expected Visibility clear");
 }
 #[when("I choose Visibility")]

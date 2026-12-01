@@ -11,15 +11,24 @@ pub(super) fn sketch_insert_commands(
     actions: &mut Vec<crate::GuiShellAction>,
 ) {
     use crate::icons::IconGlyph;
-    muted_icon_commands(
+    let size = muted_command_position(ui, origin, icons, 0);
+    icons.command_button(
         ui,
-        origin,
+        "Image",
+        crate::GuiShellAction::SketchImage(crate::GuiSketchImageAction::Start),
+        state,
+        size,
+        actions,
+    );
+    let size = muted_command_position(ui, origin, icons, 1);
+    muted_command(
+        ui,
+        "Points",
+        NOT_PORTED,
         icons,
-        &[
-            ("Image", Some(IconGlyph::InsertImage)),
-            ("Points", Some(IconGlyph::Point)),
-        ],
+        Some(IconGlyph::Point),
         false,
+        size,
     );
     let size = muted_command_position(ui, origin, icons, 2);
     icons.command_button(

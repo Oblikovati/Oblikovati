@@ -77,15 +77,15 @@ fn decal_validates_image_and_face_refuses_planar_wrap_and_reopens_v49() {
         .sketches
         .add_image(
             DocumentSketchId(2),
-            SketchImage {
-                id: SketchEntityId(30),
-                reference: "fixtures/cad/decal/decal-pattern.png".into(),
-                anchor: [0.5, 0.5],
-                width: 1.0,
-                height: 1.0,
-                rotation: 0.0,
-                opacity: 1.0,
-            },
+            SketchImage::new(
+                SketchEntityId(30),
+                "fixtures/cad/decal/decal-pattern.png".into(),
+                [0.5, 0.5],
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+            ),
         )
         .unwrap();
     solve(&mut snapshot);

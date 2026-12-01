@@ -185,6 +185,8 @@ mod horizontal_points;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/targets.rs"]
 mod horizontal_targets;
+#[path = "image/mod.rs"]
+pub(super) mod image;
 #[path = "insert-block/mod.rs"]
 mod insert_block;
 #[path = "line/steps.rs"]

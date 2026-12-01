@@ -23,6 +23,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_block_from_gui(action)
         }
+        fn sketch_image_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchImageAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_image_from_gui(action)
+        }
         fn explode_sketch_block_from_gui(
             &mut self,
             document: u64,

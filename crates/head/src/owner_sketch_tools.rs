@@ -5,6 +5,8 @@ pub(crate) mod auto_dimension;
 pub(crate) mod bridge_curve;
 #[path = "owner_sketch_equation_curve.rs"]
 pub(crate) mod equation_curve;
+#[path = "owner_sketch_image.rs"]
+pub(crate) mod sketch_image;
 #[path = "owner_sketch_polygon.rs"]
 pub(crate) mod sketch_polygon;
 #[path = "owner_sketch_spline.rs"]

@@ -343,10 +343,10 @@ impl<
             .session(tool.edit.document)
             .map_err(|cause| cause.to_string())?;
         let snapshot = session.snapshot();
-        // A click on nothing starts the selection over, as Done would without closing the panel.
         let Some(pick) = measure_block::target(snapshot, tool.edit, pixel, window)? else {
-            tool.picks.clear();
-            tool.rows.clear();
+            super::sketch_tools_gui::sketch_image::props::measure_image_miss(
+                snapshot, tool, pixel, window,
+            );
             return Ok(true);
         };
         tool.add_pick(pick);

@@ -56,15 +56,15 @@ fn build_image(
     } else {
         request.opacity
     };
-    let image = SketchImage {
+    let image = SketchImage::new(
         id,
-        reference: request.ref_.clone(),
+        request.ref_.clone(),
         anchor,
         width,
         height,
         rotation,
         opacity,
-    };
+    );
     image.validate().map_err(api_error)?;
     Ok(image)
 }

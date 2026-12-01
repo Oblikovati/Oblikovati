@@ -19,6 +19,10 @@ pub(crate) mod equation_curve;
 pub(crate) mod fillet;
 pub(crate) mod freedom_glyphs;
 pub(crate) mod geometry_text;
+pub(crate) mod image_dialog;
+pub(crate) mod image_overlay;
+pub(crate) mod image_properties;
+pub(crate) mod image_state;
 pub(crate) mod inference_scope;
 #[path = "inspect.rs"]
 pub(crate) mod inspect;

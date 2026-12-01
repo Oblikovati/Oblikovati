@@ -276,14 +276,30 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let Some(hit) = self.resolve_sketch_hit(
+        let entity = if let Some(hit) = self.resolve_sketch_hit(
             tool.edit,
             pixel,
             window,
             super::sketch_picking::SketchPickFilter::Any,
-        )?
-        else {
-            return Ok(false);
+        )? {
+            hit.entity
+        } else {
+            let session = self
+                .files
+                .workspace()
+                .session(tool.edit.document)
+                .map_err(|e| e.to_string())?;
+            let Some((id, _, _)) =
+                crate::owner::sketch_tools_gui::sketch_image::props::image_boundary_pick(
+                    session.snapshot(),
+                    tool.edit,
+                    pixel,
+                    window,
+                )
+            else {
+                return Ok(false);
+            };
+            id
         };
         let single = self.sketch_memory.move_optimize_single;
         let mode = if single {
@@ -291,16 +307,16 @@ impl<
         } else {
             SelectionClickMode::Toggle
         };
-        self.store_sketch_click(tool.edit, Some(hit.entity), mode)?;
+        self.store_sketch_click(tool.edit, Some(entity), mode)?;
         if single {
             tool.entities.clear();
-            tool.entities.push(hit.entity);
+            tool.entities.push(entity);
             tool.stage = MoveStage::Base;
             self.placement_notice("Move: Select base point".into());
-        } else if let Some(index) = tool.entities.iter().position(|id| *id == hit.entity) {
+        } else if let Some(index) = tool.entities.iter().position(|id| *id == entity) {
             tool.entities.remove(index);
         } else {
-            tool.entities.push(hit.entity);
+            tool.entities.push(entity);
         }
         Ok(true)
     }
@@ -311,7 +327,20 @@ impl<
         click: bool,
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let Some(base) = window.sketch_point(pixel, tool.edit.plane)? else {
+        let snapped = self
+            .files
+            .workspace()
+            .session(tool.edit.document)
+            .ok()
+            .and_then(|session| {
+                crate::owner::sketch_tools_gui::sketch_image::props::image_corner_snap(
+                    session.snapshot(),
+                    tool.edit,
+                    pixel,
+                    window,
+                )
+            });
+        let Some(base) = snapped.or(window.sketch_point(pixel, tool.edit.plane)?) else {
             return Ok(false);
         };
         tool.pointer = Some(base);

@@ -173,14 +173,30 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let Some(hit) = self.resolve_sketch_hit(
+        let entity = if let Some(hit) = self.resolve_sketch_hit(
             tool.edit,
             pixel,
             window,
             crate::owner::sketch_picking::SketchPickFilter::Any,
-        )?
-        else {
-            return Ok(false);
+        )? {
+            hit.entity
+        } else {
+            let session = self
+                .files
+                .workspace()
+                .session(tool.edit.document)
+                .map_err(|e| e.to_string())?;
+            let Some((id, _, _)) =
+                crate::owner::sketch_tools_gui::sketch_image::props::image_boundary_pick(
+                    session.snapshot(),
+                    tool.edit,
+                    pixel,
+                    window,
+                )
+            else {
+                return Ok(false);
+            };
+            id
         };
         let single = self.sketch_memory.scale_optimize_single;
         let mode = if single {
@@ -188,16 +204,16 @@ impl<
         } else {
             SelectionClickMode::Toggle
         };
-        self.store_sketch_click(tool.edit, Some(hit.entity), mode)?;
+        self.store_sketch_click(tool.edit, Some(entity), mode)?;
         if single {
             tool.entities.clear();
-            tool.entities.push(hit.entity);
+            tool.entities.push(entity);
             tool.stage = ScaleStage::BasePoint;
             self.placement_notice("Scale: Select base point".into());
-        } else if let Some(index) = tool.entities.iter().position(|id| *id == hit.entity) {
+        } else if let Some(index) = tool.entities.iter().position(|id| *id == entity) {
             tool.entities.remove(index);
         } else {
-            tool.entities.push(hit.entity);
+            tool.entities.push(entity);
         }
         Ok(true)
     }
@@ -234,17 +250,24 @@ impl<
             .workspace()
             .session(edit.document)
             .map_err(|e| e.to_string())?;
-        let geometry = session
+        let placed = session
             .snapshot()
             .sketches
             .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
+            .map_err(|e| e.to_string())?;
+        let geometry = placed.geometry();
         let mut best: Option<(i64, [f64; 2])> = None;
         for pos in geometry
             .points()
             .iter()
             .map(|p| p.position)
+            .chain(
+                placed
+                    .images()
+                    .iter()
+                    .filter(|img| img.visible)
+                    .flat_map(|img| img.corners()),
+            )
             .chain(std::iter::once([0.0, 0.0]))
         {
             if let Ok(projected) = window.sketch_pixel(edit.plane, pos) {

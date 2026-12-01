@@ -58,6 +58,13 @@ macro_rules! desktop_document_work {
                 .open(request)
                 .map_err(|cause| cause.to_string())?;
             self.begin_document_loading(&request.full_document_name);
+            if let Ok(session) = self.files.workspace().session(opened.id) {
+                self.sketch_memory.image.resolve_link =
+                    crate::owner::sketch_tools_gui::sketch_image::props::check_missing_linked_images(
+                        session.snapshot(),
+                        std::path::Path::new(&request.full_document_name),
+                    );
+            }
             self.note_recent_file(&request.full_document_name);
             self.command_notice = Some(DesktopCommandNotice::DocumentOpened {
                 document: opened.id,

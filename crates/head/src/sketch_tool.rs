@@ -12,6 +12,7 @@ pub(crate) enum SketchToolState {
     Text(Box<crate::owner::sketch_text::SketchTextTool>),
     GeometryText(Box<crate::owner::sketch_text::geometry_text::SketchGeometryTextTool>),
     Block(Box<crate::owner::block_placement::SketchBlockPlacement>),
+    Image(Box<crate::owner::sketch_tools_gui::sketch_image::SketchImagePlacementState>),
     Move(Box<crate::owner::sketch_move::SketchMoveState>),
     Copy(Box<crate::owner::sketch_interaction::sketch_copy::SketchCopyState>),
     Rotate(Box<crate::owner::sketch_interaction::sketch_rotate::SketchRotateState>),
@@ -44,6 +45,7 @@ impl SketchToolState {
     pub(crate) fn context(&self) -> (u64, DocumentSketchId, u64) {
         match self {
             Self::Block(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::Image(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Move(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Copy(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Rotate(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
@@ -81,6 +83,7 @@ impl SketchToolState {
     pub(crate) fn label(&self) -> &'static str {
         match self {
             Self::Block(_) => "Place Block",
+            Self::Image(_) => "Image",
             Self::Move(_) => "Move",
             Self::Copy(_) => "Copy",
             Self::Rotate(_) => "Rotate",
