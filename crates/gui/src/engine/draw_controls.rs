@@ -399,7 +399,7 @@ impl GuiFrameEngine {
             &mut self.parameter_editor,
             &mut selected,
         );
-        crate::sketch_delete::append_keyboard_delete(ui, commands, self.home.active, &mut selected);
+        crate::sketch_delete::key(ui, commands, &self.home, &mut self.workspace, &mut selected);
         crate::application::document_tabs::document_keys(
             ui,
             keys.switch_document,

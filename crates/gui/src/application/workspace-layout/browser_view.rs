@@ -107,6 +107,7 @@ pub(crate) struct BrowserView {
     pub part_view_scale: crate::browser::browser_part_view_scale::PartViewScaleDialog,
     pub occurrence_suppression:
         crate::browser::browser_occurrence_suppression::OccurrenceSuppressionNotice,
+    pub sketch_delete: crate::sketch_delete::SketchDeleteConfirmation,
     pub hide_work_features: bool,
     /// Feature rows also say their operation and depth.
     pub show_extended_names: bool,
@@ -271,6 +272,7 @@ impl BrowserView {
             || self.feature_properties.needs_frame()
             || self.part_view_scale.needs_frame()
             || self.occurrence_suppression.needs_frame()
+            || self.sketch_delete.needs_frame()
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
         let suspended = state.browser.is_none();
@@ -282,6 +284,7 @@ impl BrowserView {
         self.relationships.sync_before_docking(state, suspended);
         self.part_view_scale.sync_before_docking(state, suspended);
         self.occurrence_suppression.sync_before_docking(state);
+        self.sketch_delete.sync_before_docking(state);
     }
     /// Draw browser-owned windows independently of the current tree filter.
     pub(crate) fn dialogs(
@@ -298,6 +301,7 @@ impl BrowserView {
         self.part_view_scale.panel(ui, state.document, actions);
         self.occurrence_suppression
             .panel(ui, state.document, actions);
+        self.sketch_delete.panel(ui, state.document, actions);
     }
     /// A row chosen in the Relationships dialog reads as chosen in the tree.
     pub(crate) fn follow_relationships(&mut self) {

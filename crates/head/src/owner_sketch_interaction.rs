@@ -28,6 +28,8 @@ pub(crate) mod sketch_split;
 pub(crate) mod sketch_stretch;
 #[path = "owner_sketch_trim.rs"]
 pub(crate) mod sketch_trim;
+#[path = "owner_sketch_window_select.rs"]
+pub(crate) mod sketch_window_select;
 use crate::{HeadWindow, placement_input::SketchPlacementState, sketch_tool::SketchToolState};
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_viewport::ViewportEvent;
@@ -230,7 +232,21 @@ impl<
                     if handled {
                         Ok(true)
                     } else {
+                        self.sketch_select_all_key(event)
+                    }
+                })
+                .and_then(|handled| {
+                    if handled {
+                        Ok(true)
+                    } else {
                         self.sketch_ready_key(event)
+                    }
+                })
+                .and_then(|handled| {
+                    if handled {
+                        Ok(true)
+                    } else {
+                        self.process_sketch_window_select(event, window)
                     }
                 }) {
                 Ok(true) => true,

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Named support selection and cancellation in `features/sketch/new-sketch`.
+#[path = "delete.rs"]
+mod delete;
 use super::super::{ApplicationWorld, diagnostics, viewport_orientation};
 use cucumber::{given, then, when};
 use oblikovati_gui::GuiAuthoringContext;

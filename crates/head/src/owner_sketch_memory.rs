@@ -38,6 +38,8 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub offset_constrain_offset: bool,
     pub clipboard: Option<crate::owner::sketch_interaction::sketch_copy::SketchClipboardPayload>,
     pub last_pointer: Option<[f64; 2]>,
+    pub window_select:
+        Option<crate::owner::sketch_interaction::sketch_window_select::SketchWindowSelectState>,
     /// Where relative values are measured from; none means the sketch origin.
     pub triad: Option<[f64; 2]>,
     pub triad_pick: Option<TriadPick>,
@@ -102,6 +104,7 @@ impl Default for SketchCommandMemory {
             offset_constrain_offset: true,
             clipboard: None,
             last_pointer: None,
+            window_select: None,
             triad: None,
             triad_pick: None,
             context: None,
