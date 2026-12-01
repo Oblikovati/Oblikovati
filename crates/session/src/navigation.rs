@@ -15,6 +15,11 @@ impl<O: TransactionObserver> DocumentSession<O> {
         }
         self.undo_display_checked()
     }
+    /// Discard any pending redo steps when opening an edit command.
+    pub fn clear_redo(&mut self) {
+        self.history.clear_redo();
+    }
+
     /// Undo an ordinary step and return its accepted generation transition.
     /// Example: `session.undo_with_transition()?` after capturing a candidate.
     pub fn undo_with_transition(

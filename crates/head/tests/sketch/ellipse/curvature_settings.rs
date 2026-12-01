@@ -169,6 +169,16 @@ fn cancel(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if world.state().sketch_circular_pattern.is_some() {
+        let pos = super::super::diagnostics::pointer_pixels(
+            world
+                .run_in_window("Circular Pattern###sketch-circular-pattern", "Cancel")
+                .center(),
+        );
+        world.click(pos);
+        world.pump(Vec::new());
+        return;
+    }
     if world
         .state()
         .sketch_polygon

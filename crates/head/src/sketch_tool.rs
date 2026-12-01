@@ -20,6 +20,9 @@ pub(crate) enum SketchToolState {
     Split(Box<crate::owner::sketch_interaction::sketch_split::SketchSplitState>),
     Offset(Box<crate::owner::sketch_interaction::sketch_offset::SketchOffsetState>),
     Mirror(Box<crate::owner::sketch_interaction::sketch_mirror::SketchMirrorState>),
+    CircularPattern(
+        Box<crate::owner::sketch_interaction::sketch_circular_pattern::SketchCircularPatternState>,
+    ),
     ProjectGeometry(
         Box<crate::owner::sketch_interaction::sketch_project_geometry::SketchProjectGeometryState>,
     ),
@@ -45,6 +48,7 @@ impl SketchToolState {
             Self::Split(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Offset(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Mirror(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::CircularPattern(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::ProjectGeometry(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Placement(tool) => (tool.document, tool.sketch, tool.generation),
             Self::Text(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
@@ -75,6 +79,7 @@ impl SketchToolState {
             Self::Split(_) => "Split",
             Self::Offset(_) => "Offset",
             Self::Mirror(_) => "Mirror",
+            Self::CircularPattern(_) => "Circular Pattern",
             Self::ProjectGeometry(_) => "Project Geometry",
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",
@@ -104,6 +109,7 @@ impl SketchToolState {
             Self::Scale(tool) if tool.accepts_geometry() => Some(tool.edit),
             Self::Stretch(tool) if tool.accepts_geometry() => Some(tool.edit),
             Self::Mirror(tool) if tool.accepts_geometry() => Some(tool.edit),
+            Self::CircularPattern(tool) if tool.accepts_geometry() => Some(tool.edit),
             _ => None,
         }
     }
@@ -134,6 +140,7 @@ impl SketchToolState {
                 | Self::Split(_)
                 | Self::Offset(_)
                 | Self::Mirror(_)
+                | Self::CircularPattern(_)
         )
     }
     pub(crate) fn transform_preview(
@@ -153,6 +160,7 @@ impl SketchToolState {
             Self::Split(tool) => Some((tool.edit, tool.generation, &tool.preview)),
             Self::Offset(tool) => Some((tool.edit, tool.generation, &tool.preview)),
             Self::Polygon(tool) => Some((tool.edit, tool.generation, &tool.preview)),
+            Self::CircularPattern(tool) => Some((tool.edit, tool.generation, &tool.preview)),
             _ => None,
         }
     }

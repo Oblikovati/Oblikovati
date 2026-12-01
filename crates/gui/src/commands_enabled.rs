@@ -68,6 +68,7 @@ impl GuiShellAction {
             Self::SketchMove(action) => sketch_enabled::sketch_move(state, *action),
             Self::SketchCopy(action) => sketch_enabled::sketch_copy(state, *action),
             Self::SketchRotate(action) => sketch_enabled::sketch_rotate(state, action),
+            Self::SketchCircularPattern(a) => sketch_enabled::sketch_circular_pattern(state, a),
             Self::SketchScale(action) => sketch_enabled::sketch_scale(state, action),
             Self::SketchStretch(action) => sketch_enabled::sketch_stretch(state, action),
             Self::SketchMirror(action) => sketch_enabled::sketch_mirror(state, action),

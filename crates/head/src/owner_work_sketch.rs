@@ -2,10 +2,10 @@
 use super::*;
 use oblikovati_gui::{
     GuiCurvatureAction, GuiLineCommand, GuiOriginPlaneKind, GuiSketchChamferAction,
-    GuiSketchEntityFormatPatch, GuiSketchExtendAction, GuiSketchLineStyle, GuiSketchMirrorAction,
-    GuiSketchOffsetAction, GuiSketchPolygonAction, GuiSketchProjectGeometryAction, GuiSketchRepeat,
-    GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTool, GuiSketchTrimAction,
-    GuiSplineAction,
+    GuiSketchCircularPatternAction, GuiSketchEntityFormatPatch, GuiSketchExtendAction,
+    GuiSketchLineStyle, GuiSketchMirrorAction, GuiSketchOffsetAction, GuiSketchPolygonAction,
+    GuiSketchProjectGeometryAction, GuiSketchRepeat, GuiSketchSplitAction, GuiSketchStretchAction,
+    GuiSketchTool, GuiSketchTrimAction, GuiSplineAction,
 };
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
@@ -386,6 +386,9 @@ impl<
     fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
         self.sketch_mirror_command(action)
     }
+    fn sketch_circ_pattern(&mut self, a: GuiSketchCircularPatternAction) -> Result<bool, String> {
+        self.sketch_circular_pattern_command(a)
+    }
     fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         self.sketch_curvature_command(action)
     }
@@ -438,15 +441,9 @@ impl<
             GuiSketchTool::Text => self.start_sketch_text(document, sketch)?,
             GuiSketchTool::Polygon => self.start_sketch_polygon(document, sketch)?,
             _ => {
-                let scale = self
-                    .files
-                    .workspace()
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot()
-                    .parameters
-                    .units()
-                    .working_scale();
+                let ws = self.files.workspace();
+                let s = ws.session(document).map_err(|c| c.to_string())?;
+                let scale = s.snapshot().parameters.units().working_scale();
                 self.start_sketch_placement(document, sketch, gui_placement_tool(tool, scale)?)?;
             }
         }

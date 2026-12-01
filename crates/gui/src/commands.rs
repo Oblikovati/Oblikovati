@@ -82,6 +82,7 @@ pub enum GuiShellAction {
     SketchMove(crate::GuiSketchMoveAction),
     SketchCopy(crate::GuiSketchCopyAction),
     SketchRotate(crate::GuiSketchRotateAction),
+    SketchCircularPattern(crate::GuiSketchCircularPatternAction),
     SketchScale(crate::GuiSketchScaleAction),
     SketchStretch(crate::GuiSketchStretchAction),
     SketchMirror(crate::GuiSketchMirrorAction),

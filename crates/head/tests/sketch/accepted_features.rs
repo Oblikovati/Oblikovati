@@ -45,6 +45,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "new-sketch",
     "offset",
     "parallel",
+    "pattern-circular",
     "perpendicular",
     "point",
     "polygon",

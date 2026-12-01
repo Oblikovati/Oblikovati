@@ -432,6 +432,9 @@ pub trait HeadSketchWork {
     fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch mirror {action:?}"))
     }
+    fn sketch_circ_pattern(&mut self, a: GuiSketchCircularPatternAction) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch circular pattern {a:?}"))
+    }
     fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch curvature {action:?}"))
     }
@@ -465,11 +468,9 @@ pub trait HeadSketchWork {
     fn dimension_tool_from_gui(&mut self, action: &GuiDimensionAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("dimension action {action:?}"))
     }
-    /// Start a checked geometric constraint tool; example: `work.constrain_sketch_from_gui(GuiSketchConstraint::Horizontal)?;`.
     fn constrain_sketch_from_gui(&mut self, choice: GuiSketchConstraint) -> Result<bool, String> {
         missing_sketch_owner(&format!("constraint {choice:?}"))
     }
-    /// Enter or finish the owner sketch edit; example: `work.edit_sketch_from_gui(true)?`.
     fn edit_sketch_from_gui(&mut self, start: bool) -> Result<bool, String> {
         missing_sketch_owner(&format!("GUI sketch start={start}"))
     }
@@ -477,7 +478,6 @@ pub trait HeadSketchWork {
     fn take_sketch_scene(&mut self) -> Result<Option<crate::HeadSketchSceneUpdate>, String> {
         Ok(None)
     }
-    /// Set the session's committed sketch overlay switch, as in Object Visibility.
     fn set_sketch_overlays(&mut self, _visible: bool) -> bool {
         false
     }

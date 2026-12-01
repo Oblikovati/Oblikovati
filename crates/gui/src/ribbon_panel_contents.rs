@@ -50,14 +50,14 @@ pub(crate) fn draw_panel_content(
             );
             let (position, size) = owners.icons.appearance.cell(1);
             owners.icons.cursor(ui, origin, position);
-            let unavailable = ui.begin_disabled(true);
-            owners.icons.button(
+            owners.icons.command_button(
                 ui,
                 "Circular",
-                crate::icons::IconGlyph::CircularPattern,
+                GuiShellAction::SketchCircularPattern(crate::GuiSketchCircularPatternAction::Start),
+                state,
                 size,
+                actions,
             );
-            drop(unavailable);
             let (position, size) = owners.icons.appearance.cell(2);
             owners.icons.cursor(ui, origin, position);
             owners.icons.command_button(
