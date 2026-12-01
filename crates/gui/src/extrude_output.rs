@@ -16,11 +16,22 @@ const OPERATIONS: [(Option<PrismBoolean>, &str, IconGlyph); 4] = [
     (None, "New Solid", IconGlyph::ExtrudeNewSolid),
 ];
 
-pub(crate) fn single_body(state: &GuiCommandState) -> bool {
+pub(crate) fn has_solid_body(state: &GuiCommandState) -> bool {
     state
         .browser
         .as_ref()
-        .is_some_and(|browser| browser.bodies.len() == 1)
+        .is_some_and(|browser| !browser.bodies.is_empty())
+}
+
+pub(crate) fn boolean_target_available(state: &GuiCommandState, target_body: Option<&str>) -> bool {
+    let Some(browser) = &state.browser else {
+        return false;
+    };
+    match browser.bodies.as_slice() {
+        [] => false,
+        [only] => target_body.is_none_or(|key| only.key == key),
+        many => target_body.is_some_and(|key| many.iter().any(|body| body.key == key)),
+    }
 }
 
 impl ExtrudeDialog {
@@ -126,8 +137,12 @@ impl ExtrudeDialog {
         let Some(browser) = &state.browser else {
             return false;
         };
-        let previous = (self.operation, self.flip_side_to_cut);
-        let boolean_available = single_body(state);
+        let previous = (
+            self.operation,
+            self.flip_side_to_cut,
+            self.target_body.clone(),
+        );
+        let boolean_available = !browser.bodies.is_empty();
         let through_all = self.reference.through_all();
         if through_all {
             self.operation = Some(PrismBoolean::Cut);
@@ -137,10 +152,45 @@ impl ExtrudeDialog {
         if self.operation != Some(PrismBoolean::Cut) {
             self.flip_side_to_cut = false;
         }
+        if self.operation.is_some() && browser.bodies.len() > 1 {
+            let valid = self
+                .target_body
+                .as_deref()
+                .is_some_and(|key| browser.bodies.iter().any(|body| body.key == key));
+            if !valid {
+                self.target_body = browser.bodies.first().map(|body| body.key.clone());
+            }
+        } else {
+            self.target_body = None;
+        }
         if !ui.collapsing_header("Output", imgui::TreeNodeFlags::DEFAULT_OPEN) {
-            return (self.operation, self.flip_side_to_cut) != previous;
+            return (
+                self.operation,
+                self.flip_side_to_cut,
+                self.target_body.clone(),
+            ) != previous;
         }
         self.draw_operation(ui, icons, boolean_available, through_all);
+        if self.operation.is_some() && browser.bodies.len() > 1 {
+            crate::theme::property_label(ui, "Solids");
+            let current = self
+                .target_body
+                .as_deref()
+                .and_then(|key| browser.bodies.iter().find(|body| body.key == key))
+                .map_or("Select Solid", |body| body.name.as_str());
+            ui.set_next_item_width(-1.);
+            if let Some(_combo) = ui.begin_combo("##extrude-solids", current) {
+                for body in &browser.bodies {
+                    if ui
+                        .selectable_config(&body.name)
+                        .selected(self.target_body.as_deref() == Some(body.key.as_str()))
+                        .build()
+                    {
+                        self.target_body = Some(body.key.clone());
+                    }
+                }
+            }
+        }
         if self.operation == Some(PrismBoolean::Cut) {
             ui.checkbox("Flip side to cut", &mut self.flip_side_to_cut);
         }
@@ -150,7 +200,11 @@ impl ExtrudeDialog {
                 .hint(format!("Solid{}", browser.bodies.len() + 1))
                 .build();
         }
-        (self.operation, self.flip_side_to_cut) != previous
+        (
+            self.operation,
+            self.flip_side_to_cut,
+            self.target_body.clone(),
+        ) != previous
     }
 
     fn draw_operation(

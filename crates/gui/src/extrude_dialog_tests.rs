@@ -101,3 +101,61 @@ fn edit_seed_keeps_its_source_and_new_extrusion_clears_edit_mode() {
     assert_eq!(dialog.distance, "10.00 mm");
     assert_eq!(dialog.direction, GuiExtrudeDirection::Positive);
 }
+
+#[test]
+fn multibody_boolean_preview_requires_explicit_target_body() {
+    use crate::{GuiBrowserBody, GuiExtrudePreview};
+    use oblikovati_model::feature::{FeatureId, sketch_prism::PrismBoolean};
+    let mut state = part();
+    state.document_generation = Some(3);
+    let make_preview = |target_body: Option<&str>| {
+        GuiShellAction::PreviewExtrude(Some(GuiExtrudePreview {
+            generation: Some(3),
+            document: 7,
+            sketch: DocumentSketchId(4),
+            profile: 0,
+            additional_profiles: Vec::new(),
+            distance: "10 mm".into(),
+            second_distance: None,
+            direction: GuiExtrudeDirection::Positive,
+            operation: Some(PrismBoolean::Cut),
+            target_body: target_body.map(str::to_owned),
+            reference_extent: None,
+            flip_side_to_cut: false,
+        }))
+    };
+
+    // 0 bodies: boolean disabled.
+    assert!(!make_preview(None).dispatchable(&state));
+
+    // 1 body: implicit target allowed, matching key allowed, wrong key rejected.
+    state.browser.as_mut().unwrap().bodies.push(GuiBrowserBody {
+        feature: FeatureId(1),
+        name: "Solid1".into(),
+        key: "aa01".into(),
+        index: 0,
+        faces: 6,
+        visible: true,
+        appearance: String::new(),
+        physical: None,
+    });
+    assert!(make_preview(None).dispatchable(&state));
+    assert!(make_preview(Some("aa01")).dispatchable(&state));
+    assert!(!make_preview(Some("bb02")).dispatchable(&state));
+
+    // 2 bodies: explicit target body required and must match one of the bodies.
+    state.browser.as_mut().unwrap().bodies.push(GuiBrowserBody {
+        feature: FeatureId(2),
+        name: "Solid2".into(),
+        key: "bb02".into(),
+        index: 1,
+        faces: 6,
+        visible: true,
+        appearance: String::new(),
+        physical: None,
+    });
+    assert!(!make_preview(None).dispatchable(&state));
+    assert!(make_preview(Some("aa01")).dispatchable(&state));
+    assert!(make_preview(Some("bb02")).dispatchable(&state));
+    assert!(!make_preview(Some("cc03")).dispatchable(&state));
+}

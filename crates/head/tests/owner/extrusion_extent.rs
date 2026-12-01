@@ -95,6 +95,7 @@ fn gui_directional_extent_and_flip_side_to_cut_match_api_parity() {
         second_distance: None,
         direction: GuiExtrudeDirection::Positive,
         operation: None,
+        target_body: None,
         reference_extent: Some(GuiExtrudeReferenceExtent::Directional {
             first: GuiExtrudeEndCondition::OffsetFromSurface {
                 target: face,

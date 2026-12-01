@@ -13,7 +13,7 @@ mod distance_editor;
 pub(crate) use distance_editor::ExtrudePanelControls;
 #[path = "extrude_output.rs"]
 mod output;
-pub(crate) use output::single_body;
+pub(crate) use output::{boolean_target_available, has_solid_body};
 #[path = "extrude_panel.rs"]
 mod panel;
 #[path = "extrude_pending.rs"]
@@ -55,6 +55,7 @@ pub(crate) struct ExtrudeDialog {
     presets: presets::ExtrudePresets,
     reference: reference::ReferenceDraft,
     operation: Option<oblikovati_model::feature::sketch_prism::PrismBoolean>,
+    target_body: Option<String>,
     flip_side_to_cut: bool,
     body_name: String,
     match_shape: bool,
@@ -94,6 +95,7 @@ impl ExtrudeDialog {
             self.handle = Default::default();
             self.taper = None;
             self.operation = None;
+            self.target_body = None;
             self.flip_side_to_cut = false;
             self.preview_hidden = false;
             self.profile_pick_sketch = None;
@@ -130,6 +132,7 @@ impl ExtrudeDialog {
         self.direction = seed.direction;
         self.reference = Default::default();
         self.operation = None;
+        self.target_body = None;
         self.edit_feature = Some(feature);
         self.attempted = None;
         self.commit_error = None;
@@ -366,6 +369,7 @@ impl ExtrudeDialog {
                 second_distance: None,
                 direction: self.direction,
                 operation: self.operation.or_else(|| self.reference_operation()),
+                target_body: self.target_body.clone(),
                 reference_extent: Some(self.reference.request(&self.distance)?),
                 flip_side_to_cut: self.flip_side_to_cut,
             });
@@ -394,6 +398,7 @@ impl ExtrudeDialog {
             second_distance: self.active_second_distance().map(str::to_owned),
             direction: self.direction,
             operation: self.operation,
+            target_body: self.target_body.clone(),
             reference_extent,
             flip_side_to_cut: self.flip_side_to_cut,
         })
@@ -452,6 +457,7 @@ impl ExtrudeDialog {
         self.start_without_sketch = false;
         self.set_document(Some(request.document));
         self.operation = request.operation;
+        self.target_body = request.target_body.clone();
         self.attempted = None;
         self.commit_error = Some(cause.into());
     }

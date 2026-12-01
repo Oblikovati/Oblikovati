@@ -4,6 +4,7 @@
 mod extrude_end_conditions {
     pub(crate) mod fixture;
     mod piston_replay;
+    mod target_body;
 }
 use extrude_end_conditions::fixture::Fixture;
 use serde_json::json;

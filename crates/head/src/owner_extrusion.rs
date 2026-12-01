@@ -195,6 +195,7 @@ impl<
                     .operation
                     .map(|op| op.to_string().to_ascii_lowercase())
                     .unwrap_or_default(),
+                target_body: draft.target_body.clone().unwrap_or_default(),
                 flip_side_to_cut: draft.flip_side_to_cut,
                 ..Default::default()
             };
@@ -208,6 +209,7 @@ impl<
         let mut args = oblikovati_automation::ExtrudeArgs::from(&wire);
         if let Some(operation) = draft.operation {
             args.operation = operation.to_string().to_ascii_lowercase();
+            args.target_body = draft.target_body.clone().unwrap_or_default();
         }
         args.flip_side_to_cut = draft.flip_side_to_cut;
         Ok(args)
@@ -230,6 +232,7 @@ impl<
         }
         let needs_extended = !draft.additional_profiles.is_empty()
             || draft.flip_side_to_cut
+            || draft.target_body.is_some()
             || matches!(
                 draft.reference_extent,
                 Some(oblikovati_gui::GuiExtrudeReferenceExtent::Directional { .. })
