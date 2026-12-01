@@ -85,6 +85,10 @@ impl Default for super::SpatialLineToolState {
             constraint_visibility: Default::default(),
             coincident_error: false,
             selected_line: None,
+            hovered_line: None,
+            hovered_axis_constraint: None,
+            planar_selection: None,
+            hovered_planar: None,
             reposition_preview: false,
             selected_constraint: None,
             pick_cue: None,
@@ -357,19 +361,6 @@ fn pick_connected_line(
 }
 
 impl super::SpatialLineToolState {
-    pub(in crate::owner) fn has_ready_selection(&self) -> bool {
-        self.selected_line.is_some()
-            || self.selected_constraint.is_some()
-            || self.arc.selected_arc.is_some()
-            || self.arc.selected_point.is_some()
-            || self.spline.has_selection()
-            || self.include_geometry.selected_curve.is_some()
-            || self.equation_curve.selected_curve.is_some()
-            || self.helix.has_selection()
-            || self.bend.selected_annotation.is_some()
-            || self.bend.selected_axis_constraint.is_some()
-    }
-
     pub(in crate::owner) fn preview_endpoint(&self) -> Option<[f64; 3]> {
         let (start, _, _) = self.first_point?;
         if let Some(len_mm) = super::super::pick::parse_leading_number(&self.length_text)

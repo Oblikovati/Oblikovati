@@ -80,6 +80,24 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         },
     },
     SearchableCommand {
+        label: "Coincident",
+        category: "3D Sketch > Constrain > Coincident",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartCoincident),
+    },
+    SearchableCommand {
+        label: "Coincident",
+        category: "Route > Constrain > Coincident",
+        keywords: "",
+        action: || GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartCoincident),
+    },
+    SearchableCommand {
+        label: "Coincident",
+        category: "Sketch > Constrain > Coincident",
+        keywords: "",
+        action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Coincident),
+    },
+    SearchableCommand {
         label: "Perpendicular",
         category: "3D Sketch > Constrain > Perpendicular",
         keywords: "",

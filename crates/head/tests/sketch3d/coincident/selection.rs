@@ -244,6 +244,13 @@ fn constraint_context_displays_items(world: &mut ApplicationWorld) {
 #[when("the user presses Escape to dismiss the context menu")]
 fn press_escape_dismiss_context_menu(world: &mut ApplicationWorld) {
     press_key(world, ViewportPhysicalKey::Escape);
+    if world
+        .state()
+        .spatial_line
+        .is_some_and(|st| st.hovered_axis_constraint.is_some() || st.hovered_line.is_some())
+    {
+        press_key(world, ViewportPhysicalKey::Escape);
+    }
 }
 
 #[when("the user clicks the same point")]

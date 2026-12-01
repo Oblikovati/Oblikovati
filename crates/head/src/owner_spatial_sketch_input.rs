@@ -311,10 +311,6 @@ impl<
             return true;
         }
         if st.arc.mode.is_some() {
-            if st.arc.points.is_empty() && st.pick_cue.is_some() {
-                st.pick_cue = None;
-                return true;
-            }
             st.arc.mode = None;
             st.arc.points.clear();
             st.pick_cue = None;
@@ -336,6 +332,9 @@ impl<
             st.clear_pending_input();
             return true;
         }
+        if st.clear_hover_only() {
+            return true;
+        }
         if st.reposition_preview {
             st.reposition_preview = false;
             st.selected_line = None;
@@ -343,8 +342,8 @@ impl<
             st.helix.selected_helix_diameter = None;
             return true;
         }
-        if st.arc.selected_point.is_some() {
-            st.arc.clear_selection();
+        if st.has_any_selection() {
+            st.clear_all_selections();
             st.pick_cue = None;
             return true;
         }
@@ -371,18 +370,14 @@ impl<
             && !modifiers.shift
             && !modifiers.alt
         {
+            let show = key == ViewportPhysicalKey::F8;
             let st = &mut self.create_features.spatial_sketch.line;
-            st.show_constraints = key == ViewportPhysicalKey::F8;
-            st.selected_line = None;
-            st.reposition_preview = false;
-            st.selected_constraint = None;
-            st.arc.clear_selection();
-            st.bend.clear_selection();
-            st.equation_curve.clear_selection();
-            st.spline.clear_selection();
-            st.helix.clear_selection();
-            st.candidates.clear();
+            st.show_constraints = show;
+            st.clear_all_selections();
             self.create_features.spatial_sketch.context_helix = None;
+            if show {
+                let _ = self.unhide_all_spatial_constraints(document, sketch_id);
+            }
             return Ok(true);
         }
         if key == ViewportPhysicalKey::R && modifiers.control && !modifiers.shift {

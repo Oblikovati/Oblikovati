@@ -87,6 +87,9 @@ mod sketch3d_point;
 #[path = "../sketch3d/project_to_surface/steps.rs"]
 mod sketch3d_project_to_surface;
 #[cfg(target_os = "linux")]
+#[path = "../sketch3d/shared_tool_lifecycle/steps.rs"]
+mod sketch3d_shared_tool_lifecycle;
+#[cfg(target_os = "linux")]
 #[path = "../sketch3d/show_constraints/steps.rs"]
 mod sketch3d_show_constraints;
 #[cfg(target_os = "linux")]
