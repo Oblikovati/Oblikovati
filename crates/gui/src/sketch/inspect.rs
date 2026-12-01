@@ -234,6 +234,20 @@ fn center_point_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
         None => GuiShellAction::ToggleCenterPointFormat,
     });
 }
+fn snap_to_grid_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    let Some(options) = state.sketch_options.as_ref() else {
+        return;
+    };
+    if ui
+        .menu_item_config("Snap to Grid")
+        .selected(options.snap_to_grid)
+        .build()
+    {
+        let mut updated = options.clone();
+        updated.snap_to_grid = !options.snap_to_grid;
+        actions.push(GuiShellAction::SetSketchOptions(updated));
+    }
+}
 fn delete_selection_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     let action = GuiShellAction::DeleteSketchSelection;
     if ui
@@ -384,6 +398,7 @@ pub(crate) fn canvas_menu(
     select_other_row(ui, state, actions);
     isolation_rows(ui, state, actions);
     super::freedom_glyphs::context_menu_row(ui, state, actions);
+    snap_to_grid_row(ui, state, actions);
     if ui.menu_item("Measure") {
         actions.push(GuiShellAction::Inspect(GuiInspectAction::StartMeasure));
     }

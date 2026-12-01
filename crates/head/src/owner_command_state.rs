@@ -114,6 +114,7 @@ impl<
             active_sketch: active_edit.map(|edit| edit.sketch),
             active_sketch_plane: active_edit.map(|edit| edit.plane),
             sketch_axes: Vec::new(),
+            sketch_grid: Default::default(),
             documents: self.gui_document_rows()?,
             document_model_states: self.gui_document_model_states()?,
             document_storage: self.gui_document_storage()?,

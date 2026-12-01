@@ -28,7 +28,7 @@ fn sketch_preferences_change_the_owned_application_options() {
     click_shell_position(
         &mut window,
         &mut owner,
-        application_bdd::rendered_label_center("Show grid in sketch"),
+        application_bdd::rendered_label_center("Grid lines"),
     );
     assert!(
         owner
@@ -75,7 +75,7 @@ fn escaping_sketch_preferences_discards_the_pending_edit() {
     let mut owner = native_owner_at(native.wake.clone(), preferences.path()).unwrap();
     let mut window = scripted_window(native);
     crate::frames::run_frames(&mut window, HeadOptions { frames: Some(3) }, &mut owner).unwrap();
-    for label in ["Tools", "Application Options", "Show grid in sketch"] {
+    for label in ["Tools", "Application Options", "Grid lines"] {
         click_shell_position(
             &mut window,
             &mut owner,
@@ -95,7 +95,7 @@ fn escaping_sketch_preferences_discards_the_pending_edit() {
         })
         .collect();
     crate::frames::run_frames(&mut window, HeadOptions { frames: Some(3) }, &mut owner).unwrap();
-    for label in ["Application Options", "Show grid in sketch", "Apply"] {
+    for label in ["Application Options", "Grid lines", "Apply"] {
         click_shell_position(
             &mut window,
             &mut owner,

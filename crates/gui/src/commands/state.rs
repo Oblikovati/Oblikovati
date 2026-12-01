@@ -59,6 +59,8 @@ pub struct GuiCommandState {
     pub active_sketch_plane: Option<oblikovati_model::sketch::SketchPlane>,
     /// Sketch axes projected into framebuffer pixels by the desktop frame.
     pub sketch_axes: Vec<[[i32; 2]; 2]>,
+    /// Projected active-sketch minor and major grid lines.
+    pub sketch_grid: crate::GuiSketchGrid,
     pub color_scheme: Option<crate::GuiColorSchemeState>,
     pub theme: Option<crate::GuiThemeState>,
     pub browser: Option<crate::GuiModelBrowser>,
