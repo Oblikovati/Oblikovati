@@ -45,6 +45,7 @@ pub(crate) fn draw_viewport_overlays(
     freedom_glyphs::draw_freedom_indicators(ui, request);
     constraint_glyphs::draw_constraint_glyphs(ui, request)
 }
+pub(crate) mod circular_pattern_tool;
 pub(crate) mod copy_tool;
 pub(crate) mod extend;
 pub(crate) mod mirror_tool;

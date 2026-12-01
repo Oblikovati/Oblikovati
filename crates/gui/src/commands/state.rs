@@ -299,6 +299,7 @@ pub struct GuiCommandState {
     /// Current canvas copy stage when the Copy tool is open.
     pub sketch_copy: Option<crate::GuiSketchCopyStatus>,
     pub sketch_rotate: Option<crate::GuiSketchRotateStatus>,
+    pub sketch_circular_pattern: Option<crate::GuiSketchCircularPatternStatus>,
     pub sketch_scale: Option<crate::GuiSketchScaleStatus>,
     pub sketch_stretch: Option<crate::GuiSketchStretchStatus>,
     pub sketch_mirror: Option<crate::GuiSketchMirrorStatus>,

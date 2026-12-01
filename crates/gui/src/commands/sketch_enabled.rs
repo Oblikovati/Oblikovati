@@ -290,6 +290,30 @@ pub(super) fn sketch_rotate(
     }
 }
 
+pub(super) fn sketch_circular_pattern(
+    state: &GuiCommandState,
+    action: &crate::GuiSketchCircularPatternAction,
+) -> bool {
+    use crate::GuiSketchCircularPatternAction as Action;
+    match action {
+        Action::Start => state.sketch_at_ready && !state.transaction_open,
+        Action::Edit { sketch, .. } => {
+            state.sketch_at_ready && !state.transaction_open && state.active_sketch == Some(*sketch)
+        }
+        Action::SelectBrowserEntry { sketch, .. } => {
+            state.active_sketch == Some(*sketch) && !state.transaction_open
+        }
+        Action::Ok => {
+            state
+                .sketch_circular_pattern
+                .as_ref()
+                .is_some_and(|status| status.ok_enabled)
+                && !state.transaction_open
+        }
+        _ => state.sketch_circular_pattern.is_some(),
+    }
+}
+
 pub(super) fn sketch_scale(state: &GuiCommandState, action: &crate::GuiSketchScaleAction) -> bool {
     use crate::{GuiSketchScaleAction as Action, GuiSketchScaleStage as Stage};
     match action {

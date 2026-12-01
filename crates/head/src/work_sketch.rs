@@ -432,6 +432,9 @@ pub trait HeadSketchWork {
     fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch mirror {action:?}"))
     }
+    fn sketch_circ_pattern(&mut self, a: GuiSketchCircularPatternAction) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch circular pattern {a:?}"))
+    }
     fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch curvature {action:?}"))
     }
@@ -477,7 +480,6 @@ pub trait HeadSketchWork {
     fn take_sketch_scene(&mut self) -> Result<Option<crate::HeadSketchSceneUpdate>, String> {
         Ok(None)
     }
-    /// Set the session's committed sketch overlay switch, as in Object Visibility.
     fn set_sketch_overlays(&mut self, _visible: bool) -> bool {
         false
     }
@@ -492,7 +494,6 @@ pub trait HeadSketchWork {
         None
     }
 }
-
 fn missing_sketch_owner(action: &str) -> Result<bool, String> {
     Err(format!("{action}: expected an active sketch owner"))
 }

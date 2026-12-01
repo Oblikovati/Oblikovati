@@ -151,6 +151,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SketchOffset(_)
         | GuiShellAction::SketchProjectGeometry(_)
         | GuiShellAction::SketchMirror(_)
+        | GuiShellAction::SketchCircularPattern(_)
         | GuiShellAction::SketchCurvature(_)
         | GuiShellAction::SketchSpline(_)
         | GuiShellAction::SketchText(_)

@@ -18,23 +18,21 @@ impl<
         &mut self,
     ) -> Result<oblikovati_gui::GuiCommandState, String> {
         let theme = self.gui_theme_snapshot();
+        let p = theme.as_ref().map(oblikovati_gui::GuiThemeState::palette);
         let color_scheme = Some(
-            oblikovati_gui::GuiColorSchemeState::from_registry_and_theme(
-                &self.color_schemes,
-                theme.as_ref().map(oblikovati_gui::GuiThemeState::palette),
-            )?,
+            oblikovati_gui::GuiColorSchemeState::from_registry_and_theme(&self.color_schemes, p)?,
         );
-        let (template_sizes, template_size_issue) = document_creation::template_size_snapshot();
-        let template_materials = document_creation::gui_template_materials(&self.files);
+        let (ts, tsi) = document_creation::template_size_snapshot();
+        let tm = document_creation::gui_template_materials(&self.files);
         let Some(document) = self.files.workspace().active_document() else {
-            return Ok(self.gui_empty_command_snapshot(
-                theme, color_scheme, template_sizes, template_size_issue, template_materials,
-            ));
+            return Ok(self.gui_empty_command_snapshot(theme, color_scheme, ts, tsi, tm));
         };
+        let (template_sizes, template_size_issue, template_materials) = (ts, tsi, tm);
         let drawing_projections = self.gui_drawing_projections()?;
         let (is_part, model_state_table) = self.gui_model_state_table(document)?;
         let mark_eligibility = self.part_mark_eligibility(document);
-        let session = self.files.workspace().session(document).map_err(|e| e.to_string())?;
+        let ws = self.files.workspace();
+        let session = ws.session(document).map_err(|e| e.to_string())?;
         let doc_gen = session.generation();
         let (inference_scope, inference_scope_error) = self.gui_inference_scope()?;
         let active_edit = self.active_sketch_edit().filter(|e| e.document == document);
@@ -426,6 +424,7 @@ impl<
             sketch_offset: self.gui_sketch_offset_status(),
             sketch_project_geometry: self.gui_sketch_project_geometry_mode(),
             sketch_mirror: self.gui_sketch_mirror_status(),
+            sketch_circular_pattern: self.gui_sketch_circular_pattern_status(),
             sketch_text: self.gui_sketch_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),
             sketch_text_preset: self.gui_sketch_text_preset(),
@@ -484,7 +483,9 @@ impl<
             active_spatial_sketch: self.active_spatial_sketch_for(document),
             helical_curve_preview: self.gui_helical_curve_preview(document),
             helical_curve_pick: sp.last_pick.clone().filter(|p| p.document == document),
-            context_helix: sp.context_helix.and_then(|(d, s, h)| (d == document).then_some((s, h))),
+            context_helix: sp
+                .context_helix
+                .and_then(|(d, s, h)| (d == document).then_some((s, h))),
             spatial_line: self.gui_spatial_line_state(document),
             document_loading: self.gui_document_loading(),
         })

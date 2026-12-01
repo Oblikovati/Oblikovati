@@ -268,6 +268,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.sketch_project_geometry_from_gui(*action)
         }
         GuiShellAction::SketchMirror(action) => owner.sketch_mirror_from_gui(*action),
+        GuiShellAction::SketchCircularPattern(action) => owner.sketch_circ_pattern(action.clone()),
         GuiShellAction::SketchText(action) => owner.sketch_text_from_gui(action.clone()),
         GuiShellAction::ConstrainSketch(choice) => owner.constrain_sketch_from_gui(*choice),
         GuiShellAction::PlaceSketchTool(tool) => owner.place_sketch_tool_from_gui(*tool),

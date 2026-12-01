@@ -282,6 +282,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_mirror_from_gui(action)
         }
+        fn sketch_circ_pattern(
+            &mut self,
+            action: oblikovati_gui::GuiSketchCircularPatternAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_circ_pattern(action)
+        }
         fn delete_sketch_selection_from_gui(&mut self) -> Result<bool, String> {
             self.$owner.delete_sketch_selection_from_gui()
         }

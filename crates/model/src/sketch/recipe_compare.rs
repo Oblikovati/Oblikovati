@@ -133,6 +133,12 @@ impl Sketch2D {
                         && a.members == b.members
                         && a.definition.seed == b.definition.seed
                         && a.definition.count == b.definition.count
+                        && a.definition.count_value.map(f64::to_bits)
+                            == b.definition.count_value.map(f64::to_bits)
+                        && a.definition.fitted == b.definition.fitted
+                        && a.definition.reverse == b.definition.reverse
+                        && a.definition.symmetric == b.definition.symmetric
+                        && a.definition.boundary == b.definition.boundary
                         && a.definition.suppressed == b.definition.suppressed
                         && same_components(a.definition.center, b.definition.center)
                         && a.definition.sweep_radians.to_bits()

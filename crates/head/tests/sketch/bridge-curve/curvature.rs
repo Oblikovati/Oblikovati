@@ -114,7 +114,9 @@ fn click_both_slider_tracks(world: &mut ApplicationWorld) {
 
 #[when("the user cancel")]
 fn cancel_curvature_settings(world: &mut ApplicationWorld) {
-    let win = if diagnostics::window_geometry("Dimension Properties").is_some() {
+    let win = if world.state().sketch_circular_pattern.is_some() {
+        "Circular Pattern###sketch-circular-pattern"
+    } else if diagnostics::window_geometry("Dimension Properties").is_some() {
         "Dimension Properties"
     } else {
         WINDOW

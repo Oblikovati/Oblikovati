@@ -34,6 +34,7 @@ mod circular_pattern;
 mod circular_projection;
 pub use circular_pattern::{
     SketchCircularPattern, SketchCircularPatternDefinition, SketchCircularPatternMember,
+    SketchPatternBoundary, SketchPatternBoundaryMode, SketchPatternBoundaryRegion,
 };
 mod compile;
 mod constraint;

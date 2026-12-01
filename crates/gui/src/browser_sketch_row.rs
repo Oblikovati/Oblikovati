@@ -36,7 +36,7 @@ pub(super) fn sketch_row(
     sketch_context_menu(ui, state, row, view, action, actions);
     block_instances(ui, state, row.id, actions);
     rectangular_patterns(ui, state, row.id, actions);
-    circular_patterns(ui, state, row.id);
+    circular_patterns(ui, state, row.id, actions);
     curves_on_face(ui, state, row.id, actions);
     sketch_child_rows_curves(ui, state, row.id, actions);
 }
@@ -137,7 +137,12 @@ fn curves_on_face(
     }
     ui.unindent();
 }
-fn circular_patterns(ui: &Ui, state: &GuiCommandState, sketch: DocumentSketchId) {
+fn circular_patterns(
+    ui: &Ui,
+    state: &GuiCommandState,
+    sketch: DocumentSketchId,
+    actions: &mut Vec<GuiShellAction>,
+) {
     let Some(browser) = &state.browser else {
         return;
     };
@@ -149,13 +154,38 @@ fn circular_patterns(ui: &Ui, state: &GuiCommandState, sketch: DocumentSketchId)
     {
         let _id = ui.push_id(format!("circular-pattern-{}", row.pattern.id.0));
         let position = ui.cursor_screen_pos();
-        let _ = crate::widget_abi::selectable(ui, "##circular-pattern", false, true);
+        let edit_action =
+            GuiShellAction::SketchCircularPattern(crate::GuiSketchCircularPatternAction::Edit {
+                sketch,
+                pattern: row.pattern.id,
+            });
+        let select_action = GuiShellAction::SketchCircularPattern(
+            crate::GuiSketchCircularPatternAction::SelectBrowserEntry {
+                sketch,
+                pattern: row.pattern.id,
+            },
+        );
+        if crate::widget_abi::selectable(ui, "##circular-pattern", false, true) {
+            if ui.is_mouse_double_clicked(MouseButton::Left) && edit_action.dispatchable(state) {
+                actions.push(edit_action.clone());
+            } else if select_action.dispatchable(state) {
+                actions.push(select_action);
+            }
+        }
         crate::widget_abi::literal_text(
             ui,
             position,
             ui.style_color(StyleColor::Text),
             &format!("Circular Pattern{}", row.ordinal),
         );
+        if let Some(_popup) = ui.begin_popup_context_item()
+            && ui
+                .menu_item_config("Edit Pattern")
+                .enabled(edit_action.dispatchable(state))
+                .build()
+        {
+            actions.push(edit_action);
+        }
     }
     ui.unindent();
 }

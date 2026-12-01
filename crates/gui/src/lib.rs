@@ -127,6 +127,10 @@ pub use sketch::{
     GuiSketchSplitAction, GuiSketchTrimAction,
     auto_dimension::{GuiAutoDimensionAction, GuiAutoDimensionStatus},
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},
+    circular_pattern_tool::{
+        GuiSketchCircularPatternAction, GuiSketchCircularPatternStage,
+        GuiSketchCircularPatternStatus,
+    },
     constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState},
     constraint_glyphs::{GuiConstraintCandidate, GuiConstraintGlyph, GuiConstraintHover},
     copy_tool::{GuiSketchCopyAction, GuiSketchCopyStage, GuiSketchCopyStatus},
