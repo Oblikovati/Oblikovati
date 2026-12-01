@@ -483,8 +483,7 @@ pub trait HeadWork: HeadSketchWork {
     }
     /// Drain one bounded request batch; example: `work.poll(32)?` before presentation.
     fn poll(&mut self, budget: usize) -> Result<HeadWorkStatus, String>;
-    /// Poll owner work that requires the window.
-    /// Example: `work.poll_window(32, window)?`.
+    /// Poll owner work that requires the window; example: `work.poll_window(32, window)?`.
     fn poll_window(
         &mut self,
         budget: usize,

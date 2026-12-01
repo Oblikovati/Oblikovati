@@ -180,6 +180,21 @@ fn cancel(world: &mut ApplicationWorld) {
         world.click(pos);
         return;
     }
+    for title in [
+        "Open Line Type File",
+        "Load Line Types",
+        "Select Line Type",
+        "Color",
+    ] {
+        if super::super::diagnostics::window_geometry(title).is_some() {
+            let pos = super::super::diagnostics::pointer_pixels(
+                world.run_in_window(title, "Cancel").center(),
+            );
+            world.click(pos);
+            world.pump(Vec::new());
+            return;
+        }
+    }
     let curvature_open = world.state().curvature_settings.is_some();
     if curvature_open {
         native_click_text(world, "Cancel");

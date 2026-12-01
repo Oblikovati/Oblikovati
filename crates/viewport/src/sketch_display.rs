@@ -58,6 +58,8 @@ pub struct ViewportSketchSelection {
         usize,
     )>,
     pub spline_handles_hidden: bool,
+    /// When true, Show Format is toggled off so entity color/type/weight overrides render as default.
+    pub formats_hidden: bool,
 }
 /// Transient candidate entities; example: a hovered parallel-constraint glyph.
 #[derive(Clone, Debug, PartialEq, Eq)]

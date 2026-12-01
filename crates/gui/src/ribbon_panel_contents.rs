@@ -144,6 +144,13 @@ pub(crate) fn draw_panel_content(
                 owners.precise_input.toggle_icon(ui, owners.icons);
             }
             drop(disabled);
+            crate::sketch_geometry_format::panel::show_format_button(
+                ui,
+                origin,
+                state,
+                owners.icons,
+                actions,
+            );
         }
         RibbonPanel::Parameters => {
             let clicked = owners.parameters.toolbar(ui, state, owners.icons);

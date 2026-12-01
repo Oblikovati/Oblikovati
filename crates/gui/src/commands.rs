@@ -455,6 +455,7 @@ pub enum GuiShellAction {
     },
     DeleteSketchSelection,
     ToggleSketchFormat(oblikovati_model::sketch::SketchCurveFormat),
+    SketchGeometryFormat(crate::GuiSketchGeometryFormatAction),
     PlaceSketchTool(crate::GuiSketchTool),
     ConstrainSketch(crate::GuiSketchConstraint),
     Dimension(crate::GuiDimensionAction),

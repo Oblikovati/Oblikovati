@@ -92,6 +92,8 @@ pub(crate) mod sketch_fillet;
 mod sketch_formats;
 #[path = "owner_sketch_geometric.rs"]
 mod sketch_geometric;
+#[path = "owner_sketch_geometry_format.rs"]
+mod sketch_geometry_format;
 #[path = "owner_sketch_interaction.rs"]
 pub(crate) mod sketch_interaction;
 #[path = "owner_sketch_move.rs"]
@@ -207,6 +209,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     dimension_serial: u64,
     dimension_properties_target: Option<(u64, u64, u64, u64)>,
     sketch_formats: oblikovati_api::types::SketchFormatModes,
+    sketch_geometry_format: sketch_geometry_format::SketchGeometryFormatOwner,
     sketch_memory: owner_precise_input::SketchCommandMemory,
     sketch_pick_cue: Option<sketch_pick_cue::SketchPickCue>,
     model_pick_cue: Option<model_pick_cue::ModelPickCue>,
@@ -323,6 +326,7 @@ impl<
             command_notice: None,
             sketch_construction: Default::default(),
             sketch_formats: Default::default(),
+            sketch_geometry_format: Default::default(),
             sketch_memory: Default::default(),
             sketch_pick_cue: None,
             model_pick_cue: None,

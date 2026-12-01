@@ -270,6 +270,7 @@ impl<
     ) -> Result<bool, String> {
         self.toggle_gui_sketch_format(format)
     }
+    crate::work_sketch_geometry_format::sketch_geometry_format_owner_methods!();
     fn place_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
         self.start_block_placement(name)
     }

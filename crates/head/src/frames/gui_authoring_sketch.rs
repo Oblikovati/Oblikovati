@@ -232,6 +232,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             second_distance.as_deref(),
         ),
         GuiShellAction::ToggleSketchFormat(format) => owner.toggle_sketch_format_from_gui(*format),
+        GuiShellAction::SketchGeometryFormat(action) => {
+            owner.apply_sketch_geometry_format_from_gui(action)
+        }
         GuiShellAction::DeleteSketchSelection => owner.delete_sketch_selection_from_gui(),
         GuiShellAction::Dimension(action) => owner.dimension_tool_from_gui(action),
         GuiShellAction::PreviewSketchPattern(request) => {

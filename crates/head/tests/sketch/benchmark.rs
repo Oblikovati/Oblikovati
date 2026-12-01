@@ -144,6 +144,8 @@ mod fix_move_steps;
 pub(super) mod fixtures;
 #[path = "fixtures_midpoint.rs"]
 mod fixtures_midpoint;
+#[path = "geometry-format/mod.rs"]
+mod geometry_format;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/fixtures.rs"]
 mod horizontal_fixtures;
@@ -426,6 +428,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "extend",
     "fillet",
     "fix",
+    "geometry-format",
     "horizontal",
     "line",
     "line-midpoint",

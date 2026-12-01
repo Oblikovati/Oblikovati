@@ -350,6 +350,7 @@ impl<
 /// What the view marks as chosen: whole sketches from the browser, entities from the editor.
 pub(super) fn gui_sketch_selection<O: TransactionObserver>(
     session: &oblikovati_session::DocumentSession<O>,
+    formats_hidden: bool,
 ) -> oblikovati_viewport::ViewportSketchSelection {
     let picks = session.selected_editor_picks();
     let spline_handles_hidden = picks.iter().any(|pick| {
@@ -381,6 +382,7 @@ pub(super) fn gui_sketch_selection<O: TransactionObserver>(
             })
             .collect(),
         spline_handles_hidden,
+        formats_hidden,
     }
 }
 /// Block definition names in the active document for the sketch block dialogs.

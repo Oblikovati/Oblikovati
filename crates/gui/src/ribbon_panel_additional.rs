@@ -23,6 +23,7 @@ pub(super) struct PanelExpansions {
     last_ribbon_bottom: f32,
     temporary_tab_armed: bool,
     preserve_tab_press: bool,
+    format_dialogs: crate::sketch_geometry_format::line_type_dialogs::SketchGeometryFormatDialogs,
 }
 #[derive(Clone, Copy)]
 struct Expansion {
@@ -85,7 +86,7 @@ pub(super) fn available(tab: RibbonTab, panel: RibbonPanel) -> bool {
         ) | (RibbonTab::Tools, RibbonPanel::ToolOptions)
             | (
                 RibbonTab::Sketch,
-                RibbonPanel::Constrain | RibbonPanel::Create
+                RibbonPanel::Constrain | RibbonPanel::Create | RibbonPanel::Format
             )
     )
 }
@@ -176,11 +177,16 @@ pub(super) fn draw(
             expansion,
             display,
             preserve_tab_press,
+            &mut layout.additional.format_dialogs,
         ) {
             layout.additional.open.remove(&key);
             closed = true;
         }
     }
+    layout
+        .additional
+        .format_dialogs
+        .draw(context.ui, context.state, context.actions);
     closed
 }
 fn draw_window(
@@ -191,6 +197,7 @@ fn draw_window(
     expansion: &mut Expansion,
     display: &mut RibbonDisplayState,
     preserve_tab_press: bool,
+    format_dialogs: &mut crate::sketch_geometry_format::line_type_dialogs::SketchGeometryFormatDialogs,
 ) -> bool {
     let ui = context.ui;
     let scale = context.owners.icons.layout_factor();
@@ -245,6 +252,7 @@ fn draw_window(
         .focused(focus)
         .build(|| {
             close |= expansion.bend_notice.draw(ui);
+            let mut format_popup_active = false;
             if panel == RibbonPanel::UserCommands {
                 let right = context.owners.customization.draw_panel(
                     ui,
@@ -258,6 +266,13 @@ fn draw_window(
                 close |= !context.owners.customization.has_expanded(tab);
             } else if panel == RibbonPanel::ToolOptions {
                 close |= commands::options_flyout(ui, display, context.owners.icons);
+            } else if panel == RibbonPanel::Format {
+                format_popup_active = crate::sketch_geometry_format::panel::expanded_controls(
+                    ui,
+                    context.state,
+                    format_dialogs,
+                    context.actions,
+                );
             } else {
                 let before = context.actions.len();
                 commands::draw(context, tab, panel, display, &mut expansion.bend_notice);
@@ -296,6 +311,7 @@ fn draw_window(
             }
             if !expansion.pinned
                 && !expansion.bend_notice.active()
+                && !format_popup_active
                 && !preserve_tab_press
                 && ui.is_mouse_clicked(imgui::MouseButton::Left)
                 && !inside_window(ui)
