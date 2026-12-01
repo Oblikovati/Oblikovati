@@ -17,6 +17,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "coincident",
     "collinear",
     "concentric",
+    "constraint-inference-scope",
     "constraint-settings",
     "constraint-state-display",
     "construction",
