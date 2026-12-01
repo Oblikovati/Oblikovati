@@ -58,6 +58,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "precise-input",
     "project-cut-edges",
     "project-dwg-geometry",
+    "project-flat-pattern",
     "project-geometry",
     "rectangle-center",
     "rectangle-three-point",
