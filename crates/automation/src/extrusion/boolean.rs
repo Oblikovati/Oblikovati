@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 
-pub(super) fn operation(input: &Extrude) -> Option<PrismBoolean> {
+pub(super) fn operation(input: &ExtrudeArgs) -> Option<PrismBoolean> {
     match input.operation.trim().to_ascii_lowercase().as_str() {
         "cut" => Some(PrismBoolean::Cut),
         "join" => Some(PrismBoolean::Join),

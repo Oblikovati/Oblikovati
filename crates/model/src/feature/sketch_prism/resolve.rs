@@ -17,6 +17,7 @@ pub struct ResolvedSketchPrism<'a> {
     pub additional_outputs: &'a [SketchPrismOutput],
     pub displacement: [f64; 3],
     pub taper_radians: f64,
+    pub flip_side_to_cut: bool,
 }
 impl SketchPrismDefinition {
     /// Require current converged geometry, placement and finite length inputs without side effects.
@@ -54,7 +55,7 @@ impl SketchPrismDefinition {
         snapshot: &'a DocumentSnapshot,
         datums: &WorkGeometryEvaluation,
         resolver: &impl WorkPlaneResolver,
-        target_span: impl FnOnce(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
+        target_span: impl FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
     ) -> Result<ResolvedSketchPrism<'a>, SketchPrismError> {
         let sketch = snapshot
             .require_converged_sketch_with_datums(self.sketch, datums)
@@ -84,6 +85,7 @@ impl SketchPrismDefinition {
             additional_outputs: &self.additional_outputs,
             displacement: [0., 0., 1.],
             taper_radians,
+            flip_side_to_cut: self.flip_side_to_cut,
         })
     }
     fn resolve_current_sketch<'a>(
@@ -91,7 +93,7 @@ impl SketchPrismDefinition {
         snapshot: &'a DocumentSnapshot,
         sketch: ResolvedDocumentSketch<'a>,
         resolver: &impl WorkPlaneResolver,
-        target_span: impl FnOnce(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
+        target_span: impl FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
     ) -> Result<ResolvedSketchPrism<'a>, SketchPrismError> {
         let mut displacement = self.resolve_displacement(snapshot)?;
         let (offset, depth) = self.resolve_span(
@@ -117,6 +119,7 @@ impl SketchPrismDefinition {
             additional_outputs: &self.additional_outputs,
             displacement,
             taper_radians,
+            flip_side_to_cut: self.flip_side_to_cut,
         })
     }
     fn resolve_span(
@@ -124,12 +127,22 @@ impl SketchPrismDefinition {
         snapshot: &DocumentSnapshot,
         plane: SketchPlane,
         resolver: &impl WorkPlaneResolver,
-        target: impl FnOnce(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
+        mut target: impl FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
         depth: f64,
     ) -> Result<(f64, f64), SketchPrismError> {
         let start = match &self.extent {
             Some(SketchPrismExtent::DistanceFromPlane { from }) => {
                 extent::plane_offset(plane, from, resolver).map_err(|cause| self.decline(cause))?
+            }
+            Some(SketchPrismExtent::Directional { first, second }) => {
+                return self.resolve_directional_planar_span(
+                    snapshot,
+                    plane,
+                    resolver,
+                    &mut target,
+                    first,
+                    second.as_ref(),
+                );
             }
             Some(extent) => {
                 return extent
@@ -142,6 +155,66 @@ impl SketchPrismDefinition {
             .map_err(|cause| self.decline(cause))?;
         let (offset, span) = self.normal_span(snapshot, depth)?;
         Ok((start + offset, span))
+    }
+    fn resolve_directional_planar_span(
+        &self,
+        snapshot: &DocumentSnapshot,
+        plane: SketchPlane,
+        resolver: &impl WorkPlaneResolver,
+        target: &mut dyn FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
+        first: &ExtrudeEndCondition,
+        second: Option<&ExtrudeEndCondition>,
+    ) -> Result<(f64, f64), SketchPrismError> {
+        let sign1 = if self.direction == SketchPrismDirection::Negative {
+            -1.0
+        } else {
+            1.0
+        };
+        let Some(z1) = first
+            .try_resolve_planar_offset(plane, sign1, &snapshot.parameters, resolver, target)
+            .map_err(|cause| self.decline(cause))?
+        else {
+            return Err(self.decline(SketchPrismCause::Definition(
+                "directional extent requires surface trimming".into(),
+            )));
+        };
+        let z2 = match second {
+            Some(cond) => {
+                let Some(z) = cond
+                    .try_resolve_planar_offset(
+                        plane,
+                        -sign1,
+                        &snapshot.parameters,
+                        resolver,
+                        target,
+                    )
+                    .map_err(|cause| self.decline(cause))?
+                else {
+                    return Err(self.decline(SketchPrismCause::Definition(
+                        "directional extent requires surface trimming".into(),
+                    )));
+                };
+                z
+            }
+            None => 0.0,
+        };
+        if second.is_none() && self.taper.is_some() {
+            if !z1.is_finite() || z1.abs() < 1e-12 {
+                return Err(self.decline(SketchPrismCause::Definition(format!(
+                    "directional extent offset {z1:?}: expected nonzero finite bound"
+                ))));
+            }
+            return Ok((0.0, z1));
+        }
+        let lo = z1.min(z2);
+        let hi = z1.max(z2);
+        let span = hi - lo;
+        if !span.is_finite() || span <= 1e-12 {
+            return Err(self.decline(SketchPrismCause::Definition(format!(
+                "directional extent offsets {z1:?} and {z2:?}: expected distinct finite bounds"
+            ))));
+        }
+        Ok((lo, span))
     }
     fn normal_span(
         &self,

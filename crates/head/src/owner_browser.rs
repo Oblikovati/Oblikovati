@@ -427,6 +427,7 @@ fn extended_feature_name(
             SketchPrismExtent::ToFace { .. } => "To Face",
             SketchPrismExtent::FromTo { .. } => "From–To",
             SketchPrismExtent::DistanceFromPlane { .. } => "Distance from Plane",
+            SketchPrismExtent::Directional { .. } => "Directional",
         };
         return Some(format!("{operation}, {label}"));
     }

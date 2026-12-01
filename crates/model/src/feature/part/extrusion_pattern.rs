@@ -259,6 +259,7 @@ fn push_emboss_sources<'a>(
                 additional_outputs: &[],
                 displacement: [0.0, 0.0, signed_depth],
                 taper_radians: resolved.taper,
+                flip_side_to_cut: false,
             },
             operation,
         }))
@@ -327,6 +328,7 @@ fn evaluate_pattern_backend<B: PartFeatureEvaluator>(
                         additional_outputs: prism.prism.additional_outputs,
                         displacement: prism.prism.displacement,
                         taper_radians: prism.prism.taper_radians,
+                        flip_side_to_cut: prism.prism.flip_side_to_cut,
                     },
                     operation: prism.operation,
                 }),
@@ -371,6 +373,7 @@ pub(super) fn fallback_feature_pattern<B: PartFeatureEvaluator + ?Sized>(
                 additional_outputs: prism.prism.additional_outputs,
                 displacement: prism.prism.displacement,
                 taper_radians: prism.prism.taper_radians,
+                flip_side_to_cut: prism.prism.flip_side_to_cut,
             },
             operation: prism.operation,
         });

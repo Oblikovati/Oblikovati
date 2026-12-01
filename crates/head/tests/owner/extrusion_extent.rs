@@ -61,6 +61,60 @@ fn verify_extent_history(owner: &mut TestOwner, document: u64, bounded: u64) {
 }
 
 #[test]
+fn gui_directional_extent_and_flip_side_to_cut_match_api_parity() {
+    use oblikovati_gui::{
+        GuiExtrudeDirection, GuiExtrudeEndCondition, GuiExtrudePreview, GuiExtrudeReferenceExtent,
+    };
+    let (owner, _) = owner();
+    let mut owner = owner.with_extrusion_resolution(resolution()).unwrap();
+    let document = open_sketch(&mut owner);
+    add_distance_source(&mut owner);
+    let face = distal_face_key(&mut owner);
+    let generation = owner
+        .documents()
+        .workspace()
+        .session(document)
+        .unwrap()
+        .generation();
+    let sketch = owner
+        .documents()
+        .workspace()
+        .session(document)
+        .unwrap()
+        .snapshot()
+        .sketches
+        .sketches()[0]
+        .id();
+    let draft = GuiExtrudePreview {
+        generation: Some(generation),
+        document,
+        sketch,
+        profile: 0,
+        additional_profiles: Vec::new(),
+        distance: String::new(),
+        second_distance: None,
+        direction: GuiExtrudeDirection::Positive,
+        operation: None,
+        reference_extent: Some(GuiExtrudeReferenceExtent::Directional {
+            first: GuiExtrudeEndCondition::OffsetFromSurface {
+                target: face,
+                offset: "2 mm".into(),
+                reverse_offset: false,
+            },
+            second: Some(GuiExtrudeEndCondition::UpToVertex {
+                point: "0, 0, -4".into(),
+            }),
+        }),
+        flip_side_to_cut: false,
+    };
+    assert!(owner.extrusion_preview_from_gui(Some(&draft)).unwrap());
+    assert!(owner.commit_extrusion_draft(&draft, None, false).unwrap());
+    // OffsetFromSurface: 12 - 2 = 10 mm (+Z), UpToVertex: -4 mm (-Z) => total span 14 mm.
+    // 10 x 10 mm profile => 1400 mm^3, centroid z = (-4 + 10)/2 = 3 mm.
+    assert_extent_body(&mut owner, 1, 1400., 3.);
+}
+
+#[test]
 fn from_to_uses_two_resolved_planes_and_refuses_invalid_bounds_atomically() {
     let (owner, _) = owner();
     let mut owner = owner.with_extrusion_resolution(resolution()).unwrap();

@@ -55,6 +55,7 @@ pub(crate) struct ExtrudeDialog {
     presets: presets::ExtrudePresets,
     reference: reference::ReferenceDraft,
     operation: Option<oblikovati_model::feature::sketch_prism::PrismBoolean>,
+    flip_side_to_cut: bool,
     body_name: String,
     match_shape: bool,
     previewed: bool,
@@ -93,6 +94,7 @@ impl ExtrudeDialog {
             self.handle = Default::default();
             self.taper = None;
             self.operation = None;
+            self.flip_side_to_cut = false;
             self.preview_hidden = false;
             self.profile_pick_sketch = None;
             self.additional_profiles.clear();
@@ -360,11 +362,12 @@ impl ExtrudeDialog {
                 sketch: self.sketch?,
                 profile: i64::from(self.profile),
                 additional_profiles: self.additional_profiles.clone(),
-                distance: String::new(),
+                distance: self.distance.clone(),
                 second_distance: None,
-                direction: self.reference_direction(),
-                operation: self.reference_operation(),
-                reference_extent: Some(self.reference.request()?),
+                direction: self.direction,
+                operation: self.operation.or_else(|| self.reference_operation()),
+                reference_extent: Some(self.reference.request(&self.distance)?),
+                flip_side_to_cut: self.flip_side_to_cut,
             });
         }
         if edited
@@ -375,7 +378,7 @@ impl ExtrudeDialog {
             return None;
         }
         let validation = self.current_distance_validation(state, document)?;
-        let reference_extent = self.reference.request();
+        let reference_extent = self.reference.request(&self.distance);
         if validation.error.is_some()
             || (self.reference.needs_start_plane() && reference_extent.is_none())
         {
@@ -392,6 +395,7 @@ impl ExtrudeDialog {
             direction: self.direction,
             operation: self.operation,
             reference_extent,
+            flip_side_to_cut: self.flip_side_to_cut,
         })
     }
     fn edit_request(

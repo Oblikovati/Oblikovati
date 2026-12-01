@@ -402,6 +402,7 @@ pub(super) fn dispatch_action(
                 second_distance: second_distance.clone(),
                 operation: None,
                 reference_extent: None,
+                flip_side_to_cut: false,
             },
             cause,
         );
