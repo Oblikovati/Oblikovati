@@ -323,6 +323,8 @@ mod scale_measure_steps;
 mod scale_policy_steps;
 #[path = "scale/prompt_steps.rs"]
 mod scale_prompt_steps;
+#[path = "shared-tool-lifecycle/steps.rs"]
+mod shared_tool_lifecycle;
 #[path = "sketch-doctor/mod.rs"]
 mod sketch_doctor;
 #[path = "sketch-preferences/axes.rs"]
