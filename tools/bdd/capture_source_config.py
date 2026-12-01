@@ -12,6 +12,12 @@ ALLOWED_CAPTURE_CONFIG = {
         "xtask": "run --locked --target-dir target/xtask --package oblikovati-build --",
     },
     "target": {
+        'cfg(all(windows, target_env = "msvc"))': {
+            "rustflags": ["-C", "link-arg=/STACK:16777216"],
+        },
+        'cfg(all(windows, target_env = "gnu"))': {
+            "rustflags": ["-C", "link-arg=-Wl,--stack,16777216"],
+        },
         'cfg(target_os = "linux")': {
             "rustflags": ["-C", "link-arg=-Wl,-rpath,$ORIGIN/../lib"],
         },
