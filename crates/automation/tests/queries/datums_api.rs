@@ -200,7 +200,7 @@ fn reject_point_requests(files: &mut DiscoveryWorkspace, source: &mut QueryGuids
     );
     assert_datum_decline(
         client.work_points().create(&CreateWorkPointArgs {
-            kind: WORK_POINT_PLANE_AXIS_INTERSECTION.0.into_owned(),
+            kind: WORK_POINT_CLOUD.0.into_owned(),
             ..Default::default()
         }),
         "expected supported",
@@ -299,3 +299,6 @@ mod line_angle;
 
 #[path = "datums_api/visibility.rs"]
 mod visibility;
+
+#[path = "datums_api/work_point_intersections.rs"]
+mod work_point_intersections;

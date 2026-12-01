@@ -3,6 +3,7 @@ use super::*;
 use oblikovati_model::feature::{
     work_axis::WorkAxisLine,
     work_geometry::{DatumLength, WorkAxisPoints, WorkPointReference},
+    work_point::{WorkPointConstruction, WorkPointDefinition},
 };
 
 pub(super) fn definition(
@@ -27,11 +28,88 @@ fn point(
         "" => position_point(request),
         kind if kind == WORK_POINT_POSITION.0 => position_point(request),
         kind if kind == WORK_POINT_ON_POINT.0 => associated_point(request, snapshot),
+        kind if kind == WORK_POINT_TWO_LINES.0 => two_lines_point(request, snapshot),
+        kind if kind == WORK_POINT_PLANE_AXIS_INTERSECTION.0 => plane_line_point(request, snapshot),
+        kind if kind == WORK_POINT_THREE_PLANES.0 => three_planes_point(request, snapshot),
         _ => Err(Error(format!(
-            "point constructor {:?}: expected supported {:?} or {:?}",
-            request.kind, WORK_POINT_POSITION, WORK_POINT_ON_POINT
+            "point constructor {:?}: expected supported {:?}, {:?}, {:?}, {:?}, or {:?}",
+            request.kind,
+            WORK_POINT_POSITION,
+            WORK_POINT_ON_POINT,
+            WORK_POINT_TWO_LINES,
+            WORK_POINT_PLANE_AXIS_INTERSECTION,
+            WORK_POINT_THREE_PLANES
         ))),
     }
+}
+fn work_point_datum(
+    construction: WorkPointConstruction,
+    construction_flag: bool,
+) -> Result<PreparedDatum, Error> {
+    let def = WorkPointDefinition::new(construction).map_err(api_error)?;
+    Ok(PreparedDatum {
+        definition: PreparedGeometry::Definition(WorkGeometryDefinition::WorkPoint(
+            std::boxed::Box::new(def),
+        )),
+        construction: construction_flag,
+        visible: true,
+        collection: DatumCollection::Points,
+    })
+}
+fn two_lines_point(
+    request: CreateWorkPointArgs,
+    snapshot: &DocumentSnapshot,
+) -> Result<PreparedDatum, Error> {
+    let refs = request.refs.as_deref().unwrap_or_default();
+    let [first, second] = refs else {
+        return Err(Error(format!(
+            "two-lines point references {refs:?}: expected exactly two current axis references"
+        )));
+    };
+    work_point_datum(
+        WorkPointConstruction::TwoLines {
+            first: axis_reference(snapshot, first)?,
+            second: axis_reference(snapshot, second)?,
+        },
+        request.construction,
+    )
+}
+fn plane_line_point(
+    request: CreateWorkPointArgs,
+    snapshot: &DocumentSnapshot,
+) -> Result<PreparedDatum, Error> {
+    let refs = request.refs.as_deref().unwrap_or_default();
+    let [plane, line] = refs else {
+        return Err(Error(format!(
+            "plane-axis-intersection references {refs:?}: expected exactly [plane, axis]"
+        )));
+    };
+    work_point_datum(
+        WorkPointConstruction::PlaneAndLine {
+            plane: super::planes::plane_reference(snapshot, plane)?,
+            line: axis_reference(snapshot, line)?,
+        },
+        request.construction,
+    )
+}
+fn three_planes_point(
+    request: CreateWorkPointArgs,
+    snapshot: &DocumentSnapshot,
+) -> Result<PreparedDatum, Error> {
+    let refs = request.refs.as_deref().unwrap_or_default();
+    let [p0, p1, p2] = refs else {
+        return Err(Error(format!(
+            "three-planes point references {refs:?}: expected exactly three plane references"
+        )));
+    };
+    work_point_datum(
+        WorkPointConstruction::ThreePlanes([
+            super::planes::plane_reference(snapshot, p0)?,
+            super::planes::plane_reference(snapshot, p1)?,
+            super::planes::plane_reference(snapshot, p2)?,
+        ]),
+        request.construction,
+    )
 }
 fn position_point(request: CreateWorkPointArgs) -> Result<PreparedDatum, Error> {
     let position = coordinates(request.at.as_deref(), "point position")?;

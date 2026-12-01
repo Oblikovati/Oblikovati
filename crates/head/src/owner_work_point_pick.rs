@@ -5,10 +5,11 @@ use oblikovati_gui::GuiWorkPointMode;
 use oblikovati_model::{
     document_sketch::SketchFrameTopologyOrigin,
     feature::{
-        work_geometry::WorkGeometryDefinition,
+        work_geometry::{WorkGeometryDefinition, WorkPointReference},
         work_point::{WorkPointConstruction, WorkPointDefinition},
     },
     identity::ReferenceEnvelope,
+    origin_visibility::OriginItem,
 };
 
 pub(in crate::owner) struct PickedSolidVertex {
@@ -66,13 +67,21 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<bool>, String> {
-        let Some(picked) = self.pick_solid_vertex_on_ray(document, ray, depth_window)? else {
+        if let Some(picked) = self.pick_solid_vertex_on_ray(document, ray, depth_window)? {
+            let origin = SketchFrameTopologyOrigin::new(picked.key)?;
+            let def = WorkPointDefinition::new(WorkPointConstruction::OnVertex(origin))
+                .map_err(|cause| cause.to_string())?;
+            self.commit_work_point(document, WorkGeometryDefinition::WorkPoint(Box::new(def)))?;
+            self.finish_work_point_session();
+            return Ok(Some(true));
+        }
+        let Some((reference, _)) = self.pick_work_point_on_ray(document, ray, depth_window)? else {
             return Ok(Some(false));
         };
-        let origin = SketchFrameTopologyOrigin::new(picked.key)?;
-        let def = WorkPointDefinition::new(WorkPointConstruction::OnVertex(origin))
-            .map_err(|cause| cause.to_string())?;
-        self.commit_work_point(document, WorkGeometryDefinition::WorkPoint(Box::new(def)))?;
+        self.commit_work_point(
+            document,
+            WorkGeometryDefinition::PointAtReference(reference),
+        )?;
         self.finish_work_point_session();
         Ok(Some(true))
     }
@@ -83,15 +92,66 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<bool>, String> {
-        let Some(picked) = self.pick_solid_vertex_on_ray(document, ray, depth_window)? else {
+        let position = if let Some(picked) =
+            self.pick_solid_vertex_on_ray(document, ray, depth_window)?
+        {
+            picked.position
+        } else if let Some((_, pos)) = self.pick_work_point_on_ray(document, ray, depth_window)? {
+            pos
+        } else {
             return Ok(Some(false));
         };
         if let Some(active) = self.create_features.work_point.session.as_mut() {
-            active.grounded = Some(picked.position);
+            active.grounded = Some(position);
             let prompt = active.prompt();
             self.command_notice = Some(DesktopCommandNotice::PlacementPrompt { message: prompt });
         }
         Ok(Some(true))
+    }
+
+    fn pick_work_point_on_ray(
+        &self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        depth_window: Option<f64>,
+    ) -> Result<Option<(WorkPointReference, [f64; 3])>, String> {
+        let session = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let snapshot = session.snapshot();
+        let datums = self.part_scenes.current(session)?.datum_evaluation();
+        let tolerance = depth_window.unwrap_or(0.25).max(0.25);
+        let mut best: Option<(f64, f64, WorkPointReference, [f64; 3])> = None;
+        let mut consider = |reference: WorkPointReference, position: [f64; 3]| {
+            let Some((dist, reach)) = ray_point_distance(ray, position) else {
+                return;
+            };
+            if dist <= tolerance
+                && best.as_ref().is_none_or(|(d, r, _, _)| {
+                    dist < *d - 1.0e-6 || ((dist - *d).abs() <= 1.0e-6 && reach < *r)
+                })
+            {
+                best = Some((dist, reach, reference, position));
+            }
+        };
+        if snapshot
+            .origin_visibility
+            .is_visible(OriginItem::CenterPoint)
+        {
+            consider(WorkPointReference::Origin, [0.0, 0.0, 0.0]);
+        }
+        for (id, position) in datums.points() {
+            if snapshot
+                .work_geometry
+                .get(id)
+                .is_ok_and(|feature| feature.is_visible())
+            {
+                consider(WorkPointReference::Feature(id), position);
+            }
+        }
+        Ok(best.map(|(_, _, reference, position)| (reference, position)))
     }
 
     fn commit_loop_pick(

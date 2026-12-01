@@ -126,41 +126,51 @@ impl GroundedPointHud {
     }
 }
 
+/// Draw one work-point marker (shared by Origin Center Point and custom Work Points).
+pub(crate) fn draw_work_point_marker(
+    list: &imgui::DrawListMut<'_>,
+    center: [f32; 2],
+    selected: bool,
+) {
+    let color = if selected {
+        SELECTED_MARKER_COLOR
+    } else {
+        MARKER_COLOR
+    };
+    let r = if selected {
+        MARKER_HALF + 1.5
+    } else {
+        MARKER_HALF
+    };
+    list.add_line(
+        [center[0] - r, center[1] - r],
+        [center[0] + r, center[1] + r],
+        color,
+    )
+    .thickness(2.0)
+    .build();
+    list.add_line(
+        [center[0] - r, center[1] + r],
+        [center[0] + r, center[1] - r],
+        color,
+    )
+    .thickness(2.0)
+    .build();
+    list.add_circle(center, 2.5, color).filled(true).build();
+}
+
 /// Draw visible evaluated Work Point markers and the active Grounded Point 3D move triad.
-pub(crate) fn draw_viewport_overlays(ui: &Ui, request: &GuiFrameRequest) {
+pub(crate) fn draw_viewport_overlays(ui: &Ui, request: &GuiFrameRequest, show_user_points: bool) {
     let scale = request.layout_scale();
     let logical = |pixel: [i32; 2]| [pixel[0] as f32 / scale[0], pixel[1] as f32 / scale[1]];
     let list = ui.get_background_draw_list();
-    for marker in &request.commands.work_points {
-        let Some(pixel) = marker.pixel else {
-            continue;
-        };
-        let center = logical(pixel);
-        let color = if marker.selected {
-            SELECTED_MARKER_COLOR
-        } else {
-            MARKER_COLOR
-        };
-        let r = if marker.selected {
-            MARKER_HALF + 1.5
-        } else {
-            MARKER_HALF
-        };
-        list.add_line(
-            [center[0] - r, center[1] - r],
-            [center[0] + r, center[1] + r],
-            color,
-        )
-        .thickness(2.0)
-        .build();
-        list.add_line(
-            [center[0] - r, center[1] + r],
-            [center[0] + r, center[1] - r],
-            color,
-        )
-        .thickness(2.0)
-        .build();
-        list.add_circle(center, 2.5, color).filled(true).build();
+    if show_user_points {
+        for marker in &request.commands.work_points {
+            let Some(pixel) = marker.pixel else {
+                continue;
+            };
+            draw_work_point_marker(&list, logical(pixel), marker.selected);
+        }
     }
     if let Some(grounded) = request
         .commands

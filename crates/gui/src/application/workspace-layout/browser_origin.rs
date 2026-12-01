@@ -351,6 +351,7 @@ pub(crate) fn draw_selected_origin(
     selected: Option<usize>,
     visible: impl Iterator<Item = usize>,
     view: &BrowserView,
+    show_user_points: bool,
 ) {
     crate::work_axis_action::draw_work_axes(ui, request);
     for row in visible {
@@ -362,7 +363,7 @@ pub(crate) fn draw_selected_origin(
     for &row in &view.extra_origin_highlights {
         draw_origin_row(ui, request, row, true, view);
     }
-    crate::work_point::overlay::draw_viewport_overlays(ui, request);
+    crate::work_point::overlay::draw_viewport_overlays(ui, request, show_user_points);
 }
 fn forward_origin_pick_to_work_point(
     state: &GuiCommandState,
@@ -410,10 +411,7 @@ fn draw_origin_row(
     let commands = &request.commands;
     if *label == "Center Point" {
         if let Some(point) = commands.origin_center {
-            let color = if highlighted { ACCENT } else { MUTED_LINE };
-            list.add_circle(logical(point), 4., color)
-                .filled(true)
-                .build();
+            crate::work_point::overlay::draw_work_point_marker(&list, logical(point), highlighted);
         }
         return;
     }
