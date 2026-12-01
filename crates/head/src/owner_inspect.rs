@@ -69,45 +69,38 @@ impl<
         }
         let pending = self.dimension_state().and_then(|tool| {
             let owned = tool.committed.as_ref()?;
-            (owned.sketch == value.sketch && owned.constraint == value.constraint)
-                .then_some((tool.serial, owned.expression.clone()))
+            let kind = tool
+                .proposal
+                .as_ref()
+                .map(|p| p.kind.clone())
+                .unwrap_or_default();
+            (owned.sketch == value.sketch && owned.constraint == value.constraint).then_some((
+                tool.serial,
+                owned.expression.clone(),
+                kind,
+            ))
         });
-        if let Some((id, _)) = &pending {
+        if let Some((id, _, _)) = &pending {
             self.checked_dimension_draft(*id)?;
         }
-        if pending
-            .as_ref()
-            .is_none_or(|(_, original)| *original != value.expression)
+        let record_unchanged = pending.as_ref().is_some_and(|(_, original, kind)| {
+            *original == value.expression
+                && kind == oblikovati_api::types::DIM_CONSTRAINT_ANGLE.0.as_ref()
+        });
+        if record_unchanged
+            || pending
+                .as_ref()
+                .is_none_or(|(_, original, _)| *original != value.expression)
         {
             let auto_scale =
                 pending.is_some() && self.sketch_options.auto_scale_on_initial_dimension;
-            self.files
-                .commands(edit.document)
-                .map_err(|cause| cause.to_string())?
-                .edit_sketch_dimension_auto_scale(
-                    oblikovati_model::document_sketch::DocumentSketchId(value.sketch),
-                    oblikovati_model::sketch::SketchConstraintId(value.constraint),
-                    &oblikovati_model::history::SketchDimensionEdit {
-                        target_expression: Some(value.expression.clone()),
-                        resolve_once: false,
-                        reference: None,
-                        drive_limits: None,
-                    },
-                    auto_scale,
-                )
-                .map_err(|cause| cause.to_string())?;
+            self.commit_dimension_value_edit(edit.document, value, auto_scale, record_unchanged)?;
         }
-        if let Some((id, _)) = pending {
-            let linear = self
-                .dimension_state()
-                .and_then(|tool| tool.proposal.as_ref())
-                .is_some_and(|proposal| {
-                    proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_DISTANCE.0.as_ref()
-                        || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_OFFSET.0.as_ref()
-                        || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_RADIUS.0.as_ref()
-                });
+        if let Some((id, _, kind)) = pending {
             self.reset_dimension_draft(id)?;
-            if !linear && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
+            if !crate::sketch_dimension::single_escape_dimension_kind(&kind)
+                && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut()
+            {
                 tool.escape_once_after_accept = true;
             }
         } else if self.dimension_state().is_some() {

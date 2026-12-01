@@ -98,6 +98,7 @@ struct BoundedGroup {
     token: TransactionToken,
     label: String,
     depth: u64,
+    record_unchanged: bool,
 }
 
 #[derive(Default)]
