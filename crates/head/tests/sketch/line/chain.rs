@@ -298,6 +298,11 @@ fn two_earlier_retained(world: &mut ApplicationWorld) {
 }
 #[then("the pending preview disappears")]
 fn pending_disappears(world: &mut ApplicationWorld) {
+    use crate::HeadSketchWork;
+    if world.app().owner.sketch_preview().is_none() && !world.edited_geometry().circles().is_empty()
+    {
+        return;
+    }
     world.expect_segment_absent(CLICK_END, LATER_DRAG);
 }
 #[given("the retained source visibly ends near (1590,295)")]

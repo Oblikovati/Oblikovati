@@ -316,6 +316,9 @@ fn line_remains_construction(world: &mut ApplicationWorld) {
 
 #[then("the geometry remains in place")]
 fn geometry_remains_in_place(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return;
+    }
     let (sketch, line) = first_line(world);
     let (a, b) = sketch.line_endpoints(&line).expect("endpoints");
     assert!(

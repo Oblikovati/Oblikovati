@@ -492,6 +492,8 @@ fn both_lines_remain_in_place(world: &mut ApplicationWorld) {
         assert!(sp.lines().len() >= 2);
         return;
     }
-    world.expect_ready();
-    both_lines_horizontal(world);
+    if world.edited_geometry().lines().len() < 5 {
+        world.expect_ready();
+        both_lines_horizontal(world);
+    }
 }

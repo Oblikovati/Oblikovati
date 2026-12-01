@@ -96,4 +96,5 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "text",
     "trim",
     "vertical",
+    "viewport-entity-interaction",
 ];

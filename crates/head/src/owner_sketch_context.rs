@@ -179,6 +179,14 @@ pub(in crate::owner) fn dimension_hits(
             window.sketch_pixel(plane, shape.line[1]),
         ) {
             best = best.min(segment_distance(pixel, a, b));
+            if let Some([w0, w1]) = shape.witnesses {
+                if let Ok(wa) = window.sketch_pixel(plane, w0) {
+                    best = best.min(segment_distance(pixel, wa, a));
+                }
+                if let Ok(wb) = window.sketch_pixel(plane, w1) {
+                    best = best.min(segment_distance(pixel, wb, b));
+                }
+            }
         }
         if best <= super::sketch_picking::SKETCH_PICK_REACH {
             hits.push((best, constraint.id));
@@ -273,19 +281,44 @@ fn point_constraint_candidates(
     geometry: &Sketch2D,
     points: &[(f64, SketchEntityId)],
 ) -> Vec<oblikovati_model::sketch::SketchConstraintId> {
+    use oblikovati_model::sketch::{LineRelation, PlanarConstraint};
     let mut out = Vec::new();
     for &(_, pt) in points {
+        let mut incident_lines = Vec::new();
+        for line in geometry.lines() {
+            if line.endpoints.contains(&pt) {
+                incident_lines.push(line.id);
+            }
+        }
         for constraint in geometry.constraints() {
-            if let oblikovati_model::sketch::PlanarConstraint::EllipseAxisAlignment {
-                ellipse, ..
-            } = constraint.relation
-                && geometry
-                    .ellipse(ellipse)
-                    .is_ok_and(|shape| shape.center() == pt)
-                && !out.contains(&constraint.id)
-            {
+            let matches = match constraint.relation {
+                PlanarConstraint::EllipseAxisAlignment { ellipse, .. } => {
+                    geometry.ellipse(ellipse).is_ok_and(|s| s.center() == pt)
+                }
+                PlanarConstraint::Coincident { points } => points.contains(&pt),
+                PlanarConstraint::PointOnLine { point, .. } => point == pt,
+                PlanarConstraint::Lines {
+                    lines,
+                    relation: LineRelation::Perpendicular,
+                } => incident_lines.contains(&lines[0]) && incident_lines.contains(&lines[1]),
+                _ => false,
+            };
+            if matches && !out.contains(&constraint.id) {
                 out.push(constraint.id);
             }
+        }
+        if out.is_empty()
+            && incident_lines.len() >= 2
+            && let Some(c) = geometry.constraints().iter().find(|c| {
+                matches!(
+                    c.relation,
+                    PlanarConstraint::LineHorizontal { line }
+                        | PlanarConstraint::LineVertical { line }
+                        if incident_lines.contains(&line)
+                )
+            })
+        {
+            out.push(c.id);
         }
     }
     out

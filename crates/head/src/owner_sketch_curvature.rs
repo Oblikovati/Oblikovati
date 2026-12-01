@@ -152,7 +152,8 @@ impl CurvaturePresentation {
 }
 
 fn supports_curvature(geometry: &Sketch2D, entity: SketchEntityId) -> bool {
-    geometry.ellipse(entity).is_ok()
+    geometry.circle(entity).is_ok()
+        || geometry.ellipse(entity).is_ok()
         || geometry.arc(entity).is_ok()
         || geometry.spline(entity).is_ok()
         || geometry.equation_curve(entity).is_ok()

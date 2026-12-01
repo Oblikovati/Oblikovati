@@ -147,6 +147,20 @@ impl<
         if self.sketch_cut_edges_ready_key(event)? {
             return Ok(true);
         }
+        if let ViewportEvent::Input(ViewportInput::Key {
+            key: oblikovati_viewport::ViewportKey::Cancel,
+            pressed: true,
+        }) = event
+        {
+            if self.sketch_memory.context.is_none()
+                && let Some(edit) = self.active_sketch_edit()
+            {
+                let _ = self.clear_geometric_picks(edit);
+                let _ = self.publish_selection_count(edit);
+                return Ok(true);
+            }
+            return Ok(false);
+        }
         let ViewportEvent::Input(ViewportInput::PhysicalKey {
             key,
             pressed: true,
@@ -177,6 +191,12 @@ impl<
             ViewportPhysicalKey::M => self.start_measure()?,
             ViewportPhysicalKey::F8 => self.set_constraints_shown(true)?,
             ViewportPhysicalKey::F9 => self.set_constraints_shown(false)?,
+            ViewportPhysicalKey::Escape if self.sketch_memory.context.is_none() => {
+                if let Some(edit) = self.active_sketch_edit() {
+                    let _ = self.clear_geometric_picks(edit);
+                    let _ = self.publish_selection_count(edit);
+                }
+            }
             ViewportPhysicalKey::F10 if modifiers.shift => self.open_selection_priority_menu(),
             _ => return Ok(false),
         }

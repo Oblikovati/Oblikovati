@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! BDD steps for construction ellipse Offset and post-offset center/constraint chooser (Scenarios 13-15).
-use super::{ApplicationWorld, diagnostics, offset_helpers as h};
+use super::{ApplicationWorld, offset_helpers as h};
 use cucumber::{given, then, when};
 use oblikovati_model::sketch::{SketchEllipse2D, SketchEntityId};
 
@@ -262,24 +262,6 @@ fn chooser_lists_point_then_constraint(world: &mut ApplicationWorld) {
         items.len() >= 2 && items[0].0 == "Point" && items[1].0 == "Constraint",
         "expected Point followed by Constraint in Select Other; got {items:?}"
     );
-}
-
-#[when("the user chooses \"2. Constraint\"")]
-fn choose_constraint_from_chooser(world: &mut ApplicationWorld) {
-    let row = world.run("Select Other").clone();
-    let target = world
-        .frame
-        .runs
-        .iter()
-        .find(|run| {
-            run.minimum[0] > row.maximum[0]
-                && (run.minimum[1] - row.minimum[1]).abs() < 150.
-                && run.text == "Constraint"
-        })
-        .expect("Constraint candidate in Select Other")
-        .center();
-    world.sketch_click(diagnostics::pointer_pixels(target));
-    world.pump(Vec::new());
 }
 
 #[then("the original ellipse and its major-axis indicator are highlighted")]

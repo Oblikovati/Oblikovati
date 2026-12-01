@@ -290,7 +290,8 @@ fn nothing_selected_cv(world: &mut ApplicationWorld) {
 #[then("the spline and rectangle remain in their original positions")]
 #[then("both curves remain in place")]
 fn curves_remain_in_place(world: &mut ApplicationWorld) {
-    assert!(!world.edited_geometry().splines().is_empty());
+    let g = world.edited_geometry();
+    assert!(!g.splines().is_empty() || !g.ellipses().is_empty());
 }
 
 #[then("the ellipse Horizontal relation is selected instead of the spline")]

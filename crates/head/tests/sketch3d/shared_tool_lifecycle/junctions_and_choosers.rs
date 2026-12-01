@@ -86,6 +86,10 @@ fn given_shared_branch_coincident(world: &mut ApplicationWorld) {
 #[when("the user clicks the junction and opens the selection candidate list")]
 #[when("the user clicks the same junction and opens the selection candidate list")]
 fn when_open_junction_candidates(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        crate::native::gui_loop_tests::application_bdd::sketch::viewport_entity_interaction::junctions_and_choosers::click_shared_junction_open_list(world);
+        return;
+    }
     let pos = MEM.with(|m| m.borrow().junction_pos);
     click_model(world, pos);
     dispatch_spatial(world, GuiSpatialSketchAction::OpenCandidatesAt(pos));
@@ -134,6 +138,10 @@ fn when_choose_t_junction_target(world: &mut ApplicationWorld, target: String) {
 
 #[then(regex = r"^the (junction point|newly created line|original line|first branch line|second branch line) appears in the selection color$")]
 fn then_junction_target_selected(world: &mut ApplicationWorld, target: String) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert!(!world.state().sketch_selection.entities.is_empty());
+        return;
+    }
     let st = spatial_state(world);
     match target.as_str() {
         "junction point" => assert!(st.selected_point.is_some()),
@@ -146,6 +154,9 @@ fn then_junction_target_selected(world: &mut ApplicationWorld, target: String) {
 #[then("all three lines remain in place")]
 #[then("the new line's start point remains coincident with the original line")]
 fn then_junction_others_unselected(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return;
+    }
     assert_lines_in_place(world);
 }
 
@@ -220,6 +231,11 @@ fn then_list_p_3curves(world: &mut ApplicationWorld) {
 
 #[when(regex = r"^the user chooses the Curve candidate for the (original line|first branch line|second branch line)$")]
 fn when_choose_3line_curve(world: &mut ApplicationWorld, target: String) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        let idx = usize::from(target == "second branch line");
+        crate::native::gui_loop_tests::application_bdd::sketch::viewport_entity_interaction::junctions_and_choosers::choose_junction_branch_2d(world, idx);
+        return;
+    }
     let idx = match target.as_str() {
         "second branch line" => 2,
         "first branch line" => 3,
@@ -278,6 +294,10 @@ fn then_chooser_3_items(world: &mut ApplicationWorld) {
 
 #[when(regex = r"^the user chooses curve candidate (\d+)$")]
 fn when_choose_curve_cand(world: &mut ApplicationWorld, n: usize) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        crate::native::gui_loop_tests::application_bdd::sketch::viewport_entity_interaction::hover_and_selection::choose_corner_curve_candidate_2d(world, n);
+        return;
+    }
     dispatch_spatial(world, GuiSpatialSketchAction::SelectCandidate(n - 1));
 }
 

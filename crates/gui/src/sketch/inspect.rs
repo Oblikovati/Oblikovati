@@ -300,14 +300,15 @@ fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
             }
         }
         for (index, candidate) in context.candidates.iter().enumerate() {
-            if ui.menu_item(format!("{}##candidate-{index}", candidate.label)) {
+            if candidate.label == "Point"
+                && ui.menu_item(format!("{}##candidate-{index}", candidate.label))
+            {
                 actions.push(GuiShellAction::SelectSketchContextCandidate {
                     token: context.token,
                     entity: candidate.entity,
                 });
             }
         }
-        super::spline::cv_select_other_rows(ui, context, actions);
         for (index, constraint) in context.constraint_candidates.iter().enumerate() {
             if ui.menu_item(format!("Constraint##constraint-candidate-{index}")) {
                 actions.push(GuiShellAction::SelectContextConstraintGlyph {
@@ -316,6 +317,17 @@ fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
                 });
             }
         }
+        for (index, candidate) in context.candidates.iter().enumerate() {
+            if candidate.label != "Point"
+                && ui.menu_item(format!("{}##candidate-{index}", candidate.label))
+            {
+                actions.push(GuiShellAction::SelectSketchContextCandidate {
+                    token: context.token,
+                    entity: candidate.entity,
+                });
+            }
+        }
+        super::spline::cv_select_other_rows(ui, context, actions);
     });
 }
 pub(crate) fn canvas_menu(
@@ -391,6 +403,11 @@ pub(crate) fn canvas_menu(
     relation_rows(ui, state, actions);
     select_other_row(ui, state, actions);
     isolation_rows(ui, state, actions);
+    if ui.menu_item("Show All Constraints") {
+        actions.push(GuiShellAction::Inspect(
+            GuiInspectAction::SetConstraintsShown(true),
+        ));
+    }
     super::freedom_glyphs::context_menu_row(ui, state, actions);
     snap_to_grid_row(ui, state, actions);
     super::dimension_properties::dimension_display_menu(ui, state, actions);
