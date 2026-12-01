@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 2D Sketch Project Geometry actions, active command menu, context menu, and browser forwarding.
+use super::project_dwg::{GuiProjectDwgSelectionMode, GuiSketchProjectDwgStatus};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_model::{feature::work_axis::WorkAxisReference, sketch::SketchEntityId};
 
-/// Active mode of the 2D Sketch Project Geometry / Replace Reference tool.
+/// Active mode of the 2D Sketch Project Geometry / Replace Reference / Project DWG tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiSketchProjectGeometryMode {
     Project,
     ReplaceReference,
+    ProjectDwg(GuiSketchProjectDwgStatus),
 }
 
 /// Diagnostic state shown when Project Cut Edges produces no output geometry.
@@ -20,11 +22,16 @@ pub struct GuiCutEdgesDiagnostic {
     pub expanded: bool,
 }
 
-/// Interactive 2D Sketch Project Geometry and Project Cut Edges actions.
+/// Interactive 2D Sketch Project Geometry, Project Cut Edges, and Project DWG Geometry actions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiSketchProjectGeometryAction {
     Start,
     ProjectCutEdges,
+    ProjectDwgGeometry,
+    SetDwgSelectionMode(GuiProjectDwgSelectionMode),
+    ToggleDwgOptionsMenu,
+    ToggleDwgPin,
+    ToggleDwgAutoFade,
     OpenProjectionFlyout,
     CloseProjectionFlyout,
     ToggleCutEdgesDiagnosticDetails,
@@ -41,9 +48,17 @@ impl GuiSketchProjectGeometryAction {
     /// Whether this Project Geometry action can run in the current GUI state.
     pub fn enabled(self, state: &GuiCommandState) -> bool {
         match self {
-            Self::Start | Self::ProjectCutEdges | Self::OpenProjectionFlyout => {
-                state.sketch_at_ready && !state.transaction_open
-            }
+            Self::Start
+            | Self::ProjectCutEdges
+            | Self::ProjectDwgGeometry
+            | Self::OpenProjectionFlyout => state.sketch_at_ready && !state.transaction_open,
+            Self::SetDwgSelectionMode(_)
+            | Self::ToggleDwgOptionsMenu
+            | Self::ToggleDwgPin
+            | Self::ToggleDwgAutoFade => matches!(
+                state.sketch_project_geometry,
+                Some(GuiSketchProjectGeometryMode::ProjectDwg(_))
+            ),
             Self::CloseProjectionFlyout => state.sketch_projection_flyout_open,
             Self::ToggleCutEdgesDiagnosticDetails | Self::DismissCutEdgesDiagnostic => {
                 state.sketch_cut_edges_diagnostic.is_some()
@@ -124,6 +139,15 @@ pub(crate) fn projection_flyout(
         ));
         actions.push(GuiShellAction::SketchProjectGeometry(
             GuiSketchProjectGeometryAction::ProjectCutEdges,
+        ));
+        ui.close_current_popup();
+    }
+    if ui.menu_item("Project DWG Geometry") {
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::CloseProjectionFlyout,
+        ));
+        actions.push(GuiShellAction::SketchProjectGeometry(
+            GuiSketchProjectGeometryAction::ProjectDwgGeometry,
         ));
         ui.close_current_popup();
     }

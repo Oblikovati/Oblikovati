@@ -58,6 +58,7 @@ pub(crate) mod extend;
 pub(crate) mod mirror_tool;
 pub(crate) mod move_tool;
 pub(crate) mod offset_tool;
+pub(crate) mod project_dwg;
 pub(crate) mod project_geometry;
 pub(crate) mod rotate_tool;
 pub(crate) mod scale_tool;
@@ -66,6 +67,9 @@ pub(crate) mod stretch_tool;
 pub(crate) mod trim;
 pub use block_state::{GuiBlockDefinitionProperties, GuiSketchBlockAction, GuiSketchBlockState};
 pub use extend::GuiSketchExtendAction;
+pub use project_dwg::{
+    GuiProjectDwgSelectionMode, GuiSketchProjectDwgStatus, PROJECT_DWG_MINI_TOOLBAR_TITLE,
+};
 pub use project_geometry::{
     GuiCutEdgesDiagnostic, GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode,
 };
@@ -83,6 +87,7 @@ pub(crate) fn draw_command_menus(
     split::command_menu(ui, state, actions);
     project_geometry::command_menu(ui, state, actions);
     project_geometry::cut_edges_diagnostic_dialog(ui, state, actions);
+    project_dwg::mini_toolbar(ui, state, actions);
     block_placement::command_menu(ui, state, actions);
     sketch_doctor::close_loop_command_menu(ui, state, actions);
 }
