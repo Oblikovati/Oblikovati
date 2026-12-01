@@ -9,14 +9,16 @@ pub enum SketchRelationId {
     ArcCircularity(SketchEntityId),
     PatternPointLink(SketchEntityId),
     PatternRadiusLink(SketchEntityId),
+    EquationCurve(SketchEntityId),
 }
 impl SketchRelationId {
     pub(super) fn authored(self) -> Option<SketchConstraintId> {
         match self {
             Self::Authored(id) => Some(id),
-            Self::ArcCircularity(_) | Self::PatternPointLink(_) | Self::PatternRadiusLink(_) => {
-                None
-            }
+            Self::ArcCircularity(_)
+            | Self::PatternPointLink(_)
+            | Self::PatternRadiusLink(_)
+            | Self::EquationCurve(_) => None,
         }
     }
 }
@@ -34,6 +36,7 @@ pub(super) fn source_failure(origins: &[SketchRelationId], cause: SolveError) ->
             SketchRelationId::PatternPointLink(member) => {
                 SketchError::PatternPointLink { member, cause }
             }
+            SketchRelationId::EquationCurve(_) => SolveError::Evaluation(cause).into(),
         };
     }
     cause.into()

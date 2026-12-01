@@ -33,6 +33,8 @@ pub(crate) struct BrowserView {
     pub(crate) test_edit_bounds: Option<[[f32; 2]; 2]>,
     #[cfg(test)]
     pub(crate) test_visibility_bounds: Option<[[f32; 2]; 2]>,
+    #[cfg(test)]
+    pub(crate) test_delete_bounds: Option<[[f32; 2]; 2]>,
     pub(crate) icons: Option<crate::icons::GuiRibbonIcons>,
     pub(super) menu_requested: bool,
     autoscroll: bool,

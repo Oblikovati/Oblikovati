@@ -21,9 +21,9 @@ impl DocumentSnapshot {
         &mut self,
         sketch: DocumentSketchId,
     ) -> Result<DocumentSketchDeleteReport, DocumentSketchDeleteError> {
-        let (incidences, candidates) = prepare_deletion(self, sketch)?;
+        let (is_spatial, incidences, candidates) = prepare_deletion(self, sketch)?;
         let mut candidate = self.clone();
-        let report = apply_deletion(&mut candidate, sketch, incidences, candidates)?;
+        let report = apply_deletion(&mut candidate, sketch, is_spatial, incidences, candidates)?;
         *self = candidate;
         Ok(report)
     }
@@ -65,22 +65,41 @@ fn prune_construction(
 fn prepare_deletion(
     snapshot: &DocumentSnapshot,
     sketch: DocumentSketchId,
-) -> Result<(DeletionIncidences, Vec<FeatureId>), DocumentSketchDeleteError> {
-    snapshot
-        .sketches
-        .get(sketch)
-        .map_err(DocumentSketchDeleteError::Sketch)?;
+) -> Result<(bool, DeletionIncidences, Vec<FeatureId>), DocumentSketchDeleteError> {
+    let is_spatial =
+        snapshot.sketches.get(sketch).is_err() && snapshot.sketches.spatial(sketch).is_some();
+    if !is_spatial {
+        snapshot
+            .sketches
+            .get(sketch)
+            .map_err(DocumentSketchDeleteError::Sketch)?;
+    }
     let incidences = DeletionIncidences::from_snapshot(snapshot);
     incidences.require_unused(sketch)?;
-    let candidates = construction_candidates(snapshot, &incidences);
-    Ok((incidences, candidates))
+    let candidates = if is_spatial {
+        Vec::new()
+    } else {
+        construction_candidates(snapshot, &incidences)
+    };
+    Ok((is_spatial, incidences, candidates))
 }
 fn apply_deletion(
     snapshot: &mut DocumentSnapshot,
     sketch: DocumentSketchId,
+    is_spatial: bool,
     mut incidences: DeletionIncidences,
     candidates: Vec<FeatureId>,
 ) -> Result<DocumentSketchDeleteReport, DocumentSketchDeleteError> {
+    if is_spatial {
+        snapshot
+            .sketches
+            .remove_spatial(sketch)
+            .map_err(DocumentSketchDeleteError::Sketch)?;
+        return Ok(DocumentSketchDeleteReport {
+            sketch,
+            construction_datums: Vec::new(),
+        });
+    }
     let sketches = &mut snapshot.sketches;
     sketches
         .remove(sketch)

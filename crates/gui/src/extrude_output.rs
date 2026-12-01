@@ -24,14 +24,6 @@ pub(crate) fn single_body(state: &GuiCommandState) -> bool {
 }
 
 impl ExtrudeDialog {
-    pub(super) fn reference_direction(&self) -> GuiExtrudeDirection {
-        if self.reference.through_all() {
-            self.direction
-        } else {
-            GuiExtrudeDirection::Positive
-        }
-    }
-
     pub(super) fn reference_operation(&self) -> Option<PrismBoolean> {
         self.reference.through_all().then_some(PrismBoolean::Cut)
     }
@@ -131,31 +123,34 @@ impl ExtrudeDialog {
             self.draw_edit_output(ui, state, feature);
             return false;
         }
-        if !(self.reference.numeric() || self.reference.through_all()) {
-            return self.operation.take().is_some();
-        }
         let Some(browser) = &state.browser else {
             return false;
         };
-        let previous = self.operation;
-        let boolean_available = self.additional_profiles.is_empty() && single_body(state);
+        let previous = (self.operation, self.flip_side_to_cut);
+        let boolean_available = single_body(state);
         let through_all = self.reference.through_all();
         if through_all {
             self.operation = Some(PrismBoolean::Cut);
         } else if !boolean_available {
             self.operation = None;
         }
+        if self.operation != Some(PrismBoolean::Cut) {
+            self.flip_side_to_cut = false;
+        }
         if !ui.collapsing_header("Output", imgui::TreeNodeFlags::DEFAULT_OPEN) {
-            return self.operation != previous;
+            return (self.operation, self.flip_side_to_cut) != previous;
         }
         self.draw_operation(ui, icons, boolean_available, through_all);
+        if self.operation == Some(PrismBoolean::Cut) {
+            ui.checkbox("Flip side to cut", &mut self.flip_side_to_cut);
+        }
         if self.operation.is_none() && self.additional_profiles.is_empty() {
             crate::theme::property_label(ui, "Body Name");
             ui.input_text("##extrude-body-name", &mut self.body_name)
                 .hint(format!("Solid{}", browser.bodies.len() + 1))
                 .build();
         }
-        self.operation != previous
+        (self.operation, self.flip_side_to_cut) != previous
     }
 
     fn draw_operation(

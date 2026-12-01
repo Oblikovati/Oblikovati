@@ -312,6 +312,7 @@ impl<
             self.command_notice = Some(DesktopCommandNotice::PlacementFailed { cause });
             return;
         }
+        tool.refresh_stage_preview(&self.sketch_construction);
         match self.resolved_placement_preview(tool) {
             Ok(preview) => {
                 tool.resolved_preview = preview;
@@ -432,13 +433,12 @@ impl<
                 Err(PlacementFailure::Other(error)) => return Err(error),
             }
         }
-        let generation = self
+        let session = self
             .files
             .workspace()
             .session(tool.document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
-        tool.restart(generation);
+            .map_err(|e| e.to_string())?;
+        tool.restart(session.generation());
         Ok(false)
     }
     pub(super) fn set_pending_dimension(

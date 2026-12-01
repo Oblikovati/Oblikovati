@@ -219,3 +219,50 @@ pub(super) fn datum_visibility_menu_item(
         });
     }
 }
+
+pub(super) fn is_feature_selected(
+    browser: &GuiModelBrowser,
+    feature: oblikovati_model::feature::FeatureId,
+) -> bool {
+    browser.selected_feature == Some(feature) || browser.selected_features.contains(&feature)
+}
+
+pub(super) fn feature_click_action(
+    ui: &imgui::Ui,
+    document: u64,
+    feature: oblikovati_model::feature::FeatureId,
+    asks_menu: bool,
+) -> GuiShellAction {
+    let toggle = !asks_menu
+        && !ui.is_mouse_double_clicked(imgui::MouseButton::Left)
+        && (ui.io().key_shift || ui.io().key_ctrl);
+    if toggle {
+        GuiShellAction::BrowserChoice {
+            document,
+            choice: crate::GuiBrowserChoice::ToggleFeatureSelection(feature),
+        }
+    } else {
+        GuiShellAction::SelectBrowserFeature { document, feature }
+    }
+}
+
+pub(super) fn feature_delete_menu_item(
+    ui: &imgui::Ui,
+    state: &crate::GuiCommandState,
+    feature: &GuiBrowserFeature,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let delete = GuiShellAction::BrowserChoice {
+        document: state.document.unwrap_or(0),
+        choice: crate::GuiBrowserChoice::DeleteItems {
+            sketches: Vec::new(),
+            features: vec![feature.id],
+        },
+    };
+    let enabled = delete.dispatchable(state)
+        && state.authoring != crate::GuiAuthoringContext::Sketch
+        && state.active_spatial_sketch.is_none();
+    if ui.menu_item_config("Delete").enabled(enabled).build() {
+        actions.push(delete);
+    }
+}

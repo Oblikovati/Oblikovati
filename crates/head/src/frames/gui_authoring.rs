@@ -27,6 +27,7 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         }
         GuiShellAction::SetKeymap(delta) => owner.set_keymap_from_gui(delta),
         GuiShellAction::PlaceSketchBlock(name) => owner.place_sketch_block_from_gui(name),
+        GuiShellAction::SketchBlock(action) => owner.sketch_block_from_gui(action),
         GuiShellAction::UpdatePart => owner.update_part_from_gui(),
         GuiShellAction::SelectInferenceGeometry(entities) => {
             owner.select_inference_geometry_from_gui(entities.as_deref())
@@ -37,7 +38,6 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.select_block_geometry_from_gui(*active)
         }
         GuiShellAction::CreateSketchBlock(name) => owner.create_sketch_block_from_gui(name),
-        GuiShellAction::SketchBlock(action) => owner.sketch_block_action_from_gui(action),
         GuiShellAction::ExplodeSketchBlock {
             document,
             sketch,

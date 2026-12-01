@@ -10,8 +10,9 @@ use martensite_tkgeomalgo::sketch_spline::{
 };
 use martensite_tkmath::gp::Point2;
 use oblikovati_model::sketch::{
-    OwnedSketchGeometry, SketchEntityId, SketchOffsetSpline2D, SketchReadIndex, SketchSpline2D,
-    SketchSplineHandle2D, SketchSplineHandleMode, SketchSplineKind,
+    OwnedSketchGeometry, SketchEntityId, SketchEquationCurve2D, SketchOffsetSpline2D,
+    SketchReadIndex, SketchSpline2D, SketchSplineHandle2D, SketchSplineHandleMode,
+    SketchSplineKind,
 };
 /// Measured checks and policy for one owned parent construction.
 /// Example: inspect `curve.spline_construction.as_ref()?.fit_residual` after resolution.
@@ -286,6 +287,49 @@ pub(super) fn offset(
     construct::build_curve(&result.definition)
         .map_err(|cause| SketchCurveFailure::curve(result.entity, cause))?;
     Ok(result)
+}
+
+pub(super) fn resolve_equation_curve(
+    curve: &SketchEquationCurve2D,
+) -> Result<ResolvedSketchCurve, SketchCurveFailure> {
+    let entity = curve.id;
+    let mut pts: Vec<Point2> = Vec::with_capacity(curve.samples.len());
+    for &[x, y] in &curve.samples {
+        let p = Point2::new(x, y);
+        if pts
+            .last()
+            .is_none_or(|prev| (prev.x() - x).hypot(prev.y() - y) > 1.0e-7)
+        {
+            pts.push(p);
+        }
+    }
+    let closed = curve.is_closed() && pts.len() >= 4;
+    if closed
+        && let (Some(first), Some(last)) = (pts.first(), pts.last())
+        && (first.x() - last.x()).hypot(first.y() - last.y()) <= 1.0e-5
+    {
+        pts.pop();
+    }
+    if pts.len() < 2 {
+        return Err(SketchCurveFailure::input(
+            entity,
+            "equation curve samples: expected at least two distinct points".into(),
+        ));
+    }
+    let spacing = super::natural_tangent::fit_spacing(SketchSplineKind::Fit {
+        method: oblikovati_api::types::SPLINE_FIT_CHORD,
+    })
+    .ok_or_else(|| {
+        SketchCurveFailure::input(entity, "equation curve: unsupported fit spacing".into())
+    })?;
+    let report = build_unhandled_spline(
+        &pts,
+        SketchSplineIntent::Fit(spacing),
+        closed,
+        SketchSplineOptionsV1::default(),
+    )
+    .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
+    resolved_report(entity, report.definition.clone(), report)
 }
 
 fn offset_parent<'a>(

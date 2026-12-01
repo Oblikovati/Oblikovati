@@ -46,12 +46,6 @@ pub trait HeadSketchWork {
     fn create_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
         missing_sketch_owner(&format!("block name {name:?}"))
     }
-    fn sketch_block_action_from_gui(
-        &mut self,
-        action: &oblikovati_gui::GuiSketchBlockAction,
-    ) -> Result<bool, String> {
-        missing_sketch_owner(&format!("block action {action:?}"))
-    }
     fn explode_sketch_block_from_gui(
         &mut self,
         document: u64,
@@ -392,17 +386,20 @@ pub trait HeadSketchWork {
     ) -> Result<bool, String> {
         missing_sketch_owner(&format!("prompt mode {id:?} {mode:?}"))
     }
-    /// Update or finish the 2D Sketch Chamfer tool; example: `work.sketch_chamfer_from_gui(action)?`.
     fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch chamfer {action:?}"))
     }
-    /// Update or finish the 2D Sketch Fillet tool; example: `work.sketch_fillet_from_gui(action)?`.
     fn sketch_fillet_from_gui(&mut self, action: GuiSketchFilletAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch fillet {action:?}"))
     }
-    /// Update or finish the 2D Sketch Polygon tool; example: `work.sketch_polygon_from_gui(action)?`.
     fn sketch_polygon_from_gui(&mut self, action: GuiSketchPolygonAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch polygon {action:?}"))
+    }
+    fn sketch_equation_curve_from_gui(
+        &mut self,
+        action: GuiSketchEquationCurveAction,
+    ) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch equation curve {action:?}"))
     }
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
         missing_sketch_owner("dismiss sketch placement failure")
@@ -430,6 +427,9 @@ pub trait HeadSketchWork {
     }
     fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch mirror {action:?}"))
+    }
+    fn sketch_circ_pattern(&mut self, a: GuiSketchCircularPatternAction) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch circular pattern {a:?}"))
     }
     fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch curvature {action:?}"))
@@ -464,23 +464,18 @@ pub trait HeadSketchWork {
     fn dimension_tool_from_gui(&mut self, action: &GuiDimensionAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("dimension action {action:?}"))
     }
-    /// Start a checked geometric constraint tool; example: `work.constrain_sketch_from_gui(GuiSketchConstraint::Horizontal)?;`.
     fn constrain_sketch_from_gui(&mut self, choice: GuiSketchConstraint) -> Result<bool, String> {
         missing_sketch_owner(&format!("constraint {choice:?}"))
     }
-    /// Enter or finish the owner sketch edit; example: `work.edit_sketch_from_gui(true)?`.
     fn edit_sketch_from_gui(&mut self, start: bool) -> Result<bool, String> {
         missing_sketch_owner(&format!("GUI sketch start={start}"))
     }
-    /// Consume a committed authoring update; example: `work.take_sketch_scene()?` after polling history.
     fn take_sketch_scene(&mut self) -> Result<Option<crate::HeadSketchSceneUpdate>, String> {
         Ok(None)
     }
-    /// Set the session's committed sketch overlay switch, as in Object Visibility.
     fn set_sketch_overlays(&mut self, _visible: bool) -> bool {
         false
     }
-    /// End an edit whose view could not be prepared; example: `work.decline_sketch_edit(cause)?` after a camera refusal.
     fn decline_sketch_edit(&mut self, cause: String) -> Result<(), String> {
         missing_sketch_owner(&format!("sketch edit framing {cause}")).map(|_| ())
     }

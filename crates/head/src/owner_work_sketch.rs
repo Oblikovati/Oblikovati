@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_gui::{
-    GuiCurvatureAction, GuiLineCommand, GuiOriginPlaneKind, GuiSketchChamferAction,
-    GuiSketchEntityFormatPatch, GuiSketchExtendAction, GuiSketchLineStyle, GuiSketchMirrorAction,
-    GuiSketchOffsetAction, GuiSketchPolygonAction, GuiSketchProjectGeometryAction, GuiSketchRepeat,
-    GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTool, GuiSketchTrimAction,
-    GuiSplineAction,
-};
+use oblikovati_gui::*;
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
 impl<
@@ -359,6 +353,12 @@ impl<
     fn sketch_polygon_from_gui(&mut self, action: GuiSketchPolygonAction) -> Result<bool, String> {
         self.sketch_polygon_command(action)
     }
+    fn sketch_equation_curve_from_gui(
+        &mut self,
+        action: GuiSketchEquationCurveAction,
+    ) -> Result<bool, String> {
+        self.sketch_equation_curve_command(action)
+    }
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
         self.dismiss_sketch_placement_failure_command()
     }
@@ -386,6 +386,9 @@ impl<
     fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
         self.sketch_mirror_command(action)
     }
+    fn sketch_circ_pattern(&mut self, a: GuiSketchCircularPatternAction) -> Result<bool, String> {
+        self.sketch_circular_pattern_command(a)
+    }
     fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         self.sketch_curvature_command(action)
     }
@@ -397,12 +400,6 @@ impl<
     }
     fn create_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
         self.create_selected_sketch_block(name)
-    }
-    fn sketch_block_action_from_gui(
-        &mut self,
-        action: &oblikovati_gui::GuiSketchBlockAction,
-    ) -> Result<bool, String> {
-        self.handle_sketch_block_action(action)
     }
     fn explode_sketch_block_from_gui(
         &mut self,
@@ -443,13 +440,11 @@ impl<
             GuiSketchTool::BridgeCurve => self.start_sketch_bridge_curve(document, sketch)?,
             GuiSketchTool::Text => self.start_sketch_text(document, sketch)?,
             GuiSketchTool::Polygon => self.start_sketch_polygon(document, sketch)?,
+            GuiSketchTool::EquationCurve => self.start_sketch_equation_curve(document, sketch)?,
             _ => {
-                let session = self
-                    .files
-                    .workspace()
-                    .session(document)
-                    .map_err(|e| e.to_string())?;
-                let scale = session.snapshot().parameters.units().working_scale();
+                let ws = self.files.workspace();
+                let s = ws.session(document).map_err(|c| c.to_string())?;
+                let scale = s.snapshot().parameters.units().working_scale();
                 self.start_sketch_placement(document, sketch, gui_placement_tool(tool, scale)?)?;
             }
         }
@@ -484,13 +479,8 @@ impl<
         let opened = self.sketch_opened_while_hidden().or(sweep);
         let active = self.active_sketch_edit().map(|e| e.sketch).or(sweep);
         let curvature = self.curvature_scene();
-        self.sketch_scenes.refresh(
-            &mut self.files,
-            &mut self.part_scenes,
-            opened,
-            active,
-            curvature,
-        )
+        let (f, p) = (&mut self.files, &mut self.part_scenes);
+        self.sketch_scenes.refresh(f, p, opened, active, curvature)
     }
     fn set_sketch_overlays(&mut self, visible: bool) -> bool {
         self.sketch_scenes.set_overlays_visible(visible)

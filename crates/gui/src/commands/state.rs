@@ -50,6 +50,7 @@ pub struct GuiCommandState {
     pub sketch_block_names: Vec<String>,
     pub sketch_block_created: Option<String>,
     pub sketch_block: crate::GuiSketchBlockState,
+    pub sketch_block_placement: Option<crate::GuiSketchBlockPlacementStatus>,
     pub sketch_pattern_created: Option<(u64, bool)>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
@@ -298,6 +299,7 @@ pub struct GuiCommandState {
     /// Current canvas copy stage when the Copy tool is open.
     pub sketch_copy: Option<crate::GuiSketchCopyStatus>,
     pub sketch_rotate: Option<crate::GuiSketchRotateStatus>,
+    pub sketch_circular_pattern: Option<crate::GuiSketchCircularPatternStatus>,
     pub sketch_scale: Option<crate::GuiSketchScaleStatus>,
     pub sketch_stretch: Option<crate::GuiSketchStretchStatus>,
     pub sketch_mirror: Option<crate::GuiSketchMirrorStatus>,
@@ -467,14 +469,12 @@ pub struct GuiCommandState {
     pub freeform_mirror_preview: Option<crate::GuiFreeformMirrorPreviewState>,
     pub freeform_mirror_pick: Option<crate::GuiFreeformMirrorPick>,
     pub sketch_polygon: Option<crate::GuiSketchPolygonStatus>,
-    /// Latest browser occurrence pick routed to the active Assembly Mirror Components dialog.
+    pub sketch_equation_curve: Option<crate::GuiSketchEquationCurveStatus>,
     pub assembly_constraint: Option<crate::GuiAssemblyConstraintState>,
     pub assembly_in_place: Option<crate::GuiAssemblyInPlaceState>,
     pub assembly_joint: Option<crate::GuiAssemblyJointState>,
     pub assembly_mirror_pick: Option<crate::GuiAssemblyMirrorPick>,
-    /// True while the Assembly Pattern Component / Edit Component Pattern dialog is open.
     pub assembly_pattern_active: bool,
-    /// Latest browser occurrence pick routed to the active Assembly Pattern Component dialog.
     pub assembly_pattern_pick: Option<crate::GuiAssemblyPatternPick>,
     /// Latest browser origin axis or Center Point pick routed to Assembly Pattern Component.
     pub assembly_pattern_origin_pick: Option<(u64, crate::GuiAssemblyPatternOriginPick)>,

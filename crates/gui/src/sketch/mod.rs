@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch commands, one folder per scenario feature under `features/sketch/`.
 pub(crate) mod auto_dimension;
+pub(crate) mod block_placement;
 pub(crate) mod block_state;
 pub(crate) mod chamfer;
 pub(crate) mod command_alias;
@@ -13,6 +14,7 @@ pub(crate) mod curvature;
 pub(crate) mod dimension_edit;
 #[path = "dimension-properties/mod.rs"]
 pub(crate) mod dimension_properties;
+pub(crate) mod equation_curve;
 pub(crate) mod fillet;
 pub(crate) mod freedom_glyphs;
 pub(crate) mod inference_scope;
@@ -46,6 +48,7 @@ pub(crate) fn draw_viewport_overlays(
     freedom_glyphs::draw_freedom_indicators(ui, request);
     constraint_glyphs::draw_constraint_glyphs(ui, request)
 }
+pub(crate) mod circular_pattern_tool;
 pub(crate) mod copy_tool;
 pub(crate) mod edit_coordinate_system;
 pub(crate) mod extend;
@@ -77,4 +80,5 @@ pub(crate) fn draw_command_menus(
     split::command_menu(ui, state, actions);
     project_geometry::command_menu(ui, state, actions);
     project_geometry::cut_edges_diagnostic_dialog(ui, state, actions);
+    block_placement::command_menu(ui, state, actions);
 }

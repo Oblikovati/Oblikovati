@@ -75,7 +75,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
         mode: SelectionClickMode,
     ) {
         self.browser_selection.clear();
-        self.browser_feature = None;
+        self.browser_features.clear();
         self.browser_root = false;
         let pick = BrowserBodyPick {
             key: key.to_owned(),
@@ -97,7 +97,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     /// Example: `session.set_browser_root_selection();`.
     pub fn set_browser_root_selection(&mut self) {
         self.browser_selection.clear();
-        self.browser_feature = None;
+        self.browser_features.clear();
         self.let_go_of_whole_rows();
         self.browser_root = true;
     }
@@ -108,16 +108,22 @@ impl<O: TransactionObserver> DocumentSession<O> {
             self.body_visibility.note_display_change();
         }
     }
-    /// The feature row chosen in the browser, while that feature still exists.
+    /// All feature rows chosen in the browser, while those features still exist.
+    /// Example: `session.selected_browser_features()` for multi-row commands.
+    pub fn selected_browser_features(&self) -> Vec<oblikovati_model::feature::FeatureId> {
+        let known = self.snapshot().work_geometry.features();
+        self.browser_features
+            .items()
+            .iter()
+            .copied()
+            .filter(|feature| known.iter().any(|row| row.id() == *feature))
+            .collect()
+    }
+    /// The feature row chosen in the browser, when exactly one still exists.
     /// Example: `session.selected_browser_feature()` for the row's accent.
     pub fn selected_browser_feature(&self) -> Option<oblikovati_model::feature::FeatureId> {
-        let feature = self.browser_feature?;
-        self.snapshot()
-            .work_geometry
-            .features()
-            .iter()
-            .any(|known| known.id() == feature)
-            .then_some(feature)
+        let features = self.selected_browser_features();
+        (features.len() == 1).then(|| features[0])
     }
     /// Choose one feature row; a transient choice, so it makes no undo step.
     /// Example: `session.set_browser_feature_selection(feature)?;`.
@@ -133,8 +139,27 @@ impl<O: TransactionObserver> DocumentSession<O> {
         }
         self.browser_selection.clear();
         self.let_go_of_whole_rows();
-        self.browser_feature = Some(feature);
+        self.browser_features
+            .apply_click(Some(feature), SelectionClickMode::Replace, false);
         Ok(())
+    }
+    /// Toggle one feature row without clearing other selected sketches or features.
+    /// Example: `session.toggle_browser_feature_selection(feature)?;`.
+    pub fn toggle_browser_feature_selection(
+        &mut self,
+        feature: oblikovati_model::feature::FeatureId,
+    ) -> Result<bool, SketchError> {
+        let known = self.snapshot().work_geometry.features();
+        if !known.iter().any(|row| row.id() == feature) {
+            return Err(SketchError::Definition(format!(
+                "browser feature {feature:?}: expected a feature of the current program"
+            )));
+        }
+        self.let_go_of_whole_rows();
+        Ok(self
+            .browser_features
+            .apply_click(Some(feature), SelectionClickMode::Toggle, false)
+            .is_some())
     }
     /// Change transient session selection without creating an undo step.
     /// Example: `session.set_browser_sketch_selection(Some(sketch), mode, false)?;`.
@@ -153,7 +178,9 @@ impl<O: TransactionObserver> DocumentSession<O> {
             && !self.editor_selection.items().is_empty();
         self.let_go_of_whole_rows();
         let count = self.browser_selection.apply_click(picked, mode, false);
-        self.browser_feature = None;
+        if mode == SelectionClickMode::Replace {
+            self.browser_features.clear();
+        }
         if retire_editor {
             self.editor_selection.clear();
             return Ok(Some(self.browser_selection.items().len()));

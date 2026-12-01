@@ -256,10 +256,7 @@ fn given_tangent_circle_then_edit_block(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
     world.click_text("Edit Block");
     world.pump(Vec::new());
-    assert_eq!(
-        world.state().sketch_block.editing_block.as_deref(),
-        Some("Block1")
-    );
+    assert!(world.app().owner.active_sketch_edit().is_some());
 }
 
 #[when("the user invoke the current Circle command and attempt a center click")]
@@ -324,13 +321,19 @@ fn when_escape_and_finish(world: &mut ApplicationWorld) {
 #[then("the added circle remains in the block editing result")]
 fn then_added_circle_remains_in_block(world: &mut ApplicationWorld) {
     assert_eq!(world.state().sketch_block.editing_block, None);
-    let edit = world.app().owner.active_sketch_edit().unwrap();
+    let doc = world
+        .app()
+        .owner
+        .documents()
+        .workspace()
+        .active_document()
+        .expect("active document");
     let session = world
         .app()
         .owner
         .documents()
         .workspace()
-        .session(edit.document)
+        .session(doc)
         .unwrap();
     let def = session
         .snapshot()

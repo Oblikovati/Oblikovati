@@ -286,8 +286,10 @@ impl<
             session.analyze_sketch(edit.sketch)
         };
         let placed = snapshot.sketches.get(edit.sketch).ok();
-        let extra_handle_dof =
-            placed.map_or(0, |placed| placed.geometry().spline_handles().len() * 4);
+        let extra_handle_dof = placed.map_or(0, |placed| {
+            placed.geometry().spline_handles().len() * 4
+                + placed.geometry().equation_curve_extra_dof()
+        });
         let rank_tolerance = session.sketch_solve_options().rank_tolerance;
         let block_dof: usize = placed.map_or(0, |placed| {
             placed

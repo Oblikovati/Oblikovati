@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Everything the GUI draws from in one frame, read from the owner's documents and settings.
 #[path = "owner_bom.rs"]
 mod bom;
 #[path = "owner_command_state_helpers.rs"]
@@ -19,25 +18,17 @@ impl<
     ) -> Result<oblikovati_gui::GuiCommandState, String> {
         let theme = self.gui_theme_snapshot();
         let color_scheme = Some(self.gui_color_scheme_snapshot(theme.as_ref())?);
-        let (template_sizes, template_size_issue) = document_creation::template_size_snapshot();
-        let template_materials = document_creation::gui_template_materials(&self.files);
+        let (ts, tsi) = document_creation::template_size_snapshot();
+        let tm = document_creation::gui_template_materials(&self.files);
         let Some(document) = self.files.workspace().active_document() else {
-            return Ok(self.gui_empty_command_snapshot(
-                theme,
-                color_scheme,
-                template_sizes,
-                template_size_issue,
-                template_materials,
-            ));
+            return Ok(self.gui_empty_command_snapshot(theme, color_scheme, ts, tsi, tm));
         };
+        let (template_sizes, template_size_issue, template_materials) = (ts, tsi, tm);
         let drawing_projections = self.gui_drawing_projections()?;
         let (is_part, model_state_table) = self.gui_model_state_table(document)?;
         let mark_eligibility = self.part_mark_eligibility(document);
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
+        let ws = self.files.workspace();
+        let session = ws.session(document).map_err(|e| e.to_string())?;
         let doc_gen = session.generation();
         let (inference_scope, inference_scope_error) = self.gui_inference_scope()?;
         let active_edit = self.active_sketch_edit().filter(|e| e.document == document);
@@ -105,6 +96,7 @@ impl<
             sketch_block_names: browser_selection::gui_sketch_block_names(session),
             sketch_block_created: self.block_dialog.created.clone(),
             sketch_block: self.gui_sketch_block_state(session),
+            sketch_block_placement: self.gui_sketch_block_placement_status(),
             sketch_pattern_created: self.pattern_result,
             sketch_pattern_available: true,
             active_sketch: active_edit.map(|edit| edit.sketch),
@@ -415,6 +407,7 @@ impl<
             sketch_chamfer: self.gui_sketch_chamfer_status(),
             sketch_fillet: self.gui_sketch_fillet_status(),
             sketch_polygon: self.gui_sketch_polygon_status(),
+            sketch_equation_curve: self.gui_sketch_equation_curve_status(),
             sketch_placement_failure: self.placement_state().and_then(|tool| tool.failure.clone()),
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),
@@ -425,6 +418,7 @@ impl<
             sketch_projection_flyout_open: self.sketch_memory.projection_flyout_open,
             sketch_cut_edges_diagnostic: self.sketch_memory.cut_edges_diagnostic.clone(),
             sketch_mirror: self.gui_sketch_mirror_status(),
+            sketch_circular_pattern: self.gui_sketch_circular_pattern_status(),
             sketch_text: self.gui_sketch_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),
             sketch_text_preset: self.gui_sketch_text_preset(),

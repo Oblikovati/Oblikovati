@@ -10,8 +10,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetInferenceScope(_)
         | GuiShellAction::SelectBlockGeometry(_)
         | GuiShellAction::CreateSketchBlock(_)
-        | GuiShellAction::SketchBlock(_)
-        | GuiShellAction::PlaceSketchBlock(_) => {
+        | GuiShellAction::PlaceSketchBlock(_)
+        | GuiShellAction::SketchBlock(_) => {
             return None;
         }
         GuiShellAction::SetMarkingMenu(_)
@@ -146,12 +146,14 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SketchChamfer(_)
         | GuiShellAction::SketchFillet(_)
         | GuiShellAction::SketchPolygon(_)
+        | GuiShellAction::SketchEquationCurve(_)
         | GuiShellAction::SketchTrim(_)
         | GuiShellAction::SketchExtend(_)
         | GuiShellAction::SketchSplit(_)
         | GuiShellAction::SketchOffset(_)
         | GuiShellAction::SketchProjectGeometry(_)
         | GuiShellAction::SketchMirror(_)
+        | GuiShellAction::SketchCircularPattern(_)
         | GuiShellAction::SketchCurvature(_)
         | GuiShellAction::SketchSpline(_)
         | GuiShellAction::SketchText(_)

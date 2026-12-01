@@ -75,6 +75,9 @@ impl<
             GuiSketchBlockAction::SetDefinitionColor { name, color } => {
                 self.set_block_definition_color_from_gui(name, *color)
             }
+            GuiSketchBlockAction::EditDefinition(_)
+            | GuiSketchBlockAction::ToggleAutoproject
+            | GuiSketchBlockAction::CancelPlacement => Ok(false),
         }
     }
 

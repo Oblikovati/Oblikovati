@@ -43,10 +43,8 @@ impl BrowserTree<'_> {
         {
             actions.push(place);
         }
-        let edit = GuiShellAction::SketchBlock(crate::GuiSketchBlockAction::EditBlock {
-            definition: name.into(),
-            instance: None,
-        });
+        let edit =
+            GuiShellAction::SketchBlock(crate::GuiSketchBlockAction::EditDefinition(name.into()));
         if self
             .ui
             .menu_item_config("Edit Block")
@@ -69,5 +67,39 @@ impl BrowserTree<'_> {
                 });
             view.geometry.request_block_definition(props);
         }
+    }
+}
+
+pub(super) fn block_instance_context_menu(
+    ui: &imgui::Ui,
+    state: &crate::GuiCommandState,
+    instance: &crate::GuiBrowserBlockInstance,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(_popup) = ui.begin_popup_context_item() else {
+        return;
+    };
+    let edit_block = GuiShellAction::SketchBlock(crate::GuiSketchBlockAction::EditBlock {
+        definition: instance.definition.clone(),
+        instance: Some(instance.id),
+    });
+    if ui
+        .menu_item_config("Edit Block")
+        .enabled(edit_block.dispatchable(state))
+        .build()
+    {
+        actions.push(edit_block);
+    }
+    let explode = GuiShellAction::ExplodeSketchBlock {
+        document: state.document.unwrap_or(0),
+        sketch: instance.sketch,
+        instance: instance.id,
+    };
+    if ui
+        .menu_item_config("Explode")
+        .enabled(explode.dispatchable(state))
+        .build()
+    {
+        actions.push(explode);
     }
 }

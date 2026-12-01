@@ -17,6 +17,12 @@ macro_rules! forward_owner_sketch_work {
         fn place_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
             self.$owner.place_sketch_block_from_gui(name)
         }
+        fn sketch_block_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiSketchBlockAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_block_from_gui(action)
+        }
         fn explode_sketch_block_from_gui(
             &mut self,
             document: u64,
@@ -246,6 +252,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_polygon_from_gui(action)
         }
+        fn sketch_equation_curve_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchEquationCurveAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_equation_curve_from_gui(action)
+        }
         fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
             self.$owner.dismiss_sketch_placement_failure()
         }
@@ -288,6 +300,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_mirror_from_gui(action)
         }
+        fn sketch_circ_pattern(
+            &mut self,
+            action: oblikovati_gui::GuiSketchCircularPatternAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_circ_pattern(action)
+        }
         fn delete_sketch_selection_from_gui(&mut self) -> Result<bool, String> {
             self.$owner.delete_sketch_selection_from_gui()
         }
@@ -305,12 +323,6 @@ macro_rules! forward_owner_sketch_work {
         }
         fn create_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
             self.$owner.create_sketch_block_from_gui(name)
-        }
-        fn sketch_block_action_from_gui(
-            &mut self,
-            action: &oblikovati_gui::GuiSketchBlockAction,
-        ) -> Result<bool, String> {
-            self.$owner.sketch_block_action_from_gui(action)
         }
         fn place_sketch_tool_from_gui(
             &mut self,

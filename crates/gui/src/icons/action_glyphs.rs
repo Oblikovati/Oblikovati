@@ -15,6 +15,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         ) => IconGlyph::Move,
         GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Start) => IconGlyph::Copy,
         GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start) => IconGlyph::Rotate,
+        GuiShellAction::SketchCircularPattern(crate::GuiSketchCircularPatternAction::Start) => {
+            IconGlyph::CircularPattern
+        }
         GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start) => IconGlyph::Scale,
         GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Start) => IconGlyph::Stretch,
         GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start) => IconGlyph::Offset,
@@ -354,6 +357,7 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::Fillet => IconGlyph::SketchFillet,
         GuiSketchTool::Chamfer => IconGlyph::SketchChamfer,
         GuiSketchTool::Text => IconGlyph::SketchText,
+        GuiSketchTool::EquationCurve => IconGlyph::OnCurve,
     }
 }
 

@@ -97,8 +97,5 @@ fn project_segments(
     let Ok(pixels) = window.sketch_pixels(plane, endpoints) else {
         return Vec::new();
     };
-    pixels
-        .chunks_exact(2)
-        .map(|pair| [pair[0], pair[1]])
-        .collect()
+    pixels.as_chunks::<2>().0.to_vec()
 }

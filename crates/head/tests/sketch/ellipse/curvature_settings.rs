@@ -169,6 +169,16 @@ fn cancel(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if world.state().sketch_circular_pattern.is_some() {
+        let pos = super::super::diagnostics::pointer_pixels(
+            world
+                .run_in_window("Circular Pattern###sketch-circular-pattern", "Cancel")
+                .center(),
+        );
+        world.click(pos);
+        world.pump(Vec::new());
+        return;
+    }
     if world
         .state()
         .sketch_polygon
@@ -239,6 +249,14 @@ fn apply_settings(world: &mut ApplicationWorld) {
             world.pump(Vec::new());
             return;
         }
+    }
+    if world.state().sketch_equation_curve.is_some() {
+        let _ = crate::work_sketch::HeadSketchWork::sketch_equation_curve_from_gui(
+            &mut world.app().owner,
+            oblikovati_gui::GuiSketchEquationCurveAction::Apply,
+        );
+        world.pump(Vec::new());
+        return;
     }
     let candidate = world.state().curvature_settings;
     native_click_text(world, "Apply");

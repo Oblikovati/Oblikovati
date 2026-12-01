@@ -149,7 +149,7 @@ fn prior_c_shape_visible(world: &mut ApplicationWorld) {
 #[given("the application window is 1700 by 1012 pixels in the recorded framing")]
 fn frame_for_shallow_arc(world: &mut ApplicationWorld) {
     // dx=333 px, dy=31 px -> R_px = 1804.032258 px, sweep = 21.2747 deg (21.27 deg); R = 50.747 mm.
-    h::set_exact_px_per_mm(world, 1804.032_258 / 50.747);
+    h::set_exact_px_per_mm(world, 1_804.032_258 / 50.747);
 }
 
 #[when("the user invokes Slot Three Point Arc")]
