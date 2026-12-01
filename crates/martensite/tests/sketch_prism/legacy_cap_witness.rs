@@ -64,14 +64,16 @@ fn verify_migrated_caps(history: &DocumentEditHistory) {
             expected
         );
     }
-    assert!(candidate
-        .migrate_cap_face(
-            b"\x03Extrusion1:side#1",
-            document_guid(),
-            feature,
-            &verifier
-        )
-        .is_err());
+    assert!(
+        candidate
+            .migrate_cap_face(
+                b"\x03Extrusion1:side#1",
+                document_guid(),
+                feature,
+                &verifier
+            )
+            .is_err()
+    );
 }
 
 #[test]
@@ -132,9 +134,11 @@ fn cap_migration_refuses_unverified_wrong_target_and_wrong_document() {
         history: &history,
     };
     let foreign = "11111111-2222-3333-4444-555555555555".parse().unwrap();
-    assert!(candidate
-        .migrate_cap_face(key, foreign, feature, &verifier)
-        .is_err());
+    assert!(
+        candidate
+            .migrate_cap_face(key, foreign, feature, &verifier)
+            .is_err()
+    );
     let wrong = AuthoredFeature::sketch_prism(
         FeatureId(9),
         "Other",
@@ -142,9 +146,11 @@ fn cap_migration_refuses_unverified_wrong_target_and_wrong_document() {
         history.snapshot(),
     )
     .unwrap();
-    assert!(candidate
-        .migrate_cap_face(key, document_guid(), &wrong, &verifier)
-        .is_err());
+    assert!(
+        candidate
+            .migrate_cap_face(key, document_guid(), &wrong, &verifier)
+            .is_err()
+    );
 }
 
 #[test]
@@ -271,9 +277,11 @@ fn cap_offset_migration_rejects_missing_ambiguous_and_unverified_planes() {
         .unwrap()
         .prepare_legacy_part_candidate(&GoCubeProfile)
         .unwrap();
-    assert!(candidate
-        .migrate_cap_offset(999, document_guid(), feature, &RejectCapVerifier)
-        .is_err());
+    assert!(
+        candidate
+            .migrate_cap_offset(999, document_guid(), feature, &RejectCapVerifier)
+            .is_err()
+    );
     let error = candidate
         .migrate_cap_offset(3, document_guid(), feature, &RejectCapVerifier)
         .unwrap_err();
@@ -306,16 +314,20 @@ fn cap_offset_migration_refuses_side_keys_and_nonfinite_offsets() {
         .prepare_legacy_part_candidate(&GoCubeProfile)
         .unwrap();
     candidate.face_offsets[0].offset = f64::NAN;
-    assert!(candidate
-        .migrate_cap_offset(3, document_guid(), feature, &verifier)
-        .unwrap_err()
-        .to_string()
-        .contains("finite"));
+    assert!(
+        candidate
+            .migrate_cap_offset(3, document_guid(), feature, &verifier)
+            .unwrap_err()
+            .to_string()
+            .contains("finite")
+    );
     candidate.face_offsets[0].offset = 0.5;
     candidate.face_offsets[0].face_key = b"\x03Extrusion1:side#1".to_vec();
-    assert!(candidate
-        .migrate_cap_offset(3, document_guid(), feature, &verifier)
-        .unwrap_err()
-        .to_string()
-        .contains("source-curve lineage"));
+    assert!(
+        candidate
+            .migrate_cap_offset(3, document_guid(), feature, &verifier)
+            .unwrap_err()
+            .to_string()
+            .contains("source-curve lineage")
+    );
 }

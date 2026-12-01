@@ -2,10 +2,10 @@
 use super::*;
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::feature::{
-    fillet::FilletDefinition, part::PartFeatureDefinition, AuthoredFeature,
+    AuthoredFeature, fillet::FilletDefinition, part::PartFeatureDefinition,
 };
 use oblikovati_session::{
-    part_evaluation::PartEvaluationSlot, DocumentSession, TransactionObserver,
+    DocumentSession, TransactionObserver, part_evaluation::PartEvaluationSlot,
 };
 
 struct CaptureObserver;

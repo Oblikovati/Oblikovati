@@ -158,10 +158,7 @@ fn build_piston_sketch(
     let profs = fx
         .client()
         .sketch()
-        .profiles(&SketchArgs {
-            sketch_index: si,
-            ..Default::default()
-        })
+        .profiles(&SketchArgs { sketch_index: si })
         .ok()
         .map(|r| r.profiles.unwrap_or_default().len())
         .unwrap_or(0);

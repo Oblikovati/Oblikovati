@@ -2,9 +2,9 @@
 use super::*;
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::feature::{
+    AuthoredFeature, FeatureEvaluationStatus,
     part::{PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure},
     work_plane::{WorkPlaneDefinition, WorkPlaneDistance, WorkPlaneOrigin, WorkPlaneReference},
-    AuthoredFeature, FeatureEvaluationStatus,
 };
 type NativePartEvaluation = PartFeatureEvaluation<
     oblikovati_martensite::NamedSolid,

@@ -55,9 +55,11 @@ fn nonfinite_coordinates_and_distance_overflow_are_named_result_failures() {
     ] {
         let cause = witness(point, 0., query, PlanarPickOrigin::Boundary).unwrap_err();
         assert_eq!(cause.kind(), PlanarCurveFailureKind::InvalidResult);
-        assert!(cause
-            .to_string()
-            .contains("expected finite native parameter"));
+        assert!(
+            cause
+                .to_string()
+                .contains("expected finite native parameter")
+        );
     }
     for parameter in [f64::NAN, f64::INFINITY, -2.] {
         assert!(require_span_parameter(parameter, [-1., 1.]).is_err());

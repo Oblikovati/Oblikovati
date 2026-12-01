@@ -9,18 +9,18 @@ use martensite_tkbo::profile_extrusion::{
     Resolution, SketchProfile, ToleranceCap,
 };
 use oblikovati_martensite::{
+    CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy,
     certified_sketch_region_measures, certified_sketch_regions_with_policy,
-    retain_certified_profile_prism, CertifiedNamedSolidEvaluator, PrismResolution,
-    PrismResolutionPolicy,
+    retain_certified_profile_prism,
 };
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
+        FeatureEvaluationStatus,
         sketch_prism::{
             SketchDirectedCurve, SketchPrismDefinition, SketchPrismRecipe, SketchPrismSelection,
         },
         work_geometry::DatumLength,
-        FeatureEvaluationStatus,
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, RecipeIdAllocator},

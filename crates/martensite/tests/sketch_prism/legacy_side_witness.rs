@@ -143,17 +143,21 @@ fn side_migration_refuses_unwitnessed_or_nonboundary_lineage() {
             &InvalidCurveWitness,
         )
         .unwrap_err();
-    assert!(invalid
-        .to_string()
-        .contains("expected one selected boundary use"));
-    assert!(candidate
-        .migrate_side_face(
-            b"\x03Extrusion1:start-cap#0",
-            document_guid(),
-            feature,
-            &witness
-        )
-        .is_err());
+    assert!(
+        invalid
+            .to_string()
+            .contains("expected one selected boundary use")
+    );
+    assert!(
+        candidate
+            .migrate_side_face(
+                b"\x03Extrusion1:start-cap#0",
+                document_guid(),
+                feature,
+                &witness
+            )
+            .is_err()
+    );
 }
 
 const GO_SIDE_PLANE: &[u8] = include_bytes!(

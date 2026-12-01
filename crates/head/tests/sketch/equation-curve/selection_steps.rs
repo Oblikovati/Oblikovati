@@ -36,7 +36,6 @@ pub(super) fn find_linear_dimension(
     world
         .edited_geometry()
         .dimensional_constraints()
-        .into_iter()
         .next()
         .expect("expected linear dimension")
         .0

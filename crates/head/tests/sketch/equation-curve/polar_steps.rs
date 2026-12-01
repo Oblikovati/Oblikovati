@@ -361,7 +361,6 @@ fn click_polygon_d37_annotation(world: &mut ApplicationWorld) {
     let g = world.edited_geometry();
     let (constraint, _) = g
         .dimensional_constraints()
-        .into_iter()
         .next()
         .expect("expected polygon dimension d37");
     let text_pt = g

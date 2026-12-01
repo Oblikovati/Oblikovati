@@ -59,9 +59,11 @@ fn fillet_result_edges_can_be_distinguished_by_named_face_neighbors() {
     let faces = shapes(&result, ShapeEnum::Face);
     let parents = face_parent_indices(&mut fillet, &input_edges[0], &input_faces, &faces);
     let output_edges = shapes(&result, ShapeEnum::Edge);
-    assert!(output_edges
-        .iter()
-        .all(|edge| !edge.is_same(&input_edges[0])));
+    assert!(
+        output_edges
+            .iter()
+            .all(|edge| !edge.is_same(&input_edges[0]))
+    );
     assert!(fillet.modified(&input_edges[0]).unwrap().is_empty());
     assert_unique_edge_neighbors(&result, &faces, &parents);
 }
@@ -132,10 +134,12 @@ fn assert_unique_edge_neighbors(result: &Shape, faces: &[Shape], parents: &[usiz
 }
 
 fn verify_validity_and_volume(result: &Shape) {
-    assert!(BRepCheckAnalyzer::new(result, true, false, true)
-        .unwrap()
-        .is_valid()
-        .unwrap());
+    assert!(
+        BRepCheckAnalyzer::new(result, true, false, true)
+            .unwrap()
+            .is_valid()
+            .unwrap()
+    );
     let mut properties = GProps::new();
     BRepGProp::volume_properties(result, &mut properties, true, false, false).unwrap();
     let expected = 1000. - (4. - std::f64::consts::PI) * 10.;

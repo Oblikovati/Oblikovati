@@ -62,9 +62,10 @@ fn named_edge_chamfer_rejects_invalid_inputs() {
         (vec![key("start", &[1])], 0.1),
         (vec![b"foreign".to_vec()], 0.1),
     ] {
-        assert!(body
-            .chamfer_candidate(&history, document(), &edges, distance)
-            .is_err());
+        assert!(
+            body.chamfer_candidate(&history, document(), &edges, distance)
+                .is_err()
+        );
     }
 }
 
@@ -78,17 +79,21 @@ fn chamfer_then_fillet_retains_deleted_edge_names() {
         .unwrap()
         .name_topology(&history, document(), FeatureId(2))
         .unwrap();
-    assert!(first
-        .chamfer_candidate(&history, document(), &edges[..1], 0.1)
-        .is_err());
+    assert!(
+        first
+            .chamfer_candidate(&history, document(), &edges[..1], 0.1)
+            .is_err()
+    );
     let second = first
         .fillet_candidate(&history, document(), &edges[1..], 0.1)
         .unwrap()
         .name_topology(&history, document(), FeatureId(3))
         .unwrap();
-    assert!(edges
-        .iter()
-        .all(|edge| second.deleted_keys().contains(edge)));
+    assert!(
+        edges
+            .iter()
+            .all(|edge| second.deleted_keys().contains(edge))
+    );
 }
 
 #[test]
@@ -167,7 +172,7 @@ fn chamfer_accepts_two_named_edges_and_preserves_their_deletion_history() {
 fn chamfer_replays_across_undo_redo_and_recipe_restore() {
     use oblikovati_api::types::USER_PARAM;
     use oblikovati_model::feature::{
-        chamfer::ChamferDefinition, part::PartFeatureDefinition, AuthoredFeature,
+        AuthoredFeature, chamfer::ChamferDefinition, part::PartFeatureDefinition,
     };
     use oblikovati_model::quantity::{Dimension, Quantity};
     let mut snapshot = cube_document();
@@ -251,9 +256,11 @@ fn assert_chamfer_replay(history: &DocumentEditHistory, distance: f64) {
         captured.volume(history, document()).unwrap(),
         result.volume(history, document()).unwrap()
     );
-    assert!(result
-        .capture_current(&owner(cube_document()), document())
-        .is_err());
+    assert!(
+        result
+            .capture_current(&owner(cube_document()), document())
+            .is_err()
+    );
     assert!(
         (result.volume(history, document()).unwrap() - (1. - distance * distance / 2.)).abs()
             < 1e-8
@@ -277,8 +284,8 @@ fn assert_chamfer_replay(history: &DocumentEditHistory, distance: f64) {
 #[test]
 fn impossible_chamfer_keeps_the_source_body_and_reports_failure() {
     use oblikovati_model::feature::{
-        chamfer::ChamferDefinition, part::PartFeatureDefinition, AuthoredFeature,
-        FeatureEvaluationStatus,
+        AuthoredFeature, FeatureEvaluationStatus, chamfer::ChamferDefinition,
+        part::PartFeatureDefinition,
     };
     let mut history = owner(cube_document());
     let edge = opposite_cube_edges(&certified(&history), &history).remove(0);

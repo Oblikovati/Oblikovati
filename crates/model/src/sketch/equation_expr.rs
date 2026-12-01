@@ -122,7 +122,7 @@ pub fn analyze_equation_expr(
             ),
         };
     }
-    check.formatted = format_node(&ast, len_unit, ang_unit);
+    check.formatted = format_node(&ast);
     EquationExprStatus::Valid {
         depends_on_var: check.depends_on_var,
         with_units: check.formatted,
@@ -313,7 +313,7 @@ fn try_implicit_div_unit(
             raw, unit: None, ..
         } = rhs.as_ref()
     {
-        let left_str = format_node(lhs, len_unit, "deg");
+        let left_str = format_node(lhs);
         return Some(format!("{left_str} / {raw} {len_unit}"));
     }
     None
@@ -340,33 +340,31 @@ fn format_with_implicit_unit(
                 raw, unit: None, ..
             } = lhs.as_ref()
             {
-                let r = format_node(rhs, len_unit, ang_unit);
+                let r = format_node(rhs);
                 return format!("{raw} {unit} * {r}");
             }
-            let base = format_node(ast, len_unit, ang_unit);
+            let base = format_node(ast);
             format!("{base} * 1 {unit}")
         }
         _ => {
-            let base = format_node(ast, len_unit, ang_unit);
+            let base = format_node(ast);
             format!("{base} {unit}")
         }
     }
 }
 
-fn format_node(node: &ExprNode, len_unit: &str, ang_unit: &str) -> String {
+fn format_node(node: &ExprNode) -> String {
     match node {
         ExprNode::Number { raw, unit, .. } => match unit {
             Some(u) => format!("{raw} {}", u.suffix()),
             None => raw.clone(),
         },
         ExprNode::Var(name) => name.clone(),
-        ExprNode::Unary { op, rhs } => format!("{op}{}", format_node(rhs, len_unit, ang_unit)),
-        ExprNode::Binary { op, lhs, rhs } => format!(
-            "{} {op} {}",
-            format_node(lhs, len_unit, ang_unit),
-            format_node(rhs, len_unit, ang_unit)
-        ),
-        ExprNode::Call { name, arg } => format!("{name}({})", format_node(arg, len_unit, ang_unit)),
+        ExprNode::Unary { op, rhs } => format!("{op}{}", format_node(rhs)),
+        ExprNode::Binary { op, lhs, rhs } => {
+            format!("{} {op} {}", format_node(lhs), format_node(rhs))
+        }
+        ExprNode::Call { name, arg } => format!("{name}({})", format_node(arg)),
     }
 }
 

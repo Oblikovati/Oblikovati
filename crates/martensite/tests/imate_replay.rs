@@ -9,6 +9,7 @@ use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, Prism
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
+        FeatureEvaluationStatus, FeatureId,
         imate::{
             IMateAssemblyType, IMateCategory, IMateDefinition, IMateMotionType, IMateRecipe,
             IMateSolution,
@@ -17,7 +18,6 @@ use oblikovati_model::{
             SketchDirectedCurve, SketchPrismDefinition, SketchPrismRecipe, SketchPrismSelection,
         },
         work_geometry::DatumLength,
-        FeatureEvaluationStatus, FeatureId,
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, RecipeIdAllocator, SemanticReferenceName},
@@ -183,10 +183,12 @@ fn imate_create_edit_suppress_and_persist_v88_round_trip() {
     history.commit(&token, false).unwrap();
 
     let after_create = eval_doc(&history, doc);
-    assert!(after_create
-        .health()
-        .iter()
-        .all(|record| matches!(record.status, FeatureEvaluationStatus::Healthy)));
+    assert!(
+        after_create
+            .health()
+            .iter()
+            .all(|record| matches!(record.status, FeatureEvaluationStatus::Healthy))
+    );
     assert_eq!(
         after_create
             .body(imate_id)
@@ -240,10 +242,12 @@ fn imate_create_edit_suppress_and_persist_v88_round_trip() {
     let encoded = saved.encode().unwrap();
     let decoded = DocumentPackage::decode(&encoded).unwrap();
     let restored = decoded.restore_work_planes().unwrap();
-    assert!(history
-        .snapshot()
-        .work_geometry
-        .same_work_plane_recipe(&restored.program));
+    assert!(
+        history
+            .snapshot()
+            .work_geometry
+            .same_work_plane_recipe(&restored.program)
+    );
     let restored_feature = restored.program.get(imate_id).unwrap();
     assert_eq!(restored_feature.name(), "iMate:1");
     assert!(restored_feature.suppressed());

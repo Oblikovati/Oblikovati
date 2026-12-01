@@ -3,8 +3,8 @@
 use super::*;
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, NamedSolid, PrismSurfaceKind};
 use oblikovati_model::feature::{
-    hole::{HoleDefinition, HoleExtent, HolePosition, HoleRecipe},
     FeatureEvaluationStatus,
+    hole::{HoleDefinition, HoleExtent, HolePosition, HoleRecipe},
 };
 
 #[path = "feature_replays.rs"]

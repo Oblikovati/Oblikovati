@@ -4,17 +4,17 @@
 mod rectangular_pattern_replay;
 use super::*;
 use oblikovati_martensite::{
-    chain_sketch_boundary_loop, is_interior_diagonal_curve, CertifiedNamedSolidEvaluator,
+    CertifiedNamedSolidEvaluator, chain_sketch_boundary_loop, is_interior_diagonal_curve,
 };
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
+        FeatureEvaluationStatus,
         boundary_patch::{
             BoundaryCondition, BoundaryCurveRef, BoundaryEdgeSet, BoundaryPatchDefinition,
             BoundaryPatchRecipe,
         },
         work_plane::WorkPlaneOrigin,
-        FeatureEvaluationStatus,
     },
     sketch::{Sketch2D, SketchEntityId},
 };

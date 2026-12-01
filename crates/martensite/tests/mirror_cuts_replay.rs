@@ -10,12 +10,12 @@ use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, Prism
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
+        FeatureEvaluationStatus, FeatureId,
         mirror::{MirrorDefinition, MirrorRecipe},
         sketch_prism::{
             SketchDirectedCurve, SketchPrismDefinition, SketchPrismRecipe, SketchPrismSelection,
         },
         work_geometry::DatumLength,
-        FeatureEvaluationStatus, FeatureId,
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, RecipeIdAllocator},

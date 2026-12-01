@@ -8,6 +8,7 @@ use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, Prism
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
+        FeatureEvaluationStatus, FeatureId,
         chamfer::ChamferDefinition,
         mirror::{
             MirrorComputeMethod, MirrorDefinition, MirrorMode, MirrorOriginPlane, MirrorPlaneRef,
@@ -22,7 +23,6 @@ use oblikovati_model::{
             ThickenDirection, ThickenOffsetDefinition, ThickenOffsetRecipe, ThickenOutputMode,
         },
         work_geometry::{DatumAngle, DatumLength},
-        FeatureEvaluationStatus, FeatureId,
     },
     history::{DocumentEditHistory, DocumentSnapshot},
     identity::{DocumentGuid, RecipeIdAllocator},

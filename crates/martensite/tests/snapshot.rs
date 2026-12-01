@@ -59,10 +59,12 @@ fn detached_snapshots_preserve_location_orientation_and_analytic_values() {
 }
 #[test]
 fn null_sources_and_nonfinite_analytic_results_are_named_declines() {
-    assert!(ReleaseProbeSnapshot::capture(&Shape::default(), [1.; 3])
-        .err()
-        .unwrap()
-        .contains("non-null"));
+    assert!(
+        ReleaseProbeSnapshot::capture(&Shape::default(), [1.; 3])
+            .err()
+            .unwrap()
+            .contains("non-null")
+    );
     verify_nonfinite_properties_declined();
 }
 fn verify_nonfinite_properties_declined() {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_martensite::{planar_curve::*, PlanarSplineDefinition};
+use oblikovati_martensite::{PlanarSplineDefinition, planar_curve::*};
 use std::error::Error;
 fn options() -> PlanarIntersectionOptions {
     PlanarIntersectionOptions {
@@ -59,9 +59,11 @@ fn typed_native_failure_keeps_its_source_and_does_not_publish_a_report() {
     let failure = intersect_planar_curves(&invalid, &circle(true), options()).unwrap_err();
     assert_eq!(failure.kind(), PlanarCurveFailureKind::Kernel);
     assert!(failure.source().is_some());
-    assert!(failure
-        .to_string()
-        .contains(&failure.source().unwrap().to_string()));
+    assert!(
+        failure
+            .to_string()
+            .contains(&failure.source().unwrap().to_string())
+    );
 }
 #[test]
 fn conic_senses_trim_bounds_and_left_offset_are_native_parameters() {
@@ -92,11 +94,13 @@ fn rational_spline_and_ellipse_return_analytic_points_with_measured_residuals() 
         let report = intersect_planar_curves(&axis, &curve, options()).unwrap();
         assert_eq!(report.points.len(), count);
         assert!(report.overlaps.is_empty());
-        assert!(report
-            .points
-            .iter()
-            .flat_map(|hit| hit.residuals)
-            .all(|distance| distance <= options().maximum_point_residual));
+        assert!(
+            report
+                .points
+                .iter()
+                .flat_map(|hit| hit.residuals)
+                .all(|distance| distance <= options().maximum_point_residual)
+        );
     }
     let report = intersect_planar_curves(&axis, &spline(), options()).unwrap();
     assert!((report.points[0].position[0] - 3.0_f64.sqrt()).abs() < 1e-8);
@@ -138,11 +142,13 @@ fn unbounded_offset_keeps_the_native_domain_failure_without_a_retry() {
     let failure =
         intersect_planar_curves(&offset, &line([1.0, 0.0], [0.0, 1.0]), options()).unwrap_err();
     assert_eq!(failure.kind(), PlanarCurveFailureKind::Kernel);
-    assert!(failure
-        .source()
-        .unwrap()
-        .to_string()
-        .contains("Domaine sur courbe incorrect"));
+    assert!(
+        failure
+            .source()
+            .unwrap()
+            .to_string()
+            .contains("Domaine sur courbe incorrect")
+    );
 }
 #[test]
 fn all_option_fields_require_finite_positive_values() {

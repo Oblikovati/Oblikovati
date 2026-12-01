@@ -3,6 +3,7 @@
 use super::*;
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::feature::{
+    AuthoredFeature, FeatureEvaluationStatus, FeatureId,
     chamfer::ChamferDefinition,
     rectangular_pattern::{
         IrregularPatternDistance, PatternBoundaryInclusion, PatternBoundaryOptions,
@@ -13,7 +14,6 @@ use oblikovati_model::feature::{
     sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
     work_geometry::{DatumAngle, DatumLength},
     work_plane::WorkPlaneDefinition,
-    AuthoredFeature, FeatureEvaluationStatus, FeatureId,
 };
 use oblikovati_model::{
     document_sketch::DocumentSketchId,

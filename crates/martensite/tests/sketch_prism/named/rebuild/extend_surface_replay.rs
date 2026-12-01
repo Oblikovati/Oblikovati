@@ -5,6 +5,7 @@ use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
+        AuthoredFeature, FeatureEvaluationStatus,
         extend_surface::{
             ExtendSurfaceDefinition, ExtendSurfaceExtent, ExtendSurfaceMethod,
             ExtendSurfaceOriginPlane, ExtendSurfaceRecipe, ExtendSurfaceTermination,
@@ -15,7 +16,6 @@ use oblikovati_model::{
             ThickenDirection, ThickenOffsetDefinition, ThickenOffsetRecipe, ThickenOutputMode,
         },
         work_plane::WorkPlaneOrigin,
-        AuthoredFeature, FeatureEvaluationStatus,
     },
     sketch::{Sketch2D, SketchEntityId},
 };

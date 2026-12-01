@@ -6,12 +6,12 @@ mod document_snapshot;
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy};
 use oblikovati_model::{
     feature::{
+        FeatureSequence,
         imported_model::{
             ImportMode, ImportedFileKind, ImportedModelDefinition, ImportedModelRecipe,
             StepImportOptions,
         },
         unwrap::{UnwrapAlignment, UnwrapDefinition, UnwrapRecipe},
-        FeatureSequence,
     },
     history::DocumentEditHistory,
     identity::{DocumentGuid, RecipeIdAllocator},

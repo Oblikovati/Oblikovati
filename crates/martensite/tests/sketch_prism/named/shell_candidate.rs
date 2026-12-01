@@ -81,8 +81,10 @@ fn shell_declines_invalid_openings_before_building_geometry() {
         (vec![opening.clone()], f64::NAN),
         (vec![key("body", &[1])], 0.1),
     ] {
-        assert!(source
-            .shell_candidate(&history, document(), &faces, thickness)
-            .is_err());
+        assert!(
+            source
+                .shell_candidate(&history, document(), &faces, thickness)
+                .is_err()
+        );
     }
 }

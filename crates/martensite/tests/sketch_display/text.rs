@@ -113,14 +113,18 @@ fn invalid_or_empty_text_does_not_yield_fake_outline_geometry() {
         content: " ".into(),
         ..Default::default()
     };
-    assert!(sample_sketch_text(&style, [0.; 2], options())
-        .unwrap()
-        .is_empty());
+    assert!(
+        sample_sketch_text(&style, [0.; 2], options())
+            .unwrap()
+            .is_empty()
+    );
     style.content = "O".into();
     style.family = "no-oblikovati-font-with-this-name".into();
-    assert!(sample_sketch_text(&style, [0.; 2], options())
-        .unwrap_err()
-        .contains("font"));
+    assert!(
+        sample_sketch_text(&style, [0.; 2], options())
+            .unwrap_err()
+            .contains("font")
+    );
 }
 
 #[test]

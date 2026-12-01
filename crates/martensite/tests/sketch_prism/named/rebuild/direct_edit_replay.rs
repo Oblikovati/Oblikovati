@@ -3,11 +3,11 @@
 use super::*;
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::feature::{
+    FeatureEvaluationStatus,
     direct_edit::{
         DirectEditCoordinateMode, DirectEditDefinition, DirectEditMode, DirectEditOperation,
         DirectEditOperationKind, DirectEditRecipe, DirectEditScaleMode, DirectEditSelectionFilter,
     },
-    FeatureEvaluationStatus,
 };
 
 fn add_direct_edit(history: &mut DocumentEditHistory, ops: Vec<DirectEditOperation>) -> FeatureId {

@@ -433,10 +433,7 @@ fn closed_line_polygon(geometry: &Sketch2D, seed: &[SketchEntityId]) -> Option<V
         }
         let mut chain = vec![lines[start].0, lines[start].1];
         visited[start] = true;
-        loop {
-            let Some(&tail) = chain.last() else {
-                break;
-            };
+        while let Some(&tail) = chain.last() {
             if chain.len() >= 4 && (tail[0] - chain[0][0]).hypot(tail[1] - chain[0][1]) < 1e-4 {
                 chain.pop();
                 return Some(chain);

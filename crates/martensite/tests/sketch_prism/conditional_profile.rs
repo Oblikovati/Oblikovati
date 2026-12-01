@@ -76,8 +76,10 @@ fn profile_mapping_borrows_a_current_canonical_root() {
             .collect::<Vec<_>>(),
         [anchor, endpoint]
     );
-    assert!(mapping
-        .vertices()
-        .iter()
-        .all(|vertex| vertex.displacement_upper >= 0.));
+    assert!(
+        mapping
+            .vertices()
+            .iter()
+            .all(|vertex| vertex.displacement_upper >= 0.)
+    );
 }
