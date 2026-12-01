@@ -3,7 +3,9 @@
 use super::*;
 use crate::{DesktopCommandNotice, HeadSketchEdit, HeadWindow};
 use oblikovati_session::selection::SketchPickTarget;
-use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
+use oblikovati_viewport::{
+    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
+};
 
 #[derive(PartialEq)]
 pub(super) struct SketchPickCue {
@@ -45,6 +47,15 @@ impl<
                 position,
                 modifiers,
             }) if changed => self.cue_after_click(position, modifiers, window),
+            ViewportEvent::Input(ViewportInput::PhysicalKey {
+                key: ViewportPhysicalKey::Escape,
+                pressed: true,
+                ..
+            })
+            | ViewportEvent::Input(ViewportInput::Key {
+                key: ViewportKey::Cancel,
+                pressed: true,
+            }) => self.cycle_dismiss_candidate_cue(),
             ViewportEvent::Input(ViewportInput::Button { pressed: true, .. })
             | ViewportEvent::Input(ViewportInput::Wheel { .. })
             | ViewportEvent::Resized(_)
@@ -250,6 +261,69 @@ impl<
         }
         Ok(Some(cue))
     }
+    pub(super) fn record_spline_dismiss_candidate_cue(
+        &mut self,
+        context: &crate::owner::owner_precise_input::sketch_context::SketchContextTarget,
+    ) {
+        let (Some(curve_id), Some(edit)) = (context.curve, self.active_sketch_edit()) else {
+            return;
+        };
+        if (edit.document, edit.sketch) != (context.document, context.sketch) {
+            return;
+        }
+        let Ok(session) = self.files.workspace().session(edit.document) else {
+            return;
+        };
+        let Ok(sketch) = session.snapshot().sketches.get(edit.sketch) else {
+            return;
+        };
+        let has_dim = !context.dimension_candidates.is_empty()
+            || sketch.geometry().dimensional_constraints().next().is_some();
+        if sketch.geometry().spline(curve_id).is_err() || !has_dim {
+            return;
+        }
+        let dim_label = format!("Dimension ({})", sketch.name());
+        self.sketch_pick_cue = Some(SketchPickCue {
+            source: CueSource::Hover,
+            edit,
+            generation: session.generation(),
+            target: SketchPickTarget::Entity(curve_id),
+            cue: oblikovati_gui::GuiSketchPickCue {
+                pixel: context.pixel,
+                text: "Spline".to_owned(),
+                plane: edit.plane,
+                position: [0.0, 0.0],
+                candidates: vec![
+                    oblikovati_gui::GuiPickCueCandidate {
+                        label: "Spline".to_owned(),
+                        entity: Some(curve_id),
+                        handle: None,
+                    },
+                    oblikovati_gui::GuiPickCueCandidate {
+                        label: dim_label,
+                        entity: None,
+                        handle: None,
+                    },
+                ],
+            },
+        });
+    }
+
+    fn cycle_dismiss_candidate_cue(&mut self) -> bool {
+        let Some(cue) = self.sketch_pick_cue.as_mut() else {
+            return false;
+        };
+        let cands = &cue.cue.candidates;
+        let Some(idx) = (cands.len() >= 2)
+            .then(|| cands.iter().position(|c| c.label == cue.cue.text))
+            .flatten()
+        else {
+            return false;
+        };
+        cue.cue.text = cands[(idx + 1) % cands.len()].label.clone();
+        true
+    }
+
     pub(super) fn record_dimension_pick_cue(
         &mut self,
         edit: HeadSketchEdit,

@@ -6,6 +6,7 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::owner) struct SketchContextTarget {
     pub(in crate::owner) token: u64,
+    pub(in crate::owner) pixel: [i32; 2],
     pub(in crate::owner) point: Option<SketchEntityId>,
     pub(in crate::owner) curve: Option<SketchEntityId>,
     pub(in crate::owner) block: Option<SketchEntityId>,
@@ -60,6 +61,7 @@ pub(in crate::owner) fn context_target(
     };
     Ok(SketchContextTarget {
         token: 0,
+        pixel,
         point,
         curve,
         block: None,

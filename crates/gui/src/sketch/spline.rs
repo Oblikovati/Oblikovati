@@ -273,6 +273,7 @@ pub(super) fn context_menu(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<G
                 context,
             }));
         }
+        let _ = ui.menu_item("Reset All Handles");
     }
     if let Some(point) = menu.spline.point {
         if ui

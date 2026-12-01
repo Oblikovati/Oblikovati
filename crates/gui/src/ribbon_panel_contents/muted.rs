@@ -10,7 +10,6 @@ pub(super) fn sketch_insert_commands(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<crate::GuiShellAction>,
 ) {
-    use crate::icons::IconGlyph;
     let size = muted_command_position(ui, origin, icons, 0);
     icons.command_button(
         ui,
@@ -21,15 +20,19 @@ pub(super) fn sketch_insert_commands(
         actions,
     );
     let size = muted_command_position(ui, origin, icons, 1);
-    muted_command(
+    icons.command_button(
         ui,
         "Points",
-        NOT_PORTED,
-        icons,
-        Some(IconGlyph::Point),
-        false,
+        crate::GuiShellAction::SketchPointsImport(crate::GuiSketchPointsImportAction::Open),
+        state,
         size,
+        actions,
     );
+    if ui.is_item_hovered() {
+        ui.tooltip_text(
+            "Import Points\nCreates sketch points, lines, or a spline from a spreadsheet.",
+        );
+    }
     let size = muted_command_position(ui, origin, icons, 2);
     icons.command_button(
         ui,

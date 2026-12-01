@@ -2605,6 +2605,7 @@ dependencies = [
  "accesskit_unix",
  "accesskit_windows",
  "cucumber",
+ "flate2",
  "futures",
  "imgui",
  "oblikovati-addin-host",

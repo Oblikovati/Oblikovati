@@ -102,9 +102,10 @@ impl<
         &self,
         session: &oblikovati_session::DocumentSession<O>,
     ) -> oblikovati_viewport::ViewportSketchSelection {
+        let hide_format = !session.snapshot().sketches.show_format();
         browser_selection::gui_sketch_selection(
             session,
-            !self.sketch_geometry_format.show_format,
+            hide_format,
             &self.sketch_memory.hidden_spline_polygons,
         )
     }
@@ -113,8 +114,14 @@ impl<
     pub(in super::super) fn gui_sketch_geometry_format_state(
         &self,
     ) -> GuiSketchGeometryFormatState {
+        let show_format = self
+            .active_sketch_edit()
+            .and_then(|edit| self.files.workspace().session(edit.document).ok())
+            .map_or(self.sketch_geometry_format.show_format, |session| {
+                session.snapshot().sketches.show_format()
+            });
         let mut state = GuiSketchGeometryFormatState {
-            show_format: self.sketch_geometry_format.show_format,
+            show_format,
             line_type: self.sketch_geometry_format.line_type.clone(),
             color: self.sketch_geometry_format.color,
             line_weight_mm: self.sketch_geometry_format.line_weight_mm,
@@ -157,7 +164,28 @@ impl<
         self.synchronize_sketch_edit();
         match action {
             GuiSketchGeometryFormatAction::ToggleShowFormat => {
-                self.sketch_geometry_format.show_format = !self.sketch_geometry_format.show_format;
+                if let Some(edit) = self.active_sketch_edit() {
+                    let current = self
+                        .files
+                        .workspace()
+                        .session(edit.document)
+                        .map_or(self.sketch_geometry_format.show_format, |session| {
+                            session.snapshot().sketches.show_format()
+                        });
+                    let next = !current;
+                    self.files
+                        .commands(edit.document)
+                        .map_err(|cause| cause.to_string())?
+                        .run("Toggle Show Format", |snapshot, _| {
+                            snapshot.sketches.set_show_format(next);
+                            Ok::<(), String>(())
+                        })
+                        .map_err(|cause| cause.to_string())?;
+                    self.sketch_geometry_format.show_format = next;
+                } else {
+                    self.sketch_geometry_format.show_format =
+                        !self.sketch_geometry_format.show_format;
+                }
                 return Ok(true);
             }
             GuiSketchGeometryFormatAction::RegisterLoadedLineType(name) => {
@@ -314,6 +342,12 @@ impl<
             })
             .map_err(|cause| cause.to_string())?;
         Ok(true)
+    }
+
+    pub(in super::super) fn active_creation_format(&self) -> Option<SketchEntityFormat> {
+        self.sketch_geometry_format
+            .has_creation_override()
+            .then(|| self.sketch_geometry_format.creation_entity_format())
     }
 
     pub(in super::super) fn apply_creation_format_to_members(

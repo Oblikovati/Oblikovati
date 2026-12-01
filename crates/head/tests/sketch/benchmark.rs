@@ -267,6 +267,8 @@ mod perpendicular_fixtures;
 mod perpendicular_lines;
 #[path = "point/steps.rs"]
 mod point;
+#[path = "points-import/mod.rs"]
+mod points_import;
 #[cfg(target_os = "linux")]
 #[path = "polygon/dimension_steps.rs"]
 mod polygon_dimension_steps;

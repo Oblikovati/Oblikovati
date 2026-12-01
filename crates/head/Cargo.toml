@@ -16,6 +16,7 @@ unsafe_code = "deny"
 all = "warn"
 [dependencies]
 png = "=0.17.16"
+flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }
 tempfile = "=3.27.0"
 oblikovati-addin-host = { path = "../addin-host" }
 oblikovati-gui = { path = "../gui" }
