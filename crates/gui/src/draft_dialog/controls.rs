@@ -41,8 +41,18 @@ impl DraftDialog {
         crate::theme::property_label(ui, pull_label);
         let pull_text = if self.pull_direction.is_some() {
             "1 Face"
+        } else if self.mode == DraftMode::FixedPlane
+            && let Some(tool) = &self.parting_tool
+        {
+            parting_tool_label(tool)
         } else if self.pick_target == GuiDraftPickTarget::PullDirection {
-            "Pick Face..."
+            if self.mode == DraftMode::FixedPlane {
+                "Pick Plane..."
+            } else {
+                "Pick Face..."
+            }
+        } else if self.mode == DraftMode::FixedPlane {
+            "Select Plane"
         } else {
             "Select Face"
         };
@@ -141,6 +151,10 @@ impl DraftDialog {
             ui.checkbox(
                 "Automatic Blending##draft-auto-blend",
                 &mut self.automatic_blending,
+            );
+            ui.checkbox(
+                "Tangent Propagation##draft-tangent-prop",
+                &mut self.tangent_propagation,
             );
         }
         submitted

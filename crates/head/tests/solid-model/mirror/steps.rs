@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Desktop Wayland BDD bindings for Part Pattern Mirror scenarios (mirror-01..07, #3918).
+//! Desktop Wayland BDD bindings for Part Pattern Mirror scenarios (mirror-01..11, #3918, #4228).
+mod priority;
+mod priority_fixtures;
 mod setup;
 
 use super::super::*;

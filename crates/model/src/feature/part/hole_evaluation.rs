@@ -116,6 +116,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
 
     pub(super) fn evaluate_draft<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
         &mut self,
+        snapshot: &DocumentSnapshot,
         backend: &mut B,
         feature: FeatureId,
         definition: &crate::feature::draft::DraftDefinition,
@@ -123,6 +124,11 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         let mut input = definition
             .resolve()
             .map_err(PartFeatureFailure::DraftInput)?;
+        input.has_shell_feature = snapshot
+            .work_geometry
+            .features()
+            .iter()
+            .any(|f| matches!(f.definition(), super::PartFeatureDefinition::Shell(_)));
         if let Some(crate::feature::draft::DraftPartingTool::WorkPlane(plane_id)) =
             input.parting_tool
         {
@@ -147,9 +153,11 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 "draft body slot {slot:?}: expected a current body"
             ))
         })?;
-        backend
-            .resolve_planar_face(before, definition.pull_direction())
-            .map_err(PartFeatureFailure::BodyReference)?;
+        if !definition.pull_direction().is_empty() {
+            backend
+                .resolve_planar_face(before, definition.pull_direction())
+                .map_err(PartFeatureFailure::BodyReference)?;
+        }
         let result = backend.evaluate_draft(feature, before, input)?;
         backend
             .verify_body_reference(&result, definition.body())

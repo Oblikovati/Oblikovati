@@ -4,8 +4,9 @@
 mod helpers;
 
 use self::helpers::{
-    body_resolution, find_reflected_blend_edges, fuse_shapes, mirror_failure, mirror_transform,
-    prior_non_body_keys, reflect_solid_shape, reflect_surface_shell,
+    body_resolution, build_reflected_draft, find_reflected_blend_edges, fuse_shapes,
+    mirror_failure, mirror_transform, prior_non_body_keys, reflect_solid_shape,
+    reflect_surface_shell,
 };
 use super::*;
 use oblikovati_model::{
@@ -149,6 +150,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     input.plane,
                     input.compute_method,
                 ),
+            ResolvedMirrorFeatureKind::Draft { source, draft } => self.evaluate_mirror_draft(
+                feature,
+                body,
+                source,
+                &draft,
+                input.plane,
+                input.compute_method,
+            ),
         }
     }
 
@@ -288,6 +297,27 @@ impl CertifiedNamedSolidEvaluator<'_> {
         .map_err(|cause| mirror_failure(feature, cause))?;
         if !mirrored_edges.is_empty() {
             return self.evaluate_named_fillet_v2(feature, body, &mirrored_edges, fillet.clone());
+        }
+        if compute_method == MirrorComputeMethod::Adjust {
+            return Err(mirror_failure(feature, ADJUST_FAILURE_MSG.into()));
+        }
+        self.preserve_body_for_mirror(feature, body)
+    }
+
+    fn evaluate_mirror_draft(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        source: FeatureId,
+        draft: &oblikovati_model::feature::draft::ResolvedDraft,
+        plane: ResolvedMirrorPlane,
+        compute_method: MirrorComputeMethod,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let reflected =
+            build_reflected_draft(body, self.history, self.document, source, draft, plane)
+                .map_err(|cause| mirror_failure(feature, cause))?;
+        if let Some(mirrored_draft) = reflected {
+            return self.evaluate_named_draft(feature, body, mirrored_draft);
         }
         if compute_method == MirrorComputeMethod::Adjust {
             return Err(mirror_failure(feature, ADJUST_FAILURE_MSG.into()));

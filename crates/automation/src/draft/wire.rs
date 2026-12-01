@@ -44,6 +44,8 @@ struct DraftArgs {
     direction_flipped: Option<bool>,
     #[serde(default = "default_true")]
     automatic_blending: bool,
+    #[serde(default = "default_true")]
+    tangent_propagation: bool,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -130,6 +132,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         angle_mode,
         direction_flipped: user_flipped ^ auto_flip,
         automatic_blending: input.automatic_blending,
+        tangent_propagation: input.tangent_propagation,
     };
 
     let snapshot = files
