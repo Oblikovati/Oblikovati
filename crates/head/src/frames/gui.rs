@@ -74,6 +74,7 @@ pub(super) fn advance_gui(
     dimension_labels::project_freedom_indicators(window, &mut commands);
     commands.sketch_axes = dimension_labels::projected_sketch_axes(window, &commands);
     commands.sketch_grid = sketch_grid::projected_sketch_grid(window, &commands);
+    sketch_grid::project_sketch_doctor_highlight(window, &mut commands);
     dimension_labels::project_precise_triad(window, owner, &mut commands);
     let mut update = window.gui_frame(event, &commands)?;
     update.changed |= metadata_changed || projection_resized || camera_changed;

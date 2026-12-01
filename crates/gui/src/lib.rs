@@ -484,3 +484,8 @@ mod model_state_table_rows;
 pub use sketch::edit_coordinate_system::{
     GuiSketchCoordAction, GuiSketchCoordState, GuiSketchCoordTarget, GuiSketchCoordView,
 };
+pub use sketch::sketch_doctor::{
+    GuiCloseLoopPanel, GuiSketchDoctorAction, GuiSketchDoctorChecks, GuiSketchDoctorFinding,
+    GuiSketchDoctorHighlight, GuiSketchDoctorKind, GuiSketchDoctorModal, GuiSketchDoctorPanel,
+    GuiSketchDoctorStage, GuiSketchDoctorState, GuiSketchDoctorTreatment,
+};

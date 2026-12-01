@@ -131,6 +131,9 @@ impl<
             }
             SetDegreesOfFreedomShown(s) => self.set_degrees_of_freedom_shown(s)?,
             SetConstraintsShown(shown) => self.set_constraints_shown(shown)?,
+            SketchDoctor(action) => {
+                self.sketch_doctor_from_gui(action)?;
+            }
         }
         Ok(true)
     }

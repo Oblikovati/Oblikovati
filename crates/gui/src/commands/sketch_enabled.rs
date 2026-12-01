@@ -490,6 +490,7 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
             state.sketch_at_ready && !state.transaction_open
         }
         GuiShellAction::CreateSketchBlock(name) => create_block(state, name),
+        GuiShellAction::SketchDoctor(action) => action.enabled(state),
         _ => return None,
     })
 }

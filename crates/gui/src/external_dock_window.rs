@@ -44,6 +44,7 @@ pub(crate) struct ExternalDockWindows {
     pub sketch_polygon: ExternalDockWindow,
     pub polygon_size_token: std::cell::Cell<u64>,
     pub auto_dimension: ExternalDockWindow,
+    pub sketch_doctor: ExternalDockWindow,
 }
 impl Default for ExternalDockWindows {
     fn default() -> Self {
@@ -65,6 +66,7 @@ impl Default for ExternalDockWindows {
             sketch_polygon: ExternalDockWindow::new("Polygon"),
             polygon_size_token: std::cell::Cell::new(0),
             auto_dimension: ExternalDockWindow::new("Auto Dimension"),
+            sketch_doctor: ExternalDockWindow::new("Sketch Diagnostics"),
         }
     }
 }
@@ -92,6 +94,8 @@ impl ExternalDockWindows {
             .synchronize(state.sketch_polygon.is_some());
         self.auto_dimension
             .synchronize(state.auto_dimension.is_some());
+        self.sketch_doctor
+            .synchronize(state.sketch_doctor.panel.is_some());
     }
     pub(crate) fn observe_actions(&self, actions: &[crate::GuiShellAction]) {
         for action in actions {
@@ -136,6 +140,10 @@ impl ExternalDockWindows {
                 crate::GuiShellAction::Dimension(crate::GuiDimensionAction::AutoDimension(
                     crate::GuiAutoDimensionAction::Done,
                 )) => self.auto_dimension.synchronize(false),
+                crate::GuiShellAction::SketchDoctor(
+                    crate::GuiSketchDoctorAction::Cancel
+                    | crate::GuiSketchDoctorAction::AcknowledgeReturnToSketch,
+                ) => self.sketch_doctor.synchronize(false),
                 _ => {}
             }
         }
@@ -157,7 +165,8 @@ impl ExternalDockWindows {
         self.sketch_chamfer.register_dockable(registry)?;
         self.sketch_fillet.register_dockable(registry)?;
         self.sketch_polygon.register_dockable(registry)?;
-        self.auto_dimension.register_dockable(registry)
+        self.auto_dimension.register_dockable(registry)?;
+        self.sketch_doctor.register_dockable(registry)
     }
 }
 

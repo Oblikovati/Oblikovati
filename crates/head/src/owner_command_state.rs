@@ -476,6 +476,7 @@ impl<
             spatial_line: self.gui_spatial_line_state(document),
             document_loading: self.gui_document_loading(),
             sketch_coordinate_system: self.gui_sketch_coord_state(document),
+            sketch_doctor: self.gui_sketch_doctor_state(),
         })
     }
 }
