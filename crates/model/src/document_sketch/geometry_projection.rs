@@ -23,6 +23,27 @@ pub enum SketchProjectionSource {
     SolidEdge { feature: FeatureId, key: Vec<u8> },
     /// Named solid vertex projected into the sketch plane.
     SolidVertex { feature: FeatureId, key: Vec<u8> },
+    /// Cut-edge curve produced by intersecting a visible solid body with the sketch plane.
+    CutEdge { feature: FeatureId, index: u32 },
+}
+
+/// One 2D curve produced by intersecting a solid body with an active sketch plane.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CutEdgeCurve2D {
+    Line {
+        start: [f64; 2],
+        end: [f64; 2],
+    },
+    Circle {
+        center: [f64; 2],
+        radius: f64,
+    },
+    Arc {
+        center: [f64; 2],
+        start: [f64; 2],
+        end: [f64; 2],
+        counter_clockwise: bool,
+    },
 }
 
 /// Authored association for one projected 2D sketch entity and its owned points.

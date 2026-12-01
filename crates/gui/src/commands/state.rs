@@ -311,6 +311,8 @@ pub struct GuiCommandState {
     pub sketch_split_active: bool,
     pub sketch_offset: Option<crate::GuiSketchOffsetStatus>,
     pub sketch_project_geometry: Option<crate::GuiSketchProjectGeometryMode>,
+    pub sketch_projection_flyout_open: bool,
+    pub sketch_cut_edges_diagnostic: Option<crate::GuiCutEdgesDiagnostic>,
     pub sketch_text: Option<crate::GuiSketchTextDraft>,
     pub sketch_text_existing: bool,
     pub sketch_text_preset: Option<crate::GuiSketchTextPresetId>,

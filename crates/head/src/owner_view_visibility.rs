@@ -43,6 +43,11 @@ impl ViewVisibilityStore {
     fn entry_mut(&mut self, document: u64) -> &mut DocumentViewVisibility {
         self.documents.entry(document).or_default()
     }
+
+    pub(crate) fn slice_graphics_active(&self, document: u64) -> bool {
+        self.entry(document)
+            .is_some_and(|entry| entry.slice_graphics_active)
+    }
 }
 
 impl<
@@ -83,6 +88,7 @@ impl<
             GuiViewVisibilityAction::ToggleSliceGraphics => {
                 let entry = self.create_features.view_visibility.entry_mut(document);
                 entry.slice_graphics_active = !entry.slice_graphics_active;
+                self.part_scenes.invalidate_presentation();
                 Ok(true)
             }
         }

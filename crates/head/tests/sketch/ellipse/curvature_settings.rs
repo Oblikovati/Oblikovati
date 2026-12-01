@@ -157,6 +157,18 @@ fn buttons_enabled(world: &mut ApplicationWorld) {
 #[when("the user click Cancel")]
 #[when("the user click Cancel without making changes")]
 fn cancel(world: &mut ApplicationWorld) {
+    if world.state().sketch_cut_edges_diagnostic.is_some() {
+        use crate::work_sketch::HeadSketchWork as _;
+        world
+            .app()
+            .owner
+            .sketch_project_geometry_from_gui(
+                oblikovati_gui::GuiSketchProjectGeometryAction::DismissCutEdgesDiagnostic,
+            )
+            .expect("dismiss cut-edges diagnostic");
+        world.pump(Vec::new());
+        return;
+    }
     if world
         .state()
         .sketch_polygon

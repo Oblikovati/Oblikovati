@@ -417,6 +417,8 @@ impl<
             sketch_split_active: self.gui_sketch_split_active(),
             sketch_offset: self.gui_sketch_offset_status(),
             sketch_project_geometry: self.gui_sketch_project_geometry_mode(),
+            sketch_projection_flyout_open: self.sketch_memory.projection_flyout_open,
+            sketch_cut_edges_diagnostic: self.sketch_memory.cut_edges_diagnostic.clone(),
             sketch_mirror: self.gui_sketch_mirror_status(),
             sketch_text: self.gui_sketch_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),
@@ -425,13 +427,7 @@ impl<
             sketch_text_field_sources: self.gui_sketch_text_field_sources(),
             sketch_text_editor_fields: self.gui_sketch_text_editor_fields(),
             sketch_at_ready: self.sketch_tool.is_none() && self.active_sketch_edit().is_some(),
-            sketch_constraints_shown: self.active_sketch_edit().is_some_and(|edit| {
-                session
-                    .snapshot()
-                    .sketches
-                    .get(edit.sketch)
-                    .is_ok_and(|sketch| sketch.constraints_shown())
-            }),
+            sketch_constraints_shown: self.gui_sketch_constraints_shown(document),
             // Projected by the frame, which owns the camera.
             origin_planes: Vec::new(),
             origin_visibility: session.snapshot().origin_visibility.clone(),

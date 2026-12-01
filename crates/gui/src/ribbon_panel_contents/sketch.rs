@@ -138,14 +138,7 @@ pub(super) fn sketch_create_controls(
         icons,
     );
     icons.cursor(ui, origin, [472., 0.]);
-    icons.command_button(
-        ui,
-        "Project Geometry",
-        GuiShellAction::SketchProjectGeometry(crate::GuiSketchProjectGeometryAction::Start),
-        state,
-        [150., 20.],
-        actions,
-    );
+    crate::sketch::project_geometry::projection_flyout(ui, state, icons, [150., 20.], actions);
     icons.cursor(ui, origin, [472., 22.]);
     icons.command_button(
         ui,

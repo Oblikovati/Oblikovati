@@ -37,7 +37,7 @@ pub use placement::SketchPlacement;
 mod point_projection;
 pub use point_projection::{SketchPointProjection, SketchProjectionInputs};
 mod geometry_projection;
-pub use geometry_projection::{SketchGeometryProjection, SketchProjectionSource};
+pub use geometry_projection::{CutEdgeCurve2D, SketchGeometryProjection, SketchProjectionSource};
 mod readiness;
 mod references;
 pub use references::{DocumentSketchReferenceIndex, SketchReferenceTarget};

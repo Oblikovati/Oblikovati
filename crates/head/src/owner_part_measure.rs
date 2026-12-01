@@ -277,6 +277,94 @@ impl<
         }
         Ok(rows)
     }
+
+    pub(super) fn try_measure_visible_sketch_line(
+        &mut self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        tolerance: f64,
+    ) -> Result<bool, String> {
+        if !self.measuring_part(document) {
+            return Ok(false);
+        }
+        let session = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let snapshot = session.snapshot();
+        let mut best: Option<(f64, f64, f64)> = None;
+        for sketch in snapshot.sketches.sketches() {
+            if !sketch.visible() {
+                continue;
+            }
+            let Ok(plane) = snapshot.resolve_sketch_plane(sketch.id()) else {
+                continue;
+            };
+            let geo = sketch.geometry();
+            for line in geo.lines() {
+                let (Ok(p0), Ok(p1)) = (geo.point(line.endpoints[0]), geo.point(line.endpoints[1]))
+                else {
+                    continue;
+                };
+                let (Ok(a), Ok(b)) = (plane.to_model(p0.position), plane.to_model(p1.position))
+                else {
+                    continue;
+                };
+                let (d, sc) = ray_segment_distance_3d(ray, [a, b]);
+                let closer = best.is_none_or(|(best_d, best_sc, _)| {
+                    d + 1e-5 < best_d || ((d - best_d).abs() <= 1e-5 && sc < best_sc)
+                });
+                if d <= tolerance && closer {
+                    let len_cm =
+                        ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2))
+                            .sqrt();
+                    best = Some((d, sc, len_cm * 10.0));
+                }
+            }
+        }
+        let Some((_, _, length_mm)) = best else {
+            return Ok(false);
+        };
+        self.set_part_measure(
+            document,
+            vec![
+                "Selection 1: Sketch Line".into(),
+                format!("Length {length_mm:.3} mm"),
+            ],
+        )?;
+        Ok(true)
+    }
+}
+
+fn ray_segment_distance_3d(ray: [[f64; 3]; 2], seg: [[f64; 3]; 2]) -> (f64, f64) {
+    let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let u = ray[1];
+    let v = sub(seg[1], seg[0]);
+    let w = sub(ray[0], seg[0]);
+    let a = dot(u, u);
+    let b = dot(u, v);
+    let c = dot(v, v);
+    let d = dot(u, w);
+    let e = dot(v, w);
+    let denom = a * c - b * b;
+    let sc;
+    let tc;
+    if denom < 1e-12 {
+        tc = 0.0;
+        sc = if a > 1e-12 { -d / a } else { 0.0 };
+    } else {
+        let raw_tc = (a * e - b * d) / denom;
+        tc = raw_tc.clamp(0.0, 1.0);
+        sc = if a > 1e-12 { (b * tc - d) / a } else { 0.0 };
+    }
+    let diff = [
+        w[0] + sc * u[0] - tc * v[0],
+        w[1] + sc * u[1] - tc * v[1],
+        w[2] + sc * u[2] - tc * v[2],
+    ];
+    (dot(diff, diff).sqrt(), sc)
 }
 
 #[cfg(test)]
