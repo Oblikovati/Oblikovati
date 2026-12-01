@@ -112,6 +112,7 @@ fn decal_validates_image_and_face_refuses_planar_wrap_and_reopens_v49() {
         ],
         reversed_normal: false,
         centered_normal: false,
+        flip_side_to_cut: false,
         second_depth: None,
         taper: None,
         extent: None,

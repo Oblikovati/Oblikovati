@@ -96,6 +96,7 @@ pub enum GuiSketchSelectionContext {
     SplineCurve,
     SplineHandle,
     SplineControlPolygon,
+    EquationCurve,
     Point,
     Dimension,
 }
@@ -252,14 +253,7 @@ fn snap_to_grid_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
     }
 }
 fn delete_selection_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    let action = GuiShellAction::DeleteSketchSelection;
-    if ui
-        .menu_item_config("Delete")
-        .enabled(action.enabled(state))
-        .build()
-    {
-        actions.push(action);
-    }
+    super::equation_curve::delete_and_copy_rows(ui, state, actions);
 }
 fn relation_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     let Some(context) = &state.sketch_context else {

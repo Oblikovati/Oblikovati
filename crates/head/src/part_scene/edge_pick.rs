@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact edge picking for the current part.
 use super::*;
+pub(crate) type VisibleSolidVertex = (oblikovati_model::feature::FeatureId, Vec<u8>, [f64; 3]);
 
 impl DesktopPartScenes {
     /// Draw one exact selected edge; example: `scenes.edge_outline(session, document, feature, key)?`.
@@ -88,7 +89,7 @@ impl DesktopPartScenes {
         &self,
         files: &FileWorkspace<O, W, F>,
         document: u64,
-    ) -> Result<Vec<(oblikovati_model::feature::FeatureId, Vec<u8>, [f64; 3])>, String> {
+    ) -> Result<Vec<VisibleSolidVertex>, String> {
         let workspace = files.workspace();
         let session = workspace
             .session(document)

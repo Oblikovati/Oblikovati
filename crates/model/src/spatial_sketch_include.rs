@@ -200,7 +200,7 @@ mod tests {
         .expect("create spatial sketch")
         .with_included_curves(vec![curve.clone()])
         .expect("attach included curve");
-        assert_eq!(sketch.included_curves(), &[curve.clone()]);
+        assert_eq!(sketch.included_curves(), std::slice::from_ref(&curve));
         let recipe = sketch.recipe();
         let restored = SpatialSketch::from_recipe(&recipe).expect("restore recipe");
         assert!(sketch.same_recipe(&restored));

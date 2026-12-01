@@ -9,9 +9,7 @@ use imgui::{MouseButton, Ui};
 const ORIGIN_MENU: &str = "##origin-menu";
 const ROW_MENU: &str = "##origin-row-menu";
 const ACCENT: [f32; 4] = [0.25, 0.6, 1., 1.];
-const PLANE_FILL: [f32; 4] = [0.25, 0.6, 1., 0.3];
 /// A row made visible and not chosen shows as a quiet part of the view.
-const MUTED_FILL: Color = [0.45, 0.62, 0.8, 0.35];
 const MUTED_LINE: Color = [0.75, 0.6, 0.3, 0.9];
 type Color = [f32; 4];
 const AXIS_THICKNESS: f32 = 2.;
@@ -356,13 +354,13 @@ pub(crate) fn draw_selected_origin(
 ) {
     crate::work_axis_action::draw_work_axes(ui, request);
     for row in visible {
-        draw_origin_row(ui, request, row, MUTED_FILL, MUTED_LINE, view);
+        draw_origin_row(ui, request, row, false, view);
     }
     if let Some(row) = selected {
-        draw_origin_row(ui, request, row, PLANE_FILL, ACCENT, view);
+        draw_origin_row(ui, request, row, true, view);
     }
     for &row in &view.extra_origin_highlights {
-        draw_origin_row(ui, request, row, PLANE_FILL, ACCENT, view);
+        draw_origin_row(ui, request, row, true, view);
     }
     crate::work_point::overlay::draw_viewport_overlays(ui, request);
 }
@@ -400,8 +398,7 @@ fn draw_origin_row(
     ui: &Ui,
     request: &GuiFrameRequest,
     row: usize,
-    fill: Color,
-    line: Color,
+    highlighted: bool,
     view: &BrowserView,
 ) {
     let Some(label) = ORIGIN_ROWS.get(row) else {
@@ -413,7 +410,8 @@ fn draw_origin_row(
     let commands = &request.commands;
     if *label == "Center Point" {
         if let Some(point) = commands.origin_center {
-            list.add_circle(logical(point), 4., line)
+            let color = if highlighted { ACCENT } else { MUTED_LINE };
+            list.add_circle(logical(point), 4., color)
                 .filled(true)
                 .build();
         }
@@ -424,29 +422,42 @@ fn draw_origin_row(
         .iter()
         .find(|plane| plane.kind.label() == *label)
     {
-        let automatic = view.origin_auto_resize(commands.document.unwrap_or(0), row);
-        let corners = if automatic {
+        let auto = view.origin_auto_resize(commands.document.unwrap_or(0), row);
+        let corners = if auto {
             plane.automatic_corners
         } else {
             plane.corners
         };
-        let [a, b, c, d] = corners.map(logical);
-        list.add_triangle(a, b, c, fill).filled(true).build();
+        let (fill, border, thickness) =
+            crate::application::quick_access_toolbar::plane_selection::origin_plane_browser_style(
+                plane.kind,
+                highlighted,
+            );
+        let [a, b_pt, c, d] = corners.map(logical);
+        list.add_triangle(a, b_pt, c, fill).filled(true).build();
         list.add_triangle(a, c, d, fill).filled(true).build();
+        list.add_polyline(vec![a, b_pt, c, d, a], border)
+            .thickness(thickness)
+            .build();
     }
     if let Some(axis) = commands
         .origin_axes
         .iter()
         .find(|axis| axis.label == *label)
     {
-        let automatic = view.origin_auto_resize(commands.document.unwrap_or(0), row);
-        let ends = if automatic {
-            axis.automatic_ends
-        } else {
-            axis.ends
-        };
-        list.add_line(logical(ends[0]), logical(ends[1]), line)
-            .thickness(AXIS_THICKNESS)
+        let auto = view.origin_auto_resize(commands.document.unwrap_or(0), row);
+        let ends = if auto { axis.automatic_ends } else { axis.ends };
+        let (color, thickness) =
+            crate::application::quick_access_toolbar::plane_selection::origin_axis_browser_style(
+                axis.label,
+                highlighted,
+            )
+            .unwrap_or((
+                if highlighted { ACCENT } else { MUTED_LINE },
+                AXIS_THICKNESS,
+            ));
+        list.add_line(logical(ends[0]), logical(ends[1]), color)
+            .thickness(thickness)
             .build();
     }
 }

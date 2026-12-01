@@ -84,6 +84,11 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
         self.session.redo()
     }
 
+    /// Discard any pending redo steps when opening an edit command.
+    pub fn clear_redo(&mut self) {
+        self.session.clear_redo();
+    }
+
     /// Undo an ordinary step with its accepted generation proof.
     /// Example: `commands.undo_with_transition()?` after capturing a candidate.
     pub fn undo_with_transition(

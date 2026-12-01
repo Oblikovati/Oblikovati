@@ -137,6 +137,9 @@ impl<
     /// At Ready, M starts Measure and F8 and F9 show and hide every relation's mark; while a
     /// command runs these keys are that command's.
     pub(super) fn sketch_ready_key(&mut self, event: ViewportEvent) -> Result<bool, String> {
+        if self.sketch_cut_edges_ready_key(event)? {
+            return Ok(true);
+        }
         let ViewportEvent::Input(ViewportInput::PhysicalKey {
             key,
             pressed: true,

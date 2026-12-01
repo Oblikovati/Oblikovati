@@ -112,6 +112,9 @@ pub(super) fn normal_expansion_height(
     panel: RibbonPanel,
     customization: &crate::application::ribbon_customization::RibbonCustomization,
 ) -> Option<f32> {
+    if panel == RibbonPanel::Format {
+        return Some(190.);
+    }
     let rows = if matches!(panel, RibbonPanel::ToolOptions | RibbonPanel::Create) {
         2
     } else if panel == RibbonPanel::Format {

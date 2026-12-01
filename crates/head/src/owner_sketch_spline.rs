@@ -151,12 +151,19 @@ impl<
         {
             return tool.resolved_preview.clone();
         }
-        let recipe = self.placement_preview()?.clone();
-        let tool = self.placement_state()?;
-        if matches!(
-            tool.tool,
-            crate::SketchPlacementTool::Line | crate::SketchPlacementTool::Point
-        ) || tool.fields_engaged()
+        let tool = self
+            .placement_state()
+            .filter(|tool| self.placement_context_valid(tool))?;
+        let (recipe, is_final) = match (&tool.preview, &tool.stage_preview) {
+            (Some(recipe), _) => (recipe.clone(), true),
+            (None, Some(recipe)) => (recipe.clone(), false),
+            (None, None) => return None,
+        };
+        if is_final
+            && (matches!(
+                tool.tool,
+                crate::SketchPlacementTool::Line | crate::SketchPlacementTool::Point
+            ) || tool.fields_engaged())
         {
             return tool.resolved_preview.clone();
         }

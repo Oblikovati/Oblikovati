@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Everything the GUI draws from in one frame, read from the owner's documents and settings.
 #[path = "owner_bom.rs"]
 mod bom;
 #[path = "owner_command_state_helpers.rs"]
@@ -18,31 +17,18 @@ impl<
         &mut self,
     ) -> Result<oblikovati_gui::GuiCommandState, String> {
         let theme = self.gui_theme_snapshot();
-        let color_scheme = Some(
-            oblikovati_gui::GuiColorSchemeState::from_registry_and_theme(
-                &self.color_schemes,
-                theme.as_ref().map(oblikovati_gui::GuiThemeState::palette),
-            )?,
-        );
-        let (template_sizes, template_size_issue) = document_creation::template_size_snapshot();
-        let template_materials = document_creation::gui_template_materials(&self.files);
+        let color_scheme = Some(self.gui_color_scheme_snapshot(theme.as_ref())?);
+        let (ts, tsi) = document_creation::template_size_snapshot();
+        let tm = document_creation::gui_template_materials(&self.files);
         let Some(document) = self.files.workspace().active_document() else {
-            return Ok(self.gui_empty_command_snapshot(
-                theme,
-                color_scheme,
-                template_sizes,
-                template_size_issue,
-                template_materials,
-            ));
+            return Ok(self.gui_empty_command_snapshot(theme, color_scheme, ts, tsi, tm));
         };
+        let (template_sizes, template_size_issue, template_materials) = (ts, tsi, tm);
         let drawing_projections = self.gui_drawing_projections()?;
         let (is_part, model_state_table) = self.gui_model_state_table(document)?;
         let mark_eligibility = self.part_mark_eligibility(document);
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
+        let ws = self.files.workspace();
+        let session = ws.session(document).map_err(|e| e.to_string())?;
         let doc_gen = session.generation();
         let (inference_scope, inference_scope_error) = self.gui_inference_scope()?;
         let active_edit = self.active_sketch_edit().filter(|e| e.document == document);
@@ -95,14 +81,12 @@ impl<
             color_scheme,
             dimension_draft: self.gui_dimension_draft()?,
             sketch_formats: self.sketch_formats.clone(),
+            sketch_geometry_format: self.gui_sketch_geometry_format_state(),
             sketch_entity_format: self.gui_sketch_entity_format(session),
             sketch_format_available: self.gui_sketch_format_available(),
             dimension_labels: Vec::new(),
             sketch_delete_available: self.sketch_delete_available(document),
-            sketch_selection: browser_selection::gui_sketch_selection(
-                session,
-                &self.sketch_memory.hidden_spline_polygons,
-            ),
+            sketch_selection: self.gui_sketch_selection_state(session),
             selected_sketch_dimensions: browser_selection::gui_selected_sketch_dimensions(session),
             sketch_inference_scope: inference_scope,
             sketch_inference_scope_error: inference_scope_error,
@@ -111,6 +95,7 @@ impl<
             face_toolbar_anchor,
             sketch_block_names: browser_selection::gui_sketch_block_names(session),
             sketch_block_created: self.block_created.clone(),
+            sketch_block_placement: self.gui_sketch_block_placement_status(),
             sketch_pattern_created: self.pattern_result,
             sketch_pattern_available: true,
             active_sketch: active_edit.map(|edit| edit.sketch),
@@ -421,6 +406,7 @@ impl<
             sketch_chamfer: self.gui_sketch_chamfer_status(),
             sketch_fillet: self.gui_sketch_fillet_status(),
             sketch_polygon: self.gui_sketch_polygon_status(),
+            sketch_equation_curve: self.gui_sketch_equation_curve_status(),
             sketch_placement_failure: self.placement_state().and_then(|tool| tool.failure.clone()),
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),
@@ -428,7 +414,10 @@ impl<
             sketch_split_active: self.gui_sketch_split_active(),
             sketch_offset: self.gui_sketch_offset_status(),
             sketch_project_geometry: self.gui_sketch_project_geometry_mode(),
+            sketch_projection_flyout_open: self.sketch_memory.projection_flyout_open,
+            sketch_cut_edges_diagnostic: self.sketch_memory.cut_edges_diagnostic.clone(),
             sketch_mirror: self.gui_sketch_mirror_status(),
+            sketch_circular_pattern: self.gui_sketch_circular_pattern_status(),
             sketch_text: self.gui_sketch_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),
             sketch_text_preset: self.gui_sketch_text_preset(),
@@ -436,13 +425,7 @@ impl<
             sketch_text_field_sources: self.gui_sketch_text_field_sources(),
             sketch_text_editor_fields: self.gui_sketch_text_editor_fields(),
             sketch_at_ready: self.sketch_tool.is_none() && self.active_sketch_edit().is_some(),
-            sketch_constraints_shown: self.active_sketch_edit().is_some_and(|edit| {
-                session
-                    .snapshot()
-                    .sketches
-                    .get(edit.sketch)
-                    .is_ok_and(|sketch| sketch.constraints_shown())
-            }),
+            sketch_constraints_shown: self.gui_sketch_constraints_shown(document),
             // Projected by the frame, which owns the camera.
             origin_planes: Vec::new(),
             origin_visibility: session.snapshot().origin_visibility.clone(),

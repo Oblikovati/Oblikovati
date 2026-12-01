@@ -127,6 +127,18 @@ mod equal_circles;
 #[cfg(target_os = "linux")]
 #[path = "equal/fixtures.rs"]
 mod equal_fixtures;
+#[path = "equation-curve/creation_steps.rs"]
+mod equation_curve_creation_steps;
+#[path = "equation-curve/editing_steps.rs"]
+mod equation_curve_editing_steps;
+#[path = "equation-curve/helpers.rs"]
+mod equation_curve_helpers;
+#[path = "equation-curve/polar_steps.rs"]
+mod equation_curve_polar_steps;
+#[path = "equation-curve/selection_context_steps.rs"]
+mod equation_curve_selection_context_steps;
+#[path = "equation-curve/selection_steps.rs"]
+mod equation_curve_selection_steps;
 #[path = "explode-block/steps.rs"]
 mod explode_block;
 #[path = "explode-block/history.rs"]
@@ -152,6 +164,8 @@ mod fix_move_steps;
 pub(super) mod fixtures;
 #[path = "fixtures_midpoint.rs"]
 mod fixtures_midpoint;
+#[path = "geometry-format/mod.rs"]
+mod geometry_format;
 #[path = "geometry-properties/steps.rs"]
 mod geometry_properties;
 #[cfg(target_os = "linux")]
@@ -163,6 +177,8 @@ mod horizontal_points;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/targets.rs"]
 mod horizontal_targets;
+#[path = "insert-block/mod.rs"]
+mod insert_block;
 #[path = "line/steps.rs"]
 mod line;
 #[path = "line-midpoint/native.rs"]
@@ -226,6 +242,8 @@ mod parallel_fixtures;
 #[cfg(target_os = "linux")]
 #[path = "parallel/history.rs"]
 mod parallel_history;
+#[path = "pattern-circular/mod.rs"]
+mod pattern_circular;
 #[cfg(target_os = "linux")]
 #[path = "perpendicular/ellipse.rs"]
 mod perpendicular_ellipse;
@@ -257,6 +275,8 @@ mod polygon_placement_steps;
 mod polygon_validation_steps;
 #[path = "precise-input/steps.rs"]
 mod precise_input;
+#[path = "project-cut-edges/mod.rs"]
+mod project_cut_edges;
 #[path = "project-geometry/mod.rs"]
 mod project_geometry;
 #[path = "rectangle-center/steps.rs"]

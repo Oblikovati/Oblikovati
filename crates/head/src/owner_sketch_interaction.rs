@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+#[path = "owner_sketch_circular_pattern.rs"]
+pub(crate) mod sketch_circular_pattern;
 #[path = "owner_sketch_copy.rs"]
 pub(crate) mod sketch_copy;
 #[path = "owner_sketch_extend.rs"]
@@ -86,6 +88,7 @@ impl<
             Some(SketchToolState::Split(tool)) => tool.edit,
             Some(SketchToolState::Offset(tool)) => tool.edit,
             Some(SketchToolState::Mirror(tool)) => tool.edit,
+            Some(SketchToolState::CircularPattern(tool)) => tool.edit,
             Some(SketchToolState::ProjectGeometry(tool)) => tool.edit,
             _ => return Ok(()),
         };
@@ -153,6 +156,9 @@ impl<
             Some(SketchToolState::Polygon(tool)) => {
                 self.process_sketch_polygon(tool, event, window)
             }
+            Some(SketchToolState::EquationCurve(tool)) => {
+                self.process_sketch_equation_curve(tool, event, window)
+            }
             Some(SketchToolState::BridgeCurve(tool)) => {
                 self.process_sketch_bridge_curve(tool, event, window)
             }
@@ -170,6 +176,9 @@ impl<
             Some(SketchToolState::Split(tool)) => self.process_sketch_split(tool, event, window),
             Some(SketchToolState::Offset(tool)) => self.process_sketch_offset(tool, event, window),
             Some(SketchToolState::Mirror(tool)) => self.process_sketch_mirror(tool, event, window),
+            Some(SketchToolState::CircularPattern(tool)) => {
+                self.process_sketch_circular_pattern(tool, event, window)
+            }
             Some(SketchToolState::ProjectGeometry(tool)) => {
                 self.process_sketch_project_geometry(tool, event, window)
             }

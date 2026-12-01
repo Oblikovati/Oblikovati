@@ -64,6 +64,8 @@ pub struct ViewportSketchSelection {
         usize,
     )>,
     pub hidden_spline_polygons: Vec<(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)>,
+    /// When true, Show Format is toggled off so entity color/type/weight overrides render as default.
+    pub formats_hidden: bool,
 }
 /// Transient candidate entities; example: a hovered parallel-constraint glyph.
 #[derive(Clone, Debug, PartialEq, Eq)]

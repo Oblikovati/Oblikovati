@@ -34,9 +34,9 @@ pub use super::feature_requests::{
     GuiDrawingCropBoundary, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingModelParameter,
     GuiDrawingModelSource, GuiDrawingProjection, GuiDrawingShadedTriangle, GuiDrawingSliceLine,
     GuiDrawingViewAlignmentMode, GuiDrawingViewAlignmentRequest, GuiExtrudeDistanceValidation,
-    GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover,
-    GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest,
-    GuiLayoutComponent, GuiMoveBodyRequest, GuiProjectedViewRequest,
+    GuiExtrudeEditRequest, GuiExtrudeEndCondition, GuiExtrudePreview, GuiExtrudeProfileHit,
+    GuiExtrudeProfileHover, GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest,
+    GuiFilletRequest, GuiLayoutComponent, GuiMoveBodyRequest, GuiProjectedViewRequest,
     GuiProjectedViewsCreateRequest, GuiShellFeatureRequest,
 };
 pub use super::line_style::{

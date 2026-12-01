@@ -478,6 +478,7 @@ mod model_state_ids;
 mod model_state_parameter_validation;
 mod model_state_suppression;
 mod sketch_endpoint;
+mod sketch_equation_curve;
 mod sketch_extend;
 mod sketch_polyline;
 mod sketch_split;

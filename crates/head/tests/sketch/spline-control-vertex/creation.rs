@@ -124,11 +124,6 @@ fn place_two_vertices(world: &mut ApplicationWorld) {
     place_mm_vertices(world, &[[0., 0.], [20., 10.]]);
 }
 
-#[when("the user click the green check")]
-fn click_green_check(world: &mut ApplicationWorld) {
-    click_run(world, "OK");
-}
-
 #[when("the user open and dismiss the creation menu")]
 fn open_and_dismiss_creation_menu(world: &mut ApplicationWorld) {
     syn_right_click(world, EMPTY_CANVAS);

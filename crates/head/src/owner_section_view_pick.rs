@@ -197,6 +197,23 @@ impl<
                 .collect();
             return Some((mode, planes));
         }
+        if self
+            .create_features
+            .view_visibility
+            .slice_graphics_active(document)
+            && let Some(edit) = self
+                .active_sketch_edit()
+                .filter(|edit| edit.document == document)
+        {
+            return Some((
+                SectionClipMode::Half,
+                vec![SectionClipPlane {
+                    origin: edit.plane.recipe().origin,
+                    normal: edit.plane.normal(),
+                    u_axis: edit.plane.recipe().x_axis,
+                }],
+            ));
+        }
         let stored = self.active_part_section(document)?;
         let planes = stored.planes.into_iter().map(to_clip_plane).collect();
         Some((to_clip_mode(stored.mode), planes))

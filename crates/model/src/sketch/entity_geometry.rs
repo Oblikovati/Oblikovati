@@ -20,6 +20,7 @@ pub enum OwnedSketchGeometry<'a> {
     Spline(&'a super::SketchSpline2D),
     OffsetSpline(super::SketchOffsetSpline2D),
     Text(&'a super::SketchText2D),
+    EquationCurve(&'a super::SketchEquationCurve2D),
 }
 impl OwnedSketchGeometry<'_> {
     pub(crate) fn ownership_dependencies(self) -> Vec<SketchEntityId> {
@@ -47,6 +48,7 @@ impl OwnedSketchGeometry<'_> {
             Self::Spline(shape) => shape.id(),
             Self::OffsetSpline(shape) => shape.id(),
             Self::Text(shape) => shape.id,
+            Self::EquationCurve(shape) => shape.id,
         }
     }
     pub(crate) fn kind(self) -> SketchEntityKind {
@@ -59,6 +61,7 @@ impl OwnedSketchGeometry<'_> {
             Self::Spline(shape) => spline_entity_kind(shape.kind()),
             Self::OffsetSpline(_) => SKETCH_ENTITY_OFFSET_SPLINE,
             Self::Text(_) => SKETCH_ENTITY_TEXT,
+            Self::EquationCurve(_) => super::SKETCH_ENTITY_EQUATION_CURVE,
         }
     }
     pub(crate) fn transform_points(
@@ -94,6 +97,7 @@ impl OwnedSketchGeometry<'_> {
             Self::Spline(shape) => shape.points().to_vec(),
             Self::OffsetSpline(_) => Vec::new(),
             Self::Text(shape) => vec![shape.anchor],
+            Self::EquationCurve(shape) => shape.endpoints.map_or_else(Vec::new, |e| e.to_vec()),
         }
     }
     pub(crate) fn radius(self, sketch: &Sketch2D) -> Result<f64, SketchError> {
@@ -133,6 +137,12 @@ pub(super) fn catalogue(sketch: &Sketch2D) -> BTreeMap<SketchEntityId, OwnedSket
         )
         .chain(spline_shapes(sketch))
         .chain(sketch.texts().iter().map(OwnedSketchGeometry::Text))
+        .chain(
+            sketch
+                .equation_curves()
+                .iter()
+                .map(OwnedSketchGeometry::EquationCurve),
+        )
         .map(|shape| (shape.id(), shape))
         .collect()
 }

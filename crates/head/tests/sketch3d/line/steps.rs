@@ -198,6 +198,10 @@ fn status_returns_ready(world: &mut ApplicationWorld) {
 #[then("the existing sketch geometry remains visible")]
 #[then("the existing sketch segments remain visible")]
 fn existing_geometry_visible(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        assert!(!world.edited_geometry().equation_curves().is_empty());
+        return;
+    }
     assert!(!active_spatial_sketch(world).lines().is_empty());
 }
 

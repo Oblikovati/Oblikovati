@@ -4,6 +4,15 @@ use crate::{GuiCommandState, GuiShellAction};
 
 pub(crate) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Option<bool> {
     Some(match action {
+        GuiShellAction::OpenTeamWebInBrowser(_)
+        | GuiShellAction::ProjectFile(_)
+        | GuiShellAction::DismissConstraintDialog
+        | GuiShellAction::DismissSketchContext { .. }
+        | GuiShellAction::SetMarkingMenu(_)
+        | GuiShellAction::SetMarkingMenuPreferences(..)
+        | GuiShellAction::SetKeymap(_)
+        | GuiShellAction::NewPart
+        | GuiShellAction::Home => true,
         GuiShellAction::PreviewDrawingProjectedViews(request) => match request {
             None => true,
             Some(req) => {

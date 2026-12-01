@@ -130,6 +130,7 @@ pub(in crate::owner) fn populate_cv_context(
 pub(in crate::owner) fn build_viewport_sketch_selection(
     sketches: Vec<DocumentSketchId>,
     picks: &[SketchPick],
+    formats_hidden: bool,
     hidden_spline_polygons: &[(DocumentSketchId, SketchEntityId)],
 ) -> oblikovati_viewport::ViewportSketchSelection {
     let spline_handles_hidden = picks
@@ -167,6 +168,7 @@ pub(in crate::owner) fn build_viewport_sketch_selection(
             })
             .collect(),
         hidden_spline_polygons: hidden_spline_polygons.to_vec(),
+        formats_hidden,
     }
 }
 

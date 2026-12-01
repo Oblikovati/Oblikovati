@@ -137,27 +137,18 @@ impl<
     ) -> Result<bool, String> {
         self.clear_extrusion_preview();
         let document = preview.document;
+        let needs_extended = preview.operation.is_some()
+            || preview.flip_side_to_cut
+            || matches!(
+                preview.reference_extent,
+                Some(oblikovati_gui::GuiExtrudeReferenceExtent::Directional { .. })
+            );
+        if needs_extended {
+            return self.preview_extended_extrusion(preview);
+        }
         let request = self.extrusion_draft_request(preview)?;
         if !preview.additional_profiles.is_empty() {
             return self.set_grouped_extrusion_preview(preview, &request);
-        }
-        if preview.operation.is_some() {
-            let backend = self.extrusion_access.as_ref().ok_or_else(|| {
-                "extrusion preview: expected a certified geometry service".to_string()
-            })?;
-            let prepared = oblikovati_automation::prepare_owned_extrusion(
-                &mut self.files,
-                document,
-                backend,
-                &request,
-                Some(&mut self.part_scenes),
-            )
-            .map_err(|cause| cause.to_string())?;
-            self.preview_added_replacement(document, PreviewKind::Replacement, |snapshot, ids| {
-                prepared.create(snapshot, ids)
-            })?;
-            self.extrusion_draft_preview = Some(preview.clone());
-            return Ok(true);
         }
         let presentation = self.preview_extrusion_from_gui(document, &request)?;
         let handle_axis = if matches!(
@@ -297,28 +288,7 @@ impl<
             taper,
         )?;
         let edit = feature_distances_request(request.feature.0, &request.distance, second_distance);
-        if let Some(taper) = taper {
-            oblikovati_automation::edit_part_with_checkpoints(
-                &mut self.files,
-                &mut self.part_scenes,
-                request.document,
-                "Edit Extrusion",
-                |snapshot, _| {
-                    oblikovati_automation::apply_feature_extrusion_edit(
-                        snapshot,
-                        &edit,
-                        Some(taper),
-                    )?;
-                    Ok(request.feature)
-                },
-            )
-            .map_err(|cause| cause.to_string())?;
-        } else {
-            oblikovati_api::client::Client::new(self.document_host())
-                .features()
-                .edit(&edit)
-                .map_err(|cause| cause.to_string())?;
-        }
+        self.commit_extrusion_edit_with_cut_edges(request.document, request.feature, &edit, taper)?;
         self.clear_extrusion_preview();
         Ok(true)
     }

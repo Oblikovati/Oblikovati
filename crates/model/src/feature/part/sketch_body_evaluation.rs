@@ -114,7 +114,9 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             }) {
                 Ok(input) => input,
                 Err(planar_err) => {
-                    if let Some(bounds) = self.try_resolve_surface_bounds(backend, definition)? {
+                    if let Some(bounds) =
+                        self.try_resolve_surface_bounds(snapshot, backend, definition, None)?
+                    {
                         let input = definition
                             .resolve_for_surface_extent(snapshot, &self.datums)
                             .map_err(PartFeatureFailure::Inputs)?;

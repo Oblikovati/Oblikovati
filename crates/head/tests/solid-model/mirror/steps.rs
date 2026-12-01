@@ -387,6 +387,14 @@ fn select_chamfer1_in_browser(world: &mut ApplicationWorld) {
 
 #[then("OK becomes enabled")]
 fn ok_becomes_enabled(world: &mut ApplicationWorld) {
+    if super::super::diagnostics::window_geometry("Load Line Types").is_some() {
+        assert_eq!(
+            world.run_in_window("Load Line Types", "OK").alpha,
+            u8::MAX,
+            "expected Load Line Types OK enabled"
+        );
+        return;
+    }
     if super::super::diagnostics::window_geometry("Uncrease").is_some()
         || super::super::diagnostics::window_geometry("Crease").is_some()
         || super::super::diagnostics::window_geometry("Fillet").is_some()

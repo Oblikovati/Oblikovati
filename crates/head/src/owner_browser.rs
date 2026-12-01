@@ -104,13 +104,9 @@ impl<
         } else if !browser.bodies.is_empty() {
             browser.appearances = self.gui_appearance_choices(document, None)?;
         }
-        browser.selected_feature = self
-            .files
-            .workspace()
-            .session(document)
-            .ok()
-            .and_then(|session| session.selected_browser_feature());
         if let Ok(session) = self.files.workspace().session(document) {
+            browser.selected_feature = session.selected_browser_feature();
+            browser.selected_features = session.selected_browser_features();
             browser.selected_body = session.selected_browser_body().map(|(_, feature)| feature);
             browser.root_selected = session.browser_root_selected();
         }
@@ -172,6 +168,7 @@ fn populate_browser(
         .sketches()
         .iter()
         .enumerate()
+        .filter(|(_, sketch)| !sketch.name().starts_with("__block_edit_"))
         .map(|(index, sketch)| browser_row(sketch, index))
         .chain(
             snapshot
@@ -219,6 +216,8 @@ fn populate_browser(
         super::owner_blend::owner_spatial_sketch::line::silhouette::browser_silhouette_curves(
             snapshot,
         );
+    browser.equation_curves =
+        super::sketch_tools_gui::equation_curve::ops::browser_equation_curves(snapshot);
     browser.revolve_edits = super::owner_blend::owner_revolve::edit_seeds(snapshot);
     browser.coil_edits = super::owner_blend::owner_coil::edit_seeds(snapshot);
     browser.emboss_edits = super::owner_blend::owner_emboss::edit_seeds(snapshot);
@@ -431,6 +430,7 @@ fn extended_feature_name(
             SketchPrismExtent::ToFace { .. } => "To Face",
             SketchPrismExtent::FromTo { .. } => "From–To",
             SketchPrismExtent::DistanceFromPlane { .. } => "Distance from Plane",
+            SketchPrismExtent::Directional { .. } => "Directional",
         };
         return Some(format!("{operation}, {label}"));
     }

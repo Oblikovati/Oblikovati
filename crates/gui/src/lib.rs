@@ -31,10 +31,10 @@ pub use material_editor::GuiMaterialEdit;
 mod browser;
 pub use browser::{
     GuiAssemblySelectOther, GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern,
-    GuiBrowserCurveOnFace, GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence,
-    GuiBrowserProjectedCurve, GuiBrowserRectangularPattern, GuiBrowserSilhouetteCurve,
-    GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed, GuiMaterialChoice, GuiModelBrowser,
-    GuiOccurrencePath,
+    GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind,
+    GuiBrowserOccurrence, GuiBrowserProjectedCurve, GuiBrowserRectangularPattern,
+    GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed,
+    GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;
@@ -123,10 +123,15 @@ pub use application::workspace_layout::{
     object_visibility::GuiOverlayCategory,
 };
 pub use sketch::{
-    GuiSketchExtendAction, GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode,
-    GuiSketchSplitAction, GuiSketchTrimAction,
+    GuiCutEdgesDiagnostic, GuiSketchExtendAction, GuiSketchProjectGeometryAction,
+    GuiSketchProjectGeometryMode, GuiSketchSplitAction, GuiSketchTrimAction,
     auto_dimension::{GuiAutoDimensionAction, GuiAutoDimensionStatus},
+    block_placement::{GuiSketchBlockAction, GuiSketchBlockPlacementStatus},
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},
+    circular_pattern_tool::{
+        GuiSketchCircularPatternAction, GuiSketchCircularPatternStage,
+        GuiSketchCircularPatternStatus,
+    },
     constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState},
     constraint_glyphs::{GuiConstraintCandidate, GuiConstraintGlyph, GuiConstraintHover},
     copy_tool::{GuiSketchCopyAction, GuiSketchCopyStage, GuiSketchCopyStatus},
@@ -134,6 +139,9 @@ pub use sketch::{
     dimension_edit::{GuiDimensionEdit, GuiDimensionValue},
     dimension_properties::{
         GuiDimensionPropertiesEdit, GuiDimensionPropertiesSnapshot, GuiDocumentDimensionSettings,
+    },
+    equation_curve::{
+        GuiEquationCurveField, GuiSketchEquationCurveAction, GuiSketchEquationCurveStatus,
     },
     fillet::{GuiSketchFilletAction, GuiSketchFilletStatus},
     freedom_glyphs::GuiFreedomIndicator,
@@ -157,8 +165,9 @@ pub use sketch::{
     text::*,
 };
 mod sketch_flyouts;
-mod sketch_format_expansion;
 mod sketch_formats;
+mod sketch_geometry_format;
+pub use sketch_geometry_format::{GuiSketchGeometryFormatAction, GuiSketchGeometryFormatState};
 mod sketch_tools;
 mod snapshot;
 mod theme;

@@ -119,7 +119,7 @@ pub struct DocumentSession<O> {
     pending_sketch_navigation: Option<sketch_edit_navigation::SketchEditNavigation>,
     document: u64,
     browser_selection: selection::SelectionSet<selection::BrowserSketchPick>,
-    browser_feature: Option<oblikovati_model::feature::FeatureId>,
+    browser_features: selection::SelectionSet<oblikovati_model::feature::FeatureId>,
     /// The solid body row chosen, by its stable reference and the feature that made it.
     browser_body: selection::SelectionSet<selection::BrowserBodyPick>,
     /// The document's own row is chosen: everything it holds shows as chosen.
@@ -157,12 +157,19 @@ impl<O: TransactionObserver> DocumentSession<O> {
         observer: O,
         sketch_options: oblikovati_solve::nonlinear::SolveOptions,
     ) -> Self {
+        let initial_hidden = history
+            .snapshot()
+            .part_design_views
+            .as_ref()
+            .and_then(|views| views.active())
+            .map(|view| view.hidden_body_keys().clone())
+            .unwrap_or_default();
         Self {
             part_replay: Vec::new(),
             pending_sketch_navigation: None,
             document,
             browser_selection: Default::default(),
-            browser_feature: None,
+            browser_features: Default::default(),
             browser_body: Default::default(),
             browser_root: false,
             editor_selection: Default::default(),
@@ -172,7 +179,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
             history,
             observer,
             group: None,
-            body_visibility: Default::default(),
+            body_visibility: body_visibility::BodyVisibilityState::from_hidden(initial_hidden),
             sketch_continuity: Default::default(),
             derived_sources: Default::default(),
             sketch_options,
@@ -319,6 +326,7 @@ mod sketch_split;
 mod sketch_trim;
 pub use sketch_split::SketchSplitProjectionInput;
 
+mod sketch_equation_curve;
 mod sketch_polyline;
 mod sketch_text;
 pub use sketch_polyline::SketchPolylineProjectionInput;

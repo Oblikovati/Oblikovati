@@ -350,11 +350,13 @@ impl<
 /// What the view marks as chosen: whole sketches from the browser, entities from the editor.
 pub(super) fn gui_sketch_selection<O: TransactionObserver>(
     session: &oblikovati_session::DocumentSession<O>,
+    formats_hidden: bool,
     hidden_spline_polygons: &[(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)],
 ) -> oblikovati_viewport::ViewportSketchSelection {
     super::sketch_tools_gui::sketch_spline::cv::build_viewport_sketch_selection(
         session.selected_browser_sketches(),
         &session.selected_editor_picks(),
+        formats_hidden,
         hidden_spline_polygons,
     )
 }

@@ -45,6 +45,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                             additional_outputs: seed.additional_outputs,
                             displacement: seed.displacement,
                             taper_radians: seed.taper_radians,
+                            flip_side_to_cut: false,
                         },
                     )
                     .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))

@@ -2,6 +2,8 @@
 //! Atomic history edits for 2D Sketch Project Geometry, Break Link, and Replace Reference.
 #[path = "sketch_project_geometry_create.rs"]
 mod create;
+#[path = "sketch_cut_edges.rs"]
+mod cut_edges;
 use super::{DocumentSnapshot, RecipeReservations};
 use crate::{
     document_sketch::{DocumentSketchId, SketchProjectionSource},

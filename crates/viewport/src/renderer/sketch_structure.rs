@@ -36,7 +36,19 @@ pub(super) fn curve(
     kind: AspectTypeOfLine,
     transient: bool,
 ) -> Result<SketchStructure, String> {
-    curve_paths(viewer, plane, &[points], color, kind, transient)
+    curve_styled(viewer, plane, points, color, kind, 1., transient)
+}
+
+pub(super) fn curve_styled(
+    viewer: &V3dViewer,
+    plane: SketchPlane,
+    points: &[[f64; 2]],
+    color: &oblikovati_model::theme::Rgba,
+    kind: AspectTypeOfLine,
+    width: f64,
+    transient: bool,
+) -> Result<SketchStructure, String> {
+    curve_paths_styled(viewer, plane, &[points], color, kind, width, transient)
 }
 
 pub(super) fn curve_paths<P: AsRef<[[f64; 2]]>>(
@@ -47,10 +59,22 @@ pub(super) fn curve_paths<P: AsRef<[[f64; 2]]>>(
     kind: AspectTypeOfLine,
     transient: bool,
 ) -> Result<SketchStructure, String> {
+    curve_paths_styled(viewer, plane, paths, color, kind, 1., transient)
+}
+
+pub(super) fn curve_paths_styled<P: AsRef<[[f64; 2]]>>(
+    viewer: &V3dViewer,
+    plane: SketchPlane,
+    paths: &[P],
+    color: &oblikovati_model::theme::Rgba,
+    kind: AspectTypeOfLine,
+    width: f64,
+    transient: bool,
+) -> Result<SketchStructure, String> {
     let (structure, group) = grouped_structure(viewer, transient)?;
     let rgba = srgb_rgba(color)?;
     let style = Handle::new(
-        Graphic3dAspectLine3d::new(*rgba.rgb(), kind, 1.).map_err(|cause| cause.to_string())?,
+        Graphic3dAspectLine3d::new(*rgba.rgb(), kind, width).map_err(|cause| cause.to_string())?,
     );
     style.set_interior_color_rgba(rgba);
     // v0.7 line rasterization admits blending through the explicit MaskBlend aspect.

@@ -34,6 +34,7 @@ mod circular_pattern;
 mod circular_projection;
 pub use circular_pattern::{
     SketchCircularPattern, SketchCircularPatternDefinition, SketchCircularPatternMember,
+    SketchPatternBoundary, SketchPatternBoundaryMode, SketchPatternBoundaryRegion,
 };
 mod compile;
 mod constraint;
@@ -74,6 +75,18 @@ mod block_extraction;
 mod entity_delete;
 mod entity_geometry;
 mod entity_order;
+mod equation_curve;
+mod equation_curve_solve;
+mod equation_expr;
+pub use equation_curve::{
+    EQUATION_CURVE_RECIPE_VERSION, SKETCH_ENTITY_EQUATION_CURVE, SketchEquationCoordinateSystem,
+    SketchEquationCurve2D, SketchEquationCurveEvaluation, SketchEquationCurveInput,
+    SketchEquationRepresentation, evaluate_sketch_equation_curve,
+};
+pub use equation_expr::{
+    EquationExprStatus, EquationVarSpec, ExpectedEquationUnit, analyze_equation_expr,
+    eval_bound_expr, eval_equation_expr, format_bound_with_unit,
+};
 mod error;
 mod freedom_indicators;
 pub use freedom_indicators::{FreedomIndicatorKind, SketchFreedomIndicator};
@@ -181,6 +194,7 @@ pub struct Sketch2D {
     spline_handles: Vec<SketchSplineHandle2D>,
     offset_splines: Vec<SketchOffsetSpline2D>,
     texts: Vec<SketchText2D>,
+    equation_curves: Vec<SketchEquationCurve2D>,
     constraints: Vec<SketchConstraint>,
     owned_relations: std::collections::BTreeMap<SketchConstraintId, SketchEntityId>,
     pattern_point_links: Vec<SketchPatternPointLink>,

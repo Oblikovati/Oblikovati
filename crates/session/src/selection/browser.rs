@@ -37,3 +37,8 @@ impl Selectable for BrowserBodyPick {
         SelectionKind::Body
     }
 }
+impl Selectable for oblikovati_model::feature::FeatureId {
+    fn selection_kind(&self) -> SelectionKind {
+        SelectionKind::Feature
+    }
+}

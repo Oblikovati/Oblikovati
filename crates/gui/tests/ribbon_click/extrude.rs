@@ -115,6 +115,7 @@ fn extrusion_preview_button_and_escape_send_transient_actions() {
             second_distance: None,
             operation: None,
             reference_extent: None,
+            flip_side_to_cut: false,
             direction: Default::default(),
         }))]
     );

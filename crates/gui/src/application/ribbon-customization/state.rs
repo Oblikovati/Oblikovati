@@ -68,6 +68,7 @@ impl Command {
                 GuiSketchTool::SlotCenterPoint => "sketch-slot-center-point",
                 GuiSketchTool::SlotArc => "sketch-slot-arc",
                 GuiSketchTool::SlotCenterPointArc => "sketch-slot-center-point-arc",
+                GuiSketchTool::EquationCurve => "sketch-equation-curve",
             },
             Self::Constraint(constraint) => match constraint {
                 GuiSketchConstraint::Horizontal => "constraint-horizontal",

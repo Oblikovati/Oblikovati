@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Associative bounds projected onto the profile normal, in document units.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub enum SketchPrismExtent {
     ThroughAll {
@@ -26,19 +26,32 @@ pub enum SketchPrismExtent {
         from: WorkPlaneReference,
         to: WorkPlaneReference,
     },
+    /// Independent Direction 1 and optional Direction 2 end conditions (#4228).
+    Directional {
+        first: ExtrudeEndCondition,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        second: Option<ExtrudeEndCondition>,
+    },
 }
 
-/// Resolved non-planar or non-parallel surface bound for `ToFace` / `FromTo` extrusions (#4224).
+/// Resolved non-planar, non-parallel, or body-bounded surface bound for extrusions (#4224, #4228).
 pub enum SurfaceExtrudeBound<'a, Body> {
     Face(&'a Body, &'a [u8]),
+    OffsetFace(&'a Body, &'a [u8], [f64; 3]),
     Plane([f64; 3], [f64; 3]),
+    UpToNext(&'a Body),
+    UpToBody(&'a Body),
+    ThroughAll(&'a Body),
 }
 
-/// Resolved bounds for a surface-terminated extrusion (#4224).
+/// Resolved bounds for a surface- or body-terminated extrusion (#4224, #4228).
 pub struct SurfaceExtrudeBounds<'a, Body> {
     pub from: Option<SurfaceExtrudeBound<'a, Body>>,
     pub to: Option<SurfaceExtrudeBound<'a, Body>>,
     pub direction: SketchPrismDirection,
+    /// When true, `to` is Direction 1 (along `direction`) and `from` is optional Direction 2
+    /// (along `-direction`). When false, legacy `ToFace`/`FromTo` semantics apply.
+    pub directional: bool,
 }
 
 /// Sides of the sketch plane covered by a through-all Cut.
@@ -83,6 +96,32 @@ impl SketchPrismDefinition {
             taper: None,
             extent: Some(extent),
             boolean_target: None,
+            flip_side_to_cut: false,
+        };
+        validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
+        Ok(definition)
+    }
+
+    /// Author a prism with independent Direction 1 and optional Direction 2 end conditions (#4228).
+    /// Example: `SketchPrismDefinition::directional(sketch, selection, SketchPrismDirection::Positive, first, second)?`.
+    pub fn directional(
+        sketch: DocumentSketchId,
+        selection: SketchPrismSelection,
+        direction: SketchPrismDirection,
+        first: ExtrudeEndCondition,
+        second: Option<ExtrudeEndCondition>,
+    ) -> Result<Self, SketchPrismError> {
+        let definition = Self {
+            sketch,
+            selection,
+            additional_outputs: Vec::new(),
+            displacement: [DatumLength::Constant(0.); 3],
+            direction,
+            second_depth: None,
+            taper: None,
+            extent: Some(SketchPrismExtent::Directional { first, second }),
+            boolean_target: None,
+            flip_side_to_cut: false,
         };
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)
@@ -90,16 +129,48 @@ impl SketchPrismDefinition {
 }
 
 impl SketchPrismExtent {
-    pub(super) fn reads(&self) -> impl Iterator<Item = FeatureReadKey> + '_ {
+    /// Compare exact authored extent values, including signed zero on scalar fields.
+    pub fn same_recipe(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::Directional {
+                    first: f1,
+                    second: s1,
+                },
+                Self::Directional {
+                    first: f2,
+                    second: s2,
+                },
+            ) => {
+                f1.same_recipe(f2)
+                    && match (s1, s2) {
+                        (None, None) => true,
+                        (Some(a), Some(b)) => a.same_recipe(b),
+                        _ => false,
+                    }
+            }
+            _ => self == other,
+        }
+    }
+
+    pub(super) fn reads(&self) -> Vec<FeatureReadKey> {
+        if let Self::Directional { first, second } = self {
+            let mut keys = first.reads();
+            if let Some(cond) = second {
+                keys.extend(cond.reads());
+            }
+            return keys;
+        }
         self.references()
             .into_iter()
             .flatten()
             .filter_map(plane_key)
+            .collect()
     }
 
     fn references(&self) -> [Option<&WorkPlaneReference>; 2] {
         match self {
-            Self::ThroughAll { .. } => [None, None],
+            Self::ThroughAll { .. } | Self::Directional { .. } => [None, None],
             Self::DistanceFromPlane { from } => [Some(from), None],
             Self::ToFace { to } => [None, Some(to)],
             Self::FromTo { from, to } => [Some(from), Some(to)],

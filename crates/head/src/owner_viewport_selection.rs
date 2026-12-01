@@ -288,6 +288,12 @@ impl<
             &self.ambient_selection,
             depth_window.unwrap_or(0.),
         );
+        if self.measuring_part(document)
+            && let Some(tolerance) = depth_window
+            && self.try_measure_visible_sketch_line(document, line, tolerance * 0.5)?
+        {
+            return Ok(true);
+        }
         let picked = match picked {
             Ok(picked) => picked,
             Err(cause) => {
