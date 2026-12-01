@@ -7,17 +7,16 @@ mod measure_block;
 mod measure_block_points;
 #[path = "owner_inspect/measure_projection.rs"]
 mod measure_projection;
+#[path = "owner_inspect/region_properties.rs"]
+mod region_properties;
 use super::*;
 use crate::{
     HeadWindow,
-    sketch_inspect::{
-        measure::{MeasureContext, MeasurePick, SketchMeasureState, measure_rows},
-        region_properties::{SketchRegionState, region_result_rows},
-    },
+    sketch_inspect::measure::{MeasureContext, MeasurePick, SketchMeasureState, measure_rows},
     sketch_tool::SketchToolState,
 };
 use measure_projection::first_near;
-use oblikovati_gui::{GuiInspectAction, GuiMeasurePanel, GuiRegionPanel};
+use oblikovati_gui::{GuiInspectAction, GuiMeasurePanel};
 use oblikovati_model::sketch::SketchPlane;
 use oblikovati_viewport::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
@@ -124,7 +123,12 @@ impl<
             StartMeasure => self.start_part_measure()?,
             OpenRegionProperties => self.open_region_properties()?,
             CalculateRegions => self.calculate_regions()?,
+            SetRegionDualUnits(dual_units) => self.set_region_dual_units(dual_units)?,
+            ActivateRegionClickToAdd => self.activate_region_click_to_add()?,
             FinishMeasure | FinishRegionProperties => {
+                if matches!(self.sketch_tool, Some(SketchToolState::Region(_))) {
+                    self.part_scenes.invalidate_presentation();
+                }
                 self.sketch_tool = None;
                 self.part_measure = None;
                 self.command_notice = Some(DesktopCommandNotice::Ready);
@@ -215,33 +219,6 @@ impl<
         self.placement_notice("Select geometry to measure".into());
         Ok(())
     }
-    fn open_region_properties(&mut self) -> Result<(), String> {
-        let (edit, generation) = self.capture_sketch_tool_context()?;
-        self.retire_sketch_tool()?;
-        self.sketch_tool = Some(SketchToolState::Region(Box::new(SketchRegionState {
-            edit,
-            generation,
-            loops: Vec::new(),
-            results: Vec::new(),
-        })));
-        self.placement_notice("Select a closed region".into());
-        Ok(())
-    }
-    fn calculate_regions(&mut self) -> Result<(), String> {
-        let Some(SketchToolState::Region(tool)) = self.sketch_tool.as_ref() else {
-            return Ok(());
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let rows = region_result_rows(&tool.loops, session.snapshot().parameters.units());
-        if let Some(SketchToolState::Region(tool)) = self.sketch_tool.as_mut() {
-            tool.results = rows;
-        }
-        Ok(())
-    }
     pub(super) fn gui_measure_panel(&self) -> Option<GuiMeasurePanel> {
         if let Some(SketchToolState::Measure(tool)) = self.sketch_tool.as_ref() {
             return Some(GuiMeasurePanel {
@@ -249,15 +226,6 @@ impl<
             });
         }
         self.gui_part_measure()
-    }
-    pub(super) fn gui_region_panel(&self) -> Option<GuiRegionPanel> {
-        let Some(SketchToolState::Region(tool)) = self.sketch_tool.as_ref() else {
-            return None;
-        };
-        Some(GuiRegionPanel {
-            loops: tool.loop_names(),
-            results: tool.results.clone(),
-        })
     }
     pub(super) fn measure_candidate(
         &self,
@@ -351,60 +319,6 @@ impl<
         };
         tool.add_pick(pick);
         tool.rows = measure_block::rows(snapshot, tool.edit, &tool.picks)?;
-        Ok(true)
-    }
-    /// One event while Region Properties is open; a press accepts or releases the loop under it.
-    pub(super) fn process_region_event(
-        &mut self,
-        mut tool: Box<SketchRegionState>,
-        event: ViewportEvent,
-        window: &dyn HeadWindow,
-    ) -> bool {
-        if ends_inspection(event) {
-            self.command_notice = Some(DesktopCommandNotice::Ready);
-            return true;
-        }
-        let changed = match selection_pixel(event) {
-            Some(pixel) => self
-                .region_press(&mut tool, pixel, window)
-                .unwrap_or_else(|cause| {
-                    self.command_notice = Some(DesktopCommandNotice::SelectionFailed { cause });
-                    true
-                }),
-            None => false,
-        };
-        self.sketch_tool = Some(SketchToolState::Region(tool));
-        changed
-    }
-    fn region_press(
-        &self,
-        tool: &mut SketchRegionState,
-        pixel: [i32; 2],
-        window: &dyn HeadWindow,
-    ) -> Result<bool, String> {
-        let Some(point) = window.sketch_point(pixel, tool.edit.plane)? else {
-            return Ok(false);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
-        let tol = window
-            .sketch_point([pixel[0] + 10, pixel[1]], tool.edit.plane)?
-            .map_or(0.0, |q| (q[0] - point[0]).hypot(q[1] - point[1]));
-        let region = oblikovati_martensite::sketch_region::sketch_region_near(geometry, point, tol)
-            .map_err(|cause| cause.to_string())?;
-        let Some(region) = region else {
-            return Ok(false);
-        };
-        tool.toggle_loop(region);
         Ok(true)
     }
 }

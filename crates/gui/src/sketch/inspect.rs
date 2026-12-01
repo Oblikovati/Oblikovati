@@ -30,6 +30,8 @@ pub enum GuiInspectAction {
     FinishMeasure,
     OpenRegionProperties,
     CalculateRegions,
+    SetRegionDualUnits(crate::GuiRegionDualUnits),
+    ActivateRegionClickToAdd,
     FinishRegionProperties,
     SetDegreesOfFreedomShown(bool),
     SetConstraintsShown(bool),

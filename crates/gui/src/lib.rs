@@ -160,7 +160,7 @@ pub use sketch::{
     points_import_dialog::{GuiSketchPointImportMode, GuiSketchPointsImportAction},
     polygon::{GuiSketchPolygonAction, GuiSketchPolygonMode, GuiSketchPolygonStatus},
     precise_input::{GuiPreciseMode, GuiPrecisePoint, GuiPreciseTarget, GuiTriadCommand},
-    region_properties::GuiRegionPanel,
+    region_properties::{GuiRegionDualUnits, GuiRegionPanel},
     rotate_tool::{
         GuiSketchRotateAction, GuiSketchRotateDimPolicy, GuiSketchRotateGeomPolicy,
         GuiSketchRotateStage, GuiSketchRotateStatus,

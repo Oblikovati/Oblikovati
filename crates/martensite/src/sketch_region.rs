@@ -32,6 +32,13 @@ pub struct SketchRegionMeasure {
     pub perimeter: f64,
     pub centroid: [f64; 2],
 }
+/// One picked bounded region with centroidal second moments `[ixx, iyy, ixy]` and 2D fill triangles.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SketchRegionPick {
+    pub measure: SketchRegionMeasure,
+    pub inertia: [f64; 3],
+    pub triangles: Vec<[[f64; 2]; 3]>,
+}
 /// A region could not be built; the text names the input and what was expected.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SketchRegionFailure(String);
@@ -68,8 +75,20 @@ pub fn sketch_region_near(
     point: [f64; 2],
     boundary_tolerance: f64,
 ) -> Result<Option<SketchRegionMeasure>, SketchRegionFailure> {
-    let mut found: Option<SketchRegionMeasure> = None;
-    for area in bounded_faces(sketch).unwrap_or_default() {
+    Ok(
+        sketch_region_pick_near_excluding(sketch, point, boundary_tolerance, &[])?
+            .map(|pick| pick.measure),
+    )
+}
+/// Pick the smallest bounded region holding or near `point`, excluding `excluded` curve IDs.
+pub fn sketch_region_pick_near_excluding(
+    sketch: &Sketch2D,
+    point: [f64; 2],
+    boundary_tolerance: f64,
+    excluded: &[SketchEntityId],
+) -> Result<Option<SketchRegionPick>, SketchRegionFailure> {
+    let mut found: Option<SketchRegionPick> = None;
+    for area in bounded_faces(sketch, excluded).unwrap_or_default() {
         let holds = if boundary_tolerance > 0.0 {
             region_holds_or_near(&area, point, boundary_tolerance)?
         } else {
@@ -78,21 +97,29 @@ pub fn sketch_region_near(
         if !holds {
             continue;
         }
-        let measure = measure_region(&area)?;
-        if found.is_none_or(|best| measure.area < best.area) {
-            found = Some(measure);
+        let pick = pick_region(&area)?;
+        if found
+            .as_ref()
+            .is_none_or(|best| pick.measure.area < best.measure.area)
+        {
+            found = Some(pick);
         }
     }
-    if let Some(spline_measure) =
-        spline::closed_spline_region_at(sketch, point, boundary_tolerance)?
-        && found.is_none_or(|best| spline_measure.area < best.area)
+    if let Some(spline_pick) =
+        spline::closed_spline_region_pick_at(sketch, point, boundary_tolerance, excluded)?
+        && found
+            .as_ref()
+            .is_none_or(|best| spline_pick.measure.area < best.measure.area)
     {
-        found = Some(spline_measure);
+        found = Some(spline_pick);
     }
     Ok(found)
 }
-fn bounded_faces(sketch: &Sketch2D) -> Result<Vec<Shape>, SketchRegionFailure> {
-    let sources = profile_edges(sketch)?;
+fn bounded_faces(
+    sketch: &Sketch2D,
+    excluded: &[SketchEntityId],
+) -> Result<Vec<Shape>, SketchRegionFailure> {
+    let sources = profile_edges(sketch, excluded)?;
     if sources.is_empty() {
         return Ok(Vec::new());
     }
@@ -181,54 +208,98 @@ fn region_holds_or_near(
     }
     Ok(false)
 }
-fn measure_region(area: &Shape) -> Result<SketchRegionMeasure, SketchRegionFailure> {
+fn pick_region(area: &Shape) -> Result<SketchRegionPick, SketchRegionFailure> {
     let mut surface = GProps::default();
     BRepGProp::surface_properties(area, &mut surface, false, false)?;
     let mut boundary = GProps::default();
     BRepGProp::linear_properties(area, &mut boundary, false, false)?;
     let center = surface.centre_of_mass();
-    Ok(SketchRegionMeasure {
-        area: surface.mass(),
-        perimeter: boundary.mass(),
-        centroid: [center.x(), center.y()],
+    let matrix = surface.matrix_of_inertia();
+    let ixx = matrix.value(1, 1)?;
+    let iyy = matrix.value(2, 2)?;
+    let ixy = -matrix.value(1, 2)?;
+    let mesh_options = crate::PrismMeshOptions {
+        chord_error: 0.05,
+        angular_error: 0.25,
+    };
+    let triangles = crate::prism::mesh::body_face_display_triangles(area, mesh_options)
+        .map_err(SketchRegionFailure)?
+        .into_iter()
+        .flatten()
+        .map(|tri| {
+            [
+                [tri.positions[0][0], tri.positions[0][1]],
+                [tri.positions[1][0], tri.positions[1][1]],
+                [tri.positions[2][0], tri.positions[2][1]],
+            ]
+        })
+        .collect();
+    Ok(SketchRegionPick {
+        measure: SketchRegionMeasure {
+            area: surface.mass(),
+            perimeter: boundary.mass(),
+            centroid: [center.x(), center.y()],
+        },
+        inertia: [ixx, iyy, ixy],
+        triangles,
     })
 }
-fn profile_edges(sketch: &Sketch2D) -> Result<Vec<Edge>, SketchRegionFailure> {
-    sketch
+fn profile_edges(
+    sketch: &Sketch2D,
+    excluded: &[SketchEntityId],
+) -> Result<Vec<Edge>, SketchRegionFailure> {
+    let mut edges = Vec::new();
+    for entity in sketch
         .region_curve_ids()
         .into_iter()
+        .filter(|entity| !excluded.contains(entity))
         .filter(|&entity| sketch.spline(entity).is_err() && sketch.offset_spline(entity).is_err())
-        .map(|entity| profile_edge(sketch, entity))
-        .collect()
+    {
+        append_profile_edges(sketch, entity, &mut edges)?;
+    }
+    Ok(edges)
 }
-fn profile_edge(sketch: &Sketch2D, entity: SketchEntityId) -> Result<Edge, SketchRegionFailure> {
+fn append_profile_edges(
+    sketch: &Sketch2D,
+    entity: SketchEntityId,
+    edges: &mut Vec<Edge>,
+) -> Result<(), SketchRegionFailure> {
     let definition = resolve_sketch_curve(sketch, entity)?;
     let measure = measure_sketch_curve(sketch, entity)?;
     let ends = measure.endpoints;
-    Ok(match (&definition.geometry, ends) {
+    match (&definition.geometry, ends) {
         (PlanarGeometry::Line { .. }, Some([first, last])) => {
-            BRepBuilderAPIMakeEdge::from_points(model_point(first), model_point(last))?.edge()?
+            edges.push(
+                BRepBuilderAPIMakeEdge::from_points(model_point(first), model_point(last))?
+                    .edge()?,
+            );
         }
-        (PlanarGeometry::Circle { frame, radius }, ends) => {
+        (PlanarGeometry::Circle { frame, radius }, Some([first, last])) => {
             let circle = Circle3::new(axis(frame.center)?, *radius)?;
-            match ends {
-                // The kernel's circle runs counterclockwise; a clockwise arc swaps its ends.
-                Some([first, last]) if frame.counterclockwise => {
-                    BRepBuilderAPIMakeEdge::from_circ_points(
-                        circle,
-                        model_point(first),
-                        model_point(last),
-                    )?
-                    .edge()?
-                }
-                Some([first, last]) => BRepBuilderAPIMakeEdge::from_circ_points(
+            // The kernel's circle runs counterclockwise; a clockwise arc swaps its ends.
+            let edge = if frame.counterclockwise {
+                BRepBuilderAPIMakeEdge::from_circ_points(
+                    circle,
+                    model_point(first),
+                    model_point(last),
+                )?
+                .edge()?
+            } else {
+                BRepBuilderAPIMakeEdge::from_circ_points(
                     circle,
                     model_point(last),
                     model_point(first),
                 )?
-                .edge()?,
-                None => BRepBuilderAPIMakeEdge::from_circ(circle)?.edge()?,
-            }
+                .edge()?
+            };
+            edges.push(edge);
+        }
+        (PlanarGeometry::Circle { frame, radius }, None) => {
+            let circle = Circle3::new(axis(frame.center)?, *radius)?;
+            let p0 = model_point([frame.center[0] + radius, frame.center[1]]);
+            let p1 = model_point([frame.center[0] - radius, frame.center[1]]);
+            edges.push(BRepBuilderAPIMakeEdge::from_circ_points(circle, p0, p1)?.edge()?);
+            edges.push(BRepBuilderAPIMakeEdge::from_circ_points(circle, p1, p0)?.edge()?);
         }
         (PlanarGeometry::Ellipse { frame, radii }, None) => {
             let axes = Axis2::with_x_direction(
@@ -236,14 +307,18 @@ fn profile_edge(sketch: &Sketch2D, entity: SketchEntityId) -> Result<Edge, Sketc
                 Direction3::new(0., 0., 1.)?,
                 Direction3::new(frame.axis[0], frame.axis[1], 0.)?,
             )?;
-            BRepBuilderAPIMakeEdge::from_elips(Ellipse3::new(axes, radii[0], radii[1])?)?.edge()?
+            edges.push(
+                BRepBuilderAPIMakeEdge::from_elips(Ellipse3::new(axes, radii[0], radii[1])?)?
+                    .edge()?,
+            );
         }
         (geometry, _) => {
             return Err(SketchRegionFailure(format!(
                 "sketch curve {entity:?} {geometry:?}: expected a line, circle, arc or ellipse"
             )));
         }
-    })
+    }
+    Ok(())
 }
 fn axis(center: [f64; 2]) -> Result<Axis2, Failure> {
     Axis2::new(model_point(center), Direction3::new(0., 0., 1.)?)

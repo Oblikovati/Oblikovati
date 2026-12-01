@@ -360,6 +360,10 @@ impl<
                 .triangles
                 .extend(hover.scene.triangles.iter().copied());
         }
+        let region_tris = self.region_highlight_triangles();
+        if !region_tris.is_empty() {
+            update.scene.triangles.extend(region_tris.iter().copied());
+        }
         if let Some(preview) = &self.component_preview {
             update
                 .scene
