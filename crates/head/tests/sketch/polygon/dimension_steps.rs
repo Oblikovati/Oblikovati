@@ -82,8 +82,13 @@ fn when_start_dim_select_upper_side(world: &mut ApplicationWorld) {
 
 #[when("the user place the annotation")]
 fn when_place_annotation(world: &mut ApplicationWorld) {
-    let px = upper_side_pixel(world);
-    h::left_click(world, [px[0], px[1] - 60]);
+    let pos = if world.edited_geometry().lines().is_empty() {
+        super::dimension_arc_length::fixture::arc_place_pixel(world, 0.35, 1.5)
+    } else {
+        let px = upper_side_pixel(world);
+        [px[0], px[1] - 60]
+    };
+    h::left_click(world, pos);
     world.pump(Vec::new());
     world.pump(Vec::new());
 }

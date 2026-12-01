@@ -15,6 +15,20 @@ pub(super) fn arc_radius_source(
     if sketch.owned_relations.contains_key(&constraint.id) {
         return Ok(None);
     }
+    if let PlanarConstraint::ArcLength { arc, parameter } = constraint.relation {
+        let Ok(arc) = sketch.arc(arc) else {
+            return Ok(None);
+        };
+        let target = super::signed_length_target(constraint, parameter, parameters)?;
+        if target == 0.0 {
+            return Ok(Some(PreparedConstraint {
+                equation: PlanarEquation::Coincident,
+                projection: None,
+                variables: point_pair_columns(sketch, [arc.center, arc.start])?,
+            }));
+        }
+        return Ok(None);
+    }
     let PlanarConstraint::Radius { curve, parameter } = constraint.relation else {
         return Ok(None);
     };
@@ -47,13 +61,17 @@ pub(super) fn collapsed_arc_source(
             && !sketch
                 .dimension_is_reference(constraint.id)
                 .unwrap_or(false)
-            && matches!(
-                constraint.relation,
-                PlanarConstraint::Radius { curve, parameter }
-                    if curve == arc.id
-                        && super::signed_length_target(constraint, parameter, parameters)
-                            .is_ok_and(|value| value == 0.0)
-            )
+            && match constraint.relation {
+                PlanarConstraint::Radius { curve, parameter } if curve == arc.id => {
+                    super::signed_length_target(constraint, parameter, parameters)
+                        .is_ok_and(|value| value == 0.0)
+                }
+                PlanarConstraint::ArcLength { arc: id, parameter } if id == arc.id => {
+                    super::signed_length_target(constraint, parameter, parameters)
+                        .is_ok_and(|value| value == 0.0)
+                }
+                _ => false,
+            }
     });
     if !collapsed {
         return Ok(None);

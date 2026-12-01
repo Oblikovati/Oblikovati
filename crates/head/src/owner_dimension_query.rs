@@ -148,10 +148,13 @@ impl<
         position: [f64; 2],
     ) -> Result<(Option<PreviewSegment>, Option<PreviewSegment>, String), String> {
         use oblikovati_api::types::{
-            DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_RADIUS,
+            DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER,
+            DIM_CONSTRAINT_RADIUS,
         };
         let is_diameter = request.kind == DIM_CONSTRAINT_DIAMETER.0.as_ref();
-        let is_radial = request.kind == DIM_CONSTRAINT_RADIUS.0.as_ref() || is_diameter;
+        let is_arc_length = request.kind == DIM_CONSTRAINT_ARC_LENGTH.0.as_ref();
+        let is_radial =
+            request.kind == DIM_CONSTRAINT_RADIUS.0.as_ref() || is_diameter || is_arc_length;
         let is_angle = request.kind == DIM_CONSTRAINT_ANGLE.0.as_ref();
         if !is_radial && !request.linear_diameter && !is_angle {
             return Ok((
@@ -221,6 +224,10 @@ impl<
                     let id = oblikovati_model::sketch::SketchEntityId(curve);
                     if is_diameter {
                         super::dimension_annotations::dimension_line::diameter_line(
+                            geometry, id, position,
+                        )
+                    } else if is_arc_length {
+                        super::dimension_annotations::dimension_line::arc_length_line(
                             geometry, id, position,
                         )
                     } else {

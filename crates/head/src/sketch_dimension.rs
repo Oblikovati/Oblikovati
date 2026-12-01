@@ -125,6 +125,9 @@ impl SketchDimensionState {
         geometry: &Sketch2D,
         picks: &[SketchPick],
     ) -> Result<Option<oblikovati_gui::GuiDimensionTypeMenu>, String> {
+        if self.picked_midpoint.is_some() {
+            return Ok(None);
+        }
         let selected = operands::resolve(geometry, picks)?;
         let [operand] = selected.as_slice() else {
             return Ok(None);

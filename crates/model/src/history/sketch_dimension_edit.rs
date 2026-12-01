@@ -284,6 +284,7 @@ fn held_while_driven(geometry: &Sketch2D, dimension: SketchConstraintId) -> Vec<
         PlanarConstraint::Radius { curve, .. } | PlanarConstraint::Diameter { curve, .. } => {
             center_of(curve)
         }
+        PlanarConstraint::ArcLength { arc, .. } => center_of(arc),
         PlanarConstraint::ArcSweep { arc, .. } => geometry
             .arc(arc)
             .map_or(Vec::new(), |arc| vec![arc.center, arc.start]),

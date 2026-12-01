@@ -95,6 +95,8 @@ mod degrees_of_freedom;
 mod dimension_aligned;
 #[path = "dimension-angular/steps.rs"]
 mod dimension_angular;
+#[path = "dimension-arc-length/steps.rs"]
+mod dimension_arc_length;
 #[path = "dimension-diameter/steps.rs"]
 mod dimension_diameter;
 #[path = "dimension-driven/steps.rs"]
@@ -418,6 +420,7 @@ const ACCEPTED_FEATURES: &[&str] = &[
     "degrees-of-freedom",
     "dimension-aligned",
     "dimension-angular",
+    "dimension-arc-length",
     "dimension-diameter",
     "dimension-driven",
     "dimension-edit",

@@ -36,6 +36,7 @@ pub(in crate::owner) fn distance_line(
         PlanarConstraint::Radius { curve, .. } => radial_line(geometry, *curve, label),
         PlanarConstraint::Diameter { curve, .. } => diameter_line(geometry, *curve, label),
         PlanarConstraint::Angle { lines, .. } => angle_line(geometry, *lines, label),
+        PlanarConstraint::ArcLength { arc, .. } => arc_length_line(geometry, *arc, label),
         PlanarConstraint::CircleOffset { source, offset, .. } => {
             circle_offset_line(geometry, *source, *offset, label)
         }
@@ -207,6 +208,37 @@ fn circle_offset_line(
     Some(MeasurementLine {
         line: [a, b],
         witnesses: None,
+    })
+}
+pub(in crate::owner) fn arc_length_line(
+    geometry: &Sketch2D,
+    curve: oblikovati_model::sketch::SketchEntityId,
+    label: [f64; 2],
+) -> Option<MeasurementLine> {
+    let arc = geometry.arc(curve).ok()?;
+    let center = geometry.point(arc.center).ok()?.position;
+    let start = geometry.point(arc.start).ok()?.position;
+    let end = geometry.point(arc.end).ok()?.position;
+    let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
+    if !radius.is_finite() || radius <= 1e-9 {
+        return None;
+    }
+    let offset_r = (label[0] - center[0])
+        .hypot(label[1] - center[1])
+        .max(radius * 1.15);
+    let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
+    let a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
+    let dim_start = [
+        center[0] + offset_r * a0.cos(),
+        center[1] + offset_r * a0.sin(),
+    ];
+    let dim_end = [
+        center[0] + offset_r * a1.cos(),
+        center[1] + offset_r * a1.sin(),
+    ];
+    Some(MeasurementLine {
+        line: [dim_start, dim_end],
+        witnesses: Some([start, end]),
     })
 }
 pub(in crate::owner) fn radial_line(
