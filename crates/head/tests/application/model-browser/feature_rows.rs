@@ -5,6 +5,9 @@ use super::super::workspace_layout::native_part::{
 };
 use super::*;
 #[cfg(target_os = "linux")]
+#[path = "delete_native.rs"]
+mod delete_native;
+#[cfg(target_os = "linux")]
 #[path = "root_context_native.rs"]
 mod root_context_native;
 

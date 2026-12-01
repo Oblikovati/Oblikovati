@@ -161,8 +161,10 @@ pub struct GuiModelBrowser {
     /// Active assembly viewport Select Other candidate list, when overlapping occurrences were picked.
     pub assembly_select_other: Option<GuiAssemblySelectOther>,
     pub selected_sketches: Vec<DocumentSketchId>,
-    /// The feature row a press chose.
+    /// The feature row a press chose, when exactly one is selected.
     pub selected_feature: Option<FeatureId>,
+    /// All feature rows chosen in the browser (single or multi-selection).
+    pub selected_features: Vec<FeatureId>,
     /// The body row a press chose, by the feature that made it.
     pub selected_body: Option<FeatureId>,
     /// The document's own row is chosen.

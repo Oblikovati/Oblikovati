@@ -119,7 +119,7 @@ pub struct DocumentSession<O> {
     pending_sketch_navigation: Option<sketch_edit_navigation::SketchEditNavigation>,
     document: u64,
     browser_selection: selection::SelectionSet<selection::BrowserSketchPick>,
-    browser_feature: Option<oblikovati_model::feature::FeatureId>,
+    browser_features: selection::SelectionSet<oblikovati_model::feature::FeatureId>,
     /// The solid body row chosen, by its stable reference and the feature that made it.
     browser_body: selection::SelectionSet<selection::BrowserBodyPick>,
     /// The document's own row is chosen: everything it holds shows as chosen.
@@ -169,7 +169,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
             pending_sketch_navigation: None,
             document,
             browser_selection: Default::default(),
-            browser_feature: None,
+            browser_features: Default::default(),
             browser_body: Default::default(),
             browser_root: false,
             editor_selection: Default::default(),
