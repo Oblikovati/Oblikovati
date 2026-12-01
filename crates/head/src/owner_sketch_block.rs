@@ -59,6 +59,7 @@ impl<
                 SelectionClickMode::Toggle,
             )?;
         }
+        self.publish_selection_count(edit)?;
         Ok(true)
     }
     pub(super) fn set_active_inference_scope(
@@ -85,6 +86,7 @@ impl<
             .sketch()
             .set_inference_scope(scope)
             .map_err(|error| error.to_string())?;
+        self.command_notice = Some(DesktopCommandNotice::Ready);
         Ok(true)
     }
     pub(super) fn select_browser_block(

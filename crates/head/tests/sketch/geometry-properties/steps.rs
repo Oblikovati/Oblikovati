@@ -58,6 +58,14 @@ fn expand_format_and_open_color_selector(world: &mut ApplicationWorld) {
 
 #[when("the user choose Select")]
 fn choose_select_from_color_selector(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry("Constraint Inference Scope").is_some() {
+        let point = world
+            .run_in_window("Constraint Inference Scope", "Select")
+            .center();
+        world.click(diagnostics::pointer_pixels(point));
+        world.pump(Vec::new());
+        return;
+    }
     click_combo_item(world, "Select");
     world.pump(Vec::new());
 }

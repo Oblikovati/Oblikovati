@@ -321,6 +321,14 @@ fn four_distinct_opposite_positions(world: &mut ApplicationWorld) {
 
 #[when("the user accept")]
 fn user_accept(world: &mut ApplicationWorld) {
+    if super::diagnostics::window_geometry("Constraint Inference Scope").is_some() {
+        let point = world
+            .run_in_window("Constraint Inference Scope", "OK")
+            .center();
+        world.click(super::diagnostics::pointer_pixels(point));
+        world.pump(Vec::new());
+        return;
+    }
     click_ok(world);
 }
 
