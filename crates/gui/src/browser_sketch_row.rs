@@ -53,6 +53,7 @@ fn sketch_child_rows_curves(
 ) {
     curves::projected_curves(ui, state, sketch, actions);
     curves::silhouette_curves(ui, state, sketch, actions);
+    curves::equation_curves(ui, state, sketch, actions);
 }
 fn curves_on_face(
     ui: &Ui,

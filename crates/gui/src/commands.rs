@@ -93,6 +93,7 @@ pub enum GuiShellAction {
     SketchChamfer(crate::GuiSketchChamferAction),
     SketchFillet(crate::GuiSketchFilletAction),
     SketchPolygon(crate::GuiSketchPolygonAction),
+    SketchEquationCurve(crate::GuiSketchEquationCurveAction),
     DismissSketchPlacementFailure,
     SelectSketchHudField(usize),
     SketchTrim(crate::GuiSketchTrimAction),
@@ -120,7 +121,6 @@ pub enum GuiShellAction {
     LineCommand(crate::GuiLineCommand),
     PrecisePoint(crate::GuiPrecisePoint),
     PreciseTriad(crate::GuiTriadCommand),
-    /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
     SetCenterPoint {
         point: u64,

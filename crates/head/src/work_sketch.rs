@@ -393,17 +393,20 @@ pub trait HeadSketchWork {
     ) -> Result<bool, String> {
         missing_sketch_owner(&format!("prompt mode {id:?} {mode:?}"))
     }
-    /// Update or finish the 2D Sketch Chamfer tool; example: `work.sketch_chamfer_from_gui(action)?`.
     fn sketch_chamfer_from_gui(&mut self, action: GuiSketchChamferAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch chamfer {action:?}"))
     }
-    /// Update or finish the 2D Sketch Fillet tool; example: `work.sketch_fillet_from_gui(action)?`.
     fn sketch_fillet_from_gui(&mut self, action: GuiSketchFilletAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch fillet {action:?}"))
     }
-    /// Update or finish the 2D Sketch Polygon tool; example: `work.sketch_polygon_from_gui(action)?`.
     fn sketch_polygon_from_gui(&mut self, action: GuiSketchPolygonAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch polygon {action:?}"))
+    }
+    fn sketch_equation_curve_from_gui(
+        &mut self,
+        action: GuiSketchEquationCurveAction,
+    ) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch equation curve {action:?}"))
     }
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
         missing_sketch_owner("dismiss sketch placement failure")
@@ -474,14 +477,12 @@ pub trait HeadSketchWork {
     fn edit_sketch_from_gui(&mut self, start: bool) -> Result<bool, String> {
         missing_sketch_owner(&format!("GUI sketch start={start}"))
     }
-    /// Consume a committed authoring update; example: `work.take_sketch_scene()?` after polling history.
     fn take_sketch_scene(&mut self) -> Result<Option<crate::HeadSketchSceneUpdate>, String> {
         Ok(None)
     }
     fn set_sketch_overlays(&mut self, _visible: bool) -> bool {
         false
     }
-    /// End an edit whose view could not be prepared; example: `work.decline_sketch_edit(cause)?` after a camera refusal.
     fn decline_sketch_edit(&mut self, cause: String) -> Result<(), String> {
         missing_sketch_owner(&format!("sketch edit framing {cause}")).map(|_| ())
     }

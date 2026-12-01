@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Everything the GUI draws from in one frame, read from the owner's documents and settings.
 #[path = "owner_bom.rs"]
 mod bom;
 #[path = "owner_command_state_helpers.rs"]
@@ -406,6 +405,7 @@ impl<
             sketch_chamfer: self.gui_sketch_chamfer_status(),
             sketch_fillet: self.gui_sketch_fillet_status(),
             sketch_polygon: self.gui_sketch_polygon_status(),
+            sketch_equation_curve: self.gui_sketch_equation_curve_status(),
             sketch_placement_failure: self.placement_state().and_then(|tool| tool.failure.clone()),
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),

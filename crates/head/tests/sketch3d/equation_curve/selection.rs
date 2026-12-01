@@ -83,6 +83,9 @@ fn equation_curve_body_separately_pickable(world: &mut ApplicationWorld) {
 #[when("the user right-clicks an unobstructed interior portion of the equation curve")]
 #[when("the user right-clicks an unobstructed interior portion of the curve")]
 fn right_click_interior_equation_curve(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        return right_click_2d_equation_curve_interior(world);
+    }
     let mid = eq_curve_interior_point(world);
     right_click_model_point(world, mid);
 }
@@ -91,6 +94,9 @@ fn right_click_interior_equation_curve(world: &mut ApplicationWorld) {
 #[then("the entire equation curve appears in the selection color")]
 #[then("the entire curve appears in the selection color")]
 fn full_equation_curve_in_selection_color(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        return assert_2d_equation_curve_selected(world, None);
+    }
     assert!(
         spatial_state(world).equation_curve.selected_curve.is_some(),
         "expected Equation Curve selected"
@@ -244,11 +250,23 @@ fn press_f8_or_f9_for_constraint_visibility(world: &mut ApplicationWorld, key: S
     } else {
         ViewportPhysicalKey::F9
     };
+    if world.state().active_spatial_sketch.is_none() {
+        world.key(phys, false);
+        world.pump(Vec::new());
+        return;
+    }
     press_physical_key(world, phys, ViewportModifiers::default());
 }
 
 #[then("the equation curve loses its selection highlight but remains in place")]
 fn equation_curve_loses_selection_remains_in_place(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        let edit = world.app().owner.active_sketch_edit().expect("sketch edit");
+        let picks = world.app().owner.documents().workspace().session(edit.document).expect("s").selected_sketch_picks(edit.sketch);
+        assert!(picks.is_empty());
+        assert!(!world.edited_geometry().equation_curves().is_empty());
+        return;
+    }
     assert!(spatial_state(world).equation_curve.selected_curve.is_none());
     assert_eq!(active_spatial_sketch(world).equation_curves().len(), 1);
 }
@@ -407,6 +425,9 @@ fn click_empty_then_click_construction_curve(world: &mut ApplicationWorld) {
 
 #[then("the equation curve is the only selected object and remains in construction format")]
 fn equation_curve_only_selected_and_construction(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        return assert_2d_equation_curve_selected(world, Some(true));
+    }
     let st = spatial_state(world);
     assert!(st.equation_curve.selected_curve.is_some());
     assert!(st.selected_line.is_none() && st.selected_point.is_none());
@@ -415,6 +436,11 @@ fn equation_curve_only_selected_and_construction(world: &mut ApplicationWorld) {
 
 #[then("the marking menu shows Construction checked and offers Edit Equation Curve")]
 fn marking_menu_shows_construction_checked_and_edit(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        assert!(world.state().sketch_context.as_ref().is_some_and(|c| c.construction));
+        world.expect_text("Edit Equation Curve");
+        return;
+    }
     assert!(world.checked("Construction"));
     world.expect_text("Edit Equation Curve");
 }
@@ -427,6 +453,10 @@ fn choose_construction_from_marking_menu(world: &mut ApplicationWorld) {
 
 #[then("the selected equation curve returns to ordinary format at the same location")]
 fn equation_curve_returns_to_ordinary_format(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        let id = world.edited_geometry().equation_curves().last().expect("2D curve").id;
+        assert!(!world.edited_geometry().is_construction(id).expect("c")); return;
+    }
     let (_, curve) = first_equation_curve(world);
     assert!(!curve.construction, "expected Equation Curve returned to ordinary format");
     assert!(spatial_state(world).equation_curve.selected_curve.is_some());

@@ -357,6 +357,7 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::Fillet => IconGlyph::SketchFillet,
         GuiSketchTool::Chamfer => IconGlyph::SketchChamfer,
         GuiSketchTool::Text => IconGlyph::SketchText,
+        GuiSketchTool::EquationCurve => IconGlyph::OnCurve,
     }
 }
 

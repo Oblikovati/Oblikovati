@@ -240,6 +240,13 @@ fn apply_settings(world: &mut ApplicationWorld) {
         );
         world.click(pos);
         world.pump(Vec::new());
+        return;
+    }
+    if world.state().sketch_equation_curve.is_some() {
+        let _ = crate::work_sketch::HeadSketchWork::sketch_equation_curve_from_gui(
+            &mut world.app().owner,
+            oblikovati_gui::GuiSketchEquationCurveAction::Apply,
+        );
         world.pump(Vec::new());
         return;
     }

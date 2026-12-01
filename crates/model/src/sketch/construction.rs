@@ -80,6 +80,7 @@ impl Sketch2D {
             .chain(self.ellipses.iter().map(|shape| shape.id()))
             .chain(self.splines.iter().map(|shape| shape.id()))
             .chain(self.offset_splines.iter().map(|shape| shape.id()))
+            .chain(self.equation_curves.iter().map(|shape| shape.id))
             .collect()
     }
     fn validate_curve_selection(

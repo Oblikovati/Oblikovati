@@ -33,6 +33,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "edit-coordinate-system",
     "ellipse",
     "equal",
+    "equation-curve",
     "extend",
     "fillet",
     "fix",

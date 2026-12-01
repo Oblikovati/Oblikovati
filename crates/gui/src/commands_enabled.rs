@@ -76,6 +76,7 @@ impl GuiShellAction {
             Self::SketchChamfer(_) => state.sketch_chamfer.is_some(),
             Self::SketchFillet(_) => state.sketch_fillet.is_some(),
             Self::SketchPolygon(_) => state.sketch_polygon.is_some(),
+            Self::SketchEquationCurve(_) => crate::sketch::equation_curve::enabled(state),
             Self::DismissSketchPlacementFailure => state.sketch_placement_failure.is_some(),
             Self::SelectSketchHudField(_) => state.sketch_hud.is_some(),
             Self::PlaceSketchBlock(name) => {

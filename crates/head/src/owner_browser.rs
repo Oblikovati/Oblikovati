@@ -215,6 +215,8 @@ fn populate_browser(
         super::owner_blend::owner_spatial_sketch::line::silhouette::browser_silhouette_curves(
             snapshot,
         );
+    browser.equation_curves =
+        super::sketch_tools_gui::equation_curve::ops::browser_equation_curves(snapshot);
     browser.revolve_edits = super::owner_blend::owner_revolve::edit_seeds(snapshot);
     browser.coil_edits = super::owner_blend::owner_coil::edit_seeds(snapshot);
     browser.emboss_edits = super::owner_blend::owner_emboss::edit_seeds(snapshot);

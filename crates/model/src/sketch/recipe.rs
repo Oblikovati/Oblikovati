@@ -4,7 +4,7 @@ use super::{
     SketchPoint2D,
 };
 /// Latest planar schema: v2 records order, v3 construction roles, v4 line axis roles, v5 dimension placements, v6 drive settings, v7 analytic ellipses, v8 ground anchors, v9 ellipse minor-radius dimensions, v10 parent and offset splines, v11 offset dimensions, v12 defining-point ownership, v13 point direction dimensions, v14 structural pattern point and radius links, v15 parameter-driven pattern offsets, v16 rectangular pattern records, v17 spline handles, v18 signed offset sources, v19 structural relation owners, v20 branch-preserving corner setbacks, v21 entity formats, v22 authored text, v23 linked text fields, v24 circular pattern records.
-pub const SKETCH_RECIPE_VERSION: u32 = 24;
+pub const SKETCH_RECIPE_VERSION: u32 = 25;
 /// Owned authored values; no numerical workspace, derived topology or system equations.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,6 +24,8 @@ pub struct SketchRecipe {
     pub spline_handles: Option<Vec<super::SketchSplineHandle2D>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub texts: Option<Vec<super::SketchText2D>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equation_curves: Option<Vec<super::SketchEquationCurve2D>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defining_points: Option<Vec<super::SketchEntityId>>,
     pub constraints: Vec<SketchConstraint>,
@@ -91,6 +93,7 @@ impl Sketch2D {
         self.capture_entity_formats(&mut recipe);
         self.capture_text_recipe(&mut recipe);
         self.capture_circular_patterns(&mut recipe);
+        self.capture_equation_curve_recipe(&mut recipe);
         recipe
     }
     fn capture_point_angle_schema(&self, recipe: &mut SketchRecipe) {
@@ -112,6 +115,7 @@ impl Sketch2D {
             offset_splines: None,
             spline_handles: None,
             texts: None,
+            equation_curves: None,
             defining_points: None,
             constraints: self.constraints.clone(),
             owned_relations: None,
@@ -177,6 +181,7 @@ impl Sketch2D {
         sketch.restore_point_ownership(recipe)?;
         sketch.restore_splines(recipe)?;
         sketch.restore_text_recipe(recipe)?;
+        sketch.restore_equation_curve_recipe(recipe.equation_curves.clone())?;
         sketch.restore_entity_order(recipe)?;
         sketch.restore_construction_curves(recipe)?;
         sketch.restore_centerlines(recipe)?;

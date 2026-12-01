@@ -67,6 +67,11 @@ impl<
         true
     }
     pub(super) fn refresh_ready_hover(&mut self, pixel: [i32; 2], window: &dyn HeadWindow) -> bool {
+        if self.sketch_pick_cue.as_ref().is_some_and(|existing| {
+            existing.source == CueSource::Selection && existing.cue.pixel == pixel
+        }) {
+            return false;
+        }
         let (next, failed) = match self.make_hover_cue(pixel, window) {
             Ok(next) => (next, false),
             Err(cause) => {
@@ -215,7 +220,7 @@ impl<
             .sketches
             .get(edit.sketch)
             .map_err(|e| e.to_string())?;
-        make_checked_cue(
+        let mut cue = make_checked_cue(
             edit,
             session.generation(),
             sketch,
@@ -223,8 +228,27 @@ impl<
             pixel,
             position,
             CueSource::Selection,
-        )
-        .map(Some)
+        )?;
+        if cue.cue.candidates.is_empty()
+            && matches!(pick.target(), SketchPickTarget::Entity(id) if sketch.geometry().point(id).is_err())
+            && let Ok(curves) = super::sketch_picking::curve_context_candidates(
+                sketch.geometry(),
+                edit.plane,
+                pixel,
+                window,
+            )
+            && curves.len() >= 2
+        {
+            cue.cue.candidates = curves
+                .into_iter()
+                .map(|(hit, _)| oblikovati_gui::GuiPickCueCandidate {
+                    label: "Curve".to_owned(),
+                    entity: Some(hit.entity),
+                    handle: None,
+                })
+                .collect();
+        }
+        Ok(Some(cue))
     }
     pub(super) fn record_dimension_pick_cue(
         &mut self,
@@ -310,6 +334,24 @@ fn pick_candidates(
     let SketchPickTarget::Entity(point_id) = target else {
         return Vec::new();
     };
+    if let Some(eq_curve) = geometry
+        .equation_curves()
+        .iter()
+        .find(|c| c.endpoints.is_some_and(|e| e.contains(&point_id)))
+    {
+        return vec![
+            oblikovati_gui::GuiPickCueCandidate {
+                label: "Point".to_owned(),
+                entity: Some(point_id),
+                handle: None,
+            },
+            oblikovati_gui::GuiPickCueCandidate {
+                label: "Curve".to_owned(),
+                entity: Some(eq_curve.id),
+                handle: None,
+            },
+        ];
+    }
     let Some((parent, fit_index)) =
         super::sketch_tools_gui::sketch_spline::fit_point_owner(geometry, point_id)
     else {
@@ -365,6 +407,7 @@ fn kind_label(kind: &str) -> &str {
         "arc" => "Arc",
         "ellipse" => "Ellipse",
         "spline" | "fixedSpline" | "controlPointSpline" | "offsetSpline" => "Spline",
+        "equationCurve" => "Curve",
         _ => kind,
     }
 }
