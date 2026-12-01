@@ -184,6 +184,9 @@ impl<
             self.resolve_sketch_target(edit, position, window)?
         };
         self.store_sketch_target(edit, picked, mode)?;
+        if picked.is_none() {
+            self.begin_sketch_window_select(edit, position, mode);
+        }
         self.publish_selection_count(edit)?;
         Ok(true)
     }

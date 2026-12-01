@@ -8,6 +8,8 @@ use oblikovati_gui::GuiAuthoringContext;
 
 #[path = "pixels.rs"]
 mod pixels;
+#[path = "sketch_selection.rs"]
+mod sketch_selection;
 pub(super) use pixels::empty_viewport_point;
 
 #[given("the MCAD Software is in the part modeling workspace")]

@@ -281,3 +281,95 @@ fn assert_label_present(world: &mut ApplicationWorld, expected: &str) {
     );
     world.expect_annotation(expected);
 }
+
+fn open_underconstrained_anchored_sketch(world: &mut ApplicationWorld) {
+    use oblikovati_model::sketch::{
+        SketchGeometricConstraintCreation, SketchPointInput, SketchPrimitiveCreation,
+    };
+    world.start_empty_sketch();
+    let edit = world
+        .app()
+        .owner
+        .active_sketch_edit()
+        .expect("expected active sketch edit");
+    world
+        .app()
+        .owner
+        .document_commands(edit.document)
+        .create_sketch_primitive(
+            edit.sketch,
+            &SketchPrimitiveCreation::Circle {
+                center: SketchPointInput::New([0.0, 0.0]),
+                radius: 1.0,
+                construction: false,
+            },
+        )
+        .expect("create circle");
+    let center = world
+        .edited_geometry()
+        .circles()
+        .first()
+        .expect("expected created circle")
+        .center;
+    let fix = SketchGeometricConstraintCreation::Fix { point: center };
+    world
+        .app()
+        .owner
+        .document_commands(edit.document)
+        .create_sketch_geometric_constraint(edit.sketch, &fix)
+        .expect("fix circle center");
+    world.pump(Vec::new());
+    assert!(
+        world.dimensions_needed() > 0,
+        "expected dimensions needed above 0"
+    );
+}
+
+#[given("a sketch whose status reports a count of dimensions needed above 0")]
+fn given_sketch_dimensions_needed_above_zero(world: &mut ApplicationWorld) {
+    open_underconstrained_anchored_sketch(world);
+    assert_eq!(world.dimensions_needed(), 1);
+}
+
+#[when("the user opens Auto Dimension with Dimensions and Constraints checked and chooses Apply")]
+fn when_open_both_checked_and_apply(world: &mut ApplicationWorld) {
+    open_auto_dimension_dialog(world);
+    let current = status(world);
+    assert!(current.dimensions, "expected Dimensions checked");
+    assert!(current.constraints, "expected Constraints checked");
+    click_dialog_control(world, "Apply");
+}
+
+#[then("the required count decreases to 0")]
+fn then_required_count_zero(world: &mut ApplicationWorld) {
+    assert_eq!(world.dimensions_needed(), 0);
+    assert_eq!(status(world).dimensions_required, 0);
+}
+
+#[then("the status reads Fully Constrained without reapplying")]
+fn then_status_fully_constrained(world: &mut ApplicationWorld) {
+    assert_eq!(world.dimensions_needed(), 0);
+    world.expect_status("Fully Constrained");
+}
+
+#[given("Auto Dimension has made a sketch Fully Constrained")]
+fn given_auto_dimension_fully_constrained(world: &mut ApplicationWorld) {
+    open_underconstrained_anchored_sketch(world);
+    open_auto_dimension_dialog(world);
+    click_dialog_control(world, "Apply");
+    assert_eq!(world.dimensions_needed(), 0);
+    world.expect_status("Fully Constrained");
+    assert_eq!(world.edited_geometry().dimensional_constraints().count(), 1);
+}
+
+#[when("the user chooses Remove in the Auto Dimension panel")]
+fn when_choose_remove_in_panel(world: &mut ApplicationWorld) {
+    click_dialog_control(world, "Remove");
+}
+
+#[then("the created dimensions and constraints are removed and the needed count returns")]
+fn then_created_removed_and_needed_count_returns(world: &mut ApplicationWorld) {
+    assert_eq!(world.edited_geometry().dimensional_constraints().count(), 0);
+    assert_eq!(world.dimensions_needed(), 1);
+    assert_eq!(status(world).dimensions_required, 1);
+}
