@@ -23,7 +23,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start) => IconGlyph::Offset,
         GuiShellAction::SketchProjectGeometry(
             crate::GuiSketchProjectGeometryAction::Start
-            | crate::GuiSketchProjectGeometryAction::ProjectCutEdges,
+            | crate::GuiSketchProjectGeometryAction::ProjectCutEdges
+            | crate::GuiSketchProjectGeometryAction::ProjectDwgGeometry,
         ) => IconGlyph::ProjectGeometry,
         GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(_)) => {
             IconGlyph::FreeMove

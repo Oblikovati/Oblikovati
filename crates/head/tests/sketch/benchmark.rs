@@ -285,6 +285,8 @@ mod polygon_validation_steps;
 mod precise_input;
 #[path = "project-cut-edges/mod.rs"]
 mod project_cut_edges;
+#[path = "project-dwg-geometry/mod.rs"]
+mod project_dwg_geometry;
 #[path = "project-geometry/mod.rs"]
 mod project_geometry;
 #[path = "rectangle-center/steps.rs"]

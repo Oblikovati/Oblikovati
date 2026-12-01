@@ -92,6 +92,14 @@ impl SketchToolState {
             Self::Offset(_) => "Offset",
             Self::Mirror(_) => "Mirror",
             Self::CircularPattern(_) => "Circular Pattern",
+            Self::ProjectGeometry(tool)
+                if matches!(
+                    tool.mode,
+                    oblikovati_gui::GuiSketchProjectGeometryMode::ProjectDwg(_)
+                ) =>
+            {
+                "Project DWG Geometry"
+            }
             Self::ProjectGeometry(_) => "Project Geometry",
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",

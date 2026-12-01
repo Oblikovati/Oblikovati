@@ -123,9 +123,10 @@ pub use application::workspace_layout::{
     object_visibility::GuiOverlayCategory,
 };
 pub use sketch::{
-    GuiBlockDefinitionProperties, GuiCutEdgesDiagnostic, GuiSketchBlockAction, GuiSketchBlockState,
-    GuiSketchExtendAction, GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode,
-    GuiSketchSplitAction, GuiSketchTrimAction,
+    GuiBlockDefinitionProperties, GuiCutEdgesDiagnostic, GuiProjectDwgSelectionMode,
+    GuiSketchBlockAction, GuiSketchBlockState, GuiSketchExtendAction, GuiSketchProjectDwgStatus,
+    GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode, GuiSketchSplitAction,
+    GuiSketchTrimAction, PROJECT_DWG_MINI_TOOLBAR_TITLE,
     auto_dimension::{GuiAutoDimensionAction, GuiAutoDimensionStatus},
     block_placement::GuiSketchBlockPlacementStatus,
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},

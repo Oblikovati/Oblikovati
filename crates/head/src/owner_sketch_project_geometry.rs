@@ -2,6 +2,8 @@
 //! Interactive 2D Sketch Project Geometry, Break Link, and Replace Reference tool.
 #[path = "owner_sketch_cut_edges.rs"]
 pub(in crate::owner) mod cut_edges;
+#[path = "owner_sketch_project_dwg.rs"]
+mod dwg;
 #[path = "owner_sketch_project_geometry_pick.rs"]
 mod pick;
 
@@ -39,6 +41,19 @@ impl<
         match action {
             GuiSketchProjectGeometryAction::Start => self.start_sketch_project_geometry(),
             GuiSketchProjectGeometryAction::ProjectCutEdges => self.invoke_project_cut_edges(),
+            GuiSketchProjectGeometryAction::ProjectDwgGeometry => {
+                self.start_sketch_project_dwg_geometry()
+            }
+            GuiSketchProjectGeometryAction::SetDwgSelectionMode(mode) => {
+                self.set_sketch_project_dwg_mode(mode)
+            }
+            GuiSketchProjectGeometryAction::ToggleDwgOptionsMenu => {
+                self.toggle_sketch_project_dwg_options()
+            }
+            GuiSketchProjectGeometryAction::ToggleDwgPin => self.toggle_sketch_project_dwg_pin(),
+            GuiSketchProjectGeometryAction::ToggleDwgAutoFade => {
+                self.toggle_sketch_project_dwg_auto_fade()
+            }
             GuiSketchProjectGeometryAction::OpenProjectionFlyout => self.open_projection_flyout(),
             GuiSketchProjectGeometryAction::CloseProjectionFlyout => self.close_projection_flyout(),
             GuiSketchProjectGeometryAction::ToggleCutEdgesDiagnosticDetails => {
@@ -272,6 +287,11 @@ impl<
                         true
                     }
                 }
+            }
+            GuiSketchProjectGeometryMode::ProjectDwg(status) => {
+                let consumed = self.handle_sketch_project_dwg_click(status);
+                self.sketch_tool = Some(SketchToolState::ProjectGeometry(tool));
+                consumed
             }
         }
     }
