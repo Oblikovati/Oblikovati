@@ -2,7 +2,7 @@
 //! Keep rejected formatting edits local and preserve the valid live draft.
 use imgui::{Key, Ui};
 
-pub(super) struct TextNumberSpec {
+pub(in crate::sketch) struct TextNumberSpec {
     pub label: &'static str,
     pub title: &'static str,
     pub message: &'static str,
@@ -24,7 +24,7 @@ pub(super) const WIDTH: TextNumberSpec = TextNumberSpec {
 };
 
 #[derive(Default)]
-pub(super) struct TextNumberInput {
+pub(in crate::sketch) struct TextNumberInput {
     pending: Option<String>,
     warning: bool,
     request_warning: bool,
@@ -32,7 +32,12 @@ pub(super) struct TextNumberInput {
 }
 
 impl TextNumberInput {
-    pub(super) fn draw(&mut self, ui: &Ui, accepted: &mut String, spec: &TextNumberSpec) -> bool {
+    pub(in crate::sketch) fn draw(
+        &mut self,
+        ui: &Ui,
+        accepted: &mut String,
+        spec: &TextNumberSpec,
+    ) -> bool {
         let mut visible = self.pending.as_ref().unwrap_or(accepted).clone();
         ui.set_next_item_width(145.);
         if std::mem::take(&mut self.refocus) {
@@ -48,7 +53,11 @@ impl TextNumberInput {
         ui.is_item_deactivated_after_edit() && self.apply(accepted, spec)
     }
 
-    pub(super) fn apply(&mut self, accepted: &mut String, spec: &TextNumberSpec) -> bool {
+    pub(in crate::sketch) fn apply(
+        &mut self,
+        accepted: &mut String,
+        spec: &TextNumberSpec,
+    ) -> bool {
         let Some(pending) = self.pending.take() else {
             return false;
         };
@@ -62,18 +71,18 @@ impl TextNumberInput {
         false
     }
 
-    pub(super) fn blocked(&self) -> bool {
+    pub(in crate::sketch) fn blocked(&self) -> bool {
         self.warning
     }
 
-    pub(super) fn choose_preset(&mut self, accepted: &mut String, preset: &str) {
+    pub(in crate::sketch) fn choose_preset(&mut self, accepted: &mut String, preset: &str) {
         self.pending = None;
         self.warning = false;
         self.request_warning = false;
         *accepted = preset.into();
     }
 
-    pub(super) fn warning(&mut self, ui: &Ui, spec: &TextNumberSpec) {
+    pub(in crate::sketch) fn warning(&mut self, ui: &Ui, spec: &TextNumberSpec) {
         if !self.warning {
             return;
         }

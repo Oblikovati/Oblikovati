@@ -203,7 +203,13 @@ impl SketchDisplayOverlay {
             || self.selected.entities.contains(&(sketch.sketch, identity));
         let text_color = text
             .and_then(|_| sketch.geometry.text(entity.entity).ok())
-            .map(|text| sketch_text_color(&text.style))
+            .map(|text| {
+                if text.geometry_path.is_some() {
+                    Ok(geometry_text_color(&text.style))
+                } else {
+                    sketch_text_color(&text.style)
+                }
+            })
             .transpose();
         let text_color = match text_color {
             Ok(color) => color.flatten(),
@@ -294,6 +300,14 @@ pub(super) fn sketch_text_color(
     let runs = style.formatting_runs.as_deref().unwrap_or_default();
     oblikovati_model::sketch::uniform_sketch_text_color(&style.content, runs)
         .ok_or_else(|| "sketch text color: expected one color until per-run glyph layout is available (Martensite #576)".into())
+}
+
+fn geometry_text_color(
+    style: &oblikovati_api::types::SketchTextStyle,
+) -> Option<&oblikovati_api::types::Color> {
+    let runs = style.formatting_runs.as_deref().unwrap_or_default();
+    oblikovati_model::sketch::uniform_sketch_text_color(&style.content, runs)
+        .unwrap_or_else(|| runs.iter().find_map(|run| run.color.as_deref()))
 }
 
 pub(super) fn api_color(color: &oblikovati_api::types::Color) -> Rgba {

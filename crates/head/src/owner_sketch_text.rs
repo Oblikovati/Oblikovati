@@ -19,6 +19,8 @@ use std::sync::{Arc, OnceLock};
 mod activation;
 #[path = "owner_sketch_text_commit.rs"]
 mod commit;
+#[path = "owner_sketch_geometry_text.rs"]
+pub(crate) mod geometry_text;
 #[path = "owner_sketch_text_placement.rs"]
 mod placement;
 #[path = "owner_sketch_text_presentation.rs"]
@@ -216,6 +218,9 @@ impl<
         generation: u64,
         entity: SketchEntityId,
     ) -> Result<bool, String> {
+        if self.open_geometry_text_draft(edit, generation, entity)? {
+            return Ok(true);
+        }
         self.sketch_tool = Some(SketchToolState::Text(Box::new(
             self.existing_text_tool(edit, generation, entity)?,
         )));
@@ -435,9 +440,20 @@ pub(super) fn pick_existing_text(
             .map_err(|cause| cause.to_string())?
             .position;
         let scale = parameters.units().working_scale();
-        if let Some(distance) =
+        let hit = if let Some(layout) = &text.geometry_path {
+            oblikovati_martensite::planar_curve::sketch::pick_geometry_text(
+                geometry, &display, layout, scale, cursor,
+            )
+            .ok()
+            .flatten()
+            .map(|pt| window.sketch_pixel(plane, pt))
+            .transpose()?
+            .map(|proj| super::sketch_picking::screen_distance(proj, pixel))
+            .filter(|&d| d <= 8.)
+        } else {
             text_hit_distance(&display, anchor, cursor, scale, plane, pixel, window)?
-        {
+        };
+        if let Some(distance) = hit {
             candidates.push((distance, text.id));
         }
     }

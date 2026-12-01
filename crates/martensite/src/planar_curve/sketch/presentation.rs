@@ -88,11 +88,16 @@ pub(super) fn display_primitive(
     match index.entity(entity).map_err(|cause| cause.to_string())? {
         OwnedSketchGeometry::Point(point) => Ok(SketchDisplayPrimitive::Point(point.position)),
         OwnedSketchGeometry::Text(text) => {
-            let anchor = index
-                .point(text.anchor)
-                .map_err(|cause| cause.to_string())?;
-            super::sample_sketch_text(&text.style, anchor.position, options)
-                .map(SketchDisplayPrimitive::GlyphEdges)
+            if let Some(layout) = &text.geometry_path {
+                super::sample_geometry_text(index, &text.style, layout, options)
+                    .map(SketchDisplayPrimitive::GlyphEdges)
+            } else {
+                let anchor = index
+                    .point(text.anchor)
+                    .map_err(|cause| cause.to_string())?;
+                super::sample_sketch_text(&text.style, anchor.position, options)
+                    .map(SketchDisplayPrimitive::GlyphEdges)
+            }
         }
         _ => {
             let curve =

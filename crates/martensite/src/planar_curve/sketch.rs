@@ -91,6 +91,8 @@ pub use preview::{
     sample_sketch_preview_members,
 };
 pub use sampling::SketchSamplingOptionsV1;
+mod geometry_text;
+pub use geometry_text::{pick_geometry_text, sample_geometry_text};
 mod presentation;
 pub(crate) mod sampling;
 mod text_outline;

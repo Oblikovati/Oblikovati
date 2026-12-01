@@ -73,6 +73,7 @@ fn add_scene_link(geometry: &mut oblikovati_model::sketch::Sketch2D, entity: u64
                 at: 0,
                 parameter_id: parameter,
             }],
+            geometry_path: None,
         })
         .unwrap();
 }

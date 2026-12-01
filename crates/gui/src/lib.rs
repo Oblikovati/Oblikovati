@@ -146,6 +146,7 @@ pub use sketch::{
     },
     fillet::{GuiSketchFilletAction, GuiSketchFilletStatus},
     freedom_glyphs::GuiFreedomIndicator,
+    geometry_text::{GuiSketchGeometryTextAction, GuiSketchGeometryTextDraft},
     inspect::*,
     line::{
         GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField,

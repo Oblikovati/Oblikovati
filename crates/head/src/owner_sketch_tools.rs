@@ -42,6 +42,7 @@ pub(super) fn gui_placement_tool(tool: Gui, scale: f64) -> Result<Tool, String> 
         Gui::Fillet
         | Gui::Chamfer
         | Gui::Text
+        | Gui::GeometryText
         | Gui::BridgeCurve
         | Gui::Polygon
         | Gui::EquationCurve => {

@@ -91,8 +91,13 @@ mod error;
 mod freedom_indicators;
 pub use freedom_indicators::{FreedomIndicatorKind, SketchFreedomIndicator};
 mod geometry;
+mod geometry_text;
 mod point_ownership;
 pub(crate) use geometry::require_position;
+pub use geometry_text::{
+    GeometryTextCharacterRun, GeometryTextDirection, GeometryTextPosition,
+    SketchGeometryTextLayout, geometry_text_path_anchor,
+};
 mod inference;
 mod inspection;
 pub use inference::{

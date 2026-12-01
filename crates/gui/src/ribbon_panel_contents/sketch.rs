@@ -121,13 +121,12 @@ pub(super) fn sketch_create_controls(
         icons,
     );
     icons.cursor(ui, origin, [356., 22.]);
-    icons.command_button(
+    crate::sketch_flyouts::sketch_tool_flyout_button(
         ui,
-        "Text",
-        GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Text),
         state,
-        [108., 20.],
         actions,
+        crate::GuiSketchTool::Text,
+        icons,
     );
     icons.cursor(ui, origin, [356., 44.]);
     crate::sketch_flyouts::sketch_tool_flyout_button(
