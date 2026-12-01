@@ -27,8 +27,18 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         ))
     })?;
     validate_options(&input)?;
-    let edges = parse_edges(&input)?;
+    let explicit_edges = parse_edge_refs(&input)?;
+    let geom_selectors = input.edges_geom.as_deref().unwrap_or_default();
+    if explicit_edges.is_empty() && geom_selectors.is_empty() {
+        return Err(Error(format!(
+            "chamfer edgeRefs {:?}: expected one or more exact edge keys or edgesGeom selectors",
+            input.edge_refs
+        )));
+    }
     let document = crate::part_owner::active_part(files)?;
+    let geom_edges =
+        crate::fillet::resolve_geom_edges(files, &mut replay, document, geom_selectors, "chamfer")?;
+    let edges = crate::fillet::merge_unique_keys(explicit_edges, geom_edges);
     let backend = backend
         .ok_or_else(|| Error("chamfer: expected an injected certified geometry service".into()))?;
     let body = match &mut replay {
@@ -61,29 +71,18 @@ fn validate_options(input: &Chamfer) -> Result<(), Error> {
         || !input.reference_face.is_empty()
         || !input.partial_start.is_empty()
         || !input.partial_length.is_empty()
-        || input
-            .edges_geom
-            .as_ref()
-            .is_some_and(|edges| !edges.is_empty())
     {
         return Err(Error(format!(
-            "chamfer options {input:?}: expected equal distance on whole named edges"
+            "chamfer options {input:?}: expected equal distance on whole named or geometric edges"
         )));
     }
     Ok(())
 }
 
-fn parse_edges(input: &Chamfer) -> Result<Vec<Vec<u8>>, Error> {
-    let edges = input
-        .edge_refs
-        .as_ref()
-        .filter(|edges| !edges.is_empty())
-        .ok_or_else(|| {
-            Error(format!(
-                "chamfer edgeRefs {:?}: expected one or more exact edge keys",
-                input.edge_refs
-            ))
-        })?;
+fn parse_edge_refs(input: &Chamfer) -> Result<Vec<Vec<u8>>, Error> {
+    let Some(edges) = input.edge_refs.as_ref() else {
+        return Ok(Vec::new());
+    };
     edges
         .iter()
         .map(|key| crate::reference_bytes::hex_bytes(key))

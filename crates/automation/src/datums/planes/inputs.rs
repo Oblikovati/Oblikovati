@@ -19,7 +19,9 @@ fn plane_geometry(
 ) -> Result<PreparedGeometry, Error> {
     match request.kind.as_str() {
         kind if kind == WORK_PLANE_FIXED.0 => fixed_frame(request, snapshot),
-        kind if kind == WORK_PLANE_OFFSET.0 => offset(request, snapshot),
+        kind if kind == WORK_PLANE_OFFSET.0 || kind == "offsetFromPlane" => {
+            offset(request, snapshot)
+        }
         kind if kind == WORK_PLANE_LINE_PLANE_ANGLE.0 => line_angle::create(request, snapshot),
         kind if kind == WORK_PLANE_NORMAL_TO_CURVE.0 => {
             axis_point::create(request, snapshot, AxisPointPlaneConstructor::NormalToAxis)

@@ -12,9 +12,14 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     request: SketchArgs,
     policy: Option<PrismResolutionPolicy>,
 ) -> Result<Vec<u8>, Error> {
-    let (document, sketch) = active_sketch(files, request.sketch_index)?;
+    let document = owner::active_sketch_host(files)?;
     let session = files.workspace().session(document).map_err(api_error)?;
-    let profiles = measures(session.snapshot(), sketch, policy)?
+    let sketch = sketch_at(session.snapshot(), request.sketch_index)?;
+    let policy = policy
+        .ok_or_else(|| Error("sketch profiles require a certified extrusion policy".into()))?;
+    let profiles = session
+        .sketch_region_measures(sketch, policy)
+        .map_err(api_error)?
         .into_iter()
         .enumerate()
         .map(|(index, region)| ProfileInfo {

@@ -15,16 +15,16 @@ const NORMAL_DOT_MIN: f64 = 0.99;
 /// and an optional outward `normal` vector.
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct GeomFaceSelector {
+pub(crate) struct GeomFaceSelector {
     #[serde(default, alias = "centroid")]
-    pub(super) point: Option<Vec<f64>>,
+    pub(crate) point: Option<Vec<f64>>,
     #[serde(default)]
-    pub(super) normal: Option<Vec<f64>>,
+    pub(crate) normal: Option<Vec<f64>>,
 }
 
 /// Resolve a geometric face selector against the current evaluated solid bodies.
 /// Returns `(body_key, face_key)` when exactly one face matches.
-pub(super) fn resolve_geom_face<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(crate) fn resolve_geom_face<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     owner: &dyn crate::PartUpdateAccess<O, W, F>,
     files: &FileWorkspace<O, W, F>,
     document: u64,

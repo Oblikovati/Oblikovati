@@ -20,15 +20,19 @@ mod feature;
 pub use assembly_references::{AssemblyReferenceFailure, AssemblyReferenceReport};
 pub use document_update::DOCUMENT_UPDATE_METHODS;
 mod assembly_snapshots;
+mod body_brep;
 mod close;
 mod derived_links;
 mod drawing_snapshots;
 mod drawing_view;
+mod ext;
 mod selection;
 mod synchronization;
 pub use derived_links::DERIVED_COMMAND_METHODS;
+pub use ext::{BROWSER_METHODS, DOCUMENTS_EXT_METHODS, FILES_METHODS, WORK_SURFACE_METHODS};
 mod create;
 pub use create::creation_package;
+mod hot_dispatch;
 mod lifecycle;
 mod native_files;
 mod open;
@@ -109,6 +113,9 @@ struct FileContext<'a, O: TransactionObserver, W, F> {
     part_preferences:
         Option<&'a mut dyn oblikovati_model::application_options::PartPreferenceAccess>,
     startup_project_origin: bool,
+    transient_brep: crate::brep_host::TransientBrepStore<'a>,
+    facet_cache: crate::body_queries::BodyFacetCache,
+    ext: ext::FileHostExtState,
 }
 mod builders;
 impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'a, O, W, F> {
@@ -146,6 +153,9 @@ impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHos
                 drawing_views: None,
                 sketch_construction: None,
                 sketch_corner_construction: None,
+                transient_brep: Default::default(),
+                facet_cache: Default::default(),
+                ext: Default::default(),
             }),
         }
     }
@@ -155,6 +165,12 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
 {
     fn call(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
         let mut context = self.context.try_borrow_mut().map_err(|_| busy(method))?;
+        if let Some(reply) = context.hot_dispatch(method, request) {
+            return reply;
+        }
+        if let Some(reply) = context.ext_dispatch(method, request) {
+            return reply;
+        }
         if crate::marking_menu::METHODS.contains(&method) {
             let FileContext {
                 marking_menus,
@@ -242,6 +258,9 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
         if crate::SKETCH_COMMAND_METHODS.contains(&method) {
             return context.sketch_command(method, request);
         }
+        if crate::SKETCH3D_COMMAND_METHODS.contains(&method) {
+            return crate::sketch3d::apply(context.files, method, request);
+        }
         if method == METHOD_DOCUMENT_SET_SKETCH_SETTINGS {
             return crate::document_sketch_settings::apply(context.files, decode(method, request)?);
         }
@@ -269,14 +288,6 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
             } = &mut *context;
             return crate::feature_lifecycle::delete(files, part_topology, request);
         }
-        if method == METHOD_MODEL_TREE {
-            let FileContext {
-                files,
-                part_topology,
-                ..
-            } = &mut *context;
-            return crate::model_tree::query(files, part_topology, request);
-        }
         if crate::FEATURE_LIFECYCLE_METHODS.contains(&method) {
             let FileContext {
                 files,
@@ -291,11 +302,6 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> Caller
 }
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext<'_, O, W, F> {
     fn owned_command(&mut self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
-        if [METHOD_SKETCH_LIST, METHOD_SKETCH_GET].contains(&method)
-            && let Some(reply) = self.part_sketch_inspection(method, request)?
-        {
-            return Ok(reply);
-        }
         if crate::DATUM_QUERY_METHODS.contains(&method)
             && (self.part_update.is_some() || self.part_topology.is_some())
         {
@@ -350,8 +356,19 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         if method == METHOD_ASSEMBLY_SUPPRESS {
             return assembly_occurrence_edits::suppress_wire(self.files, decode(method, request)?);
         }
+        if crate::assembly_api::handles(method) {
+            return crate::assembly_api::apply(
+                self.files,
+                self.source,
+                self.version,
+                &mut self.observers,
+                method,
+                request,
+            );
+        }
         if crate::DRAWING_COMMAND_METHODS.contains(&method)
             || crate::drawing_annotations::ANNOTATION_METHODS.contains(&method)
+            || crate::drawing_api::handles(method)
         {
             return self.drawing_view_command(method, request);
         }
@@ -397,21 +414,8 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 decode(method, request)?,
             );
         }
-        if crate::BODY_COMMAND_METHODS.contains(&method) {
-            return crate::body_commands::apply(
-                self.files,
-                &mut self.part_topology,
-                method,
-                request,
-            );
-        }
-        if crate::BODY_QUERY_METHODS.contains(&method) {
-            return crate::part_topology::query(
-                self.files,
-                &mut self.part_topology,
-                method,
-                request,
-            );
+        if let Some(reply) = self.body_or_brep_command(method, request)? {
+            return Ok(reply);
         }
         if crate::ASSET_ASSIGNMENT_METHODS.contains(&method) {
             return crate::asset_assignments::apply(

@@ -139,10 +139,14 @@ pub(crate) fn occurrence_info(
         flexible: record.flexible,
         substitute: record.substitute,
         visible: !record.hidden,
+        transparent: record.transparent,
+        opacity: record.opacity,
         enabled: !record.disabled,
+        excluded: record.excluded,
+        reference: record.reference,
+        contact_set: record.contact_set,
         virtual_: record.virtual_,
         part_number: record.virtual_part_number.clone(),
         children,
-        ..Default::default()
     })
 }

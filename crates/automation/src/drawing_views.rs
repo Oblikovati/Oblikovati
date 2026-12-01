@@ -248,7 +248,7 @@ const STYLES: [(&str, DrawingViewStyle); 6] = [
     ("fromBase", FROM_BASE_VIEW_STYLE),
 ];
 
-fn view_info(
+pub(crate) fn view_info(
     view: &DrawingBaseViewDefinition,
     counts: [usize; 2],
 ) -> Result<DrawingViewInfo, Error> {
@@ -275,10 +275,31 @@ fn view_info(
         })
     };
     let [label_xmm, label_ymm] = view.label_position_mm();
+    let type_name = view_type_spelling(view.kind);
+    let (section_depth_mm, section_reverse, section_type) = match view.section.as_ref() {
+        Some(spec) => {
+            let depth = match spec.depth_mode {
+                oblikovati_model::drawing::SectionDepthMode::Distance => spec.depth_distance_mm,
+                oblikovati_model::drawing::SectionDepthMode::Full => 0.0,
+            };
+            (
+                depth,
+                spec.reversed,
+                view.section_type.clone().unwrap_or_else(|| "none".into()),
+            )
+        }
+        None => (0.0, false, String::new()),
+    };
+    let aligned_to = view.aligned_to.clone().unwrap_or_default();
+    let alignment = view.alignment.clone().unwrap_or_default();
     Ok(DrawingViewInfo {
         name: view.name.clone(),
-        type_: "base".into(),
+        type_: type_name.into(),
+        projected: view.kind == DRAWING_VIEW_PROJECTED,
+        base_view: view.parent_view.clone().unwrap_or_default(),
         orientation: orientation.into(),
+        direction: view.projected_direction.clone().unwrap_or_default(),
+        fold_angle_deg: view.fold_angle_deg,
         style: style.into(),
         scale: view.scale,
         center_xmm: view.center_x_mm,
@@ -286,16 +307,49 @@ fn view_info(
         rotation_deg: view.rotation_deg,
         visible_count: count(counts[0])?,
         hidden_count: count(counts[1])?,
-        display_tangent_edges: true,
+        crop_count: i64::from(view.crop.is_some()),
+        display_tangent_edges: view.display_tangent_edges,
         show_label: view.show_label(),
         show_name: view.show_name(),
         show_scale: view.show_scale(),
         label: view.label(),
         label_xmm,
         label_ymm,
-        justification: "centered".into(),
-        ..Default::default()
+        section_depth_mm,
+        section_reverse,
+        section_type,
+        aligned: !aligned_to.is_empty(),
+        aligned_to,
+        alignment,
+        justification: view
+            .justification
+            .clone()
+            .unwrap_or_else(|| "centered".into()),
     })
+}
+
+fn view_type_spelling(kind: DrawingViewType) -> &'static str {
+    if kind == DRAWING_VIEW_PROJECTED {
+        "projected"
+    } else if kind == DRAWING_VIEW_AUXILIARY {
+        "auxiliary"
+    } else if kind == DRAWING_VIEW_SECTION {
+        "section"
+    } else if kind == DRAWING_VIEW_DETAIL {
+        "detail"
+    } else if kind == DRAWING_VIEW_BREAK {
+        "break"
+    } else if kind == DRAWING_VIEW_SLICE {
+        "slice"
+    } else if kind == DRAWING_VIEW_BREAKOUT {
+        "breakout"
+    } else if kind == DRAWING_VIEW_DRAFT {
+        "draft"
+    } else if kind == DRAWING_VIEW_OVERLAY {
+        "overlay"
+    } else {
+        "base"
+    }
 }
 
 fn api_error(cause: impl std::fmt::Display) -> Error {

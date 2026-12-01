@@ -109,4 +109,13 @@ impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHos
         self.context.get_mut().part_view_display = Some(display);
         self
     }
+    /// Share a session-scoped transient B-Rep registry across calls; example: `host.with_transient_brep(&mut registry)`.
+    pub fn with_transient_brep(
+        mut self,
+        registry: &'a mut oblikovati_martensite::TransientBrepRegistry,
+    ) -> Self {
+        self.context.get_mut().transient_brep =
+            crate::brep_host::TransientBrepStore::Borrowed(registry);
+        self
+    }
 }

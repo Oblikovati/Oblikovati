@@ -19,8 +19,19 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             "fillet arguments: expected the canonical Fillet object: {cause}"
         ))
     })?;
-    let edges = parse_edges(&input)?;
+    require_supported(&input)?;
+    let explicit_edges = parse_edge_refs(&input)?;
+    let geom_selectors = input.edges_geom.as_deref().unwrap_or_default();
+    if explicit_edges.is_empty() && geom_selectors.is_empty() {
+        return Err(Error(format!(
+            "fillet edgeRefs {:?}: expected one or more exact edge keys or edgesGeom selectors",
+            input.edge_refs
+        )));
+    }
     let document = crate::part_owner::active_part(files)?;
+    let geom_edges =
+        super::resolve_geom_edges(files, &mut replay, document, geom_selectors, "fillet")?;
+    let edges = super::merge_unique_keys(explicit_edges, geom_edges);
     let backend = backend
         .ok_or_else(|| Error("fillet: expected an injected certified geometry service".into()))?;
     let body = match &mut replay {
@@ -42,18 +53,10 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     super::publish_blend_candidate(files, replay, document, candidate, &transition)?;
     Ok(reply)
 }
-fn parse_edges(input: &Fillet) -> Result<Vec<Vec<u8>>, Error> {
-    require_supported(input)?;
-    let refs = input
-        .edge_refs
-        .as_ref()
-        .filter(|refs| !refs.is_empty())
-        .ok_or_else(|| {
-            Error(format!(
-                "fillet edgeRefs {:?}: expected one or more exact edge keys",
-                input.edge_refs
-            ))
-        })?;
+fn parse_edge_refs(input: &Fillet) -> Result<Vec<Vec<u8>>, Error> {
+    let Some(refs) = input.edge_refs.as_ref() else {
+        return Ok(Vec::new());
+    };
     refs.iter()
         .map(|key| crate::reference_bytes::hex_bytes(key))
         .collect()
@@ -71,15 +74,11 @@ fn require_supported(input: &Fillet) -> Result<(), Error> {
             .face_refs_b
             .as_ref()
             .is_some_and(|value| !value.is_empty())
-        || input
-            .edges_geom
-            .as_ref()
-            .is_some_and(|value| !value.is_empty())
         || !input.width.is_empty()
         || input.rho != 0.;
     if unsupported {
         return Err(Error(format!(
-            "fillet options {input:?}: expected flat edgeRefs and one constant radius without face or geometric selectors"
+            "fillet options {input:?}: expected flat edgeRefs/edgesGeom and one constant radius without face or edgeSet selectors"
         )));
     }
     for (name, value, default) in [

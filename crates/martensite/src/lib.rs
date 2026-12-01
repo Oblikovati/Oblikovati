@@ -170,5 +170,9 @@ pub use analytic_body::AnalyticBodyProperties;
 pub mod planar_curve;
 pub mod sketch_region;
 
+mod body_queries;
+mod transient_brep;
+pub use transient_brep::TransientBrepRegistry;
+
 mod sketch_projection;
 pub use sketch_projection::{SKETCH_PROJECTION_MIN_NORMAL_COSINE, sketch_projection};

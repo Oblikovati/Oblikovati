@@ -125,7 +125,9 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             crate::encode(&owner.reference_keys(files, document).map_err(Error)?)
         }
         METHOD_BODY_LIST => {
-            let _: EmptyObject = crate::decode(method, encoded)?;
+            if encoded != b"{}" {
+                let _: EmptyObject = crate::decode(method, encoded)?;
+            }
             crate::encode(&BodyListResult {
                 bodies: Some(owner.list_bodies(files, document).map_err(Error)?),
             })

@@ -75,16 +75,17 @@ pub(super) enum PreparedEdit {
 }
 
 impl PreparedEdit {
-    pub(super) fn requires_checkpoint_replay(&self) -> bool {
-        matches!(
-            self,
-            Self::Set(_)
-                | Self::Update(_)
-                | Self::ModelState(
-                    crate::model_states::MemberEdit::Activate(_)
-                        | crate::model_states::MemberEdit::Delete(_)
-                )
-        )
+    pub(super) fn requires_checkpoint_replay(&self, snapshot: Option<&DocumentSnapshot>) -> bool {
+        match self {
+            Self::Set(args) => snapshot
+                .is_some_and(|snapshot| parameter_set_requires_checkpoint_replay(snapshot, args)),
+            Self::Update(_)
+            | Self::ModelState(
+                crate::model_states::MemberEdit::Activate(_)
+                | crate::model_states::MemberEdit::Delete(_),
+            ) => true,
+            _ => false,
+        }
     }
 
     pub(super) fn decode(method: &str, request: &[u8]) -> Result<Self, Error> {
@@ -289,5 +290,174 @@ impl PreparedEdit {
             return Ok(request.document);
         }
         active.ok_or_else(|| Error("edit: expected an active document".into()))
+    }
+}
+
+fn parameter_set_requires_checkpoint_replay(
+    snapshot: &DocumentSnapshot,
+    args: &ParameterSetArgs,
+) -> bool {
+    use oblikovati_model::feature::{FeatureReadKey, part::PartFeatureDefinition};
+
+    let features = snapshot.work_geometry.features();
+    let effective_end = snapshot.work_geometry.effective_end();
+    if effective_end == 0 {
+        return false;
+    }
+    if snapshot.model_states.is_some() {
+        return true;
+    }
+    let Some(root_id) = snapshot.parameters.find(&args.name) else {
+        return false;
+    };
+    let mut affected = Vec::with_capacity(4);
+    affected.push(root_id);
+    let mut cursor = 0;
+    while cursor < affected.len() {
+        let current = affected[cursor];
+        cursor += 1;
+        let Ok(readers) = snapshot.parameters.readers(current) else {
+            return true;
+        };
+        for reader in readers {
+            if !affected.contains(&reader) {
+                affected.push(reader);
+            }
+        }
+    }
+    for sketch in snapshot.sketches.sketches() {
+        if sketch
+            .geometry()
+            .parameter_dependencies()
+            .iter()
+            .any(|id| affected.contains(id))
+        {
+            return true;
+        }
+    }
+    for feature in &features[..effective_end] {
+        if feature.reads().has_unattributed_reads()
+            || feature
+                .reads()
+                .keys()
+                .iter()
+                .any(|key| matches!(key, FeatureReadKey::Parameter(id) if affected.contains(id)))
+        {
+            return true;
+        }
+        let reads = match feature.definition() {
+            PartFeatureDefinition::SketchPrism(definition) => definition.reads(snapshot).ok(),
+            PartFeatureDefinition::SketchLoft(definition) => definition.reads(snapshot).ok(),
+            PartFeatureDefinition::SketchRevolve(definition) => definition.reads(snapshot).ok(),
+            PartFeatureDefinition::SketchCoil(definition) => definition.reads(snapshot).ok(),
+            PartFeatureDefinition::SketchEmboss(definition) => definition.reads(snapshot).ok(),
+            PartFeatureDefinition::SketchRib(definition) => definition.reads(snapshot).ok(),
+            PartFeatureDefinition::SketchDecal(definition) => definition.reads(snapshot).ok(),
+            PartFeatureDefinition::SketchSweep(definition) => definition.reads(snapshot).ok(),
+            definition => Some(definition.reads()),
+        };
+        let Some(reads) = reads else {
+            return true;
+        };
+        if reads.has_unattributed_reads()
+            || reads
+                .keys()
+                .iter()
+                .any(|key| matches!(key, FeatureReadKey::Parameter(id) if affected.contains(id)))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oblikovati_api::types::USER_PARAM;
+    use oblikovati_model::feature::{
+        AuthoredFeature, FeatureId, FeatureReadFootprint, FeatureReadKey,
+        part::PartFeatureDefinition, work_geometry::DatumLength,
+    };
+
+    fn blank_snapshot() -> DocumentSnapshot {
+        DocumentSnapshot {
+            work_geometry: Default::default(),
+            sketches: Default::default(),
+            attributes: Default::default(),
+            attachments: Default::default(),
+            interests: Default::default(),
+            resources: Default::default(),
+            assets: Default::default(),
+            model_states: None,
+            ipart_factory: None,
+            assembly: None,
+            drawing: None,
+            body_names: Default::default(),
+            origin_visibility: Default::default(),
+            export_objects: Default::default(),
+            design_views: Default::default(),
+            part_design_views: None,
+            sketch_settings: None,
+            parameters: oblikovati_model::parameter::ParameterCollection::new(Default::default()),
+            properties: Default::default(),
+        }
+    }
+
+    fn set_args(name: &str) -> ParameterSetArgs {
+        ParameterSetArgs {
+            name: name.into(),
+            expression: "20 mm".into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn parameter_set_replay_skips_unreferenced_and_keeps_direct_and_transitive_readers() {
+        let mut snapshot = blank_snapshot();
+        snapshot
+            .parameters
+            .insert_expression(1, "unused", USER_PARAM, "10 mm")
+            .unwrap();
+        snapshot
+            .parameters
+            .insert_expression(2, "driver", USER_PARAM, "5 mm")
+            .unwrap();
+        snapshot
+            .parameters
+            .insert_expression(3, "offset", USER_PARAM, "driver * 2")
+            .unwrap();
+
+        assert!(!parameter_set_requires_checkpoint_replay(
+            &snapshot,
+            &set_args("unused"),
+        ));
+
+        snapshot
+            .work_geometry
+            .append(AuthoredFeature::new(
+                FeatureId(1),
+                "Work Point1",
+                PartFeatureDefinition::Point([
+                    DatumLength::Parameter(3),
+                    DatumLength::Constant(0.0),
+                    DatumLength::Constant(0.0),
+                ]),
+                FeatureReadFootprint::new([FeatureReadKey::Parameter(3)], false),
+            ))
+            .unwrap();
+
+        assert!(!parameter_set_requires_checkpoint_replay(
+            &snapshot,
+            &set_args("unused"),
+        ));
+        assert!(parameter_set_requires_checkpoint_replay(
+            &snapshot,
+            &set_args("offset"),
+        ));
+        assert!(parameter_set_requires_checkpoint_replay(
+            &snapshot,
+            &set_args("driver"),
+        ));
     }
 }
