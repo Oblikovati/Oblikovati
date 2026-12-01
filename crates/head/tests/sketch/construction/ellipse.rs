@@ -167,15 +167,20 @@ fn right_click_horizontal_glyph(world: &mut ApplicationWorld) {
 #[then("the ellipse and its major-axis indicator are highlighted")]
 fn ellipse_highlighted_for_horizontal_glyph(world: &mut ApplicationWorld) {
     let ellipse = first_ellipse_id(world);
+    let in_selection = world
+        .state()
+        .sketch_selection
+        .related_entities
+        .iter()
+        .any(|&(_, id)| id == ellipse);
     let native = &world.app().window.native;
-    let feedback = native.glyph_hover.as_ref().or(native.tool_hover.as_ref());
-    let Some(ViewportSketchFeedback::Entities(hover)) = feedback else {
-        panic!("expected viewport entity highlight for ellipse");
-    };
+    let in_feedback = matches!(
+        native.glyph_hover.as_ref().or(native.tool_hover.as_ref()),
+        Some(ViewportSketchFeedback::Entities(hover)) if hover.entities.contains(&ellipse)
+    );
     assert!(
-        hover.entities.contains(&ellipse),
-        "expected ellipse {ellipse:?} highlighted, got {:?}",
-        hover.entities
+        in_selection || in_feedback,
+        "expected ellipse {ellipse:?} highlighted via related_entities or hover feedback"
     );
 }
 

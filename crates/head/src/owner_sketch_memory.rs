@@ -150,6 +150,58 @@ pub struct HeadConstraintMark {
     pub at: [f64; 2],
     pub text: String,
     pub related: Vec<SketchEntityId>,
+    pub selected: bool,
+}
+
+pub(in crate::owner) fn selected_constraint_ids(
+    picks: &[oblikovati_session::selection::SketchPick],
+) -> std::collections::BTreeSet<SketchConstraintId> {
+    picks
+        .iter()
+        .filter_map(|pick| match pick.target() {
+            oblikovati_session::selection::SketchPickTarget::GeometricConstraint(id) => Some(id),
+            _ => None,
+        })
+        .collect()
+}
+
+pub(in crate::owner) fn build_constraint_marks(
+    edit: crate::HeadSketchEdit,
+    sketch: &oblikovati_model::document_sketch::PlacedSketch,
+    picks: &[oblikovati_session::selection::SketchPick],
+    show_for_selected: bool,
+    recent: &[(DocumentSketchId, SketchConstraintId)],
+    suppressed: &[SketchConstraintId],
+) -> Vec<HeadConstraintMark> {
+    let selected = selected_constraint_entities(picks, show_for_selected);
+    let selected_constraints = selected_constraint_ids(picks);
+    let show_all = sketch.constraints_shown();
+    let mut marks: Vec<_> = super::relation_marks(sketch.geometry())
+        .into_iter()
+        .filter(|m| {
+            !sketch.hidden_constraint_glyphs().contains(&m.id)
+                && !suppressed.contains(&m.id)
+                && (show_all
+                    || recent.contains(&(edit.sketch, m.id))
+                    || m.related.iter().any(|id| selected.contains(id))
+                    || super::relation_marks::is_fix_constraint(sketch.geometry(), m.id))
+        })
+        .collect();
+    if show_all {
+        marks.extend(super::relation_marks::origin_projection_marks(sketch));
+    }
+    marks
+        .into_iter()
+        .map(|m| HeadConstraintMark {
+            sketch: edit.sketch,
+            constraint: m.id,
+            plane: edit.plane,
+            at: m.at,
+            text: m.text,
+            related: m.related,
+            selected: selected_constraints.contains(&m.id),
+        })
+        .collect()
 }
 
 /// Entity IDs whose constraints should show when "Show constraints for selected objects" is active.

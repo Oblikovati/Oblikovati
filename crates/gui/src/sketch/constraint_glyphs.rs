@@ -10,6 +10,7 @@ pub struct GuiConstraintGlyph {
     pub related: Vec<oblikovati_model::sketch::SketchEntityId>,
     pub pixel: [i32; 2],
     pub text: String,
+    pub selected: bool,
 }
 /// Transient relation feedback; it does not change the document selection.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,7 +42,12 @@ pub(crate) fn draw_constraint_glyphs(
         .and_then(|context| context.glyph);
     let mut hits = Vec::new();
     for glyph in &request.commands.constraint_glyphs {
-        if draw_glyph(ui, glyph, scale, context_glyph == Some(glyph.constraint)) {
+        if draw_glyph(
+            ui,
+            glyph,
+            scale,
+            glyph.selected || context_glyph == Some(glyph.constraint),
+        ) {
             hits.push(glyph);
         }
     }

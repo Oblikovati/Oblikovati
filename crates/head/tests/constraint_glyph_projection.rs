@@ -48,6 +48,7 @@ fn mark(id: u64, x: f64, plane: SketchPlane) -> crate::HeadConstraintMark {
         at: [x, 2.],
         text: id.to_string(),
         related: vec![],
+        selected: false,
     }
 }
 #[test]

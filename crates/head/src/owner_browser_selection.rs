@@ -353,12 +353,35 @@ pub(super) fn gui_sketch_selection<O: TransactionObserver>(
     formats_hidden: bool,
     hidden_spline_polygons: &[(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)],
 ) -> oblikovati_viewport::ViewportSketchSelection {
-    super::sketch_tools_gui::sketch_spline::cv::build_viewport_sketch_selection(
+    let picks = session.selected_editor_picks();
+    let mut selection = super::sketch_tools_gui::sketch_spline::cv::build_viewport_sketch_selection(
         session.selected_browser_sketches(),
-        &session.selected_editor_picks(),
+        &picks,
         formats_hidden,
         hidden_spline_polygons,
-    )
+    );
+    let snapshot = session.snapshot();
+    for pick in &picks {
+        let oblikovati_session::selection::SketchPickTarget::GeometricConstraint(id) =
+            pick.target()
+        else {
+            continue;
+        };
+        let Ok(sketch) = snapshot.sketches.get(pick.sketch()) else {
+            continue;
+        };
+        if let Some(mark) = super::owner_precise_input::relation_marks(sketch.geometry())
+            .into_iter()
+            .find(|mark| mark.id == id)
+        {
+            selection.related_entities.extend(
+                mark.related
+                    .into_iter()
+                    .map(|entity| (pick.sketch(), entity)),
+            );
+        }
+    }
+    selection
 }
 /// Block definition names in the active document for the sketch block dialogs.
 pub(super) fn gui_sketch_block_names<O: TransactionObserver>(

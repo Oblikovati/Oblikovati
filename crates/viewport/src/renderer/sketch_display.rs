@@ -200,7 +200,11 @@ impl SketchDisplayOverlay {
             return;
         }
         let selected = self.selected.sketches.contains(&sketch.sketch)
-            || self.selected.entities.contains(&(sketch.sketch, identity));
+            || self.selected.entities.contains(&(sketch.sketch, identity))
+            || self
+                .selected
+                .related_entities
+                .contains(&(sketch.sketch, identity));
         let text_color = text
             .and_then(|_| sketch.geometry.text(entity.entity).ok())
             .map(|text| {

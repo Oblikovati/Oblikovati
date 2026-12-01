@@ -17,6 +17,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "coincident",
     "collinear",
     "concentric",
+    "constraint-glyph-hover",
     "constraint-settings",
     "constraint-state-display",
     "construction",

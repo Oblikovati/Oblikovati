@@ -163,6 +163,8 @@ impl<
                 visible: false,
             })
             .map_err(|error| error.to_string())?;
+        let _ = self.clear_geometric_picks(edit);
+        let _ = self.publish_selection_count(edit);
         self.sketch_memory.context = None;
         Ok(true)
     }

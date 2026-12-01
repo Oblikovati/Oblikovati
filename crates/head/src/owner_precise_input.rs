@@ -449,47 +449,26 @@ impl<
             .map_err(|cause| cause.to_string())
     }
     pub fn sketch_constraint_marks(&self) -> Vec<HeadConstraintMark> {
-        let Some((edit, sketch, selected)) = self.active_sketch_edit().and_then(|edit| {
+        let Some((edit, sketch, picks)) = self.active_sketch_edit().and_then(|edit| {
             let session = self.files.workspace().session(edit.document).ok()?;
             let sketch = session.snapshot().sketches.get(edit.sketch).ok()?.clone();
             let picks = session.selected_sketch_picks(edit.sketch);
-            let show_sel = self.sketch_options.show_constraints_for_selected_objects;
-            let selected = sketch_memory::selected_constraint_entities(&picks, show_sel);
-            Some((edit, sketch, selected))
+            Some((edit, sketch, picks))
         }) else {
             return Vec::new();
         };
-        let show_all = sketch.constraints_shown();
-        let recent = &self.sketch_memory.recent_constraints;
         let suppressed = match self.sketch_tool.as_ref() {
             Some(crate::sketch_tool::SketchToolState::Move(tool)) => tool.suppressed_constraints(),
             _ => &[],
         };
-        let mut marks: Vec<_> = relation_marks(sketch.geometry())
-            .into_iter()
-            .filter(|m| {
-                !sketch.hidden_constraint_glyphs().contains(&m.id)
-                    && !suppressed.contains(&m.id)
-                    && (show_all
-                        || recent.contains(&(edit.sketch, m.id))
-                        || m.related.iter().any(|id| selected.contains(id))
-                        || relation_marks::is_fix_constraint(sketch.geometry(), m.id))
-            })
-            .collect();
-        if show_all {
-            marks.extend(relation_marks::origin_projection_marks(&sketch));
-        }
-        marks
-            .into_iter()
-            .map(|m| HeadConstraintMark {
-                sketch: edit.sketch,
-                constraint: m.id,
-                plane: edit.plane,
-                at: m.at,
-                text: m.text,
-                related: m.related,
-            })
-            .collect()
+        sketch_memory::build_constraint_marks(
+            edit,
+            &sketch,
+            &picks,
+            self.sketch_options.show_constraints_for_selected_objects,
+            &self.sketch_memory.recent_constraints,
+            suppressed,
+        )
     }
 }
 use relation_marks::{cancels_pick, left_press};
