@@ -23,6 +23,8 @@ pub use self::drawing_dimension::GuiDrawingDimensionAction;
 #[path = "drawing_sheets.rs"]
 pub mod drawing_sheets;
 pub use self::drawing_sheets::{GuiDrawingSheetAction, GuiDrawingSheetEditRequest};
+#[cfg(test)]
+use super::GuiShellAction;
 pub use super::drawing_section::{
     GuiDrawingSectionAction, GuiDrawingSectionPropertiesEditRequest, GuiDrawingSectionViewRequest,
 };
@@ -32,9 +34,9 @@ pub use super::feature_requests::{
     GuiDrawingCropBoundary, GuiDrawingLayoutAction, GuiDrawingLine, GuiDrawingModelParameter,
     GuiDrawingModelSource, GuiDrawingProjection, GuiDrawingShadedTriangle, GuiDrawingSliceLine,
     GuiDrawingViewAlignmentMode, GuiDrawingViewAlignmentRequest, GuiExtrudeDistanceValidation,
-    GuiExtrudeEditRequest, GuiExtrudePreview, GuiExtrudeProfileHit, GuiExtrudeProfileHover,
-    GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest, GuiFilletRequest,
-    GuiLayoutComponent, GuiMoveBodyRequest, GuiProjectedViewRequest,
+    GuiExtrudeEditRequest, GuiExtrudeEndCondition, GuiExtrudePreview, GuiExtrudeProfileHit,
+    GuiExtrudeProfileHover, GuiExtrudeProfilePick, GuiExtrudeReferenceExtent, GuiFilletEditRequest,
+    GuiFilletRequest, GuiLayoutComponent, GuiMoveBodyRequest, GuiProjectedViewRequest,
     GuiProjectedViewsCreateRequest, GuiShellFeatureRequest,
 };
 pub use super::line_style::{
@@ -47,8 +49,6 @@ pub use super::presentation::{
     GuiProjectSettings,
 };
 pub use super::state::{GuiAuthoringContext, GuiCommandState, GuiWindowChrome};
-#[cfg(test)]
-use super::GuiShellAction;
 #[cfg(test)]
 #[path = "../../tests/commands/unit.rs"]
 mod tests;
