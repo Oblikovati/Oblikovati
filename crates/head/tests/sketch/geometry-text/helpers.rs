@@ -268,7 +268,7 @@ pub(super) fn apply_red_formatting(
     if let Some(h) = height_cm {
         draft
             .character_runs
-            .retain(|r| r.end <= 0 || r.start >= end);
+            .retain(|r| r.end == 0 || r.start >= end);
         draft.character_runs.push(GeometryTextCharacterRun {
             start: 0,
             end,

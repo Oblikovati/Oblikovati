@@ -467,7 +467,6 @@ pub trait HeadSketchWork {
     fn sketch_dimension_annotations(&self) -> Result<crate::HeadDimensionAnnotations, String> {
         Ok(Default::default())
     }
-    /// Route a dimension intent to its checked owner draft; example: `work.dimension_tool_from_gui(&GuiDimensionAction::Start)?`.
     fn dimension_tool_from_gui(&mut self, action: &GuiDimensionAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("dimension action {action:?}"))
     }
@@ -491,12 +490,6 @@ pub trait HeadSketchWork {
     }
     fn sketch_preview(&self) -> Option<oblikovati_viewport::ViewportSketchPreview> {
         None
-    }
-    fn sketch_acad_import_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchAcadImportAction,
-    ) -> Result<bool, String> {
-        missing_sketch_owner(&format!("sketch acad import {action:?}"))
     }
     crate::work_sketch_geometry_format::sketch_geometry_format_work_methods!();
 }

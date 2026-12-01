@@ -21,6 +21,14 @@ macro_rules! sketch_geometry_format_work_methods {
                 "sketch block {action:?}: expected an active sketch owner"
             ))
         }
+        fn sketch_acad_import_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchAcadImportAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "sketch acad import {action:?}: expected an active sketch owner"
+            ))
+        }
     };
 }
 macro_rules! sketch_geometry_format_owner_methods {
@@ -42,6 +50,12 @@ macro_rules! sketch_geometry_format_owner_methods {
             action: &oblikovati_gui::GuiSketchBlockAction,
         ) -> Result<bool, String> {
             self.sketch_block_command(action)
+        }
+        fn sketch_acad_import_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchAcadImportAction,
+        ) -> Result<bool, String> {
+            DesktopOwner::sketch_acad_import_from_gui(self, action)
         }
     };
 }

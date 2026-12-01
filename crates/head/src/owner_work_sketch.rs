@@ -492,10 +492,4 @@ impl<
     fn set_sketch_overlays(&mut self, visible: bool) -> bool {
         self.sketch_scenes.set_overlays_visible(visible)
     }
-    fn sketch_acad_import_from_gui(
-        &mut self,
-        action: oblikovati_gui::GuiSketchAcadImportAction,
-    ) -> Result<bool, String> {
-        DesktopOwner::sketch_acad_import_from_gui(self, action)
-    }
 }

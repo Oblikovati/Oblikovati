@@ -467,7 +467,6 @@ pub struct GuiCommandState {
     pub freeform_insert_edge_pick: Option<crate::GuiFreeformInsertEdgePick>,
     /// Latest face pick routed to the active Freeform Symmetry dialog.
     pub freeform_symmetry_pick: Option<crate::GuiFreeformSymmetryPick>,
-    /// Live state for the active Freeform Flatten dialog (#3918).
     pub freeform_flatten: Option<crate::GuiFreeformFlattenState>,
     pub freeform_mirror_active: bool,
     pub freeform_mirror_preview: Option<crate::GuiFreeformMirrorPreviewState>,
@@ -480,16 +479,13 @@ pub struct GuiCommandState {
     pub assembly_mirror_pick: Option<crate::GuiAssemblyMirrorPick>,
     pub assembly_pattern_active: bool,
     pub assembly_pattern_pick: Option<crate::GuiAssemblyPatternPick>,
-    /// Latest browser origin axis or Center Point pick routed to Assembly Pattern Component.
     pub assembly_pattern_origin_pick: Option<(u64, crate::GuiAssemblyPatternOriginPick)>,
-    /// Live preview state for the active Assembly Component Pattern draft.
     pub assembly_pattern_preview: Option<crate::GuiAssemblyPatternPreview>,
     pub active_spatial_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
     pub helical_curve_preview: Option<crate::GuiHelicalCurvePreviewState>,
     pub helical_curve_pick: Option<crate::GuiHelicalCurveViewportPick>,
     pub context_helix: Option<(DocumentSketchId, SketchEntityId)>,
     pub spatial_line: Option<crate::GuiSpatialLineState>,
-    /// Active document-loading progress modal; `None` once loading completes.
     pub document_loading: Option<crate::GuiDocumentLoadingState>,
     pub sketch_coordinate_system: crate::GuiSketchCoordState,
     pub sketch_doctor: crate::GuiSketchDoctorState,
