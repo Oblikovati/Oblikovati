@@ -34,6 +34,7 @@ pub(crate) enum SketchToolState {
     Measure(Box<crate::sketch_inspect::measure::SketchMeasureState>),
     Region(Box<crate::sketch_inspect::region_properties::SketchRegionState>),
     InsertSplinePoint(Box<crate::owner::sketch_tools_gui::sketch_spline::SketchInsertPointState>),
+    CloseLoop(Box<crate::owner::sketch_tools_gui::sketch_spline::cv::SketchCloseLoopState>),
 }
 impl SketchToolState {
     pub(crate) fn context(&self) -> (u64, DocumentSketchId, u64) {
@@ -66,6 +67,7 @@ impl SketchToolState {
             Self::InsertSplinePoint(tool) => {
                 (tool.edit.document, tool.edit.sketch, tool.generation)
             }
+            Self::CloseLoop(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
         }
     }
     pub(crate) fn label(&self) -> &'static str {
@@ -95,6 +97,7 @@ impl SketchToolState {
             Self::Measure(_) => "Measure",
             Self::Region(_) => "Region Properties",
             Self::InsertSplinePoint(_) => "Insert Point",
+            Self::CloseLoop(_) => "Close Loop",
             Self::EquationCurve(_) => "Equation Curve",
         }
     }

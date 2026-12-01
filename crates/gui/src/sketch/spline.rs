@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interpolation-spline context menu rows, tension dialog, and placement overlays.
+#[path = "spline_cv.rs"]
+mod cv;
 use crate::{GuiCommandState, GuiShellAction};
+pub use cv::{
+    GuiCloseLoopMessagePref, GuiCvSplineCurveContext, GuiCvSplinePointContext, GuiSplineCvState,
+};
 use imgui::Ui;
 use oblikovati_api::types::{
     SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET, SplineFitMethod,
@@ -32,6 +37,9 @@ pub struct GuiSplinePointContext {
 pub struct GuiSplineContext {
     pub curve: Option<GuiSplineCurveContext>,
     pub point: Option<GuiSplinePointContext>,
+    pub cv_curve: Option<GuiCvSplineCurveContext>,
+    pub cv_point: Option<GuiCvSplinePointContext>,
+    pub cv_polygon_candidate: Option<(SketchEntityId, usize)>,
 }
 
 /// Transient Spline Tension dialog state owned by the desktop owner.
@@ -103,6 +111,32 @@ pub enum GuiSplineAction {
         entity: Option<SketchEntityId>,
         handle: Option<(SketchEntityId, usize)>,
     },
+    SelectPolygonPickCandidate {
+        parent: SketchEntityId,
+        segment_index: usize,
+    },
+    ConvertToInterpolation {
+        context: u64,
+    },
+    StartInsertVertex {
+        context: u64,
+    },
+    TogglePolygonVisibility {
+        context: u64,
+    },
+    OpenCloseLoop {
+        context: u64,
+    },
+    SetCloseLoopPreference(GuiCloseLoopMessagePref),
+    AcceptCloseLoopDialog,
+    CancelCloseLoopDialog,
+    TogglePlacementAutoproject,
+    FinishInsertVertex,
+    CancelInsertVertex,
+    OpenProperties {
+        context: u64,
+    },
+    CloseProperties,
 }
 
 impl GuiSplineAction {
@@ -145,9 +179,50 @@ impl GuiSplineAction {
             | Self::CancelTension { dialog } => state
                 .spline_tension
                 .is_some_and(|view| view.token == dialog),
-            Self::SelectPickCandidate { .. } => state.sketch_at_ready,
+            Self::SelectPickCandidate { .. } | Self::SelectPolygonPickCandidate { .. } => {
+                state.sketch_at_ready
+            }
+            Self::ConvertToInterpolation { context } | Self::OpenCloseLoop { context } => {
+                state.sketch_context.as_ref().is_some_and(|menu| {
+                    menu.token == context
+                        && menu
+                            .spline
+                            .cv_curve
+                            .is_some_and(|cv| !cv.is_polygon_segment)
+                })
+            }
+            Self::StartInsertVertex { context } => state
+                .sketch_context
+                .as_ref()
+                .is_some_and(|menu| menu.token == context && menu.spline.cv_curve.is_some()),
+            Self::TogglePolygonVisibility { context } => {
+                state.sketch_context.as_ref().is_some_and(|menu| {
+                    menu.token == context
+                        && (menu.spline.cv_curve.is_some() || menu.spline.cv_point.is_some())
+                })
+            }
+            Self::SetCloseLoopPreference(_)
+            | Self::AcceptCloseLoopDialog
+            | Self::CancelCloseLoopDialog => state.spline_cv.close_loop_dialog.is_some(),
+            Self::TogglePlacementAutoproject => state.spline_placement.is_some(),
+            Self::FinishInsertVertex | Self::CancelInsertVertex => {
+                state.spline_cv.insert_vertex_active
+            }
+            Self::OpenProperties { context } => state.sketch_context.as_ref().is_some_and(|menu| {
+                menu.token == context
+                    && (menu.spline.cv_curve.is_some() || menu.spline.cv_point.is_some())
+            }),
+            Self::CloseProperties => state.spline_cv.properties_open,
         }
     }
+}
+
+pub(super) fn cv_select_other_rows(
+    ui: &Ui,
+    context: &super::inspect::GuiSketchContext,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    cv::select_other_rows(ui, context, actions);
 }
 
 pub(super) fn context_menu(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
@@ -234,6 +309,7 @@ pub(super) fn context_menu(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<G
             ));
         }
     }
+    cv::context_menu(ui, state, actions);
 }
 
 const TENSION_WINDOW: &str = "Spline Tension";
@@ -244,6 +320,7 @@ const ERROR_MODAL: &str = "Create Spline";
 pub(crate) fn draw_overlays(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     draw_tension_dialog(ui, state, actions);
     draw_placement_overlays(ui, state, actions);
+    cv::draw_overlays(ui, state, actions);
 }
 
 fn draw_tension_dialog(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {

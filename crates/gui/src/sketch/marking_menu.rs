@@ -47,7 +47,7 @@ fn selection_menu(
     centerline: bool,
 ) -> MarkingMenuView {
     use super::inspect::GuiSketchSelectionContext::{
-        Curve, Dimension, EquationCurve, Point, SplineCurve, SplineHandle,
+        Curve, Dimension, EquationCurve, Point, SplineControlPolygon, SplineCurve, SplineHandle,
     };
     use oblikovati_api::{types::ScreenQuadrant, wire::MarkingMenuItem};
     let slots: &[(u8, &str)] = match kind {
@@ -65,7 +65,7 @@ fn selection_menu(
             (2, "Sketch.Selection.DisplayCurvature"),
             (3, "Sketch.Selection.Finish"),
         ],
-        SplineHandle => &[
+        SplineHandle | SplineControlPolygon => &[
             (0, "Sketch.Selection.Construction"),
             (2, "Sketch.Selection.Centerline"),
         ],

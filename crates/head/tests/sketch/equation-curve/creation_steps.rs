@@ -65,6 +65,14 @@ fn enter_xt_yt(world: &mut ApplicationWorld) {
 #[when("the user accept with the green check")]
 #[when("the user click the green check with bounds zero to one")]
 fn click_green_check(world: &mut ApplicationWorld) {
+    if world.state().spline_placement.is_some() {
+        let center = crate::native::gui_loop_tests::application_bdd::diagnostics::pointer_pixels(
+            world.run("OK").center(),
+        );
+        world.click(center);
+        world.pump(Vec::new());
+        return;
+    }
     assert!(eq_status(world).can_accept);
     eq_action(world, GuiSketchEquationCurveAction::Accept);
 }

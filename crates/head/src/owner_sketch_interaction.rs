@@ -199,6 +199,9 @@ impl<
             Some(SketchToolState::InsertSplinePoint(tool)) => {
                 self.process_insert_point_event(tool, event, window)
             }
+            Some(SketchToolState::CloseLoop(tool)) => {
+                self.process_close_loop_event(tool, event, window)
+            }
             None => match self
                 .note_sketch_context(event, window)
                 .and_then(|()| self.sketch_clipboard_event(event, window))

@@ -114,6 +114,9 @@ pub(in crate::owner) fn spline_context_for(
     GuiSplineContext {
         curve: curve_ctx,
         point: point_ctx,
+        cv_curve: None,
+        cv_point: None,
+        cv_polygon_candidate: None,
     }
 }
 
@@ -224,7 +227,36 @@ pub(in crate::owner) fn resolve_context_direct_pick(
     })
 }
 
-fn screen_segment_distance(p: [i32; 2], a: [i32; 2], b: [i32; 2]) -> f64 {
+pub(super) fn best_insert_index_in_geometry(
+    geometry: &Sketch2D,
+    spline_id: SketchEntityId,
+    pt: [f64; 2],
+) -> Result<usize, String> {
+    let spline = geometry.spline(spline_id).map_err(|e| e.to_string())?;
+    let coords: Vec<[f64; 2]> = spline
+        .points()
+        .iter()
+        .filter_map(|&id| geometry.point(id).ok().map(|p| p.position))
+        .collect();
+    if coords.len() < 2 {
+        return Ok(1);
+    }
+    let seg_count = if spline.closed() {
+        coords.len()
+    } else {
+        coords.len() - 1
+    };
+    let mut best = (f64::INFINITY, 1usize);
+    for i in 0..seg_count {
+        let d = point_segment_dist(pt, coords[i], coords[(i + 1) % coords.len()]);
+        if d < best.0 {
+            best = (d, i + 1);
+        }
+    }
+    Ok(best.1.min(coords.len()))
+}
+
+pub(super) fn screen_segment_distance(p: [i32; 2], a: [i32; 2], b: [i32; 2]) -> f64 {
     let [px, py] = [f64::from(p[0]), f64::from(p[1])];
     let [ax, ay] = [f64::from(a[0]), f64::from(a[1])];
     let [dx, dy] = [f64::from(b[0]) - ax, f64::from(b[1]) - ay];

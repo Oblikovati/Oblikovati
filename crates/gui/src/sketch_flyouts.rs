@@ -64,6 +64,7 @@ fn circular_tool_menu(
     let mut choices = vec![primary, alternate];
     if primary == GuiSketchTool::Line {
         choices.push(GuiSketchTool::SplineInterpolation);
+        choices.push(GuiSketchTool::SplineControlVertex);
         choices.push(GuiSketchTool::BridgeCurve);
     } else if primary == GuiSketchTool::Circle {
         choices.push(GuiSketchTool::TangentCircle);

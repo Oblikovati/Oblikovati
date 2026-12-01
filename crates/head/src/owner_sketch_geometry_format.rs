@@ -102,7 +102,11 @@ impl<
         &self,
         session: &oblikovati_session::DocumentSession<O>,
     ) -> oblikovati_viewport::ViewportSketchSelection {
-        browser_selection::gui_sketch_selection(session, !self.sketch_geometry_format.show_format)
+        browser_selection::gui_sketch_selection(
+            session,
+            !self.sketch_geometry_format.show_format,
+            &self.sketch_memory.hidden_spline_polygons,
+        )
     }
 
     /// Snapshot of Geometry Format controls for the ribbon (reflects selection when present).

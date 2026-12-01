@@ -267,8 +267,17 @@ impl<
         if let Some(dim) = self.annotation_priority_hit(edit, sketch.geometry(), pixel, window)? {
             return Ok(Some(SketchPickTarget::Dimension(dim)));
         }
-        if loose.is_some_and(|hit| sketch.geometry().point(hit.entity).is_ok()) {
-            return Ok(loose.map(|hit| SketchPickTarget::Entity(hit.entity)));
+        if let Some(hit) = loose.filter(|h| sketch.geometry().point(h.entity).is_ok()) {
+            let hidden = &self.sketch_memory.hidden_spline_polygons;
+            if super::sketch_tools_gui::sketch_spline::cv::is_hidden_cv_interior_vertex(
+                edit.sketch,
+                sketch.geometry(),
+                hit.entity,
+                hidden,
+            ) {
+                return Ok(None);
+            }
+            return Ok(Some(SketchPickTarget::Entity(hit.entity)));
         }
         let handles_hidden = session
             .selected_editor_picks()
@@ -306,7 +315,15 @@ impl<
                 ))
             })
             .transpose()?;
-        Ok(super::sketch_block_pick::nearest_target(loose, block))
+        let nearest = super::sketch_block_pick::nearest_target(loose, block);
+        super::sketch_tools_gui::sketch_spline::cv::resolve_cv_polygon_or_filter_hidden(
+            edit,
+            sketch.geometry(),
+            pixel,
+            window,
+            &self.sketch_memory.hidden_spline_polygons,
+            nearest,
+        )
     }
     pub(super) fn resolve_sketch_hit(
         &self,
@@ -449,49 +466,28 @@ pub(super) fn curve_context_candidates(
     let point_ids = sketch.points().iter().map(|p| p.id).collect();
     let curves = eligible_curves(sketch, &query, &point_ids, SketchPickFilter::Curves)?;
     let (witnesses, projected) = project_witnesses(curves.into_iter(), &query, plane, window)?;
-    ordered_context_curves(witnesses, projected, pixel, &query)
-}
-
-fn ordered_context_curves(
-    witnesses: Vec<SketchEntityPickWitness>,
-    projected: Vec<[i32; 2]>,
-    pixel: [i32; 2],
-    query: &SketchPickQuery<'_>,
-) -> Result<Vec<ContextCurve>, String> {
-    let mut candidates: Vec<_> = reachable_witnesses(witnesses, projected, pixel).collect();
-    candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.entity.cmp(&b.1.entity)));
-    candidates
-        .into_iter()
-        .map(|(_, witness)| {
-            let kind = query
-                .entity_kind(witness.entity)
-                .map_err(|e| e.to_string())?;
-            Ok((witness, kind))
-        })
-        .collect()
+    super::sketch_tools_gui::sketch_spline::cv::ordered_context_curves(
+        witnesses,
+        projected,
+        pixel,
+        SKETCH_PICK_REACH,
+        &query,
+    )
 }
 fn closest_projected_witness(
     witnesses: Vec<SketchEntityPickWitness>,
     projected: Vec<[i32; 2]>,
     pixel: [i32; 2],
 ) -> Option<SketchEntityPickWitness> {
-    reachable_witnesses(witnesses, projected, pixel)
-        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.entity.cmp(&b.1.entity)))
-        .map(|(_, witness)| witness)
-}
-
-fn reachable_witnesses(
-    witnesses: Vec<SketchEntityPickWitness>,
-    projected: Vec<[i32; 2]>,
-    pixel: [i32; 2],
-) -> impl Iterator<Item = (f64, SketchEntityPickWitness)> {
     witnesses
         .into_iter()
         .zip(projected)
-        .filter_map(move |(witness, at)| {
-            let distance = screen_distance(at, pixel);
-            (distance <= SKETCH_PICK_REACH).then_some((distance, witness))
+        .filter_map(|(w, at)| {
+            let d = screen_distance(at, pixel);
+            (d <= SKETCH_PICK_REACH).then_some((d, w))
         })
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.entity.cmp(&b.1.entity)))
+        .map(|(_, witness)| witness)
 }
 
 pub(super) fn screen_distance(first: [i32; 2], second: [i32; 2]) -> f64 {

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interpolation-spline editing commands: closure, fit method, tension, handles, and Insert Point.
+#[path = "owner_sketch_spline_cv.rs"]
+pub(crate) mod cv;
 #[path = "owner_sketch_spline_handles.rs"]
 mod handles;
 #[path = "owner_sketch_spline_helpers.rs"]
@@ -25,6 +27,8 @@ pub(crate) struct SketchInsertPointState {
     pub edit: HeadSketchEdit,
     pub generation: u64,
     pub spline: SketchEntityId,
+    pub is_control_vertex: bool,
+    pub chooser_visible: bool,
 }
 
 /// Active transient Spline Tension dialog state stored in `SketchCommandMemory`.
@@ -82,6 +86,7 @@ impl<
             GuiSplineAction::SelectPickCandidate { entity, handle } => {
                 self.spline_select_pick_candidate(entity, handle)
             }
+            other => self.cv_spline_command(other),
         }
     }
 
@@ -138,7 +143,11 @@ impl<
             return Some(preview.clone());
         }
         if let Some(tool) = self.placement_state()
-            && tool.tool == crate::SketchPlacementTool::SplineInterpolation
+            && matches!(
+                tool.tool,
+                crate::SketchPlacementTool::SplineInterpolation
+                    | crate::SketchPlacementTool::SplineControlVertex
+            )
         {
             return tool.resolved_preview.clone();
         }
@@ -397,6 +406,8 @@ impl<
                 edit,
                 generation,
                 spline,
+                is_control_vertex: false,
+                chooser_visible: false,
             },
         )));
         self.placement_notice("Select point to insert".to_owned());
@@ -409,6 +420,9 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
+        if tool.is_control_vertex {
+            return self.process_cv_insert_vertex_event(tool, event, window);
+        }
         if matches!(
             event,
             ViewportEvent::Input(ViewportInput::Key {
@@ -456,7 +470,7 @@ impl<
         true
     }
 
-    fn best_insert_index(
+    pub(super) fn best_insert_index(
         &self,
         edit: HeadSketchEdit,
         spline_id: SketchEntityId,
@@ -473,27 +487,6 @@ impl<
             .get(edit.sketch)
             .map_err(|e| e.to_string())?
             .geometry();
-        let spline = geometry.spline(spline_id).map_err(|e| e.to_string())?;
-        let coords: Vec<[f64; 2]> = spline
-            .points()
-            .iter()
-            .filter_map(|&id| geometry.point(id).ok().map(|p| p.position))
-            .collect();
-        if coords.len() < 2 {
-            return Ok(1);
-        }
-        let seg_count = if spline.closed() {
-            coords.len()
-        } else {
-            coords.len() - 1
-        };
-        let mut best = (f64::INFINITY, 1usize);
-        for i in 0..seg_count {
-            let d = helpers::point_segment_dist(pt, coords[i], coords[(i + 1) % coords.len()]);
-            if d < best.0 {
-                best = (d, i + 1);
-            }
-        }
-        Ok(best.1.min(coords.len()))
+        helpers::best_insert_index_in_geometry(geometry, spline_id, pt)
     }
 }

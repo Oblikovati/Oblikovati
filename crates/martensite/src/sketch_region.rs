@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bounded regions of a sketch's profile curves, from the kernel's general fuse and face builder.
+#[path = "sketch_region_spline.rs"]
+mod spline;
 use crate::planar_curve::{
     PlanarGeometry,
     sketch::{SketchCurveFailure, measure_sketch_curve, resolve_sketch_curve},
@@ -58,15 +60,34 @@ pub fn sketch_region_at(
     sketch: &Sketch2D,
     point: [f64; 2],
 ) -> Result<Option<SketchRegionMeasure>, SketchRegionFailure> {
+    sketch_region_near(sketch, point, 0.0)
+}
+/// Like `sketch_region_at`, also matching a closed region whose boundary lies within `boundary_tolerance`.
+pub fn sketch_region_near(
+    sketch: &Sketch2D,
+    point: [f64; 2],
+    boundary_tolerance: f64,
+) -> Result<Option<SketchRegionMeasure>, SketchRegionFailure> {
     let mut found: Option<SketchRegionMeasure> = None;
-    for area in bounded_faces(sketch)? {
-        if !region_holds(&area, point)? {
+    for area in bounded_faces(sketch).unwrap_or_default() {
+        let holds = if boundary_tolerance > 0.0 {
+            region_holds_or_near(&area, point, boundary_tolerance)?
+        } else {
+            region_holds(&area, point)?
+        };
+        if !holds {
             continue;
         }
         let measure = measure_region(&area)?;
         if found.is_none_or(|best| measure.area < best.area) {
             found = Some(measure);
         }
+    }
+    if let Some(spline_measure) =
+        spline::closed_spline_region_at(sketch, point, boundary_tolerance)?
+        && found.is_none_or(|best| spline_measure.area < best.area)
+    {
+        found = Some(spline_measure);
     }
     Ok(found)
 }
@@ -133,6 +154,33 @@ fn region_holds(area: &Shape, point: [f64; 2]) -> Result<bool, SketchRegionFailu
     let classifier = BRepTopAdaptorFClass2d::new(&face(area)?, CLASSIFICATION_TOLERANCE)?;
     Ok(classifier.perform(Point2::new(point[0], point[1]), false)? == State::In)
 }
+fn region_holds_or_near(
+    area: &Shape,
+    point: [f64; 2],
+    tolerance: f64,
+) -> Result<bool, SketchRegionFailure> {
+    let classifier =
+        BRepTopAdaptorFClass2d::new(&face(area)?, tolerance.max(CLASSIFICATION_TOLERANCE))?;
+    let state = classifier.perform(Point2::new(point[0], point[1]), false)?;
+    if matches!(state, State::In | State::On) {
+        return Ok(true);
+    }
+    for offset in [
+        [tolerance, 0.0],
+        [-tolerance, 0.0],
+        [0.0, tolerance],
+        [0.0, -tolerance],
+    ] {
+        if classifier.perform(
+            Point2::new(point[0] + offset[0], point[1] + offset[1]),
+            false,
+        )? == State::In
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
 fn measure_region(area: &Shape) -> Result<SketchRegionMeasure, SketchRegionFailure> {
     let mut surface = GProps::default();
     BRepGProp::surface_properties(area, &mut surface, false, false)?;
@@ -149,6 +197,7 @@ fn profile_edges(sketch: &Sketch2D) -> Result<Vec<Edge>, SketchRegionFailure> {
     sketch
         .region_curve_ids()
         .into_iter()
+        .filter(|&entity| sketch.spline(entity).is_err() && sketch.offset_spline(entity).is_err())
         .map(|entity| profile_edge(sketch, entity))
         .collect()
 }

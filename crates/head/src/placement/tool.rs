@@ -66,6 +66,7 @@ pub enum SketchPlacementTool {
     },
     SlotCenterPointArc,
     SplineInterpolation,
+    SplineControlVertex,
 }
 #[cfg(any(
     target_os = "linux",
@@ -127,6 +128,7 @@ impl SketchPlacementTool {
             Self::SlotArc { .. } => "Three Point Arc Slot",
             Self::SlotCenterPointArc => "Center Point Arc Slot",
             Self::SplineInterpolation => "Spline Interpolation",
+            Self::SplineControlVertex => "Spline Control Vertex",
         }
     }
     pub(crate) fn point_count(self) -> usize {
@@ -140,6 +142,7 @@ impl SketchPlacementTool {
             | Self::CenterRectangle
             | Self::TangentArc
             | Self::SplineInterpolation
+            | Self::SplineControlVertex
             | Self::Polygon { .. } => 2,
             Self::ThreePointRectangle
             | Self::ThreePointCenterRectangle
@@ -238,8 +241,8 @@ impl SketchPlacementTool {
             Self::SlotCenterPointArc => {
                 center_point_arc_slot_recipe([first, next, third], cursor, service)
             }
-            Self::SplineInterpolation => {
-                return Err("spline interpolation commits fit points directly".into());
+            Self::SplineInterpolation | Self::SplineControlVertex => {
+                return Err("spline commits defining points directly".into());
             }
         };
         result.map_err(|cause| cause.to_string())
@@ -405,7 +408,10 @@ impl SketchPlacementTool {
             (Self::SplineInterpolation, 0) => {
                 return "Select first point of spline or drag off an existing endpoint for tangent connection".into();
             }
-            (Self::SplineInterpolation, _) => return "Select next point".into(),
+            (Self::SplineControlVertex, 0) => return "Select first point".into(),
+            (Self::SplineInterpolation | Self::SplineControlVertex, _) => {
+                return "Select next point".into();
+            }
             _ => {}
         }
         let labels = self.point_labels();
@@ -467,7 +473,9 @@ impl SketchPlacementTool {
                 "the end point of the center arc",
                 "a point on the slot",
             ],
-            Self::SplineInterpolation => &["the first point", "the next point"],
+            Self::SplineInterpolation | Self::SplineControlVertex => {
+                &["the first point", "the next point"]
+            }
         }
     }
 }

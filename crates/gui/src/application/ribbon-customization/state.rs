@@ -60,6 +60,7 @@ impl Command {
                 GuiSketchTool::ThreePointArc => "sketch-three-point-arc",
                 GuiSketchTool::TangentArc => "sketch-tangent-arc",
                 GuiSketchTool::SplineInterpolation => "sketch-spline-interpolation",
+                GuiSketchTool::SplineControlVertex => "sketch-spline-control-vertex",
                 GuiSketchTool::BridgeCurve => "sketch-bridge-curve",
                 GuiSketchTool::Polygon => "sketch-polygon",
                 GuiSketchTool::SlotCenterToCenter => "sketch-slot-center-to-center",

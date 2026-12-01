@@ -16,6 +16,10 @@ pub enum SketchPickTarget {
         parent: SketchEntityId,
         fit_index: usize,
     },
+    SplineControlPolygon {
+        parent: SketchEntityId,
+        segment_index: usize,
+    },
 }
 /// A checked session pick, valid only for the document generation that produced it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,7 +73,8 @@ impl Selectable for SketchPick {
         match self.target {
             SketchPickTarget::Entity(_)
             | SketchPickTarget::BlockInstance(_)
-            | SketchPickTarget::SplineHandle { .. } => SelectionKind::SketchEntity,
+            | SketchPickTarget::SplineHandle { .. }
+            | SketchPickTarget::SplineControlPolygon { .. } => SelectionKind::SketchEntity,
             SketchPickTarget::Dimension(_) => SelectionKind::SketchDimension,
             SketchPickTarget::GeometricConstraint(_) => SelectionKind::SketchConstraint,
         }
@@ -124,7 +129,8 @@ impl SelectionSet<SketchPick> {
                 SketchPickTarget::BlockInstance(id) => blocks.push(id),
                 SketchPickTarget::Dimension(id) => intent.dimensions.push(id),
                 SketchPickTarget::GeometricConstraint(id) => intent.geometric_constraints.push(id),
-                SketchPickTarget::SplineHandle { .. } => {}
+                SketchPickTarget::SplineHandle { .. }
+                | SketchPickTarget::SplineControlPolygon { .. } => {}
             }
         }
         Ok((intent, blocks))

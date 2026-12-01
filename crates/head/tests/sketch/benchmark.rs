@@ -369,6 +369,8 @@ mod smooth_helpers;
 mod smooth_splines;
 #[path = "snap-to-grid/steps.rs"]
 mod snap_to_grid;
+#[path = "spline-control-vertex/mod.rs"]
+pub(in crate::native::gui_loop_tests::application_bdd) mod spline_control_vertex;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
 #[path = "split/steps.rs"]
