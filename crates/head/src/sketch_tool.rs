@@ -103,6 +103,14 @@ impl SketchToolState {
             {
                 "Project DWG Geometry"
             }
+            Self::ProjectGeometry(tool)
+                if matches!(
+                    tool.mode,
+                    oblikovati_gui::GuiSketchProjectGeometryMode::ProjectTo3d(_)
+                ) =>
+            {
+                "Project to 3D Sketch"
+            }
             Self::ProjectGeometry(_) => "Project Geometry",
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",

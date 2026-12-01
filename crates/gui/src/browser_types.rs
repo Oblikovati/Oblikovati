@@ -41,6 +41,8 @@ pub struct GuiModelBrowser {
     pub curves_on_face: Vec<GuiBrowserCurveOnFace>,
     /// Projected curves owned by each 3D sketch.
     pub projected_curves: Vec<GuiBrowserProjectedCurve>,
+    /// Associative 2D-to-3D projection children owned by each 3D sketch.
+    pub projected_2d_sketches: Vec<GuiBrowserProjected2dSketch>,
     /// Silhouette curves owned by each 3D sketch.
     pub silhouette_curves: Vec<GuiBrowserSilhouetteCurve>,
     /// 2D equation curves owned by each planar sketch.
@@ -268,6 +270,14 @@ pub struct GuiBrowserProjectedCurve {
     pub sketch: DocumentSketchId,
     pub id: oblikovati_model::sketch::SketchEntityId,
     pub ordinal: u64,
+}
+/// One associative 2D-to-3D projection child listed under its owning 3D sketch (e.g. `Project from Sketch3`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserProjected2dSketch {
+    pub sketch: DocumentSketchId,
+    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub label: String,
+    pub selected: bool,
 }
 /// One associative 3D Silhouette Curve entry listed under a 3D sketch in the model browser.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -63,6 +63,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "project-dwg-geometry",
     "project-flat-pattern",
     "project-geometry",
+    "project-to-3d-sketch",
     "rectangle-center",
     "rectangle-three-point",
     "rectangle-three-point-center",

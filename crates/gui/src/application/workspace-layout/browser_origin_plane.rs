@@ -85,6 +85,7 @@ pub(super) fn forward_origin_plane_picks(
             actions.push(action);
         }
     }
+    crate::sketch::project_to_3d::forward_origin_plane_pick(state, plane, actions);
 }
 
 pub(super) fn forward_work_plane_picks(

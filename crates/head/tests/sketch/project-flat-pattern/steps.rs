@@ -45,7 +45,7 @@ fn then_other_four_projection_entries_available(world: &mut ApplicationWorld) {
         ),
         (
             "Project to 3D Sketch",
-            GuiSketchProjectGeometryAction::ProjectTo3DSketch,
+            GuiSketchProjectGeometryAction::ProjectTo3dSketch,
         ),
     ] {
         assert!(

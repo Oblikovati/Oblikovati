@@ -80,6 +80,15 @@ impl<
         occurrences::populate_browser_occurrences(&self.files, document, &mut browser)?;
         self.populate_assembly_selection_browser(document, &mut browser);
         browser.selected_sketches = self.selected_browser_sketches(document);
+        browser.projected_2d_sketches =
+            super::sketch_interaction::sketch_project_geometry::project_to_3d::browser_projected_2d_sketches(
+                snapshot,
+                self.create_features
+                    .spatial_sketch
+                    .line
+                    .project_to_surface
+                    .selected_projected_2d,
+            );
         (browser.bodies, browser.surface_bodies) = self.gui_browser_bodies(document);
         browser.analyses = self.gui_browser_analyses(document);
         if matches!(
@@ -449,8 +458,10 @@ fn browser_spatial_sketch(
         .name()
         .map(str::to_owned)
         .unwrap_or_else(|| format!("3D Sketch{}", index + 1));
-    let entity_count =
-        (spatial.points().len() + spatial.lines().len() + spatial.helices().len()) as i64;
+    let entity_count = (spatial.points().len()
+        + spatial.lines().len()
+        + spatial.circles().len()
+        + spatial.helices().len()) as i64;
     GuiBrowserSketch {
         id: spatial.id(),
         visible: spatial.visible(),

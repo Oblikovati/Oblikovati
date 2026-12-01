@@ -256,7 +256,7 @@ fn append_saved_spatial_lines(
         super::line::curve_on_face::append_spatial_curves_on_face(axes, sketch, state);
         super::line::include_geometry::append_spatial_included_curves(axes, sketch, state);
         super::line::intersection::append_spatial_intersection_curves(axes, sketch);
-        super::line::project_to_surface::append_spatial_projected_curves(axes, sketch);
+        super::line::project_to_surface::append_spatial_projected_curves(axes, sketch, state);
         super::line::silhouette::append_spatial_silhouette_curves(axes, sketch, state);
         super::line::equation_curve::append_spatial_equation_curves(axes, sketch, state);
         super::coincident::append_free_points_and_fix_glyphs(axes, sketch, state, active_spatial);

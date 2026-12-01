@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 2D Sketch Project Geometry actions, active command menu, context menu, and browser forwarding.
 use super::project_dwg::{GuiProjectDwgSelectionMode, GuiSketchProjectDwgStatus};
-use crate::{GuiCommandState, GuiShellAction};
+use super::project_to_3d::GuiSketchProjectTo3dStatus;
+use crate::{GuiCommandState, GuiOriginPlaneKind, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::{feature::work_axis::WorkAxisReference, sketch::SketchEntityId};
+use oblikovati_model::{
+    document_sketch::DocumentSketchId, feature::work_axis::WorkAxisReference,
+    sketch::SketchEntityId,
+};
 
-/// Active mode of the 2D Sketch Project Geometry / Replace Reference / Project DWG / Flat Pattern tool.
+/// Active mode of the 2D Sketch Project Geometry / Replace Reference / Project DWG / Flat Pattern / Project to 3D tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiSketchProjectGeometryMode {
     Project,
     ReplaceReference,
     ProjectDwg(GuiSketchProjectDwgStatus),
     ProjectFlatPattern,
+    ProjectTo3d(GuiSketchProjectTo3dStatus),
 }
 
 /// Diagnostic state shown when Project Cut Edges produces no output geometry.
@@ -30,7 +35,19 @@ pub enum GuiSketchProjectGeometryAction {
     ProjectCutEdges,
     ProjectFlatPattern,
     ProjectDwgGeometry,
-    ProjectTo3DSketch,
+    ProjectTo3dSketch,
+    ProjectTo3dSetFacesActive,
+    ProjectTo3dPickOriginPlane(GuiOriginPlaneKind),
+    ProjectTo3dConfirmOk,
+    ProjectTo3dCancel,
+    SelectProjected2dChild {
+        sketch: DocumentSketchId,
+        feature: SketchEntityId,
+    },
+    BreakProjected2dLink {
+        sketch: DocumentSketchId,
+        feature: SketchEntityId,
+    },
     SetDwgSelectionMode(GuiProjectDwgSelectionMode),
     ToggleDwgOptionsMenu,
     ToggleDwgPin,
@@ -43,8 +60,14 @@ pub enum GuiSketchProjectGeometryAction {
     Cancel,
     PickOriginAxis(WorkAxisReference),
     PickOriginCenter,
-    BreakLink { token: u64, entity: SketchEntityId },
-    StartReplaceReference { token: u64, entity: SketchEntityId },
+    BreakLink {
+        token: u64,
+        entity: SketchEntityId,
+    },
+    StartReplaceReference {
+        token: u64,
+        entity: SketchEntityId,
+    },
 }
 
 impl GuiSketchProjectGeometryAction {
@@ -54,12 +77,25 @@ impl GuiSketchProjectGeometryAction {
             Self::Start
             | Self::ProjectCutEdges
             | Self::ProjectDwgGeometry
-            | Self::ProjectTo3DSketch
+            | Self::ProjectTo3dSketch
             | Self::OpenProjectionFlyout => state.sketch_at_ready && !state.transaction_open,
             Self::ProjectFlatPattern => {
                 state.sketch_at_ready
                     && !state.transaction_open
                     && crate::ribbon::active_sheet_metal(state)
+            }
+            Self::ProjectTo3dSetFacesActive
+            | Self::ProjectTo3dPickOriginPlane(_)
+            | Self::ProjectTo3dCancel => matches!(
+                state.sketch_project_geometry,
+                Some(GuiSketchProjectGeometryMode::ProjectTo3d(_))
+            ),
+            Self::ProjectTo3dConfirmOk => matches!(
+                state.sketch_project_geometry,
+                Some(GuiSketchProjectGeometryMode::ProjectTo3d(status)) if status.can_ok()
+            ),
+            Self::SelectProjected2dChild { .. } | Self::BreakProjected2dLink { .. } => {
+                !state.transaction_open
             }
             Self::SetDwgSelectionMode(_)
             | Self::ToggleDwgOptionsMenu
@@ -179,7 +215,7 @@ pub(crate) fn projection_flyout(
             GuiSketchProjectGeometryAction::CloseProjectionFlyout,
         ));
         actions.push(GuiShellAction::SketchProjectGeometry(
-            GuiSketchProjectGeometryAction::ProjectTo3DSketch,
+            GuiSketchProjectGeometryAction::ProjectTo3dSketch,
         ));
         ui.close_current_popup();
     }
@@ -226,7 +262,12 @@ pub(crate) fn cut_edges_diagnostic_dialog(
 
 /// Render the active Project Geometry marking/context menu when right-clicking over the canvas.
 pub(crate) fn command_menu(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    if state.sketch_project_geometry.is_none() {
+    if state.sketch_project_geometry.is_none()
+        || matches!(
+            state.sketch_project_geometry,
+            Some(GuiSketchProjectGeometryMode::ProjectTo3d(_))
+        )
+    {
         return;
     }
     let over_panel = ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel());

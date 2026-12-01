@@ -67,6 +67,7 @@ pub(crate) mod move_tool;
 pub(crate) mod offset_tool;
 pub(crate) mod project_dwg;
 pub(crate) mod project_geometry;
+pub(crate) mod project_to_3d;
 pub(crate) mod rotate_tool;
 pub(crate) mod scale_tool;
 pub(crate) mod split;
@@ -95,6 +96,7 @@ pub(crate) fn draw_command_menus(
     project_geometry::command_menu(ui, state, actions);
     project_geometry::cut_edges_diagnostic_dialog(ui, state, actions);
     project_dwg::mini_toolbar(ui, state, actions);
+    project_to_3d::dialog(ui, state, actions);
     block_placement::command_menu(ui, state, actions);
     sketch_doctor::close_loop_command_menu(ui, state, actions);
 }

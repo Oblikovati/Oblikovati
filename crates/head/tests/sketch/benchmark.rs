@@ -297,6 +297,8 @@ mod project_dwg_geometry;
 mod project_flat_pattern;
 #[path = "project-geometry/mod.rs"]
 mod project_geometry;
+#[path = "project-to-3d-sketch/mod.rs"]
+mod project_to_3d_sketch;
 #[path = "rectangle-center/steps.rs"]
 mod rectangle_center;
 #[path = "rectangle-three-point/steps.rs"]

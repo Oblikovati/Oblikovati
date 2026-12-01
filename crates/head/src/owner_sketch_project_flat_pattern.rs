@@ -45,6 +45,7 @@ impl<
                 generation,
                 mode: GuiSketchProjectGeometryMode::ProjectFlatPattern,
                 replace_target: None,
+                project_to_3d: Default::default(),
             },
         )));
         self.placement_notice(PROJECT_FLAT_PATTERN_PROMPT.into());

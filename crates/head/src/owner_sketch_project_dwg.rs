@@ -50,6 +50,7 @@ impl<
                 generation,
                 mode: GuiSketchProjectGeometryMode::ProjectDwg(initial),
                 replace_target: None,
+                project_to_3d: Default::default(),
             },
         )));
         self.placement_notice(dwg_selection_prompt(initial.selection_mode).into());
