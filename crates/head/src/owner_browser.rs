@@ -172,6 +172,7 @@ fn populate_browser(
         .sketches()
         .iter()
         .enumerate()
+        .filter(|(_, sketch)| !sketch.name().starts_with("__block_edit_"))
         .map(|(index, sketch)| browser_row(sketch, index))
         .chain(
             snapshot

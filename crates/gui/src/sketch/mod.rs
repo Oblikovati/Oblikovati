@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch commands, one folder per scenario feature under `features/sketch/`.
 pub(crate) mod auto_dimension;
+pub(crate) mod block_placement;
 pub(crate) mod chamfer;
 pub(crate) mod command_alias;
 pub(crate) mod constraint_dialog;
@@ -76,4 +77,5 @@ pub(crate) fn draw_command_menus(
     split::command_menu(ui, state, actions);
     project_geometry::command_menu(ui, state, actions);
     project_geometry::cut_edges_diagnostic_dialog(ui, state, actions);
+    block_placement::command_menu(ui, state, actions);
 }

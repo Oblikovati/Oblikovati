@@ -10,7 +10,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetInferenceScope(_)
         | GuiShellAction::SelectBlockGeometry(_)
         | GuiShellAction::CreateSketchBlock(_)
-        | GuiShellAction::PlaceSketchBlock(_) => {
+        | GuiShellAction::PlaceSketchBlock(_)
+        | GuiShellAction::SketchBlock(_) => {
             return None;
         }
         GuiShellAction::SetMarkingMenu(_)

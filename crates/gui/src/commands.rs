@@ -9,6 +9,7 @@ pub enum GuiShellAction {
     SetMarkingMenuPreferences(Vec<MarkingMenuView>, MarkingMenuDisplay),
     SetKeymap(oblikovati_model::keymap::KeymapPreferences),
     PlaceSketchBlock(String),
+    SketchBlock(crate::GuiSketchBlockAction),
     SelectBlockGeometry(bool),
     OpenInferenceScope,
     SelectInferenceGeometry(Option<Vec<u64>>),
@@ -430,13 +431,9 @@ pub enum GuiShellAction {
     LookAtSelection,
     PreviewFillet(Option<GuiFilletRequest>),
     PreviewChamfer(Option<GuiFilletRequest>),
-    /// Commit a fillet after validating its selected edges and radius.
     CreateFillet(GuiFilletRequest),
-    /// Commit a chamfer after validating its selected edges and distance.
     CreateChamfer(GuiFilletRequest),
-    /// Reopen an existing extrusion's distance draft.
     OpenExtrudeEdit(oblikovati_model::feature::FeatureId),
-    /// Commit an existing extrusion's distance through the typed lifecycle operation.
     EditExtrudeDistance(GuiExtrudeEditRequest),
     PreviewExtrudeEdit(GuiExtrudeEditRequest),
     Extrude {

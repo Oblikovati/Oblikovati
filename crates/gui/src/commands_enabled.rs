@@ -83,6 +83,7 @@ impl GuiShellAction {
                     && !state.transaction_open
                     && state.sketch_block_names.contains(name)
             }
+            Self::SketchBlock(action) => action.enabled(state),
             Self::SelectBrowserBlock {
                 document,
                 sketch,

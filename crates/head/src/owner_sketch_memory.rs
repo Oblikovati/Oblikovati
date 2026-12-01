@@ -55,6 +55,8 @@ pub(in crate::owner) struct SketchCommandMemory {
     pub polygon: crate::owner::sketch_tools_gui::sketch_polygon::SketchPolygonSession,
     pub projection_flyout_open: bool,
     pub cut_edges_diagnostic: Option<oblikovati_gui::GuiCutEdgesDiagnostic>,
+    pub block_autoproject: bool,
+    pub block_definition_edit: Option<crate::owner::block_placement::BlockDefinitionEdit>,
 }
 
 impl Default for SketchCommandMemory {
@@ -105,6 +107,8 @@ impl Default for SketchCommandMemory {
             polygon: Default::default(),
             projection_flyout_open: false,
             cut_edges_diagnostic: None,
+            block_autoproject: true,
+            block_definition_edit: None,
         }
     }
 }

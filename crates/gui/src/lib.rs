@@ -126,6 +126,7 @@ pub use sketch::{
     GuiCutEdgesDiagnostic, GuiSketchExtendAction, GuiSketchProjectGeometryAction,
     GuiSketchProjectGeometryMode, GuiSketchSplitAction, GuiSketchTrimAction,
     auto_dimension::{GuiAutoDimensionAction, GuiAutoDimensionStatus},
+    block_placement::{GuiSketchBlockAction, GuiSketchBlockPlacementStatus},
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},
     circular_pattern_tool::{
         GuiSketchCircularPatternAction, GuiSketchCircularPatternStage,

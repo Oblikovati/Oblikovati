@@ -96,6 +96,7 @@ impl<
             face_toolbar_anchor,
             sketch_block_names: browser_selection::gui_sketch_block_names(session),
             sketch_block_created: self.block_created.clone(),
+            sketch_block_placement: self.gui_sketch_block_placement_status(),
             sketch_pattern_created: self.pattern_result,
             sketch_pattern_available: true,
             active_sketch: active_edit.map(|edit| edit.sketch),

@@ -77,6 +77,29 @@ impl DocumentSketches {
         self.block_definitions[index].geometry = geometry;
         Ok(index)
     }
+    /// Replace the local geometry of an existing block definition; example: `sketches.replace_block_definition_geometry("Rib", geometry)?`.
+    pub fn replace_block_definition_geometry(
+        &mut self,
+        name: &str,
+        geometry: Sketch2D,
+    ) -> Result<(), SketchError> {
+        if !geometry.constraints().is_empty() {
+            return Err(SketchError::Definition(format!(
+                "block definition {name:?} constraints: expected geometry without sketch constraints"
+            )));
+        }
+        let definition = self
+            .block_definitions
+            .iter_mut()
+            .find(|item| item.name == name)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "block definition {name:?}: expected an existing name"
+                ))
+            })?;
+        definition.geometry = geometry;
+        Ok(())
+    }
     /// Delete an unplaced definition; example: `sketches.delete_block_definition("Rib")?`.
     pub fn delete_block_definition(&mut self, name: &str) -> Result<(), SketchError> {
         let index = self
