@@ -76,6 +76,29 @@ impl<O: TransactionObserver> DocumentSession<O> {
             )
         })
     }
+
+    /// Commit a 2D Sketch Move with optional constraint removal and dimension relaxation in one atomic history step.
+    /// Example: `session.move_sketch_entities_with_options(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?`.
+    pub fn move_sketch_entities_with_options(
+        &mut self,
+        sketch: DocumentSketchId,
+        entities: &[SketchEntityId],
+        vector: [f64; 2],
+        move_options: &SketchStretchOptions,
+    ) -> Result<Vec<SketchEntityId>, CommandError<SketchError>> {
+        let solve_options = self.sketch_options;
+        self.run("Move sketch entities", |snapshot, reservations| {
+            apply_sketch_stretch(
+                snapshot,
+                sketch,
+                entities,
+                vector,
+                move_options,
+                solve_options,
+                Some(reservations),
+            )
+        })
+    }
 }
 
 fn apply_sketch_stretch(

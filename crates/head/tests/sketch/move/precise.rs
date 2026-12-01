@@ -22,16 +22,18 @@ pub(super) fn editable_ellipse(world: &mut ApplicationWorld) {
 #[given("the ellipse is selected in Move with Copy off and Precise Input on")]
 pub(super) fn select_ellipse(world: &mut ApplicationWorld) {
     open_move(world);
-    let check = world.run_in_window("Move", "PreciseInput").center();
-    world.click(diagnostics::pointer_pixels(check));
+    move_helpers::set_move_checkbox(world, "Copy", false);
+    move_helpers::set_move_checkbox(world, "PreciseInput", true);
     world.sketch_click(EDGE);
     assert_eq!(
         world.state().sketch_move.unwrap().stage,
         GuiSketchMoveStage::Base
     );
-    let reference = world.run_in_window("Precise Input", "Abs").center();
-    world.click(diagnostics::pointer_pixels(reference));
-    world.click_text("Relative");
+    if world.window_text("Precise Input").contains("Abs") {
+        let reference = world.run_in_window("Precise Input", "Abs").center();
+        world.click(diagnostics::pointer_pixels(reference));
+        world.click_text("Relative");
+    }
 }
 
 #[given("the selected ellipse is at the precise Base Point stage")]
@@ -205,8 +207,7 @@ fn select_copy(world: &mut ApplicationWorld) {
 #[when("the user enable Copy and select the original ellipse")]
 #[when("the user enables Copy and selects the original ellipse")]
 fn enable_copy_and_select(world: &mut ApplicationWorld) {
-    let check = world.run_in_window("Move", "Copy").center();
-    world.click(diagnostics::pointer_pixels(check));
+    move_helpers::set_move_checkbox(world, "Copy", true);
     assert!(world.state().sketch_move.unwrap().copy);
     world.sketch_click(EDGE);
     assert_eq!(
@@ -218,8 +219,8 @@ fn enable_copy_and_select(world: &mut ApplicationWorld) {
 #[given("Move has reopened with Precise Input checked and Copy unchecked")]
 fn reopened_move(world: &mut ApplicationWorld) {
     open_move(world);
-    let check = world.run_in_window("Move", "PreciseInput").center();
-    world.click(diagnostics::pointer_pixels(check));
+    move_helpers::set_move_checkbox(world, "PreciseInput", true);
+    move_helpers::set_move_checkbox(world, "Copy", false);
     done(world);
     open_move(world);
     assert!(!world.state().sketch_move.unwrap().copy);

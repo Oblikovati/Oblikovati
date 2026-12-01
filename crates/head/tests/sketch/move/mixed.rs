@@ -7,11 +7,7 @@ use oblikovati_viewport::ViewportPhysicalKey;
 
 #[given("Move has Copy off and Precise Input and Optimize for Single Selection on")]
 fn prepare_move(world: &mut ApplicationWorld) {
-    move_precise::open_move(world);
-    let state = world.state().sketch_move.unwrap();
-    assert!(!state.copy && state.optimize_single);
-    let check = world.run_in_window("Move", "PreciseInput").center();
-    world.click(diagnostics::pointer_pixels(check));
+    super::move_helpers::ensure_move_options(world, false, true, true);
 }
 
 #[given("the ellipse is selected with X coordinate and X axis angle mode")]
@@ -26,9 +22,11 @@ fn select_x_angle(world: &mut ApplicationWorld) {
 }
 
 fn set_relative(world: &mut ApplicationWorld) {
-    let button = world.run_in_window("Precise Input", "Abs").center();
-    world.click(diagnostics::pointer_pixels(button));
-    world.click_text("Relative");
+    if world.window_text("Precise Input").contains("Abs") {
+        let button = world.run_in_window("Precise Input", "Abs").center();
+        world.click(diagnostics::pointer_pixels(button));
+        world.click_text("Relative");
+    }
 }
 
 fn choose_mode(world: &mut ApplicationWorld, mode: &str) {

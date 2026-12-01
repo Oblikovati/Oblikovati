@@ -155,7 +155,10 @@ pub use sketch::{
         GuiSketchPlacementFailure,
     },
     mirror_tool::{GuiSketchMirrorAction, GuiSketchMirrorStage, GuiSketchMirrorStatus},
-    move_tool::{GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus},
+    move_tool::{
+        GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
+        GuiSketchMoveStatus,
+    },
     offset_tool::{GuiSketchOffsetAction, GuiSketchOffsetStage, GuiSketchOffsetStatus},
     points_import_dialog::{GuiSketchPointImportMode, GuiSketchPointsImportAction},
     polygon::{GuiSketchPolygonAction, GuiSketchPolygonMode, GuiSketchPolygonStatus},
