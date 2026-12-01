@@ -364,6 +364,7 @@ fn repeated_extrusion_previews_reuse_the_current_part_and_cancel_cleanly() {
         target_body: None,
         reference_extent: None,
         flip_side_to_cut: false,
+        taper: None,
         direction: Default::default(),
     };
     assert!(owner.extrusion_preview_from_gui(Some(&preview)).unwrap());
@@ -460,6 +461,7 @@ fn extrusion_preview_does_not_reuse_a_different_policy() {
         target_body: None,
         reference_extent: None,
         flip_side_to_cut: false,
+        taper: None,
         direction: Default::default(),
     };
     assert!(owner.extrusion_preview_from_gui(Some(&preview)).unwrap());

@@ -23,6 +23,16 @@ mod edit_properties;
 #[cfg(target_os = "linux")]
 mod long_feature_history;
 #[cfg(target_os = "linux")]
+mod priority_extents;
+#[cfg(target_os = "linux")]
+mod priority_helpers;
+#[cfg(target_os = "linux")]
+mod priority_options;
+#[cfg(target_os = "linux")]
+mod priority_piston;
+#[cfg(target_os = "linux")]
+mod priority_profiles;
+#[cfg(target_os = "linux")]
 mod reference_extent;
 #[cfg(target_os = "linux")]
 mod resume_existing_profile;

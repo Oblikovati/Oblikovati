@@ -80,7 +80,7 @@ fn curve(
                 minor_radius: ellipse.radii()[1],
             })
         }
-        OwnedSketchGeometry::Spline(spline) => Err(unsupported(spline.id())),
+        OwnedSketchGeometry::Spline(spline) => spline_curve(sketch, spline, coincidence, vertices),
         OwnedSketchGeometry::OffsetSpline(spline) => Err(unsupported(spline.id())),
         OwnedSketchGeometry::EquationCurve(curve) => Err(unsupported(curve.id)),
         OwnedSketchGeometry::Text(text) => Err(unsupported(text.id)),
@@ -103,6 +103,52 @@ fn arc_curve(
         } else {
             ArcSense::Clockwise
         },
+    })
+}
+fn spline_curve(
+    sketch: &Sketch2D,
+    spline: &oblikovati_model::sketch::SketchSpline2D,
+    coincidence: &incidence::CoincidentPoints,
+    vertices: &mut BTreeMap<ProfileVertexId, ProfileVertex>,
+) -> Result<ProfileCurve, EvaluationFailure> {
+    let id = spline.id();
+    let points = spline.points();
+    let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
+        return Err(unsupported(id));
+    };
+    let resolved =
+        crate::planar_curve::sketch::resolve_sketch_curve(sketch, id).map_err(|cause| {
+            Phase::Input.refused(
+                Kind::InvalidInput,
+                Entity::SketchEntity(id.0),
+                cause.to_string(),
+            )
+        })?;
+    let crate::planar_curve::PlanarGeometry::Spline(def) = resolved.geometry else {
+        return Err(unsupported(id));
+    };
+    if def.periodic || def.degree < 1 {
+        return Err(unsupported(id));
+    }
+    let degree = u32::try_from(def.degree).map_err(|_| unsupported(id))?;
+    let mut knots = Vec::new();
+    for (&knot, &mult) in def.knots.iter().zip(def.multiplicities.iter()) {
+        let count = usize::try_from(mult).map_err(|_| unsupported(id))?;
+        knots.extend(std::iter::repeat_n(knot, count));
+    }
+    if knots.len() != def.poles.len() + degree as usize + 1 {
+        return Err(unsupported(id));
+    }
+    let start = certified::profile_vertex(coincidence, vertices, first)?;
+    let end = certified::profile_vertex(coincidence, vertices, last)?;
+    Ok(ProfileCurve::Spline {
+        id: ProfileCurveId(id.0),
+        start,
+        end,
+        degree,
+        poles: def.poles,
+        weights: def.weights,
+        knots,
     })
 }
 fn point(sketch: &Sketch2D, id: SketchEntityId) -> Result<[f64; 2], EvaluationFailure> {

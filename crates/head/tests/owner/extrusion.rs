@@ -372,6 +372,7 @@ fn extrusion_preview_is_transient_and_commit_reuses_the_same_feature_identity() 
         target_body: None,
         reference_extent: None,
         flip_side_to_cut: false,
+        taper: None,
         direction: Default::default(),
     };
     assert!(!owner.gui_command_state().unwrap().extrude_preview_active);
@@ -435,6 +436,7 @@ fn invalid_or_stale_extrusion_preview_clears_the_old_scene() {
         target_body: None,
         reference_extent: None,
         flip_side_to_cut: false,
+        taper: None,
         direction: Default::default(),
     };
     owner.extrusion_preview_from_gui(Some(&preview)).unwrap();

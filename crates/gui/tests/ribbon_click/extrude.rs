@@ -117,6 +117,7 @@ fn extrusion_preview_button_and_escape_send_transient_actions() {
             target_body: None,
             reference_extent: None,
             flip_side_to_cut: false,
+            taper: None,
             direction: Default::default(),
         }))]
     );

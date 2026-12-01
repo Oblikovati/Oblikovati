@@ -139,6 +139,7 @@ impl<
         let document = preview.document;
         let needs_extended = preview.operation.is_some()
             || preview.flip_side_to_cut
+            || preview.taper.is_some()
             || matches!(
                 preview.reference_extent,
                 Some(oblikovati_gui::GuiExtrudeReferenceExtent::Directional { .. })

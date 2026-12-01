@@ -121,6 +121,8 @@ pub struct GuiModelBrowser {
         std::collections::BTreeMap<FeatureId, crate::GuiCircularPatternEditSeed>,
     /// Authored options for editable Mirror features.
     pub mirror_edits: std::collections::BTreeMap<FeatureId, crate::GuiMirrorEditSeed>,
+    /// Sketches whose single-body target lies on the +normal side (Cut stays Positive).
+    pub sketch_cut_positive: Vec<DocumentSketchId>,
     /// Authored options for editable Fit Mesh Face features.
     pub fit_mesh_face_edits: std::collections::BTreeMap<FeatureId, crate::GuiFitMeshFaceEditSeed>,
     /// Authored Freeform features (`Form1`, ...) that can be reopened for Freeform editing.

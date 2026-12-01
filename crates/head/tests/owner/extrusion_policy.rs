@@ -20,6 +20,7 @@ fn desktop_resolution_supports_preview_commit_and_parameter_replay() {
         target_body: None,
         reference_extent: None,
         flip_side_to_cut: false,
+        taper: None,
         direction: Default::default(),
     };
     owner.extrusion_preview_from_gui(Some(&preview)).unwrap();
@@ -111,6 +112,7 @@ fn stale_extrusion_request_does_not_replace_the_current_preview() {
         target_body: None,
         reference_extent: None,
         flip_side_to_cut: false,
+        taper: None,
         direction: Default::default(),
     };
     set_size(&mut owner, "20 mm");

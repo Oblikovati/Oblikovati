@@ -197,6 +197,7 @@ impl<
                     .unwrap_or_default(),
                 target_body: draft.target_body.clone().unwrap_or_default(),
                 flip_side_to_cut: draft.flip_side_to_cut,
+                taper: draft.taper.clone().unwrap_or_default(),
                 ..Default::default()
             };
             apply_gui_end_condition_1(&mut args, first);
@@ -212,6 +213,9 @@ impl<
             args.target_body = draft.target_body.clone().unwrap_or_default();
         }
         args.flip_side_to_cut = draft.flip_side_to_cut;
+        if let Some(taper) = &draft.taper {
+            args.taper = taper.clone();
+        }
         Ok(args)
     }
     pub(super) fn commit_extrusion_draft(
@@ -233,6 +237,8 @@ impl<
         let needs_extended = !draft.additional_profiles.is_empty()
             || draft.flip_side_to_cut
             || draft.target_body.is_some()
+            || draft.taper.is_some()
+            || (draft.operation.is_some() && draft.reference_extent.is_some())
             || matches!(
                 draft.reference_extent,
                 Some(oblikovati_gui::GuiExtrudeReferenceExtent::Directional { .. })

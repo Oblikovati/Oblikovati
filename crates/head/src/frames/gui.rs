@@ -406,6 +406,7 @@ pub(super) fn dispatch_action(
                 target_body: None,
                 reference_extent: None,
                 flip_side_to_cut: false,
+                taper: None,
             },
             cause,
         );

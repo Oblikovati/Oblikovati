@@ -169,6 +169,7 @@ impl ExtrudeDialog {
         });
         self.distance = DEFAULT_DISTANCE.into();
         self.second_distance = "5 mm".into();
+        self.taper = Some(taper::TaperDraft::new("0 deg".into()));
         self.direction = GuiExtrudeDirection::Positive;
         self.reference = Default::default();
         self.seed_preset();
@@ -372,6 +373,11 @@ impl ExtrudeDialog {
                 target_body: self.target_body.clone(),
                 reference_extent: Some(self.reference.request(&self.distance)?),
                 flip_side_to_cut: self.flip_side_to_cut,
+                taper: self
+                    .edit_feature
+                    .is_none()
+                    .then(|| self.taper.as_ref().and_then(taper::TaperDraft::change))
+                    .flatten(),
             });
         }
         if edited
@@ -401,6 +407,11 @@ impl ExtrudeDialog {
             target_body: self.target_body.clone(),
             reference_extent,
             flip_side_to_cut: self.flip_side_to_cut,
+            taper: self
+                .edit_feature
+                .is_none()
+                .then(|| self.taper.as_ref().and_then(taper::TaperDraft::change))
+                .flatten(),
         })
     }
     fn edit_request(
