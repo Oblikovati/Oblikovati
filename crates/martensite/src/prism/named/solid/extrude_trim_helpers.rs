@@ -4,10 +4,15 @@ use super::{hole_evaluation::analytic_bounds, *};
 use martensite_tkbo::brep_algo_api::{
     BRepAlgoAPICommon, BRepAlgoAPICut, BRepAlgoAPIFuse, BRepAlgoAPISplitter,
 };
-use martensite_tkbrep::{topexp, topods::Shape, toptools::IndexedMapOfShape};
+use martensite_tkbrep::{
+    brep_adaptor::BRepAdaptorSurface, topexp, topods, topods::Shape, toptools::IndexedMapOfShape,
+};
 use martensite_tkernel::ncollection::List;
-use martensite_tkg3d::top_abs::ShapeEnum;
-use martensite_tkmath::gp::{Axis3, Direction3, Plane3, Point3, Transform3};
+use martensite_tkg3d::{adaptor3d::Adaptor3dSurface, top_abs::ShapeEnum};
+use martensite_tkmath::{
+    geom_abs::SurfaceType,
+    gp::{Axis3, Direction3, Plane3, Point3, Transform3},
+};
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox;
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeFace, BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
@@ -171,10 +176,14 @@ pub(super) fn build_bound_tool(
     half_size: f64,
 ) -> Result<Shape, String> {
     match bound {
-        SurfaceExtrudeBound::Face(body, key) => body.named_face_shape(history, document, key),
+        SurfaceExtrudeBound::Face(body, key) => {
+            let face = body.named_face_shape(history, document, key)?;
+            Ok(extend_analytic_bound_face(&face, half_size))
+        }
         SurfaceExtrudeBound::OffsetFace(body, key, delta) => {
             let face = body.named_face_shape(history, document, key)?;
-            translate_shape(&face, *delta)
+            let extended = extend_analytic_bound_face(&face, half_size);
+            translate_shape(&extended, *delta)
         }
         SurfaceExtrudeBound::Plane(origin, normal) => {
             let dir = Direction3::new(normal[0], normal[1], normal[2])
@@ -422,4 +431,49 @@ fn collect_of_type(shape: &Shape, kind: ShapeEnum) -> Result<Vec<Shape>, String>
     (1..=map.extent())
         .map(|i| map.find_key(i).cloned().map_err(|cause| cause.to_string()))
         .collect()
+}
+
+fn extend_analytic_bound_face(shape: &Shape, half_size: f64) -> Shape {
+    let Ok(face) = topods::face(shape) else {
+        return shape.clone();
+    };
+    let Ok(adaptor) = BRepAdaptorSurface::with_face(&face, false) else {
+        return shape.clone();
+    };
+    let Ok(kind) = adaptor.get_type() else {
+        return shape.clone();
+    };
+    let (Ok(v0), Ok(v1)) = (adaptor.first_v_parameter(), adaptor.last_v_parameter()) else {
+        return shape.clone();
+    };
+    let v_mid = 0.5 * (v0 + v1);
+    let half_v = ((v1 - v0).abs() * 0.5 + half_size).max(half_size);
+    let extended = match kind {
+        SurfaceType::Plane => adaptor.plane().ok().and_then(|plane| {
+            BRepBuilderAPIMakeFace::from_plane_bounds(
+                plane,
+                (-half_size, half_size, -half_size, half_size),
+            )
+            .ok()
+            .and_then(|mut m| m.shape().cloned().ok())
+        }),
+        SurfaceType::Cylinder => adaptor.cylinder().ok().and_then(|cyl| {
+            BRepBuilderAPIMakeFace::from_cylinder_bounds(
+                cyl,
+                (0.0, std::f64::consts::TAU, v_mid - half_v, v_mid + half_v),
+            )
+            .ok()
+            .and_then(|mut m| m.shape().cloned().ok())
+        }),
+        SurfaceType::Cone => adaptor.cone().ok().and_then(|cone| {
+            BRepBuilderAPIMakeFace::from_cone_bounds(
+                cone,
+                (0.0, std::f64::consts::TAU, v_mid - half_v, v_mid + half_v),
+            )
+            .ok()
+            .and_then(|mut m| m.shape().cloned().ok())
+        }),
+        _ => None,
+    };
+    extended.unwrap_or_else(|| shape.clone())
 }

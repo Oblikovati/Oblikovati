@@ -127,7 +127,7 @@ fn disambiguate_identical_siblings(
     feature: FeatureId,
     kind: u32,
 ) -> Result<(), String> {
-    if kind == 1 || witnesses.iter().any(BTreeSet::is_empty) {
+    if witnesses.iter().any(BTreeSet::is_empty) {
         return Ok(());
     }
     let unique: BTreeSet<&BTreeSet<Vec<u8>>> = witnesses.iter().collect();
