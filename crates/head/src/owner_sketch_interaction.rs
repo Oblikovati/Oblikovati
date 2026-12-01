@@ -93,6 +93,7 @@ impl<
             Some(SketchToolState::CircularPattern(tool)) => tool.edit,
             Some(SketchToolState::ProjectGeometry(tool)) => tool.edit,
             Some(SketchToolState::CloseLoop(tool)) => tool.edit,
+            Some(SketchToolState::SplineCloseLoop(tool)) => tool.edit,
             _ => return Ok(()),
         };
         if !self.files.workspace().documents().contains(&edit.document) {
@@ -208,8 +209,8 @@ impl<
             Some(SketchToolState::InsertSplinePoint(tool)) => {
                 self.process_insert_point_event(tool, event, window)
             }
-            Some(SketchToolState::CloseLoop(tool)) => {
-                self.process_close_loop_event(tool, event, window)
+            Some(SketchToolState::SplineCloseLoop(tool)) => {
+                self.process_spline_close_loop_event(tool, event, window)
             }
             None => match self
                 .note_sketch_context(event, window)

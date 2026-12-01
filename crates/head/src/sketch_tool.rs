@@ -36,7 +36,7 @@ pub(crate) enum SketchToolState {
     SketchDoctor(Box<crate::sketch_inspect::sketch_doctor::SketchDoctorState>),
     CloseLoop(Box<crate::sketch_inspect::sketch_doctor::CloseLoopState>),
     InsertSplinePoint(Box<crate::owner::sketch_tools_gui::sketch_spline::SketchInsertPointState>),
-    CloseLoop(Box<crate::owner::sketch_tools_gui::sketch_spline::cv::SketchCloseLoopState>),
+    SplineCloseLoop(Box<crate::owner::sketch_tools_gui::sketch_spline::cv::SketchCloseLoopState>),
 }
 impl SketchToolState {
     pub(crate) fn context(&self) -> (u64, DocumentSketchId, u64) {
@@ -71,7 +71,7 @@ impl SketchToolState {
             Self::InsertSplinePoint(tool) => {
                 (tool.edit.document, tool.edit.sketch, tool.generation)
             }
-            Self::CloseLoop(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::SplineCloseLoop(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
         }
     }
     pub(crate) fn label(&self) -> &'static str {
@@ -103,7 +103,7 @@ impl SketchToolState {
             Self::SketchDoctor(_) => "Sketch Diagnostics",
             Self::CloseLoop(_) => "Close Loop",
             Self::InsertSplinePoint(_) => "Insert Point",
-            Self::CloseLoop(_) => "Close Loop",
+            Self::SplineCloseLoop(_) => "Close Loop",
             Self::EquationCurve(_) => "Equation Curve",
         }
     }

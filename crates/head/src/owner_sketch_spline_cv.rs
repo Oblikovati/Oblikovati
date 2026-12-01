@@ -242,16 +242,18 @@ impl<
             .session(edit.document)
             .map_err(|e| e.to_string())?
             .generation();
-        self.sketch_tool = Some(SketchToolState::CloseLoop(Box::new(SketchCloseLoopState {
-            edit,
-            generation,
-            spline,
-        })));
+        self.sketch_tool = Some(SketchToolState::SplineCloseLoop(Box::new(
+            SketchCloseLoopState {
+                edit,
+                generation,
+                spline,
+            },
+        )));
         self.placement_notice("Select sketch geometry to close the loop".to_owned());
         Ok(true)
     }
 
-    pub(in crate::owner) fn process_close_loop_event(
+    pub(in crate::owner) fn process_spline_close_loop_event(
         &mut self,
         tool: Box<SketchCloseLoopState>,
         event: ViewportEvent,
@@ -271,7 +273,7 @@ impl<
             self.command_notice = Some(DesktopCommandNotice::Ready);
             return true;
         }
-        self.sketch_tool = Some(SketchToolState::CloseLoop(tool));
+        self.sketch_tool = Some(SketchToolState::SplineCloseLoop(tool));
         self.placement_notice("Select sketch geometry to close the loop".to_owned());
         false
     }
