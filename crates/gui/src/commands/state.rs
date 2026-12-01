@@ -315,6 +315,7 @@ pub struct GuiCommandState {
     pub sketch_projection_flyout_open: bool,
     pub sketch_cut_edges_diagnostic: Option<crate::GuiCutEdgesDiagnostic>,
     pub sketch_text: Option<crate::GuiSketchTextDraft>,
+    pub sketch_geometry_text: Option<crate::GuiSketchGeometryTextDraft>,
     pub sketch_text_existing: bool,
     pub sketch_text_preset: Option<crate::GuiSketchTextPresetId>,
     pub sketch_text_font_families: Option<std::sync::Arc<[String]>>,

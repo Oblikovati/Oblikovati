@@ -420,9 +420,12 @@ impl<
             sketch_mirror: self.gui_sketch_mirror_status(),
             sketch_circular_pattern: self.gui_sketch_circular_pattern_status(),
             sketch_text: self.gui_sketch_text(),
+            sketch_geometry_text: self.gui_sketch_geometry_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),
             sketch_text_preset: self.gui_sketch_text_preset(),
-            sketch_text_font_families: self.gui_sketch_text_font_families(),
+            sketch_text_font_families: self
+                .gui_sketch_text_font_families()
+                .or_else(|| self.gui_sketch_geometry_text_font_families()),
             sketch_text_field_sources: self.gui_sketch_text_field_sources(),
             sketch_text_editor_fields: self.gui_sketch_text_editor_fields(),
             sketch_at_ready: self.sketch_tool.is_none() && self.active_sketch_edit().is_some(),

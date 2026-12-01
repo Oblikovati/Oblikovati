@@ -170,6 +170,8 @@ mod fixtures_midpoint;
 mod geometry_format;
 #[path = "geometry-properties/steps.rs"]
 mod geometry_properties;
+#[path = "geometry-text/mod.rs"]
+mod geometry_text;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/fixtures.rs"]
 mod horizontal_fixtures;

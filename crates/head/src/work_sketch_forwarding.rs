@@ -197,6 +197,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_text_from_gui(action)
         }
+        fn sketch_geometry_text_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchGeometryTextAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_geometry_text_from_gui(action)
+        }
         fn sketch_move_from_gui(
             &mut self,
             action: oblikovati_gui::GuiSketchMoveAction,

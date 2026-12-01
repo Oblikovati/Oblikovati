@@ -439,6 +439,7 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
             state.sketch_pattern_available && state.sketch_at_ready && !state.transaction_open
         }
         GuiShellAction::SketchText(action) => action.enabled(state),
+        GuiShellAction::SketchGeometryText(action) => action.enabled(state),
         GuiShellAction::SketchTrim(action) => action.enabled(state),
         GuiShellAction::SketchExtend(action) => action.enabled(state),
         GuiShellAction::SketchSplit(action) => action.enabled(state),

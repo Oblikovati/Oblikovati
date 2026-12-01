@@ -107,6 +107,8 @@ pub struct SketchText2D {
     pub style: SketchTextStyle,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parameter_bindings: Vec<SketchTextParameterBinding>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub geometry_path: Option<super::SketchGeometryTextLayout>,
 }
 
 impl Sketch2D {
@@ -129,6 +131,9 @@ impl Sketch2D {
         self.require_new_entity(text.id)?;
         self.point(text.anchor)?;
         normalize_bound_text_style(&mut text.style, &text.parameter_bindings)?;
+        if let Some(layout) = &text.geometry_path {
+            super::geometry_text::validate_geometry_text_layout(self, &text.style.content, layout)?;
+        }
         self.entity_order.push(text.id);
         self.texts.push(text);
         Ok(())
@@ -169,6 +174,32 @@ impl Sketch2D {
         normalize_bound_text_style(&mut style, &parameter_bindings)?;
         text.style = style;
         text.parameter_bindings = parameter_bindings;
+        Ok(())
+    }
+
+    pub(crate) fn set_geometry_text(
+        &mut self,
+        id: SketchEntityId,
+        mut style: SketchTextStyle,
+        parameter_bindings: Vec<SketchTextParameterBinding>,
+        layout: super::SketchGeometryTextLayout,
+    ) -> Result<(), SketchError> {
+        let anchor = super::geometry_text_path_anchor(self, layout.path)?;
+        normalize_bound_text_style(&mut style, &parameter_bindings)?;
+        super::geometry_text::validate_geometry_text_layout(self, &style.content, &layout)?;
+        let text = self
+            .texts
+            .iter_mut()
+            .find(|text| text.id == id)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "sketch text {id:?}: expected an existing text entity"
+                ))
+            })?;
+        text.anchor = anchor;
+        text.style = style;
+        text.parameter_bindings = parameter_bindings;
+        text.geometry_path = Some(layout);
         Ok(())
     }
 

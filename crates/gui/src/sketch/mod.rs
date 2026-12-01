@@ -17,6 +17,7 @@ pub(crate) mod dimension_properties;
 pub(crate) mod equation_curve;
 pub(crate) mod fillet;
 pub(crate) mod freedom_glyphs;
+pub(crate) mod geometry_text;
 pub(crate) mod inference_scope;
 #[path = "inspect.rs"]
 pub(crate) mod inspect;

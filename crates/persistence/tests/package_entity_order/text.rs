@@ -127,6 +127,7 @@ fn linked_text() -> SketchText2D {
             at: 1,
             parameter_id: 42,
         }],
+        geometry_path: None,
     }
 }
 
@@ -170,6 +171,7 @@ fn add_text(geometry: &mut Sketch2D) -> SketchText2D {
             linked_fields: None,
         },
         parameter_bindings: Vec::new(),
+        geometry_path: None,
     };
     geometry.add_text(text.clone()).unwrap();
     text

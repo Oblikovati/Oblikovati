@@ -163,6 +163,9 @@ impl<
                 self.process_sketch_bridge_curve(tool, event, window)
             }
             Some(SketchToolState::Text(tool)) => self.process_sketch_text(tool, event, window),
+            Some(SketchToolState::GeometryText(tool)) => {
+                self.process_sketch_geometry_text(tool, event, window)
+            }
             Some(SketchToolState::Block(tool)) => self.process_block_placement(tool, event, window),
             Some(SketchToolState::Move(tool)) => self.process_sketch_move(tool, event, window),
             Some(SketchToolState::Copy(tool)) => self.process_sketch_copy(tool, event, window),

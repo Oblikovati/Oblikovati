@@ -40,6 +40,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "fix",
     "geometry-format",
     "geometry-properties",
+    "geometry-text",
     "horizontal",
     "insert-block",
     "line",
