@@ -67,6 +67,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetContextConstraintGlyphs { .. }
         | GuiShellAction::ExplodeSketchContext { .. }
         | GuiShellAction::Inspect(_)
+        | GuiShellAction::SketchDoctor(_)
+        | GuiShellAction::SketchAcadImport(_)
         | GuiShellAction::MeasureSelectedFace { .. }
         | GuiShellAction::OpenFaceProperties { .. }
         | GuiShellAction::CloseFaceProperties
@@ -158,6 +160,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SketchCurvature(_)
         | GuiShellAction::SketchSpline(_)
         | GuiShellAction::SketchText(_)
+        | GuiShellAction::SketchGeometryText(_)
         | GuiShellAction::ConstrainSketch(_)
         | GuiShellAction::PlaceSketchTool(_)
         | GuiShellAction::ToggleSketchFormat(_)

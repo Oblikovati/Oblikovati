@@ -102,6 +102,7 @@ fn apply(world: &mut ApplicationWorld) {
         "Constraint Visibility",
         "Create Silhouette Curve",
         "Fit Mesh Face",
+        "Geometry Properties",
         "Mirror",
         "Ruled Surface",
         "Stitch",

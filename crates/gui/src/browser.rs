@@ -36,7 +36,7 @@ use oblikovati_model::document_sketch::DocumentSketchId;
 mod browser_types;
 pub use browser_types::*;
 #[path = "browser_sketch_row.rs"]
-mod sketch_rows;
+pub(crate) mod sketch_rows;
 use crate::application::workspace_layout::{
     browser_feature, browser_origin, browser_view::BrowserBranch,
 };

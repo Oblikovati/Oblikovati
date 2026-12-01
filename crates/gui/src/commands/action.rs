@@ -106,6 +106,7 @@ pub enum GuiShellAction {
     SketchCurvature(crate::GuiCurvatureAction),
     SketchSpline(crate::GuiSplineAction),
     SketchText(crate::GuiSketchTextAction),
+    SketchGeometryText(crate::GuiSketchGeometryTextAction),
     PreviewSketchPattern(Option<oblikovati_model::history::SketchRectangularPatternRequest>),
     CreateSketchPattern(oblikovati_model::history::SketchRectangularPatternRequest),
     OpenSketchPattern {
@@ -489,4 +490,6 @@ pub enum GuiShellAction {
     Home,
     SketchCoordinateSystem(crate::GuiSketchCoordAction),
     SketchImage(crate::GuiSketchImageAction),
+    SketchDoctor(crate::GuiSketchDoctorAction),
+    SketchAcadImport(crate::GuiSketchAcadImportAction),
 }

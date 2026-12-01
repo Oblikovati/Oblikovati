@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+#[path = "owner_sketch_acad_import.rs"]
+pub(crate) mod sketch_acad_import;
 #[path = "owner_sketch_circular_pattern.rs"]
 pub(crate) mod sketch_circular_pattern;
 #[path = "owner_sketch_copy.rs"]
 pub(crate) mod sketch_copy;
+#[path = "owner_sketch_doctor.rs"]
+pub(crate) mod sketch_doctor;
 #[path = "owner_sketch_extend.rs"]
 pub(crate) mod sketch_extend;
 #[path = "owner_sketch_mirror.rs"]
@@ -90,6 +94,8 @@ impl<
             Some(SketchToolState::Mirror(tool)) => tool.edit,
             Some(SketchToolState::CircularPattern(tool)) => tool.edit,
             Some(SketchToolState::ProjectGeometry(tool)) => tool.edit,
+            Some(SketchToolState::CloseLoop(tool)) => tool.edit,
+            Some(SketchToolState::SplineCloseLoop(tool)) => tool.edit,
             _ => return Ok(()),
         };
         if !self.files.workspace().documents().contains(&edit.document) {
@@ -163,6 +169,9 @@ impl<
                 self.process_sketch_bridge_curve(tool, event, window)
             }
             Some(SketchToolState::Text(tool)) => self.process_sketch_text(tool, event, window),
+            Some(SketchToolState::GeometryText(tool)) => {
+                self.process_sketch_geometry_text(tool, event, window)
+            }
             Some(SketchToolState::Block(tool)) => self.process_block_placement(tool, event, window),
             Some(SketchToolState::Image(tool)) => {
                 self.process_sketch_image_placement(tool, event, window)
@@ -199,11 +208,20 @@ impl<
             }
             Some(SketchToolState::Measure(tool)) => self.process_measure_event(tool, event, window),
             Some(SketchToolState::Region(tool)) => self.process_region_event(tool, event, window),
-            Some(SketchToolState::InsertSplinePoint(tool)) => {
-                self.process_insert_point_event(tool, event, window)
+            Some(SketchToolState::SketchDoctor(tool)) => {
+                self.process_sketch_doctor_event(tool, event)
             }
             Some(SketchToolState::CloseLoop(tool)) => {
                 self.process_close_loop_event(tool, event, window)
+            }
+            Some(SketchToolState::AcadImport(tool)) => {
+                self.process_sketch_acad_import_event(tool, event)
+            }
+            Some(SketchToolState::InsertSplinePoint(tool)) => {
+                self.process_insert_point_event(tool, event, window)
+            }
+            Some(SketchToolState::SplineCloseLoop(tool)) => {
+                self.process_spline_close_loop_event(tool, event, window)
             }
             None => match self
                 .note_sketch_context(event, window)

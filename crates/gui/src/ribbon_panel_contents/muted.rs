@@ -3,6 +3,43 @@
 use super::NOT_PORTED;
 use imgui::Ui;
 
+pub(super) fn sketch_insert_commands(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &crate::GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<crate::GuiShellAction>,
+) {
+    use crate::icons::IconGlyph;
+    let size = muted_command_position(ui, origin, icons, 0);
+    icons.command_button(
+        ui,
+        "Image",
+        crate::GuiShellAction::SketchImage(crate::GuiSketchImageAction::Start),
+        state,
+        size,
+        actions,
+    );
+    let size = muted_command_position(ui, origin, icons, 1);
+    muted_command(
+        ui,
+        "Points",
+        NOT_PORTED,
+        icons,
+        Some(IconGlyph::Point),
+        false,
+        size,
+    );
+    let size = muted_command_position(ui, origin, icons, 2);
+    icons.command_button(
+        ui,
+        "ACAD",
+        crate::GuiShellAction::SketchAcadImport(crate::GuiSketchAcadImportAction::Open),
+        state,
+        size,
+        actions,
+    );
+}
 pub(super) fn manage_insert_commands(
     ui: &Ui,
     origin: [f32; 2],

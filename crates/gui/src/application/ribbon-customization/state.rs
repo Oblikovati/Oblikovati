@@ -52,6 +52,7 @@ impl Command {
                 GuiSketchTool::Fillet => "sketch-fillet",
                 GuiSketchTool::Chamfer => "sketch-chamfer",
                 GuiSketchTool::Text => "sketch-text",
+                GuiSketchTool::GeometryText => "sketch-geometry-text",
                 GuiSketchTool::CenterRectangle => "sketch-center-rectangle",
                 GuiSketchTool::ThreePointRectangle => "sketch-three-point-rectangle",
                 GuiSketchTool::ThreePointCenterRectangle => "sketch-three-point-center-rectangle",

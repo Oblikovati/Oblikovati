@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `features/sketch` on the same native window and owner as the application scenarios.
 use super::*;
+#[path = "acad-import/mod.rs"]
+mod acad_import;
 #[path = "arc-center-point/steps.rs"]
 mod arc_center_point;
 #[path = "arc-tangent/steps.rs"]
@@ -9,6 +11,8 @@ mod arc_tangent;
 mod arc_three_point;
 #[path = "auto-dimension/steps.rs"]
 mod auto_dimension;
+#[path = "block-properties/mod.rs"]
+mod block_properties;
 #[path = "bridge-curve/steps.rs"]
 mod bridge_curve;
 #[path = "centerline/steps.rs"]
@@ -170,6 +174,8 @@ mod fixtures_midpoint;
 mod geometry_format;
 #[path = "geometry-properties/steps.rs"]
 mod geometry_properties;
+#[path = "geometry-text/mod.rs"]
+mod geometry_text;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/fixtures.rs"]
 mod horizontal_fixtures;
@@ -281,6 +287,8 @@ mod polygon_validation_steps;
 mod precise_input;
 #[path = "project-cut-edges/mod.rs"]
 mod project_cut_edges;
+#[path = "project-dwg-geometry/mod.rs"]
+mod project_dwg_geometry;
 #[path = "project-geometry/mod.rs"]
 mod project_geometry;
 #[path = "rectangle-center/steps.rs"]
@@ -313,6 +321,8 @@ mod scale_measure_steps;
 mod scale_policy_steps;
 #[path = "scale/prompt_steps.rs"]
 mod scale_prompt_steps;
+#[path = "sketch-doctor/mod.rs"]
+mod sketch_doctor;
 #[path = "sketch-preferences/axes.rs"]
 mod sketch_preferences_axes;
 #[path = "sketch-preferences/hud.rs"]

@@ -16,6 +16,12 @@ pub struct SketchBlockInstance {
     ordinal: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) color: Option<oblikovati_api::types::Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) line_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) line_weight: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) line_scale: Option<f32>,
 }
 impl SketchBlockInstance {
     /// Validate one placement; example: `SketchBlockInstance::new(id, "Rib", [1., 2.], 0., 1.)?`.
@@ -34,12 +40,16 @@ impl SketchBlockInstance {
             scale,
             ordinal: None,
             color: None,
+            line_type: None,
+            line_weight: None,
+            line_scale: None,
         };
         instance.validate()?;
         Ok(instance)
     }
     fn validate(&self) -> Result<(), SketchError> {
         super::block_color::validate_block_color(self.color.as_ref())?;
+        super::block_color::validate_block_line_props(self.line_weight, self.line_scale)?;
         if self.id.0 == 0
             || self.definition.contains('\0')
             || (!self.definition.is_empty() && self.definition.trim().is_empty())
@@ -82,6 +92,18 @@ impl SketchBlockInstance {
     /// Read the instance color override; example: `instance.color()`.
     pub fn color(&self) -> Option<&oblikovati_api::types::Color> {
         self.color.as_ref()
+    }
+    /// Read the instance line-type override; example: `instance.line_type()`.
+    pub fn line_type(&self) -> Option<&str> {
+        self.line_type.as_deref()
+    }
+    /// Read the instance line-weight override in mm; example: `instance.line_weight()`.
+    pub fn line_weight(&self) -> Option<f32> {
+        self.line_weight
+    }
+    /// Read the instance line-type scale override; example: `instance.line_scale()`.
+    pub fn line_scale(&self) -> Option<f32> {
+        self.line_scale
     }
     /// Map a definition point into its sketch; example: `instance.to_sketch([0., 0.])?`.
     pub fn to_sketch(&self, [x, y]: [f64; 2]) -> Result<[f64; 2], SketchError> {
@@ -220,6 +242,16 @@ impl DocumentSketches {
             )));
         }
         for instance in &recipe.block_instances {
+            if version < 20
+                && (instance.line_type.is_some()
+                    || instance.line_weight.is_some()
+                    || instance.line_scale.is_some())
+            {
+                return Err(SketchError::Definition(format!(
+                    "block instance {:?} line properties in recipe version {version}: expected version 20 or later",
+                    instance.id()
+                )));
+            }
             if version < 16 && instance.color.is_some() {
                 return Err(SketchError::Definition(format!(
                     "block instance {:?} color in recipe version {version}: expected version 16 or later",
@@ -248,6 +280,9 @@ pub(super) fn same_instances(
                 && a.definition == b.definition
                 && a.ordinal == b.ordinal
                 && a.color == b.color
+                && a.line_type == b.line_type
+                && a.line_weight.map(f32::to_bits) == b.line_weight.map(f32::to_bits)
+                && a.line_scale.map(f32::to_bits) == b.line_scale.map(f32::to_bits)
                 && a.position
                     .iter()
                     .zip(b.position)

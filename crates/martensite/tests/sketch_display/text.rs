@@ -179,6 +179,7 @@ fn authored_text(style: SketchTextStyle, anchor: [f64; 2]) -> Sketch2D {
             anchor: Id(1),
             style,
             parameter_bindings: Vec::new(),
+            geometry_path: None,
         })
         .unwrap();
     sketch

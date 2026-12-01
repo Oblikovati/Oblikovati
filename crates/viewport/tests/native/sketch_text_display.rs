@@ -59,6 +59,7 @@ fn linked_geometry() -> Sketch2D {
                 at: 0,
                 parameter_id: 42,
             }],
+            geometry_path: None,
         })
         .unwrap();
     geometry
@@ -126,6 +127,7 @@ fn committed_text(style: SketchTextStyle) -> ViewportSketchDisplay {
             anchor: Id(1),
             style,
             parameter_bindings: Vec::new(),
+            geometry_path: None,
         })
         .unwrap();
     ViewportSketchDisplay {

@@ -48,28 +48,36 @@ impl SketchDisplayOverlay {
         }
         for point in report.center_markers {
             let entity = center_marker(point);
-            self.append_transformed_block_entity(viewer, &definition, &block.instance, entity);
+            self.append_transformed_block_entity(viewer, &definition, block, entity);
         }
         for entity in report.entities {
-            self.append_transformed_block_entity(viewer, &definition, &block.instance, entity);
+            self.append_transformed_block_entity(viewer, &definition, block, entity);
         }
     }
     fn append_transformed_block_entity(
         &mut self,
         viewer: &V3dViewer,
         sketch: &ViewportSketchDisplay,
-        instance: &SketchBlockInstance,
+        block: &ViewportSketchBlock,
         mut entity: SketchDisplayEntity,
     ) {
+        let instance = &block.instance;
         match transform_primitive(&entity.primitive, instance) {
             Ok(primitive) => {
                 entity.primitive = primitive;
+                let block_override = Some(entity_style::BlockLineOverride {
+                    instance_line_type: instance.line_type(),
+                    instance_line_weight: instance.line_weight(),
+                    definition_line_type: block.definition_line_type.as_deref(),
+                    definition_line_weight: block.definition_line_weight,
+                });
                 self.append_entity_for(
                     viewer,
                     sketch,
                     &entity,
                     instance.id(),
                     instance.color(),
+                    block_override,
                     None,
                 );
             }

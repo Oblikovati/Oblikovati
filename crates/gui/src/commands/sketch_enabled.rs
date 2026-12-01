@@ -439,6 +439,7 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
             state.sketch_pattern_available && state.sketch_at_ready && !state.transaction_open
         }
         GuiShellAction::SketchText(action) => action.enabled(state),
+        GuiShellAction::SketchGeometryText(action) => action.enabled(state),
         GuiShellAction::SketchTrim(action) => action.enabled(state),
         GuiShellAction::SketchExtend(action) => action.enabled(state),
         GuiShellAction::SketchSplit(action) => action.enabled(state),
@@ -491,6 +492,8 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
             state.sketch_at_ready && !state.transaction_open
         }
         GuiShellAction::CreateSketchBlock(name) => create_block(state, name),
+        GuiShellAction::SketchDoctor(action) => action.enabled(state),
+        GuiShellAction::SketchAcadImport(action) => action.enabled(state),
         _ => return None,
     })
 }

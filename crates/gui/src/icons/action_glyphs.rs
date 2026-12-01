@@ -23,7 +23,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start) => IconGlyph::Offset,
         GuiShellAction::SketchProjectGeometry(
             crate::GuiSketchProjectGeometryAction::Start
-            | crate::GuiSketchProjectGeometryAction::ProjectCutEdges,
+            | crate::GuiSketchProjectGeometryAction::ProjectCutEdges
+            | crate::GuiSketchProjectGeometryAction::ProjectDwgGeometry,
         ) => IconGlyph::ProjectGeometry,
         GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(_)) => {
             IconGlyph::FreeMove
@@ -250,9 +251,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenHelicalCurve) => {
             IconGlyph::Coil
         }
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad) => {
-            IconGlyph::InsertImage
-        }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad)
+        | GuiShellAction::SketchAcadImport(_) => IconGlyph::InsertImage,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Finish) => {
             IconGlyph::FinishSketch
         }
@@ -358,7 +358,7 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::BridgeCurve => IconGlyph::BridgeCurve,
         GuiSketchTool::Fillet => IconGlyph::SketchFillet,
         GuiSketchTool::Chamfer => IconGlyph::SketchChamfer,
-        GuiSketchTool::Text => IconGlyph::SketchText,
+        GuiSketchTool::Text | GuiSketchTool::GeometryText => IconGlyph::SketchText,
         GuiSketchTool::EquationCurve => IconGlyph::OnCurve,
     }
 }

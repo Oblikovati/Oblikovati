@@ -139,6 +139,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SketchCoordinateSystem(action) => {
             owner.sketch_coord_from_gui(action.clone())
         }
+        GuiShellAction::SketchAcadImport(action) => {
+            owner.sketch_acad_import_from_gui(action.clone())
+        }
         GuiShellAction::WorkPoint(action) => owner.work_point_from_gui(action.clone()),
         GuiShellAction::WorkPlane(action) => owner.work_plane_from_gui(action.clone()),
         GuiShellAction::SpatialSketch(action) => owner.spatial_sketch_from_gui(action.clone()),
@@ -279,6 +282,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SketchMirror(action) => owner.sketch_mirror_from_gui(*action),
         GuiShellAction::SketchCircularPattern(action) => owner.sketch_circ_pattern(action.clone()),
         GuiShellAction::SketchText(action) => owner.sketch_text_from_gui(action.clone()),
+        GuiShellAction::SketchGeometryText(action) => {
+            owner.sketch_geometry_text_from_gui(action.clone())
+        }
         GuiShellAction::ConstrainSketch(choice) => owner.constrain_sketch_from_gui(*choice),
         GuiShellAction::PlaceSketchTool(tool) => owner.place_sketch_tool_from_gui(*tool),
         _ => unsupported(action),

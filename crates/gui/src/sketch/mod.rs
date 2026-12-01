@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch commands, one folder per scenario feature under `features/sketch/`.
+pub(crate) mod acad_import;
 pub(crate) mod auto_dimension;
 pub(crate) mod block_placement;
 pub(crate) mod block_state;
@@ -17,6 +18,7 @@ pub(crate) mod dimension_properties;
 pub(crate) mod equation_curve;
 pub(crate) mod fillet;
 pub(crate) mod freedom_glyphs;
+pub(crate) mod geometry_text;
 pub(crate) mod image_dialog;
 pub(crate) mod image_overlay;
 pub(crate) mod image_properties;
@@ -33,6 +35,7 @@ pub(crate) mod precise_input;
 pub(crate) mod rectangular_pattern;
 #[path = "region-properties/mod.rs"]
 pub(crate) mod region_properties;
+pub(crate) mod sketch_doctor;
 pub(crate) mod spline;
 pub(crate) mod text;
 
@@ -47,6 +50,7 @@ pub(crate) fn draw_viewport_overlays(
     crate::sketch_pick_cue::draw_sketch_pick_cue(ui, request);
     crate::sketch_pick_cue::draw_model_pick_cue(ui, request);
     axes::draw(ui, request);
+    sketch_doctor::draw_highlight_overlay(ui, request);
     constraint_dialog::draw_tool_aids(ui, request);
     crate::dimension_labels::draw_dimension_labels(ui, request, dimension_positions);
     freedom_glyphs::draw_freedom_indicators(ui, request);
@@ -59,6 +63,7 @@ pub(crate) mod extend;
 pub(crate) mod mirror_tool;
 pub(crate) mod move_tool;
 pub(crate) mod offset_tool;
+pub(crate) mod project_dwg;
 pub(crate) mod project_geometry;
 pub(crate) mod rotate_tool;
 pub(crate) mod scale_tool;
@@ -67,6 +72,9 @@ pub(crate) mod stretch_tool;
 pub(crate) mod trim;
 pub use block_state::{GuiBlockDefinitionProperties, GuiSketchBlockAction, GuiSketchBlockState};
 pub use extend::GuiSketchExtendAction;
+pub use project_dwg::{
+    GuiProjectDwgSelectionMode, GuiSketchProjectDwgStatus, PROJECT_DWG_MINI_TOOLBAR_TITLE,
+};
 pub use project_geometry::{
     GuiCutEdgesDiagnostic, GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode,
 };
@@ -84,5 +92,7 @@ pub(crate) fn draw_command_menus(
     split::command_menu(ui, state, actions);
     project_geometry::command_menu(ui, state, actions);
     project_geometry::cut_edges_diagnostic_dialog(ui, state, actions);
+    project_dwg::mini_toolbar(ui, state, actions);
     block_placement::command_menu(ui, state, actions);
+    sketch_doctor::close_loop_command_menu(ui, state, actions);
 }

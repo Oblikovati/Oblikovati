@@ -4,7 +4,7 @@ use oblikovati_api::types::SketchTextRun;
 use std::ops::Range;
 
 #[derive(Clone, Copy)]
-pub(super) enum TextFaceFlag {
+pub(in crate::sketch) enum TextFaceFlag {
     Bold,
     Italic,
     Underline,
@@ -12,7 +12,7 @@ pub(super) enum TextFaceFlag {
 }
 
 impl TextFaceFlag {
-    pub(super) fn label(self) -> &'static str {
+    pub(in crate::sketch) fn label(self) -> &'static str {
         match self {
             Self::Bold => "Bold",
             Self::Italic => "Italic",
@@ -41,7 +41,7 @@ impl TextFaceFlag {
 }
 
 /// Read the selection state, for example `selection_has(&runs, 2..4, TextFaceFlag::Italic)`.
-pub(super) fn selection_has(
+pub(in crate::sketch) fn selection_has(
     runs: &[SketchTextRun],
     selection: Range<u32>,
     flag: TextFaceFlag,
@@ -63,7 +63,7 @@ pub(super) fn selection_has(
 }
 
 /// Toggle the selected range, for example `toggle_face_flag(&runs, 2..4, TextFaceFlag::Bold)`.
-pub(super) fn toggle_face_flag(
+pub(in crate::sketch) fn toggle_face_flag(
     runs: &[SketchTextRun],
     selection: Range<u32>,
     flag: TextFaceFlag,
@@ -85,7 +85,7 @@ pub(super) fn set_text_width(
     })
 }
 
-pub(super) fn revise_runs(
+pub(in crate::sketch) fn revise_runs(
     runs: &[SketchTextRun],
     selection: Range<u32>,
     apply: impl Fn(&mut SketchTextRun),
@@ -137,7 +137,7 @@ fn append_style(runs: &mut Vec<SketchTextRun>, mut style: SketchTextRun, range: 
 }
 
 /// Keep formatting around a replacement, for example a typed suffix after a bold label.
-pub(super) fn retain_unchanged_runs(
+pub(in crate::sketch) fn retain_unchanged_runs(
     runs: &[SketchTextRun],
     before: &str,
     after: &str,

@@ -65,41 +65,13 @@ impl BrowserTree<'_> {
                     name: name.into(),
                     ..Default::default()
                 });
-            view.geometry.request_block_definition(props);
+            let style = self
+                .browser
+                .block_definition_styles
+                .get(name)
+                .cloned()
+                .unwrap_or_default();
+            view.geometry.request_block_definition(props, style);
         }
-    }
-}
-
-pub(super) fn block_instance_context_menu(
-    ui: &imgui::Ui,
-    state: &crate::GuiCommandState,
-    instance: &crate::GuiBrowserBlockInstance,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(_popup) = ui.begin_popup_context_item() else {
-        return;
-    };
-    let edit_block = GuiShellAction::SketchBlock(crate::GuiSketchBlockAction::EditBlock {
-        definition: instance.definition.clone(),
-        instance: Some(instance.id),
-    });
-    if ui
-        .menu_item_config("Edit Block")
-        .enabled(edit_block.dispatchable(state))
-        .build()
-    {
-        actions.push(edit_block);
-    }
-    let explode = GuiShellAction::ExplodeSketchBlock {
-        document: state.document.unwrap_or(0),
-        sketch: instance.sketch,
-        instance: instance.id,
-    };
-    if ui
-        .menu_item_config("Explode")
-        .enabled(explode.dispatchable(state))
-        .build()
-    {
-        actions.push(explode);
     }
 }

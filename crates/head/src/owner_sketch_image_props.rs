@@ -179,7 +179,19 @@ pub(crate) fn image_boundary_preview(
 }
 
 /// Measure a clicked sketch image boundary edge as a formatted length row, if hit.
-pub(crate) fn measure_image_boundary_row(
+pub(crate) fn measure_image_miss(
+    snapshot: &DocumentSnapshot,
+    tool: &mut crate::sketch_inspect::measure::SketchMeasureState,
+    pixel: [i32; 2],
+    window: &dyn HeadWindow,
+) {
+    tool.picks.clear();
+    tool.rows = measure_image_boundary_row(snapshot, tool.edit, pixel, window)
+        .into_iter()
+        .collect();
+}
+
+fn measure_image_boundary_row(
     snapshot: &DocumentSnapshot,
     edit: HeadSketchEdit,
     pixel: [i32; 2],

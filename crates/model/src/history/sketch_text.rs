@@ -66,6 +66,44 @@ impl DocumentSnapshot {
                 anchor,
                 style,
                 parameter_bindings,
+                geometry_path: None,
+            })
+            .map_err(Sketch)?;
+        self.sketches
+            .replace_geometry(sketch, geometry)
+            .map_err(Sketch)?;
+        Ok(id)
+    }
+
+    /// Add path-bound Geometry Text on an existing line or arc without adding free points.
+    pub fn create_sketch_geometry_text(
+        &mut self,
+        sketch: DocumentSketchId,
+        style: SketchTextStyle,
+        layout: crate::sketch::SketchGeometryTextLayout,
+        ids: &mut RecipeReservations<'_>,
+    ) -> Result<SketchEntityId, SketchPrimitiveCreationError> {
+        use SketchPrimitiveCreationError::Sketch;
+        let parameter_bindings =
+            bind_sketch_text_parameters(&style, &self.parameters).map_err(Sketch)?;
+        let mut geometry = self
+            .sketches
+            .get(sketch)
+            .map_err(Sketch)?
+            .geometry()
+            .clone();
+        let anchor =
+            crate::sketch::geometry_text_path_anchor(&geometry, layout.path).map_err(Sketch)?;
+        let id = ids
+            .allocate_sketch_entity()
+            .map_err(SketchPrimitiveCreationError::Identity)?;
+        geometry
+            .add_text(SketchText2D {
+                id,
+                anchor,
+                style,
+                parameter_bindings,
+                geometry_path: Some(layout),
             })
             .map_err(Sketch)?;
         self.sketches
@@ -85,6 +123,21 @@ impl DocumentSnapshot {
         let parameter_bindings =
             bind_text_parameter_changes(&style, Some(geometry.text(id)?), &self.parameters)?;
         geometry.set_bound_text_style(id, style, parameter_bindings)?;
+        self.sketches.replace_geometry(sketch, geometry)
+    }
+
+    /// Edit a path-bound Geometry Text entity, allowing its style, layout, and path to change.
+    pub fn edit_sketch_geometry_text(
+        &mut self,
+        sketch: DocumentSketchId,
+        id: SketchEntityId,
+        style: SketchTextStyle,
+        layout: crate::sketch::SketchGeometryTextLayout,
+    ) -> Result<(), SketchError> {
+        let mut geometry = self.sketches.get(sketch)?.geometry().clone();
+        let parameter_bindings =
+            bind_text_parameter_changes(&style, Some(geometry.text(id)?), &self.parameters)?;
+        geometry.set_geometry_text(id, style, parameter_bindings, layout)?;
         self.sketches.replace_geometry(sketch, geometry)
     }
 }

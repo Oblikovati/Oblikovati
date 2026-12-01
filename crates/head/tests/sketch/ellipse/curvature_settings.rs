@@ -167,6 +167,14 @@ fn cancel(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if world.state().sketch_geometry_text.is_some() {
+        let pos = super::super::diagnostics::pointer_pixels(
+            world.run_in_window("Geometry-Text", "Cancel").center(),
+        );
+        world.click(pos);
+        world.pump(Vec::new());
+        return;
+    }
     if world.state().sketch_cut_edges_diagnostic.is_some() {
         use crate::work_sketch::HeadSketchWork as _;
         world

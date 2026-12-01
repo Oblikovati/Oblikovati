@@ -7,29 +7,6 @@ use super::image_state::{
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Condition, Key, Ui};
 
-pub(crate) fn ribbon_insert_panel(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    icons: &crate::icons::GuiRibbonIcons,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let (position, size) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, position);
-    icons.command_button(
-        ui,
-        "Image",
-        GuiShellAction::SketchImage(GuiSketchImageAction::Start),
-        state,
-        size,
-        actions,
-    );
-    let (position, size) = icons.appearance.cell(1);
-    icons.cursor(ui, origin, position);
-    let _disabled = ui.begin_disabled(true);
-    ui.button_with_size("Points", size);
-}
-
 pub(crate) fn draw(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     if let Some(chooser) = state.sketch_image.chooser.as_ref() {
         draw_chooser(ui, chooser, actions);

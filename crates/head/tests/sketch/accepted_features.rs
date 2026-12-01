@@ -3,10 +3,12 @@
 
 /// Features the gate requires; each is one finished folder under `features/sketch`.
 pub(super) const ACCEPTED_FEATURES: &[&str] = &[
+    "acad-import",
     "arc-center-point",
     "arc-tangent",
     "arc-three-point",
     "auto-dimension",
+    "block-properties",
     "bridge-curve",
     "centerline",
     "chamfer",
@@ -40,6 +42,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "fix",
     "geometry-format",
     "geometry-properties",
+    "geometry-text",
     "horizontal",
     "image",
     "insert-block",
@@ -55,6 +58,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "polygon",
     "precise-input",
     "project-cut-edges",
+    "project-dwg-geometry",
     "project-geometry",
     "rectangle-center",
     "rectangle-three-point",
@@ -62,6 +66,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-two-point",
     "rotate",
     "scale",
+    "sketch-doctor",
     "slot-arc",
     "slot-center-point",
     "slot-center-point-arc",

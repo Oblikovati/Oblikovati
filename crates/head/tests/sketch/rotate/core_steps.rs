@@ -128,6 +128,13 @@ fn replace_angle_with_0(world: &mut ApplicationWorld) {
 #[then("Apply becomes enabled")]
 #[then("the value is normal and Apply is enabled")]
 fn apply_becomes_enabled(world: &mut ApplicationWorld) {
+    if super::super::diagnostics::window_geometry("Geometry Properties").is_some() {
+        assert!(
+            world.run_is_enabled("Apply"),
+            "expected Geometry Properties Apply enabled"
+        );
+        return;
+    }
     let status = world.state().sketch_rotate.expect("Rotate open");
     assert!(!status.angle_invalid, "expected valid Angle");
     assert!(status.apply_enabled, "expected Apply enabled");

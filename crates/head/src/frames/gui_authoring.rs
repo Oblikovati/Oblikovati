@@ -145,6 +145,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.set_center_point_from_gui(*point, *center)
         }
         GuiShellAction::Inspect(action) => owner.inspect_from_gui(*action),
+        GuiShellAction::SketchDoctor(action) => {
+            owner.inspect_from_gui(oblikovati_gui::GuiInspectAction::SketchDoctor(*action))
+        }
         GuiShellAction::OpenFaceProperties { document, key } => {
             owner.open_face_properties_from_gui(*document, key)
         }

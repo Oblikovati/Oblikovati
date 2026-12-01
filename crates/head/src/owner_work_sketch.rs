@@ -307,6 +307,12 @@ impl<
     ) -> Result<bool, String> {
         self.sketch_text_command(action)
     }
+    fn sketch_geometry_text_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchGeometryTextAction,
+    ) -> Result<bool, String> {
+        self.sketch_geometry_text_command(action)
+    }
     fn sketch_move_from_gui(
         &mut self,
         action: oblikovati_gui::GuiSketchMoveAction,
@@ -439,6 +445,7 @@ impl<
             GuiSketchTool::Chamfer => self.start_sketch_chamfer(document, sketch)?,
             GuiSketchTool::BridgeCurve => self.start_sketch_bridge_curve(document, sketch)?,
             GuiSketchTool::Text => self.start_sketch_text(document, sketch)?,
+            GuiSketchTool::GeometryText => self.start_sketch_geometry_text(document, sketch)?,
             GuiSketchTool::Polygon => self.start_sketch_polygon(document, sketch)?,
             GuiSketchTool::EquationCurve => self.start_sketch_equation_curve(document, sketch)?,
             _ => {

@@ -203,6 +203,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_text_from_gui(action)
         }
+        fn sketch_geometry_text_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchGeometryTextAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_geometry_text_from_gui(action)
+        }
         fn sketch_move_from_gui(
             &mut self,
             action: oblikovati_gui::GuiSketchMoveAction,
@@ -365,6 +371,12 @@ macro_rules! forward_owner_sketch_work {
         }
         fn set_sketch_overlays(&mut self, visible: bool) -> bool {
             self.$owner.set_sketch_overlays(visible)
+        }
+        fn sketch_acad_import_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchAcadImportAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_acad_import_from_gui(action)
         }
     };
 }

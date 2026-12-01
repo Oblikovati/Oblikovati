@@ -33,6 +33,7 @@ pub enum GuiInspectAction {
     FinishRegionProperties,
     SetDegreesOfFreedomShown(bool),
     SetConstraintsShown(bool),
+    SketchDoctor(crate::GuiSketchDoctorAction),
 }
 const CANVAS_MENU: &str = "##sketch-canvas-menu";
 const MEASURE_SIZE: [f32; 2] = [300., 380.];
@@ -315,15 +316,6 @@ fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
         }
     });
 }
-fn close_loop_row(ui: &Ui, state: &GuiCommandState) {
-    if state
-        .sketch_context
-        .as_ref()
-        .is_some_and(|context| context.close_loop)
-    {
-        let _ = ui.menu_item_config("Close Loop").enabled(false).build();
-    }
-}
 pub(crate) fn canvas_menu(
     ui: &Ui,
     state: &GuiCommandState,
@@ -389,7 +381,7 @@ pub(crate) fn canvas_menu(
     super::curvature::context_menu(ui, state, actions);
     super::spline::context_menu(ui, state, actions);
     super::project_geometry::context_menu_rows(ui, state, actions);
-    close_loop_row(ui, state);
+    super::sketch_doctor::close_loop_context_row(ui, state, actions);
     repeat_row(ui, state, actions);
     center_point_row(ui, state, actions);
     explode_block_row(ui, state, actions);
@@ -406,6 +398,11 @@ pub(crate) fn canvas_menu(
     if ui.menu_item("Region Properties") {
         actions.push(GuiShellAction::Inspect(
             GuiInspectAction::OpenRegionProperties,
+        ));
+    }
+    if ui.menu_item("Sketch Diagnostics") {
+        actions.push(GuiShellAction::SketchDoctor(
+            crate::GuiSketchDoctorAction::Open,
         ));
     }
 }
@@ -454,23 +451,7 @@ fn constraint_glyph_rows(
 }
 
 fn explode_block_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    let Some(context) = &state.sketch_context else {
-        return;
-    };
-    let Some(instance) = context.block else {
-        return;
-    };
-    let action = GuiShellAction::ExplodeSketchContext {
-        token: context.token,
-        instance,
-    };
-    if ui
-        .menu_item_config("Explode")
-        .enabled(action.enabled(state))
-        .build()
-    {
-        actions.push(action);
-    }
+    crate::browser::sketch_rows::sketch_blocks::context_block_rows(ui, state, actions);
 }
 
 fn isolation_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {

@@ -38,6 +38,7 @@ pub(super) fn draw(
     crate::sketch::inspect::measure_panel(ui, state, actions, &docks.measure);
     crate::face_properties::draw(ui, state, actions, &docks.face);
     crate::sketch::region_properties::panel(ui, state, actions, &docks.region);
+    crate::sketch::sketch_doctor::panel::draw(ui, state, actions, &docks.sketch_doctor);
     crate::sketch::equation_curve::draw(ui, state, actions);
     crate::sketch::image_overlay::draw(ui, state);
     crate::sketch::image_dialog::draw(ui, state, actions);

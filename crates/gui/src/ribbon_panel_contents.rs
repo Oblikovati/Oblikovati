@@ -71,13 +71,7 @@ pub(crate) fn draw_panel_content(
             return opened;
         }
         RibbonPanel::Insert => {
-            crate::sketch::image_dialog::ribbon_insert_panel(
-                ui,
-                origin,
-                state,
-                owners.icons,
-                actions,
-            );
+            muted::sketch_insert_commands(ui, origin, state, owners.icons, actions)
         }
         RibbonPanel::ManageInsert => {
             muted::manage_insert_commands(ui, origin, state, owners.icons, actions)

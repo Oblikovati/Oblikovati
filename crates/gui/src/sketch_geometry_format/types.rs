@@ -82,6 +82,31 @@ pub enum GuiSketchGeometryFormatAction {
     SetLineWeight(Option<f64>),
     ToggleShowFormat,
     RegisterLoadedLineType(String),
+    OpenBlockInstanceProperties {
+        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        instance: oblikovati_model::sketch::SketchEntityId,
+    },
+    SetBlockInstanceStyle {
+        document: u64,
+        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        instance: oblikovati_model::sketch::SketchEntityId,
+        style: crate::GuiSketchLineStyle,
+    },
+    SetBlockDefinitionStyle {
+        document: u64,
+        name: String,
+        style: crate::GuiSketchLineStyle,
+    },
+}
+
+impl GuiSketchGeometryFormatAction {
+    pub(crate) fn enabled(&self, state: &crate::GuiCommandState) -> bool {
+        match self {
+            Self::SetBlockInstanceStyle { document, .. }
+            | Self::SetBlockDefinitionStyle { document, .. } => state.document == Some(*document),
+            _ => state.authoring == crate::GuiAuthoringContext::Sketch,
+        }
+    }
 }
 
 /// Display label for a stored line type key.

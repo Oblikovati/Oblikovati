@@ -448,6 +448,13 @@ pub trait HeadSketchWork {
     fn sketch_text_from_gui(&mut self, action: GuiSketchTextAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("sketch text {action:?}"))
     }
+    /// Update the Geometry Text tool draft.
+    fn sketch_geometry_text_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchGeometryTextAction,
+    ) -> Result<bool, String> {
+        missing_sketch_owner(&format!("sketch geometry text {action:?}"))
+    }
     /// Delete checked editor picks through their owner; example: `work.delete_sketch_selection_from_gui()?`.
     fn delete_sketch_selection_from_gui(&mut self) -> Result<bool, String> {
         Err("Delete Sketch Selection: expected a document editor owner".into())
@@ -460,7 +467,6 @@ pub trait HeadSketchWork {
     fn sketch_dimension_annotations(&self) -> Result<crate::HeadDimensionAnnotations, String> {
         Ok(Default::default())
     }
-    /// Route a dimension intent to its checked owner draft; example: `work.dimension_tool_from_gui(&GuiDimensionAction::Start)?`.
     fn dimension_tool_from_gui(&mut self, action: &GuiDimensionAction) -> Result<bool, String> {
         missing_sketch_owner(&format!("dimension action {action:?}"))
     }

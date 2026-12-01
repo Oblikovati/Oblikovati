@@ -30,6 +30,8 @@ pub struct GuiModelBrowser {
     pub analyses: Vec<crate::GuiBrowserAnalysis>,
     /// Definitions and their placed instances, in authored order.
     pub block_definitions: Vec<String>,
+    /// Effective Geometry Properties style for each block definition by name.
+    pub block_definition_styles: std::collections::BTreeMap<String, crate::GuiSketchLineStyle>,
     pub block_instances: Vec<GuiBrowserBlockInstance>,
     /// Rectangular patterns owned by each sketch.
     pub rectangular_patterns: Vec<GuiBrowserRectangularPattern>,
@@ -243,12 +245,13 @@ pub struct GuiBrowserCircularPattern {
     pub pattern: oblikovati_model::sketch::SketchCircularPattern,
 }
 /// A placed block's document identity and browser caption.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GuiBrowserBlockInstance {
     pub sketch: DocumentSketchId,
     pub id: oblikovati_model::sketch::SketchEntityId,
     pub definition: String,
     pub ordinal: u64,
+    pub style: crate::GuiSketchLineStyle,
 }
 /// One 3D Sketch Curve On Face entry listed under its owning 3D sketch in the model browser.
 #[derive(Clone, Debug, PartialEq, Eq)]

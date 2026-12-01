@@ -131,6 +131,9 @@ impl<
             }
             SetDegreesOfFreedomShown(s) => self.set_degrees_of_freedom_shown(s)?,
             SetConstraintsShown(shown) => self.set_constraints_shown(shown)?,
+            SketchDoctor(action) => {
+                self.sketch_doctor_from_gui(action)?;
+            }
         }
         Ok(true)
     }
@@ -340,13 +343,10 @@ impl<
             .session(tool.edit.document)
             .map_err(|cause| cause.to_string())?;
         let snapshot = session.snapshot();
-        // A click on nothing starts the selection over, as Done would without closing the panel.
         let Some(pick) = measure_block::target(snapshot, tool.edit, pixel, window)? else {
-            tool.picks.clear();
-            let row = super::sketch_tools_gui::sketch_image::props::measure_image_boundary_row(
-                snapshot, tool.edit, pixel, window,
+            super::sketch_tools_gui::sketch_image::props::measure_image_miss(
+                snapshot, tool, pixel, window,
             );
-            tool.rows = row.into_iter().collect();
             return Ok(true);
         };
         tool.add_pick(pick);

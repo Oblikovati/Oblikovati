@@ -38,6 +38,10 @@ pub struct ViewportSketchBlock {
     pub text_declines: Vec<SketchTextDisplayDecline>,
     /// Definition color used when a member has no own override.
     pub definition_color: Option<oblikovati_api::types::Color>,
+    /// Definition line type used when neither instance nor member overrides it.
+    pub definition_line_type: Option<String>,
+    /// Definition line weight in mm used when neither instance nor member overrides it.
+    pub definition_line_weight: Option<f32>,
 }
 /// Display failure names the sketch as well as its entity within the current source packet.
 #[derive(Clone, Debug, PartialEq)]

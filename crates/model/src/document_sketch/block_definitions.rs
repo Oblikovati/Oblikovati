@@ -13,6 +13,9 @@ pub struct SketchBlockDefinition {
     insertion_point_visible: bool,
     geometry: Sketch2D,
     pub(super) color: Option<oblikovati_api::types::Color>,
+    pub(super) line_type: Option<String>,
+    pub(super) line_weight: Option<f32>,
+    pub(super) line_scale: Option<f32>,
 }
 /// Saved definition; example: `SketchBlockDefinitionRecipe { name: "Rib".into(), ..Default::default() }`.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -27,6 +30,12 @@ pub struct SketchBlockDefinitionRecipe {
     pub geometry: Option<SketchRecipe>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<oblikovati_api::types::Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_weight: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_scale: Option<f32>,
 }
 impl SketchBlockDefinition {
     /// Return the registry name; example: `assert_eq!(definition.name(), "Rib")`.
@@ -48,6 +57,18 @@ impl SketchBlockDefinition {
     /// Read the definition color override; example: `definition.color()`.
     pub fn color(&self) -> Option<&oblikovati_api::types::Color> {
         self.color.as_ref()
+    }
+    /// Read the definition line-type override; example: `definition.line_type()`.
+    pub fn line_type(&self) -> Option<&str> {
+        self.line_type.as_deref()
+    }
+    /// Read the definition line-weight override in mm; example: `definition.line_weight()`.
+    pub fn line_weight(&self) -> Option<f32> {
+        self.line_weight
+    }
+    /// Read the definition line-type scale override; example: `definition.line_scale()`.
+    pub fn line_scale(&self) -> Option<f32> {
+        self.line_scale
     }
 }
 impl DocumentSketches {
@@ -77,6 +98,9 @@ impl DocumentSketches {
             insertion_point_visible: false,
             geometry: Sketch2D::default(),
             color: None,
+            line_type: None,
+            line_weight: None,
+            line_scale: None,
         });
         Ok(index)
     }
@@ -190,6 +214,9 @@ impl DocumentSketches {
                 geometry: (!item.geometry.owned_entity_ids().is_empty())
                     .then(|| item.geometry.recipe()),
                 color: item.color.clone(),
+                line_type: item.line_type.clone(),
+                line_weight: item.line_weight,
+                line_scale: item.line_scale,
             })
             .collect()
     }
@@ -204,6 +231,16 @@ impl DocumentSketches {
             )));
         }
         for item in &recipe.block_definitions {
+            if recipe.version < 20
+                && (item.line_type.is_some()
+                    || item.line_weight.is_some()
+                    || item.line_scale.is_some())
+            {
+                return Err(SketchError::Definition(format!(
+                    "block definition {:?} line properties in recipe version {}: expected version 20 or later",
+                    item.name, recipe.version
+                )));
+            }
             if recipe.version < 16 && item.color.is_some() {
                 return Err(SketchError::Definition(format!(
                     "block definition {:?} color in recipe version {}: expected version 16 or later",
@@ -232,7 +269,13 @@ impl DocumentSketches {
             self.block_definitions[index].description = item.description.clone();
             self.block_definitions[index].insertion_point_visible = item.insertion_point_visible;
             self.block_definitions[index].geometry = geometry;
-            self.set_block_definition_color(&item.name, item.color.clone())?;
+            self.set_block_definition_style(
+                &item.name,
+                item.color.clone(),
+                item.line_type.clone(),
+                item.line_weight,
+                item.line_scale,
+            )?;
         }
         Ok(())
     }
@@ -247,6 +290,9 @@ impl DocumentSketches {
                         && a.description == b.description
                         && a.insertion_point_visible == b.insertion_point_visible
                         && a.color == b.color
+                        && a.line_type == b.line_type
+                        && a.line_weight.map(f32::to_bits) == b.line_weight.map(f32::to_bits)
+                        && a.line_scale.map(f32::to_bits) == b.line_scale.map(f32::to_bits)
                         && a.geometry.same_recipe(&b.geometry)
                 })
     }

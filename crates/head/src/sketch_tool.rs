@@ -10,6 +10,7 @@ pub(crate) enum SketchToolState {
     EquationCurve(Box<crate::owner::sketch_tools_gui::equation_curve::SketchEquationCurveState>),
     BridgeCurve(Box<crate::owner::sketch_tools_gui::bridge_curve::SketchBridgeCurveState>),
     Text(Box<crate::owner::sketch_text::SketchTextTool>),
+    GeometryText(Box<crate::owner::sketch_text::geometry_text::SketchGeometryTextTool>),
     Block(Box<crate::owner::block_placement::SketchBlockPlacement>),
     Image(Box<crate::owner::sketch_tools_gui::sketch_image::SketchImagePlacementState>),
     Move(Box<crate::owner::sketch_move::SketchMoveState>),
@@ -34,8 +35,11 @@ pub(crate) enum SketchToolState {
     AutoDimension(Box<crate::owner::sketch_tools_gui::auto_dimension::SketchAutoDimensionState>),
     Measure(Box<crate::sketch_inspect::measure::SketchMeasureState>),
     Region(Box<crate::sketch_inspect::region_properties::SketchRegionState>),
+    SketchDoctor(Box<crate::sketch_inspect::sketch_doctor::SketchDoctorState>),
+    CloseLoop(Box<crate::sketch_inspect::sketch_doctor::CloseLoopState>),
+    AcadImport(Box<crate::sketch_inspect::acad_import::SketchAcadImportState>),
     InsertSplinePoint(Box<crate::owner::sketch_tools_gui::sketch_spline::SketchInsertPointState>),
-    CloseLoop(Box<crate::owner::sketch_tools_gui::sketch_spline::cv::SketchCloseLoopState>),
+    SplineCloseLoop(Box<crate::owner::sketch_tools_gui::sketch_spline::cv::SketchCloseLoopState>),
 }
 impl SketchToolState {
     pub(crate) fn context(&self) -> (u64, DocumentSketchId, u64) {
@@ -56,6 +60,7 @@ impl SketchToolState {
             Self::ProjectGeometry(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Placement(tool) => (tool.document, tool.sketch, tool.generation),
             Self::Text(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::GeometryText(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Fillet(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Chamfer(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Polygon(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
@@ -66,10 +71,13 @@ impl SketchToolState {
             Self::AutoDimension(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Measure(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::Region(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::SketchDoctor(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::CloseLoop(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::AcadImport(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
             Self::InsertSplinePoint(tool) => {
                 (tool.edit.document, tool.edit.sketch, tool.generation)
             }
-            Self::CloseLoop(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
+            Self::SplineCloseLoop(tool) => (tool.edit.document, tool.edit.sketch, tool.generation),
         }
     }
     pub(crate) fn label(&self) -> &'static str {
@@ -87,6 +95,14 @@ impl SketchToolState {
             Self::Offset(_) => "Offset",
             Self::Mirror(_) => "Mirror",
             Self::CircularPattern(_) => "Circular Pattern",
+            Self::ProjectGeometry(tool)
+                if matches!(
+                    tool.mode,
+                    oblikovati_gui::GuiSketchProjectGeometryMode::ProjectDwg(_)
+                ) =>
+            {
+                "Project DWG Geometry"
+            }
             Self::ProjectGeometry(_) => "Project Geometry",
             Self::Placement(tool) => tool.tool.name(),
             Self::Fillet(_) => "Fillet",
@@ -94,13 +110,17 @@ impl SketchToolState {
             Self::Polygon(_) => "Polygon",
             Self::BridgeCurve(_) => "Bridge Curve",
             Self::Text(_) => "Text",
+            Self::GeometryText(_) => "Geometry Text",
             Self::Geometric(tool) => tool.choice.label(),
             Self::Dimension(_) => "Dimension",
             Self::AutoDimension(_) => "Auto Dimension",
             Self::Measure(_) => "Measure",
             Self::Region(_) => "Region Properties",
-            Self::InsertSplinePoint(_) => "Insert Point",
+            Self::SketchDoctor(_) => "Sketch Diagnostics",
             Self::CloseLoop(_) => "Close Loop",
+            Self::AcadImport(_) => "Import Drawing",
+            Self::InsertSplinePoint(_) => "Insert Point",
+            Self::SplineCloseLoop(_) => "Close Loop",
             Self::EquationCurve(_) => "Equation Curve",
         }
     }

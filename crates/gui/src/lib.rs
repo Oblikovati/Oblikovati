@@ -123,9 +123,10 @@ pub use application::workspace_layout::{
     object_visibility::GuiOverlayCategory,
 };
 pub use sketch::{
-    GuiBlockDefinitionProperties, GuiCutEdgesDiagnostic, GuiSketchBlockAction, GuiSketchBlockState,
-    GuiSketchExtendAction, GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode,
-    GuiSketchSplitAction, GuiSketchTrimAction,
+    GuiBlockDefinitionProperties, GuiCutEdgesDiagnostic, GuiProjectDwgSelectionMode,
+    GuiSketchBlockAction, GuiSketchBlockState, GuiSketchExtendAction, GuiSketchProjectDwgStatus,
+    GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode, GuiSketchSplitAction,
+    GuiSketchTrimAction, PROJECT_DWG_MINI_TOOLBAR_TITLE,
     auto_dimension::{GuiAutoDimensionAction, GuiAutoDimensionStatus},
     block_placement::GuiSketchBlockPlacementStatus,
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},
@@ -146,6 +147,7 @@ pub use sketch::{
     },
     fillet::{GuiSketchFilletAction, GuiSketchFilletStatus},
     freedom_glyphs::GuiFreedomIndicator,
+    geometry_text::{GuiSketchGeometryTextAction, GuiSketchGeometryTextDraft},
     inspect::*,
     line::{
         GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField,
@@ -483,7 +485,15 @@ mod model_state_table_acceptance;
 mod model_state_table_cells;
 mod model_state_table_extra;
 mod model_state_table_rows;
+pub use sketch::acad_import::{
+    GuiAcadImportUnit, GuiAcadUnitMode, GuiSketchAcadImportAction, GuiSketchAcadImportStage,
+    GuiSketchAcadImportState,
+};
 pub use sketch::edit_coordinate_system::{
     GuiSketchCoordAction, GuiSketchCoordState, GuiSketchCoordTarget, GuiSketchCoordView,
 };
-pub use sketch::image_state::*;
+pub use sketch::sketch_doctor::{
+    GuiCloseLoopPanel, GuiSketchDoctorAction, GuiSketchDoctorChecks, GuiSketchDoctorFinding,
+    GuiSketchDoctorHighlight, GuiSketchDoctorKind, GuiSketchDoctorModal, GuiSketchDoctorPanel,
+    GuiSketchDoctorStage, GuiSketchDoctorState, GuiSketchDoctorTreatment,
+};

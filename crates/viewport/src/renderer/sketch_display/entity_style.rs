@@ -55,19 +55,52 @@ pub(super) fn entity_color_for(
     }
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct BlockLineOverride<'a> {
+    pub instance_line_type: Option<&'a str>,
+    pub instance_line_weight: Option<f32>,
+    pub definition_line_type: Option<&'a str>,
+    pub definition_line_weight: Option<f32>,
+}
+
+#[cfg(test)]
 pub(super) fn entity_line_style(
     sketch: &ViewportSketchDisplay,
     entity: &SketchDisplayEntity,
     show_format: bool,
 ) -> AspectTypeOfLine {
-    if show_format
-        && let Some(format) = sketch
+    entity_line_style_with_override(sketch, entity, show_format, None)
+}
+
+pub(super) fn entity_line_style_with_override(
+    sketch: &ViewportSketchDisplay,
+    entity: &SketchDisplayEntity,
+    show_format: bool,
+    block_override: Option<BlockLineOverride<'_>>,
+) -> AspectTypeOfLine {
+    if show_format {
+        if let Some(line) = block_override
+            .and_then(|o| o.instance_line_type)
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+        {
+            return format_line_style(line, entity.construction, entity.centerline);
+        }
+        if let Some(format) = sketch
             .geometry
             .entity_format_overrides()
             .get(&entity.entity)
-    {
-        let line = format.line_type.0.trim();
-        if !line.is_empty() {
+        {
+            let line = format.line_type.0.trim();
+            if !line.is_empty() {
+                return format_line_style(line, entity.construction, entity.centerline);
+            }
+        }
+        if let Some(line) = block_override
+            .and_then(|o| o.definition_line_type)
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+        {
             return format_line_style(line, entity.construction, entity.centerline);
         }
     }
@@ -105,20 +138,42 @@ pub(super) fn format_line_style(
     }
 }
 
+#[cfg(test)]
 pub(super) fn entity_line_width(
     sketch: &ViewportSketchDisplay,
     entity: &SketchDisplayEntity,
     show_format: bool,
 ) -> f64 {
+    entity_line_width_with_override(sketch, entity, show_format, None)
+}
+
+pub(super) fn entity_line_width_with_override(
+    sketch: &ViewportSketchDisplay,
+    entity: &SketchDisplayEntity,
+    show_format: bool,
+    block_override: Option<BlockLineOverride<'_>>,
+) -> f64 {
     if !show_format {
         return 1.0;
     }
-    sketch
+    if let Some(weight) = block_override
+        .and_then(|o| o.instance_line_weight)
+        .filter(|weight| *weight > 0.0)
+    {
+        return (1.0 + f64::from(weight) * 2.0).clamp(1.0, 10.0);
+    }
+    if let Some(format) = sketch
         .geometry
         .entity_format_overrides()
         .get(&entity.entity)
         .filter(|format| format.line_weight > 0.0)
-        .map_or(1.0, |format| {
-            (1.0 + format.line_weight * 2.0).clamp(1.0, 10.0)
+    {
+        return (1.0 + format.line_weight * 2.0).clamp(1.0, 10.0);
+    }
+    block_override
+        .and_then(|o| o.definition_line_weight)
+        .filter(|weight| *weight > 0.0)
+        .map_or(1.0, |weight| {
+            (1.0 + f64::from(weight) * 2.0).clamp(1.0, 10.0)
         })
 }

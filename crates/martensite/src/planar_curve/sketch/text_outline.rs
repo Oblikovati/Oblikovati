@@ -141,7 +141,7 @@ fn sketch_font(style: &SketchTextStyle, size: f64, width: f32) -> Result<StdPrsB
     Ok(font)
 }
 
-fn resolve_sketch_font(
+pub(super) fn resolve_sketch_font(
     family: &str,
     aspect: martensite_tkservice::font::FontFontAspect,
     size: f64,
@@ -155,17 +155,23 @@ fn resolve_sketch_font(
     if font.is_valid() {
         return Ok(font);
     }
-    if family.eq_ignore_ascii_case("Tahoma") {
-        for fallback in ["Noto Sans", "DejaVu Sans", "sans-serif"] {
-            let candidate = StdPrsBRepFont::from_name(
-                &native_string(fallback)?,
-                aspect,
-                size,
-                FontStrictLevel::Any,
-            );
-            if candidate.is_valid() {
-                return Ok(candidate);
-            }
+    let fallbacks: &[&str] =
+        if family.eq_ignore_ascii_case("Tahoma") || family.eq_ignore_ascii_case("Arial") {
+            &["Liberation Sans", "Noto Sans", "DejaVu Sans", "sans-serif"]
+        } else if family.eq_ignore_ascii_case("Times New Roman") {
+            &["Liberation Serif", "Noto Serif", "DejaVu Serif", "serif"]
+        } else {
+            &[]
+        };
+    for fallback in fallbacks {
+        let candidate = StdPrsBRepFont::from_name(
+            &native_string(fallback)?,
+            aspect,
+            size,
+            FontStrictLevel::Any,
+        );
+        if candidate.is_valid() {
+            return Ok(candidate);
         }
     }
     Err(format!(
@@ -241,7 +247,7 @@ fn working_baseline_advance(
     })
 }
 
-fn native_string(value: &str) -> Result<String8, String> {
+pub(super) fn native_string(value: &str) -> Result<String8, String> {
     let length = i32::try_from(value.len()).map_err(|_| {
         format!(
             "sketch text byte count {}: expected an i32 length",
@@ -308,7 +314,7 @@ fn sample_glyph_edges(
     Ok(paths)
 }
 
-fn edge_samples(
+pub(super) fn edge_samples(
     edge: &topods::Shape,
     options: SketchSamplingOptionsV1,
 ) -> Result<Vec<[f64; 2]>, String> {
@@ -395,7 +401,7 @@ fn closest_glyph_point(shape: &topods::Shape, [x, y]: [f64; 2]) -> Result<[f64; 
 
 /// Standard CAD font aliases that Fontconfig/OS font managers resolve when physical
 /// platform fonts are absent.
-const STANDARD_FONT_ALIASES: [&str; 2] = ["Arial", "Tahoma"];
+const STANDARD_FONT_ALIASES: [&str; 3] = ["Arial", "Tahoma", "Times New Roman"];
 
 /// List registered fonts for the sketch editor. For example, offer the returned
 /// family names beside the system-default choice in a font picker.
