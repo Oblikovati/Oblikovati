@@ -12,6 +12,15 @@ macro_rules! sketch_geometry_format_work_methods {
                 "sketch geometry format {action:?}: expected an active sketch owner"
             ))
         }
+        /// Apply a 2D sketch Points Import action from the ribbon or Open dialog.
+        fn sketch_points_import_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiSketchPointsImportAction,
+        ) -> Result<bool, String> {
+            Err(format!(
+                "sketch points import {action:?}: expected an active sketch owner"
+            ))
+        }
         /// Apply a sketch block placement or definition edit action from the GUI.
         fn sketch_block_from_gui(
             &mut self,
@@ -36,6 +45,12 @@ macro_rules! sketch_geometry_format_owner_methods {
             action: &oblikovati_gui::GuiSketchGeometryFormatAction,
         ) -> Result<bool, String> {
             self.apply_gui_sketch_geometry_format(action)
+        }
+        fn sketch_points_import_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiSketchPointsImportAction,
+        ) -> Result<bool, String> {
+            self.apply_gui_sketch_points_import(action)
         }
         fn sketch_block_from_gui(
             &mut self,

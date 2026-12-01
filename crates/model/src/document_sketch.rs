@@ -98,6 +98,7 @@ pub struct DocumentSketches {
     sketches: Vec<PlacedSketch>,
     block_definitions: Vec<SketchBlockDefinition>,
     spatial_sketches: Vec<crate::spatial_sketch::SpatialSketch>,
+    hide_format_display: bool,
 }
 /// One authored placed sketch, without solver or normal caches.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -235,7 +236,8 @@ impl PlacedSketch {
 impl DocumentSketches {
     /// Compare exact authored contents for dirty/history decisions; example: `baseline.same_recipe(&candidate)`.
     pub fn same_recipe(&self, other: &Self) -> bool {
-        self.spatial_sketches.len() == other.spatial_sketches.len()
+        self.hide_format_display == other.hide_format_display
+            && self.spatial_sketches.len() == other.spatial_sketches.len()
             && self
                 .spatial_sketches
                 .iter()

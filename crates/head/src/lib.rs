@@ -20,6 +20,7 @@ mod clock;
 mod native_services;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod part_view_display;
+mod sketch_points_xlsx;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "../../gui/src/test_context.rs"]
 mod test_context;

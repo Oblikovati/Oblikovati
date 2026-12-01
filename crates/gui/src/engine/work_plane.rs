@@ -60,6 +60,14 @@ pub(super) fn sync_offset_plane(
     if selected.iter().any(|action| {
         matches!(
             action,
+            GuiShellAction::SketchPointsImport(crate::GuiSketchPointsImportAction::Open)
+        )
+    }) {
+        create_dialogs.sketch_points_import.open(commands);
+    }
+    if selected.iter().any(|action| {
+        matches!(
+            action,
             GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenInsertPoints)
         )
     }) {

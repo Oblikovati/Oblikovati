@@ -169,6 +169,37 @@ pub(super) fn sketch_create_controls(
         icons,
     );
 }
+pub(super) fn sketch_insert_controls(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    muted_icon_commands(
+        ui,
+        origin,
+        icons,
+        &[("Image", Some(crate::icons::IconGlyph::InsertImage))],
+        false,
+    );
+    let (position, size) = icons.appearance.cell(1);
+    icons.cursor(ui, origin, position);
+    icons.command_button(
+        ui,
+        "Points",
+        GuiShellAction::SketchPointsImport(crate::GuiSketchPointsImportAction::Open),
+        state,
+        size,
+        actions,
+    );
+    if ui.is_item_hovered() {
+        ui.tooltip_text(
+            "Import Points\nCreates sketch points, lines, or a spline from a spreadsheet.",
+        );
+    }
+}
+
 pub(super) fn draw_start_sketch_split(
     ui: &Ui,
     state: &GuiCommandState,

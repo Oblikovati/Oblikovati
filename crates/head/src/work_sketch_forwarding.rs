@@ -100,6 +100,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.apply_sketch_geometry_format_from_gui(action)
         }
+        fn sketch_points_import_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiSketchPointsImportAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_points_import_from_gui(action)
+        }
         fn delete_sketch_relation_from_gui(&mut self, id: u64) -> Result<bool, String> {
             self.$owner.delete_sketch_relation_from_gui(id)
         }

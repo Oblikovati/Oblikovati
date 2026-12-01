@@ -234,7 +234,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             crate::GuiSpatialSketchAction::StartPoint
             | crate::GuiSpatialSketchAction::RepeatPoint
             | crate::GuiSpatialSketchAction::OpenInsertPoints,
-        ) => IconGlyph::Point,
+        )
+        | GuiShellAction::SketchPointsImport(crate::GuiSketchPointsImportAction::Open) => {
+            IconGlyph::Point
+        }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ToggleCenterPointMode) => {
             IconGlyph::CenterPoint
         }

@@ -23,6 +23,7 @@ pub(crate) mod inspect;
 #[path = "line/mod.rs"]
 pub(crate) mod line;
 pub(crate) mod marking_menu;
+pub(crate) mod points_import_dialog;
 pub(crate) mod polygon;
 #[path = "precise-input/mod.rs"]
 pub(crate) mod precise_input;

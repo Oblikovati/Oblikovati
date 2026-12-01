@@ -52,6 +52,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "pattern-circular",
     "perpendicular",
     "point",
+    "points-import",
     "polygon",
     "precise-input",
     "project-cut-edges",

@@ -82,6 +82,7 @@ pub(super) struct CreateFeatureDialogs {
     pub(super) freeform_mirror: crate::freeform_mirror_dialog::FreeformMirrorDialog,
     pub(super) shape_generator: crate::shape_generator::ShapeGeneratorDialogs,
     pub(super) helical_curve: crate::helical_curve_dialog::HelicalCurveDialog,
+    pub(super) sketch_points_import: crate::sketch::points_import_dialog::SketchPointsImportDialog,
     pub(super) section_view: crate::application::section_view::SectionViewUi,
 }
 
@@ -254,6 +255,7 @@ impl CreateFeatureDialogs {
             || self.extract_ifeature.is_opening()
             || self.insert_ifeature.is_opening()
             || self.helical_curve.is_opening()
+            || self.sketch_points_import.is_opening()
     }
 
     pub(super) fn close_all(&mut self, actions: &mut Vec<GuiShellAction>) {
@@ -323,6 +325,7 @@ impl CreateFeatureDialogs {
         self.freeform_mirror.close(actions);
         self.shape_generator.close(actions);
         self.helical_curve.close(actions);
+        self.sketch_points_import.close();
     }
     pub(super) fn draw(
         &mut self,
@@ -414,6 +417,7 @@ impl CreateFeatureDialogs {
         self.freeform_mirror.panel(ui, commands, ctx, selected);
         self.shape_generator.panel(ui, commands, ctx.0, selected);
         self.helical_curve.panel(ui, commands, ctx.0, selected);
+        self.sketch_points_import.draw(ui, commands, selected);
         self.section_view.draw(ui, commands, selected);
     }
 

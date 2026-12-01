@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #[path = "owner_sketch_geometry_format.rs"]
 pub(super) mod geometry_format;
+#[path = "owner_sketch_points_import.rs"]
+pub(super) mod points_import;
 use super::*;
 use oblikovati_model::sketch::SketchCurveFormat;
 impl<

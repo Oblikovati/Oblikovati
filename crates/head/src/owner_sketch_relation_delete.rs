@@ -260,7 +260,10 @@ impl<
         {
             return false;
         }
-        self.sketch_memory.context = None;
+        let retired = self.sketch_memory.context.take();
+        if let Some(context) = retired {
+            self.record_spline_dismiss_candidate_cue(&context);
+        }
         if self.sketch_tool.is_none() && self.active_sketch_edit().is_some() {
             self.command_notice = Some(DesktopCommandNotice::Ready);
         }
