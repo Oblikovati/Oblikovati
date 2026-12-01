@@ -121,7 +121,7 @@ fn given_create_yz_fractional_p2_reopen(world: &mut ApplicationWorld) {
 }
 
 #[given("the reopened pattern with retained fractional count")]
-fn given_reopened_fractional(world: &mut ApplicationWorld) {
+fn given_reopened_fractional(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -157,7 +157,7 @@ fn given_recovered_count_3(world: &mut ApplicationWorld) {
 }
 
 #[given("recovered pending count 3 with Fitted enabled")]
-fn given_assert_recovered_3(world: &mut ApplicationWorld) {
+fn given_assert_recovered_3(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -169,7 +169,7 @@ fn when_distance_neg_10_ok(world: &mut ApplicationWorld) {
 
 #[then("the field is red and an out-of-range modal appears")]
 #[then("the same out-of-range modal appears")]
-fn then_out_of_range_modal(world: &mut ApplicationWorld) {
+fn then_out_of_range_modal(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::WARNING_WIN).is_some());
 }
 
@@ -181,7 +181,7 @@ fn when_dismiss_and_clear_fitted(world: &mut ApplicationWorld) {
 }
 
 #[then("the overlapping preview redistributes while -10 remains red")]
-fn then_neg_10_remains_red(world: &mut ApplicationWorld) {
+fn then_neg_10_remains_red(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -201,7 +201,7 @@ fn given_rejected_neg_spacing_trial(world: &mut ApplicationWorld) {
 }
 
 #[given("the rejected negative spacing trial with pending count 3 and Fitted cleared")]
-fn given_assert_warning_open(world: &mut ApplicationWorld) {
+fn given_assert_warning_open(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::WARNING_WIN).is_some());
 }
 
@@ -232,6 +232,6 @@ fn given_fractional_p2_trials_cancelled(world: &mut ApplicationWorld) {
 
 #[given("count 2.5 has been accepted and the later negative trials cancelled")]
 #[given("the pattern editor is closed")]
-fn given_assert_editor_closed(world: &mut ApplicationWorld) {
+fn given_assert_editor_closed(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_none());
 }

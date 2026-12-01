@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+#[path = "owner_sketch_acad_import.rs"]
+pub(crate) mod sketch_acad_import;
+#[path = "owner_sketch_circular_pattern.rs"]
+pub(crate) mod sketch_circular_pattern;
 #[path = "owner_sketch_copy.rs"]
 pub(crate) mod sketch_copy;
+#[path = "owner_sketch_doctor.rs"]
+pub(crate) mod sketch_doctor;
 #[path = "owner_sketch_extend.rs"]
 pub(crate) mod sketch_extend;
 #[path = "owner_sketch_mirror.rs"]
@@ -86,7 +92,10 @@ impl<
             Some(SketchToolState::Split(tool)) => tool.edit,
             Some(SketchToolState::Offset(tool)) => tool.edit,
             Some(SketchToolState::Mirror(tool)) => tool.edit,
+            Some(SketchToolState::CircularPattern(tool)) => tool.edit,
             Some(SketchToolState::ProjectGeometry(tool)) => tool.edit,
+            Some(SketchToolState::CloseLoop(tool)) => tool.edit,
+            Some(SketchToolState::SplineCloseLoop(tool)) => tool.edit,
             _ => return Ok(()),
         };
         if !self.files.workspace().documents().contains(&edit.document) {
@@ -153,6 +162,9 @@ impl<
             Some(SketchToolState::Polygon(tool)) => {
                 self.process_sketch_polygon(tool, event, window)
             }
+            Some(SketchToolState::EquationCurve(tool)) => {
+                self.process_sketch_equation_curve(tool, event, window)
+            }
             Some(SketchToolState::BridgeCurve(tool)) => {
                 self.process_sketch_bridge_curve(tool, event, window)
             }
@@ -170,6 +182,9 @@ impl<
             Some(SketchToolState::Split(tool)) => self.process_sketch_split(tool, event, window),
             Some(SketchToolState::Offset(tool)) => self.process_sketch_offset(tool, event, window),
             Some(SketchToolState::Mirror(tool)) => self.process_sketch_mirror(tool, event, window),
+            Some(SketchToolState::CircularPattern(tool)) => {
+                self.process_sketch_circular_pattern(tool, event, window)
+            }
             Some(SketchToolState::ProjectGeometry(tool)) => {
                 self.process_sketch_project_geometry(tool, event, window)
             }
@@ -187,8 +202,20 @@ impl<
             }
             Some(SketchToolState::Measure(tool)) => self.process_measure_event(tool, event, window),
             Some(SketchToolState::Region(tool)) => self.process_region_event(tool, event, window),
+            Some(SketchToolState::SketchDoctor(tool)) => {
+                self.process_sketch_doctor_event(tool, event)
+            }
+            Some(SketchToolState::CloseLoop(tool)) => {
+                self.process_close_loop_event(tool, event, window)
+            }
+            Some(SketchToolState::AcadImport(tool)) => {
+                self.process_sketch_acad_import_event(tool, event)
+            }
             Some(SketchToolState::InsertSplinePoint(tool)) => {
                 self.process_insert_point_event(tool, event, window)
+            }
+            Some(SketchToolState::SplineCloseLoop(tool)) => {
+                self.process_spline_close_loop_event(tool, event, window)
             }
             None => {
                 if self.process_sketch_pattern_pick(event, window) {

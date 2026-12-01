@@ -38,7 +38,7 @@ fn given_circ_boundary_4x2(world: &mut ApplicationWorld) {
 }
 
 #[given("the small circle is selected as Geometry and both direction references are set")]
-fn given_assert_small_circle_both_dirs(world: &mut ApplicationWorld) {
+fn given_assert_small_circle_both_dirs(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -102,7 +102,6 @@ fn given_assert_boundary_selected(world: &mut ApplicationWorld) {
 }
 
 #[when("Include using occurrence base points is selected")]
-#[when("occurrence-base-point inclusion is selected")]
 fn when_select_base_points_inclusion(world: &mut ApplicationWorld) {
     h::expand_options(world);
     h::click_dialog(world, "Include using occurrence base points");
@@ -148,12 +147,6 @@ fn then_third_col_red_dashed(world: &mut ApplicationWorld) {
         "expected >=4 excluded outlines, got {}",
         excluded.len()
     );
-}
-
-#[when("Include Centroids is selected")]
-fn when_select_include_centroids(world: &mut ApplicationWorld) {
-    h::expand_options(world);
-    h::click_dialog(world, "Include Centroids");
 }
 
 #[then("that sampled circle is continuous")]
@@ -236,7 +229,7 @@ fn given_accept_centroids_reopen(world: &mut ApplicationWorld) {
 }
 
 #[given("the accepted centroid-filtered pattern is open in Edit Pattern")]
-fn given_assert_centroid_edit_open(world: &mut ApplicationWorld) {
+fn given_assert_centroid_edit_open(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -270,7 +263,7 @@ fn given_accept_geometry_reopen(world: &mut ApplicationWorld) {
 }
 
 #[given("Edit Pattern shows Include Geometry with counts 4 ul and 2 ul and spacings 10.000 mm")]
-fn given_assert_include_geometry_open(world: &mut ApplicationWorld) {
+fn given_assert_include_geometry_open(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -327,7 +320,7 @@ fn given_create_boundary_pattern_and_point_reopen(world: &mut ApplicationWorld) 
 
 #[given("Point creation has placed a point inside the circular boundary")]
 #[given("Edit Pattern is reopened")]
-fn given_assert_point_and_reopen(world: &mut ApplicationWorld) {
+fn given_assert_point_and_reopen(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -346,6 +339,6 @@ fn then_point_selector_still_active(world: &mut ApplicationWorld) {
 }
 
 #[then("the uncommitted editor closes")]
-fn then_uncommitted_editor_closes(world: &mut ApplicationWorld) {
+fn then_uncommitted_editor_closes(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_none());
 }

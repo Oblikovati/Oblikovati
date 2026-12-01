@@ -104,13 +104,9 @@ impl<
         } else if !browser.bodies.is_empty() {
             browser.appearances = self.gui_appearance_choices(document, None)?;
         }
-        browser.selected_feature = self
-            .files
-            .workspace()
-            .session(document)
-            .ok()
-            .and_then(|session| session.selected_browser_feature());
         if let Ok(session) = self.files.workspace().session(document) {
+            browser.selected_feature = session.selected_browser_feature();
+            browser.selected_features = session.selected_browser_features();
             browser.selected_body = session.selected_browser_body().map(|(_, feature)| feature);
             browser.root_selected = session.browser_root_selected();
         }
@@ -159,19 +155,14 @@ fn populate_browser(
     browser.model_states = snapshot.model_states.clone();
     super::owner_blend::owner_ipart::populate_ipart_browser(browser, snapshot);
     browser.part_design_views = snapshot.part_design_views.clone();
-    browser.block_definitions = snapshot
-        .sketches
-        .block_definitions()
-        .iter()
-        .map(|definition| definition.name().to_owned())
-        .collect();
-    browser.block_instances = browser_block_instances(snapshot)?;
+    owner_browser_blocks::populate_browser_blocks(browser, snapshot)?;
     browser.rectangular_patterns = browser_rectangular_patterns(snapshot);
     browser.sketches = snapshot
         .sketches
         .sketches()
         .iter()
         .enumerate()
+        .filter(|(_, sketch)| !sketch.name().starts_with("__block_edit_"))
         .map(|(index, sketch)| browser_row(sketch, index))
         .chain(
             snapshot
@@ -219,6 +210,8 @@ fn populate_browser(
         super::owner_blend::owner_spatial_sketch::line::silhouette::browser_silhouette_curves(
             snapshot,
         );
+    browser.equation_curves =
+        super::sketch_tools_gui::equation_curve::ops::browser_equation_curves(snapshot);
     browser.revolve_edits = super::owner_blend::owner_revolve::edit_seeds(snapshot);
     browser.coil_edits = super::owner_blend::owner_coil::edit_seeds(snapshot);
     browser.emboss_edits = super::owner_blend::owner_emboss::edit_seeds(snapshot);
@@ -382,27 +375,8 @@ fn browser_rectangular_patterns(
     }
     rows
 }
-fn browser_block_instances(
-    snapshot: &oblikovati_model::history::DocumentSnapshot,
-) -> Result<Vec<oblikovati_gui::GuiBrowserBlockInstance>, String> {
-    let mut rows = Vec::new();
-    for sketch in snapshot.sketches.sketches() {
-        for instance in sketch.block_instances() {
-            rows.push(oblikovati_gui::GuiBrowserBlockInstance {
-                sketch: sketch.id(),
-                id: instance.id(),
-                definition: instance.definition().into(),
-                ordinal: instance.ordinal().ok_or_else(|| {
-                    format!(
-                        "block instance {:?}: expected an assigned browser number",
-                        instance.id()
-                    )
-                })?,
-            });
-        }
-    }
-    Ok(rows)
-}
+#[path = "owner_browser_blocks.rs"]
+mod owner_browser_blocks;
 #[path = "owner_browser_kind.rs"]
 mod owner_browser_kind;
 use owner_browser_kind::feature_kind_name;
@@ -431,6 +405,7 @@ fn extended_feature_name(
             SketchPrismExtent::ToFace { .. } => "To Face",
             SketchPrismExtent::FromTo { .. } => "From–To",
             SketchPrismExtent::DistanceFromPlane { .. } => "Distance from Plane",
+            SketchPrismExtent::Directional { .. } => "Directional",
         };
         return Some(format!("{operation}, {label}"));
     }

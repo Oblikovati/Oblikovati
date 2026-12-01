@@ -4,10 +4,9 @@ use super::super::super::{ApplicationWorld, diagnostics};
 use super::helpers as h;
 use crate::work_sketch::HeadSketchWork as _;
 use cucumber::{given, then, when};
-use oblikovati_viewport::ViewportPhysicalKey;
 
 #[given(
-    regex = r"^a (?:writable )?copy of `(fixtures/cad/sketch-pattern-(?:rectangular|circular)/[^`]+)` is open with Sketch1 being edited in (?:FRONT|RIGHT) view$"
+    regex = r"^a (?:writable )?copy of `(fixtures/cad/sketch-pattern-rectangular/[^`]+)` is open with Sketch1 being edited in (?:FRONT|RIGHT) view$"
 )]
 fn given_open_pattern_fixture(world: &mut ApplicationWorld, path: String) {
     h::open_fixture(world, &path);
@@ -42,7 +41,7 @@ fn given_open_select_circle_and_both_dirs(world: &mut ApplicationWorld) {
 }
 
 #[given("the pattern dialog is open with the circle and both direction references selected")]
-fn given_dialog_open_both_dirs(world: &mut ApplicationWorld) {
+fn given_dialog_open_both_dirs(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -103,7 +102,7 @@ fn given_open_circle_dir1_2_10(world: &mut ApplicationWorld) {
 }
 
 #[given("the user have selected a seed circle and Direction 1 with count 2 and spacing 10 mm")]
-fn given_selected_seed_dir1_2_10(world: &mut ApplicationWorld) {
+fn given_selected_seed_dir1_2_10(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -120,26 +119,13 @@ fn then_count_red_no_preview(world: &mut ApplicationWorld) {
     );
 }
 
-#[then("a modal reports The expression evaluates out of the expected range")]
-fn then_modal_out_of_range(world: &mut ApplicationWorld) {
-    assert!(
-        diagnostics::window_geometry(h::WARNING_WIN).is_some(),
-        "expected range warning modal"
-    );
-    let text = h::squeeze(&world.window_text(h::WARNING_WIN));
-    assert!(
-        text.contains("Theexpressionevaluatesoutoftheexpectedrange"),
-        "unexpected warning text: {text}"
-    );
-}
-
 #[when("the user dismiss the modal")]
 fn when_dismiss_modal(world: &mut ApplicationWorld) {
     h::click_warning_ok(world);
 }
 
 #[then("the pattern dialog remains open with invalid count selected")]
-fn then_dialog_remains_open(world: &mut ApplicationWorld) {
+fn then_dialog_remains_open(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -204,16 +190,6 @@ fn then_six_circle_remains(world: &mut ApplicationWorld) {
     assert_eq!(g.rectangular_patterns().len(), 1);
 }
 
-fn press_ctrl_z(world: &mut ApplicationWorld) {
-    world.key(ViewportPhysicalKey::Z, true);
-    world.pump(Vec::new());
-}
-
-fn press_ctrl_y(world: &mut ApplicationWorld) {
-    world.key(ViewportPhysicalKey::Y, true);
-    world.pump(Vec::new());
-}
-
 #[then("the pattern entry and five copied circles disappear")]
 fn then_pattern_and_five_disappear(world: &mut ApplicationWorld) {
     let g = h::sketch_geometry(world);
@@ -244,7 +220,7 @@ fn given_open_3x2_10_5_preview(world: &mut ApplicationWorld) {
 
 #[given("the selected seed has counts 3 and 2 and entered distances 10 mm and 5 mm")]
 #[given("Associative is checked and Fitted is unchecked")]
-fn given_noop_preview_state(world: &mut ApplicationWorld) {
+fn given_noop_preview_state(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -283,11 +259,6 @@ fn then_suppressed_outline_present(world: &mut ApplicationWorld) {
     assert!(!outlines.is_empty(), "expected suppressed outline");
 }
 
-#[when("the user disable Fitted")]
-fn when_disable_fitted(world: &mut ApplicationWorld) {
-    h::click_dialog(world, "Fitted");
-}
-
 #[then("that occurrence remains suppressed at its redistributed position")]
 fn then_remains_suppressed(world: &mut ApplicationWorld) {
     let outlines = h::pattern_overlay(world).suppressed_outlines;
@@ -318,19 +289,8 @@ fn then_preview_additional_col(world: &mut ApplicationWorld) {
 }
 
 #[then("the edit dialog closes")]
-fn then_edit_dialog_closes(world: &mut ApplicationWorld) {
+fn then_edit_dialog_closes(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_none());
-}
-
-#[when("the user press Ctrl+Z followed directly by Ctrl+Y")]
-fn when_ctrl_z_then_y(world: &mut ApplicationWorld) {
-    press_ctrl_z(world);
-    press_ctrl_y(world);
-}
-
-#[when("the user reopen Edit Pattern")]
-fn when_reopen_edit_pattern(world: &mut ApplicationWorld) {
-    h::open_edit_pattern(world, 1);
 }
 
 #[then("Direction 1 count is 4 ul and spacing is 10 mm")]
@@ -345,14 +305,7 @@ fn then_dir2_2_5(world: &mut ApplicationWorld) {
     assert!(text.contains("2ul") && text.contains("5"), "saw: {text}");
 }
 
-#[when("the user click Cancel without changing properties")]
-#[when("the user click Cancel without changing values")]
-fn when_click_cancel_no_change(world: &mut ApplicationWorld) {
-    h::click_dialog(world, "Cancel");
-}
-
 #[then("the accepted pattern remains in the sketch")]
-#[then("the persisted pattern remains in the sketch")]
 fn then_pattern_remains(world: &mut ApplicationWorld) {
     assert!(!h::sketch_geometry(world).rectangular_patterns().is_empty());
 }

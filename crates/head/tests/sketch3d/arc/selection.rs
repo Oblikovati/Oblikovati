@@ -151,6 +151,27 @@ fn chooser_lists_point_then_curve(world: &mut ApplicationWorld) {
 
 #[when("the user chooses the Curve candidate")]
 fn choose_curve_candidate(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        let cue = world
+            .state()
+            .sketch_pick_cue
+            .clone()
+            .expect("expected 2D sketch pick cue");
+        let curve = cue
+            .candidates
+            .iter()
+            .find(|c| c.label == "Curve")
+            .expect("expected Curve candidate");
+        let _ = crate::work_sketch::HeadSketchWork::sketch_spline_from_gui(
+            &mut world.app().owner,
+            oblikovati_gui::GuiSplineAction::SelectPickCandidate {
+                entity: curve.entity,
+                handle: curve.handle,
+            },
+        );
+        world.pump(Vec::new());
+        return;
+    }
     let idx = spatial_state(world)
         .candidates
         .iter()

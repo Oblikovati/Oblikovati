@@ -10,7 +10,7 @@ use imgui::Ui;
 use oblikovati_model::{
     history::SketchRectangularPatternRequest,
     sketch::{
-        SketchEntityId, SketchPatternBoundary, SketchPatternBoundaryInclusion,
+        SketchEntityId, SketchPatternBoundaryInclusion, SketchRectangularPatternBoundary,
         SketchRectangularPatternOptions, axis_factor,
     },
 };
@@ -56,7 +56,7 @@ pub(crate) struct RectangularPatternDialog {
     pub(super) associative: bool,
     pub(super) fitted: bool,
     pub(super) suppressed: BTreeSet<[u32; 2]>,
-    pub(super) boundary: SketchPatternBoundary,
+    pub(super) boundary: SketchRectangularPatternBoundary,
     pub(super) options_expanded: bool,
     pub(super) range_warning_open: bool,
     pub(super) last_invalid_field: Option<InvalidField>,
@@ -96,14 +96,7 @@ impl RectangularPatternDialog {
         self.seed = preselected;
         self.stage = PatternToolStage::Geometry;
         self.dir_enabled = [has_preselected, false];
-        self.count_text = [
-            if has_preselected {
-                "2".into()
-            } else {
-                "2".into()
-            },
-            "1".into(),
-        ];
+        self.count_text = ["2".into(), "1".into()];
         self.spacing = ["10 mm".into(), "10 mm".into()];
         self.reverse = [false; 2];
         self.symmetric = [false; 2];
@@ -111,7 +104,7 @@ impl RectangularPatternDialog {
         self.associative = true;
         self.fitted = false;
         self.suppressed.clear();
-        self.boundary = SketchPatternBoundary::default();
+        self.boundary = SketchRectangularPatternBoundary::default();
         self.options_expanded = false;
         self.range_warning_open = false;
         self.last_invalid_field = None;
@@ -321,9 +314,9 @@ impl RectangularPatternDialog {
         let s0 = parse_numeric_length_prefix(&self.spacing[0]).unwrap_or(10.0) / 10.0;
         let s1 = parse_numeric_length_prefix(&self.spacing[1]).unwrap_or(10.0) / 10.0;
         let mut dirs = self.directions;
-        for axis in 0..2 {
+        for (axis, dir) in dirs.iter_mut().enumerate() {
             if self.reverse[axis] {
-                dirs[axis] = dirs[axis].map(|v| -v);
+                *dir = dir.map(|v| -v);
             }
         }
         let mut out = Vec::new();

@@ -169,7 +169,7 @@ impl<
             self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));
             return false;
         }
-        if tool.tool == crate::SketchPlacementTool::SplineInterpolation {
+        if super::sketch_tools_gui::spline_placement::is_spline_tool(tool.tool) {
             let completed = self.process_spline_placement_event(&mut tool, event, window);
             if !completed {
                 self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));
@@ -312,6 +312,7 @@ impl<
             self.command_notice = Some(DesktopCommandNotice::PlacementFailed { cause });
             return;
         }
+        tool.refresh_stage_preview(&self.sketch_construction);
         match self.resolved_placement_preview(tool) {
             Ok(preview) => {
                 tool.resolved_preview = preview;
@@ -418,25 +419,26 @@ impl<
         locks: Vec<Option<oblikovati_model::history::SketchPlacementFieldLock>>,
     ) -> Result<bool, String> {
         use super::placement::PlacementFailure;
-        match self.try_commit_sketch_placement(tool.document, tool.sketch, &recipe, &locks) {
-            Ok(_) => {}
-            Err(PlacementFailure::Choice(index)) => {
-                self.set_pending_dimension(
-                    tool,
-                    index,
-                    crate::placement_input::PendingDimensionPlacement::Recipe { recipe, locks },
-                )?;
-                return Ok(false);
+        if self.is_editing_block(tool.document, tool.sketch) {
+            self.commit_recipe_to_editing_block(tool.document, tool.sketch, &recipe)?;
+        } else {
+            match self.try_commit_sketch_placement(tool.document, tool.sketch, &recipe, &locks) {
+                Ok(_) => {}
+                Err(PlacementFailure::Choice(index)) => {
+                    let placement =
+                        crate::placement_input::PendingDimensionPlacement::Recipe { recipe, locks };
+                    self.set_pending_dimension(tool, index, placement)?;
+                    return Ok(false);
+                }
+                Err(PlacementFailure::Other(error)) => return Err(error),
             }
-            Err(PlacementFailure::Other(error)) => return Err(error),
         }
-        let generation = self
+        let session = self
             .files
             .workspace()
             .session(tool.document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
-        tool.restart(generation);
+            .map_err(|e| e.to_string())?;
+        tool.restart(session.generation());
         Ok(false)
     }
     pub(super) fn set_pending_dimension(

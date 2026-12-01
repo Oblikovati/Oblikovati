@@ -40,6 +40,7 @@ impl Sketch2D {
             .chain(self.splines.iter().map(|spline| spline.id()))
             .chain(self.offset_splines.iter().map(|offset| offset.id()))
             .chain(self.texts.iter().map(|text| text.id))
+            .chain(self.equation_curves.iter().map(|curve| curve.id))
             .collect()
     }
     pub(super) fn restore_entity_order(

@@ -66,6 +66,11 @@ impl DocumentEditHistory {
             .ok_or(HistoryError::Empty("redo"))
     }
 
+    /// Discard any pending redo steps when entering a new edit command.
+    pub fn clear_redo(&mut self) {
+        self.undone.clear();
+    }
+
     pub(super) fn require_closed(&self) -> Result<(), HistoryError> {
         if let Some(frame) = self.open.last() {
             return Err(HistoryError::Open(frame.token.clone()));

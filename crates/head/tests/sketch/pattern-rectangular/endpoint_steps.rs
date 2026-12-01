@@ -94,7 +94,7 @@ fn given_open_construction_line_and_horiz(world: &mut ApplicationWorld) {
 }
 
 #[given("a fresh line-pattern preview has a horizontal direction")]
-fn given_assert_line_preview(world: &mut ApplicationWorld) {
+fn given_assert_line_preview(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -160,7 +160,7 @@ fn given_three_priors_then_open_bp(world: &mut ApplicationWorld) {
 }
 
 #[given("the fresh preview uses occurrence-base-point inclusion")]
-fn given_assert_fresh_bp(world: &mut ApplicationWorld) {
+fn given_assert_fresh_bp(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -173,7 +173,7 @@ fn when_attempt_endpoint_ok_return(world: &mut ApplicationWorld) {
 }
 
 #[then("the panel remains open")]
-fn then_panel_remains_open(world: &mut ApplicationWorld) {
+fn then_panel_remains_open(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -191,7 +191,7 @@ fn given_three_priors_then_open_construction(world: &mut ApplicationWorld) {
 }
 
 #[given("the numeric line and horizontal direction are selected")]
-fn given_assert_numeric_line_selected(world: &mut ApplicationWorld) {
+fn given_assert_numeric_line_selected(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 

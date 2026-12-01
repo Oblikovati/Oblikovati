@@ -168,6 +168,20 @@ impl FileTypeList {
             ],
         }
     }
+    /// AutoCAD DWG/DXF drawing files offered by 2D Sketch Insert ACAD.
+    pub(crate) fn autocad_drawing() -> Self {
+        Self {
+            rows: vec![
+                (
+                    "AutoCAD Files (*.dwg;*.dxf)",
+                    FileFilter::Extensions(&["dwg", "dxf"]),
+                ),
+                ("AutoCAD DWG Files (*.dwg)", FileFilter::Extension("dwg")),
+                ("AutoCAD DXF Files (*.dxf)", FileFilter::Extension("dxf")),
+                (ALL_FILES, FileFilter::Everything),
+            ],
+        }
+    }
     /// Image formats accepted by the appearance image chooser.
     pub(crate) fn appearance_images() -> Self {
         Self {

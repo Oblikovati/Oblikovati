@@ -93,7 +93,13 @@ fn prepare_circular(request: AddSketchPatternArgs) -> Result<SketchCircularPatte
         seed,
         center,
         count,
+        count_value: None,
         angle,
+        fitted: true,
+        reverse: false,
+        symmetric: false,
+        associative: true,
+        boundary: None,
         suppressed: BTreeSet::new(),
     })
 }

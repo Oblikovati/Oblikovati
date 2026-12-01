@@ -57,16 +57,6 @@ fn when_reopen_and_edit(world: &mut ApplicationWorld) {
     world.pump(Vec::new());
 }
 
-#[when("the user open this pattern using Edit Pattern")]
-fn when_open_this_pattern(world: &mut ApplicationWorld) {
-    h::open_edit_pattern(world, 1);
-}
-
-#[when("the user expand its options")]
-fn when_expand_options(world: &mut ApplicationWorld) {
-    h::expand_options(world);
-}
-
 #[then(
     "the editor shows Direction 1 count 4 ul and spacing 10 mm; Direction 2 count 2 ul and spacing 5 mm; Associative checked and Fitted unchecked"
 )]
@@ -93,7 +83,7 @@ fn given_create_4x2_reopen(world: &mut ApplicationWorld) {
 
 #[given("the rectangular pattern has counts 4 and 2 with spacings 10 mm and 5 mm")]
 #[given("a rectangular pattern has counts 4 and 2 with spacings 10 mm and 5 mm")]
-fn given_editor_has_4x2(world: &mut ApplicationWorld) {
+fn given_editor_has_4x2(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -149,7 +139,7 @@ fn then_count_1_preview(world: &mut ApplicationWorld) {
 }
 
 #[then("the dialog closes without a validation message")]
-fn then_closes_no_warning(world: &mut ApplicationWorld) {
+fn then_closes_no_warning(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::WARNING_WIN).is_none());
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_none());
 }
@@ -255,20 +245,9 @@ fn given_reopened_dashed(world: &mut ApplicationWorld) {
     assert!(!h::pattern_overlay(world).suppressed_outlines.is_empty());
 }
 
-#[when("the user expand options and activate Suppress")]
-fn when_expand_activate_suppress(world: &mut ApplicationWorld) {
-    h::expand_options(world);
-    h::click_dialog(world, "Suppress");
-}
-
 #[when("the user click that occurrence boundary")]
 fn when_click_that_occurrence(world: &mut ApplicationWorld) {
     h::pick_sketch_cm(world, [0.0, 0.5]);
-}
-
-#[then("its preview becomes continuous")]
-fn then_preview_continuous(world: &mut ApplicationWorld) {
-    assert!(h::pattern_overlay(world).suppressed_outlines.is_empty());
 }
 
 #[then("the editor closes and the circle is continuous at that location")]
@@ -308,12 +287,6 @@ fn then_pattern_entry_returns(world: &mut ApplicationWorld) {
     assert!(world.state().sketch_at_ready);
 }
 
-#[when("the user reopen Edit Pattern and expand options")]
-fn when_reopen_and_expand(world: &mut ApplicationWorld) {
-    h::open_edit_pattern(world, 1);
-    h::expand_options(world);
-}
-
 #[then("counts 4 and 2 and spacings 10 and 5 millimeters are retained")]
 fn then_4_2_10_5_retained(world: &mut ApplicationWorld) {
     let text = h::squeeze(&world.window_text(h::PATTERN_WIN));
@@ -344,7 +317,7 @@ fn given_open_seed_and_horiz(world: &mut ApplicationWorld) {
 }
 
 #[given("a free circle and a horizontal Direction 1 reference in the fixture sketch")]
-fn given_free_circle_and_dir1(world: &mut ApplicationWorld) {
+fn given_free_circle_and_dir1(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 

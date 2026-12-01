@@ -88,3 +88,54 @@ pub(super) fn silhouette_curves(
     }
     ui.unindent();
 }
+
+pub(super) fn equation_curves(
+    ui: &Ui,
+    state: &GuiCommandState,
+    sketch: DocumentSketchId,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(browser) = &state.browser else {
+        return;
+    };
+    ui.indent();
+    for row in browser
+        .equation_curves
+        .iter()
+        .filter(|row| row.sketch == sketch)
+    {
+        let _id = ui.push_id(format!("equation-curve-2d-{}", row.id.0));
+        let position = ui.cursor_screen_pos();
+        let selected = state
+            .sketch_equation_curve
+            .as_ref()
+            .and_then(|eq| eq.editing_entity)
+            == Some(row.id);
+        let _ = crate::widget_abi::selectable(ui, "##equation-curve-2d", selected, true);
+        if ui.is_item_hovered() && ui.is_mouse_double_clicked(MouseButton::Left) {
+            actions.push(GuiShellAction::SketchEquationCurve(
+                crate::GuiSketchEquationCurveAction::EditExisting {
+                    sketch,
+                    entity: row.id,
+                },
+            ));
+        }
+        if let Some(_popup) = ui.begin_popup_context_item()
+            && ui.menu_item("Edit Equation Curve")
+        {
+            actions.push(GuiShellAction::SketchEquationCurve(
+                crate::GuiSketchEquationCurveAction::EditExisting {
+                    sketch,
+                    entity: row.id,
+                },
+            ));
+        }
+        crate::widget_abi::literal_text(
+            ui,
+            position,
+            ui.style_color(StyleColor::Text),
+            &format!("Equation Curve{}", row.ordinal),
+        );
+    }
+    ui.unindent();
+}

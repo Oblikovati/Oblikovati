@@ -126,6 +126,16 @@ fn when_click_ok(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if world.state().sketch_circular_pattern.is_some() {
+        let at = diagnostics::pointer_pixels(
+            world
+                .run_in_window("Circular Pattern###sketch-circular-pattern", "OK")
+                .center(),
+        );
+        world.click(at);
+        world.pump(Vec::new());
+        return;
+    }
     if world
         .state()
         .sketch_polygon

@@ -267,12 +267,7 @@ impl<
     ) -> Result<bool, String> {
         self.apply_dimension_intent(action)
     }
-    fn toggle_sketch_format_from_gui(
-        &mut self,
-        format: oblikovati_model::sketch::SketchCurveFormat,
-    ) -> Result<bool, String> {
-        self.toggle_gui_sketch_format(format)
-    }
+    crate::work_sketch_geometry_format::sketch_geometry_format_owner_methods!();
     fn place_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
         self.start_block_placement(name)
     }
@@ -359,6 +354,12 @@ impl<
     fn sketch_polygon_from_gui(&mut self, action: GuiSketchPolygonAction) -> Result<bool, String> {
         self.sketch_polygon_command(action)
     }
+    fn sketch_equation_curve_from_gui(
+        &mut self,
+        action: GuiSketchEquationCurveAction,
+    ) -> Result<bool, String> {
+        self.sketch_equation_curve_command(action)
+    }
     fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
         self.dismiss_sketch_placement_failure_command()
     }
@@ -385,6 +386,9 @@ impl<
     }
     fn sketch_mirror_from_gui(&mut self, action: GuiSketchMirrorAction) -> Result<bool, String> {
         self.sketch_mirror_command(action)
+    }
+    fn sketch_circ_pattern(&mut self, a: GuiSketchCircularPatternAction) -> Result<bool, String> {
+        self.sketch_circular_pattern_command(a)
     }
     fn sketch_curvature_from_gui(&mut self, action: GuiCurvatureAction) -> Result<bool, String> {
         self.sketch_curvature_command(action)
@@ -437,28 +441,24 @@ impl<
             GuiSketchTool::BridgeCurve => self.start_sketch_bridge_curve(document, sketch)?,
             GuiSketchTool::Text => self.start_sketch_text(document, sketch)?,
             GuiSketchTool::Polygon => self.start_sketch_polygon(document, sketch)?,
+            GuiSketchTool::EquationCurve => self.start_sketch_equation_curve(document, sketch)?,
             _ => {
-                let scale = self
-                    .files
-                    .workspace()
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot()
-                    .parameters
-                    .units()
-                    .working_scale();
+                let ws = self.files.workspace();
+                let s = ws.session(document).map_err(|c| c.to_string())?;
+                let scale = s.snapshot().parameters.units().working_scale();
                 self.start_sketch_placement(document, sketch, gui_placement_tool(tool, scale)?)?;
             }
         }
+        self.remember_circle_tool(tool);
         self.sketch_memory.repeat_command = Some(GuiSketchRepeat::Placement(tool));
         Ok(true)
     }
     fn edit_sketch_from_gui(&mut self, start: bool) -> Result<bool, String> {
-        if !start {
-            self.finish_sketch_edit()?;
-            return Ok(true);
+        if start {
+            self.start_sketch_on_plane_from_gui(GuiOriginPlaneKind::Xy)
+        } else {
+            self.finish_editing_block_or_sketch()
         }
-        self.start_sketch_on_plane_from_gui(GuiOriginPlaneKind::Xy)
     }
     fn decline_sketch_edit(&mut self, cause: String) -> Result<(), String> {
         if let Some((document, _, _)) = self.sketch_edit.as_ref() {
@@ -480,15 +480,16 @@ impl<
         let opened = self.sketch_opened_while_hidden().or(sweep);
         let active = self.active_sketch_edit().map(|e| e.sketch).or(sweep);
         let curvature = self.curvature_scene();
-        self.sketch_scenes.refresh(
-            &mut self.files,
-            &mut self.part_scenes,
-            opened,
-            active,
-            curvature,
-        )
+        let (f, p) = (&mut self.files, &mut self.part_scenes);
+        self.sketch_scenes.refresh(f, p, opened, active, curvature)
     }
     fn set_sketch_overlays(&mut self, visible: bool) -> bool {
         self.sketch_scenes.set_overlays_visible(visible)
+    }
+    fn sketch_acad_import_from_gui(
+        &mut self,
+        action: oblikovati_gui::GuiSketchAcadImportAction,
+    ) -> Result<bool, String> {
+        DesktopOwner::sketch_acad_import_from_gui(self, action)
     }
 }

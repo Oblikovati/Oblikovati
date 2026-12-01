@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `features/sketch` on the same native window and owner as the application scenarios.
 use super::*;
+#[path = "acad-import/mod.rs"]
+mod acad_import;
 #[path = "arc-center-point/steps.rs"]
 mod arc_center_point;
 #[path = "arc-tangent/steps.rs"]
@@ -9,6 +11,8 @@ mod arc_tangent;
 mod arc_three_point;
 #[path = "auto-dimension/steps.rs"]
 mod auto_dimension;
+#[path = "block-properties/mod.rs"]
+mod block_properties;
 #[path = "bridge-curve/steps.rs"]
 mod bridge_curve;
 #[path = "centerline/steps.rs"]
@@ -89,6 +93,8 @@ mod copy_helpers;
 mod copy_hourglass_steps;
 #[path = "copy/precise_steps.rs"]
 mod copy_precise_steps;
+#[path = "create-block/mod.rs"]
+mod create_block;
 #[path = "degrees-of-freedom/steps.rs"]
 mod degrees_of_freedom;
 #[path = "dimension-aligned/steps.rs"]
@@ -127,6 +133,18 @@ mod equal_circles;
 #[cfg(target_os = "linux")]
 #[path = "equal/fixtures.rs"]
 mod equal_fixtures;
+#[path = "equation-curve/creation_steps.rs"]
+mod equation_curve_creation_steps;
+#[path = "equation-curve/editing_steps.rs"]
+mod equation_curve_editing_steps;
+#[path = "equation-curve/helpers.rs"]
+mod equation_curve_helpers;
+#[path = "equation-curve/polar_steps.rs"]
+mod equation_curve_polar_steps;
+#[path = "equation-curve/selection_context_steps.rs"]
+mod equation_curve_selection_context_steps;
+#[path = "equation-curve/selection_steps.rs"]
+mod equation_curve_selection_steps;
 #[path = "explode-block/steps.rs"]
 mod explode_block;
 #[path = "explode-block/history.rs"]
@@ -152,6 +170,8 @@ mod fix_move_steps;
 pub(super) mod fixtures;
 #[path = "fixtures_midpoint.rs"]
 mod fixtures_midpoint;
+#[path = "geometry-format/mod.rs"]
+mod geometry_format;
 #[path = "geometry-properties/steps.rs"]
 mod geometry_properties;
 #[cfg(target_os = "linux")]
@@ -163,6 +183,8 @@ mod horizontal_points;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/targets.rs"]
 mod horizontal_targets;
+#[path = "insert-block/mod.rs"]
+mod insert_block;
 #[path = "line/steps.rs"]
 mod line;
 #[path = "line-midpoint/native.rs"]
@@ -226,6 +248,8 @@ mod parallel_fixtures;
 #[cfg(target_os = "linux")]
 #[path = "parallel/history.rs"]
 mod parallel_history;
+#[path = "pattern-circular/mod.rs"]
+mod pattern_circular;
 #[path = "pattern-rectangular/mod.rs"]
 mod pattern_rectangular;
 #[cfg(target_os = "linux")]
@@ -293,6 +317,8 @@ mod scale_measure_steps;
 mod scale_policy_steps;
 #[path = "scale/prompt_steps.rs"]
 mod scale_prompt_steps;
+#[path = "sketch-doctor/mod.rs"]
+mod sketch_doctor;
 #[path = "sketch-preferences/axes.rs"]
 mod sketch_preferences_axes;
 #[path = "sketch-preferences/hud.rs"]
@@ -351,6 +377,8 @@ mod smooth_helpers;
 mod smooth_splines;
 #[path = "snap-to-grid/steps.rs"]
 mod snap_to_grid;
+#[path = "spline-control-vertex/mod.rs"]
+pub(in crate::native::gui_loop_tests::application_bdd) mod spline_control_vertex;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
 #[path = "split/steps.rs"]

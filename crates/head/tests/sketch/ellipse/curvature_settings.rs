@@ -180,6 +180,16 @@ fn cancel(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if world.state().sketch_circular_pattern.is_some() {
+        let pos = super::super::diagnostics::pointer_pixels(
+            world
+                .run_in_window("Circular Pattern###sketch-circular-pattern", "Cancel")
+                .center(),
+        );
+        world.click(pos);
+        world.pump(Vec::new());
+        return;
+    }
     if world
         .state()
         .sketch_polygon
@@ -203,26 +213,26 @@ fn cancel(world: &mut ApplicationWorld) {
         world.click(pos);
         return;
     }
-    if super::super::diagnostics::window_geometry("Constraint Settings").is_some() {
-        let pos = super::super::diagnostics::pointer_pixels(
-            world
-                .run_in_window("Constraint Settings", "Cancel")
-                .center(),
-        );
-        world.click(pos);
-        world.pump(Vec::new());
-        return;
-    }
-    if super::super::diagnostics::window_geometry("Dimension Properties").is_some() {
-        let pos = super::super::diagnostics::pointer_pixels(
-            world
-                .run_in_window("Dimension Properties", "Cancel")
-                .center(),
-        );
-        world.click(pos);
-        world.pump(Vec::new());
-        world.pump(Vec::new());
-        return;
+    for title in [
+        "Create Block Failure",
+        "Create Block",
+        "Geometry Properties",
+        "Open Line Type File",
+        "Load Line Types",
+        "Select Line Type",
+        "Color",
+        "Constraint Settings",
+        "Dimension Properties",
+    ] {
+        if super::super::diagnostics::window_geometry(title).is_some() {
+            let pos = super::super::diagnostics::pointer_pixels(
+                world.run_in_window(title, "Cancel").center(),
+            );
+            world.click(pos);
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
     }
     let curvature_open = world.state().curvature_settings.is_some();
     if curvature_open {
@@ -236,14 +246,26 @@ fn cancel(world: &mut ApplicationWorld) {
 
 #[when("the user click Apply")]
 fn apply_settings(world: &mut ApplicationWorld) {
-    if super::super::diagnostics::window_geometry("Dimension Properties").is_some() {
-        let pos = super::super::diagnostics::pointer_pixels(
-            world
-                .run_in_window("Dimension Properties", "Apply")
-                .center(),
+    for title in [
+        "Create Block",
+        "Geometry Properties",
+        "Dimension Properties",
+    ] {
+        if super::super::diagnostics::window_geometry(title).is_some() {
+            let pos = super::super::diagnostics::pointer_pixels(
+                world.run_in_window(title, "Apply").center(),
+            );
+            world.click(pos);
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
+    }
+    if world.state().sketch_equation_curve.is_some() {
+        let _ = crate::work_sketch::HeadSketchWork::sketch_equation_curve_from_gui(
+            &mut world.app().owner,
+            oblikovati_gui::GuiSketchEquationCurveAction::Apply,
         );
-        world.click(pos);
-        world.pump(Vec::new());
         world.pump(Vec::new());
         return;
     }

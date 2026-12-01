@@ -118,23 +118,19 @@ impl Sketch2D {
 fn require_format(format: &SketchEntityFormat) -> Result<(), SketchError> {
     let line = format.line_type.0.as_ref();
     let color = &format.override_color;
-    if ![
-        "",
-        "continuous",
-        "dashed",
-        "hidden",
-        "center",
-        "phantom",
-        "custom",
-    ]
-    .contains(&line)
+    let valid_line_type = line.is_empty()
+        || (line.len() <= 128
+            && line.trim() == line
+            && !line.is_empty()
+            && !line.chars().any(char::is_control));
+    if !valid_line_type
         || !format.line_weight.is_finite()
         || format.line_weight < 0.0
         || (color.source == OVERRIDE_COLOR_SOURCE
             && (!color.opacity.is_finite() || !(0.0..=1.0).contains(&color.opacity)))
     {
         return Err(SketchError::Definition(format!(
-            "entity format {format:?}: expected a known line type, nonnegative finite weight and override opacity in [0, 1]"
+            "entity format {format:?}: expected a valid line type name, nonnegative finite weight and override opacity in [0, 1]"
         )));
     }
     Ok(())

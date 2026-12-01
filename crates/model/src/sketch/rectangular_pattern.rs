@@ -12,8 +12,8 @@ pub use boundary::{
 };
 pub use edit::SketchRectangularPatternEdit;
 pub use options::{
-    SketchPatternBoundary, SketchPatternBoundaryInclusion, SketchRectangularPatternOptions,
-    axis_factor, axis_step_index,
+    SketchPatternBoundaryInclusion, SketchRectangularPatternBoundary,
+    SketchRectangularPatternOptions, axis_factor, axis_step_index,
 };
 use std::collections::BTreeSet;
 type PatternOccurrence = ([u32; 2], Vec<SketchPatternOffsetTerm>);

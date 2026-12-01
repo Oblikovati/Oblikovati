@@ -31,10 +31,10 @@ pub use material_editor::GuiMaterialEdit;
 mod browser;
 pub use browser::{
     GuiAssemblySelectOther, GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern,
-    GuiBrowserCurveOnFace, GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence,
-    GuiBrowserProjectedCurve, GuiBrowserRectangularPattern, GuiBrowserSilhouetteCurve,
-    GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed, GuiMaterialChoice, GuiModelBrowser,
-    GuiOccurrencePath,
+    GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind,
+    GuiBrowserOccurrence, GuiBrowserProjectedCurve, GuiBrowserRectangularPattern,
+    GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed,
+    GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;
@@ -122,15 +122,18 @@ pub use application::workspace_layout::{
     browser_origin::GuiOriginAxis,
     object_visibility::GuiOverlayCategory,
 };
-pub use sketch::rectangular_pattern::types::{
-    GuiSketchPatternOverlay, GuiSketchPatternPick, GuiSketchPatternPickMode,
-    GuiSketchPatternPickPayload, GuiSketchPatternUiState,
-};
+pub use sketch::rectangular_pattern::types::*;
 pub use sketch::{
-    GuiCutEdgesDiagnostic, GuiSketchExtendAction, GuiSketchProjectGeometryAction,
-    GuiSketchProjectGeometryMode, GuiSketchSplitAction, GuiSketchTrimAction,
+    GuiBlockDefinitionProperties, GuiCutEdgesDiagnostic, GuiSketchBlockAction, GuiSketchBlockState,
+    GuiSketchExtendAction, GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode,
+    GuiSketchSplitAction, GuiSketchTrimAction,
     auto_dimension::{GuiAutoDimensionAction, GuiAutoDimensionStatus},
+    block_placement::GuiSketchBlockPlacementStatus,
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},
+    circular_pattern_tool::{
+        GuiSketchCircularPatternAction, GuiSketchCircularPatternStage,
+        GuiSketchCircularPatternStatus,
+    },
     constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState},
     constraint_glyphs::{GuiConstraintCandidate, GuiConstraintGlyph, GuiConstraintHover},
     copy_tool::{GuiSketchCopyAction, GuiSketchCopyStage, GuiSketchCopyStatus},
@@ -138,6 +141,9 @@ pub use sketch::{
     dimension_edit::{GuiDimensionEdit, GuiDimensionValue},
     dimension_properties::{
         GuiDimensionPropertiesEdit, GuiDimensionPropertiesSnapshot, GuiDocumentDimensionSettings,
+    },
+    equation_curve::{
+        GuiEquationCurveField, GuiSketchEquationCurveAction, GuiSketchEquationCurveStatus,
     },
     fillet::{GuiSketchFilletAction, GuiSketchFilletStatus},
     freedom_glyphs::GuiFreedomIndicator,
@@ -161,8 +167,9 @@ pub use sketch::{
     text::*,
 };
 mod sketch_flyouts;
-mod sketch_format_expansion;
 mod sketch_formats;
+mod sketch_geometry_format;
+pub use sketch_geometry_format::{GuiSketchGeometryFormatAction, GuiSketchGeometryFormatState};
 mod sketch_tools;
 mod snapshot;
 mod theme;
@@ -186,7 +193,8 @@ pub use engine::{
 pub use extrude_handle::GuiExtrudeHandle;
 pub use oblikovati_model::feature::sketch_prism::SketchPrismDirection as GuiExtrudeDirection;
 pub use sketch::spline::{
-    GuiSplineAction, GuiSplineContext, GuiSplineCurveContext, GuiSplinePlacementOverlay,
+    GuiCloseLoopMessagePref, GuiCvSplineCurveContext, GuiCvSplinePointContext, GuiSplineAction,
+    GuiSplineContext, GuiSplineCurveContext, GuiSplineCvState, GuiSplinePlacementOverlay,
     GuiSplinePointContext, GuiSplineTensionDialog,
 };
 pub use sketch_pick_cue::{GuiModelPickCue, GuiPickCueCandidate, GuiSketchPickCue};
@@ -476,6 +484,15 @@ mod model_state_table_acceptance;
 mod model_state_table_cells;
 mod model_state_table_extra;
 mod model_state_table_rows;
+pub use sketch::acad_import::{
+    GuiAcadImportUnit, GuiAcadUnitMode, GuiSketchAcadImportAction, GuiSketchAcadImportStage,
+    GuiSketchAcadImportState,
+};
 pub use sketch::edit_coordinate_system::{
     GuiSketchCoordAction, GuiSketchCoordState, GuiSketchCoordTarget, GuiSketchCoordView,
+};
+pub use sketch::sketch_doctor::{
+    GuiCloseLoopPanel, GuiSketchDoctorAction, GuiSketchDoctorChecks, GuiSketchDoctorFinding,
+    GuiSketchDoctorHighlight, GuiSketchDoctorKind, GuiSketchDoctorModal, GuiSketchDoctorPanel,
+    GuiSketchDoctorStage, GuiSketchDoctorState, GuiSketchDoctorTreatment,
 };

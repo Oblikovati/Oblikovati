@@ -7,6 +7,11 @@ use super::*;
 use oblikovati_model::history::SketchRectangularPatternRequest;
 use oblikovati_viewport::ViewportSketchPreview;
 pub(in crate::owner) use pick::SketchPatternOwnerUi;
+pub(in crate::owner) type PatternPreview = (
+    crate::HeadSketchEdit,
+    u64,
+    oblikovati_viewport::ViewportSketchPreview,
+);
 
 impl<
     O: TransactionObserver,

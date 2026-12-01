@@ -177,6 +177,41 @@ impl<
             ..Default::default()
         })
     }
+    pub(super) fn extrusion_draft_args(
+        &self,
+        draft: &oblikovati_gui::GuiExtrudePreview,
+    ) -> Result<oblikovati_automation::ExtrudeArgs, String> {
+        use oblikovati_gui::GuiExtrudeReferenceExtent::Directional;
+        if let Some(Directional { first, second }) = &draft.reference_extent {
+            let mut args = oblikovati_automation::ExtrudeArgs {
+                sketch_index: self.extrusion_sketch_index(draft.document, draft.sketch)?,
+                profile_index: draft.profile,
+                direction: match draft.direction {
+                    oblikovati_gui::GuiExtrudeDirection::Negative => "negative",
+                    _ => "positive",
+                }
+                .into(),
+                operation: draft
+                    .operation
+                    .map(|op| op.to_string().to_ascii_lowercase())
+                    .unwrap_or_default(),
+                flip_side_to_cut: draft.flip_side_to_cut,
+                ..Default::default()
+            };
+            apply_gui_end_condition_1(&mut args, first);
+            if let Some(cond2) = second {
+                apply_gui_end_condition_2(&mut args, cond2);
+            }
+            return Ok(args);
+        }
+        let wire = self.extrusion_draft_request(draft)?;
+        let mut args = oblikovati_automation::ExtrudeArgs::from(&wire);
+        if let Some(operation) = draft.operation {
+            args.operation = operation.to_string().to_ascii_lowercase();
+        }
+        args.flip_side_to_cut = draft.flip_side_to_cut;
+        Ok(args)
+    }
     pub(super) fn commit_extrusion_draft(
         &mut self,
         draft: &oblikovati_gui::GuiExtrudePreview,
@@ -193,16 +228,30 @@ impl<
         {
             return Err("extrusion draft: expected its current certified preview".into());
         }
-        let request = self.extrusion_draft_request(draft)?;
-        if !draft.additional_profiles.is_empty() {
-            if body_name.is_some() {
+        let needs_extended = !draft.additional_profiles.is_empty()
+            || draft.flip_side_to_cut
+            || matches!(
+                draft.reference_extent,
+                Some(oblikovati_gui::GuiExtrudeReferenceExtent::Directional { .. })
+            );
+        if needs_extended {
+            if !draft.additional_profiles.is_empty() && body_name.is_some() {
                 return Err("Body Name applies to a single new solid".into());
             }
-            let prepared = self.prepare_grouped_extrusion(draft, &request)?;
+            let args = self.extrusion_draft_args(draft)?;
             let backend = self
                 .extrusion_access
                 .as_ref()
                 .ok_or("expected certified Extrude access")?;
+            let prepared = oblikovati_automation::prepare_owned_extrusion_args(
+                &mut self.files,
+                draft.document,
+                backend,
+                &args,
+                &draft.additional_profiles,
+                Some(&mut self.part_scenes),
+            )
+            .map_err(|cause| cause.to_string())?;
             oblikovati_automation::commit_prepared_extrusion(
                 &mut self.files,
                 draft.document,
@@ -214,6 +263,7 @@ impl<
             self.clear_extrusion_preview();
             return Ok(true);
         }
+        let request = self.extrusion_draft_request(draft)?;
         self.clear_extrusion_preview();
         let client = oblikovati_api::client::Client::new(self.document_host());
         let result = if body_name.is_some() || keep_sketch {
@@ -227,7 +277,7 @@ impl<
     pub(super) fn prepare_grouped_extrusion(
         &mut self,
         draft: &oblikovati_gui::GuiExtrudePreview,
-        request: &oblikovati_api::wire::featureargs::Extrude,
+        _request: &oblikovati_api::wire::featureargs::Extrude,
     ) -> Result<oblikovati_automation::PreparedExtrusion, String> {
         let session = self
             .files
@@ -240,15 +290,16 @@ impl<
         {
             return Err("Extrude: expected a current New Solid draft".into());
         }
+        let args = self.extrusion_draft_args(draft)?;
         let backend = self
             .extrusion_access
             .as_ref()
             .ok_or("expected certified Extrude access")?;
-        oblikovati_automation::prepare_owned_extrusion_profiles(
+        oblikovati_automation::prepare_owned_extrusion_args(
             &mut self.files,
             draft.document,
             backend,
-            request,
+            &args,
             &draft.additional_profiles,
             Some(&mut self.part_scenes),
         )
@@ -352,4 +403,78 @@ fn name_new_solid<T: oblikovati_api::client::Caller>(
             name: name.into(),
         })?;
     Ok(())
+}
+
+fn apply_gui_end_condition_1(
+    args: &mut oblikovati_automation::ExtrudeArgs,
+    cond: &oblikovati_gui::GuiExtrudeEndCondition,
+) {
+    use oblikovati_gui::GuiExtrudeEndCondition::*;
+    match cond {
+        Blind { distance } => {
+            args.extent = "blind".into();
+            args.distance = distance.clone();
+        }
+        ThroughAll => args.extent = "through-all".into(),
+        UpToNext => args.extent = "up-to-next".into(),
+        UpToSurface { target } => {
+            args.extent = "up-to-surface".into();
+            args.to_face = target.clone();
+        }
+        OffsetFromSurface {
+            target,
+            offset,
+            reverse_offset,
+        } => {
+            args.extent = "offset-from-surface".into();
+            args.to_face = target.clone();
+            args.offset = offset.clone();
+            args.reverse_offset = *reverse_offset;
+        }
+        UpToVertex { point } => {
+            args.extent = "up-to-vertex".into();
+            args.to_vertex = point.clone();
+        }
+        UpToBody { target } => {
+            args.extent = "up-to-body".into();
+            args.to_body = target.clone().unwrap_or_default();
+        }
+    }
+}
+
+fn apply_gui_end_condition_2(
+    args: &mut oblikovati_automation::ExtrudeArgs,
+    cond: &oblikovati_gui::GuiExtrudeEndCondition,
+) {
+    use oblikovati_gui::GuiExtrudeEndCondition::*;
+    match cond {
+        Blind { distance } => {
+            args.extent2 = "blind".into();
+            args.distance2 = distance.clone();
+        }
+        ThroughAll => args.extent2 = "through-all".into(),
+        UpToNext => args.extent2 = "up-to-next".into(),
+        UpToSurface { target } => {
+            args.extent2 = "up-to-surface".into();
+            args.to_face2 = target.clone();
+        }
+        OffsetFromSurface {
+            target,
+            offset,
+            reverse_offset,
+        } => {
+            args.extent2 = "offset-from-surface".into();
+            args.to_face2 = target.clone();
+            args.offset2 = offset.clone();
+            args.reverse_offset2 = *reverse_offset;
+        }
+        UpToVertex { point } => {
+            args.extent2 = "up-to-vertex".into();
+            args.to_vertex2 = point.clone();
+        }
+        UpToBody { target } => {
+            args.extent2 = "up-to-body".into();
+            args.to_body2 = target.clone().unwrap_or_default();
+        }
+    }
 }

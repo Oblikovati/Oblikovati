@@ -39,6 +39,9 @@ pub(super) fn open_writable_part(world: &mut ApplicationWorld, relative: &str) -
     let path = world.scratch_folder().join(name);
     std::fs::copy(&source, &path)
         .unwrap_or_else(|error| panic!("copy fixture {source:?} to {path:?}: {error}"));
+    if world.app().owner.active_sketch_edit().is_some() {
+        let _ = world.app().owner.finish_sketch_edit();
+    }
     let document = world
         .app()
         .owner
@@ -46,8 +49,10 @@ pub(super) fn open_writable_part(world: &mut ApplicationWorld, relative: &str) -
         .open_path(&path, true)
         .unwrap_or_else(|error| panic!("open {path:?}: {error}"));
     world.pump(Vec::new());
-    world.activate_through_tab(document);
-    world.pump(Vec::new());
+    if world.app().owner.documents().workspace().active_document() != Some(document) {
+        world.activate_through_tab(document);
+        world.pump(Vec::new());
+    }
     document
 }
 

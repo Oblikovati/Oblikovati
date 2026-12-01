@@ -350,38 +350,15 @@ impl<
 /// What the view marks as chosen: whole sketches from the browser, entities from the editor.
 pub(super) fn gui_sketch_selection<O: TransactionObserver>(
     session: &oblikovati_session::DocumentSession<O>,
+    formats_hidden: bool,
+    hidden_spline_polygons: &[(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)],
 ) -> oblikovati_viewport::ViewportSketchSelection {
-    let picks = session.selected_editor_picks();
-    let spline_handles_hidden = picks.iter().any(|pick| {
-        matches!(
-            pick.target(),
-            oblikovati_session::selection::SketchPickTarget::Dimension(_)
-        )
-    });
-    oblikovati_viewport::ViewportSketchSelection {
-        sketches: session.selected_browser_sketches(),
-        entities: picks
-            .iter()
-            .filter_map(|pick| match pick.target() {
-                oblikovati_session::selection::SketchPickTarget::Entity(entity)
-                | oblikovati_session::selection::SketchPickTarget::BlockInstance(entity) => {
-                    Some((pick.sketch(), entity))
-                }
-                _ => None,
-            })
-            .collect(),
-        spline_handles: picks
-            .iter()
-            .filter_map(|pick| match pick.target() {
-                oblikovati_session::selection::SketchPickTarget::SplineHandle {
-                    parent,
-                    fit_index,
-                } => Some((pick.sketch(), parent, fit_index)),
-                _ => None,
-            })
-            .collect(),
-        spline_handles_hidden,
-    }
+    super::sketch_tools_gui::sketch_spline::cv::build_viewport_sketch_selection(
+        session.selected_browser_sketches(),
+        &session.selected_editor_picks(),
+        formats_hidden,
+        hidden_spline_polygons,
+    )
 }
 /// Block definition names in the active document for the sketch block dialogs.
 pub(super) fn gui_sketch_block_names<O: TransactionObserver>(

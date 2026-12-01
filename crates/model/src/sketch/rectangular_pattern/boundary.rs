@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::options::{SketchPatternBoundary, SketchPatternBoundaryInclusion};
+use super::options::{SketchPatternBoundaryInclusion, SketchRectangularPatternBoundary};
 use crate::sketch::{Sketch2D, SketchEntityId};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,7 +9,7 @@ const BOUNDARY_EPS: f64 = 1e-6;
 pub fn compute_boundary_excluded(
     sketch: &Sketch2D,
     seed: &[SketchEntityId],
-    boundary: &SketchPatternBoundary,
+    boundary: &SketchRectangularPatternBoundary,
     offsets: &[([u32; 2], [f64; 2])],
 ) -> BTreeSet<[u32; 2]> {
     let mut excluded = BTreeSet::new();
@@ -28,7 +28,7 @@ pub fn compute_boundary_excluded(
 pub fn occurrence_included(
     sketch: &Sketch2D,
     seed: &[SketchEntityId],
-    boundary: &SketchPatternBoundary,
+    boundary: &SketchRectangularPatternBoundary,
     offset: [f64; 2],
 ) -> bool {
     if boundary.regions.is_empty() {

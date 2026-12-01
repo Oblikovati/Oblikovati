@@ -2,6 +2,9 @@
 use super::{SketchCopyOperation, SketchError, axis_factor, require_position};
 use std::collections::BTreeSet;
 
+/// One non-seed grid occurrence index and its translation offset in sketch coordinates.
+pub type GridOffset = ([u32; 2], [f64; 2]);
+
 /// Grid counts include the seed. Vectors are signed spacing or fitted spans.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SketchRectangularPatternLayout {
@@ -47,7 +50,7 @@ impl SketchRectangularPatternLayout {
         Ok(result)
     }
     /// Calculate all non-seed grid offsets before boundary filtering.
-    pub fn all_grid_offsets(&self) -> Result<Vec<([u32; 2], [f64; 2])>, SketchError> {
+    pub fn all_grid_offsets(&self) -> Result<Vec<GridOffset>, SketchError> {
         self.validate()?;
         let mut result = Vec::new();
         for column in 0..self.counts[0] {

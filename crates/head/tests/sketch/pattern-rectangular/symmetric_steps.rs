@@ -3,7 +3,7 @@
 use super::super::super::{ApplicationWorld, diagnostics};
 use super::helpers as h;
 use cucumber::{given, then, when};
-use oblikovati_model::sketch::{SketchEntityId, SketchPatternBoundaryInclusion};
+use oblikovati_model::sketch::SketchEntityId;
 use oblikovati_viewport::ViewportPhysicalKey;
 
 fn create_sym_p1_p2_p3(world: &mut ApplicationWorld) {
@@ -43,7 +43,7 @@ fn given_sym_p3_reopen(world: &mut ApplicationWorld) {
 }
 
 #[given("Pattern3 has six one-direction occurrences at spacing 11 mm with a circular boundary")]
-fn given_assert_sym_p3_open(world: &mut ApplicationWorld) {
+fn given_assert_sym_p3_open(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -119,7 +119,7 @@ fn given_sym_dir1_accepted_reopened(world: &mut ApplicationWorld) {
 
 #[given("the reopened six-occurrence symmetric Direction 1")]
 #[given("Direction 1 is symmetric with count 6 and spacing 11 mm")]
-fn given_assert_sym_dir1_open(world: &mut ApplicationWorld) {
+fn given_assert_sym_dir1_open(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -268,7 +268,7 @@ fn when_canvas_context_menu_opened(world: &mut ApplicationWorld) {
 }
 
 #[then("no Clear Selection entry is visible")]
-fn then_no_clear_selection(world: &mut ApplicationWorld) {
+fn then_no_clear_selection(_world: &mut ApplicationWorld) {
     let text = diagnostics::rendered_frame()
         .runs
         .into_iter()

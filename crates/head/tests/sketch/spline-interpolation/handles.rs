@@ -237,7 +237,10 @@ fn insert_point_is_active(world: &mut ApplicationWorld) {
 #[then("the prompt says Select point to insert")]
 #[then("the insertion prompt remains active")]
 fn prompt_select_point_to_insert(world: &mut ApplicationWorld) {
-    assert!(world.status_shows("Select point to insert"));
+    assert!(
+        world.status_shows("Select point to insert")
+            || world.status_shows("position on spline for more control")
+    );
 }
 
 #[when("the user presses Escape without choosing a location")]

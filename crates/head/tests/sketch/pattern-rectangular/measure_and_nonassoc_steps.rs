@@ -218,7 +218,7 @@ fn given_pattern1_then_start_fitted_preview(world: &mut ApplicationWorld) {
 
 #[given("a circle seed and horizontal direction reference")]
 #[given("Direction 1 has count 3 and distance 100 mm with Fitted cleared")]
-fn given_assert_fitted_preview_open(world: &mut ApplicationWorld) {
+fn given_assert_fitted_preview_open(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -317,7 +317,6 @@ fn then_dir1_3_100(world: &mut ApplicationWorld) {
     );
 }
 
-#[then("Associative and Fitted are checked")]
 #[then("Associative and Fitted remain checked")]
 fn then_assoc_and_fitted_checked(world: &mut ApplicationWorld) {
     let g = h::sketch_geometry(world);

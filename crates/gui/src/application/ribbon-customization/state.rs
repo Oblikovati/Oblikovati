@@ -60,6 +60,7 @@ impl Command {
                 GuiSketchTool::ThreePointArc => "sketch-three-point-arc",
                 GuiSketchTool::TangentArc => "sketch-tangent-arc",
                 GuiSketchTool::SplineInterpolation => "sketch-spline-interpolation",
+                GuiSketchTool::SplineControlVertex => "sketch-spline-control-vertex",
                 GuiSketchTool::BridgeCurve => "sketch-bridge-curve",
                 GuiSketchTool::Polygon => "sketch-polygon",
                 GuiSketchTool::SlotCenterToCenter => "sketch-slot-center-to-center",
@@ -67,6 +68,7 @@ impl Command {
                 GuiSketchTool::SlotCenterPoint => "sketch-slot-center-point",
                 GuiSketchTool::SlotArc => "sketch-slot-arc",
                 GuiSketchTool::SlotCenterPointArc => "sketch-slot-center-point-arc",
+                GuiSketchTool::EquationCurve => "sketch-equation-curve",
             },
             Self::Constraint(constraint) => match constraint {
                 GuiSketchConstraint::Horizontal => "constraint-horizontal",

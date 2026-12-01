@@ -118,6 +118,7 @@ fn block_browser_entries_require_a_valid_owner_definition_and_identity() {
             id: oblikovati_model::sketch::SketchEntityId(8),
             definition: "Rib".into(),
             ordinal: 1,
+            style: Default::default(),
         });
     browser.validate().unwrap();
     browser.block_instances[0].sketch = DocumentSketchId(99);
@@ -144,6 +145,7 @@ fn block_browser_selection_requires_a_current_instance_and_idle_sketch() {
             id: oblikovati_model::sketch::SketchEntityId(8),
             definition: "Rib".into(),
             ordinal: 1,
+            style: Default::default(),
         });
     let action = GuiShellAction::SelectBrowserBlock {
         document: 1,
@@ -238,6 +240,7 @@ fn pattern_rows_require_unique_identities_current_sketches_and_safe_text() {
             id: SketchEntityId(8),
             definition: "Rib".into(),
             ordinal: 1,
+            style: Default::default(),
         });
     let pattern = SketchRectangularPattern {
         id: SketchEntityId(9),

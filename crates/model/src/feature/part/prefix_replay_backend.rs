@@ -337,8 +337,16 @@ where
         ) -> SurfaceExtrudeBound<'a, Body> {
             match bound {
                 SurfaceExtrudeBound::Face(body, key) => SurfaceExtrudeBound::Face(body.get(), key),
+                SurfaceExtrudeBound::OffsetFace(body, key, delta) => {
+                    SurfaceExtrudeBound::OffsetFace(body.get(), key, delta)
+                }
                 SurfaceExtrudeBound::Plane(origin, normal) => {
                     SurfaceExtrudeBound::Plane(origin, normal)
+                }
+                SurfaceExtrudeBound::UpToNext(body) => SurfaceExtrudeBound::UpToNext(body.get()),
+                SurfaceExtrudeBound::UpToBody(body) => SurfaceExtrudeBound::UpToBody(body.get()),
+                SurfaceExtrudeBound::ThroughAll(body) => {
+                    SurfaceExtrudeBound::ThroughAll(body.get())
                 }
             }
         }
@@ -346,6 +354,7 @@ where
             from: bounds.from.map(map_bound),
             to: bounds.to.map(map_bound),
             direction: bounds.direction,
+            directional: bounds.directional,
         };
         self.0
             .evaluate_prism_to_surface(

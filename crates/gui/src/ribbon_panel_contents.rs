@@ -50,14 +50,14 @@ pub(crate) fn draw_panel_content(
             );
             let (position, size) = owners.icons.appearance.cell(1);
             owners.icons.cursor(ui, origin, position);
-            let unavailable = ui.begin_disabled(true);
-            owners.icons.button(
+            owners.icons.command_button(
                 ui,
                 "Circular",
-                crate::icons::IconGlyph::CircularPattern,
+                GuiShellAction::SketchCircularPattern(crate::GuiSketchCircularPatternAction::Start),
+                state,
                 size,
+                actions,
             );
-            drop(unavailable);
             let (position, size) = owners.icons.appearance.cell(2);
             owners.icons.cursor(ui, origin, position);
             owners.icons.command_button(
@@ -70,16 +70,9 @@ pub(crate) fn draw_panel_content(
             );
             return opened;
         }
-        RibbonPanel::Insert => muted_icon_commands(
-            ui,
-            origin,
-            owners.icons,
-            &[
-                ("Image", Some(crate::icons::IconGlyph::InsertImage)),
-                ("Points", Some(crate::icons::IconGlyph::Point)),
-            ],
-            false,
-        ),
+        RibbonPanel::Insert => {
+            muted::sketch_insert_commands(ui, origin, state, owners.icons, actions)
+        }
         RibbonPanel::ManageInsert => {
             muted::manage_insert_commands(ui, origin, state, owners.icons, actions)
         }
@@ -144,6 +137,13 @@ pub(crate) fn draw_panel_content(
                 owners.precise_input.toggle_icon(ui, owners.icons);
             }
             drop(disabled);
+            crate::sketch_geometry_format::panel::show_format_button(
+                ui,
+                origin,
+                state,
+                owners.icons,
+                actions,
+            );
         }
         RibbonPanel::Parameters => {
             let clicked = owners.parameters.toolbar(ui, state, owners.icons);

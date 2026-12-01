@@ -29,4 +29,24 @@ impl<O: TransactionObserver> SessionCommands<'_, O> {
     ) -> Result<Option<SketchEntityId>, CommandError<SketchSplineHandleEditError>> {
         self.session.edit_sketch_spline(sketch, label, edit)
     }
+
+    /// Create one undoable 2D equation curve in `sketch`.
+    pub fn create_sketch_equation_curve(
+        &mut self,
+        sketch: DocumentSketchId,
+        input: oblikovati_model::sketch::SketchEquationCurveInput,
+    ) -> Result<SketchEntityId, CommandError<oblikovati_model::history::SketchPrimitiveCreationError>>
+    {
+        self.session.create_sketch_equation_curve(sketch, input)
+    }
+
+    /// Edit an existing 2D equation curve in one undoable history step.
+    pub fn edit_sketch_equation_curve(
+        &mut self,
+        sketch: DocumentSketchId,
+        id: SketchEntityId,
+        input: oblikovati_model::sketch::SketchEquationCurveInput,
+    ) -> Result<(), CommandError<oblikovati_model::history::SketchPrimitiveCreationError>> {
+        self.session.edit_sketch_equation_curve(sketch, id, input)
+    }
 }

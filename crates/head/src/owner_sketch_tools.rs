@@ -3,12 +3,14 @@
 pub(crate) mod auto_dimension;
 #[path = "owner_sketch_bridge_curve.rs"]
 pub(crate) mod bridge_curve;
+#[path = "owner_sketch_equation_curve.rs"]
+pub(crate) mod equation_curve;
 #[path = "owner_sketch_polygon.rs"]
 pub(crate) mod sketch_polygon;
 #[path = "owner_sketch_spline.rs"]
 pub(crate) mod sketch_spline;
 #[path = "owner_spline_placement.rs"]
-mod spline_placement;
+pub(in crate::owner) mod spline_placement;
 use crate::SketchPlacementTool as Tool;
 use oblikovati_gui::GuiSketchTool as Gui;
 use oblikovati_model::sketch::{CircumcircleOptions, SketchConstructionPolicy};
@@ -28,6 +30,7 @@ pub(super) fn gui_placement_tool(tool: Gui, scale: f64) -> Result<Tool, String> 
         Gui::CenterPointArc => Tool::CenterPointArc,
         Gui::Ellipse => Tool::Ellipse,
         Gui::SplineInterpolation => Tool::SplineInterpolation,
+        Gui::SplineControlVertex => Tool::SplineControlVertex,
         Gui::CenterRectangle => Tool::CenterRectangle,
         Gui::ThreePointRectangle => Tool::ThreePointRectangle,
         Gui::ThreePointCenterRectangle => Tool::ThreePointCenterRectangle,
@@ -36,7 +39,12 @@ pub(super) fn gui_placement_tool(tool: Gui, scale: f64) -> Result<Tool, String> 
         Gui::SlotCenterPoint => Tool::SlotCenterPoint,
         Gui::SlotArc => Tool::SlotArc { options },
         Gui::SlotCenterPointArc => Tool::SlotCenterPointArc,
-        Gui::Fillet | Gui::Chamfer | Gui::Text | Gui::BridgeCurve | Gui::Polygon => {
+        Gui::Fillet
+        | Gui::Chamfer
+        | Gui::Text
+        | Gui::BridgeCurve
+        | Gui::Polygon
+        | Gui::EquationCurve => {
             return Err(format!("{tool:?}: expected a point placement tool"));
         }
     })

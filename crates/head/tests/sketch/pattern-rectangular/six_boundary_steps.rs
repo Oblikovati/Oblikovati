@@ -3,7 +3,6 @@
 use super::super::super::{ApplicationWorld, diagnostics};
 use super::helpers as h;
 use cucumber::{given, then, when};
-use oblikovati_model::sketch::SketchPatternBoundaryInclusion;
 use oblikovati_viewport::ViewportPhysicalKey;
 
 fn open_six_boundary_base_setup(world: &mut ApplicationWorld, select_base: bool) {
@@ -65,7 +64,7 @@ fn given_open_six_boundary_select_all(world: &mut ApplicationWorld) {
 }
 
 #[given("the later separate circle seed and boundary in clear lower canvas")]
-fn given_later_seed_and_boundary(world: &mut ApplicationWorld) {
+fn given_later_seed_and_boundary(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -120,7 +119,7 @@ fn given_six_boundary_6_11_no_bp(world: &mut ApplicationWorld) {
 }
 
 #[given("the fresh circle seed with Direction 1 and a closed circle boundary selected")]
-fn given_assert_six_boundary_open(world: &mut ApplicationWorld) {
+fn given_assert_six_boundary_open(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -185,7 +184,7 @@ fn given_six_boundary_accept_reopen(world: &mut ApplicationWorld) {
 }
 
 #[given("the reopened base-point pattern")]
-fn given_assert_reopened_bp(world: &mut ApplicationWorld) {
+fn given_assert_reopened_bp(_world: &mut ApplicationWorld) {
     assert!(diagnostics::window_geometry(h::PATTERN_WIN).is_some());
 }
 
@@ -295,7 +294,7 @@ fn when_boundary_and_context_menu(world: &mut ApplicationWorld) {
 
 #[then("the menu offers Cancel, OK, Home View, Continue, Previous View and How To")]
 #[then("Cancel OK Home View Continue Previous View and How To are visible")]
-fn then_context_menu_offers_items(world: &mut ApplicationWorld) {
+fn then_context_menu_offers_items(_world: &mut ApplicationWorld) {
     let text = diagnostics::rendered_frame()
         .runs
         .into_iter()

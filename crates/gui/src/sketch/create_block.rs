@@ -95,32 +95,52 @@ impl CreateBlockDialog {
         Self::fit_dockable(ui, "Create Block", [620., 260.], [390., 245.]);
         let mut open = true;
         Self::dockable_window(ui, "Create Block", &mut open).build(|| {
-            self.fields(ui);
+            self.fields(ui, state, actions);
             self.buttons(ui, state, actions);
         });
+        self.failure_window(ui, state, actions);
         if !open && self.document.is_some() {
             self.set_document(None);
             actions.push(GuiShellAction::SelectBlockGeometry(false));
         }
     }
-    fn fields(&mut self, ui: &Ui) {
+    fn fields(&mut self, ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+        let pick_insert = state.sketch_block.insertion_point_pick_active;
         ui.text("Geometry");
         ui.same_line();
-        crate::widget_abi::toggle_button(ui, "Select##block-geometry", [0., 0.], true);
+        if crate::widget_abi::toggle_button(ui, "Select##block-geometry", [0., 0.], !pick_insert)
+            && pick_insert
+        {
+            actions.push(GuiShellAction::SketchBlock(
+                crate::GuiSketchBlockAction::SetPickMode {
+                    insertion_point: false,
+                },
+            ));
+        }
         ui.text("Insert Point");
         ui.same_line();
-        let unavailable = ui.begin_disabled(true);
-        ui.button("Select##block-insertion");
+        if crate::widget_abi::toggle_button(ui, "Select##block-insertion", [0., 0.], pick_insert)
+            && !pick_insert
+        {
+            actions.push(GuiShellAction::SketchBlock(
+                crate::GuiSketchBlockAction::SetPickMode {
+                    insertion_point: true,
+                },
+            ));
+        }
         ui.checkbox("Visibility", &mut self.visible);
-        drop(unavailable);
         ui.input_text("Block Name", &mut self.name).build();
-        let unavailable = ui.begin_disabled(true);
         ui.input_text("Description", &mut self.description).build();
-        drop(unavailable);
     }
     fn buttons(&mut self, ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let action = GuiShellAction::CreateSketchBlock(self.name.clone());
-        let enabled = self.pending.is_none() && action.dispatchable(state);
+        let action = GuiShellAction::SketchBlock(crate::GuiSketchBlockAction::Create {
+            name: self.name.clone(),
+            description: self.description.clone(),
+            insertion_point_visible: self.visible,
+        });
+        let enabled = self.pending.is_none()
+            && state.sketch_block.create_failure.is_none()
+            && action.dispatchable(state);
         let unavailable = ui.begin_disabled(!enabled);
         if ui.button("OK") && enabled {
             self.pending = Some((self.name.clone(), true));
@@ -139,10 +159,47 @@ impl CreateBlockDialog {
             actions.push(GuiShellAction::SelectBlockGeometry(false));
         }
     }
+    fn failure_window(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let Some(detail) = state.sketch_block.create_failure.as_deref() else {
+            return;
+        };
+        let mut open = true;
+        let mut dismissed = false;
+        ui.window("Create Block Failure")
+            .opened(&mut open)
+            .size([420., 180.], imgui::Condition::FirstUseEver)
+            .build(|| {
+                ui.text_wrapped("Failed to create a block from sketch entities");
+                if let Some(_tree) = ui.tree_node("Details") {
+                    ui.text_wrapped(detail);
+                }
+                ui.separator();
+                if ui.button("Cancel") {
+                    dismissed = true;
+                }
+            });
+        if !open || dismissed {
+            self.name = next_name(&state.sketch_block_names);
+            self.description.clear();
+            self.visible = false;
+            self.pending = None;
+            actions.push(GuiShellAction::SketchBlock(
+                crate::GuiSketchBlockAction::ResetCreateFailure,
+            ));
+        }
+    }
     fn finish_pending(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         let Some((name, close)) = self.pending.take() else {
             return;
         };
+        if state.sketch_block.create_failure.is_some() {
+            return;
+        }
         if state.sketch_block_created.as_deref() != Some(name.as_str()) {
             return;
         }
@@ -152,11 +209,12 @@ impl CreateBlockDialog {
         } else {
             self.name = next_name(&state.sketch_block_names);
             self.description.clear();
+            self.visible = false;
         }
     }
 }
 fn next_name(names: &[String]) -> String {
-    for ordinal in 1.. {
+    for ordinal in (names.len() + 1).. {
         let name = format!("Block{ordinal}");
         if !names.contains(&name) {
             return name;
@@ -171,7 +229,9 @@ mod tests {
     #[test]
     fn proposed_name_skips_existing_definitions() {
         assert_eq!(next_name(&[]), "Block1");
-        assert_eq!(next_name(&["Block1".into(), "Block3".into()]), "Block2");
+        assert_eq!(next_name(&["Block1".into()]), "Block2");
+        assert_eq!(next_name(&["Block1".into(), "a".into()]), "Block3");
+        assert_eq!(next_name(&["Block1".into(), "Block3".into()]), "Block4");
     }
     #[test]
     fn pre_dock_acknowledgement_emits_close_action_once() {

@@ -8,5 +8,6 @@ mod fitted_and_fractional_steps;
 mod helpers;
 mod measure_and_nonassoc_steps;
 mod persistence_steps;
+pub(super) mod shared_dispatch;
 mod six_boundary_steps;
 mod symmetric_steps;

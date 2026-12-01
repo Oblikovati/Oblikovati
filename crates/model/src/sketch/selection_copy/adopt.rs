@@ -61,6 +61,18 @@ fn append_curve(
             style: text.style.clone(),
             parameter_bindings: text.parameter_bindings.clone(),
         }),
+        OwnedSketchGeometry::EquationCurve(curve) => {
+            let endpoints = match curve.endpoints {
+                Some(ends) => Some(ids.pair(ends)?),
+                None => None,
+            };
+            target.add_equation_curve(crate::sketch::SketchEquationCurve2D {
+                id,
+                ordinal: target.next_equation_curve_ordinal(),
+                endpoints,
+                ..curve.clone()
+            })
+        }
         _ => Err(copy_selection_error(shape.id())),
     }
 }

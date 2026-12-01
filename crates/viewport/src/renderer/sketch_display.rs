@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::sketch_structure::{self, SketchStructure};
 use crate::{ViewportSketchDecline, ViewportSketchDisplay};
+#[cfg(test)]
 use martensite_tkservice::aspect::AspectTypeOfLine;
 use martensite_tkv3d::v3d::V3dViewer;
 use oblikovati_martensite::planar_curve::sketch::{
@@ -11,8 +12,15 @@ use oblikovati_model::theme::Rgba;
 pub(super) mod blocks;
 #[path = "sketch_display/curvature.rs"]
 mod curvature;
+#[path = "sketch_display/entity_style.rs"]
+mod entity_style;
 #[path = "sketch_display/spline_handles.rs"]
 mod spline_handles;
+#[path = "sketch_display/spline_polygon.rs"]
+mod spline_polygon;
+pub(super) use entity_style::curve_role_line_style;
+#[cfg(test)]
+use entity_style::{entity_line_style, entity_line_width};
 type SketchTextIdentity = (
     oblikovati_model::document_sketch::DocumentSketchId,
     oblikovati_model::sketch::SketchEntityId,
@@ -148,6 +156,7 @@ impl SketchDisplayOverlay {
             self.append_block(viewer, sketch, block, deflection);
         }
         self.append_spline_handles(viewer, sketch);
+        self.append_spline_polygons(viewer, sketch);
         self.append_curvature(viewer, sketch);
         Ok(())
     }
@@ -173,8 +182,9 @@ impl SketchDisplayOverlay {
     ) {
         let text = matches!(entity.primitive, SketchDisplayPrimitive::GlyphEdges(_))
             .then_some((sketch.sketch, entity.entity));
-        self.append_entity_for(viewer, sketch, entity, entity.entity, None, text);
+        self.append_entity_for(viewer, sketch, entity, entity.entity, None, None, text);
     }
+    #[allow(clippy::too_many_arguments)]
     fn append_entity_for(
         &mut self,
         viewer: &V3dViewer,
@@ -182,6 +192,7 @@ impl SketchDisplayOverlay {
         entity: &SketchDisplayEntity,
         identity: oblikovati_model::sketch::SketchEntityId,
         instance_color: Option<&oblikovati_api::types::Color>,
+        block_override: Option<entity_style::BlockLineOverride<'_>>,
         text: Option<SketchTextIdentity>,
     ) {
         if matches!(&entity.primitive, SketchDisplayPrimitive::GlyphEdges(edges) if edges.is_empty())
@@ -201,15 +212,25 @@ impl SketchDisplayOverlay {
                 return;
             }
         };
-        let color = entity_color(
+        let show_format = !self.selected.formats_hidden;
+        let color = entity_style::entity_color_for(
             sketch,
             entity.entity,
             selected,
             text.is_some(),
             instance_color.or(text_color),
             &self.palette,
+            show_format,
         );
-        match build_entity(viewer, sketch, entity, &color, false) {
+        match build_entity_styled(
+            viewer,
+            sketch,
+            entity,
+            &color,
+            show_format,
+            block_override,
+            false,
+        ) {
             Ok(structure) => {
                 if let Some((sketch_id, entity_id)) = text {
                     self.text_structures
@@ -248,6 +269,7 @@ impl SketchDisplayOverlay {
         self.source = None;
     }
 }
+#[cfg(test)]
 fn entity_color(
     sketch: &ViewportSketchDisplay,
     entity: oblikovati_model::sketch::SketchEntityId,
@@ -256,44 +278,15 @@ fn entity_color(
     instance_color: Option<&oblikovati_api::types::Color>,
     palette: &crate::ViewportSketchPalette,
 ) -> Rgba {
-    if selected {
-        return palette.selected.clone();
-    }
-    if let Some(color) = instance_color {
-        return api_color(color);
-    }
-    if let Some(color) = sketch
-        .geometry
-        .entity_format_overrides()
-        .get(&entity)
-        .map(|format| &format.override_color)
-        .filter(|color| color.source == oblikovati_api::types::OVERRIDE_COLOR_SOURCE)
-    {
-        return api_color(color);
-    }
-    if let Some(color) = &sketch.line_color {
-        return color.clone();
-    }
-    if is_text {
-        return palette.geometry.clone();
-    }
-    match sketch.entity_states.get(&entity) {
-        Some(oblikovati_model::sketch::SketchEntityConstraintState::Projected) => {
-            palette.projected.clone()
-        }
-        Some(oblikovati_model::sketch::SketchEntityConstraintState::Construction) => {
-            palette.construction.clone()
-        }
-        Some(oblikovati_model::sketch::SketchEntityConstraintState::OverConstrained) => {
-            palette.over_constrained.clone()
-        }
-        Some(oblikovati_model::sketch::SketchEntityConstraintState::FullyConstrained) => {
-            palette.fully_constrained.clone()
-        }
-        Some(oblikovati_model::sketch::SketchEntityConstraintState::UnderConstrained) | None => {
-            palette.geometry.clone()
-        }
-    }
+    entity_style::entity_color_for(
+        sketch,
+        entity,
+        selected,
+        is_text,
+        instance_color,
+        palette,
+        true,
+    )
 }
 pub(super) fn sketch_text_color(
     style: &oblikovati_api::types::SketchTextStyle,
@@ -318,7 +311,21 @@ pub(super) fn build_entity(
     color: &Rgba,
     transient: bool,
 ) -> Result<SketchStructure, String> {
-    let kind = entity_line_style(sketch, entity);
+    build_entity_styled(viewer, sketch, entity, color, true, None, transient)
+}
+fn build_entity_styled(
+    viewer: &V3dViewer,
+    sketch: &ViewportSketchDisplay,
+    entity: &SketchDisplayEntity,
+    color: &Rgba,
+    show_format: bool,
+    block_override: Option<entity_style::BlockLineOverride<'_>>,
+    transient: bool,
+) -> Result<SketchStructure, String> {
+    let kind =
+        entity_style::entity_line_style_with_override(sketch, entity, show_format, block_override);
+    let width =
+        entity_style::entity_line_width_with_override(sketch, entity, show_format, block_override);
     match &entity.primitive {
         SketchDisplayPrimitive::Point(point) => {
             // Circle and arc centers read as center points whether or not a role was saved.
@@ -327,12 +334,24 @@ pub(super) fn build_entity(
             let glyph = super::sketch_marker::SketchPointGlyph::from_center_role(cross);
             sketch_structure::point(viewer, sketch.plane, *point, glyph, color, transient)
         }
-        SketchDisplayPrimitive::Curve(points) => {
-            sketch_structure::curve(viewer, sketch.plane, points, color, kind, transient)
-        }
-        SketchDisplayPrimitive::GlyphEdges(edges) => {
-            sketch_structure::curve_paths(viewer, sketch.plane, edges, color, kind, transient)
-        }
+        SketchDisplayPrimitive::Curve(points) => sketch_structure::curve_styled(
+            viewer,
+            sketch.plane,
+            points,
+            color,
+            kind,
+            width,
+            transient,
+        ),
+        SketchDisplayPrimitive::GlyphEdges(edges) => sketch_structure::curve_paths_styled(
+            viewer,
+            sketch.plane,
+            edges,
+            color,
+            kind,
+            width,
+            transient,
+        ),
     }
 }
 impl super::RenderView {
@@ -383,34 +402,6 @@ impl super::RenderView {
 }
 
 use martensite_tkservice::graphic3d::Graphic3dStructureSource;
-
-fn entity_line_style(
-    sketch: &ViewportSketchDisplay,
-    entity: &SketchDisplayEntity,
-) -> AspectTypeOfLine {
-    if let Some(format) = sketch
-        .geometry
-        .entity_format_overrides()
-        .get(&entity.entity)
-    {
-        match format.line_type.0.as_ref() {
-            "continuous" => return AspectTypeOfLine::Solid,
-            "dashed" | "hidden" => return AspectTypeOfLine::Dash,
-            "center" | "phantom" => return AspectTypeOfLine::Dotdash,
-            _ => {}
-        }
-    }
-    curve_role_line_style(entity.construction, entity.centerline)
-}
-pub(super) fn curve_role_line_style(construction: bool, centerline: bool) -> AspectTypeOfLine {
-    if centerline {
-        return AspectTypeOfLine::Dotdash;
-    }
-    if construction {
-        return AspectTypeOfLine::Dash;
-    }
-    AspectTypeOfLine::Solid
-}
 
 fn display_decline(
     sketch: &ViewportSketchDisplay,

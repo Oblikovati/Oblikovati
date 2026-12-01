@@ -5,9 +5,9 @@ use crate::{
     quantity::Dimension,
     sketch::{
         SketchCircularPattern, SketchCircularPatternDefinition, SketchCopyError, SketchEntityId,
-        SketchError, SketchRectangularPattern, SketchRectangularPatternDefinition,
-        SketchRectangularPatternLayout, SketchRectangularPatternMember,
-        SketchRectangularPatternOptions, compute_boundary_excluded,
+        SketchError, SketchPatternBoundary, SketchRectangularPattern,
+        SketchRectangularPatternDefinition, SketchRectangularPatternLayout,
+        SketchRectangularPatternMember, SketchRectangularPatternOptions, compute_boundary_excluded,
     },
 };
 use std::collections::BTreeSet;
@@ -18,7 +18,13 @@ pub struct SketchCircularPatternRequest {
     pub seed: Vec<SketchEntityId>,
     pub center: [f64; 2],
     pub count: u32,
+    pub count_value: Option<f64>,
     pub angle: String,
+    pub fitted: bool,
+    pub reverse: bool,
+    pub symmetric: bool,
+    pub associative: bool,
+    pub boundary: Option<SketchPatternBoundary>,
     pub suppressed: BTreeSet<u32>,
 }
 
@@ -174,12 +180,14 @@ impl DocumentSnapshot {
         self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
         let mut candidate = self.clone();
         if !request.associative {
-            return candidate
-                .create_nonassociative_pattern(sketch, request, reservations, preview_fractional)
-                .map(|pattern| {
-                    *self = candidate;
-                    pattern
-                });
+            let pattern = candidate.create_nonassociative_pattern(
+                sketch,
+                request,
+                reservations,
+                preview_fractional,
+            )?;
+            *self = candidate;
+            return Ok(pattern);
         }
         let spacing = [
             candidate.insert_pattern_spacing(sketch, &request.spacing[0], reservations)?,
@@ -388,6 +396,74 @@ impl DocumentSnapshot {
         request: SketchCircularPatternRequest,
         reservations: &mut RecipeReservations<'_>,
     ) -> Result<SketchCircularPattern, SketchCopyError> {
+        let definition = self.resolve_circular_pattern_definition(sketch, &request)?;
+        let mut candidate = self.clone();
+        let mut geometry = candidate
+            .sketches
+            .get(sketch)
+            .map_err(SketchCopyError::Sketch)?
+            .geometry()
+            .clone();
+        let pattern_id = reservations
+            .allocate_sketch_entity()
+            .map_err(SketchCopyError::Identity)?;
+        let pattern = if request.associative {
+            geometry.add_circular_pattern(pattern_id, definition, &mut || {
+                reservations.allocate_sketch_entity()
+            })?
+        } else {
+            let members = geometry.add_circular_pattern_nonassociative(&definition, &mut || {
+                reservations.allocate_sketch_entity()
+            })?;
+            SketchCircularPattern {
+                id: pattern_id,
+                definition,
+                members,
+            }
+        };
+        candidate
+            .sketches
+            .replace_geometry(sketch, geometry)
+            .map_err(SketchCopyError::Sketch)?;
+        *self = candidate;
+        Ok(pattern)
+    }
+
+    /// Edit a recorded circular sketch pattern atomically (or convert to nonassociative copies).
+    pub fn edit_circular_pattern_from_expressions(
+        &mut self,
+        sketch: DocumentSketchId,
+        pattern: SketchEntityId,
+        request: SketchCircularPatternRequest,
+        reservations: &mut RecipeReservations<'_>,
+    ) -> Result<Option<SketchCircularPattern>, SketchCopyError> {
+        let definition = self.resolve_circular_pattern_definition(sketch, &request)?;
+        let mut candidate = self.clone();
+        let mut geometry = candidate
+            .sketches
+            .get(sketch)
+            .map_err(SketchCopyError::Sketch)?
+            .geometry()
+            .clone();
+        let updated = geometry.edit_circular_pattern(
+            pattern,
+            definition,
+            request.associative,
+            &mut || reservations.allocate_sketch_entity(),
+        )?;
+        candidate
+            .sketches
+            .replace_geometry(sketch, geometry)
+            .map_err(SketchCopyError::Sketch)?;
+        *self = candidate;
+        Ok(updated)
+    }
+
+    fn resolve_circular_pattern_definition(
+        &self,
+        sketch: DocumentSketchId,
+        request: &SketchCircularPatternRequest,
+    ) -> Result<SketchCircularPatternDefinition, SketchCopyError> {
         self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
         let angle = self
             .parameters
@@ -404,31 +480,17 @@ impl DocumentSnapshot {
                 request.angle
             ))));
         }
-        let mut candidate = self.clone();
-        let mut geometry = candidate
-            .sketches
-            .get(sketch)
-            .map_err(SketchCopyError::Sketch)?
-            .geometry()
-            .clone();
-        let pattern_id = reservations
-            .allocate_sketch_entity()
-            .map_err(SketchCopyError::Identity)?;
-        let definition = SketchCircularPatternDefinition {
-            seed: request.seed,
+        Ok(SketchCircularPatternDefinition {
+            seed: request.seed.clone(),
             center: request.center,
             count: request.count,
             sweep_radians: angle.value,
-            suppressed: request.suppressed,
-        };
-        let pattern = geometry.add_circular_pattern(pattern_id, definition, &mut || {
-            reservations.allocate_sketch_entity()
-        })?;
-        candidate
-            .sketches
-            .replace_geometry(sketch, geometry)
-            .map_err(SketchCopyError::Sketch)?;
-        *self = candidate;
-        Ok(pattern)
+            suppressed: request.suppressed.clone(),
+            count_value: request.count_value,
+            fitted: request.fitted,
+            reverse: request.reverse,
+            symmetric: request.symmetric,
+            boundary: request.boundary.clone(),
+        })
     }
 }

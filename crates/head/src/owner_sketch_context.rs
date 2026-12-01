@@ -22,6 +22,7 @@ pub(in crate::owner) struct SketchContextTarget {
     pub(in crate::owner) close_loop: bool,
     pub(in crate::owner) spline_point: Option<(SketchEntityId, usize)>,
     pub(in crate::owner) spline_handle_selected: bool,
+    pub(in crate::owner) cv_polygon: Option<(SketchEntityId, usize)>,
 }
 /// A right press acts on a point within this reach, in pixels.
 const CONTEXT_POINT_REACH: f64 = 6.;
@@ -48,6 +49,8 @@ pub(in crate::owner) fn context_target(
     });
     let selection_kind = if point.is_some() {
         Some(oblikovati_gui::GuiSketchSelectionContext::Point)
+    } else if curve.is_some_and(|id| geometry.equation_curve(id).is_ok()) {
+        Some(oblikovati_gui::GuiSketchSelectionContext::EquationCurve)
     } else if curve.is_some_and(|id| geometry.spline(id).is_ok()) {
         Some(oblikovati_gui::GuiSketchSelectionContext::SplineCurve)
     } else if !dimensions.is_empty() {
@@ -73,6 +76,7 @@ pub(in crate::owner) fn context_target(
         close_loop,
         spline_point,
         spline_handle_selected: false,
+        cv_polygon: None,
     })
 }
 
@@ -95,7 +99,9 @@ pub(in crate::owner) fn apply_selection_context(
         return;
     }
     if let Some(id) = target.curve {
-        target.selection_kind = Some(if geometry.spline(id).is_ok() {
+        target.selection_kind = Some(if geometry.equation_curve(id).is_ok() {
+            GuiSketchSelectionContext::EquationCurve
+        } else if geometry.spline(id).is_ok() {
             GuiSketchSelectionContext::SplineCurve
         } else {
             GuiSketchSelectionContext::Curve
@@ -117,7 +123,9 @@ pub(in crate::owner) fn apply_selection_context(
         SketchPickTarget::Entity(id) => {
             target.curve = Some(id);
             target.close_loop = is_open_curve(geometry, id);
-            target.selection_kind = Some(if geometry.spline(id).is_ok() {
+            target.selection_kind = Some(if geometry.equation_curve(id).is_ok() {
+                GuiSketchSelectionContext::EquationCurve
+            } else if geometry.spline(id).is_ok() {
                 GuiSketchSelectionContext::SplineCurve
             } else {
                 GuiSketchSelectionContext::Curve
@@ -127,6 +135,13 @@ pub(in crate::owner) fn apply_selection_context(
             target.spline_point = Some((parent, fit_index));
             target.spline_handle_selected = true;
             target.selection_kind = Some(GuiSketchSelectionContext::SplineHandle);
+        }
+        SketchPickTarget::SplineControlPolygon {
+            parent,
+            segment_index,
+        } => {
+            target.cv_polygon = Some((parent, segment_index));
+            target.selection_kind = Some(GuiSketchSelectionContext::SplineControlPolygon);
         }
         SketchPickTarget::Dimension(_) => {
             target.selection_kind = Some(GuiSketchSelectionContext::Dimension);

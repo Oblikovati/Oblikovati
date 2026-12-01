@@ -10,7 +10,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetInferenceScope(_)
         | GuiShellAction::SelectBlockGeometry(_)
         | GuiShellAction::CreateSketchBlock(_)
-        | GuiShellAction::PlaceSketchBlock(_) => {
+        | GuiShellAction::PlaceSketchBlock(_)
+        | GuiShellAction::SketchBlock(_) => {
             return None;
         }
         GuiShellAction::SetMarkingMenu(_)
@@ -65,6 +66,8 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SetContextConstraintGlyphs { .. }
         | GuiShellAction::ExplodeSketchContext { .. }
         | GuiShellAction::Inspect(_)
+        | GuiShellAction::SketchDoctor(_)
+        | GuiShellAction::SketchAcadImport(_)
         | GuiShellAction::MeasureSelectedFace { .. }
         | GuiShellAction::OpenFaceProperties { .. }
         | GuiShellAction::CloseFaceProperties
@@ -146,18 +149,21 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::SketchChamfer(_)
         | GuiShellAction::SketchFillet(_)
         | GuiShellAction::SketchPolygon(_)
+        | GuiShellAction::SketchEquationCurve(_)
         | GuiShellAction::SketchTrim(_)
         | GuiShellAction::SketchExtend(_)
         | GuiShellAction::SketchSplit(_)
         | GuiShellAction::SketchOffset(_)
         | GuiShellAction::SketchProjectGeometry(_)
         | GuiShellAction::SketchMirror(_)
+        | GuiShellAction::SketchCircularPattern(_)
         | GuiShellAction::SketchCurvature(_)
         | GuiShellAction::SketchSpline(_)
         | GuiShellAction::SketchText(_)
         | GuiShellAction::ConstrainSketch(_)
         | GuiShellAction::PlaceSketchTool(_)
         | GuiShellAction::ToggleSketchFormat(_)
+        | GuiShellAction::SketchGeometryFormat(_)
         | GuiShellAction::SetSketchEntityFormat(_)
         | GuiShellAction::DeleteSketchSelection
         | GuiShellAction::CreateDocument(_)

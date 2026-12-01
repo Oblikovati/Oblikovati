@@ -2,6 +2,8 @@
 use super::*;
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchPlane};
 
+#[path = "browser/delete.rs"]
+mod delete;
 #[path = "browser/pick_priority.rs"]
 mod pick_priority;
 

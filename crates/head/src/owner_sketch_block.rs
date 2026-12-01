@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The block dialog uses the document's checked selection and typed sketch API.
+#[path = "owner_sketch_block_edit.rs"]
+pub(super) mod edit;
 use super::*;
+pub(super) use edit::BlockDialogState;
 use oblikovati_session::selection::{SelectionClickMode, SketchPickTarget};
 
 impl<
@@ -121,11 +124,17 @@ impl<
             .ok_or("block selection: expected an active sketch")?;
         self.store_sketch_click(edit, None, SelectionClickMode::Replace)?;
         self.block_selection = Some(edit);
-        self.block_created = None;
+        self.block_dialog.created = None;
+        self.block_dialog.insertion_point = None;
+        self.block_dialog.insertion_point_pick_active = false;
+        self.block_dialog.create_failure = None;
         Ok(true)
     }
     fn end_block_selection(&mut self) -> Result<bool, String> {
         let old = self.block_selection.take();
+        self.block_dialog.insertion_point = None;
+        self.block_dialog.insertion_point_pick_active = false;
+        self.block_dialog.create_failure = None;
         if let Some(edit) = old
             && self.active_sketch_edit() == Some(edit)
         {
@@ -139,7 +148,7 @@ impl<
             .sketch()
             .create_block_definition(&request)
             .map_err(|cause| cause.to_string())?;
-        self.block_created = Some(name.into());
+        self.block_dialog.created = Some(name.into());
         Ok(true)
     }
     pub(super) fn explode_browser_sketch_block(

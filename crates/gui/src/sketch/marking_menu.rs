@@ -47,7 +47,7 @@ fn selection_menu(
     centerline: bool,
 ) -> MarkingMenuView {
     use super::inspect::GuiSketchSelectionContext::{
-        Curve, Dimension, Point, SplineCurve, SplineHandle,
+        Curve, Dimension, EquationCurve, Point, SplineControlPolygon, SplineCurve, SplineHandle,
     };
     use oblikovati_api::{types::ScreenQuadrant, wire::MarkingMenuItem};
     let slots: &[(u8, &str)] = match kind {
@@ -65,9 +65,15 @@ fn selection_menu(
             (2, "Sketch.Selection.DisplayCurvature"),
             (3, "Sketch.Selection.Finish"),
         ],
-        SplineHandle => &[
+        SplineHandle | SplineControlPolygon => &[
             (0, "Sketch.Selection.Construction"),
             (2, "Sketch.Selection.Centerline"),
+        ],
+        EquationCurve => &[
+            (0, "Sketch.Selection.EditEquationCurve"),
+            (1, "Sketch.Selection.Construction"),
+            (2, "Sketch.Selection.DisplayCurvature"),
+            (3, "Sketch.Selection.Finish"),
         ],
         Point => &[
             (0, "Sketch.Selection.CenterPoint"),
@@ -99,6 +105,10 @@ fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
         "Sketch.Selection.Construction" => MarkingEntry::command((
             "Construction",
             GuiShellAction::ToggleSketchFormat(Construction),
+        )),
+        "Sketch.Selection.EditEquationCurve" => MarkingEntry::command((
+            "Edit Equation Curve",
+            GuiShellAction::SketchEquationCurve(crate::GuiSketchEquationCurveAction::EditSelected),
         )),
         "Sketch.Selection.Centerline" => {
             MarkingEntry::command(("Centerline", GuiShellAction::ToggleSketchFormat(Centerline)))

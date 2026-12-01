@@ -4,8 +4,8 @@ use super::super::*;
 use crate::HeadWindow;
 use oblikovati_gui::GuiSketchPatternOverlay;
 use oblikovati_model::sketch::{
-    Sketch2D, SketchEntityId, SketchPatternBoundary, SketchPatternBoundaryInclusion, SketchPlane,
-    SketchRectangularPatternLayout, compute_boundary_excluded,
+    Sketch2D, SketchEntityId, SketchPatternBoundaryInclusion, SketchPlane,
+    SketchRectangularPatternBoundary, SketchRectangularPatternLayout, compute_boundary_excluded,
 };
 use std::collections::BTreeSet;
 
@@ -246,7 +246,7 @@ fn project_boundaries(
     window: &dyn HeadWindow,
     plane: SketchPlane,
     geometry: &Sketch2D,
-    boundary: &SketchPatternBoundary,
+    boundary: &SketchRectangularPatternBoundary,
     overlay: &mut GuiSketchPatternOverlay,
 ) {
     for region in &boundary.regions {
@@ -309,16 +309,16 @@ fn project_spacing_annotations(
                 })
         })
         .unwrap_or([0.0, 0.0]);
-    for axis in 0..2 {
+    for (axis, &spacing) in spacing_cm.iter().enumerate() {
         if def.counts[axis] <= 1 {
             continue;
         }
         let mid = [
-            origin[0] + 0.5 * def.directions[axis][0] * spacing_cm[axis],
-            origin[1] + 0.5 * def.directions[axis][1] * spacing_cm[axis],
+            origin[0] + 0.5 * def.directions[axis][0] * spacing,
+            origin[1] + 0.5 * def.directions[axis][1] * spacing,
         ];
         if let Ok(px) = window.sketch_pixel(plane, mid) {
-            let mm = spacing_cm[axis] * 10.0;
+            let mm = spacing * 10.0;
             let text = if (mm - mm.round()).abs() < 1e-6 {
                 format!("{}", mm.round() as i64)
             } else {

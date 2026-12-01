@@ -15,6 +15,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         ) => IconGlyph::Move,
         GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Start) => IconGlyph::Copy,
         GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start) => IconGlyph::Rotate,
+        GuiShellAction::SketchCircularPattern(crate::GuiSketchCircularPatternAction::Start) => {
+            IconGlyph::CircularPattern
+        }
         GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start) => IconGlyph::Scale,
         GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Start) => IconGlyph::Stretch,
         GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start) => IconGlyph::Offset,
@@ -247,9 +250,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenHelicalCurve) => {
             IconGlyph::Coil
         }
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad) => {
-            IconGlyph::InsertImage
-        }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad)
+        | GuiShellAction::SketchAcadImport(_) => IconGlyph::InsertImage,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Finish) => {
             IconGlyph::FinishSketch
         }
@@ -349,11 +351,14 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::SlotCenterPoint => IconGlyph::SlotCenterPoint,
         GuiSketchTool::SlotArc => IconGlyph::SlotArc,
         GuiSketchTool::SlotCenterPointArc => IconGlyph::SlotCenterPointArc,
-        GuiSketchTool::SplineInterpolation => IconGlyph::SplineInterpolation,
+        GuiSketchTool::SplineInterpolation | GuiSketchTool::SplineControlVertex => {
+            IconGlyph::SplineInterpolation
+        }
         GuiSketchTool::BridgeCurve => IconGlyph::BridgeCurve,
         GuiSketchTool::Fillet => IconGlyph::SketchFillet,
         GuiSketchTool::Chamfer => IconGlyph::SketchChamfer,
         GuiSketchTool::Text => IconGlyph::SketchText,
+        GuiSketchTool::EquationCurve => IconGlyph::OnCurve,
     }
 }
 

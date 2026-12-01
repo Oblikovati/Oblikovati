@@ -23,6 +23,10 @@ pub(super) fn accept(world: &mut ApplicationWorld) {
         world.pump(Vec::new());
         return;
     }
+    if world.state().sketch_circular_pattern.is_some() {
+        click_button(world, "Circular Pattern###sketch-circular-pattern", "OK");
+        return;
+    }
     if super::super::diagnostics::window_geometry("Edit Dimension Value").is_some() {
         world.click_text("OK");
         world.pump(Vec::new());

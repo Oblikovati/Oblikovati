@@ -14,7 +14,7 @@ pub enum SketchPatternBoundaryInclusion {
 /// Optional boundary-fill configuration for a rectangular sketch pattern.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SketchPatternBoundary {
+pub struct SketchRectangularPatternBoundary {
     /// Selected closed boundary regions (each is a circle or a closed loop of lines).
     #[serde(default)]
     pub regions: Vec<Vec<SketchEntityId>>,
@@ -40,7 +40,7 @@ pub struct SketchRectangularPatternOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub count_values: Option<[f64; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub boundary: Option<SketchPatternBoundary>,
+    pub boundary: Option<SketchRectangularPatternBoundary>,
     /// Grid indices excluded by boundary inclusion rules.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub boundary_excluded: BTreeSet<[u32; 2]>,

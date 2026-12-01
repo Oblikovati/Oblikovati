@@ -187,16 +187,6 @@ pub(super) fn has_window_text(world: &mut ApplicationWorld, win: &str, needle: &
     squeeze(&world.window_text(win)).contains(&squeeze(needle))
 }
 
-pub(super) fn assert_window_has(world: &mut ApplicationWorld, win: &str, needles: &[&str]) {
-    let text = squeeze(&world.window_text(win));
-    for needle in needles {
-        assert!(
-            text.contains(&squeeze(needle)),
-            "expected {needle:?} in {win:?}, saw: {text}"
-        );
-    }
-}
-
 pub(super) fn run_center_in_window(win: &str, label: &str) -> [f32; 2] {
     let (pos, size) =
         diagnostics::window_geometry(win).unwrap_or_else(|| panic!("expected window {win:?}"));

@@ -165,7 +165,7 @@ pub(super) fn upper_and_lower_segments(
     rightmost.sort_by(|&a, &b| {
         line_midpoint(&geometry, b)[0].total_cmp(&line_midpoint(&geometry, a)[0])
     });
-    let mut pair = vec![rightmost[0], rightmost[1]];
+    let mut pair = [rightmost[0], rightmost[1]];
     pair.sort_by(|&a, &b| {
         line_midpoint(&geometry, b)[1].total_cmp(&line_midpoint(&geometry, a)[1])
     });

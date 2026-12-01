@@ -45,7 +45,7 @@ pub(crate) fn feature_row<'ui>(
     let mut flags = TreeNodeFlags::OPEN_ON_ARROW
         | TreeNodeFlags::SPAN_AVAIL_WIDTH
         | TreeNodeFlags::ALLOW_ITEM_OVERLAP;
-    if browser.selected_feature == Some(feature.id) {
+    if edit::is_feature_selected(browser, feature.id) {
         flags |= TreeNodeFlags::SELECTED;
     }
     let glyph = crate::browser::browser_art::feature_glyph(feature.kind);
@@ -130,10 +130,10 @@ fn choose_on_press(
     if clicked || asks_menu {
         view.selected_origin_row = None;
         view.origin_folder_chosen = false;
-        actions.push(GuiShellAction::SelectBrowserFeature {
-            document: state.document.unwrap_or(0),
-            feature: feature.id,
-        });
+        let document = state.document.unwrap_or(0);
+        actions.push(edit::feature_click_action(
+            ui, document, feature.id, asks_menu,
+        ));
     }
     if clicked && feature.kind == "Work Plane" && !feature.suppressed {
         view.picked_plane_reference = Some(format!("datum/v1/{}", feature.id.0));
@@ -174,9 +174,9 @@ fn feature_menu(
         });
     }
     ui.separator();
-    for row in ["Copy", "Delete", "Measure"] {
-        muted_menu_item(ui, row);
-    }
+    muted_menu_item(ui, "Copy");
+    edit::feature_delete_menu_item(ui, state, feature, actions);
+    muted_menu_item(ui, "Measure");
     if ui.menu_item("Properties") {
         view.feature_properties.request(feature);
     }
