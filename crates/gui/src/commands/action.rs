@@ -108,6 +108,7 @@ pub enum GuiShellAction {
     SketchText(crate::GuiSketchTextAction),
     SketchGeometryText(crate::GuiSketchGeometryTextAction),
     PreviewSketchPattern(Option<oblikovati_model::history::SketchRectangularPatternRequest>),
+    SketchPatternPickMode(Option<crate::GuiSketchPatternPickMode>),
     CreateSketchPattern(oblikovati_model::history::SketchRectangularPatternRequest),
     OpenSketchPattern {
         sketch: oblikovati_model::document_sketch::DocumentSketchId,

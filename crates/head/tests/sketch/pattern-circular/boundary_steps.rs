@@ -143,6 +143,9 @@ fn include_geometry_left_crossing_red_dashed(world: &mut ApplicationWorld) {
 
 #[when("Include Centroids is selected")]
 fn include_centroids_selected(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::include_centroids(world) {
+        return;
+    }
     set_boundary_mode(world, SketchPatternBoundaryMode::Centroids);
 }
 
@@ -324,6 +327,9 @@ fn verify_pattern1_lower_circle(world: &mut ApplicationWorld) {
 
 #[when("occurrence-base-point inclusion is selected")]
 fn select_occurrence_base_point(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::select_base_points(world) {
+        return;
+    }
     set_boundary_mode(world, SketchPatternBoundaryMode::BasePoint);
 }
 

@@ -225,40 +225,45 @@ impl<
             Some(SketchToolState::SplineCloseLoop(tool)) => {
                 self.process_spline_close_loop_event(tool, event, window)
             }
-            None => match self
-                .note_sketch_context(event, window)
-                .and_then(|()| self.sketch_clipboard_event(event, window))
-                .and_then(|handled| {
-                    if handled {
-                        Ok(true)
-                    } else {
-                        self.sketch_select_all_key(event)
-                    }
-                })
-                .and_then(|handled| {
-                    if handled {
-                        Ok(true)
-                    } else {
-                        self.sketch_ready_key(event)
-                    }
-                })
-                .and_then(|handled| {
-                    if handled {
-                        Ok(true)
-                    } else {
-                        self.process_sketch_window_select(event, window)
-                    }
-                }) {
-                Ok(true) => true,
-                Ok(false) => {
-                    let changed = self.process_sketch_pick(event, window);
-                    self.update_sketch_pick_cue(event, changed, window) || changed
+            None => {
+                if self.process_sketch_pattern_pick(event, window) {
+                    return true;
                 }
-                Err(cause) => {
-                    self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
-                    true
+                match self
+                    .note_sketch_context(event, window)
+                    .and_then(|()| self.sketch_clipboard_event(event, window))
+                    .and_then(|handled| {
+                        if handled {
+                            Ok(true)
+                        } else {
+                            self.sketch_select_all_key(event)
+                        }
+                    })
+                    .and_then(|handled| {
+                        if handled {
+                            Ok(true)
+                        } else {
+                            self.sketch_ready_key(event)
+                        }
+                    })
+                    .and_then(|handled| {
+                        if handled {
+                            Ok(true)
+                        } else {
+                            self.process_sketch_window_select(event, window)
+                        }
+                    }) {
+                    Ok(true) => true,
+                    Ok(false) => {
+                        let changed = self.process_sketch_pick(event, window);
+                        self.update_sketch_pick_cue(event, changed, window) || changed
+                    }
+                    Err(cause) => {
+                        self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
+                        true
+                    }
                 }
-            },
+            }
         }
     }
 }

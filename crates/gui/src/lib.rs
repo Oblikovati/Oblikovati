@@ -122,6 +122,7 @@ pub use application::workspace_layout::{
     browser_origin::GuiOriginAxis,
     object_visibility::GuiOverlayCategory,
 };
+pub use sketch::rectangular_pattern::types::*;
 pub use sketch::{
     GuiBlockDefinitionProperties, GuiCutEdgesDiagnostic, GuiProjectDwgSelectionMode,
     GuiSketchBlockAction, GuiSketchBlockState, GuiSketchExtendAction, GuiSketchProjectDwgStatus,
@@ -485,15 +486,3 @@ mod model_state_table_acceptance;
 mod model_state_table_cells;
 mod model_state_table_extra;
 mod model_state_table_rows;
-pub use sketch::acad_import::{
-    GuiAcadImportUnit, GuiAcadUnitMode, GuiSketchAcadImportAction, GuiSketchAcadImportStage,
-    GuiSketchAcadImportState,
-};
-pub use sketch::edit_coordinate_system::{
-    GuiSketchCoordAction, GuiSketchCoordState, GuiSketchCoordTarget, GuiSketchCoordView,
-};
-pub use sketch::sketch_doctor::{
-    GuiCloseLoopPanel, GuiSketchDoctorAction, GuiSketchDoctorChecks, GuiSketchDoctorFinding,
-    GuiSketchDoctorHighlight, GuiSketchDoctorKind, GuiSketchDoctorModal, GuiSketchDoctorPanel,
-    GuiSketchDoctorStage, GuiSketchDoctorState, GuiSketchDoctorTreatment,
-};

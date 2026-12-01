@@ -53,6 +53,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "offset",
     "parallel",
     "pattern-circular",
+    "pattern-rectangular",
     "perpendicular",
     "point",
     "polygon",

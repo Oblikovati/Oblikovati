@@ -249,6 +249,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::PreviewSketchPattern(request) => {
             owner.preview_sketch_pattern_from_gui(request.clone())
         }
+        GuiShellAction::SketchPatternPickMode(mode) => {
+            owner.sketch_pattern_pick_mode_from_gui(mode.clone())
+        }
         GuiShellAction::CreateSketchPattern(request) => {
             owner.create_sketch_pattern_from_gui(request.clone())
         }

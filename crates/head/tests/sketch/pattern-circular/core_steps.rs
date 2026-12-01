@@ -115,6 +115,9 @@ fn count_red_previews_gone(world: &mut ApplicationWorld) {
 
 #[then("a modal reports The expression evaluates out of the expected range")]
 fn modal_reports_out_of_range(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::modal_out_of_range(world) {
+        return;
+    }
     let s = status(world);
     let msg = s
         .range_warning
@@ -285,6 +288,9 @@ fn four_distinct_positions(world: &mut ApplicationWorld) {
 
 #[when("the user disable Fitted")]
 fn disable_fitted(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::disable_fitted(world) {
+        return;
+    }
     ensure_expanded(world);
     dispatch(world, GuiSketchCircularPatternAction::SetFitted(false));
 }

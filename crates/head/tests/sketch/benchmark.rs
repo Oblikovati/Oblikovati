@@ -254,6 +254,8 @@ mod parallel_fixtures;
 mod parallel_history;
 #[path = "pattern-circular/mod.rs"]
 mod pattern_circular;
+#[path = "pattern-rectangular/mod.rs"]
+mod pattern_rectangular;
 #[cfg(target_os = "linux")]
 #[path = "perpendicular/ellipse.rs"]
 mod perpendicular_ellipse;

@@ -428,7 +428,9 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::SelectSketchContextDimension { token, dimension } => {
             context_dimension(state, *token, *dimension)
         }
-        GuiShellAction::PreviewSketchPattern(None) => true,
+        GuiShellAction::PreviewSketchPattern(None) | GuiShellAction::SketchPatternPickMode(_) => {
+            true
+        }
         GuiShellAction::OpenSketchPattern { sketch, pattern } => {
             open_pattern(state, *sketch, *pattern)
         }
@@ -456,9 +458,7 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::SketchFillet(_) => state.sketch_fillet.is_some(),
         GuiShellAction::SketchPolygon(_) => state.sketch_polygon.is_some(),
         GuiShellAction::SketchBlock(action) => action.enabled(state),
-        GuiShellAction::SketchImage(action) => {
-            crate::sketch::image_state::action_enabled(state, action)
-        }
+        GuiShellAction::SketchImage(a) => crate::sketch::image_state::action_enabled(state, a),
         GuiShellAction::SketchEquationCurve(_) => crate::sketch::equation_curve::enabled(state),
         GuiShellAction::DismissSketchPlacementFailure => state.sketch_placement_failure.is_some(),
         GuiShellAction::SelectSketchHudField(_) => state.sketch_hud.is_some(),
@@ -483,12 +483,11 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
                 && state.sketch_inference_scope.is_some()
                 && !state.transaction_open
         }
-        GuiShellAction::SelectInferenceGeometry(None) => true,
-        GuiShellAction::SelectInferenceGeometry(Some(_)) | GuiShellAction::SetInferenceScope(_) => {
-            state.sketch_at_ready && !state.transaction_open
-        }
-        GuiShellAction::SelectBlockGeometry(false) => true,
-        GuiShellAction::SelectBlockGeometry(true) => {
+        GuiShellAction::SelectInferenceGeometry(None)
+        | GuiShellAction::SelectBlockGeometry(false) => true,
+        GuiShellAction::SelectInferenceGeometry(Some(_))
+        | GuiShellAction::SetInferenceScope(_)
+        | GuiShellAction::SelectBlockGeometry(true) => {
             state.sketch_at_ready && !state.transaction_open
         }
         GuiShellAction::CreateSketchBlock(name) => create_block(state, name),

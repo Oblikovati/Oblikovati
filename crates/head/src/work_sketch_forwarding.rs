@@ -169,6 +169,18 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.preview_sketch_pattern_from_gui(request)
         }
+        fn sketch_pattern_pick_mode_from_gui(
+            &mut self,
+            mode: Option<oblikovati_gui::GuiSketchPatternPickMode>,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_pattern_pick_mode_from_gui(mode)
+        }
+        fn projected_sketch_pattern_overlay(
+            &self,
+            window: &dyn crate::HeadWindow,
+        ) -> oblikovati_gui::GuiSketchPatternOverlay {
+            self.$owner.projected_sketch_pattern_overlay(window)
+        }
         fn create_sketch_pattern_from_gui(
             &mut self,
             request: oblikovati_model::history::SketchRectangularPatternRequest,

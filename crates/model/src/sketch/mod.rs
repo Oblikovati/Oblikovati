@@ -250,8 +250,10 @@ mod line_endpoint;
 pub use line_endpoint::{SketchLineEnd, SketchLineEndpointReport};
 mod rectangular_pattern;
 pub use rectangular_pattern::{
-    SketchRectangularPattern, SketchRectangularPatternDefinition, SketchRectangularPatternEdit,
-    SketchRectangularPatternMember,
+    SketchPatternBoundaryInclusion, SketchRectangularPattern, SketchRectangularPatternBoundary,
+    SketchRectangularPatternDefinition, SketchRectangularPatternEdit,
+    SketchRectangularPatternMember, SketchRectangularPatternOptions, axis_factor, axis_step_index,
+    compute_boundary_excluded, detect_boundary_region, occurrence_included, point_in_any_region,
 };
 mod rectangular_pattern_layout;
 pub use rectangular_pattern_layout::{SketchRectangularOccurrence, SketchRectangularPatternLayout};

@@ -100,6 +100,10 @@ impl<
             sketch_block_placement: self.gui_sketch_block_placement_status(),
             sketch_pattern_created: self.pattern_result,
             sketch_pattern_available: true,
+            sketch_pattern_ui: oblikovati_gui::GuiSketchPatternUiState {
+                pick: self.pattern_ui.pick.clone(),
+                overlay: Default::default(),
+            },
             active_sketch: active_edit.map(|edit| edit.sketch),
             active_sketch_plane: active_edit.map(|edit| edit.plane),
             sketch_axes: Vec::new(),

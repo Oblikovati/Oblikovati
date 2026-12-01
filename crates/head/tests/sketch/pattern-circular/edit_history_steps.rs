@@ -37,6 +37,9 @@ fn undo_then_redo_directly(world: &mut ApplicationWorld) {
 
 #[when("the user reopen Edit Pattern")]
 fn reopen_edit_pattern(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::reopen_edit_pattern(world) {
+        return;
+    }
     open_edit_pattern(world, 1);
 }
 
@@ -50,12 +53,18 @@ fn count_5_angle_180(world: &mut ApplicationWorld) {
 #[when("the user click Cancel without changing properties")]
 #[when("the user click Cancel without changing values")]
 fn cancel_unchanged(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::cancel_unchanged(world) {
+        return;
+    }
     click_cancel(world);
 }
 
 #[then("the edited pattern remains in the sketch")]
 #[then("the persisted pattern remains in the sketch")]
 fn pattern_remains_in_sketch(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::persisted_pattern_remains(world) {
+        return;
+    }
     assert!(world.state().sketch_circular_pattern.is_none());
     assert_eq!(browser_circular_patterns(world).len(), 1);
     assert_eq!(world.edited_geometry().circles().len(), 5);
@@ -194,6 +203,9 @@ fn verify_retained_dashed(world: &mut ApplicationWorld) {
 
 #[when("the user expand options and activate Suppress")]
 fn expand_and_activate_suppress(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::expand_and_activate_suppress(world) {
+        return;
+    }
     ensure_expanded(world);
     dispatch(world, GuiSketchCircularPatternAction::SelectSuppress);
 }
@@ -206,6 +218,9 @@ fn click_dashed_occurrence(world: &mut ApplicationWorld) {
 
 #[then("its preview becomes continuous")]
 fn preview_becomes_continuous(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::preview_becomes_continuous(world) {
+        return;
+    }
     assert!(
         status(world).suppressed_indices.is_empty(),
         "expected occurrence restored"
@@ -246,11 +261,17 @@ fn reopen_from_disk_and_edit_sketch(world: &mut ApplicationWorld) {
 
 #[when("the user open this pattern using Edit Pattern")]
 fn open_this_pattern_edit(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::reopen_edit_pattern(world) {
+        return;
+    }
     open_edit_pattern(world, 1);
 }
 
 #[when("the user expand its options")]
 fn expand_options_step(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::expand_options(world) {
+        return;
+    }
     ensure_expanded(world);
 }
 
@@ -349,6 +370,8 @@ fn create_rect_and_circ_patterns(world: &mut ApplicationWorld) {
         spacing: ["10 mm".into(), "10 mm".into()],
         fitted: false,
         suppressed: BTreeSet::new(),
+        associative: true,
+        options: Default::default(),
     };
     world
         .app()
@@ -401,6 +424,9 @@ fn circular_entry_returns(world: &mut ApplicationWorld) {
 
 #[when("the user reopen Edit Pattern and expand options")]
 fn reopen_and_expand_options(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::reopen_and_expand(world) {
+        return;
+    }
     open_edit_pattern(world, 1);
     ensure_expanded(world);
 }
@@ -414,6 +440,9 @@ fn count_5_angle_180_checked(world: &mut ApplicationWorld) {
 
 #[then("Associative and Fitted are checked")]
 fn assoc_and_fitted_checked(world: &mut ApplicationWorld) {
+    if super::super::pattern_rectangular::shared_dispatch::assoc_and_fitted_checked(world) {
+        return;
+    }
     let s = status(world);
     assert!(s.associative);
     assert!(s.fitted);

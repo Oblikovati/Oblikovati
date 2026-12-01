@@ -489,6 +489,7 @@ pub struct GuiCommandState {
     pub spatial_line: Option<crate::GuiSpatialLineState>,
     pub document_loading: Option<crate::GuiDocumentLoadingState>,
     pub sketch_coordinate_system: crate::GuiSketchCoordState,
+    pub sketch_pattern_ui: crate::GuiSketchPatternUiState,
     pub sketch_doctor: crate::GuiSketchDoctorState,
     pub sketch_acad_import: crate::GuiSketchAcadImportState,
 }

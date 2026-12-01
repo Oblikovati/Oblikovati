@@ -52,6 +52,7 @@ pub(crate) fn draw_viewport_overlays(
     axes::draw(ui, request);
     sketch_doctor::draw_highlight_overlay(ui, request);
     constraint_dialog::draw_tool_aids(ui, request);
+    rectangular_pattern::draw_overlay(ui, request);
     crate::dimension_labels::draw_dimension_labels(ui, request, dimension_positions);
     freedom_glyphs::draw_freedom_indicators(ui, request);
     constraint_glyphs::draw_constraint_glyphs(ui, request)

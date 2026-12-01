@@ -14,15 +14,41 @@ impl DocumentSnapshot {
         definition: crate::sketch::SketchRectangularPatternDefinition,
         reservations: &mut RecipeReservations<'_>,
     ) -> Result<crate::sketch::SketchRectangularPatternEdit, SketchCopyError> {
+        self.edit_rectangular_pattern_inner(sketch, pattern, definition, reservations, false)
+    }
+    /// Preview editing a recorded pattern with fractional fitted counts.
+    pub fn preview_edit_rectangular_pattern_fractional(
+        &mut self,
+        sketch: DocumentSketchId,
+        pattern: SketchEntityId,
+        definition: crate::sketch::SketchRectangularPatternDefinition,
+        reservations: &mut RecipeReservations<'_>,
+    ) -> Result<crate::sketch::SketchRectangularPatternEdit, SketchCopyError> {
+        self.edit_rectangular_pattern_inner(sketch, pattern, definition, reservations, true)
+    }
+    fn edit_rectangular_pattern_inner(
+        &mut self,
+        sketch: DocumentSketchId,
+        pattern: SketchEntityId,
+        definition: crate::sketch::SketchRectangularPatternDefinition,
+        reservations: &mut RecipeReservations<'_>,
+        preview_fractional: bool,
+    ) -> Result<crate::sketch::SketchRectangularPatternEdit, SketchCopyError> {
         let placed = self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
         let sources = super::sketch_entity_delete::dimension_sources(placed.geometry());
         let mut geometry = placed.geometry().clone();
-        let edit = geometry.edit_rectangular_pattern(
-            pattern,
-            definition,
-            &self.parameters,
-            &mut || reservations.allocate_sketch_entity(),
-        )?;
+        let edit = if preview_fractional {
+            geometry.preview_edit_rectangular_pattern_fractional(
+                pattern,
+                definition,
+                &self.parameters,
+                &mut || reservations.allocate_sketch_entity(),
+            )?
+        } else {
+            geometry.edit_rectangular_pattern(pattern, definition, &self.parameters, &mut || {
+                reservations.allocate_sketch_entity()
+            })?
+        };
         let bindings = placed
             .point_projections()
             .iter()
@@ -61,6 +87,29 @@ impl DocumentSnapshot {
             geometry.create_rectangular_pattern(id, definition, &self.parameters, &mut || {
                 reservations.allocate_sketch_entity()
             })?;
+        self.sketches
+            .replace_geometry(sketch, geometry)
+            .map_err(SketchCopyError::Sketch)?;
+        Ok(pattern)
+    }
+    /// Preview creating a rectangular pattern with fractional fitted counts.
+    pub fn preview_create_rectangular_pattern_fractional(
+        &mut self,
+        sketch: DocumentSketchId,
+        definition: crate::sketch::SketchRectangularPatternDefinition,
+        reservations: &mut RecipeReservations<'_>,
+    ) -> Result<crate::sketch::SketchRectangularPattern, SketchCopyError> {
+        let source = self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
+        let mut geometry = source.geometry().clone();
+        let id = reservations
+            .allocate_sketch_entity()
+            .map_err(SketchCopyError::Identity)?;
+        let pattern = geometry.preview_create_rectangular_pattern_fractional(
+            id,
+            definition,
+            &self.parameters,
+            &mut || reservations.allocate_sketch_entity(),
+        )?;
         self.sketches
             .replace_geometry(sketch, geometry)
             .map_err(SketchCopyError::Sketch)?;

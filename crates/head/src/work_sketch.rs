@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch editing services called by the desktop frame loop.
 use oblikovati_gui::*;
+use oblikovati_model::{
+    history::SketchRectangularPatternRequest as PatReq, sketch::SketchEntityId as Eid,
+};
 /// Route sketch editing to its owner; example: `work.edit_sketch_from_gui(true)?`.
 pub trait HeadSketchWork {
     /// Change the active sketch's surrounding model display; example: `work.set_sketch_isolation_from_gui(true)?`.
@@ -310,43 +313,33 @@ pub trait HeadSketchWork {
             "Format {format:?}: expected a document editor owner"
         ))
     }
-    /// Preview a rectangular sketch pattern; example: `work.preview_sketch_pattern_from_gui(None)?`.
-    fn preview_sketch_pattern_from_gui(
-        &mut self,
-        request: Option<oblikovati_model::history::SketchRectangularPatternRequest>,
-    ) -> Result<bool, String> {
-        Err(format!(
-            "pattern preview {request:?}: expected an active sketch owner"
-        ))
+    fn preview_sketch_pattern_from_gui(&mut self, request: Option<PatReq>) -> Result<bool, String> {
+        missing_sketch_owner(&format!("pattern preview {request:?}"))
     }
-    /// Create a rectangular sketch pattern; example: `work.create_sketch_pattern_from_gui(request)?`.
-    fn create_sketch_pattern_from_gui(
+    fn sketch_pattern_pick_mode_from_gui(
         &mut self,
-        request: oblikovati_model::history::SketchRectangularPatternRequest,
+        _: Option<GuiSketchPatternPickMode>,
     ) -> Result<bool, String> {
-        Err(format!(
-            "pattern {request:?}: expected an active sketch owner"
-        ))
+        Ok(false)
     }
-    /// Preview a recorded pattern edit; example: `work.preview_sketch_pattern_edit_from_gui(pattern, request)?`.
+    fn projected_sketch_pattern_overlay(
+        &self,
+        _: &dyn crate::HeadWindow,
+    ) -> GuiSketchPatternOverlay {
+        Default::default()
+    }
+    fn create_sketch_pattern_from_gui(&mut self, request: PatReq) -> Result<bool, String> {
+        missing_sketch_owner(&format!("pattern {request:?}"))
+    }
     fn preview_sketch_pattern_edit_from_gui(
         &mut self,
-        pattern: oblikovati_model::sketch::SketchEntityId,
-        request: oblikovati_model::history::SketchRectangularPatternRequest,
+        p: Eid,
+        request: PatReq,
     ) -> Result<bool, String> {
-        Err(format!(
-            "pattern {pattern:?} preview {request:?}: expected an active sketch owner"
-        ))
+        missing_sketch_owner(&format!("pattern {p:?} preview {request:?}"))
     }
-    /// Edit a recorded pattern; example: `work.edit_sketch_pattern_from_gui(pattern, request)?`.
-    fn edit_sketch_pattern_from_gui(
-        &mut self,
-        pattern: oblikovati_model::sketch::SketchEntityId,
-        request: oblikovati_model::history::SketchRectangularPatternRequest,
-    ) -> Result<bool, String> {
-        Err(format!(
-            "pattern {pattern:?} edit {request:?}: expected an active sketch owner"
-        ))
+    fn edit_sketch_pattern_from_gui(&mut self, p: Eid, request: PatReq) -> Result<bool, String> {
+        missing_sketch_owner(&format!("pattern {p:?} edit {request:?}"))
     }
     /// Start or finish the sketch Move tool; example: `work.sketch_move_from_gui(action)?`.
     fn sketch_move_from_gui(&mut self, action: GuiSketchMoveAction) -> Result<bool, String> {

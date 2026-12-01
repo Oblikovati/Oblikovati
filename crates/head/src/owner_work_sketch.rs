@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_gui::*;
-use oblikovati_model::document_sketch::DocumentSketchId;
-use oblikovati_model::sketch::{SketchConstraintId, SketchPlane};
+use oblikovati_model::{
+    document_sketch::DocumentSketchId,
+    history::SketchRectangularPatternRequest as PatReq,
+    sketch::{SketchConstraintId, SketchEntityId as Eid, SketchPlane},
+};
 impl<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -268,31 +271,29 @@ impl<
     fn place_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
         self.start_block_placement(name)
     }
-    fn preview_sketch_pattern_from_gui(
-        &mut self,
-        request: Option<oblikovati_model::history::SketchRectangularPatternRequest>,
-    ) -> Result<bool, String> {
-        self.preview_gui_pattern(request)
+    fn preview_sketch_pattern_from_gui(&mut self, r: Option<PatReq>) -> Result<bool, String> {
+        self.preview_gui_pattern(r)
     }
-    fn create_sketch_pattern_from_gui(
+    fn sketch_pattern_pick_mode_from_gui(
         &mut self,
-        request: oblikovati_model::history::SketchRectangularPatternRequest,
+        m: Option<GuiSketchPatternPickMode>,
     ) -> Result<bool, String> {
-        self.create_gui_pattern(request)
+        self.set_sketch_pattern_pick_mode(m)
     }
-    fn preview_sketch_pattern_edit_from_gui(
-        &mut self,
-        pattern: oblikovati_model::sketch::SketchEntityId,
-        request: oblikovati_model::history::SketchRectangularPatternRequest,
-    ) -> Result<bool, String> {
-        self.preview_gui_pattern_edit(pattern, request)
+    fn projected_sketch_pattern_overlay(
+        &self,
+        w: &dyn crate::HeadWindow,
+    ) -> GuiSketchPatternOverlay {
+        DesktopOwner::projected_sketch_pattern_overlay(self, w)
     }
-    fn edit_sketch_pattern_from_gui(
-        &mut self,
-        pattern: oblikovati_model::sketch::SketchEntityId,
-        request: oblikovati_model::history::SketchRectangularPatternRequest,
-    ) -> Result<bool, String> {
-        self.edit_gui_pattern(pattern, request)
+    fn create_sketch_pattern_from_gui(&mut self, r: PatReq) -> Result<bool, String> {
+        self.create_gui_pattern(r)
+    }
+    fn preview_sketch_pattern_edit_from_gui(&mut self, p: Eid, r: PatReq) -> Result<bool, String> {
+        self.preview_gui_pattern_edit(p, r)
+    }
+    fn edit_sketch_pattern_from_gui(&mut self, p: Eid, r: PatReq) -> Result<bool, String> {
+        self.edit_gui_pattern(p, r)
     }
     fn edit_sketch_text_at(
         &mut self,
