@@ -114,6 +114,8 @@ mod dimension_linear;
 mod dimension_radius;
 #[path = "dimension-settings/steps.rs"]
 mod dimension_settings;
+#[path = "edit-coordinate-system/mod.rs"]
+mod edit_coordinate_system;
 #[path = "ellipse/steps.rs"]
 mod ellipse;
 #[cfg(target_os = "linux")]

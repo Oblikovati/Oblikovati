@@ -353,6 +353,17 @@ fn sketch_context_menu(
     if edit_selected {
         actions.push(action);
     }
+    let edit_coord = GuiShellAction::SketchCoordinateSystem(crate::GuiSketchCoordAction::Start {
+        document: state.document.unwrap_or(0),
+        sketch: row.id,
+    });
+    if ui
+        .menu_item_config("Edit Coordinate System")
+        .enabled(edit_coord.dispatchable(state) && row.inspection.is_ok())
+        .build()
+    {
+        actions.push(edit_coord);
+    }
     use crate::application::workspace_layout::browser_view::muted_menu_item;
     muted_menu_item(ui, "Redefine");
     muted_menu_item(

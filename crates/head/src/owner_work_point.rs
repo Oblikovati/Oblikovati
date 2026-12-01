@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner lifecycle, browser datum picks, and transactional commits for Work Point (#3918).
 #[path = "owner_work_point_pick.rs"]
-mod pick;
+pub(super) mod pick;
 
 use super::*;
 use oblikovati_gui::{

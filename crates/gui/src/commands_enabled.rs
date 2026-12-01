@@ -142,6 +142,7 @@ impl GuiShellAction {
                     && !name.trim().is_empty()
             }
             Self::AssemblyPlacement(action) => action.enabled(state),
+            Self::SketchCoordinateSystem(action) => action.enabled(state),
             Self::OpenAssemblyBom => {
                 state.document.is_some()
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)

@@ -94,6 +94,7 @@ pub(crate) fn origin_row(
         }
         forward_origin_pick_to_circular_pattern(picked_axis, row, actions);
         crate::sketch::project_geometry::forward_origin_pick(state, picked_axis, row, actions);
+        crate::sketch::edit_coordinate_system::forward_origin_pick(state, picked_axis, actions);
         crate::assembly_pattern_dialog::forward_origin_pick(state, picked_axis, row, actions);
         crate::assembly_in_place_dialog::forward_origin_pick(
             state,

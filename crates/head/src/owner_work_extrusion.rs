@@ -241,6 +241,11 @@ macro_rules! desktop_extrusion_work {
                 ruled_surface_command
             ),
             (ucs_from_gui, GuiUcsAction, ucs_command),
+            (
+                sketch_coord_from_gui,
+                GuiSketchCoordAction,
+                sketch_coord_command
+            ),
             (work_plane_from_gui, GuiWorkPlaneAction, work_plane_command),
             (
                 spatial_sketch_from_gui,

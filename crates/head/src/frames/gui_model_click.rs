@@ -12,6 +12,7 @@ pub(super) fn project_cues(window: &dyn HeadWindow, commands: &mut GuiCommandSta
     project_cue(window, &mut commands.face_toolbar_anchor);
     project_extrude_handle(window, commands);
     project_ucs_triads(window, commands);
+    project_sketch_coord_triad(window, commands);
     project_cog_triad(window, commands);
     project_ruled_surface_arrow(window, commands);
     if shared {
@@ -70,6 +71,15 @@ fn project_single_triad(window: &dyn HeadWindow, triad: &mut oblikovati_gui::Gui
     triad.x_pixel = window.model_pixel(triad.x_tip_world).ok();
     triad.y_pixel = window.model_pixel(triad.y_tip_world).ok();
     triad.z_pixel = window.model_pixel(triad.z_tip_world).ok();
+}
+
+fn project_sketch_coord_triad(window: &dyn HeadWindow, commands: &mut GuiCommandState) {
+    if let Some(view) = commands.sketch_coordinate_system.active.as_mut() {
+        view.origin_pixel = window.model_pixel(view.origin_world).ok();
+        view.x_pixel = window.model_pixel(view.x_tip_world).ok();
+        view.y_pixel = window.model_pixel(view.y_tip_world).ok();
+        view.z_pixel = window.model_pixel(view.z_tip_world).ok();
+    }
 }
 
 fn project_cog_triad(window: &dyn HeadWindow, commands: &mut GuiCommandState) {

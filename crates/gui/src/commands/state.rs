@@ -488,6 +488,7 @@ pub struct GuiCommandState {
     pub spatial_line: Option<crate::GuiSpatialLineState>,
     /// Active document-loading progress modal; `None` once loading completes.
     pub document_loading: Option<crate::GuiDocumentLoadingState>,
+    pub sketch_coordinate_system: crate::GuiSketchCoordState,
 }
 
 #[path = "state_methods.rs"]

@@ -219,6 +219,7 @@ pub(super) fn action_key(action: &GuiShellAction) -> Option<ViewportKey> {
         | GuiShellAction::RuledSurface(_)
         | GuiShellAction::WorkAxis(_)
         | GuiShellAction::Ucs(_)
+        | GuiShellAction::SketchCoordinateSystem(_)
         | GuiShellAction::WorkPoint(_)
         | GuiShellAction::WorkPlane(_)
         | GuiShellAction::SpatialSketch(_)

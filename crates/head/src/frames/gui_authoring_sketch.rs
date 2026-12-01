@@ -136,6 +136,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::RuledSurface(action) => owner.ruled_surface_from_gui(action.clone()),
         GuiShellAction::WorkAxis(action) => owner.work_axis_from_gui(*action),
         GuiShellAction::Ucs(action) => owner.ucs_from_gui(action.clone()),
+        GuiShellAction::SketchCoordinateSystem(action) => {
+            owner.sketch_coord_from_gui(action.clone())
+        }
         GuiShellAction::WorkPoint(action) => owner.work_point_from_gui(action.clone()),
         GuiShellAction::WorkPlane(action) => owner.work_plane_from_gui(action.clone()),
         GuiShellAction::SpatialSketch(action) => owner.spatial_sketch_from_gui(action.clone()),

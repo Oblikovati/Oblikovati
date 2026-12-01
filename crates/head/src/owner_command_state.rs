@@ -39,10 +39,8 @@ impl<
         let (inference_scope, inference_scope_error) = self.gui_inference_scope()?;
         let active_edit = self.active_sketch_edit().filter(|e| e.document == document);
         let (face_toolbar_anchor, model_pick_cue) = self.gui_model_pick_presentation();
-        let (wp, sp) = (
-            &self.create_features.work_plane,
-            &self.create_features.spatial_sketch,
-        );
+        let cf = &self.create_features;
+        let (wp, sp) = (&cf.work_plane, &cf.spatial_sketch);
         Ok(oblikovati_gui::GuiCommandState {
             window_maximized: false,
             window_chrome: oblikovati_gui::GuiWindowChrome::Application,
@@ -367,14 +365,8 @@ impl<
             move_body_pick: self.gui_move_body_pick(document, session.generation()),
             section_view: self.gui_section_view_state(document),
             copy_components: self.gui_copy_components_state(document),
-            assembly_placement: self
-                .create_features
-                .assembly_placement
-                .to_gui(Some(document)),
-            assembly_free_move: self
-                .create_features
-                .assembly_free_move
-                .to_gui(Some(document)),
+            assembly_placement: cf.assembly_placement.to_gui(Some(document)),
+            assembly_free_move: cf.assembly_free_move.to_gui(Some(document)),
             selected_model_face: self
                 .chosen_model_face(document)
                 .map(|face| face.key.clone()),
@@ -487,6 +479,7 @@ impl<
             context_helix: sp.context_helix.and_then(|(d, s, h)| (d == document).then_some((s, h))),
             spatial_line: self.gui_spatial_line_state(document),
             document_loading: self.gui_document_loading(),
+            sketch_coordinate_system: self.gui_sketch_coord_state(document),
         })
     }
 }

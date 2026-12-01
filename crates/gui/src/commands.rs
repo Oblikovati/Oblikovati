@@ -482,6 +482,7 @@ pub enum GuiShellAction {
     Undo,
     Redo,
     Home,
+    SketchCoordinateSystem(crate::GuiSketchCoordAction),
 }
 mod asset_kind;
 mod browser_choice;

@@ -30,6 +30,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "dimension-linear",
     "dimension-radius",
     "dimension-settings",
+    "edit-coordinate-system",
     "ellipse",
     "equal",
     "extend",

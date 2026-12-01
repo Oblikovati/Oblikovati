@@ -29,6 +29,7 @@ impl GuiFrameEngine {
         self.workspace.draw_selected_origin(ui, request);
         crate::application::view_visibility::draw_cog_triad(ui, request);
         crate::ucs_tool::draw_ucs_triads(ui, request, &mut selected);
+        crate::sketch::edit_coordinate_system::draw_triad(ui, request, &mut selected);
         self.document_files.home_in_front = self.home.active;
         let home_was_active = self.home.active;
         // The selector can close before the same gesture releases over the viewport.
