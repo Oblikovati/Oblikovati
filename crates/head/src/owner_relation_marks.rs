@@ -86,13 +86,24 @@ fn relation_marks_for(
                 } => "=",
                 _ => "//",
             };
+            let t = if matches!(
+                relation,
+                PlanarConstraint::Lines {
+                    relation: LineRelation::Parallel,
+                    ..
+                }
+            ) {
+                0.32
+            } else {
+                0.5
+            };
             let related = lines.to_vec();
             [lines[1], lines[0]]
                 .into_iter()
                 .filter_map(|line| {
                     Some(RelationMark {
                         id,
-                        at: line_middle(geometry, line)?,
+                        at: line_fraction(geometry, line, t)?,
                         text: text.into(),
                         related: related.clone(),
                     })

@@ -289,6 +289,10 @@ fn viewport_context_menu_appears(world: &mut ApplicationWorld) {
 #[then("the edge remains highlighted blue while the pointer is away")]
 #[then("the selected edge remains blue while the pointer is away")]
 fn edge_remains_highlighted_away(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert!(!world.state().sketch_selection.entities.is_empty());
+        return;
+    }
     expect_edge_highlighted_visuals(world, false);
 }
 

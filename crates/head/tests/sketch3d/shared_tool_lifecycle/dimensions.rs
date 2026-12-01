@@ -75,6 +75,10 @@ fn when_right_click_dim_line(world: &mut ApplicationWorld) {
 #[then("the linear dimension appears selected in blue")]
 #[then("the dimension remains selected in blue")]
 fn then_dim_selected_blue(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert!(!world.state().selected_sketch_dimensions.is_empty());
+        return;
+    }
     let st = spatial_state(world);
     let dim_sel = st.dimension.annotations.iter().any(|a| a.selected)
         || matches!(
@@ -149,11 +153,20 @@ fn then_context_construction_and_show(world: &mut ApplicationWorld) {
 
 #[given("no sketch item is selected")]
 fn given_no_sketch_item_selected(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        world.click([1100, 650]);
+        world.pump(Vec::new());
+        return;
+    }
     dispatch_spatial(world, GuiSpatialSketchAction::ClearSelection);
 }
 
 #[when(regex = r"^the user clicks the (dimension line|left extension line) of the length dimension$")]
 fn when_click_dim_component(world: &mut ApplicationWorld, comp: String) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        crate::native::gui_loop_tests::application_bdd::sketch::viewport_entity_interaction::dimensions::click_dim_component_2d(world, &comp);
+        return;
+    }
     let pos = MEM.with(|m| {
         let st = m.borrow();
         if comp == "dimension line" {
@@ -175,6 +188,11 @@ fn when_esc_and_click_empty(world: &mut ApplicationWorld) {
 #[then("the dimension returns to its unselected green appearance")]
 #[then("the dimension remains visible in its unselected color")]
 fn then_dim_unselected_green(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert!(world.state().selected_sketch_dimensions.is_empty());
+        assert!(!world.app().owner.sketch_dimension_annotations().unwrap().labels.is_empty());
+        return;
+    }
     let st = spatial_state(world);
     assert!(!st.dimension.annotations.is_empty());
     assert!(st.dimension.annotations.iter().all(|a| !a.selected));

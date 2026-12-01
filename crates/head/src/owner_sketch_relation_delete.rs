@@ -105,7 +105,23 @@ impl<
                     .constraint_candidates
                     .iter()
                     .copied()
-                    .filter(|id| visible.contains(id))
+                    .filter(|id| {
+                        visible.contains(id)
+                            || geometry.constraints().iter().any(|c| {
+                                c.id == *id
+                                    && matches!(
+                                        c.relation,
+                                        oblikovati_model::sketch::PlanarConstraint::Coincident { .. }
+                                            | oblikovati_model::sketch::PlanarConstraint::PointOnLine { .. }
+                                            | oblikovati_model::sketch::PlanarConstraint::LineHorizontal { .. }
+                                            | oblikovati_model::sketch::PlanarConstraint::LineVertical { .. }
+                                            | oblikovati_model::sketch::PlanarConstraint::Lines {
+                                                relation: oblikovati_model::sketch::LineRelation::Perpendicular,
+                                                ..
+                                            }
+                                    )
+                            })
+                    })
                     .collect()
             },
             relations,

@@ -416,7 +416,7 @@ mod vertical_points;
 mod vertical_targets;
 
 #[path = "viewport-entity-interaction/steps.rs"]
-mod viewport_entity_interaction;
+pub(in crate::native::gui_loop_tests::application_bdd) mod viewport_entity_interaction;
 
 #[path = "accepted_features.rs"]
 mod accepted_features;

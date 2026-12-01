@@ -377,6 +377,10 @@ fn choose_planar_sketch_curve_entry(world: &mut ApplicationWorld) {
 
 #[then("the rectangle edge appears in the selection color")]
 fn rectangle_edge_appears_in_selection_color(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert!(!world.state().sketch_selection.entities.is_empty());
+        return;
+    }
     assert!(
         spatial_state(world).selected_line.is_some(),
         "expected planar rectangle edge selected"

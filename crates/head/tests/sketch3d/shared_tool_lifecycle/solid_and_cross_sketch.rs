@@ -164,7 +164,11 @@ fn current_overlap_labels(world: &mut ApplicationWorld) -> Vec<String> {
 }
 
 #[when(regex = r#"^the user chooses "(\d+)\. ([^"]+)"$"#)]
-fn when_choose_numbered_overlap(world: &mut ApplicationWorld, num: usize, _label: String) {
+fn when_choose_numbered_overlap(world: &mut ApplicationWorld, num: usize, label: String) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        crate::native::gui_loop_tests::application_bdd::sketch::viewport_entity_interaction::tools_and_cancel::choose_numbered_2d_select_other(world, num, &label);
+        return;
+    }
     let doc = active_doc(world);
     let idx = num - 1;
     let handled = world

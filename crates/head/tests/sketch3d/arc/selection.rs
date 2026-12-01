@@ -110,6 +110,10 @@ fn compact_pick_cue_point(world: &mut ApplicationWorld) {
 
 #[when("the user opens the selection chooser")]
 fn open_selection_chooser(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        crate::native::gui_loop_tests::application_bdd::sketch::viewport_entity_interaction::junctions_and_choosers::open_selection_chooser_2d(world);
+        return;
+    }
     let sp = active_spatial_sketch(world);
     let target = if !sp.arcs().is_empty() {
         arc_start_point(world)
@@ -152,24 +156,7 @@ fn chooser_lists_point_then_curve(world: &mut ApplicationWorld) {
 #[when("the user chooses the Curve candidate")]
 fn choose_curve_candidate(world: &mut ApplicationWorld) {
     if world.state().active_spatial_sketch.is_none() {
-        let cue = world
-            .state()
-            .sketch_pick_cue
-            .clone()
-            .expect("expected 2D sketch pick cue");
-        let curve = cue
-            .candidates
-            .iter()
-            .find(|c| c.label == "Curve")
-            .expect("expected Curve candidate");
-        let _ = crate::work_sketch::HeadSketchWork::sketch_spline_from_gui(
-            &mut world.app().owner,
-            oblikovati_gui::GuiSplineAction::SelectPickCandidate {
-                entity: curve.entity,
-                handle: curve.handle,
-            },
-        );
-        world.pump(Vec::new());
+        crate::native::gui_loop_tests::application_bdd::sketch::viewport_entity_interaction::dimensions::choose_curve_candidate_2d(world);
         return;
     }
     let idx = spatial_state(world)
@@ -369,6 +356,10 @@ fn set_constraint_glyphs_visibility(world: &mut ApplicationWorld, visibility: St
 #[then(expr = "the geometric constraint glyphs are {word}")]
 fn assert_constraint_glyphs_visibility(world: &mut ApplicationWorld, visibility: String) {
     let want = visibility == "shown";
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert_eq!(world.state().sketch_constraints_shown, want);
+        return;
+    }
     assert_eq!(spatial_state(world).show_constraints, want);
 }
 
