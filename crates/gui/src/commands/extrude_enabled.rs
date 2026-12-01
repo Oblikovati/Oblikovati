@@ -71,7 +71,10 @@ pub(super) fn preview(state: &GuiCommandState, request: &GuiExtrudePreview) -> b
     if request.operation.is_some()
         && (request.generation.is_none()
             || request.generation != state.document_generation
-            || !crate::extrude_dialog::single_body(state))
+            || !crate::extrude_dialog::boolean_target_available(
+                state,
+                request.target_body.as_deref(),
+            ))
     {
         return false;
     }

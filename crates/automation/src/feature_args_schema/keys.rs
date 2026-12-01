@@ -34,6 +34,8 @@ pub(super) const EXTRUDE_KEYS: &[&str] = &[
     "toVertexGeom2",
     "toBody2",
     "toBodyGeom2",
+    "targetBody",
+    "targetBodyGeom",
 ];
 
 pub(super) const EXTRUDE_FIELDS: &[FieldSpec] = &[
@@ -118,6 +120,8 @@ pub(super) const EXTRUDE_FIELDS: &[FieldSpec] = &[
     field("toVertexGeom2", "object"),
     field("toBody2", "string"),
     field("toBodyGeom2", "object"),
+    field("targetBody", "string"),
+    field("targetBodyGeom", "object"),
 ];
 
 pub(super) const DRAFT_KEYS: &[&str] = &[

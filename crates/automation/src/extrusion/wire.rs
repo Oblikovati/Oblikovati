@@ -73,6 +73,10 @@ pub struct ExtrudeArgs {
     pub to_body2: String,
     #[serde(default)]
     pub to_body_geom2: Option<Value>,
+    #[serde(default)]
+    pub target_body: String,
+    #[serde(default)]
+    pub target_body_geom: Option<Value>,
 }
 
 impl From<&Extrude> for ExtrudeArgs {
@@ -216,6 +220,18 @@ pub(super) fn require_supported(input: &ExtrudeArgs) -> Result<(), Error> {
     {
         return Err(Error(
             "extrude extent inputs: profileSeeds are not yet supported".into(),
+        ));
+    }
+    let has_target_body = !input.target_body.trim().is_empty();
+    let has_target_geom = input.target_body_geom.is_some();
+    if has_target_body && has_target_geom {
+        return Err(Error(
+            "extrude targetBody: specify either targetBody or targetBodyGeom, not both".into(),
+        ));
+    }
+    if (has_target_body || has_target_geom) && super::boolean::operation(input).is_none() {
+        return Err(Error(
+            "extrude targetBody: only applies to join, cut, or intersect operations".into(),
         ));
     }
     Ok(())

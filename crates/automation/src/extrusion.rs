@@ -120,7 +120,7 @@ pub fn prepare_owned_extrusion_args<
     let geom = face_geom::resolve_geom_targets(files, document, &mut replay, input)?;
     let target = boolean::operation(input)
         .map(|operation| {
-            boolean::target(files, document, replay, operation).map(|key| (operation, key))
+            boolean::target(files, document, replay, operation, input).map(|key| (operation, key))
         })
         .transpose()?;
     let session = files.workspace().session(document).map_err(api_error)?;

@@ -5,7 +5,7 @@ use oblikovati_api::wire::featureargs::GeomFaceSel;
 use oblikovati_model::feature::work_plane::{WorkPlaneFaceReference, WorkPlaneReference};
 use serde_json::Value;
 
-const SURFACE_DIST_TOL_CM: f64 = 1e-2;
+pub(super) const SURFACE_DIST_TOL_CM: f64 = 1e-2;
 
 #[derive(Default)]
 pub(super) struct ResolvedGeomTargets {
@@ -251,7 +251,7 @@ fn resolve_body_target<O: TransactionObserver, W: WorkspaceObserver, F: Document
     Ok(Some(bytes))
 }
 
-fn parse_point_value(field: &str, value: &Value) -> Result<[f64; 3], Error> {
+pub(super) fn parse_point_value(field: &str, value: &Value) -> Result<[f64; 3], Error> {
     let arr = match value {
         Value::Array(arr) => arr.as_slice(),
         Value::Object(map) => {
@@ -290,7 +290,10 @@ fn parse_point_value(field: &str, value: &Value) -> Result<[f64; 3], Error> {
     Ok(out)
 }
 
-fn to_working_point(units: &oblikovati_model::units::UnitsOfMeasure, raw: [f64; 3]) -> [f64; 3] {
+pub(super) fn to_working_point(
+    units: &oblikovati_model::units::UnitsOfMeasure,
+    raw: [f64; 3],
+) -> [f64; 3] {
     raw.map(|v| {
         units
             .from_preferred(v, oblikovati_model::quantity::Dimension::Length)
@@ -408,6 +411,6 @@ fn vec3(values: Option<&[f64]>, field: &str, label: &str) -> Result<[f64; 3], Er
     Ok([slice[0], slice[1], slice[2]])
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+pub(super) fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }

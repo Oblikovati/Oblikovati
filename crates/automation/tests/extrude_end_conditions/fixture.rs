@@ -288,4 +288,31 @@ impl Fixture {
             .expect("body for feature");
         body.volume(session.history(), guid).expect("volume")
     }
+
+    pub(crate) fn solid_body_keys_hex(&mut self) -> Vec<String> {
+        self.replay
+            .ensure_part(&mut self.files, self.doc)
+            .expect("ensure part");
+        let session = self.files.workspace().session(self.doc).expect("session");
+        let guid = self
+            .files
+            .workspace()
+            .identity(self.doc)
+            .expect("identity")
+            .internal_name;
+        let current = self
+            .replay
+            .current_part(&self.files, self.doc)
+            .expect("current part");
+        current
+            .ordered_bodies()
+            .filter(|b| !b.is_surface())
+            .map(|b| {
+                let bytes = b
+                    .body_reference_key(session.history(), guid)
+                    .expect("body key");
+                bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+            })
+            .collect()
+    }
 }

@@ -114,6 +114,7 @@ fn extrusion_preview_button_and_escape_send_transient_actions() {
             distance: "size".into(),
             second_distance: None,
             operation: None,
+            target_body: None,
             reference_extent: None,
             flip_side_to_cut: false,
             direction: Default::default(),
