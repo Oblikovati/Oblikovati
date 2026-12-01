@@ -61,6 +61,31 @@ impl SketchPrismDefinition {
             .map_err(|cause| self.decline(SketchPrismCause::Placement(cause)))?;
         self.resolve_current_sketch(snapshot, sketch, resolver, target_span)
     }
+    pub(crate) fn resolve_for_surface_extent<'a>(
+        &'a self,
+        snapshot: &'a DocumentSnapshot,
+        datums: &WorkGeometryEvaluation,
+    ) -> Result<ResolvedSketchPrism<'a>, SketchPrismError> {
+        let sketch = snapshot
+            .require_converged_sketch_with_datums(self.sketch, datums)
+            .map_err(|cause| self.decline(SketchPrismCause::Placement(cause)))?;
+        let taper_radians = self
+            .taper
+            .map(|source| source.resolve(&snapshot.parameters))
+            .transpose()
+            .map_err(|cause| self.decline(SketchPrismCause::Definition(cause.to_string())))?
+            .unwrap_or_default();
+        validation::require_taper_angle(taper_radians).map_err(|cause| self.decline(cause))?;
+        let sweep_start = sketch.plane;
+        Ok(ResolvedSketchPrism {
+            sketch,
+            sweep_start,
+            selection: &self.selection,
+            additional_outputs: &self.additional_outputs,
+            displacement: [0., 0., 1.],
+            taper_radians,
+        })
+    }
     fn resolve_current_sketch<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,

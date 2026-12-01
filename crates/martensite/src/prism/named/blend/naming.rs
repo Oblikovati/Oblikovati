@@ -243,6 +243,15 @@ impl BlendNamedTopology {
             .map(|_| true)
     }
 
+    pub(in crate::prism::named) fn named_face_shape(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<Shape, String> {
+        self.bindings.bind(history, document, key, 1).cloned()
+    }
+
     /// Resolve a current planar face for a later feature; example: `named.face_plane(&history, doc, &key)?`.
     pub fn face_plane(
         &self,

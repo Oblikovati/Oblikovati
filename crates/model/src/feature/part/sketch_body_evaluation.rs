@@ -108,11 +108,27 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             datums: &self.datums,
             resolve_face: &resolve_face,
         };
-        let input = definition
-            .resolve_with_datums(snapshot, &self.datums, &resolver, |_, _| {
+        let input =
+            match definition.resolve_with_datums(snapshot, &self.datums, &resolver, |_, _| {
                 Err("through-all extent: expected Cut against a current target body".into())
-            })
-            .map_err(PartFeatureFailure::Inputs)?;
+            }) {
+                Ok(input) => input,
+                Err(planar_err) => {
+                    if let Some(bounds) = self.try_resolve_surface_bounds(backend, definition)? {
+                        let input = definition
+                            .resolve_for_surface_extent(snapshot, &self.datums)
+                            .map_err(PartFeatureFailure::Inputs)?;
+                        let body =
+                            backend.evaluate_prism_to_surface(feature.id(), None, input, bounds)?;
+                        self.body_lineage
+                            .register(feature.id())
+                            .map_err(PartFeatureFailure::BodyReference)?;
+                        self.bodies.insert(feature.id().into(), body);
+                        return Ok(());
+                    }
+                    return Err(PartFeatureFailure::Inputs(planar_err));
+                }
+            };
         if !input.additional_outputs.is_empty() {
             let slots: Vec<_> = std::iter::once(BodySlot::from(feature.id()))
                 .chain(input.additional_outputs.iter().map(|output| BodySlot {

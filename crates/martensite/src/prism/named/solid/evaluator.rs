@@ -276,6 +276,22 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<(f64, f64), String> {
         self.named_prism_through_all_span(body, plane, direction)
     }
+    fn verify_face_reference(&self, body: &NamedSolid, key: &[u8]) -> Result<(), String> {
+        body.named_face_shape(self.history, self.document, key)
+            .map(|_| ())
+    }
+    fn evaluate_prism_to_surface(
+        &mut self,
+        feature: FeatureId,
+        target: Option<(
+            &NamedSolid,
+            oblikovati_model::feature::sketch_prism::PrismBoolean,
+        )>,
+        input: ResolvedSketchPrism<'_>,
+        bounds: oblikovati_model::feature::sketch_prism::SurfaceExtrudeBounds<'_, NamedSolid>,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_prism_to_surface(feature, target, input, bounds)
+    }
     fn evaluate_prism_boolean(
         &mut self,
         feature: FeatureId,

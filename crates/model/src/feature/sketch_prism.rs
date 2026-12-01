@@ -10,7 +10,9 @@ use super::work_geometry::{DatumAngle, DatumLength};
 use crate::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 pub use boolean::{PrismBoolean, SketchPrismTarget};
 pub use error::{SketchPrismCause, SketchPrismError};
-pub use extent::{SketchPrismExtent, ThroughAllDirection};
+pub use extent::{
+    SketchPrismExtent, SurfaceExtrudeBound, SurfaceExtrudeBounds, ThroughAllDirection,
+};
 pub use recipe::SketchPrismRecipe;
 pub use resolve::ResolvedSketchPrism;
 /// One authored curve in a directed boundary; reversal changes traversal, not its source identity.

@@ -11,7 +11,7 @@ pub(super) fn face_selector_schema() -> Value {
     });
     json!({
         "type": "object",
-        "description": "Planar face selector in model-space cm: point (or centroid) [x, y, z] and normal [nx, ny, nz].",
+        "description": "Face selector (planar, cylindrical, conical, or other analytic face) in document length units: point (or centroid) [x, y, z] and normal [nx, ny, nz].",
         "additionalProperties": false,
         "properties": {
             "point": vec3,
