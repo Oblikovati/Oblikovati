@@ -90,6 +90,7 @@ pub(super) fn build_direct_edit(
         inherited_splits: input.inherited_splits,
         document,
         scope: history.evaluation_scope(),
+        cached_properties: None,
     })
 }
 

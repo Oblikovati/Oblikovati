@@ -130,6 +130,7 @@ pub(super) fn build_shell_v2_candidate(
         inherited_splits: input.inherited_splits,
         document,
         scope: history.evaluation_scope(),
+        cached_properties: None,
     })
 }
 

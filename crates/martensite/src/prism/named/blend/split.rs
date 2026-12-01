@@ -195,6 +195,7 @@ fn build_face_split_candidate(
         inherited_splits: input.inherited_splits.clone(),
         document: input.document,
         scope: history.evaluation_scope(),
+        cached_properties: None,
     })
 }
 
@@ -289,6 +290,7 @@ fn build_solid_split_candidates(
             inherited_splits: input.inherited_splits.clone(),
             document: input.document,
             scope: history.evaluation_scope(),
+            cached_properties: None,
         });
     }
     Ok(candidates)

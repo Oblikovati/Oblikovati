@@ -19,6 +19,7 @@ mod fillet_topology;
 mod fillet_v2;
 pub(super) mod finish;
 mod hole;
+pub(in crate::prism::named) mod incremental_check;
 pub(super) mod mark;
 mod repair_bodies;
 mod repair_bodies_diag;
@@ -72,6 +73,7 @@ pub struct BlendCandidate {
     inherited_splits: SplitTopologyNames,
     document: DocumentGuid,
     scope: EvaluationScope,
+    cached_properties: Option<incremental_check::CachedBooleanProperties>,
 }
 
 /// The kernel history for one exact named input entity.
@@ -116,6 +118,7 @@ impl BlendCandidate {
             inherited_splits: Default::default(),
             document,
             scope,
+            cached_properties: None,
         }
     }
 
@@ -317,6 +320,7 @@ fn build_candidate(
         inherited_splits: input.inherited_splits,
         document,
         scope: history.evaluation_scope(),
+        cached_properties: None,
     })
 }
 

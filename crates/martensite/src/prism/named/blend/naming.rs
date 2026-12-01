@@ -17,12 +17,14 @@ pub struct BlendNamedTopology {
     pub(in crate::prism::named) bindings: ExactReferenceBindings<Shape>,
     active_body: Vec<u8>,
     primary_body: Vec<u8>,
-    shape: Shape,
+    pub(super) shape: Shape,
     thread_overlays: Vec<crate::DisplayTriangle>,
     mark_overlays: Vec<crate::DisplayTriangle>,
     finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
     cached_properties: Option<crate::ReleaseProbeProperties>,
+    cached_face_volumes: Option<std::sync::Arc<incremental_check::FaceVolumeCache>>,
     cached_body_properties: std::sync::Arc<std::sync::OnceLock<crate::AnalyticBodyProperties>>,
+    pub(super) cached_topology_summary: std::sync::Arc<std::sync::OnceLock<PrismTopologySummary>>,
 }
 
 mod capture;
@@ -66,7 +68,9 @@ impl BlendNamedTopology {
             mark_overlays: Vec::new(),
             finish_face_colors: BTreeMap::new(),
             cached_properties: None,
+            cached_face_volumes: None,
             cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+            cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
         }
     }
     pub(in crate::prism::named) fn is_surface(&self) -> bool {
@@ -75,24 +79,6 @@ impl BlendNamedTopology {
 
     pub(crate) fn resolution(&self) -> Option<PrismResolution> {
         self.resolution
-    }
-    pub(crate) fn thread_overlay_triangles(&self) -> &[crate::DisplayTriangle] {
-        &self.thread_overlays
-    }
-    pub(crate) fn set_thread_overlays(&mut self, overlays: Vec<crate::DisplayTriangle>) {
-        self.thread_overlays = overlays;
-    }
-    pub(crate) fn mark_overlay_triangles(&self) -> &[crate::DisplayTriangle] {
-        &self.mark_overlays
-    }
-    pub(crate) fn set_mark_overlays(&mut self, overlays: Vec<crate::DisplayTriangle>) {
-        self.mark_overlays = overlays;
-    }
-    pub(crate) fn finish_face_colors(&self) -> &BTreeMap<Vec<u8>, [f32; 4]> {
-        &self.finish_face_colors
-    }
-    pub(crate) fn set_finish_face_colors(&mut self, colors: BTreeMap<Vec<u8>, [f32; 4]>) {
-        self.finish_face_colors = colors;
     }
     pub(in crate::prism::named) fn capture_current(
         &self,
@@ -113,7 +99,9 @@ impl BlendNamedTopology {
             mark_overlays: self.mark_overlays.clone(),
             finish_face_colors: self.finish_face_colors.clone(),
             cached_properties: self.cached_properties.clone(),
+            cached_face_volumes: self.cached_face_volumes.clone(),
             cached_body_properties: std::sync::Arc::clone(&self.cached_body_properties),
+            cached_topology_summary: std::sync::Arc::clone(&self.cached_topology_summary),
         })
     }
     pub(in crate::prism::named) fn native_edge<'a>(
@@ -420,8 +408,16 @@ impl BlendCandidate {
             thread_overlays: Vec::new(),
             mark_overlays: Vec::new(),
             finish_face_colors: BTreeMap::new(),
-            cached_properties: None,
+            cached_properties: self
+                .cached_properties
+                .as_ref()
+                .map(|cached| cached.properties.clone()),
+            cached_face_volumes: self
+                .cached_properties
+                .as_ref()
+                .and_then(|cached| cached.face_volumes.clone()),
             cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+            cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
         })
     }
 
