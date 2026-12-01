@@ -461,9 +461,10 @@ impl<
                 document,
                 generation,
                 feature,
-                key,
+                key: key.clone(),
             });
         }
+        self.record_fillet_edge_pick(document, generation, feature, &key, toggle);
         Ok(true)
     }
     fn unsupported_selection_toggle(&mut self, kind: &str) -> Result<bool, String> {

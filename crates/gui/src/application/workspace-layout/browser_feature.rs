@@ -135,9 +135,8 @@ fn choose_on_press(
             ui, document, feature.id, asks_menu,
         ));
     }
-    if clicked && feature.kind == "Work Plane" && !feature.suppressed {
-        view.picked_plane_reference = Some(format!("datum/v1/{}", feature.id.0));
-        super::browser_origin_plane::forward_work_plane_picks(state, feature.id, actions);
+    if clicked {
+        super::browser_origin_plane::record_work_feature_pick(state, feature, view, actions);
     }
     if clicked && ui.is_mouse_double_clicked(MouseButton::Left) {
         edit::push_double_click_action(state, browser, feature, actions);

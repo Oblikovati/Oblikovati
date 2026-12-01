@@ -42,6 +42,10 @@ pub(crate) struct FilletV2State {
     pub(crate) consumed_pick_seq: u64,
     pub(crate) attempted_v2: Option<GuiFilletV2Request>,
     pub(crate) submitted_v2: Option<GuiFilletV2Request>,
+    pub(crate) submitted_apply: Option<GuiFilletV2Request>,
+    pub(crate) submitted_v1_apply: Option<crate::GuiFilletRequest>,
+    pub(crate) tangent_propagation: bool,
+    pub(crate) synced_tangent_propagation: Option<bool>,
     pub(crate) partial_modal: Option<PartialFilletModal>,
     pub(crate) pending_commit_after_partial: bool,
 }
@@ -72,6 +76,27 @@ impl FilletV2State {
         self.consumed_pick_seq = pick_seq;
         self.attempted_v2 = None;
         self.submitted_v2 = None;
+        self.submitted_apply = None;
+        self.submitted_v1_apply = None;
+        self.tangent_propagation = true;
+        self.synced_tangent_propagation = None;
+        self.partial_modal = None;
+        self.pending_commit_after_partial = false;
+    }
+
+    pub(crate) fn reset_after_apply(&mut self, radius: &str, pick_seq: u64) {
+        let keep_tangent = self.tangent_propagation;
+        self.reset_new(radius, pick_seq);
+        self.tangent_propagation = keep_tangent;
+    }
+
+    pub(crate) fn clear_session_flags(&mut self) {
+        self.status_notice = None;
+        self.attempted_v2 = None;
+        self.submitted_v2 = None;
+        self.submitted_apply = None;
+        self.submitted_v1_apply = None;
+        self.synced_tangent_propagation = None;
         self.partial_modal = None;
         self.pending_commit_after_partial = false;
     }
@@ -120,6 +145,10 @@ impl FilletV2State {
         self.consumed_pick_seq = pick_seq;
         self.attempted_v2 = None;
         self.submitted_v2 = None;
+        self.submitted_apply = None;
+        self.submitted_v1_apply = None;
+        self.tangent_propagation = true;
+        self.synced_tangent_propagation = None;
         self.partial_modal = None;
         self.pending_commit_after_partial = false;
     }

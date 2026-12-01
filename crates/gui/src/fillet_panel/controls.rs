@@ -190,6 +190,9 @@ fn draw_constant_sets(
         ui.text_colored([0.46, 0.78, 0.96, 1.0], "[Loop]");
     }
     numeric_input(ui, "Radius", "##blend-value", radius, invalid);
+    if !is_edit && v2.selection_mode == GuiFilletSelectionMode::Edge && !v2.solid_selected {
+        ui.checkbox("Tangent Propagation", &mut v2.tangent_propagation);
+    }
     if let Some(first) = v2.edge_sets.first_mut() {
         first.radius = radius.clone();
     }

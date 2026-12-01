@@ -88,6 +88,24 @@ pub(super) fn forward_origin_plane_picks(
     crate::sketch::project_to_3d::forward_origin_plane_pick(state, plane, actions);
 }
 
+pub(super) fn record_work_feature_pick(
+    state: &GuiCommandState,
+    feature: &crate::GuiBrowserFeature,
+    view: &mut super::browser_view::BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if feature.suppressed {
+        return;
+    }
+    if feature.kind == "Work Plane" {
+        view.picked_plane_reference = Some(format!("datum/v1/{}", feature.id.0));
+        forward_work_plane_picks(state, feature.id, actions);
+    } else if feature.kind == "Work Axis" {
+        view.picked_axis_reference =
+            Some(oblikovati_model::feature::work_axis::WorkAxisReference::Feature(feature.id));
+    }
+}
+
 pub(super) fn forward_work_plane_picks(
     state: &GuiCommandState,
     feature: oblikovati_model::feature::FeatureId,

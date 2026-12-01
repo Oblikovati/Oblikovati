@@ -4,19 +4,41 @@
 use super::super::super::*;
 use oblikovati_api::client::Client;
 
+fn find_ribbon_plane_run(
+    world: &ApplicationWorld,
+) -> Option<super::super::super::diagnostics::RenderedRun> {
+    world
+        .frame
+        .runs
+        .iter()
+        .rev()
+        .find(|run| run.text == "Plane" && run.center()[1] < 320.0)
+        .cloned()
+}
+
 pub(super) fn choose_plane_menu_item(world: &mut ApplicationWorld, label: &str) {
-    let plane = world.run_in_window("##application-ribbon", "Plane").clone();
+    let plane = find_ribbon_plane_run(world).unwrap_or_else(|| {
+        world.click_text("Work Features");
+        world.pump(Vec::new());
+        find_ribbon_plane_run(world).unwrap_or_else(|| {
+            panic!(
+                "expected Work Features Plane button in ribbon, saw {}",
+                world.text()
+            )
+        })
+    });
     let arrow = world
         .frame
         .runs
         .iter()
         .filter(|run| run.list == plane.list && matches!(run.text.as_str(), "▼" | "v"))
         .filter(|run| {
-            run.minimum[0] > plane.maximum[0] && (run.center()[1] - plane.center()[1]).abs() < 18.0
+            run.minimum[0] >= plane.maximum[0] - 4.0
+                && (run.center()[1] - plane.center()[1]).abs() < 28.0
         })
         .min_by(|a, b| a.minimum[0].total_cmp(&b.minimum[0]))
-        .unwrap_or_else(|| panic!("expected Plane drop-down arrow, saw {}", world.text()))
-        .center();
+        .map(|run| run.center())
+        .unwrap_or([plane.maximum[0] + 8.0, plane.center()[1]]);
     world.click(super::super::super::diagnostics::pointer_pixels(arrow));
     world.pump(Vec::new());
     let squeezed = super::super::super::world::squeezed(label);

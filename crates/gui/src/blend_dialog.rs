@@ -141,7 +141,9 @@ impl BlendDialog {
         if self.document.is_some() {
             self.set_document(None);
             actions.push(self.preview_action(None));
-            if !self.chamfer && self.v2.is_v2_active() {
+            if !self.chamfer
+                && (self.v2.is_v2_active() || self.v2.synced_tangent_propagation.is_some())
+            {
                 actions.push(GuiShellAction::FilletV2(crate::GuiFilletV2Action::Clear));
             }
         }
@@ -150,11 +152,7 @@ impl BlendDialog {
         self.edit = None;
         self.attempted_edit = None;
         self.submitted_edit = None;
-        self.v2.status_notice = None;
-        self.v2.attempted_v2 = None;
-        self.v2.submitted_v2 = None;
-        self.v2.partial_modal = None;
-        self.v2.pending_commit_after_partial = false;
+        self.v2.clear_session_flags();
         self.clear_chamfer_v2(actions);
     }
     pub(crate) fn sync_before_docking(
