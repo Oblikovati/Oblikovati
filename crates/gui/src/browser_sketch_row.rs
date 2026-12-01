@@ -444,33 +444,21 @@ fn sketch_context_menu(
             },
         });
     }
-    if ui.menu_item("Show Input") {
-        show_input(state, row.id, view, actions);
+    if ui.menu_item("Show Input")
+        && let Some(RelatedRow::Origin(place)) = state.browser.as_ref().and_then(|browser| {
+            crate::application::model_browser::relationships::plane_of_sketch(browser, row.id)
+        })
+    {
+        view.selected_origin_row = Some(place);
+        actions.push(GuiShellAction::BrowserChoice {
+            document: state.document.unwrap_or(0),
+            choice: crate::GuiBrowserChoice::Nothing,
+        });
     }
     if ui.menu_item("Relationships") {
         view.relationships.request(RelatedRow::Sketch(row.id));
     }
     muted_menu_item(ui, "Export Sketch As");
-}
-/// The plane the sketch stands on takes the row's place as what is chosen.
-fn show_input(
-    state: &GuiCommandState,
-    sketch: DocumentSketchId,
-    view: &mut BrowserView,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let browser = state.browser.as_ref();
-    let plane = browser.and_then(|browser| {
-        crate::application::model_browser::relationships::plane_of_sketch(browser, sketch)
-    });
-    let Some(RelatedRow::Origin(place)) = plane else {
-        return;
-    };
-    view.selected_origin_row = Some(place);
-    actions.push(GuiShellAction::BrowserChoice {
-        document: state.document.unwrap_or(0),
-        choice: crate::GuiBrowserChoice::Nothing,
-    });
 }
 #[cfg(test)]
 fn sketch_caption(row: &GuiBrowserSketch) -> String {
