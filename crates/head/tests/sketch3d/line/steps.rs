@@ -291,6 +291,13 @@ fn line_command_ends(world: &mut ApplicationWorld) {
 #[then("the accepted straight segment remains visible")]
 #[then("the accepted segment remains visible")]
 fn accepted_segment_visible(world: &mut ApplicationWorld) {
+    if world.state().authoring == oblikovati_gui::GuiAuthoringContext::Sketch {
+        world.expect_ready();
+        assert_eq!(world.edited_geometry().lines().len(), 1, "segment count");
+        let [from, to] = world.last_line_pixels();
+        world.expect_segment_drawn(from, to);
+        return;
+    }
     assert!(!active_spatial_sketch(world).lines().is_empty());
 }
 
