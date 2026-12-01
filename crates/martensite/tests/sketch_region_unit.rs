@@ -61,3 +61,30 @@ fn a_nested_loop_is_its_own_region_and_the_ring_excludes_it() {
     close(ring.area, 32.);
     close(ring.perimeter, 32.);
 }
+#[test]
+fn a_closed_circle_reports_area_perimeter_centroid_and_inertia() {
+    let mut sketch = Sketch2D::default();
+    let center = SketchEntityId(1);
+    sketch.add_point(center, [-12.956, 3.506]).unwrap();
+    sketch.add_circle(SketchEntityId(2), center, 4.0).unwrap();
+    let pick = sketch_region_pick_near_excluding(&sketch, [-12.956, 3.506], 0.05, &[])
+        .unwrap()
+        .expect("circle region pick");
+    let pi = std::f64::consts::PI;
+    assert!((pick.measure.area - pi * 16.0).abs() < 1e-6);
+    assert!((pick.measure.perimeter - 2.0 * pi * 4.0).abs() < 1e-6);
+    assert!((pick.measure.centroid[0] - (-12.956)).abs() < 1e-6);
+    assert!((pick.measure.centroid[1] - 3.506).abs() < 1e-6);
+    let expected_i = pi * 4.0_f64.powi(4) / 4.0;
+    assert!(
+        (pick.inertia[0] - expected_i).abs() < 1e-4,
+        "ixx={}",
+        pick.inertia[0]
+    );
+    assert!(
+        (pick.inertia[1] - expected_i).abs() < 1e-4,
+        "iyy={}",
+        pick.inertia[1]
+    );
+    assert!(!pick.triangles.is_empty());
+}

@@ -261,6 +261,8 @@ mod rectangle_three_point;
 mod rectangle_three_point_center;
 #[path = "rectangle-two-point/steps.rs"]
 mod rectangle_two_point;
+#[path = "region-properties/mod.rs"]
+mod region_properties;
 #[path = "rotate/constraint_steps.rs"]
 mod rotate_constraint_steps;
 #[path = "rotate/core_steps.rs"]

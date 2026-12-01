@@ -70,6 +70,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "rectangle-three-point",
     "rectangle-three-point-center",
     "rectangle-two-point",
+    "region-properties",
     "rotate",
     "scale",
     "shared-tool-lifecycle",

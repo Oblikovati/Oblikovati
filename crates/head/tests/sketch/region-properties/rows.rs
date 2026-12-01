@@ -1,36 +1,63 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 
-const TWO_SQUARES: [SketchRegionMeasure; 2] = [
-    SketchRegionMeasure {
-        area: 1.,
-        perimeter: 4.,
-        centroid: [0.5, 0.5],
-    },
-    SketchRegionMeasure {
-        area: 1.,
-        perimeter: 4.,
-        centroid: [2.5, 0.5],
-    },
-];
-#[test]
-fn one_loop_reads_in_millimetres_with_its_centroid() {
-    let rows = region_result_rows(&TWO_SQUARES[..1], &UnitsOfMeasure::default());
-    assert_eq!(
-        rows,
-        [
-            "Area 100.000 mm^2",
-            "Perimeter 40.000 mm",
-            "Centroid X 5.000 Y 5.000 mm"
-        ]
-    );
+fn two_squares() -> [SketchRegionPick; 2] {
+    [
+        SketchRegionPick {
+            measure: SketchRegionMeasure {
+                area: 1.,
+                perimeter: 4.,
+                centroid: [0.5, 0.5],
+            },
+            inertia: [1. / 12., 1. / 12., 0.],
+            triangles: vec![[[0., 0.], [1., 0.], [1., 1.]]],
+        },
+        SketchRegionPick {
+            measure: SketchRegionMeasure {
+                area: 1.,
+                perimeter: 4.,
+                centroid: [2.5, 0.5],
+            },
+            inertia: [1. / 12., 1. / 12., 0.],
+            triangles: vec![[[2., 0.], [3., 0.], [3., 1.]]],
+        },
+    ]
 }
+
+#[test]
+fn one_loop_reads_in_millimetres_and_optional_inches() {
+    let squares = two_squares();
+    let (rows, dual) = region_report_sections(
+        &squares[..1],
+        &UnitsOfMeasure::default(),
+        GuiRegionDualUnits::None,
+    );
+    assert_eq!(rows[0], "Area 100.000 mm^2");
+    assert_eq!(rows[1], "Perimeter 40.000 mm");
+    assert_eq!(rows[2], "Centroid X 5.000 Y 5.000 mm");
+    assert!(dual.is_empty());
+
+    let (_, inch_rows) = region_report_sections(
+        &squares[..1],
+        &UnitsOfMeasure::default(),
+        GuiRegionDualUnits::Inch,
+    );
+    assert_eq!(inch_rows[0], "Area 0.155 in^2");
+    assert_eq!(inch_rows[1], "Perimeter 1.575 in");
+}
+
 #[test]
 fn two_loops_add_and_weigh_their_centroids() {
-    let rows = region_result_rows(&TWO_SQUARES, &UnitsOfMeasure::default());
+    let squares = two_squares();
+    let (rows, _) = region_report_sections(
+        &squares,
+        &UnitsOfMeasure::default(),
+        GuiRegionDualUnits::None,
+    );
     assert_eq!(rows[0], "Area 200.000 mm^2");
     assert_eq!(rows[2], "Centroid X 15.000 Y 5.000 mm");
 }
+
 #[test]
 fn clicking_an_accepted_loop_again_releases_it_and_any_change_drops_the_result() {
     let edit = crate::HeadSketchEdit {
@@ -43,13 +70,21 @@ fn clicking_an_accepted_loop_again_releases_it_and_any_change_drops_the_result()
         edit,
         generation: 0,
         loops: Vec::new(),
+        dual_units: GuiRegionDualUnits::None,
+        click_to_add_active: false,
+        calculated: false,
         results: vec!["old".into()],
+        dual_results: Vec::new(),
+        highlight_triangles: Vec::new(),
     };
-    state.toggle_loop(TWO_SQUARES[0]);
+    let pick = two_squares()[0].clone();
+    state.toggle_loop(pick.clone());
     assert!(state.results.is_empty());
     assert_eq!(state.loop_names(), ["Sketch Loop1"]);
-    state.toggle_loop(TWO_SQUARES[0]);
+    assert_eq!(state.highlight_triangles.len(), 1);
+    state.toggle_loop(pick);
     assert!(state.loops.is_empty());
+    assert!(state.highlight_triangles.is_empty());
     assert_eq!(state.edit.document, 1);
     assert_eq!(state.generation, 0);
 }

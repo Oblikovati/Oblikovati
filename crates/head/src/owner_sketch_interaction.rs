@@ -98,6 +98,10 @@ impl<
             Some(SketchToolState::ProjectGeometry(tool)) => tool.edit,
             Some(SketchToolState::CloseLoop(tool)) => tool.edit,
             Some(SketchToolState::SplineCloseLoop(tool)) => tool.edit,
+            Some(SketchToolState::Region(_)) => {
+                self.part_scenes.invalidate_presentation();
+                return Ok(());
+            }
             _ => return Ok(()),
         };
         if !self.files.workspace().documents().contains(&edit.document) {
