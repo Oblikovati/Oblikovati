@@ -9,6 +9,8 @@ mod arc_tangent;
 mod arc_three_point;
 #[path = "auto-dimension/steps.rs"]
 mod auto_dimension;
+#[path = "block-properties/mod.rs"]
+mod block_properties;
 #[path = "bridge-curve/steps.rs"]
 mod bridge_curve;
 #[path = "centerline/steps.rs"]

@@ -179,8 +179,9 @@ impl SketchDisplayOverlay {
     ) {
         let text = matches!(entity.primitive, SketchDisplayPrimitive::GlyphEdges(_))
             .then_some((sketch.sketch, entity.entity));
-        self.append_entity_for(viewer, sketch, entity, entity.entity, None, text);
+        self.append_entity_for(viewer, sketch, entity, entity.entity, None, None, text);
     }
+    #[allow(clippy::too_many_arguments)]
     fn append_entity_for(
         &mut self,
         viewer: &V3dViewer,
@@ -188,6 +189,7 @@ impl SketchDisplayOverlay {
         entity: &SketchDisplayEntity,
         identity: oblikovati_model::sketch::SketchEntityId,
         instance_color: Option<&oblikovati_api::types::Color>,
+        block_override: Option<entity_style::BlockLineOverride<'_>>,
         text: Option<SketchTextIdentity>,
     ) {
         if matches!(&entity.primitive, SketchDisplayPrimitive::GlyphEdges(edges) if edges.is_empty())
@@ -217,7 +219,15 @@ impl SketchDisplayOverlay {
             &self.palette,
             show_format,
         );
-        match build_entity_styled(viewer, sketch, entity, &color, show_format, false) {
+        match build_entity_styled(
+            viewer,
+            sketch,
+            entity,
+            &color,
+            show_format,
+            block_override,
+            false,
+        ) {
             Ok(structure) => {
                 if let Some((sketch_id, entity_id)) = text {
                     self.text_structures
@@ -298,7 +308,7 @@ pub(super) fn build_entity(
     color: &Rgba,
     transient: bool,
 ) -> Result<SketchStructure, String> {
-    build_entity_styled(viewer, sketch, entity, color, true, transient)
+    build_entity_styled(viewer, sketch, entity, color, true, None, transient)
 }
 fn build_entity_styled(
     viewer: &V3dViewer,
@@ -306,10 +316,13 @@ fn build_entity_styled(
     entity: &SketchDisplayEntity,
     color: &Rgba,
     show_format: bool,
+    block_override: Option<entity_style::BlockLineOverride<'_>>,
     transient: bool,
 ) -> Result<SketchStructure, String> {
-    let kind = entity_style::entity_line_style(sketch, entity, show_format);
-    let width = entity_style::entity_line_width(sketch, entity, show_format);
+    let kind =
+        entity_style::entity_line_style_with_override(sketch, entity, show_format, block_override);
+    let width =
+        entity_style::entity_line_width_with_override(sketch, entity, show_format, block_override);
     match &entity.primitive {
         SketchDisplayPrimitive::Point(point) => {
             // Circle and arc centers read as center points whether or not a role was saved.

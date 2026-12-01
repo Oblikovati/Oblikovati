@@ -171,6 +171,24 @@ impl<
                 }
                 return Ok(true);
             }
+            GuiSketchGeometryFormatAction::OpenBlockInstanceProperties { .. } => {
+                return Ok(false);
+            }
+            GuiSketchGeometryFormatAction::SetBlockInstanceStyle {
+                document,
+                sketch,
+                instance,
+                style,
+            } => {
+                return self.apply_block_instance_style(*document, *sketch, *instance, style);
+            }
+            GuiSketchGeometryFormatAction::SetBlockDefinitionStyle {
+                document,
+                name,
+                style,
+            } => {
+                return self.apply_block_definition_style(*document, name, style);
+            }
             GuiSketchGeometryFormatAction::SetLineType(key) => {
                 self.sketch_geometry_format.line_type = key.trim().to_owned();
             }
@@ -214,7 +232,10 @@ impl<
                             format.line_weight = mm.unwrap_or(0.0);
                         }
                         GuiSketchGeometryFormatAction::ToggleShowFormat
-                        | GuiSketchGeometryFormatAction::RegisterLoadedLineType(_) => {}
+                        | GuiSketchGeometryFormatAction::RegisterLoadedLineType(_)
+                        | GuiSketchGeometryFormatAction::OpenBlockInstanceProperties { .. }
+                        | GuiSketchGeometryFormatAction::SetBlockInstanceStyle { .. }
+                        | GuiSketchGeometryFormatAction::SetBlockDefinitionStyle { .. } => {}
                     }
                     snapshot
                         .sketches
@@ -233,6 +254,61 @@ impl<
             };
             let _ = self.store_sketch_target(edit, Some(SketchPickTarget::Entity(entity)), mode);
         }
+        Ok(true)
+    }
+
+    fn apply_block_instance_style(
+        &mut self,
+        document: u64,
+        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        instance: SketchEntityId,
+        style: &oblikovati_gui::GuiSketchLineStyle,
+    ) -> Result<bool, String> {
+        let color = style.color.map(|rgb| color_override(Some(rgb)));
+        let line_type = style.line_type.clone();
+        let line_weight = style.weight;
+        let line_scale = style.scale;
+        self.files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run("Set block instance properties", |snapshot, _| {
+                snapshot
+                    .sketches
+                    .set_block_instance_style(
+                        sketch,
+                        instance,
+                        color,
+                        line_type,
+                        line_weight,
+                        line_scale,
+                    )
+                    .map_err(|cause| cause.to_string())
+            })
+            .map_err(|cause| cause.to_string())?;
+        Ok(true)
+    }
+
+    fn apply_block_definition_style(
+        &mut self,
+        document: u64,
+        name: &str,
+        style: &oblikovati_gui::GuiSketchLineStyle,
+    ) -> Result<bool, String> {
+        let color = style.color.map(|rgb| color_override(Some(rgb)));
+        let line_type = style.line_type.clone();
+        let line_weight = style.weight;
+        let line_scale = style.scale;
+        let name = name.to_owned();
+        self.files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run("Set block definition properties", |snapshot, _| {
+                snapshot
+                    .sketches
+                    .set_block_definition_style(&name, color, line_type, line_weight, line_scale)
+                    .map_err(|cause| cause.to_string())
+            })
+            .map_err(|cause| cause.to_string())?;
         Ok(true)
     }
 

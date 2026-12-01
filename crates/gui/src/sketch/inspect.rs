@@ -452,23 +452,7 @@ fn constraint_glyph_rows(
 }
 
 fn explode_block_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    let Some(context) = &state.sketch_context else {
-        return;
-    };
-    let Some(instance) = context.block else {
-        return;
-    };
-    let action = GuiShellAction::ExplodeSketchContext {
-        token: context.token,
-        instance,
-    };
-    if ui
-        .menu_item_config("Explode")
-        .enabled(action.enabled(state))
-        .build()
-    {
-        actions.push(action);
-    }
+    crate::browser::sketch_rows::sketch_blocks::context_block_rows(ui, state, actions);
 }
 
 fn isolation_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {

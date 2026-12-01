@@ -209,6 +209,7 @@ fn cancel(world: &mut ApplicationWorld) {
         "Color",
         "Constraint Settings",
         "Dimension Properties",
+        "Geometry Properties",
     ] {
         if super::super::diagnostics::window_geometry(title).is_some() {
             let pos = super::super::diagnostics::pointer_pixels(
@@ -232,15 +233,16 @@ fn cancel(world: &mut ApplicationWorld) {
 
 #[when("the user click Apply")]
 fn apply_settings(world: &mut ApplicationWorld) {
-    if super::super::diagnostics::window_geometry("Dimension Properties").is_some() {
-        let pos = super::super::diagnostics::pointer_pixels(
-            world
-                .run_in_window("Dimension Properties", "Apply")
-                .center(),
-        );
-        world.click(pos);
-        world.pump(Vec::new());
-        return;
+    for title in ["Dimension Properties", "Geometry Properties"] {
+        if super::super::diagnostics::window_geometry(title).is_some() {
+            let pos = super::super::diagnostics::pointer_pixels(
+                world.run_in_window(title, "Apply").center(),
+            );
+            world.click(pos);
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
     }
     if world.state().sketch_equation_curve.is_some() {
         let _ = crate::work_sketch::HeadSketchWork::sketch_equation_curve_from_gui(

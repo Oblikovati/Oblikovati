@@ -333,6 +333,11 @@ fn then_resting_3mm(world: &mut ApplicationWorld) {
 #[then("a warning says the expression evaluates out of the expected range")]
 #[then("an out-of-range expression warning appears")]
 fn then_range_warning(world: &mut ApplicationWorld) {
+    if super::super::diagnostics::window_geometry("Warning").is_some() {
+        let text = world.window_text("Warning");
+        assert!(text.contains("outoftheexpectedrange"), "warning: {text:?}");
+        return;
+    }
     assert!(dialog_snap(world).warning.is_some());
 }
 

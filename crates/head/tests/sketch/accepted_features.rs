@@ -7,6 +7,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "arc-tangent",
     "arc-three-point",
     "auto-dimension",
+    "block-properties",
     "bridge-curve",
     "centerline",
     "chamfer",

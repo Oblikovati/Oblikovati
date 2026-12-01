@@ -483,7 +483,7 @@ impl GuiShellAction {
             Self::ToggleSketchFormat(_) | Self::SetSketchEntityFormat(_) => {
                 sketch_enabled::format_available(state)
             }
-            Self::SketchGeometryFormat(_) => state.authoring == GuiAuthoringContext::Sketch,
+            Self::SketchGeometryFormat(action) => action.enabled(state),
             Self::PlaceSketchTool(tool) => sketch_enabled::placement_available(state, *tool),
             Self::ConstrainSketch(_) | Self::FinishSketch => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open

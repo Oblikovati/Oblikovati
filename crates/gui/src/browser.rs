@@ -34,7 +34,7 @@ use oblikovati_model::document_sketch::DocumentSketchId;
 mod browser_types;
 pub use browser_types::*;
 #[path = "browser_sketch_row.rs"]
-mod sketch_rows;
+pub(crate) mod sketch_rows;
 use crate::application::workspace_layout::{
     browser_feature, browser_origin, browser_view::BrowserBranch,
 };
@@ -153,7 +153,7 @@ impl BrowserTree<'_> {
         self.origin(view, actions);
         browser_import::third_party_folder(self.ui, self.browser, self.expansion);
         self.parameters();
-        self.blocks(actions);
+        self.blocks(view, actions);
         self.sketches(view, actions);
         self.features(view, actions);
         if let Some(sg) = self.state.shape_generator.as_ref() {

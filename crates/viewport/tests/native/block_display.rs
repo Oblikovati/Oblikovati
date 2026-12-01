@@ -22,6 +22,8 @@ fn block_packet() -> ViewportSketchDisplay {
             instance,
             geometry,
             definition_color: None,
+            definition_line_type: None,
+            definition_line_weight: None,
         }],
         curvature: Vec::new(),
         line_color: None,

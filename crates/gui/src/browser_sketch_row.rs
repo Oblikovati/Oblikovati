@@ -36,7 +36,7 @@ pub(super) fn sketch_row(
     view.test_sketch_bounds
         .insert(row.id.0, [ui.item_rect_min(), ui.item_rect_max()]);
     sketch_context_menu(ui, state, row, view, action, actions);
-    block_instances(ui, state, row.id, actions);
+    sketch_blocks::block_instances(ui, state, row.id, view, actions);
     rectangular_patterns(ui, state, row.id, actions);
     circular_patterns(ui, state, row.id, actions);
     curves_on_face(ui, state, row.id, actions);
@@ -44,6 +44,8 @@ pub(super) fn sketch_row(
 }
 #[path = "browser_sketch_curves.rs"]
 mod curves;
+#[path = "browser_sketch_blocks.rs"]
+pub(crate) mod sketch_blocks;
 
 fn sketch_child_rows_curves(
     ui: &Ui,
@@ -235,69 +237,6 @@ fn rectangular_patterns(
         }
     }
     ui.unindent();
-}
-fn block_instances(
-    ui: &Ui,
-    state: &GuiCommandState,
-    sketch: DocumentSketchId,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(browser) = &state.browser else {
-        return;
-    };
-    ui.indent();
-    for instance in browser
-        .block_instances
-        .iter()
-        .filter(|instance| instance.sketch == sketch)
-    {
-        block_instance_row(ui, state, instance, actions);
-    }
-    ui.unindent();
-}
-fn block_instance_row(
-    ui: &Ui,
-    state: &GuiCommandState,
-    instance: &GuiBrowserBlockInstance,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let action = GuiShellAction::SelectBrowserBlock {
-        document: state.document.unwrap_or(0),
-        sketch: instance.sketch,
-        instance: instance.id,
-        toggle: ui.io().key_shift || ui.io().key_ctrl,
-    };
-    let selected = state
-        .sketch_selection
-        .entities
-        .contains(&(instance.sketch, instance.id));
-    let _id = ui.push_id(format!("block-{}", instance.id.0));
-    let position = ui.cursor_screen_pos();
-    let disabled = ui.begin_disabled(!action.dispatchable(state));
-    if crate::widget_abi::selectable(ui, "##block-instance", selected, true) {
-        actions.push(action);
-    }
-    if let Some(_popup) = ui.begin_popup_context_item() {
-        let explode = GuiShellAction::ExplodeSketchBlock {
-            document: state.document.unwrap_or(0),
-            sketch: instance.sketch,
-            instance: instance.id,
-        };
-        if ui
-            .menu_item_config("Explode")
-            .enabled(explode.dispatchable(state))
-            .build()
-        {
-            actions.push(explode);
-        }
-    }
-    crate::widget_abi::literal_text(
-        ui,
-        position,
-        ui.style_color(StyleColor::Text),
-        &format!("{}:{}", instance.definition, instance.ordinal),
-    );
-    drop(disabled);
 }
 fn sketch_activation(
     ui: &Ui,
