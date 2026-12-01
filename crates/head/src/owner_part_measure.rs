@@ -129,6 +129,106 @@ impl<
         let rows = self.part_measure_edge_rows(document)?;
         self.set_part_measure(document, rows)
     }
+    pub(super) fn measure_part_sketch_circle(
+        &mut self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        depth_window: Option<f64>,
+    ) -> Result<bool, String> {
+        let Some((center_cm, radius_cm)) =
+            self.pick_visible_sketch_circle_on_ray(document, ray, depth_window)?
+        else {
+            return Ok(false);
+        };
+        let to_mm = 10.0;
+        let [cx, cy, cz] = center_cm.map(|v| {
+            let mm = v * to_mm;
+            if mm.abs() < 1.0e-9 { 0.0 } else { mm }
+        });
+        let radius_mm = radius_cm * to_mm;
+        let rows = vec![
+            "Selection 1: Curve".into(),
+            format!("Center ({cx:.3}, {cy:.3}, {cz:.3}) mm"),
+            format!("Diameter {:.3} mm", radius_mm * 2.0),
+            format!("Radius {radius_mm:.3} mm"),
+        ];
+        self.set_part_measure(document, rows)?;
+        Ok(true)
+    }
+    fn pick_visible_sketch_circle_on_ray(
+        &self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        depth_window: Option<f64>,
+    ) -> Result<Option<([f64; 3], f64)>, String> {
+        let session = self
+            .files
+            .workspace()
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let snapshot = session.snapshot();
+        let datums = self
+            .part_scenes
+            .current(session)
+            .ok()
+            .map(|eval| eval.datum_evaluation());
+        let tolerance = depth_window.unwrap_or(0.25).max(0.25);
+        let [origin, dir] = ray;
+        let dir_len = dir[0].hypot(dir[1]).hypot(dir[2]);
+        if !dir_len.is_finite() || dir_len <= 1.0e-12 {
+            return Ok(None);
+        }
+        let unit_dir = [dir[0] / dir_len, dir[1] / dir_len, dir[2] / dir_len];
+        let mut best: Option<(f64, [f64; 3], f64)> = None;
+        for sketch in snapshot.sketches.sketches().iter().filter(|s| s.visible()) {
+            let plane = match datums.as_ref() {
+                Some(d) => snapshot
+                    .resolve_sketch_plane_with_datums(sketch.id(), d)
+                    .or_else(|_| snapshot.resolve_sketch_plane(sketch.id())),
+                None => snapshot.resolve_sketch_plane(sketch.id()),
+            };
+            let Ok(plane) = plane else {
+                continue;
+            };
+            let normal = plane.normal();
+            let denom = unit_dir[0] * normal[0] + unit_dir[1] * normal[1] + unit_dir[2] * normal[2];
+            if denom.abs() <= 1.0e-9 {
+                continue;
+            }
+            let p0 = plane.recipe().origin;
+            let num = (p0[0] - origin[0]) * normal[0]
+                + (p0[1] - origin[1]) * normal[1]
+                + (p0[2] - origin[2]) * normal[2];
+            let t = num / denom;
+            if !t.is_finite() || t < 0.0 {
+                continue;
+            }
+            let hit_world = [
+                origin[0] + unit_dir[0] * t,
+                origin[1] + unit_dir[1] * t,
+                origin[2] + unit_dir[2] * t,
+            ];
+            let Ok(hit_2d) = plane.to_sketch(hit_world) else {
+                continue;
+            };
+            let geometry = sketch.geometry();
+            for circle in geometry.circles() {
+                let Ok(center_2d) = geometry.point(circle.center) else {
+                    continue;
+                };
+                let radial =
+                    (hit_2d[0] - center_2d.position[0]).hypot(hit_2d[1] - center_2d.position[1]);
+                let dist = (radial - circle.radius).abs();
+                if dist <= tolerance
+                    && best.as_ref().is_none_or(|(best_d, _, _)| dist < *best_d)
+                    && let Ok(center_3d) = plane.to_model(center_2d.position)
+                {
+                    best = Some((dist, center_3d, circle.radius));
+                }
+            }
+        }
+        Ok(best.map(|(_, center, radius)| (center, radius)))
+    }
     fn set_part_measure(&mut self, document: u64, rows: Vec<String>) -> Result<(), String> {
         let generation = self.part_inspection_generation(document)?;
         self.part_measure = Some(PartMeasure {

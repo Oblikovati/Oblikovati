@@ -47,7 +47,9 @@ pub(crate) fn canvas_menu(
     let Some(_popup) = ui.begin_popup(POPUP) else {
         return false;
     };
-    if crate::helical_curve_dialog::line_ui::spatial_context_menu(ui, state, actions) {
+    if crate::helical_curve_dialog::line_ui::spatial_context_menu(ui, state, actions)
+        || crate::sketch::edit_coordinate_system::context_menu(ui, state, actions)
+    {
         return true;
     }
     if separate {

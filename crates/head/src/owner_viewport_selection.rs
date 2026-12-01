@@ -116,6 +116,9 @@ impl<
         if let Some(changed) = self.pick_ucs_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
+        if let Some(changed) = self.pick_sketch_coord_geometry(document, line, depth_window)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_extend_surface_geometry(document, line, depth_window)? {
             return Ok(changed);
         }
@@ -203,6 +206,11 @@ impl<
                 return self.unsupported_selection_toggle("assembly occurrence");
             }
             return self.click_assembly(document, line);
+        }
+        if self.measuring_part(document)
+            && self.measure_part_sketch_circle(document, line, depth_window)?
+        {
+            return Ok(true);
         }
         self.click_part_with_window(document, line, depth_window, toggle, false)
     }

@@ -113,6 +113,8 @@ mod owner_shell_feature;
 pub(super) mod owner_shell_v2;
 #[path = "owner_simplify.rs"]
 pub(super) mod owner_simplify;
+#[path = "owner_sketch_coordinate_system.rs"]
+pub(super) mod owner_sketch_coordinate_system;
 #[path = "owner_sketch_driven_pattern.rs"]
 pub(super) mod owner_sketch_driven_pattern;
 #[path = "owner_slot.rs"]
@@ -175,6 +177,7 @@ pub(super) struct CreateFeatureState {
     pub(super) insert_ifeature: owner_insert_ifeature::InsertIFeatureOwnerState,
     pub(super) ruled_surface: owner_ruled_surface::RuledSurfaceOwnerState,
     pub(super) ucs: owner_ucs::UcsOwnerState,
+    pub(super) sketch_coord: owner_sketch_coordinate_system::SketchCoordOwnerState,
     pub(super) extend_surface: owner_extend_surface::ExtendSurfaceOwnerState,
     pub(super) boundary_patch: owner_boundary_patch::BoundaryPatchOwnerState,
     pub(super) mirror: owner_mirror::MirrorOwnerState,

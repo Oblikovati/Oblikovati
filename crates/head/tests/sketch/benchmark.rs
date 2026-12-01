@@ -112,6 +112,8 @@ pub(super) mod dimension_label_overlap;
 mod dimension_linear;
 #[path = "dimension-radius/steps.rs"]
 mod dimension_radius;
+#[path = "edit-coordinate-system/mod.rs"]
+mod edit_coordinate_system;
 #[path = "ellipse/steps.rs"]
 mod ellipse;
 #[cfg(target_os = "linux")]

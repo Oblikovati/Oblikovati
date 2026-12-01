@@ -11,9 +11,9 @@ use oblikovati_model::{
     identity::ReferenceEnvelope,
 };
 
-struct PickedSolidVertex {
-    key: Vec<u8>,
-    position: [f64; 3],
+pub(in crate::owner) struct PickedSolidVertex {
+    pub(in crate::owner) key: Vec<u8>,
+    pub(super) position: [f64; 3],
 }
 
 impl<
@@ -111,7 +111,7 @@ impl<
         Ok(Some(true))
     }
 
-    fn pick_solid_vertex_on_ray(
+    pub(in crate::owner) fn pick_solid_vertex_on_ray(
         &self,
         document: u64,
         ray: [[f64; 3]; 2],
@@ -157,7 +157,7 @@ impl<
         Ok(best.map(|(_, _, picked)| picked))
     }
 
-    fn pick_circular_edge_on_ray(
+    pub(in crate::owner) fn pick_circular_edge_on_ray(
         &self,
         document: u64,
         ray: [[f64; 3]; 2],
@@ -193,7 +193,10 @@ impl<
     }
 }
 
-pub(super) fn ray_point_distance(ray: [[f64; 3]; 2], point: [f64; 3]) -> Option<(f64, f64)> {
+pub(in crate::owner) fn ray_point_distance(
+    ray: [[f64; 3]; 2],
+    point: [f64; 3],
+) -> Option<(f64, f64)> {
     let [origin, direction] = ray;
     let length = direction[0].hypot(direction[1]).hypot(direction[2]);
     if !length.is_finite() || length <= 1.0e-12 {

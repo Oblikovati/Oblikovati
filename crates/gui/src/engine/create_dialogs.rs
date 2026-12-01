@@ -232,6 +232,7 @@ impl CreateFeatureDialogs {
             .or_else(|| self.assembly_mirror.status_prompt())
             .or_else(|| self.assembly_pattern.status_prompt())
             .or_else(|| state.ucs.status_prompt())
+            .or_else(|| state.sketch_coordinate_system.status_prompt())
             .or_else(|| state.section_view.status_prompt())
             .or_else(|| {
                 state
