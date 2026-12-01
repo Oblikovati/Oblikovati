@@ -122,6 +122,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     additional_outputs: source.prism.additional_outputs,
                     displacement: source.prism.displacement,
                     taper_radians: source.prism.taper_radians,
+                    flip_side_to_cut: false,
                 },
             )
             .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;

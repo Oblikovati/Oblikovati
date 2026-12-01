@@ -130,6 +130,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     additional_outputs: &[],
                     displacement: [0., 0., signed_depth],
                     taper_radians: emboss.taper,
+                    flip_side_to_cut: false,
                 },
             )
             .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;
@@ -214,6 +215,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                         additional_outputs: src.prism.additional_outputs,
                         displacement: src.prism.displacement,
                         taper_radians: src.prism.taper_radians,
+                        flip_side_to_cut: false,
                     },
                 )
                 .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;
