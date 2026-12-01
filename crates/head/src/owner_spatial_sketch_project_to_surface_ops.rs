@@ -51,12 +51,18 @@ const PROJECTED_YELLOW: Rgba = Rgba {
 pub(in crate::owner) fn append_spatial_projected_curves(
     axes: &mut Vec<ViewportDatumAxis>,
     sketch: &SpatialSketch,
+    state: &SpatialLineToolState,
 ) {
     for curve in sketch.projected_curves() {
         for seg in curve.projected_points.windows(2) {
             push_axis(axes, seg[0], seg[1], PROJECTED_YELLOW, 2.4, false);
         }
     }
+    crate::owner::sketch_interaction::sketch_project_geometry::project_to_3d::append_spatial_circles(
+        axes,
+        sketch,
+        state.project_to_surface.selected_projected_2d,
+    );
 }
 
 pub(in crate::owner) fn append_project_to_surface_preview(

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Measure named solid faces and edges using analytic Martensite reports.
+#[path = "owner_part_measure_spatial.rs"]
+mod spatial;
+
 use super::*;
 use oblikovati_gui::GuiMeasurePanel;
 use oblikovati_model::feature::FeatureId;
@@ -10,6 +13,7 @@ pub(super) struct PartMeasure {
     pub(super) document: u64,
     generation: u64,
     rows: Vec<String>,
+    first_spatial_circle: Option<spatial::PickedSpatialCircle>,
 }
 impl PartMeasure {
     fn rows_for_generation(&self, generation: u64) -> Vec<String> {
@@ -135,6 +139,40 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<bool, String> {
+        let spatial_pick = {
+            let session = self
+                .files
+                .workspace()
+                .session(document)
+                .map_err(|cause| cause.to_string())?;
+            spatial::pick_visible_spatial_circle_on_ray(session.snapshot(), ray, depth_window)
+        };
+        if let Some(picked) = spatial_pick {
+            let previous = self
+                .part_measure
+                .as_ref()
+                .filter(|m| m.document == document)
+                .and_then(|m| m.first_spatial_circle);
+            let (rows, next_first) = match previous {
+                Some(first)
+                    if (first.radius_cm - picked.radius_cm).abs() > 1.0e-6
+                        || (first.center_cm[0] - picked.center_cm[0]).abs() > 1.0e-6
+                        || (first.center_cm[1] - picked.center_cm[1]).abs() > 1.0e-6
+                        || (first.center_cm[2] - picked.center_cm[2]).abs() > 1.0e-6 =>
+                {
+                    (spatial::pair_circle_rows(first, picked), None)
+                }
+                _ => (spatial::single_circle_rows(picked), Some(picked)),
+            };
+            let generation = self.part_inspection_generation(document)?;
+            self.part_measure = Some(PartMeasure {
+                document,
+                generation,
+                rows,
+                first_spatial_circle: next_first,
+            });
+            return Ok(true);
+        }
         let Some((center_cm, radius_cm)) =
             self.pick_visible_sketch_circle_on_ray(document, ray, depth_window)?
         else {
@@ -235,6 +273,7 @@ impl<
             document,
             generation,
             rows,
+            first_spatial_circle: None,
         });
         Ok(())
     }
@@ -376,6 +415,7 @@ mod tests {
             document: 1,
             generation: 4,
             rows: vec!["Area 100.000 mm²".into()],
+            first_spatial_circle: None,
         };
         assert_eq!(measure.rows_for_generation(4), measure.rows);
         assert_eq!(measure.rows_for_generation(5), [SELECT_GEOMETRY]);

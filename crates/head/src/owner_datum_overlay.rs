@@ -20,6 +20,12 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
+    #[cfg(test)]
+    pub(crate) fn datum_planes_for_view_test(
+        &mut self,
+    ) -> Result<crate::HeadDatumPlaneUpdate, String> {
+        self.datum_planes_for_view()
+    }
     pub(super) fn datum_planes_for_view(&mut self) -> Result<crate::HeadDatumPlaneUpdate, String> {
         if let Some(edit) = self.active_sketch_edit() {
             let mut update = crate::HeadDatumPlaneUpdate::default();
@@ -41,6 +47,7 @@ impl<
                     &self.create_features.spatial_sketch.line,
                 );
             }
+            self.append_project_to_3d_preview(&mut update.axes, &mut update.planes);
             return Ok(update);
         }
         let Some(document) = self.active_datum_part()? else {

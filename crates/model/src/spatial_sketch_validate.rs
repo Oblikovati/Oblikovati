@@ -156,6 +156,7 @@ impl SpatialSketch {
                 .iter()
                 .zip(&other.projected_curves)
                 .all(|(a, b)| a.same_recipe(b))
+            && self.same_projected_2d_recipe(other)
             && self.silhouette_curves == other.silhouette_curves
             && self.equation_curves.len() == other.equation_curves.len()
             && self
@@ -228,6 +229,8 @@ impl SpatialSketch {
             included_curves: self.included_curves.clone(),
             intersection_curves: self.intersection_curves.clone(),
             projected_curves: self.projected_curves.clone(),
+            circles: self.circles.clone(),
+            projected_from_2d: self.projected_from_2d.clone(),
             silhouette_curves: self.silhouette_curves.clone(),
             equation_curves: self.equation_curves.clone(),
             center_points: self.center_points.clone(),
@@ -279,6 +282,8 @@ impl SpatialSketch {
         built.set_validated_included_curves(recipe.included_curves.clone())?;
         built.set_validated_intersection_curves(recipe.intersection_curves.clone())?;
         built.set_validated_projected_curves(recipe.projected_curves.clone())?;
+        built.set_validated_circles(recipe.circles.clone())?;
+        built.set_validated_projected_from_2d(recipe.projected_from_2d.clone())?;
         built.set_validated_silhouette_curves(recipe.silhouette_curves.clone())?;
         built.set_validated_equation_curves(recipe.equation_curves.clone())?;
         Ok(built)

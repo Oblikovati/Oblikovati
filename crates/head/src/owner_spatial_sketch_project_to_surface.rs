@@ -41,6 +41,7 @@ pub(in crate::owner) struct SpatialProjectToSurfaceToolState {
     pub target_face: Option<SpatialProjectFacePlane>,
     pub selected_curve: Option<(DocumentSketchId, SketchEntityId)>,
     pub direction: Option<SpatialProjectDirection>,
+    pub selected_projected_2d: Option<(DocumentSketchId, SketchEntityId)>,
 }
 
 impl SpatialProjectToSurfaceToolState {

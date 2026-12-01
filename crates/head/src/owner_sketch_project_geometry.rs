@@ -6,6 +6,8 @@ pub(in crate::owner) mod cut_edges;
 mod dwg;
 #[path = "owner_sketch_project_geometry_pick.rs"]
 mod pick;
+#[path = "owner_sketch_project_to_3d.rs"]
+pub(in crate::owner) mod project_to_3d;
 
 use super::super::sketch_picking::ordinary_click;
 use super::super::*;
@@ -23,6 +25,7 @@ pub(crate) struct SketchProjectGeometryState {
     pub generation: u64,
     pub mode: GuiSketchProjectGeometryMode,
     pub replace_target: Option<SketchEntityId>,
+    pub project_to_3d: project_to_3d::SketchProjectTo3dState,
 }
 
 impl<
@@ -43,6 +46,27 @@ impl<
             GuiSketchProjectGeometryAction::ProjectCutEdges => self.invoke_project_cut_edges(),
             GuiSketchProjectGeometryAction::ProjectDwgGeometry => {
                 self.start_sketch_project_dwg_geometry()
+            }
+            GuiSketchProjectGeometryAction::ProjectTo3dSketch => self.start_sketch_project_to_3d(),
+            GuiSketchProjectGeometryAction::ProjectTo3dSetFacesActive => {
+                self.set_project_to_3d_faces_active()
+            }
+            GuiSketchProjectGeometryAction::ProjectTo3dPickOriginPlane(plane) => {
+                self.pick_project_to_3d_origin_plane(plane)
+            }
+            GuiSketchProjectGeometryAction::ProjectTo3dConfirmOk => {
+                self.confirm_sketch_project_to_3d()
+            }
+            GuiSketchProjectGeometryAction::ProjectTo3dCancel => {
+                let res = self.cancel_sketch_project_geometry();
+                self.part_scenes.invalidate_presentation();
+                res
+            }
+            GuiSketchProjectGeometryAction::SelectProjected2dChild { sketch, feature } => {
+                self.select_projected_2d_child(sketch, feature)
+            }
+            GuiSketchProjectGeometryAction::BreakProjected2dLink { sketch, feature } => {
+                self.break_projected_2d_link(sketch, feature)
             }
             GuiSketchProjectGeometryAction::SetDwgSelectionMode(mode) => {
                 self.set_sketch_project_dwg_mode(mode)
@@ -101,6 +125,7 @@ impl<
                 generation,
                 mode: GuiSketchProjectGeometryMode::Project,
                 replace_target: None,
+                project_to_3d: Default::default(),
             },
         )));
         self.placement_notice(PROJECT_GEOMETRY_PROMPT.into());
@@ -208,6 +233,7 @@ impl<
                 generation,
                 mode: GuiSketchProjectGeometryMode::ReplaceReference,
                 replace_target: Some(entity),
+                project_to_3d: Default::default(),
             },
         )));
         self.placement_notice(REPLACE_REFERENCE_PROMPT.into());
@@ -292,6 +318,14 @@ impl<
                 let consumed = self.handle_sketch_project_dwg_click(status);
                 self.sketch_tool = Some(SketchToolState::ProjectGeometry(tool));
                 consumed
+            }
+            GuiSketchProjectGeometryMode::ProjectTo3d(_) => {
+                let outcome = self.handle_sketch_project_to_3d_click(&mut tool, pixel, window);
+                self.sketch_tool = Some(SketchToolState::ProjectGeometry(tool));
+                outcome.unwrap_or_else(|cause| {
+                    self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
+                    true
+                })
             }
         }
     }

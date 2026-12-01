@@ -45,6 +45,41 @@ pub(super) fn projected_curves(
             &format!("Project to Surface{}", row.ordinal),
         );
     }
+    for row in browser
+        .projected_2d_sketches
+        .iter()
+        .filter(|row| row.sketch == sketch)
+    {
+        let _id = ui.push_id(format!("project-from-2d-{}", row.id.0));
+        let position = ui.cursor_screen_pos();
+        let select_action = GuiShellAction::SketchProjectGeometry(
+            crate::GuiSketchProjectGeometryAction::SelectProjected2dChild {
+                sketch,
+                feature: row.id,
+            },
+        );
+        if crate::widget_abi::selectable(ui, "##project-from-2d", row.selected, true)
+            && select_action.dispatchable(state)
+        {
+            actions.push(select_action);
+        }
+        if let Some(_popup) = ui.begin_popup_context_item() {
+            let break_action = GuiShellAction::SketchProjectGeometry(
+                crate::GuiSketchProjectGeometryAction::BreakProjected2dLink {
+                    sketch,
+                    feature: row.id,
+                },
+            );
+            if ui
+                .menu_item_config("Break Link")
+                .enabled(break_action.dispatchable(state))
+                .build()
+            {
+                actions.push(break_action);
+            }
+        }
+        crate::widget_abi::literal_text(ui, position, ui.style_color(StyleColor::Text), &row.label);
+    }
     ui.unindent();
 }
 
