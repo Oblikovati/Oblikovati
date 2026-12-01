@@ -422,7 +422,30 @@ fn cancel_and_click_empty_canvas(world: &mut ApplicationWorld) {
 #[then("the line remains visibly cyan")]
 fn line_remains_visibly_cyan(world: &mut ApplicationWorld) {
     assert_eq!(block_definition_color(world, "Block1"), Some([0, 255, 255]));
-    assert_instance_color(world, 1, None);
+    if world
+        .state()
+        .browser
+        .as_ref()
+        .is_some_and(|browser| !browser.block_instances.is_empty())
+    {
+        assert_instance_color(world, 1, None);
+        return;
+    }
+    let geometry = world.edited_geometry();
+    let line = geometry.lines().first().expect("exploded line");
+    let fmt = geometry
+        .entity_format(line.id)
+        .expect("format")
+        .expect("cyan override on exploded line");
+    assert_eq!(fmt.override_color.source, OVERRIDE_COLOR_SOURCE);
+    assert_eq!(
+        [
+            fmt.override_color.r,
+            fmt.override_color.g,
+            fmt.override_color.b
+        ],
+        [0, 255, 255]
+    );
 }
 
 // Scenario 15

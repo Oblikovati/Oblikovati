@@ -37,6 +37,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "ellipse",
     "equal",
     "equation-curve",
+    "explode-block",
     "extend",
     "fillet",
     "fix",
