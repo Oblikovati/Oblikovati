@@ -29,6 +29,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "dimension-expression",
     "dimension-linear",
     "dimension-radius",
+    "dimension-settings",
     "ellipse",
     "equal",
     "extend",

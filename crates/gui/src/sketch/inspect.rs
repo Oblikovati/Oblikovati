@@ -403,6 +403,7 @@ pub(crate) fn canvas_menu(
     isolation_rows(ui, state, actions);
     super::freedom_glyphs::context_menu_row(ui, state, actions);
     snap_to_grid_row(ui, state, actions);
+    super::dimension_properties::dimension_display_menu(ui, state, actions);
     if ui.menu_item("Measure") {
         actions.push(GuiShellAction::Inspect(GuiInspectAction::StartMeasure));
     }

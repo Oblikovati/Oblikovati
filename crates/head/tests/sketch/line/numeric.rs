@@ -144,7 +144,11 @@ fn enter_thirty(world: &mut ApplicationWorld) {
 #[when("the user press Return and then Escape")]
 fn return_then_escape(world: &mut ApplicationWorld) {
     world.key(ViewportPhysicalKey::Enter, false);
+    world.pump(Vec::new());
     world.escape();
+    if world.state().dimension_tool_active {
+        world.escape();
+    }
 }
 #[then("the retained annotations show 10 and 30.00 degrees")]
 fn retained_ten_thirty(world: &mut ApplicationWorld) {

@@ -141,6 +141,9 @@ pub(super) fn dimension_action(
         | crate::GuiDimensionAction::ApplyDocumentSettings(_) => {
             !state.transaction_open && state.dimension_properties.is_some()
         }
+        crate::GuiDimensionAction::SetDisplayType(_) => {
+            state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
+        }
         crate::GuiDimensionAction::Apply { id, .. } => {
             !state.transaction_open
                 && state

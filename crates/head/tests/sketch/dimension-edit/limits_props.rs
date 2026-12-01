@@ -12,6 +12,14 @@ use oblikovati_viewport::ViewportPhysicalKey;
 #[given("Dimension Properties is open for d63 at nominal 30 mm")]
 #[given("Dimension Properties is open for d63 with applied deviations +0.200 and -0.100 mm")]
 fn props_open_d63_30(world: &mut ApplicationWorld) {
+    crate::work_sketch::HeadSketchWork::dimension_tool_from_gui(
+        &mut world.app().owner,
+        &oblikovati_gui::GuiDimensionAction::SetDisplayType(
+            oblikovati_api::types::DIMENSION_DISPLAY_TOLERANCE,
+        ),
+    )
+    .expect("enable tolerance display");
+    world.pump(Vec::new());
     open_props_for(world, "d63");
 }
 

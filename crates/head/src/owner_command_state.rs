@@ -28,21 +28,13 @@ impl<
         let template_materials = document_creation::gui_template_materials(&self.files);
         let Some(document) = self.files.workspace().active_document() else {
             return Ok(self.gui_empty_command_snapshot(
-                theme,
-                color_scheme,
-                template_sizes,
-                template_size_issue,
-                template_materials,
+                theme, color_scheme, template_sizes, template_size_issue, template_materials,
             ));
         };
         let drawing_projections = self.gui_drawing_projections()?;
         let (is_part, model_state_table) = self.gui_model_state_table(document)?;
         let mark_eligibility = self.part_mark_eligibility(document);
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
+        let session = self.files.workspace().session(document).map_err(|e| e.to_string())?;
         let doc_gen = session.generation();
         let (inference_scope, inference_scope_error) = self.gui_inference_scope()?;
         let active_edit = self.active_sketch_edit().filter(|e| e.document == document);
@@ -187,6 +179,7 @@ impl<
                 })
                 .collect(),
             dimension_properties: self.dimension_properties_snapshot(),
+            dimension_display_type: self.dimension_display_type(),
             assembly_bom_components: bom::components(&self.files, document),
             authoring: self.gui_authoring_context(document)?,
             undo_label: session.undo_label().map(str::to_owned),

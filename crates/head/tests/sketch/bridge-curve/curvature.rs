@@ -114,7 +114,12 @@ fn click_both_slider_tracks(world: &mut ApplicationWorld) {
 
 #[when("the user cancel")]
 fn cancel_curvature_settings(world: &mut ApplicationWorld) {
-    let cancel = diagnostics::pointer_pixels(world.run_in_window(WINDOW, "Cancel").center());
+    let win = if diagnostics::window_geometry("Dimension Properties").is_some() {
+        "Dimension Properties"
+    } else {
+        WINDOW
+    };
+    let cancel = diagnostics::pointer_pixels(world.run_in_window(win, "Cancel").center());
     world.click(cancel);
     world.pump(Vec::new());
 }
