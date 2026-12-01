@@ -289,6 +289,8 @@ mod scale_prompt_steps;
 mod shared_tool_lifecycle;
 #[path = "sketch-doctor/mod.rs"]
 mod sketch_doctor;
+#[path = "sketch-preferences/auto_scale.rs"]
+mod sketch_preferences_auto_scale;
 #[path = "sketch-preferences/axes.rs"]
 mod sketch_preferences_axes;
 #[path = "sketch-preferences/hud.rs"]

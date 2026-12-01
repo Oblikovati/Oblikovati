@@ -72,6 +72,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "scale",
     "shared-tool-lifecycle",
     "sketch-doctor",
+    "sketch-preferences",
     "slot-arc",
     "slot-center-point",
     "slot-center-point-arc",

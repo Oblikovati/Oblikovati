@@ -151,6 +151,7 @@ impl SketchOptionsDraft {
             self.hud.request(edited);
         }
         draw_grid(ui, edited);
+        ui.text_colored(crate::theme::text_secondary(ui), "2D Sketch");
         for (label, field) in TOGGLES {
             ui.checkbox(label, field(edited));
         }
