@@ -42,6 +42,12 @@ macro_rules! forward_owner_sketch_work {
             self.$owner
                 .set_sketch_line_style_from_gui(document, sketch, style)
         }
+        fn set_sketch_entity_format_from_gui(
+            &mut self,
+            patch: &oblikovati_gui::GuiSketchEntityFormatPatch,
+        ) -> Result<bool, String> {
+            self.$owner.set_sketch_entity_format_from_gui(patch)
+        }
         fn start_sketch_on_face_from_gui(
             &mut self,
             document: u64,

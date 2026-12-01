@@ -157,6 +157,7 @@ pub use sketch::{
     text::*,
 };
 mod sketch_flyouts;
+mod sketch_format_expansion;
 mod sketch_formats;
 mod sketch_tools;
 mod snapshot;

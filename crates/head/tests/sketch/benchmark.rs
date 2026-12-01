@@ -148,6 +148,8 @@ mod fix_move_steps;
 pub(super) mod fixtures;
 #[path = "fixtures_midpoint.rs"]
 mod fixtures_midpoint;
+#[path = "geometry-properties/steps.rs"]
+mod geometry_properties;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/fixtures.rs"]
 mod horizontal_fixtures;

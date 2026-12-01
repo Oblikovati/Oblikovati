@@ -97,6 +97,7 @@ impl<
             color_scheme,
             dimension_draft: self.gui_dimension_draft()?,
             sketch_formats: self.sketch_formats.clone(),
+            sketch_entity_format: self.gui_sketch_entity_format(session),
             sketch_format_available: self.gui_sketch_format_available(),
             dimension_labels: Vec::new(),
             sketch_delete_available: self.sketch_delete_available(document),

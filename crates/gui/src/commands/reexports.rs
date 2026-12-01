@@ -37,7 +37,9 @@ pub use super::feature_requests::{
     GuiLayoutComponent, GuiMoveBodyRequest, GuiProjectedViewRequest,
     GuiProjectedViewsCreateRequest, GuiShellFeatureRequest,
 };
-pub use super::line_style::GuiSketchLineStyle;
+pub use super::line_style::{
+    GuiSketchEntityFormatPatch, GuiSketchEntityFormatState, GuiSketchLineStyle,
+};
 pub use super::misc::{GuiOffsetPlaneBase, GuiOffsetPlaneValidation, GuiSelectionMode};
 pub use super::parameter_mutation::GuiParameterMutation;
 pub use super::presentation::{

@@ -114,6 +114,8 @@ pub(super) fn normal_expansion_height(
 ) -> Option<f32> {
     let rows = if matches!(panel, RibbonPanel::ToolOptions | RibbonPanel::Create) {
         2
+    } else if panel == RibbonPanel::Format {
+        3
     } else {
         additional_icon_entries(panel)?
             .iter()
