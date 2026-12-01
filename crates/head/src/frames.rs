@@ -77,6 +77,10 @@ impl FrameControl {
     fn should_wait(&self) -> bool {
         !self.stopped() && !(self.mapped && self.pending) && self.options.frames.is_none()
     }
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn has_pending_frame(&self) -> bool {
+        self.mapped && self.pending
+    }
     fn presented(&mut self, outcome: HeadPresentation) -> Result<(), String> {
         self.summary.attempts = self.summary.attempts.checked_add(1).ok_or_else(|| {
             format!(

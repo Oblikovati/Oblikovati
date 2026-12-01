@@ -180,3 +180,41 @@ fn circular_gui_choices_refuse_invalid_working_unit_scales() {
         );
     }
 }
+
+#[test]
+fn multi_stage_gui_tools_publish_viewport_preview_on_intermediate_pointer_move() {
+    use oblikovati_viewport::ViewportSketchPreview;
+    let tools = [
+        GuiSketchTool::ThreePointArc,
+        GuiSketchTool::CenterPointArc,
+        GuiSketchTool::ThreePointCircle,
+        GuiSketchTool::ThreePointRectangle,
+        GuiSketchTool::ThreePointCenterRectangle,
+        GuiSketchTool::SlotCenterToCenter,
+        GuiSketchTool::SlotOverall,
+        GuiSketchTool::SlotCenterPoint,
+        GuiSketchTool::SlotArc,
+        GuiSketchTool::SlotCenterPointArc,
+        GuiSketchTool::Ellipse,
+    ];
+    for choice in tools {
+        let mut owner = prepared_gui_tool_owner();
+        owner.place_sketch_tool_from_gui(choice).unwrap();
+        assert!(owner.sketch_preview().is_none(), "{choice:?}: before click");
+        slot_input::deliver(
+            &mut owner,
+            &[button([0, 0], true), button([0, 0], false), motion([20, 0])],
+        );
+        assert!(
+            owner.placement_preview().is_none(),
+            "{choice:?}: finishing preview stays empty at stage 1"
+        );
+        assert!(
+            matches!(
+                owner.sketch_preview(),
+                Some(ViewportSketchPreview::Recipe { ref recipe, .. }) if !recipe.members.is_empty()
+            ),
+            "{choice:?}: expected live viewport preview on stage 1 pointer move"
+        );
+    }
+}

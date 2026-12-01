@@ -312,6 +312,7 @@ impl<
             self.command_notice = Some(DesktopCommandNotice::PlacementFailed { cause });
             return;
         }
+        tool.refresh_stage_preview(&self.sketch_construction);
         match self.resolved_placement_preview(tool) {
             Ok(preview) => {
                 tool.resolved_preview = preview;
