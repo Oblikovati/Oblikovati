@@ -290,6 +290,9 @@ mod sketch_visibility;
 #[path = "slot-arc/mod.rs"]
 mod slot_arc;
 #[cfg(target_os = "linux")]
+#[path = "slot-center-point-arc/mod.rs"]
+mod slot_center_point_arc;
+#[cfg(target_os = "linux")]
 #[path = "slot-center-point/edit_steps.rs"]
 mod slot_center_point_edit_steps;
 #[cfg(target_os = "linux")]

@@ -2,8 +2,8 @@
 use oblikovati_model::{history::SketchPlacementFieldLock, sketch::SketchPlacementField};
 use oblikovati_viewport::{ViewportInput, ViewportKey, ViewportPhysicalKey};
 
-/// The most values any shape asks for: a three-point rectangle's length, angle and width.
-const FIELD_LIMIT: usize = 3;
+/// The most values any shape asks for: a center-point arc slot's radius, start angle, sweep and width.
+const FIELD_LIMIT: usize = 4;
 #[derive(Default)]
 pub(super) struct PlacementFieldEntry {
     active: usize,

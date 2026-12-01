@@ -53,6 +53,7 @@ pub(super) const ACCEPTED_FEATURES: &[&str] = &[
     "scale",
     "slot-arc",
     "slot-center-point",
+    "slot-center-point-arc",
     "slot-center-to-center",
     "slot-overall",
     "smooth",

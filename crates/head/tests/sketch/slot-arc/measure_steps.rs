@@ -334,6 +334,7 @@ fn lower_bowing_outline_visible(world: &mut ApplicationWorld) {
 #[when("the user opens Measure and select its outer and inner side Curves")]
 #[when("the user opens Measure and select the outer and inner side Curves")]
 fn open_measure_select_outer_inner(world: &mut ApplicationWorld) {
+    h::frame_for_curve_pick(world, 30.0);
     open_measure(world);
     select_outer_and_inner_sides(world);
 }

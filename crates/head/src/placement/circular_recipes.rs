@@ -86,6 +86,21 @@ pub(super) fn center_slot_recipe(
         .map_err(|cause| SketchError::Definition(cause.to_string()))?;
     SketchPlacementRecipe::arc_slot(points[0], [points[1], points[2]], width, ccw)
 }
+pub(super) fn center_point_arc_slot_recipe(
+    points: [[f64; 2]; 3],
+    point_on_slot: [f64; 2],
+    construction: &dyn SketchCircleConstruction,
+) -> Result<SketchPlacementRecipe, SketchError> {
+    let ccw = construction
+        .arc_direction(points)
+        .map_err(|cause| SketchError::Definition(cause.to_string()))?;
+    SketchPlacementRecipe::center_point_arc_slot(
+        points[0],
+        [points[1], points[2]],
+        point_on_slot,
+        ccw,
+    )
+}
 pub(super) fn three_point_arc_slot_recipe(
     [start, end, through]: [[f64; 2]; 3],
     width_point: [f64; 2],

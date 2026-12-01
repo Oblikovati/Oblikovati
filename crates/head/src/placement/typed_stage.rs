@@ -24,7 +24,8 @@ impl SketchPlacementState {
         point: [f64; 2],
         construction: &dyn oblikovati_model::sketch::SketchCircleConstruction,
     ) -> Result<(), String> {
-        let point = self.typed_stage_point(self.arc_start_at_radius(point));
+        let point =
+            self.typed_stage_point(self.arc_end_at_sweep(self.arc_start_at_radius(point)));
         if self
             .tool
             .has_no_curve_through(&self.accepted, point, construction)
@@ -93,6 +94,19 @@ impl SketchPlacementState {
             self.cursor_point = None;
             return Ok(true);
         }
+        if self.tool == crate::SketchPlacementTool::SlotCenterPointArc
+            && matches!(self.accepted.len(), 1 | 2)
+        {
+            self.fields.lock_typed();
+            let cursor = self.cursor_point.unwrap_or(self.accepted[0]);
+            let point = if self.accepted.len() == 1 {
+                self.arc_start_at_radius(cursor)
+            } else {
+                self.arc_end_at_sweep(cursor)
+            };
+            self.accept_stage_point(point)?;
+            return Ok(true);
+        }
         if matches!(self.tool, SlotArc { .. }) && self.accepted.len() == 2 {
             self.fields.lock_typed();
             let cursor = self.cursor_point.unwrap_or(self.accepted[0]);
@@ -151,12 +165,15 @@ impl SketchPlacementState {
     }
     /// Typed radius and direction set the start; an untyped field follows the pointer.
     pub(super) fn arc_start_at_radius(&self, point: [f64; 2]) -> [f64; 2] {
-        let (crate::SketchPlacementTool::CenterPointArc, [center]) =
-            (self.tool, self.accepted.as_slice())
+        let (
+            crate::SketchPlacementTool::CenterPointArc
+            | crate::SketchPlacementTool::SlotCenterPointArc,
+            [center],
+        ) = (self.tool, self.accepted.as_slice())
         else {
             return point;
         };
-        let [radius, angle, _] = self.fields.typed_values();
+        let [radius, angle, _, _] = self.fields.typed_values();
         let delta = [point[0] - center[0], point[1] - center[1]];
         let length = delta[0].hypot(delta[1]);
         if let Some(angle) = angle {
@@ -166,19 +183,29 @@ impl SketchPlacementState {
                 center[1] + radius * angle.sin(),
             ];
         }
-        let Some(radius) = radius.filter(|_| length > 0.) else {
+        let Some(radius) = radius else {
             return point;
         };
-        [
-            center[0] + delta[0] / length * radius,
-            center[1] + delta[1] / length * radius,
-        ]
+        if length > 0. {
+            return [
+                center[0] + delta[0] / length * radius,
+                center[1] + delta[1] / length * radius,
+            ];
+        }
+        if self.tool == crate::SketchPlacementTool::SlotCenterPointArc {
+            return [center[0] + radius, center[1]];
+        }
+        point
     }
     /// A typed sweep turns the start about the center, toward the pointer's side.
     pub(super) fn arc_end_at_sweep(&self, point: [f64; 2]) -> [f64; 2] {
         let sweep = self.fields.typed_values()[2];
-        let (crate::SketchPlacementTool::CenterPointArc, [center, start], Some(sweep)) =
-            (self.tool, self.accepted.as_slice(), sweep)
+        let (
+            crate::SketchPlacementTool::CenterPointArc
+            | crate::SketchPlacementTool::SlotCenterPointArc,
+            [center, start],
+            Some(sweep),
+        ) = (self.tool, self.accepted.as_slice(), sweep)
         else {
             return point;
         };
@@ -194,6 +221,91 @@ impl SketchPlacementState {
             center[0] + radial[0] * cos - radial[1] * sin,
             center[1] + radial[0] * sin + radial[1] * cos,
         ]
+    }
+    /// A typed width places the finishing point radially off an arc slot's center arc.
+    pub(super) fn typed_arc_slot_width_point(&self) -> Option<[f64; 2]> {
+        let (center, anchor, width) = match (self.tool, self.accepted.as_slice()) {
+            (crate::SketchPlacementTool::SlotCenterPointArc, [center, start, _]) => {
+                (*center, *start, self.fields.typed_values()[3]?)
+            }
+            (crate::SketchPlacementTool::SlotArc { .. }, [start, end, through]) => (
+                circumcenter_2d(*start, *through, *end)?,
+                *through,
+                self.fields.typed_values()[2]?,
+            ),
+            _ => return None,
+        };
+        let radial = [anchor[0] - center[0], anchor[1] - center[1]];
+        let radius = radial[0].hypot(radial[1]);
+        if !radius.is_finite() || radius <= 0. {
+            return None;
+        }
+        let half = width * 0.5;
+        Some([
+            anchor[0] + radial[0] / radius * half,
+            anchor[1] + radial[1] / radius * half,
+        ])
+    }
+    /// Pointer-derived sweep (stage 2) or width (stage 3) for a center-point arc slot.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    pub(super) fn arc_slot_stage_field_value(&self, index: usize) -> Option<f64> {
+        if self.tool != crate::SketchPlacementTool::SlotCenterPointArc {
+            return None;
+        }
+        let cursor = self.cursor_point?;
+        match (self.accepted.as_slice(), index) {
+            ([center, start], 2) => {
+                let from = (start[1] - center[1]).atan2(start[0] - center[0]);
+                let to = (cursor[1] - center[1]).atan2(cursor[0] - center[0]);
+                Some((to - from).rem_euclid(std::f64::consts::TAU))
+            }
+            ([center, start, end], 3) => {
+                let cross = (start[0] - center[0]) * (end[1] - center[1])
+                    - (start[1] - center[1]) * (end[0] - center[0]);
+                SketchPlacementRecipe::arc_slot_width_from_point(
+                    *center,
+                    [*start, *end],
+                    cross >= 0.,
+                    cursor,
+                )
+                .ok()
+            }
+            _ => None,
+        }
+    }
+    /// A field's value before there is a shape to read it from, as the pointer gives it.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    pub(crate) fn stage_field_value(&self, index: usize) -> f64 {
+        let typed = self.fields.typed_values().get(index).copied().flatten();
+        let preview = self.preview.as_ref().and_then(|r| r.fields.get(index));
+        if let Some(value) = typed
+            .or_else(|| preview.map(|f| f.value))
+            .or_else(|| self.arc_slot_stage_field_value(index))
+        {
+            return value;
+        }
+        if index == 0 && self.least_typed_radius() > 0. {
+            return self.least_typed_radius();
+        }
+        let (Some(first), Some(cursor)) = (self.accepted.first(), self.cursor_point) else {
+            return 0.;
+        };
+        let delta = [cursor[0] - first[0], cursor[1] - first[1]];
+        if self.tool.typed_field_dimension(index) == oblikovati_model::quantity::Dimension::Angle {
+            return delta[1].atan2(delta[0]);
+        }
+        delta[0].hypot(delta[1]) * self.first_axis_scale()
+    }
+    /// Clear steering-only field locks that steer seed geometry without creating a dimension.
+    pub(super) fn filter_steering_locks(
+        &self,
+        locks: &mut [Option<oblikovati_model::history::SketchPlacementFieldLock>],
+    ) {
+        if self.tool == crate::SketchPlacementTool::SlotCenterPointArc
+            && let Some(slot) = locks.get_mut(1)
+        {
+            *slot = None;
+        }
     }
     /// The shortest radius that still reaches both ends of an arc; zero for anything else.
     pub(crate) fn least_typed_radius(&self) -> f64 {
@@ -239,27 +351,6 @@ impl SketchPlacementState {
             center[1] + normal[1] * radius * side,
         ]
     }
-    /// A typed width sets the fourth point radially off the three-point center arc.
-    fn typed_arc_slot_width_point(&self) -> Option<[f64; 2]> {
-        if !matches!(self.tool, crate::SketchPlacementTool::SlotArc { .. }) {
-            return None;
-        }
-        let [start, end, through] = self.accepted.as_slice() else {
-            return None;
-        };
-        let width = self.fields.typed_values()[2]?;
-        let center = circumcenter_2d(*start, *through, *end)?;
-        let radial = [through[0] - center[0], through[1] - center[1]];
-        let radius = radial[0].hypot(radial[1]);
-        if !radius.is_finite() || radius <= 0. {
-            return None;
-        }
-        let half = width * 0.5;
-        Some([
-            through[0] + radial[0] / radius * half,
-            through[1] + radial[1] / radius * half,
-        ])
-    }
     /// The point that finishes the shape once typed values have had their say over the pointer's.
     pub(super) fn typed_finishing_point(&self, pointer: [f64; 2]) -> [f64; 2] {
         if self.tool == crate::SketchPlacementTool::MidpointLine {
@@ -300,7 +391,7 @@ impl SketchPlacementState {
                 None => TYPED_SEED_REACH,
             }
         };
-        let [first, second, _] = self.fields.typed_values();
+        let [first, second, _, _] = self.fields.typed_values();
         let offset = match self.tool {
             crate::SketchPlacementTool::Circle => [reach(first, 0, 0.5), 0.],
             crate::SketchPlacementTool::CenterRectangle => {

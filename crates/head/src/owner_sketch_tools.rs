@@ -35,6 +35,7 @@ pub(super) fn gui_placement_tool(tool: Gui, scale: f64) -> Result<Tool, String> 
         Gui::SlotOverall => Tool::SlotOverall,
         Gui::SlotCenterPoint => Tool::SlotCenterPoint,
         Gui::SlotArc => Tool::SlotArc { options },
+        Gui::SlotCenterPointArc => Tool::SlotCenterPointArc,
         Gui::Fillet | Gui::Chamfer | Gui::Text | Gui::BridgeCurve | Gui::Polygon => {
             return Err(format!("{tool:?}: expected a point placement tool"));
         }

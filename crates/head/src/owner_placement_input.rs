@@ -260,6 +260,9 @@ impl<
         if !tool.enter_finishes_shape() {
             if tool.accept_typed_stage()? {
                 self.evaluate_placement_fields(tool)?;
+                if tool.at_finishing_stage() {
+                    self.refresh_placement_fields(tool);
+                }
                 self.placement_notice(tool.prompt());
             }
             return Ok(false);
