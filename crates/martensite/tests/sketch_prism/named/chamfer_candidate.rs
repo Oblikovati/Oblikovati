@@ -1,10 +1,43 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 
+fn chamfer_resolution() -> oblikovati_martensite::PrismResolution {
+    let mut res = certified_resolution();
+    res.maximum_tolerance = 1e-4;
+    res
+}
+
+fn certified_for_chamfer(history: &DocumentEditHistory) -> NamedPrismSnapshot {
+    oblikovati_martensite::retain_certified_named_sketch_prism(
+        history,
+        document(),
+        FeatureId(1),
+        chamfer_resolution(),
+    )
+    .unwrap()
+}
+
+fn assert_consumed_chamfer_prism(history: &DocumentEditHistory) {
+    let error = oblikovati_martensite::retain_certified_named_sketch_prism(
+        history,
+        document(),
+        FeatureId(1),
+        chamfer_resolution(),
+    )
+    .err()
+    .expect("a consumed prism must be refused");
+    assert!(error.contains("a later feature replaced it"), "{error}");
+    assert!(
+        oblikovati_martensite::retain_named_sketch_prism(history, document(), FeatureId(1))
+            .is_err(),
+        "diagnostic replay must not expose a consumed prism"
+    );
+}
+
 #[test]
 fn named_edge_chamfer_preserves_original_and_resolves_result_names() {
     let history = owner(cube_document());
-    let body = certified(&history);
+    let body = certified_for_chamfer(&history);
     let edges = body.subentity_reference_keys(&history, document()).unwrap();
     let edge = edges
         .iter()
@@ -42,7 +75,7 @@ fn named_edge_chamfer_preserves_original_and_resolves_result_names() {
 #[test]
 fn named_edge_chamfer_rejects_invalid_inputs() {
     let history = owner(cube_document());
-    let body = certified(&history);
+    let body = certified_for_chamfer(&history);
     let edge = body
         .subentity_reference_keys(&history, document())
         .unwrap()
@@ -72,7 +105,7 @@ fn named_edge_chamfer_rejects_invalid_inputs() {
 #[test]
 fn chamfer_then_fillet_retains_deleted_edge_names() {
     let history = owner(cube_document());
-    let body = certified(&history);
+    let body = certified_for_chamfer(&history);
     let edges = opposite_cube_edges(&body, &history);
     let first = body
         .chamfer_candidate(&history, document(), &edges[..1], 0.1)
@@ -99,7 +132,7 @@ fn chamfer_then_fillet_retains_deleted_edge_names() {
 #[test]
 fn fillet_then_chamfer_keeps_prior_names_and_changes_volume() {
     let history = owner(cube_document());
-    let body = certified(&history);
+    let body = certified_for_chamfer(&history);
     let edges = opposite_cube_edges(&body, &history);
     let first = body
         .fillet_candidate(&history, document(), &edges[..1], 0.1)
@@ -138,7 +171,7 @@ fn opposite_cube_edges(body: &NamedPrismSnapshot, history: &DocumentEditHistory)
 #[test]
 fn chamfer_topology_names_are_stable_across_distance_edits() {
     let history = owner(cube_document());
-    let body = certified(&history);
+    let body = certified_for_chamfer(&history);
     let edge = opposite_cube_edges(&body, &history).remove(0);
     let names = |distance| {
         body.chamfer_candidate(&history, document(), std::slice::from_ref(&edge), distance)
@@ -156,7 +189,7 @@ fn chamfer_topology_names_are_stable_across_distance_edits() {
 #[test]
 fn chamfer_accepts_two_named_edges_and_preserves_their_deletion_history() {
     let history = owner(cube_document());
-    let body = certified(&history);
+    let body = certified_for_chamfer(&history);
     let edges = opposite_cube_edges(&body, &history);
     let candidate = body
         .chamfer_candidate(&history, document(), &edges, 0.1)
@@ -186,7 +219,7 @@ fn chamfer_replays_across_undo_redo_and_recipe_restore() {
         )
         .unwrap();
     let mut history = owner(snapshot);
-    let edge = opposite_cube_edges(&certified(&history), &history).remove(0);
+    let edge = opposite_cube_edges(&certified_for_chamfer(&history), &history).remove(0);
     let definition =
         ChamferDefinition::new(key("body", &[1]), vec![edge], DatumLength::Parameter(77)).unwrap();
     let reads = definition.reads();
@@ -207,7 +240,7 @@ fn chamfer_replays_across_undo_redo_and_recipe_restore() {
         })
         .unwrap();
     history.commit(&token, false).unwrap();
-    assert_consumed_prism(&history);
+    assert_consumed_chamfer_prism(&history);
     assert_chamfer_replay(&history, 0.1);
     let mut recipe = history.snapshot().work_geometry.part_recipe().unwrap();
     assert_eq!(recipe.version, 21);
@@ -221,7 +254,7 @@ fn chamfer_replays_across_undo_redo_and_recipe_restore() {
     history.undo().unwrap();
     assert_eq!(history.snapshot().work_geometry.features().len(), 1);
     history.redo().unwrap();
-    assert_consumed_prism(&history);
+    assert_consumed_chamfer_prism(&history);
     assert_chamfer_replay(&history, 0.1);
     let token = history.begin("Change chamfer").unwrap();
     history
@@ -234,14 +267,14 @@ fn chamfer_replays_across_undo_redo_and_recipe_restore() {
     history.commit(&token, false).unwrap();
     assert_chamfer_replay(&history, 0.2);
     let reopened = restored_owner(history.snapshot());
-    assert_consumed_prism(&reopened);
+    assert_consumed_chamfer_prism(&reopened);
     assert_chamfer_replay(&reopened, 0.2);
 }
 
 fn assert_chamfer_replay(history: &DocumentEditHistory, distance: f64) {
     use oblikovati_martensite::CertifiedNamedSolidEvaluator;
     let mut evaluator =
-        CertifiedNamedSolidEvaluator::new(history, document(), certified_resolution());
+        CertifiedNamedSolidEvaluator::new(history, document(), chamfer_resolution());
     let replay = history
         .snapshot()
         .evaluate_part_features(&mut evaluator)
@@ -288,7 +321,7 @@ fn impossible_chamfer_keeps_the_source_body_and_reports_failure() {
         part::PartFeatureDefinition,
     };
     let mut history = owner(cube_document());
-    let edge = opposite_cube_edges(&certified(&history), &history).remove(0);
+    let edge = opposite_cube_edges(&certified_for_chamfer(&history), &history).remove(0);
     let definition =
         ChamferDefinition::new(key("body", &[1]), vec![edge], DatumLength::Constant(2.)).unwrap();
     let reads = definition.reads();
@@ -312,7 +345,7 @@ fn impossible_chamfer_keeps_the_source_body_and_reports_failure() {
     let mut evaluator = oblikovati_martensite::CertifiedNamedSolidEvaluator::new(
         &history,
         document(),
-        certified_resolution(),
+        chamfer_resolution(),
     );
     let replay = history
         .snapshot()

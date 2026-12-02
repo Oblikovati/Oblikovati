@@ -4,6 +4,8 @@
 mod fixture;
 #[path = "connecting_rod_fillet/rod_setup.rs"]
 mod rod_setup;
+#[path = "connecting_rod_fillet/tolerance_budget.rs"]
+mod tolerance_budget;
 
 use fixture::{build_sketch, empty_snapshot, ln};
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;

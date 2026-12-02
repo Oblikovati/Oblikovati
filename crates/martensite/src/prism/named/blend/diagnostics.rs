@@ -274,3 +274,44 @@ pub(super) fn finish_chamfer_blend(
         distance_cm,
     )
 }
+
+/// Enforce the certified tolerance budget on a fillet or chamfer result (#4234).
+pub(super) fn check_blend_tolerance_budget(
+    source: &Shape,
+    result: &Shape,
+    resolution: Option<PrismResolution>,
+    sources: &[(Vec<u8>, Shape)],
+    edges: &[Vec<u8>],
+    operation: &str,
+    distance_cm: f64,
+) -> Result<Option<PrismAchievedTolerance>, String> {
+    let Some(res) = resolution else {
+        return Ok(None);
+    };
+    let validated = res.validate()?;
+    match tolerances::check_budget(source, result, Some(validated), operation) {
+        Ok(achieved) => Ok(Some(achieved)),
+        Err(cause) => {
+            let value_mm = distance_cm * CM_TO_MM;
+            let param = if operation == "fillet" {
+                "radius"
+            } else {
+                "distance"
+            };
+            let edge_list = format_selected_edge_list(edges, sources);
+            let max_mm = validated.maximum_tolerance * CM_TO_MM;
+            let detail = match tolerances::measure(result, operation) {
+                Ok(m) => format!(
+                    "result tolerance (vertex {:.4} mm, edge {:.4} mm, face {:.4} mm) exceeds maximum {max_mm:.4} mm",
+                    m.vertex * CM_TO_MM,
+                    m.edge * CM_TO_MM,
+                    m.face * CM_TO_MM,
+                ),
+                Err(_) => format!("result exceeds maximum tolerance {max_mm:.4} mm"),
+            };
+            Err(format!(
+                "{operation} {param} {value_mm:.2} mm failed on [{edge_list}]: {detail} ({cause})"
+            ))
+        }
+    }
+}

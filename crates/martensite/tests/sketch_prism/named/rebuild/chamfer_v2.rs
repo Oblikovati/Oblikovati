@@ -8,11 +8,16 @@ use oblikovati_model::feature::{
     chamfer_options::{ChamferDrivenDimension, ChamferMode, ChamferOptions, ChamferPartialSpec},
 };
 
+fn chamfer_resolution() -> oblikovati_martensite::PrismResolution {
+    let mut res = certified_resolution();
+    res.maximum_tolerance = 1e-4;
+    res
+}
+
 #[test]
 fn chamfer_v2_modes_and_partial_edge_exact_volume() {
     let history = owner(cube_document());
-    let mut backend =
-        CertifiedNamedSolidEvaluator::new(&history, document(), certified_resolution());
+    let mut backend = CertifiedNamedSolidEvaluator::new(&history, document(), chamfer_resolution());
     let base = history
         .snapshot()
         .evaluate_part_features(&mut backend)
@@ -45,8 +50,7 @@ fn chamfer_v2_modes_and_partial_edge_exact_volume() {
         .edit(&tok, |s, ids| s.create_chamfer("Chamfer1", da_def, ids))
         .unwrap();
     da_hist.commit(&tok, false).unwrap();
-    let mut backend =
-        CertifiedNamedSolidEvaluator::new(&da_hist, document(), certified_resolution());
+    let mut backend = CertifiedNamedSolidEvaluator::new(&da_hist, document(), chamfer_resolution());
     let da_res = da_hist
         .snapshot()
         .evaluate_part_features(&mut backend)
@@ -86,8 +90,7 @@ fn chamfer_v2_modes_and_partial_edge_exact_volume() {
         .edit(&tok, |s, ids| s.create_chamfer("Chamfer1", td_def, ids))
         .unwrap();
     td_hist.commit(&tok, false).unwrap();
-    let mut backend =
-        CertifiedNamedSolidEvaluator::new(&td_hist, document(), certified_resolution());
+    let mut backend = CertifiedNamedSolidEvaluator::new(&td_hist, document(), chamfer_resolution());
     let td_res = td_hist
         .snapshot()
         .evaluate_part_features(&mut backend)
@@ -137,8 +140,7 @@ fn chamfer_v2_modes_and_partial_edge_exact_volume() {
         })
         .unwrap();
     p_hist.commit(&tok, false).unwrap();
-    let mut backend =
-        CertifiedNamedSolidEvaluator::new(&p_hist, document(), certified_resolution());
+    let mut backend = CertifiedNamedSolidEvaluator::new(&p_hist, document(), chamfer_resolution());
     let p_res = p_hist
         .snapshot()
         .evaluate_part_features(&mut backend)

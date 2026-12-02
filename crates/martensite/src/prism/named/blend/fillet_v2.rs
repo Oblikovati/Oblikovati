@@ -48,7 +48,16 @@ fn build_fillet_v2_candidate(
     validate_selected_edges(&input.source, edges)?;
     let (shape, copied) = input.copy_body_and_sources("fillet v2 input")?;
     let (result_shape, history_records) = construct_fillet_v2(&shape, &copied, edges, resolved)?;
-    Ok(input.into_candidate(history, document, result_shape, history_records, None))
+    let achieved = diagnostics::check_blend_tolerance_budget(
+        &shape,
+        &result_shape,
+        input.resolution,
+        &copied,
+        edges,
+        "fillet",
+        resolved.radius,
+    )?;
+    Ok(input.into_candidate(history, document, result_shape, history_records, achieved))
 }
 
 fn construct_fillet_v2(
