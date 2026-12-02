@@ -6,13 +6,19 @@ use oblikovati_api::contract::{Appearance, Material};
 
 const TITLE: &str = "Material Browser";
 const SEARCH: &str = "aluminum";
-const MATERIAL: &str = "aluminum-2011";
-const ROW: &str = "Aluminum2011";
+const MATERIAL: &str = "aluminum-6061";
+const ROW: &str = "Aluminum6061";
 const ASSIGN: &str = "Assign to Selection";
 
 #[given("the Material Browser is open")]
 fn browser_open(world: &mut ApplicationWorld) {
     shared::open_browser(world);
+}
+
+#[given("the user opens the Material Browser and selects the built-in material library")]
+fn open_and_select_builtin(world: &mut ApplicationWorld) {
+    shared::open_tool(world, TITLE);
+    shared::select_library(world, TITLE, "Built-in");
 }
 
 #[then("the upper document region lists materials with Name and Category columns")]
@@ -29,11 +35,12 @@ fn library_list(world: &mut ApplicationWorld) {
 #[given(expr = "the document has no material matching {string}")]
 fn no_document_match(world: &mut ApplicationWorld, query: String) {
     let browser = world.state().browser.unwrap();
+    let lower = query.to_lowercase();
     assert!(
         !browser
             .materials
             .iter()
-            .any(|row| row.document && row.name.to_lowercase().contains(&query))
+            .any(|row| row.document && row.name.to_lowercase().contains(&lower))
     );
 }
 
@@ -47,6 +54,22 @@ fn aluminum_in_library(world: &mut ApplicationWorld) {
         .find(|row| row.id == MATERIAL)
         .unwrap();
     assert!(row.library.is_some() && !row.document);
+}
+
+#[given(expr = "the selected library contains {string} which is not yet in the document")]
+fn named_material_in_library(world: &mut ApplicationWorld, name: String) {
+    let browser = world.state().browser.unwrap();
+    let row = browser
+        .materials
+        .iter()
+        .find(|row| row.name == name)
+        .unwrap_or_else(|| panic!("expected material {name:?} in library"));
+    assert!(row.library.is_some() && !row.document);
+}
+
+#[given(expr = "the user searches the built-in material library for {string}")]
+fn given_search_builtin(world: &mut ApplicationWorld, query: String) {
+    search_in_browser(world, TITLE, &query);
 }
 
 #[when(expr = "I search for {string}")]
@@ -69,15 +92,31 @@ fn no_results(world: &mut ApplicationWorld) {
 #[then("the library region lists matching materials with Name, Library and Category columns")]
 fn search_results(world: &mut ApplicationWorld) {
     table_headers(world, false, &["Name", "Library", "Category"]);
-    material_row(world, false);
+    material_row(world, false, ROW);
 }
 
+#[given("the user selects the part in the model browser")]
 #[given("the part is selected in the model browser")]
 fn select_part(world: &mut ApplicationWorld) {
+    if world.state().browser.is_some_and(|b| b.root_selected) && world.observed_view.is_some() {
+        return;
+    }
     world.click_text("Tools");
     let capture = super::capture_framebuffer(&mut world.app().window.native);
     let point =
         super::solid_visibility::visible_fixture_point(&capture, &diagnostics::window_occlusions())
+            .or_else(|| {
+                let [lo, hi] = world
+                    .app()
+                    .window
+                    .native
+                    .view
+                    .visible_presentation_bounds()
+                    .ok()
+                    .flatten()?;
+                let mid = std::array::from_fn(|i| (lo[i] + hi[i]) * 0.5);
+                world.app().window.native.view.model_pixel(mid).ok()
+            })
             .expect("expected a visible solid before assigning aluminum");
     world.observed_view = Some(point);
     let root = format!("{}<Primary>", world.state().browser.unwrap().name);
@@ -91,7 +130,22 @@ fn select_part(world: &mut ApplicationWorld) {
 #[when("I open that library material's context menu")]
 fn open_assignment_menu(world: &mut ApplicationWorld) {
     search(world, SEARCH.into());
-    let point = diagnostics::pointer_pixels(material_row(world, false).center());
+    open_row_context_menu(world, ROW);
+}
+
+#[when(expr = "I open the context menu for the library material {string}")]
+fn open_named_assignment_menu(world: &mut ApplicationWorld, name: String) {
+    let prefix = super::world::squeezed(&name);
+    let key = if prefix.len() > 12 {
+        &prefix[..12]
+    } else {
+        prefix.as_str()
+    };
+    open_row_context_menu(world, key);
+}
+
+fn open_row_context_menu(world: &mut ApplicationWorld, prefix: &str) {
+    let point = diagnostics::pointer_pixels(material_row(world, false, prefix).center());
     #[cfg(target_os = "linux")]
     super::desktop_input::right_click(world, point);
     #[cfg(not(target_os = "linux"))]
@@ -119,8 +173,8 @@ fn assign(world: &mut ApplicationWorld) {
 
 #[then("the material appears in the document materials results")]
 fn document_result(world: &mut ApplicationWorld) {
-    material_row(world, true);
-    material_row(world, false);
+    material_row(world, true, ROW);
+    material_row(world, false, ROW);
 }
 
 #[then("the top material selector shows the assigned material")]
@@ -165,16 +219,7 @@ fn remains_open(world: &mut ApplicationWorld) {
 }
 
 fn scenario_browser_title(world: &ApplicationWorld) -> &'static str {
-    if world
-        .scenario_feature_path
-        .as_deref()
-        .and_then(std::path::Path::file_stem)
-        .is_some_and(|stem| stem == "appearance-browser")
-    {
-        "Appearance Browser"
-    } else {
-        TITLE
-    }
+    shared::active_browser_title(world)
 }
 
 #[when("I open the document materials display menu")]
@@ -217,12 +262,16 @@ fn table_headers(world: &ApplicationWorld, document: bool, headers: &[&str]) {
     }
 }
 
-fn material_row(world: &ApplicationWorld, document: bool) -> &diagnostics::RenderedRun {
+fn material_row<'a>(
+    world: &'a ApplicationWorld,
+    document: bool,
+    prefix: &str,
+) -> &'a diagnostics::RenderedRun {
     region(world, document)
-        .find(|run| run.text.starts_with(ROW))
+        .find(|run| run.text.starts_with(prefix))
         .unwrap_or_else(|| {
             panic!(
-                "expected {ROW} in {} (document={document})",
+                "expected {prefix} in {} (document={document})",
                 world.window_text(TITLE)
             )
         })
@@ -233,8 +282,8 @@ fn region(
     document: bool,
 ) -> impl Iterator<Item = &diagnostics::RenderedRun> {
     let (position, size) = diagnostics::window_geometry(TITLE).unwrap();
-    let heading = shared::label(world, "Documentassets").center()[1];
-    let library = shared::label(world, "Alllibraries").center()[1];
+    let heading = shared::label_in(world, TITLE, "Documentassets").center()[1];
+    let library = shared::library_boundary_y(world, TITLE);
     let footer = world.run_in_window(TITLE, "Assigntopart").center()[1];
     let (top, bottom) = if document {
         (heading, library)
