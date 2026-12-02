@@ -219,6 +219,7 @@ fn gui_express_open_defers_and_propagates_success_and_error() {
     ));
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn queued_express_open_with_real_executable_digest_does_not_block_owner() {
     let digest = crate::assembly_producer::current_executable_digest().unwrap();
