@@ -4,9 +4,7 @@ use oblikovati_gui::*;
 // The integration test binary shares Dear ImGui's active context across tests.
 static GUI_CONTEXT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-#[allow(dead_code, unsafe_code)]
-#[path = "../../../test-utilities/rust/drawn_text.rs"]
-mod drawn_text;
+use crate::drawn_text;
 
 fn file_request() -> GuiFrameRequest {
     GuiFrameRequest {

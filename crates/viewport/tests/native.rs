@@ -1,26 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
+use crate::gui_fixture;
 use oblikovati_viewport::{
-    GuiAtlas, GuiBatch, GuiFrame, GuiTextureKey, GuiTextureResources, GuiVertex, Viewport,
-    ViewportCamera, ViewportCapture, ViewportOptions, ViewportPresentation, ViewportRuntime,
-    ViewportScene, ViewportTriangle, ViewportWake,
+    Viewport, ViewportCamera, ViewportCapture, ViewportOptions, ViewportPresentation,
+    ViewportRuntime, ViewportScene, ViewportTriangle, ViewportWake,
 };
 use std::time::{Duration, Instant};
-#[path = "native/background.rs"]
 mod background;
-#[path = "native/datum_plane.rs"]
 mod datum_plane;
-#[path = "native/lighting.rs"]
 mod lighting;
-#[path = "native/navigation.rs"]
 mod navigation;
-#[path = "native/prism.rs"]
 mod prism;
-#[path = "native/status_text.rs"]
 mod status_text;
-#[path = "native/wayland.rs"]
 mod wayland;
-#[path = "native/window_events.rs"]
 mod window_events;
 // The native suite shares the authored kernel-consumer corpus without running every fixture helper.
 #[allow(dead_code)]
@@ -215,27 +206,17 @@ fn verify_title_metadata(view: &mut Viewport) {
     assert!(view.set_title("invalid\0title").is_err());
 }
 
-#[path = "native/projection.rs"]
 mod projection;
 
-#[path = "native/sketch_preview.rs"]
 mod sketch_preview;
 
-#[path = "native/sketch_display.rs"]
 mod sketch_display;
 
-#[path = "native/point_preview.rs"]
 mod point_preview;
 
-#[path = "native/gui_composition.rs"]
 mod gui_composition;
-#[path = "gui_fixture.rs"]
-mod gui_fixture;
 
-#[path = "native/sketch_hover.rs"]
 mod sketch_hover;
-#[path = "native/sketch_palette.rs"]
 mod sketch_palette;
 
-#[path = "native/projection_performance.rs"]
 mod projection_performance;

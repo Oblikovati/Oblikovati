@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 2D sketch drag frame-time benchmark (#4170).
-#![cfg(target_os = "linux")]
-#[allow(dead_code)]
-#[path = "owner/files.rs"]
-mod files;
-use files::OwnerThreadGuids;
+use crate::files::OwnerThreadGuids;
 use oblikovati_api::{
     client::Client,
     wire::{AddSketchEntityArgs, CreateDocumentArgs, CreateSketchArgs},

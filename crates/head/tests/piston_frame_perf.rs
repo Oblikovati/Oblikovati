@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Per-frame CPU budget benchmark with `demo/motor/piston.opd` loaded (#4217).
-#![cfg(target_os = "linux")]
-#[allow(dead_code)]
-#[path = "owner/files.rs"]
-mod files;
-use files::OwnerThreadGuids;
+use crate::files::OwnerThreadGuids;
 use oblikovati_automation::dispatch::DispatchWakeup;
 use oblikovati_head::{
     DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadSketchWork, HeadWork,
