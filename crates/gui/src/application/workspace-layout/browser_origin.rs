@@ -139,9 +139,12 @@ pub(crate) fn origin_row(
             }
         }
     }
-    if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
-        choose_origin_row(state, view, row, actions);
-        ui.open_popup(ROW_MENU);
+    if ui.is_item_hovered() {
+        view.hovered_origin_row = Some(row);
+        if ui.is_mouse_clicked(MouseButton::Right) {
+            choose_origin_row(state, view, row, actions);
+            ui.open_popup(ROW_MENU);
+        }
     }
     if !selected && view.focused_origin_row == Some(row) {
         ui.get_window_draw_list()
@@ -353,17 +356,19 @@ pub(crate) fn draw_selected_origin(
     view: &BrowserView,
     show_user_points: bool,
 ) {
-    crate::work_axis_action::draw_work_axes(ui, request);
+    crate::work_axis_action::draw_work_axes(ui, request, view.hovered_datum_feature);
     for row in visible {
         draw_origin_row(ui, request, row, false, view);
     }
-    if let Some(row) = selected {
+    for row in selected
+        .into_iter()
+        .chain(view.hovered_origin_row)
+        .chain(view.extra_origin_highlights.iter().copied())
+    {
         draw_origin_row(ui, request, row, true, view);
     }
-    for &row in &view.extra_origin_highlights {
-        draw_origin_row(ui, request, row, true, view);
-    }
-    crate::work_point::overlay::draw_viewport_overlays(ui, request, show_user_points);
+    let hovered = view.hovered_datum_feature;
+    crate::work_point::overlay::draw_viewport_overlays(ui, request, show_user_points, hovered);
 }
 fn forward_origin_pick_to_work_point(
     state: &GuiCommandState,

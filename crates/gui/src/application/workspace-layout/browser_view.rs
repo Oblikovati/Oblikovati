@@ -90,6 +90,11 @@ pub(crate) struct BrowserView {
     pub request_base_view: bool,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
+    /// The origin row currently hovered by the pointer for viewport highlighting (#4194).
+    pub hovered_origin_row: Option<usize>,
+    /// The Work Plane / Work Axis / Work Point feature currently hovered in the browser (#4194).
+    pub hovered_datum_feature: Option<oblikovati_model::feature::FeatureId>,
+    last_sent_hovered_datum: Option<oblikovati_model::feature::FeatureId>,
     /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
     pub extra_origin_highlights: Vec<usize>,
     pub(super) picked_plane_reference: Option<String>,
@@ -147,6 +152,35 @@ impl Default for AutoExpandRepresentations {
     }
 }
 impl BrowserView {
+    /// Reset per-frame browser hover tracking before drawing tree rows (#4194).
+    pub(crate) fn begin_frame_hover(&mut self) {
+        self.hovered_origin_row = None;
+        self.hovered_datum_feature = None;
+    }
+    /// Record hover on a Work Plane, Work Axis, or Work Point feature row (#4194).
+    pub(crate) fn note_feature_hover(&mut self, hovered: bool, feature: &crate::GuiBrowserFeature) {
+        if hovered && matches!(feature.kind, "Work Plane" | "Work Axis" | "Work Point") {
+            self.hovered_datum_feature = Some(feature.id);
+        }
+    }
+    /// Publish datum hover changes to the host owner only when the hovered feature changes (#4194).
+    pub(crate) fn flush_hover_actions(
+        &mut self,
+        state: &crate::GuiCommandState,
+        actions: &mut Vec<crate::GuiShellAction>,
+    ) {
+        let Some(document) = state.document else {
+            self.last_sent_hovered_datum = None;
+            return;
+        };
+        if self.hovered_datum_feature != self.last_sent_hovered_datum {
+            self.last_sent_hovered_datum = self.hovered_datum_feature;
+            actions.push(crate::GuiShellAction::BrowserChoice {
+                document,
+                choice: crate::GuiBrowserChoice::HoverDatumFeature(self.hovered_datum_feature),
+            });
+        }
+    }
     /// Highlight an origin datum row and expand the Origin branch; example: `view.highlight_origin_row(0)`.
     pub(crate) fn highlight_origin_row(&mut self, row: usize) {
         self.selected_origin_row = Some(row);

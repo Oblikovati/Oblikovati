@@ -73,6 +73,7 @@ pub(crate) fn browser_contents(
     {
         view.focused_origin_row = None;
     }
+    view.begin_frame_hover();
     view.prune_origin_sizes(state);
     view.feature_rows.clear();
     view.feature_open.clear();
@@ -86,6 +87,7 @@ pub(crate) fn browser_contents(
             ui, state, browser, &query, view, actions,
         );
         view.feature_expansion = None;
+        view.flush_hover_actions(state, actions);
         return;
     }
     let tree = BrowserTree {
@@ -95,6 +97,7 @@ pub(crate) fn browser_contents(
         expansion: view.take_expansion(),
     };
     tree.draw(view, actions);
+    view.flush_hover_actions(state, actions);
     // A removed or hidden branch cannot receive a pending keyboard expansion.
     view.feature_expansion = None;
     crate::application::model_browser::feature_keys::follow(ui, state, browser, view, actions);

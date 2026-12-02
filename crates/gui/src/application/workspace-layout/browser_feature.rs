@@ -90,6 +90,7 @@ pub(crate) fn feature_row<'ui>(
         );
     }
     let row_hovered = ui.is_item_hovered();
+    view.note_feature_hover(row_hovered, feature);
     let row_left = ui.item_rect_min()[0];
     let indicator_hovered = states::model_state_indicator(ui, browser, feature);
     choose_on_press(
