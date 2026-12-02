@@ -14,6 +14,9 @@ pub struct GuiExtrudeHandle {
     pub axis: [[f64; 3]; 2],
     pub pixels: Option<[[i32; 2]; 2]>,
     pub depth_ratio: f64,
+    /// Optional opposing axis for Symmetric / Asymmetric extrusion direction arrows (#4193).
+    pub secondary_axis: Option<[[f64; 3]; 2]>,
+    pub secondary_pixels: Option<[[i32; 2]; 2]>,
 }
 impl GuiExtrudeHandle {
     /// Construct the unprojected control. Example: `GuiExtrudeHandle::new([start, end])`.
@@ -22,7 +25,14 @@ impl GuiExtrudeHandle {
             axis,
             pixels: None,
             depth_ratio: 1.,
+            secondary_axis: None,
+            secondary_pixels: None,
         }
+    }
+    /// Attach an opposing direction axis for Symmetric or Asymmetric previews (#4193).
+    pub fn with_secondary(mut self, secondary_axis: Option<[[f64; 3]; 2]>) -> Self {
+        self.secondary_axis = secondary_axis;
+        self
     }
 }
 
@@ -73,14 +83,25 @@ impl DistanceHandle {
             .as_ref()
             .map_or("", |units| units.length_unit.as_str());
         let caption = format!("A {label} {unit}");
+        let accent = crate::theme::selection_accent(ui);
+        let arrow_points = projection.as_ref().map_or(points, |(p, _, _)| *p);
         {
             let _mono = crate::ui_scale::mono_micro_font(ui);
-            widget_abi::foreground_dimension(
-                ui,
-                projection.as_ref().map_or(points, |(p, _, _)| *p),
-                crate::theme::selection_accent(ui),
-                &caption,
-            );
+            widget_abi::foreground_dimension(ui, arrow_points, accent, &caption);
+        }
+        draw_direction_arrowhead(
+            ui,
+            arrow_points[0],
+            arrow_points[1],
+            accent,
+            self.drag.is_some(),
+        );
+        if let Some(secondary) = secondary_projection(ui, state) {
+            let draw = ui.get_foreground_draw_list();
+            draw.add_line(secondary[0], secondary[1], accent)
+                .thickness(2.0)
+                .build();
+            draw_direction_arrowhead(ui, secondary[0], secondary[1], accent, false);
         }
         handle_window(ui, tip, || {
             widget_abi::button(ui, "##distance-a-tip", [SIDE; 2]);
@@ -245,4 +266,66 @@ fn delta(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
 }
 fn dot(a: [f32; 2], b: [f32; 2]) -> f32 {
     a[0] * b[0] + a[1] * b[1]
+}
+
+fn secondary_projection(ui: &imgui::Ui, state: &GuiCommandState) -> Option<[[f32; 2]; 2]> {
+    let scale = ui.io().display_framebuffer_scale;
+    let pixels = state.extrude_handle?.secondary_pixels?;
+    let points = pixels.map(|[x, y]| [x as f32 / scale[0], y as f32 / scale[1]]);
+    let axis = delta(points[1], points[0]);
+    (dot(axis, axis) >= 16.).then_some(points)
+}
+
+fn draw_direction_arrowhead(
+    ui: &imgui::Ui,
+    from: [f32; 2],
+    tip: [f32; 2],
+    color: [f32; 4],
+    active: bool,
+) {
+    let Some([apex, left, right]) = arrowhead_vertices(from, tip, if active { 16. } else { 13. })
+    else {
+        return;
+    };
+    ui.get_foreground_draw_list()
+        .add_triangle(apex, left, right, color)
+        .filled(true)
+        .build();
+}
+
+fn arrowhead_vertices(from: [f32; 2], tip: [f32; 2], length: f32) -> Option<[[f32; 2]; 3]> {
+    let along = delta(tip, from);
+    let dist = dot(along, along).sqrt();
+    if !dist.is_finite() || dist < 1e-3 {
+        return None;
+    }
+    let dir = [along[0] / dist, along[1] / dist];
+    let perp = [-dir[1], dir[0]];
+    let half_w = length * 0.45;
+    let apex = [
+        tip[0] + dir[0] * (length * 0.45),
+        tip[1] + dir[1] * (length * 0.45),
+    ];
+    let base = [apex[0] - dir[0] * length, apex[1] - dir[1] * length];
+    let left = [base[0] + perp[0] * half_w, base[1] + perp[1] * half_w];
+    let right = [base[0] - perp[0] * half_w, base[1] - perp[1] * half_w];
+    Some([apex, left, right])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arrowhead_points_along_direction_and_flips_when_reversed() {
+        let [apex_pos, left_pos, right_pos] =
+            arrowhead_vertices([0., 0.], [100., 0.], 14.).unwrap();
+        assert!(apex_pos[0] > 100. && left_pos[0] < apex_pos[0] && right_pos[0] < apex_pos[0]);
+        assert!((left_pos[1] + right_pos[1]).abs() < 1e-4);
+
+        let [apex_neg, left_neg, right_neg] =
+            arrowhead_vertices([0., 0.], [-100., 0.], 14.).unwrap();
+        assert!(apex_neg[0] < -100. && left_neg[0] > apex_neg[0] && right_neg[0] > apex_neg[0]);
+        assert!(arrowhead_vertices([5., 5.], [5., 5.], 14.).is_none());
+    }
 }

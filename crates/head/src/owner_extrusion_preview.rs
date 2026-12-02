@@ -324,6 +324,15 @@ impl_desktop_owner! {
                     .triangles
                     .extend(preview.triangles.iter().copied());
             }
+            if let Some(axes) = self.extrusion_handle_axis {
+                update
+                    .scene
+                    .triangles
+                    .extend(oblikovati_viewport::extrude_direction_arrow_triangles(
+                        axes.primary,
+                        axes.secondary,
+                    ));
+            }
         }
         if let Some(hover) = &self.extrusion_profile_hover {
             update
@@ -395,7 +404,8 @@ impl_desktop_owner! {
 mod group_preview;
 #[path = "owner_extrusion_handle.rs"]
 mod handle;
-use handle::handle_axis;
+pub(in crate::owner) use handle::ExtrudeHandleAxes;
+use handle::{fallback_handle_axes, handle_axis};
 
 fn extrusion_preview_presentation(
     body: &oblikovati_martensite::NamedSolid,

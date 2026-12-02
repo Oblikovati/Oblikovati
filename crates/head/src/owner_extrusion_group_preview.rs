@@ -97,6 +97,10 @@ impl_desktop_owner! {
         self.preview_added_replacement(document, kind, |snapshot, ids| {
             prepared.create(snapshot, ids)
         })?;
+        self.extrusion_handle_axis = self
+            .workspace_snapshot(document)
+            .ok()
+            .and_then(|snapshot| fallback_handle_axes(snapshot, preview));
         self.extrusion_draft_preview = Some(preview.clone());
         Ok(true)
     }

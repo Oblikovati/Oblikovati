@@ -383,7 +383,10 @@ impl_desktop_owner! {
                         draft.document == document && draft.generation == Some(session.generation())
                     })
                 })
-                .map(oblikovati_gui::GuiExtrudeHandle::new),
+                .map(|axes| {
+                    oblikovati_gui::GuiExtrudeHandle::new(axes.primary)
+                        .with_secondary(axes.secondary)
+                }),
             sketch_tool_keyboard: self
                 .placement_state()
                 .is_some_and(|tool| self.placement_context_valid(tool)),

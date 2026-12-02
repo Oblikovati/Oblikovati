@@ -34,6 +34,13 @@ fn project_extrude_handle(window: &dyn HeadWindow, commands: &mut GuiCommandStat
         .ok()
         .zip(window.model_pixel(end).ok());
     handle.pixels = projected.map(|(start, end)| [start, end]);
+    handle.secondary_pixels = handle.secondary_axis.and_then(|[sec_start, sec_end]| {
+        window
+            .model_pixel(sec_start)
+            .ok()
+            .zip(window.model_pixel(sec_end).ok())
+            .map(|(a, b)| [a, b])
+    });
     if let Ok(camera) = window.view_camera()
         && camera.perspective
     {
