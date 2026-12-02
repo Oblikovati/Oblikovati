@@ -15,6 +15,7 @@ mod linux;
 mod macos;
 mod native_package;
 mod native_validation;
+mod nextest;
 mod packaging;
 mod platform;
 mod process;

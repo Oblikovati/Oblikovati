@@ -2,7 +2,7 @@
 
 use crate::{
     cargo_tree::{Metadata, inventory, requires_display},
-    dependencies, docs,
+    dependencies, docs, nextest,
     process::{BuildResult, Runner, execute},
     tree::{read_text, write_text},
 };
@@ -121,6 +121,7 @@ fn execute_tests(runner: &dyn Runner, workspace: &Path, command: &[&str]) -> Bui
 }
 
 // Gate evidence must use the same pinned scenario source as the ledger.
+#[cfg(test)]
 fn execute_gate_tests(runner: &dyn Runner, workspace: &Path, command: &[&str]) -> BuildResult<()> {
     stream_tests(
         runner,
@@ -179,6 +180,10 @@ fn serial_packages(workspace: &Metadata) -> BuildResult<Vec<String>> {
 
 fn workspace_tests(runner: &dyn Runner, workspace: &Metadata) -> BuildResult<()> {
     let root = &workspace.workspace_root;
+    if nextest::available(runner, root) {
+        nextest::run_workspace(runner, root)?;
+        return doctests(runner, root);
+    }
     let serial = serial_packages(workspace)?;
     if serial.is_empty() {
         stream_command(
@@ -433,22 +438,7 @@ fn gate_workspace(
     workspace_command(runner, directory, "build")?;
     let report = root.join(format!("target/quality/coverage-{index}.json"));
     write_text(&report, "")?;
-    execute_gate_tests(
-        runner,
-        directory,
-        &[
-            "cargo",
-            "llvm-cov",
-            "--locked",
-            "--workspace",
-            "--all-targets",
-            "--all-features",
-            "--no-fail-fast",
-            "--json",
-            "--output-path",
-            &report.to_string_lossy(),
-        ],
-    )?;
+    nextest::run_gate_coverage(runner, directory, &report)?;
     check_coverage(&read_text(&report)?, workspace)
 }
 
