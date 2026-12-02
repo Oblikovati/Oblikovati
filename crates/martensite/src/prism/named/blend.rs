@@ -20,6 +20,7 @@ mod fillet_v2;
 pub(super) mod finish;
 mod hole;
 pub(in crate::prism::named) mod incremental_check;
+mod input_helpers;
 pub(super) mod mark;
 mod repair_bodies;
 mod repair_bodies_diag;

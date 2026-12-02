@@ -328,3 +328,34 @@ fn boundary(loop_: &ProfileLoop) -> Vec<SketchRegionCurveUse> {
         })
         .collect()
 }
+
+pub(crate) fn matches_region_selection(
+    region: &PlanarRegion,
+    selection: &oblikovati_model::feature::sketch_prism::SketchPrismSelection,
+) -> bool {
+    let boundary = region_boundary(region);
+    same_directed_loop(&boundary.outer, &selection.outer)
+        && boundary.holes.len() == selection.holes.len()
+        && selection.holes.iter().all(|expected| {
+            boundary
+                .holes
+                .iter()
+                .any(|current| same_directed_loop(current, expected))
+        })
+}
+
+fn same_directed_loop(
+    current: &[SketchRegionCurveUse],
+    saved: &[crate::sketch_prism::SketchDirectedCurve],
+) -> bool {
+    current.len() == saved.len()
+        && current.first().is_some_and(|first| {
+            let Some(start) = saved.iter().position(|item| item.curve == first.curve) else {
+                return false;
+            };
+            current
+                .iter()
+                .zip(saved.iter().cycle().skip(start))
+                .all(|(l, r)| l.curve == r.curve && l.reversed == r.reversed)
+        })
+}

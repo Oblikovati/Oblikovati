@@ -40,13 +40,10 @@ impl DocumentSnapshot {
         definition: RepairBodiesDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::RepairBodies(Box::new(definition)),
-                reads,
-            )
-            .map(|_| ())
-            .map_err(|cause| HistoryError::PartProgram(PartFeatureProgramError::Sequence(cause)))
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::RepairBodies(Box::new(definition)),
+            reads,
+        )
     }
 }

@@ -287,33 +287,14 @@ impl super::SpatialSketch {
 
     /// Replace points, arcs, and center-point flags while preserving lines, splines, helices, and constraints.
     pub fn with_arcs_and_points(
-        self,
+        mut self,
         points: Vec<super::SpatialSketchPoint>,
         arcs: Vec<SpatialSketchArc>,
         center_points: Vec<SketchEntityId>,
     ) -> Result<Self, String> {
-        let mut built = Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            arcs,
-            self.splines,
-            center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )?;
-        built.set_validated_dimensions(self.dimensions)?;
-        Ok(built)
+        self.points = points;
+        self.arcs = arcs;
+        self.center_points = center_points;
+        self.rebuild_validated()
     }
 }

@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 3D spatial sketch curve splitting at curve and plane/face intersections.
-use super::{
-    SpatialSketch, SpatialSketchLine, SpatialSketchPoint, segment_segment_intersection_3d,
+use super::edit_helpers::{
+    PARALLEL_DENOM_EPS, dot3, find_or_insert_point, lerp3, project_param_on_segment, sub3,
 };
+use super::{SpatialSketch, SpatialSketchLine, segment_segment_intersection_3d};
 use crate::sketch::SketchEntityId;
 
 const PARAM_EPS: f64 = 1e-5;
-const PARALLEL_DENOM_EPS: f64 = 1e-12;
-const POINT_MERGE_TOL: f64 = 1e-5;
 
 /// Planar boundary (work plane or planar face) used as a 3D sketch split reference.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -142,34 +141,11 @@ impl SpatialSketch {
             endpoints: [split_pt, target.endpoints[1]],
             construction: target.construction,
         });
-        let length_annotations = self
-            .length_annotations
-            .iter()
-            .copied()
-            .filter(|ann| ann.line != line_id)
-            .collect();
-        let updated = Self::build_validated(
-            self.id,
-            self.name.clone(),
-            points,
-            lines,
-            self.arcs.clone(),
-            self.splines.clone(),
-            self.center_points.clone(),
-            self.helices.clone(),
-            self.constraints.clone(),
-            self.axis_constraints.clone(),
-            self.fix_constraints.clone(),
-            self.colinear_constraints.clone(),
-            self.equal_constraints.clone(),
-            self.parallel_constraints.clone(),
-            self.perpendicular_constraints.clone(),
-            self.tangent_constraints.clone(),
-            length_annotations,
-            self.radius_annotations.clone(),
-            self.visible,
-        )?;
-        Ok(Some(updated))
+        let mut next = self.clone();
+        next.points = points;
+        next.lines = lines;
+        next.length_annotations.retain(|ann| ann.line != line_id);
+        Ok(Some(next.rebuild_core_validated()?))
     }
 }
 
@@ -213,53 +189,4 @@ fn interior_intersections(
         merged.push(hit);
     }
     merged
-}
-
-fn find_or_insert_point<F>(
-    points: &mut Vec<SpatialSketchPoint>,
-    position: [f64; 3],
-    alloc_id: &mut F,
-) -> Result<SketchEntityId, String>
-where
-    F: FnMut() -> Result<SketchEntityId, String>,
-{
-    if let Some(existing) = points
-        .iter()
-        .find(|pt| dist3(pt.position, position) <= POINT_MERGE_TOL)
-    {
-        return Ok(existing.id);
-    }
-    let id = alloc_id()?;
-    points.push(SpatialSketchPoint { id, position });
-    Ok(id)
-}
-
-fn project_param_on_segment(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
-    let ab = sub3(b, a);
-    let len_sq = dot3(ab, ab);
-    if len_sq <= PARALLEL_DENOM_EPS {
-        return 0.0;
-    }
-    (dot3(sub3(p, a), ab) / len_sq).clamp(0.0, 1.0)
-}
-
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn lerp3(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
-    [
-        a[0] + (b[0] - a[0]) * t,
-        a[1] + (b[1] - a[1]) * t,
-        a[2] + (b[2] - a[2]) * t,
-    ]
-}
-
-fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let d = sub3(a, b);
-    dot3(d, d).sqrt()
 }

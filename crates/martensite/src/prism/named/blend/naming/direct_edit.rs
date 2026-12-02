@@ -11,22 +11,10 @@ impl BlendNamedTopology {
         resolved: &ResolvedDirectEdit,
         achieved: Option<PrismAchievedTolerance>,
     ) -> Result<BlendCandidate, String> {
-        let input = self.source_topology(history, document)?;
-        super::super::direct_edit::build_direct_edit(
-            super::super::BlendInputTopology {
-                body: &input.body,
-                source: input.entities,
-                source_bodies: input.body_keys,
-                body_parent: self.active_body.clone(),
-                primary_body: self.primary_body.clone(),
-                inherited_deleted: self.deleted.clone(),
-                inherited_splits: self.splits.clone(),
-                resolution: self.resolution,
-            },
-            history,
-            document,
-            resolved,
-            achieved,
-        )
+        self.with_blend_input(history, document, |input| {
+            super::super::direct_edit::build_direct_edit(
+                input, history, document, resolved, achieved,
+            )
+        })
     }
 }

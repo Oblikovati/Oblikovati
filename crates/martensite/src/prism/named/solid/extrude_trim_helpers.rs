@@ -291,13 +291,12 @@ fn trim_up_to_next_cut(
         .ok_or_else(|| "extrude up-to-next cut: no bounded wall intersection found".into())
 }
 
-pub(super) fn split_keep_near_sketch(
+pub(super) fn split_and_select_solid(
     over_prism: &Shape,
     tool_shapes: &[Shape],
     origin: [f64; 3],
     normal: [f64; 3],
-    ext_lo: f64,
-    ext_hi: f64,
+    score: impl Fn(f64, f64) -> Option<(f64, f64)>,
 ) -> Result<Shape, String> {
     let mut splitter = BRepAlgoAPISplitter::new();
     let mut arguments = List::default();
@@ -321,24 +320,14 @@ pub(super) fn split_keep_near_sketch(
             solids.len()
         ));
     }
-    let cap_tol = 1e-2;
-    let positive_dir = ext_lo.abs() < cap_tol;
     let mut candidates: Vec<(f64, f64, Shape)> = Vec::new();
     for solid in solids {
         let Ok(bounds) = analytic_bounds(&solid, "extrude split piece") else {
             continue;
         };
         let [s_lo, s_hi] = project_box_on_axis(bounds, origin, normal);
-        if positive_dir {
-            if (s_hi - ext_hi).abs() < cap_tol {
-                continue;
-            }
-            candidates.push((s_lo.abs(), s_hi, solid));
-        } else {
-            if (s_lo - ext_lo).abs() < cap_tol {
-                continue;
-            }
-            candidates.push((s_hi.abs(), -s_lo, solid));
+        if let Some((primary, secondary)) = score(s_lo, s_hi) {
+            candidates.push((primary, secondary, solid));
         }
     }
     candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
@@ -350,6 +339,25 @@ pub(super) fn split_keep_near_sketch(
             "extrude to surface: no bounded solid piece remained between sketch and target face(s)"
                 .into()
         })
+}
+
+pub(super) fn split_keep_near_sketch(
+    over_prism: &Shape,
+    tool_shapes: &[Shape],
+    origin: [f64; 3],
+    normal: [f64; 3],
+    ext_lo: f64,
+    ext_hi: f64,
+) -> Result<Shape, String> {
+    let cap_tol = 1e-2;
+    let positive_dir = ext_lo.abs() < cap_tol;
+    split_and_select_solid(over_prism, tool_shapes, origin, normal, |s_lo, s_hi| {
+        if positive_dir {
+            ((s_hi - ext_hi).abs() >= cap_tol).then_some((s_lo.abs(), s_hi))
+        } else {
+            ((s_lo - ext_lo).abs() >= cap_tol).then_some((s_hi.abs(), -s_lo))
+        }
+    })
 }
 
 pub(super) type NamedSolidFaces = (Vec<u8>, Vec<(Vec<u8>, Shape)>);

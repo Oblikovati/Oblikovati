@@ -367,7 +367,7 @@ pub(super) fn locate_occurrence<O: TransactionObserver, W: WorkspaceObserver, F:
     Ok((owner, ordinal, records[ordinal].clone()))
 }
 
-pub(super) fn commit_occurrence<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(crate) fn commit_occurrence<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     owner: u64,
     ordinal: usize,

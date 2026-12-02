@@ -65,18 +65,11 @@ impl DocumentSnapshot {
         definition: HoleDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Hole(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Hole(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Slot inputs; example: `snapshot.create_slot("Slot1", definition, ids)?`.
@@ -102,18 +95,11 @@ impl DocumentSnapshot {
         definition: crate::feature::slot::SlotDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Slot(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Slot(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Combine inputs; example: `snapshot.create_combine("Combine1", definition, ids)?`.
@@ -139,18 +125,11 @@ impl DocumentSnapshot {
         definition: crate::feature::combine::CombineDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Combine(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Combine(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Draft inputs; example: `snapshot.create_draft("FaceDraft1", definition, ids)?`.
@@ -176,18 +155,11 @@ impl DocumentSnapshot {
         definition: crate::feature::draft::DraftDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Draft(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Draft(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Thread inputs; example: `snapshot.create_thread("Thread1", definition, ids)?`.
@@ -213,18 +185,11 @@ impl DocumentSnapshot {
         definition: crate::feature::thread::ThreadDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Thread(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Thread(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Delete Face inputs; example: `snapshot.create_delete_face("Delete Face1", definition, ids)?`.
@@ -250,18 +215,11 @@ impl DocumentSnapshot {
         definition: crate::feature::delete_face::DeleteFaceDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::DeleteFace(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::DeleteFace(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Thicken/Offset inputs; example: `snapshot.create_thicken_offset("Thicken1", definition, ids)?`.
@@ -287,18 +245,11 @@ impl DocumentSnapshot {
         definition: crate::feature::thicken_offset::ThickenOffsetDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::ThickenOffset(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::ThickenOffset(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Direct Edit inputs; example: `snapshot.create_direct_edit("Direct Edit1", definition, ids)?`.
@@ -324,18 +275,11 @@ impl DocumentSnapshot {
         definition: crate::feature::direct_edit::DirectEditDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::DirectEdit(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::DirectEdit(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Split inputs; example: `snapshot.create_split("Split1", definition, ids)?`.
@@ -361,18 +305,11 @@ impl DocumentSnapshot {
         definition: crate::feature::split::SplitDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Split(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Split(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Mark inputs; example: `snapshot.create_mark("Mark1", definition, ids)?`.
@@ -408,18 +345,11 @@ impl DocumentSnapshot {
                 cause,
             })
         })?;
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Mark(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Mark(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Finish inputs; example: `snapshot.create_finish("Finish1", definition, ids)?`.
@@ -445,18 +375,11 @@ impl DocumentSnapshot {
         definition: crate::feature::finish::FinishDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Finish(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Finish(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Append Extend Surface inputs; example: `snapshot.create_extend_surface("Extend1", definition, ids)?`.
@@ -482,17 +405,10 @@ impl DocumentSnapshot {
         definition: crate::feature::extend_surface::ExtendSurfaceDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::ExtendSurface(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::ExtendSurface(Box::new(definition)),
+            reads,
+        )
     }
 }

@@ -145,27 +145,38 @@ pub(super) fn include<O: TransactionObserver, W: WorkspaceObserver, F: DocumentF
                         }
                     }
                 }
-                if !created.is_empty() {
-                    let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(api_error)?;
-                }
+                commit_included_curves(snapshot, &recipe, &created)?;
                 Ok((created, healthy))
             },
-            |_, (created, healthy)| {
-                encode(&IncludeSketch3DResult {
-                    created: if created.is_empty() {
-                        None
-                    } else {
-                        Some(created)
-                    },
-                    healthy,
-                })
-            },
+            |_, result| encode_include_result(result),
         )
         .map_err(api_error)
+}
+
+fn commit_included_curves(
+    snapshot: &mut oblikovati_model::history::DocumentSnapshot,
+    recipe: &oblikovati_model::spatial_sketch::SpatialSketchRecipe,
+    created: &[u64],
+) -> Result<(), Error> {
+    if !created.is_empty() {
+        let updated = SpatialSketch::from_recipe(recipe).map_err(Error)?;
+        snapshot
+            .sketches
+            .replace_spatial(updated)
+            .map_err(api_error)?;
+    }
+    Ok(())
+}
+
+fn encode_include_result((created, healthy): (Vec<u64>, bool)) -> Result<Vec<u8>, Error> {
+    encode(&IncludeSketch3DResult {
+        created: if created.is_empty() {
+            None
+        } else {
+            Some(created)
+        },
+        healthy,
+    })
 }
 
 pub(super) fn include_sketch<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
@@ -267,25 +278,10 @@ pub(super) fn include_sketch<O: TransactionObserver, W: WorkspaceObserver, F: Do
                         healthy = false;
                     }
                 }
-                if !created.is_empty() {
-                    let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(api_error)?;
-                }
+                commit_included_curves(snapshot, &recipe, &created)?;
                 Ok((created, healthy))
             },
-            |_, (created, healthy)| {
-                encode(&IncludeSketch3DResult {
-                    created: if created.is_empty() {
-                        None
-                    } else {
-                        Some(created)
-                    },
-                    healthy,
-                })
-            },
+            |_, result| encode_include_result(result),
         )
         .map_err(api_error)
 }
@@ -294,13 +290,7 @@ pub(super) fn set_spline_handle<O: TransactionObserver, W: WorkspaceObserver, F:
     files: &FileWorkspace<O, W, F>,
     request: SetSplineHandleArgs,
 ) -> Result<Vec<u8>, Error> {
-    let document = active_host(files)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let sketch = spatial_at(snapshot, request.sketch_index)?;
+    let sketch = active_spatial_sketch(files, request.sketch_index)?;
     let spline = sketch
         .splines()
         .iter()

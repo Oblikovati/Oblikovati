@@ -39,17 +39,10 @@ impl DocumentSnapshot {
         definition: ShellDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                id,
-                PartFeatureDefinition::Shell(Box::new(definition)),
-                reads,
-            )
-            .map(|_| ())
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
+        self.replace_part_feature(
+            id,
+            PartFeatureDefinition::Shell(Box::new(definition)),
+            reads,
+        )
     }
 }

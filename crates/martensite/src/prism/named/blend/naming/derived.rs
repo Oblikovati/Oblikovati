@@ -159,6 +159,33 @@ impl BlendNamedTopology {
         }
         require_unique(&faces)?;
         let edges = incident_names(document, feature, &shape, ShapeEnum::Edge, 2, &faces)?;
+        Self::finalize_derived_with_edges(
+            history,
+            document,
+            feature,
+            active_body,
+            primary_body,
+            deleted,
+            shape,
+            resolution,
+            faces,
+            edges,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn finalize_derived_with_edges(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        active_body: Vec<u8>,
+        primary_body: Vec<u8>,
+        deleted: Vec<Vec<u8>>,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+        faces: Vec<(Vec<u8>, Shape)>,
+        edges: Vec<(Vec<u8>, Shape)>,
+    ) -> Result<Self, String> {
         let vertices = incident_names(document, feature, &shape, ShapeEnum::Vertex, 3, &edges)?;
         let mut body_entries = vec![(active_body.clone(), shape.clone())];
         if primary_body != active_body {
@@ -453,35 +480,17 @@ impl BlendNamedTopology {
                 Ok((name, edge))
             })
             .collect::<Result<Vec<_>, String>>()?;
-        let vertices = incident_names(document, feature, &shape, ShapeEnum::Vertex, 3, &edges)?;
-        let mut body_entries = vec![(active_body.clone(), shape.clone())];
-        if primary_body != active_body {
-            body_entries.push((primary_body.clone(), shape.clone()));
-        }
-        let entries: Vec<_> = body_entries
-            .into_iter()
-            .chain(faces)
-            .chain(edges)
-            .chain(vertices)
-            .collect();
-        let bindings = ExactReferenceBindings::from_entries(
+        Self::finalize_derived_with_edges(
+            history,
             document,
-            history.evaluation_scope(),
-            entries.clone(),
-        )?;
-        verify_round_trip(&bindings, history, document, &entries)?;
-        let live = bindings
-            .encoded_keys(history, document)?
-            .map(<[u8]>::to_vec)
-            .collect();
-        Ok(Self::from_derived_bindings(
-            resolution,
-            live,
-            deleted,
-            bindings,
+            feature,
             active_body,
             primary_body,
+            deleted,
             shape,
-        ))
+            resolution,
+            faces,
+            edges,
+        )
     }
 }

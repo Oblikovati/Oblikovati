@@ -174,8 +174,8 @@ fn project_all_view_counts<O: TransactionObserver, W: WorkspaceObserver, F: Docu
         Some(id) => Some(id),
         None => files.resolve_parameter_source(name).map_err(api_error)?,
     };
-    let (Some(backend), Some(source)) = (backend, source) else {
-        return Ok(sheet
+    let fallback = || -> Vec<[usize; 2]> {
+        sheet
             .views
             .iter()
             .map(|v| {
@@ -185,20 +185,13 @@ fn project_all_view_counts<O: TransactionObserver, W: WorkspaceObserver, F: Docu
                     [0, 0]
                 }
             })
-            .collect());
+            .collect()
+    };
+    let (Some(backend), Some(source)) = (backend, source) else {
+        return Ok(fallback());
     };
     if files.document_type(source).map_err(api_error)? != DOCUMENT_PART {
-        return Ok(sheet
-            .views
-            .iter()
-            .map(|v| {
-                if v.draft_size_mm.is_some() {
-                    [4, 0]
-                } else {
-                    [0, 0]
-                }
-            })
-            .collect());
+        return Ok(fallback());
     }
     crate::with_current_drawing_part(files, backend, replay, source, |history, guid, part| {
         sheet

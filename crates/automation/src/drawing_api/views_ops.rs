@@ -198,16 +198,28 @@ pub(super) fn build_break(
             args.gap_start_mm, args.gap_end_mm
         )));
     }
-    let parent = find_view(drawing, &args.parent_view)?;
-    let name = next_view_name(drawing, &args.name);
-    let mut view = DrawingBaseViewDefinition::new(
-        &name,
-        parent.orientation,
-        parent.scale,
+    build_derived_view(
+        drawing,
+        &args.parent_view,
+        &args.name,
         [args.center_xmm, args.center_ymm],
+        DRAWING_VIEW_BREAK,
     )
-    .map_err(api_error)?;
-    view.kind = DRAWING_VIEW_BREAK;
+}
+
+fn build_derived_view(
+    drawing: &DrawingDocument,
+    parent_view: &str,
+    requested_name: &str,
+    center_mm: [f64; 2],
+    kind: oblikovati_api::types::DrawingViewType,
+) -> Result<DrawingBaseViewDefinition, Error> {
+    let parent = find_view(drawing, parent_view)?;
+    let name = next_view_name(drawing, requested_name);
+    let mut view =
+        DrawingBaseViewDefinition::new(&name, parent.orientation, parent.scale, center_mm)
+            .map_err(api_error)?;
+    view.kind = kind;
     view.style = FROM_BASE_VIEW_STYLE;
     view.parent_view = Some(parent.name.clone());
     Ok(view)
@@ -224,19 +236,13 @@ pub(super) fn build_slice(
             "drawing slice: expected non-degenerate cutting line".into(),
         ));
     }
-    let parent = find_view(drawing, &args.parent_view)?;
-    let name = next_view_name(drawing, &args.name);
-    let mut view = DrawingBaseViewDefinition::new(
-        &name,
-        parent.orientation,
-        parent.scale,
+    build_derived_view(
+        drawing,
+        &args.parent_view,
+        &args.name,
         [args.center_xmm, args.center_ymm],
+        DRAWING_VIEW_SLICE,
     )
-    .map_err(api_error)?;
-    view.kind = DRAWING_VIEW_SLICE;
-    view.style = FROM_BASE_VIEW_STYLE;
-    view.parent_view = Some(parent.name.clone());
-    Ok(view)
 }
 
 pub(super) fn build_breakout(
@@ -249,19 +255,13 @@ pub(super) fn build_breakout(
             args.radius_mm
         )));
     }
-    let parent = find_view(drawing, &args.parent_view)?;
-    let name = next_view_name(drawing, &args.name);
-    let mut view = DrawingBaseViewDefinition::new(
-        &name,
-        parent.orientation,
-        parent.scale,
+    build_derived_view(
+        drawing,
+        &args.parent_view,
+        &args.name,
         [args.center_xmm, args.center_ymm],
+        DRAWING_VIEW_BREAKOUT,
     )
-    .map_err(api_error)?;
-    view.kind = DRAWING_VIEW_BREAKOUT;
-    view.style = FROM_BASE_VIEW_STYLE;
-    view.parent_view = Some(parent.name.clone());
-    Ok(view)
 }
 
 pub(super) fn build_draft(

@@ -34,17 +34,11 @@ impl DocumentSnapshot {
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
         let consumed_surfaces: Vec<FeatureId> = definition.surface_sources().to_vec();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Sculpt(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })?;
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Sculpt(Box::new(definition)),
+            reads,
+        )?;
         for source in consumed_surfaces {
             let _ = self.work_geometry.set_datum_visible(source, false);
         }

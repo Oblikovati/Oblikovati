@@ -36,7 +36,7 @@ impl NamedSolid {
         }
 
         let primary_body = self.body_reference_key(history, document)?.to_vec();
-        let deleted = self.repair_prior_non_body_keys(history, document, &primary_body)?;
+        let deleted = self.prior_non_body_keys(history, document, &primary_body)?;
         let resolution = match self {
             Self::Prism(body) => body.certification.as_ref().map(|c| c.resolution),
             Self::Derived(body) => body.resolution(),
@@ -138,24 +138,6 @@ impl NamedSolid {
                 .map(|entry| &entry.shape),
             Self::Derived(body) => body.native_edge(history, document, key),
         }
-    }
-
-    fn repair_prior_non_body_keys(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        primary_body: &[u8],
-    ) -> Result<Vec<Vec<u8>>, String> {
-        let mut keys = self.reference_keys(history, document)?;
-        keys.extend(self.subentity_reference_keys(history, document)?);
-        if let Self::Derived(body) = self {
-            keys.extend(body.live_keys().iter().cloned());
-            keys.extend(body.deleted_keys().iter().cloned());
-        }
-        keys.retain(|k| k.as_slice() != primary_body);
-        keys.sort();
-        keys.dedup();
-        Ok(keys)
     }
 }
 

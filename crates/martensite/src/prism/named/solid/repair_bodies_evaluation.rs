@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Surface Repair Bodies features during ordered part replay (#3918).
+use super::eval_helpers::prism_refusal;
 use super::*;
 use oblikovati_model::feature::repair_bodies::ResolvedRepairBodies;
 
@@ -12,19 +13,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let result = body
             .evaluate_repair_bodies_result(self.history, self.document, feature, &input)
-            .map_err(|message| {
-                PartFeatureFailure::Kernel(
-                    crate::EvaluationPhase::Prism
-                        .refused(
-                            crate::EvaluationFailureKind::InvalidResult,
-                            crate::EvaluationEntity::Body,
-                            message,
-                        )
-                        .for_feature(feature),
-                )
-            })?;
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+            .map_err(|message| prism_refusal(feature, message))?;
+        self.verify_and_return(body, result)
     }
 }

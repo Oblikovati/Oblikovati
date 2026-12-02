@@ -1,31 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Geometric extend planning for 2D sketch curves using Martensite planar intersections.
-use super::{
-    ResolvedSketchCurve, SketchCurveFailure, SketchIntersectionOptionsV1, SketchLineDomain, shape,
+use super::edit_support::{
+    ANGLE_TOLERANCE, ArcFrame, LineFrame, PARAM_TOLERANCE, circle_point_at, default_edit_options,
+    intersect_against_targets, normalized_angle, segment_targets, sweep_delta,
 };
-use crate::planar_curve::{
-    PlanarConicFrame, PlanarCurveDefinition, PlanarGeometry, PlanarIntersectionOptions,
-    intersect_planar_curves,
-};
+use super::{SketchCurveFailure, SketchIntersectionOptionsV1, SketchLineDomain, shape};
+use crate::planar_curve::{PlanarConicFrame, PlanarCurveDefinition, PlanarGeometry};
 use oblikovati_model::sketch::{
     OwnedSketchGeometry, Sketch2D, SketchArc2D, SketchEntityId, SketchExtendEdit, SketchLine2D,
     SketchLineEnd,
 };
 use std::f64::consts::TAU;
 
-const PARAM_TOLERANCE: f64 = 1e-6;
-const ANGLE_TOLERANCE: f64 = 1e-6;
-
 /// Default intersection tolerances for interactive sketch curve extension.
 pub fn default_extend_options() -> SketchIntersectionOptionsV1 {
-    SketchIntersectionOptionsV1 {
-        intersection: PlanarIntersectionOptions {
-            confusion_tolerance: 1e-6,
-            intersection_tolerance: 1e-6,
-            maximum_point_residual: 1e-4,
-        },
-        maximum_endpoint_residual: 1e-4,
-    }
+    default_edit_options()
 }
 
 /// Plan an extend edit for the picked end of a sketch curve, or `None` when no boundary is hit.
@@ -47,83 +36,16 @@ pub fn plan_sketch_extend(
     }
 }
 
-fn extend_targets(
-    sketch: &oblikovati_model::sketch::SketchReadIndex<'_>,
-    source: SketchEntityId,
-    limit: f64,
-) -> Result<Vec<ResolvedSketchCurve>, SketchCurveFailure> {
-    let mut targets = Vec::new();
-    for entity in sketch
-        .entity_ids()
-        .iter()
-        .copied()
-        .filter(|id| *id != source)
-    {
-        if matches!(
-            sketch.entity(entity),
-            Ok(OwnedSketchGeometry::Point(_) | OwnedSketchGeometry::Text(_))
-        ) {
-            continue;
-        }
-        targets.push(shape::resolve(
-            sketch,
-            entity,
-            SketchLineDomain::Segment,
-            limit,
-        )?);
-    }
-    targets.sort_by_key(|target| target.entity);
-    Ok(targets)
-}
-
-fn intersect_against_targets(
-    source_definition: &PlanarCurveDefinition,
-    targets: &[ResolvedSketchCurve],
-    options: SketchIntersectionOptionsV1,
-) -> Result<Vec<[f64; 2]>, SketchCurveFailure> {
-    let mut hits = Vec::new();
-    for target in targets {
-        let report =
-            intersect_planar_curves(source_definition, &target.definition, options.intersection)
-                .map_err(|cause| SketchCurveFailure::curve(target.entity, cause))?;
-        for point in report.points {
-            hits.push(point.position);
-        }
-        for overlap in report.overlaps {
-            if let Some(first) = overlap.first {
-                hits.push(first.position);
-            }
-            if let Some(last) = overlap.last {
-                hits.push(last.position);
-            }
-        }
-    }
-    Ok(hits)
-}
-
 fn plan_line_extend(
     sketch: &Sketch2D,
     line: SketchLine2D,
     pick: [f64; 2],
     options: SketchIntersectionOptionsV1,
 ) -> Result<Option<SketchExtendEdit>, SketchCurveFailure> {
-    let start = sketch
-        .point(line.endpoints[0])
-        .map_err(|cause| SketchCurveFailure::model(line.id, cause))?
-        .position;
-    let end = sketch
-        .point(line.endpoints[1])
-        .map_err(|cause| SketchCurveFailure::model(line.id, cause))?
-        .position;
-    let dx = end[0] - start[0];
-    let dy = end[1] - start[1];
-    let length = dx.hypot(dy);
-    if length <= PARAM_TOLERANCE {
+    let Some(frame) = LineFrame::resolve(sketch, line)? else {
         return Ok(None);
-    }
-    let dir = [dx / length, dy / length];
-    let project = |p: [f64; 2]| (p[0] - start[0]) * dir[0] + (p[1] - start[1]) * dir[1];
-    let extend_last = project(pick) >= length * 0.5;
+    };
+    let extend_last = frame.project(pick) >= frame.length * 0.5;
     let index = sketch.read_index();
     let support = shape::resolve(
         &index,
@@ -131,23 +53,22 @@ fn plan_line_extend(
         SketchLineDomain::Support,
         options.maximum_endpoint_residual,
     )?;
-    let targets = extend_targets(&index, line.id, options.maximum_endpoint_residual)?;
+    let targets = segment_targets(&index, line.id, options.maximum_endpoint_residual)?;
     let hits = intersect_against_targets(&support.definition, &targets, options)?;
     let best_t = if extend_last {
         hits.into_iter()
-            .map(project)
-            .filter(|t| *t > length + PARAM_TOLERANCE)
+            .map(|p| frame.project(p))
+            .filter(|t| *t > frame.length + PARAM_TOLERANCE)
             .min_by(f64::total_cmp)
     } else {
         hits.into_iter()
-            .map(project)
+            .map(|p| frame.project(p))
             .filter(|t| *t < -PARAM_TOLERANCE)
             .max_by(f64::total_cmp)
     };
     let Some(t) = best_t else {
         return Ok(None);
     };
-    let point_at = [start[0] + dir[0] * t, start[1] + dir[1] * t];
     Ok(Some(SketchExtendEdit::ExtendLine {
         line: line.id,
         end: if extend_last {
@@ -155,7 +76,7 @@ fn plan_line_extend(
         } else {
             SketchLineEnd::First
         },
-        position: point_at,
+        position: frame.point_at(t),
     }))
 }
 
@@ -165,97 +86,58 @@ fn plan_arc_extend(
     pick: [f64; 2],
     options: SketchIntersectionOptionsV1,
 ) -> Result<Option<SketchExtendEdit>, SketchCurveFailure> {
-    let center = sketch
-        .point(arc.center)
-        .map_err(|cause| SketchCurveFailure::model(arc.id, cause))?
-        .position;
-    let start_pos = sketch
-        .point(arc.start)
-        .map_err(|cause| SketchCurveFailure::model(arc.id, cause))?
-        .position;
-    let end_pos = sketch
-        .point(arc.end)
-        .map_err(|cause| SketchCurveFailure::model(arc.id, cause))?
-        .position;
-    let radius = (start_pos[0] - center[0]).hypot(start_pos[1] - center[1]);
-    if radius <= PARAM_TOLERANCE {
+    let Some(frame) = ArcFrame::resolve(sketch, arc)? else {
+        return Ok(None);
+    };
+    if frame.span >= TAU - ANGLE_TOLERANCE {
         return Ok(None);
     }
-    let start_angle = normalized_angle(center, start_pos);
-    let end_angle = normalized_angle(center, end_pos);
-    let span = sweep_delta(start_angle, end_angle, arc.counter_clockwise);
-    if span <= ANGLE_TOLERANCE || span >= TAU - ANGLE_TOLERANCE {
-        return Ok(None);
-    }
-    let pick_tau = sweep_delta(
-        start_angle,
-        normalized_angle(center, pick),
-        arc.counter_clockwise,
-    );
-    let replace_start = if pick_tau <= span {
-        pick_tau < span * 0.5
+    let pick_tau = frame.tau(pick);
+    let replace_start = if pick_tau <= frame.span {
+        pick_tau < frame.span * 0.5
     } else {
-        (TAU - pick_tau) < (pick_tau - span)
+        (TAU - pick_tau) < (pick_tau - frame.span)
     };
     let support = PlanarCurveDefinition {
         geometry: PlanarGeometry::Circle {
             frame: PlanarConicFrame {
-                center,
+                center: frame.center,
                 axis: [1.0, 0.0],
                 counterclockwise: true,
             },
-            radius,
+            radius: frame.radius,
         },
         bounds: None,
         left_offset: 0.0,
     };
     let index = sketch.read_index();
-    let targets = extend_targets(&index, arc.id, options.maximum_endpoint_residual)?;
+    let targets = segment_targets(&index, arc.id, options.maximum_endpoint_residual)?;
     let hits = intersect_against_targets(&support, &targets, options)?;
     let best_delta = hits
         .into_iter()
         .map(|hit| {
-            let angle = normalized_angle(center, hit);
+            let angle = normalized_angle(frame.center, hit);
             if replace_start {
-                sweep_delta(start_angle, angle, !arc.counter_clockwise)
+                sweep_delta(frame.start_angle, angle, !arc.counter_clockwise)
             } else {
-                sweep_delta(end_angle, angle, arc.counter_clockwise)
+                sweep_delta(frame.end_angle, angle, arc.counter_clockwise)
             }
         })
-        .filter(|delta| *delta > ANGLE_TOLERANCE && span + *delta < TAU - ANGLE_TOLERANCE)
+        .filter(|delta| *delta > ANGLE_TOLERANCE && frame.span + *delta < TAU - ANGLE_TOLERANCE)
         .min_by(f64::total_cmp);
     let Some(delta) = best_delta else {
         return Ok(None);
     };
-    let sign = if arc.counter_clockwise { 1.0 } else { -1.0 };
     let new_angle = if replace_start {
-        start_angle - sign * delta
+        frame.start_angle - frame.sign() * delta
     } else {
-        end_angle + sign * delta
+        frame.end_angle + frame.sign() * delta
     };
-    let position = [
-        center[0] + radius * new_angle.cos(),
-        center[1] + radius * new_angle.sin(),
-    ];
     Ok(Some(SketchExtendEdit::ExtendArc {
         arc: arc.id,
         replace_start,
-        position,
+        position: circle_point_at(frame.center, frame.radius, new_angle),
     }))
-}
-
-fn normalized_angle(center: [f64; 2], point: [f64; 2]) -> f64 {
-    (point[1] - center[1])
-        .atan2(point[0] - center[0])
-        .rem_euclid(TAU)
-}
-
-fn sweep_delta(start: f64, target: f64, counter_clockwise: bool) -> f64 {
-    if counter_clockwise {
-        (target - start).rem_euclid(TAU)
-    } else {
-        (start - target).rem_euclid(TAU)
-    }
 }
 
 #[cfg(test)]

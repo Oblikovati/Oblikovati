@@ -455,6 +455,7 @@ mod combine_evaluation;
 mod delete_face_evaluation;
 mod direct_edit_evaluation;
 mod draft_evaluation;
+mod eval_helpers;
 mod evaluator;
 mod extend_surface_evaluation;
 mod extrude_trim_helpers;

@@ -37,19 +37,8 @@ impl NamedPrismSnapshot {
         openings: &[Vec<u8>],
         resolved: &ResolvedShell,
     ) -> Result<BlendCandidate, String> {
-        let source = self.blend_sources(history, document)?;
-        let body = self.body_reference_key(history, document)?.to_vec();
         build_shell_v2_candidate(
-            BlendInputTopology {
-                body: &self.snapshot.shape,
-                source,
-                source_bodies: vec![body.clone()],
-                body_parent: body.clone(),
-                primary_body: body,
-                inherited_deleted: Vec::new(),
-                inherited_splits: Default::default(),
-                resolution: self.certification.as_ref().map(|value| value.resolution),
-            },
+            self.blend_input_topology(history, document)?,
             history,
             document,
             openings,
@@ -59,7 +48,7 @@ impl NamedPrismSnapshot {
 }
 
 pub(super) fn build_shell_v2_candidate(
-    input: BlendInputTopology<'_>,
+    mut input: BlendInputTopology<'_>,
     history: &DocumentEditHistory,
     document: DocumentGuid,
     openings: &[Vec<u8>],
@@ -70,10 +59,7 @@ pub(super) fn build_shell_v2_candidate(
         .resolution
         .ok_or("shell input: expected a certified source resolution")?
         .validate()?;
-    let mut copier = crate::checked_shape::copy_shape(input.body, "shell input")
-        .map_err(|cause| cause.to_string())?;
-    let sources = copy_named_sources(&mut copier, input.source)?;
-    let body = copier.shape().map_err(|cause| cause.to_string())?.clone();
+    let (body, sources) = input.copy_body_and_sources("shell input")?;
     let offset_tol = resolution.sew.min(resolution.maximum_tolerance * 0.5);
     let join = match resolved.options.shell_type {
         ShellType::Sharp => JoinType::Intersection,
@@ -118,20 +104,9 @@ pub(super) fn build_shell_v2_candidate(
     };
 
     let achieved = super::tolerances::check_budget(&body, &shape, Some(resolution), "shell")?;
-    Ok(BlendCandidate {
-        resolution: Some(resolution),
-        achieved_tolerance: Some(achieved),
-        shape,
-        history: records,
-        source_bodies: input.source_bodies,
-        body_parent: input.body_parent,
-        primary_body: input.primary_body,
-        inherited_deleted: input.inherited_deleted,
-        inherited_splits: input.inherited_splits,
-        document,
-        scope: history.evaluation_scope(),
-        cached_properties: None,
-    })
+    let mut candidate = input.into_candidate(history, document, shape, records, Some(achieved));
+    candidate.resolution = Some(resolution);
+    Ok(candidate)
 }
 
 #[allow(clippy::too_many_arguments)]

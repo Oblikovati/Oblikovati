@@ -41,29 +41,16 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 },
             );
         }
-        let slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
+        self.replace_resolved_body(
             backend,
+            feature,
             definition.body_source(),
             definition.body(),
+            "",
+            |backend, before| {
+                backend.evaluate_fillet_v2(feature, before, definition.edges(), resolved)
+            },
         )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        let before = self.bodies.get(&slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "body slot {slot:?}: expected a current body"
-            ))
-        })?;
-        let result = backend.evaluate_fillet_v2(feature, before, definition.edges(), resolved)?;
-        backend
-            .verify_body_reference(&result, definition.body())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
     }
     pub(super) fn evaluate_chamfer<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
         &mut self,
@@ -88,29 +75,16 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 },
             );
         }
-        let slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
+        self.replace_resolved_body(
             backend,
+            feature,
             definition.body_source(),
             definition.body(),
+            "",
+            |backend, before| {
+                backend.evaluate_chamfer_v2(feature, before, definition.edges(), resolved)
+            },
         )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        let before = self.bodies.get(&slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "body slot {slot:?}: expected a current body"
-            ))
-        })?;
-        let result = backend.evaluate_chamfer_v2(feature, before, definition.edges(), resolved)?;
-        backend
-            .verify_body_reference(&result, definition.body())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
     }
     fn evaluate_blend<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
         &mut self,

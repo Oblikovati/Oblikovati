@@ -295,23 +295,9 @@ impl BlendNamedTopology {
         edges: &[Vec<u8>],
         operation: super::BlendOperation,
     ) -> Result<BlendCandidate, String> {
-        let input = self.source_topology(history, document)?;
-        super::build_candidate(
-            super::BlendInputTopology {
-                body: &input.body,
-                source: input.entities,
-                source_bodies: input.body_keys,
-                body_parent: self.active_body.clone(),
-                primary_body: self.primary_body.clone(),
-                inherited_deleted: self.deleted.clone(),
-                inherited_splits: self.splits.clone(),
-                resolution: self.resolution,
-            },
-            history,
-            document,
-            edges,
-            operation,
-        )
+        self.with_blend_input(history, document, |input| {
+            super::build_candidate(input, history, document, edges, operation)
+        })
     }
 }
 

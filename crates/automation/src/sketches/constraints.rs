@@ -7,13 +7,7 @@ pub(super) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     files: &FileWorkspace<O, W, F>,
     request: SketchArgs,
 ) -> Result<Vec<u8>, Error> {
-    let (document, sketch) = active_sketch(files, request.sketch_index)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let geometry = snapshot.sketches.get(sketch).map_err(api_error)?.geometry();
+    let (_, _, _, geometry) = super::indices::active_sketch_geometry(files, request.sketch_index)?;
     encode(&ListConstraintsResult {
         constraints: Some(constraint_rows(geometry)?),
     })

@@ -45,14 +45,11 @@ impl DocumentSnapshot {
         definition: FilletDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                id,
-                PartFeatureDefinition::Fillet(Box::new(definition)),
-                reads,
-            )
-            .map(|_| ())
-            .map_err(|cause| HistoryError::PartProgram(PartFeatureProgramError::Sequence(cause)))
+        self.replace_part_feature(
+            id,
+            PartFeatureDefinition::Fillet(Box::new(definition)),
+            reads,
+        )
     }
     /// Append authored chamfer inputs; example: `snapshot.create_chamfer("Chamfer", definition, ids)?`.
     pub fn create_chamfer(
@@ -76,14 +73,41 @@ impl DocumentSnapshot {
         definition: ChamferDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
+        self.replace_part_feature(
+            id,
+            PartFeatureDefinition::Chamfer(Box::new(definition)),
+            reads,
+        )
+    }
+    pub(super) fn replace_part_feature(
+        &mut self,
+        feature: FeatureId,
+        definition: PartFeatureDefinition,
+        reads: crate::feature::FeatureReadFootprint,
+    ) -> Result<(), HistoryError> {
         self.work_geometry
-            .replace(
-                id,
-                PartFeatureDefinition::Chamfer(Box::new(definition)),
-                reads,
-            )
-            .map(|_| ())
+            .replace(feature, definition, reads)
             .map_err(|cause| HistoryError::PartProgram(PartFeatureProgramError::Sequence(cause)))
+            .map(|_| ())
+    }
+    pub(super) fn append_sketch_feature(
+        &mut self,
+        id: FeatureId,
+        name: &str,
+        definition: PartFeatureDefinition,
+        reads: crate::feature::FeatureReadFootprint,
+        source: crate::document_sketch::DocumentSketchId,
+    ) -> Result<FeatureId, HistoryError> {
+        self.work_geometry
+            .append(AuthoredFeature::new(id, name, definition, reads))
+            .map_err(|cause| HistoryError::PartProgram(PartFeatureProgramError::Sequence(cause)))?;
+        if let Some(states) = &mut self.model_states {
+            states.register_feature(id.0);
+        }
+        self.sketches
+            .set_visible(source, false)
+            .map_err(|_| HistoryError::UnreservedSketchId(source.0))?;
+        Ok(id)
     }
     pub(super) fn create_body_feature(
         &mut self,

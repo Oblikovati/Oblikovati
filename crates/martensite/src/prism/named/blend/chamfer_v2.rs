@@ -19,19 +19,8 @@ impl NamedPrismSnapshot {
         edges: &[Vec<u8>],
         resolved: &ResolvedChamfer,
     ) -> Result<BlendCandidate, String> {
-        let source = self.blend_sources(history, document)?;
-        let source_body = self.body_reference_key(history, document)?.to_vec();
         build_chamfer_v2_candidate(
-            BlendInputTopology {
-                body: &self.snapshot.shape,
-                source,
-                source_bodies: vec![source_body.clone()],
-                body_parent: source_body.clone(),
-                primary_body: source_body,
-                inherited_deleted: Vec::new(),
-                inherited_splits: Default::default(),
-                resolution: self.certification.as_ref().map(|value| value.resolution),
-            },
+            self.blend_input_topology(history, document)?,
             history,
             document,
             feature,
@@ -50,25 +39,9 @@ impl BlendNamedTopology {
         edges: &[Vec<u8>],
         resolved: &ResolvedChamfer,
     ) -> Result<BlendCandidate, String> {
-        let source = self.source_topology(history, document)?;
-        let body_parent = self.body_reference_key(history, document)?.to_vec();
-        build_chamfer_v2_candidate(
-            BlendInputTopology {
-                body: &source.body,
-                source: source.entities,
-                source_bodies: source.body_keys,
-                body_parent: body_parent.clone(),
-                primary_body: body_parent,
-                inherited_deleted: self.deleted_keys().to_vec(),
-                inherited_splits: self.split_keys().clone(),
-                resolution: self.resolution(),
-            },
-            history,
-            document,
-            feature,
-            edges,
-            resolved,
-        )
+        self.with_active_blend_input(history, document, |input| {
+            build_chamfer_v2_candidate(input, history, document, feature, edges, resolved)
+        })
     }
 }
 
@@ -96,7 +69,7 @@ impl NamedSolid {
 }
 
 fn build_chamfer_v2_candidate(
-    input: BlendInputTopology<'_>,
+    mut input: BlendInputTopology<'_>,
     history: &DocumentEditHistory,
     document: DocumentGuid,
     feature: FeatureId,
@@ -110,25 +83,9 @@ fn build_chamfer_v2_candidate(
             input, history, document, feature, edges, resolved, partial,
         );
     }
-    let mut copier = crate::checked_shape::copy_shape(input.body, "chamfer v2 input")
-        .map_err(|cause| cause.to_string())?;
-    let copied = copy_named_sources(&mut copier, input.source)?;
-    let shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
+    let (shape, copied) = input.copy_body_and_sources("chamfer v2 input")?;
     let (result_shape, history_records) = construct_chamfer_v2(&shape, &copied, edges, resolved)?;
-    Ok(BlendCandidate {
-        resolution: input.resolution,
-        achieved_tolerance: None,
-        shape: result_shape,
-        history: history_records,
-        source_bodies: input.source_bodies,
-        body_parent: input.body_parent,
-        primary_body: input.primary_body,
-        inherited_deleted: input.inherited_deleted,
-        inherited_splits: input.inherited_splits,
-        document,
-        scope: history.evaluation_scope(),
-        cached_properties: None,
-    })
+    Ok(input.into_candidate(history, document, result_shape, history_records, None))
 }
 
 fn construct_chamfer_v2(

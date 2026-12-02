@@ -148,30 +148,12 @@ pub fn align_segment_parallel_to_axis(
 impl SpatialSketch {
     /// Replace points and axis-alignment constraints while preserving all other sketch geometry.
     pub fn with_points_and_axis_constraints(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         axis_constraints: Vec<SpatialSketchAxisConstraint>,
     ) -> Result<Self, String> {
-        Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
+        self.points = points;
+        self.axis_constraints = axis_constraints;
+        self.rebuild_core_validated()
     }
 }

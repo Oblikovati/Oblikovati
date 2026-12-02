@@ -32,18 +32,11 @@ impl DocumentSnapshot {
         definition: RectangularPatternDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                id,
-                PartFeatureDefinition::RectangularPattern(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            id,
+            PartFeatureDefinition::RectangularPattern(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Author a circular pattern in a private candidate.
@@ -87,18 +80,11 @@ impl DocumentSnapshot {
         definition: MirrorDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Mirror(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Mirror(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Replace an existing Circular Pattern feature definition in-place.
@@ -108,18 +94,11 @@ impl DocumentSnapshot {
         definition: CircularPatternDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::CircularPattern(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::CircularPattern(Box::new(definition)),
+            reads,
+        )
     }
 
     /// Author a Sketch Driven Pattern in a private candidate.
@@ -146,17 +125,10 @@ impl DocumentSnapshot {
         definition: SketchDrivenPatternDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::SketchDrivenPattern(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::SketchDrivenPattern(Box::new(definition)),
+            reads,
+        )
     }
 }

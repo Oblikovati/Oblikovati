@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use crate::feature::{
-    AuthoredFeature, FeatureId,
+    FeatureId,
     part::{PartFeatureDefinition, PartFeatureProgramError},
     sketch_coil::SketchCoilDefinition,
 };
@@ -19,20 +19,12 @@ impl DocumentSnapshot {
             HistoryError::PartProgram(PartFeatureProgramError::Coil { feature: id, cause })
         })?;
         let source = definition.sketch();
-        self.work_geometry
-            .append(AuthoredFeature::new(
-                id,
-                name,
-                PartFeatureDefinition::SketchCoil(Box::new(definition)),
-                reads,
-            ))
-            .map_err(|cause| HistoryError::PartProgram(PartFeatureProgramError::Sequence(cause)))?;
-        if let Some(states) = &mut self.model_states {
-            states.register_feature(id.0);
-        }
-        self.sketches
-            .set_visible(source, false)
-            .map_err(|_| HistoryError::UnreservedSketchId(source.0))?;
-        Ok(id)
+        self.append_sketch_feature(
+            id,
+            name,
+            PartFeatureDefinition::SketchCoil(Box::new(definition)),
+            reads,
+            source,
+        )
     }
 }

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Validate named Hole inputs before replacing a current body (#4093).
-use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
-    body_resolution::resolve_body_slot,
-};
+use super::{PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure};
 use crate::{
     feature::{FeatureId, hole::HoleDefinition},
     history::DocumentSnapshot,
@@ -31,35 +28,23 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             })?;
             input.termination_work_plane = Some((frame.recipe().origin, frame.normal()));
         }
-        let slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
+        self.replace_resolved_body(
             backend,
+            feature,
             definition.body_source(),
             definition.body(),
+            "hole ",
+            |backend, before| {
+                backend
+                    .resolve_planar_face(before, definition.face())
+                    .map_err(PartFeatureFailure::BodyReference)?;
+                let result = backend.evaluate_hole(feature, before, definition.face(), input)?;
+                backend
+                    .resolve_planar_face(&result, definition.face())
+                    .map_err(PartFeatureFailure::BodyReference)?;
+                Ok(result)
+            },
         )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        let before = self.bodies.get(&slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "hole body slot {slot:?}: expected a current body"
-            ))
-        })?;
-        backend
-            .resolve_planar_face(before, definition.face())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        let result = backend.evaluate_hole(feature, before, definition.face(), input)?;
-        backend
-            .verify_body_reference(&result, definition.body())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        backend
-            .resolve_planar_face(&result, definition.face())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
     }
 
     pub(super) fn evaluate_slot<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
@@ -83,35 +68,23 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             })?;
             input.termination_work_plane = Some((frame.recipe().origin, frame.normal()));
         }
-        let slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
+        self.replace_resolved_body(
             backend,
+            feature,
             definition.body_source(),
             definition.body(),
+            "slot ",
+            |backend, before| {
+                backend
+                    .resolve_planar_face(before, definition.face())
+                    .map_err(PartFeatureFailure::BodyReference)?;
+                let result = backend.evaluate_slot(feature, before, definition.face(), input)?;
+                backend
+                    .resolve_planar_face(&result, definition.face())
+                    .map_err(PartFeatureFailure::BodyReference)?;
+                Ok(result)
+            },
         )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        let before = self.bodies.get(&slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "slot body slot {slot:?}: expected a current body"
-            ))
-        })?;
-        backend
-            .resolve_planar_face(before, definition.face())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        let result = backend.evaluate_slot(feature, before, definition.face(), input)?;
-        backend
-            .verify_body_reference(&result, definition.body())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        backend
-            .resolve_planar_face(&result, definition.face())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
     }
 
     pub(super) fn evaluate_draft<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
@@ -140,34 +113,21 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             })?;
             input.parting_work_plane = Some((frame.recipe().origin, frame.normal()));
         }
-        let slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
+        self.replace_resolved_body(
             backend,
+            feature,
             definition.body_source(),
             definition.body(),
+            "draft ",
+            |backend, before| {
+                if !definition.pull_direction().is_empty() {
+                    backend
+                        .resolve_planar_face(before, definition.pull_direction())
+                        .map_err(PartFeatureFailure::BodyReference)?;
+                }
+                backend.evaluate_draft(feature, before, input)
+            },
         )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        let before = self.bodies.get(&slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "draft body slot {slot:?}: expected a current body"
-            ))
-        })?;
-        if !definition.pull_direction().is_empty() {
-            backend
-                .resolve_planar_face(before, definition.pull_direction())
-                .map_err(PartFeatureFailure::BodyReference)?;
-        }
-        let result = backend.evaluate_draft(feature, before, input)?;
-        backend
-            .verify_body_reference(&result, definition.body())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
     }
 
     pub(super) fn evaluate_thread<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
@@ -180,28 +140,13 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         let input = definition
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::ThreadInput)?;
-        let slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
+        self.replace_resolved_body(
             backend,
+            feature,
             definition.body_source(),
             definition.body(),
+            "thread ",
+            |backend, before| backend.evaluate_thread(feature, before, input),
         )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        let before = self.bodies.get(&slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "thread body slot {slot:?}: expected a current body"
-            ))
-        })?;
-        let result = backend.evaluate_thread(feature, before, input)?;
-        backend
-            .verify_body_reference(&result, definition.body())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
     }
 }

@@ -26,19 +26,8 @@ impl NamedPrismSnapshot {
         feature: FeatureId,
         input: &ResolvedSplit,
     ) -> Result<Vec<BlendCandidate>, String> {
-        let source = self.blend_sources(history, document)?;
-        let body = self.body_reference_key(history, document)?.to_vec();
         build_split_candidates(
-            BlendInputTopology {
-                body: &self.snapshot.shape,
-                source,
-                source_bodies: vec![body.clone()],
-                body_parent: body.clone(),
-                primary_body: body,
-                inherited_deleted: Vec::new(),
-                inherited_splits: Default::default(),
-                resolution: self.certification.as_ref().map(|value| value.resolution),
-            },
+            self.blend_input_topology(history, document)?,
             history,
             document,
             feature,

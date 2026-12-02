@@ -123,41 +123,13 @@ impl SpatialSketch {
 
     /// Replace points and intersection curves while preserving all other sketch geometry.
     pub fn with_points_and_intersection_curves(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         intersection_curves: Vec<SpatialSketchIntersectionCurve>,
     ) -> Result<Self, String> {
-        let curves_on_face = self.curves_on_face;
-        let on_face = self.on_face_constraints;
-        let smooth = self.smooth_constraints;
-        let dimensions = self.dimensions;
-        let mut built = Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )?;
-        built.set_validated_curves_on_face(curves_on_face)?;
-        built.set_validated_intersection_curves(intersection_curves)?;
-        built.set_validated_on_face_constraints(on_face)?;
-        built.set_validated_smooth_constraints(smooth)?;
-        built.set_validated_dimensions(dimensions)?;
-        Ok(built)
+        self.points = points;
+        self.intersection_curves = intersection_curves;
+        self.rebuild_validated()
     }
 
     pub(super) fn set_validated_intersection_curves(
