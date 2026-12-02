@@ -17,7 +17,15 @@ pub(crate) struct SketchRegionState {
     pub edit: HeadSketchEdit,
     pub generation: u64,
     pub loops: Vec<SketchRegionPick>,
+    #[cfg_attr(
+        not(any(target_os = "linux", target_os = "windows", target_arch = "wasm32")),
+        allow(dead_code)
+    )]
     pub dual_units: GuiRegionDualUnits,
+    #[cfg_attr(
+        not(any(target_os = "linux", target_os = "windows", target_arch = "wasm32")),
+        allow(dead_code)
+    )]
     pub click_to_add_active: bool,
     pub calculated: bool,
     pub results: Vec<String>,

@@ -36,6 +36,7 @@ impl SketchPlacementState {
         Ok(())
     }
     /// Focus and select one visible HUD field by its 0-based position in the current stage.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
     pub(crate) fn select_hud_field(&mut self, index: usize) {
         let range = self.tool.stage_fields(self.accepted.len());
         if let Some(field) = range.start.checked_add(index).filter(|&f| f < range.end) {

@@ -334,6 +334,7 @@ impl SketchPlacementTool {
         !matches!(self, Self::Rectangle | Self::CenterRectangle)
     }
     /// Slot tools whose preview may fail transiently while hovering or typing an out-of-range width.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
     pub(crate) fn allows_invalid_width_preview(self) -> bool {
         matches!(
             self,

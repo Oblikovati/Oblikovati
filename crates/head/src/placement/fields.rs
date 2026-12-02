@@ -139,6 +139,7 @@ impl PlacementFieldEntry {
         PlacementFieldAction::Changed
     }
     /// Focus a HUD field by index (e.g. clicking inside it) and highlight its value for replacement.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
     pub(super) fn select_field(&mut self, index: usize, count: usize) {
         if count == 0 || index >= count {
             return;
