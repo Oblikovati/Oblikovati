@@ -49,7 +49,10 @@ fn model_merge_load_refuses_before_document_registration() {
             OpenActivation::Activate,
         )
         .unwrap_err();
-    assert!(error.to_string().contains("model.<<"));
+    assert!(
+        error.to_string().contains("sketches3D"),
+        "expected merged legacy sketches3D key to be rejected: {error}"
+    );
     assert!(host.workspace().documents().is_empty());
     assert_eq!(source.0, 1000);
     assert_eq!(host.files().contents.borrow()[&path("a.obk")], bytes);
