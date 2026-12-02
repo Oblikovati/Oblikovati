@@ -313,7 +313,11 @@ fn custom_props_empty(world: &mut ApplicationWorld) {
 
 #[when("Close is clicked")]
 fn close_doc_props(world: &mut ApplicationWorld) {
-    let title = doc_props_window_title(world);
+    let title = ["Document Settings", "Application Options"]
+        .into_iter()
+        .find(|name| diagnostics::window_geometry(name).is_some())
+        .map(str::to_owned)
+        .unwrap_or_else(|| doc_props_window_title(world));
     let pos = diagnostics::pointer_pixels(world.run_in_window(&title, "Close").center());
     left_click(world, pos);
     world.pump(Vec::new());

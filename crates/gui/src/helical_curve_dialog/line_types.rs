@@ -142,6 +142,18 @@ pub enum GuiSpatialLastCommand {
     InterpolationSpline,
 }
 
+/// Kind of visible planar 2D sketch entity selected while editing a 3D sketch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiSpatialPlanarSelectionKind {
+    Line,
+    Point,
+    Circle,
+    CircleCenter,
+    Ellipse,
+    EllipseCenter,
+    Dimension,
+}
+
 /// Active selection target inside the 3D Sketch Mirror palette.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GuiSpatialMirrorPickMode {
@@ -340,6 +352,10 @@ pub struct GuiSpatialLineState {
     pub selected_arc_curvature: bool,
     pub hovered_arc: Option<(DocumentSketchId, SketchEntityId)>,
     pub hovered_point: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_line: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_axis_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+    pub planar_selection: Option<(DocumentSketchId, u64, GuiSpatialPlanarSelectionKind)>,
+    pub hovered_planar: Option<(DocumentSketchId, u64, GuiSpatialPlanarSelectionKind)>,
     pub context_overlap_available: bool,
     pub reposition_preview: bool,
     pub selected_constraint: Option<(DocumentSketchId, SketchEntityId)>,

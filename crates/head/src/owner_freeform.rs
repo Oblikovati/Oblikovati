@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner state, picking, live Catmull-Clark preview, and Freeform environment lifecycle (#3918).
-use super::*;
 #[path = "owner_freeform_add_distance.rs"]
 pub(super) mod add_distance;
 #[path = "owner_freeform_align.rs"]
@@ -55,6 +54,8 @@ pub(super) mod plane_mesh;
 pub(super) mod quadball;
 #[path = "owner_freeform_quadball_mesh.rs"]
 pub(super) mod quadball_mesh;
+#[path = "owner_freeform_shared.rs"]
+pub(super) mod shared;
 #[path = "owner_freeform_sphere.rs"]
 pub(super) mod sphere;
 #[path = "owner_freeform_sphere_mesh.rs"]
@@ -76,7 +77,6 @@ pub(super) mod torus_mesh;
 #[path = "owner_freeform_weld.rs"]
 pub(super) mod weld;
 use cylinder::FreeformCylinderPreview;
-use mesh::intersect_ray_with_plane;
 use oblikovati_gui::{
     GuiFreeformAction, GuiFreeformBoxAction, GuiFreeformBoxPick, GuiFreeformBoxPickTarget,
     GuiFreeformBoxPreview, GuiFreeformBoxPreviewState, GuiFreeformBoxRequest,
@@ -192,15 +192,7 @@ pub(in crate::owner) fn freeform_feature_ids(snapshot: &DocumentSnapshot) -> BTr
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn active_freeform_for(&self, document: u64) -> Option<FeatureId> {
         self.create_features
             .freeform
@@ -275,11 +267,7 @@ impl<
         match action {
             GuiFreeformAction::OpenEdit(feature_id) => {
                 let document = self.active_document_id()?;
-                let session = self
-                    .files
-                    .workspace()
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
+                let session = self.workspace_session(document)?;
                 let is_freeform = session
                     .snapshot()
                     .work_geometry

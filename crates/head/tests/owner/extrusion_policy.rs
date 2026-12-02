@@ -17,7 +17,10 @@ fn desktop_resolution_supports_preview_commit_and_parameter_replay() {
         distance: "width".into(),
         second_distance: None,
         operation: None,
+        target_body: None,
         reference_extent: None,
+        flip_side_to_cut: false,
+        taper: None,
         direction: Default::default(),
     };
     owner.extrusion_preview_from_gui(Some(&preview)).unwrap();
@@ -106,7 +109,10 @@ fn stale_extrusion_request_does_not_replace_the_current_preview() {
         distance: "width".into(),
         second_distance: None,
         operation: None,
+        target_body: None,
         reference_extent: None,
+        flip_side_to_cut: false,
+        taper: None,
         direction: Default::default(),
     };
     set_size(&mut owner, "20 mm");
@@ -150,7 +156,7 @@ fn api_rectangle_and_profiles_share_certified_extrusion_indices() {
     let reply = client.sketch().rectangle(&rectangle).unwrap();
     assert_eq!(reply.sketch_index, sketch_index);
     assert_eq!(reply.profiles, 1);
-    for (center, radius) in [([1.0, 1.0], "5 mm"), ([8.0, 8.0], "1 cm")] {
+    for (center, radius) in [([10.0, 10.0], "5 mm"), ([80.0, 80.0], "1 cm")] {
         client
             .sketch()
             .add_entity(&AddSketchEntityArgs {

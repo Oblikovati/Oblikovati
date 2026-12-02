@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner Work Plane authoring: viewport picking, live plane preview, creation, and visibility (#3918).
 
-use super::*;
 #[path = "owner_work_plane_pick.rs"]
 mod pick;
 use oblikovati_gui::{
@@ -24,17 +23,11 @@ pub(in crate::owner) struct WorkPlaneOwnerState {
     pub(in crate::owner) pick_seq: u64,
     pub(in crate::owner) last_pick: Option<GuiWorkPlaneViewportPick>,
     pub(in crate::owner) preview: Option<(u64, SketchPlane)>,
+    /// Datum feature currently hovered in the Model Browser for viewport highlighting (#4194).
+    pub(in crate::owner) hovered_browser_datum: Option<(u64, FeatureId)>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn work_plane_command(
         &mut self,
         action: GuiWorkPlaneAction,
@@ -71,12 +64,7 @@ impl<
         visible: bool,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
-        let current = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let current = self.workspace_snapshot(document)?
             .work_geometry
             .get(feature)
             .map_err(|cause| cause.to_string())?
@@ -104,11 +92,7 @@ impl<
         offset: &str,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let Ok(quantity) = session
             .snapshot()
             .parameters
@@ -135,10 +119,7 @@ impl<
         document: u64,
         base: GuiOffsetPlaneBase,
     ) -> Result<Option<SketchPlane>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let datums = evaluation.datum_evaluation();
         match base {
@@ -150,10 +131,6 @@ impl<
                 let Some(face) = self.chosen_model_face(document) else {
                     return Ok(None);
                 };
-                let guid = workspace
-                    .identity(document)
-                    .map_err(|cause| cause.to_string())?
-                    .internal_name;
                 let plane = evaluation
                     .inspect_body_reference(face.feature, &face.key, |body| {
                         body.face_plane(session.history(), guid, &face.key)
@@ -206,10 +183,7 @@ impl<
         document: u64,
         pick: &GuiWorkPlanePick,
     ) -> Result<Option<SketchPlane>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let datums = evaluation.datum_evaluation();
         match pick {
@@ -217,18 +191,9 @@ impl<
             GuiWorkPlanePick::WorkPlane(id) => Ok(
                 oblikovati_model::feature::work_plane::WorkPlaneResolver::plane(&datums, *id).ok(),
             ),
-            GuiWorkPlanePick::TopologyFace(key) => {
-                let guid = workspace
-                    .identity(document)
-                    .map_err(|cause| cause.to_string())?
-                    .internal_name;
-                for body in evaluation.ordered_bodies() {
-                    if let Ok(plane) = body.face_plane(session.history(), guid, key) {
-                        return Ok(Some(plane));
-                    }
-                }
-                Ok(None)
-            }
+            GuiWorkPlanePick::TopologyFace(key) => Ok(evaluation
+                .ordered_bodies()
+                .find_map(|body| body.face_plane(session.history(), guid, key).ok())),
             _ => Ok(None),
         }
     }
@@ -238,27 +203,15 @@ impl<
         document: u64,
         pick: &GuiWorkPlanePick,
     ) -> Result<Option<oblikovati_model::feature::work_axis::WorkAxisLine>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let datums = evaluation.datum_evaluation();
         match pick {
             GuiWorkPlanePick::OriginAxis(axis) => Ok(axis.line(&datums).ok()),
             GuiWorkPlanePick::WorkAxis(id) => Ok(datums.axis(*id).ok()),
-            GuiWorkPlanePick::TopologyEdge(key) => {
-                let guid = workspace
-                    .identity(document)
-                    .map_err(|cause| cause.to_string())?
-                    .internal_name;
-                for body in evaluation.ordered_bodies() {
-                    if let Ok(line) = body.resolve_straight_edge(session.history(), guid, key) {
-                        return Ok(Some(line));
-                    }
-                }
-                Ok(None)
-            }
+            GuiWorkPlanePick::TopologyEdge(key) => Ok(evaluation
+                .ordered_bodies()
+                .find_map(|body| body.resolve_straight_edge(session.history(), guid, key).ok())),
             _ => Ok(None),
         }
     }
@@ -312,15 +265,26 @@ impl<
             GuiWorkPlanePick::OriginAxis(WorkAxisReference::OriginZ) => Ok(WORK_REF_Z_AXIS.into()),
             GuiWorkPlanePick::OriginAxis(WorkAxisReference::Feature(id))
             | GuiWorkPlanePick::WorkAxis(id)
-            | GuiWorkPlanePick::WorkPoint(id) => Ok(format!("datum/v1/{}", id.0)),
-            GuiWorkPlanePick::OriginPoint => Ok(WORK_REF_CENTER.into()),
-            GuiWorkPlanePick::WorkPlane(id) => {
-                let session = self
+            | GuiWorkPlanePick::WorkPoint(id) => {
+                let guid = self
                     .files
                     .workspace()
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
-                oblikovati_automation::work_plane_reference(session.snapshot(), *id)
+                    .identity(document)
+                    .map_err(|cause| cause.to_string())?
+                    .internal_name;
+                oblikovati_model::identity::DatumReference::new(guid, *id)
+                    .map(|reference| reference.to_string())
+            }
+            GuiWorkPlanePick::OriginPoint => Ok(WORK_REF_CENTER.into()),
+            GuiWorkPlanePick::WorkPlane(id) => {
+                let guid = self
+                    .files
+                    .workspace()
+                    .identity(document)
+                    .map_err(|cause| cause.to_string())?
+                    .internal_name;
+                let session = self.workspace_session(document)?;
+                oblikovati_automation::work_plane_reference(guid, session.snapshot(), *id)
                     .map_err(|cause| cause.to_string())
             }
             GuiWorkPlanePick::TopologyFace(key)

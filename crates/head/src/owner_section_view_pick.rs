@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Picking, scene clipping, translucent plane overlays, and rotate guides for Section View (#4207).
 use super::{cross3, plane_spec_from_sketch_plane, to_model_mode};
-use crate::owner::*;
 use oblikovati_gui::{GuiSectionManipulationMode, GuiSectionStage};
 use oblikovati_model::{
     feature::FeatureId,
@@ -39,15 +38,56 @@ fn to_clip_plane(spec: SectionPlaneSpec) -> SectionClipPlane {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
+    pub(super) fn orient_section_plane_to_body(
+        &self,
+        document: u64,
+        mut spec: SectionPlaneSpec,
+    ) -> SectionPlaneSpec {
+        if let Some([lo, hi]) = self.section_body_bounds(document) {
+            let corners = [lo, hi];
+            let max_d = corners
+                .iter()
+                .map(|p| {
+                    (p[0] - spec.origin[0]) * spec.normal[0]
+                        + (p[1] - spec.origin[1]) * spec.normal[1]
+                        + (p[2] - spec.origin[2]) * spec.normal[2]
+                })
+                .fold(f64::NEG_INFINITY, f64::max);
+            let min_d = corners
+                .iter()
+                .map(|p| {
+                    (p[0] - spec.origin[0]) * spec.normal[0]
+                        + (p[1] - spec.origin[1]) * spec.normal[1]
+                        + (p[2] - spec.origin[2]) * spec.normal[2]
+                })
+                .fold(f64::INFINITY, f64::min);
+            if min_d >= -1e-4 && max_d > 1e-3 {
+                spec = spec.flipped();
+            }
+        }
+        spec
+    }
+
+    pub(super) fn resolve_section_work_plane(
+        &self,
+        document: u64,
+        plane_id: FeatureId,
+    ) -> Result<SectionPlaneSpec, String> {
+        use oblikovati_model::feature::work_plane::WorkPlaneResolver;
+        let workspace = self.files.workspace();
+        let session = workspace
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let frame = self
+            .part_scenes
+            .current(session)?
+            .datum_evaluation()
+            .plane(plane_id)
+            .map_err(|cause| cause.to_string())?;
+        plane_spec_from_sketch_plane(frame)
+    }
+
     pub(in crate::owner) fn pick_section_view_geometry(
         &mut self,
         document: u64,
@@ -109,14 +149,7 @@ impl<
         document: u64,
         face_key: &[u8],
     ) -> Result<Option<SectionPlaneSpec>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         for (_, body) in self.part_scenes.current(session)?.ordered_body_outputs() {
             if let Ok(plane) = body.face_plane(session.history(), guid, face_key) {
                 return plane_spec_from_sketch_plane(plane).map(Some);
@@ -147,6 +180,23 @@ impl<
                 .map(|p| to_clip_plane(p.evaluated()))
                 .collect();
             return Some((mode, planes));
+        }
+        if self
+            .create_features
+            .view_visibility
+            .slice_graphics_active(document)
+            && let Some(edit) = self
+                .active_sketch_edit()
+                .filter(|edit| edit.document == document)
+        {
+            return Some((
+                SectionClipMode::Half,
+                vec![SectionClipPlane {
+                    origin: edit.plane.recipe().origin,
+                    normal: edit.plane.normal(),
+                    u_axis: edit.plane.recipe().x_axis,
+                }],
+            ));
         }
         let stored = self.active_part_section(document)?;
         let planes = stored.planes.into_iter().map(to_clip_plane).collect();

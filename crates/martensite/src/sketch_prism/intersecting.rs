@@ -45,7 +45,7 @@ impl ResolvedRegionList {
     pub(crate) fn build(
         profile: &SketchProfile,
         resolution: Resolution,
-    ) -> Result<std::rc::Rc<Self>, EvaluationFailure> {
+    ) -> Result<std::sync::Arc<Self>, EvaluationFailure> {
         super::region_cache::get_or_build(profile, resolution, || {
             Self::build_uncached(profile, resolution)
         })

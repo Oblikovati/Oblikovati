@@ -217,6 +217,10 @@ fn fixture_with_center_point_and_constrained_line(world: &mut ApplicationWorld) 
 
 #[given("the user is editing the sketch with no command active")]
 fn editing_sketch_no_command(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert!(world.state().sketch_at_ready);
+        return;
+    }
     assert!(world.state().active_spatial_sketch.is_some());
     dispatch_spatial(world, GuiSpatialSketchAction::CancelLine);
 }

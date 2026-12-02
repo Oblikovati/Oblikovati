@@ -21,15 +21,7 @@ use sketch_context::context_target;
 pub use sketch_memory::HeadConstraintMark;
 pub(super) use sketch_memory::{SketchCommandMemory, TriadPick};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Place the running command's next point at typed coordinates, in the document's units.
     /// Example: `owner.precise_point_from_gui(&point)` with X "5" and Y "6".
     pub fn precise_point_from_gui(&mut self, point: &GuiPrecisePoint) -> Result<bool, String> {
@@ -100,11 +92,7 @@ impl<
         Ok([origin[0] + offset[0], origin[1] + offset[1]])
     }
     fn typed_value(&self, document: u64, text: &str, dimension: Dimension) -> Result<f64, String> {
-        self.files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        self.workspace_snapshot(document)?
             .parameters
             .evaluate_scalar_expression(text, dimension)
             .map(|quantity| quantity.value)
@@ -123,11 +111,7 @@ impl<
             .map_err(|cause| cause.to_string())?
             .create_sketch_point(tool.sketch, &placement)
             .map_err(|cause| format!("point {position:?}: {cause}"))?;
-        let generation = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(tool.document)?
             .generation();
         tool.restart(generation);
         self.placement_notice(tool.prompt());
@@ -144,7 +128,7 @@ impl<
             return Ok(());
         };
         let acquired = self.point_vertex_under_pointer(tool, window, pixel)?;
-        let position = acquired.map_or(at, |(position, _)| position);
+        let position = acquired.map_or(self.snap_point_to_grid(tool.document, at), |(p, _)| p);
         self.commit_point(tool, position, acquired.map(|(_, vertex)| vertex))
     }
     /// What the toolbar acts on: any placement command's next point.
@@ -311,11 +295,7 @@ impl<
         let Some(edit) = self.active_sketch_edit() else {
             return Ok(());
         };
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let snapshot = session.snapshot();
         let sketch = snapshot
             .sketches
@@ -449,47 +429,26 @@ impl<
             .map_err(|cause| cause.to_string())
     }
     pub fn sketch_constraint_marks(&self) -> Vec<HeadConstraintMark> {
-        let Some((edit, sketch, selected)) = self.active_sketch_edit().and_then(|edit| {
+        let Some((edit, sketch, picks)) = self.active_sketch_edit().and_then(|edit| {
             let session = self.files.workspace().session(edit.document).ok()?;
             let sketch = session.snapshot().sketches.get(edit.sketch).ok()?.clone();
             let picks = session.selected_sketch_picks(edit.sketch);
-            let show_sel = self.sketch_options.show_constraints_for_selected_objects;
-            let selected = sketch_memory::selected_constraint_entities(&picks, show_sel);
-            Some((edit, sketch, selected))
+            Some((edit, sketch, picks))
         }) else {
             return Vec::new();
         };
-        let show_all = sketch.constraints_shown();
-        let recent = &self.sketch_memory.recent_constraints;
         let suppressed = match self.sketch_tool.as_ref() {
             Some(crate::sketch_tool::SketchToolState::Move(tool)) => tool.suppressed_constraints(),
             _ => &[],
         };
-        let mut marks: Vec<_> = relation_marks(sketch.geometry())
-            .into_iter()
-            .filter(|m| {
-                !sketch.hidden_constraint_glyphs().contains(&m.id)
-                    && !suppressed.contains(&m.id)
-                    && (show_all
-                        || recent.contains(&(edit.sketch, m.id))
-                        || m.related.iter().any(|id| selected.contains(id))
-                        || relation_marks::is_fix_constraint(sketch.geometry(), m.id))
-            })
-            .collect();
-        if show_all {
-            marks.extend(relation_marks::origin_projection_marks(&sketch));
-        }
-        marks
-            .into_iter()
-            .map(|m| HeadConstraintMark {
-                sketch: edit.sketch,
-                constraint: m.id,
-                plane: edit.plane,
-                at: m.at,
-                text: m.text,
-                related: m.related,
-            })
-            .collect()
+        sketch_memory::build_constraint_marks(
+            edit,
+            &sketch,
+            &picks,
+            self.sketch_options.show_constraints_for_selected_objects,
+            &self.sketch_memory.recent_constraints,
+            suppressed,
+        )
     }
 }
 use relation_marks::{cancels_pick, left_press};

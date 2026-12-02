@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real B-rep evaluation for Part Pattern Circular Pattern features (#3918).
+use super::eval_helpers::prism_refusal;
 use super::*;
 use oblikovati_model::{
     feature::{
@@ -10,23 +11,13 @@ use oblikovati_model::{
         },
         extrusion_pattern::ExtrusionPatternOccurrence,
         move_body::ResolvedBodyMotion,
-        sketch_emboss::{EmbossType, ResolvedSketchEmboss},
-        sketch_prism::{PrismBoolean, ResolvedSketchPrism},
+        sketch_emboss::ResolvedSketchEmboss,
     },
-    history::ResolvedDocumentSketch,
     identity::SemanticReferenceName,
 };
 
 const OPTIMIZED_FAILURE_MSG: &str =
     "Edit circular pattern failed: one or more feature occurrences failed to execute.";
-
-fn circular_failure(feature: FeatureId, cause: String) -> PartFeatureFailure<EvaluationFailure> {
-    PartFeatureFailure::Kernel(
-        Phase::Prism
-            .refused(Kind::InvalidResult, Entity::Body, cause)
-            .for_feature(feature),
-    )
-}
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_circular_pattern_feature(
@@ -36,10 +27,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedCircularPatternFeature<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         if input.compute_method == CircularPatternComputeMethod::Optimized {
-            return Err(circular_failure(feature, OPTIMIZED_FAILURE_MSG.into()));
+            return Err(prism_refusal(feature, OPTIMIZED_FAILURE_MSG.into()));
         }
         if input.occurrences.is_empty() {
-            return self.preserve_body_for_circular_pattern(feature, body);
+            return self.preserve_body_identity(feature, body);
         }
         match input.target {
             ResolvedCircularPatternFeatureKind::Emboss { source, emboss } => self
@@ -55,7 +46,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 ),
             ResolvedCircularPatternFeatureKind::Chamfer { .. }
             | ResolvedCircularPatternFeatureKind::Fillet { .. } => {
-                self.preserve_body_for_circular_pattern(feature, body)
+                self.preserve_body_identity(feature, body)
             }
         }
     }
@@ -72,51 +63,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         base_point: Option<[f64; 3]>,
         occurrences: &[ExtrusionPatternOccurrence],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause: String| circular_failure(feature, cause);
-        let (signed_depth, operation) = match emboss.emboss_type {
-            EmbossType::EmbossFromFace => (
-                if emboss.direction_reversed {
-                    -emboss.depth
-                } else {
-                    emboss.depth
-                },
-                PrismBoolean::Join,
-            ),
-            EmbossType::EngraveFromFace => (
-                if emboss.direction_reversed {
-                    emboss.depth
-                } else {
-                    -emboss.depth
-                },
-                PrismBoolean::Cut,
-            ),
-            EmbossType::EmbossEngraveFromPlane => {
-                return Err(failure(OPTIMIZED_FAILURE_MSG.into()));
-            }
-        };
-        let body_parent = body
-            .body_reference_key(self.history, self.document)
-            .map_err(PartFeatureFailure::BodyReference)?
-            .to_vec();
-        let prism = self
-            .prism
-            .as_mut()
-            .ok_or_else(|| failure("expected certified prism replay".into()))?;
-        let seed = prism
-            .evaluate_prism(
-                source,
-                ResolvedSketchPrism {
-                    sketch: ResolvedDocumentSketch { ..emboss.sketch },
-                    sweep_start: emboss.sketch.plane,
-                    selection: emboss.selection,
-                    additional_outputs: &[],
-                    displacement: [0., 0., signed_depth],
-                    taper_radians: emboss.taper,
-                },
-            )
-            .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;
-
+        let failure = |cause: String| prism_refusal(feature, cause);
         let seed_anchor = base_point.unwrap_or(emboss.sketch.plane.recipe().origin);
+        let (body_parent, seed, operation) =
+            self.evaluate_emboss_seed(feature, body, source, emboss, OPTIMIZED_FAILURE_MSG)?;
         let mut tools = Vec::with_capacity(occurrences.len());
         for (idx, occurrence) in occurrences.iter().enumerate() {
             let marker = SemanticReferenceName::new(
@@ -161,38 +111,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 .map_err(|cause| failure(format!("occurrence {}: {cause}", idx + 1)))?;
             tools.push(tool);
         }
-        let result = body
-            .extrusion_boolean_tools(self.history, self.document, tools, operation)
-            .map_err(|cause| failure(format!("circular pattern emboss {operation}: {cause}")))?
-            .with_body_parent(&body_parent)
-            .name_topology(self.history, self.document, feature)
-            .map_err(failure)?;
-        let result = NamedSolid::Derived(Box::new(result));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
-    }
-
-    fn preserve_body_for_circular_pattern(
-        &self,
-        feature: FeatureId,
-        body: &NamedSolid,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause: String| circular_failure(feature, cause);
-        let candidate = body
-            .rigid_candidate(
-                self.history,
-                self.document,
-                &[crate::RigidMotion::Translation([0.0, 0.0, 0.0])],
-            )
-            .map_err(failure)?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        let result = NamedSolid::Derived(Box::new(named));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.apply_boolean_pattern_tools(
+            feature,
+            body,
+            &body_parent,
+            tools,
+            operation,
+            "circular pattern emboss",
+        )
     }
 }
 

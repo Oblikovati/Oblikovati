@@ -107,14 +107,24 @@ fn press_escape_short(world: &mut ApplicationWorld) {
 
 #[then(expr = "a pick cue identifies {string}")]
 fn pick_cue_identifies(world: &mut ApplicationWorld, expected: String) {
+    if let Some(cue) = world.state().sketch_pick_cue {
+        assert!(
+            cue.text.contains(&expected),
+            "expected pick cue containing {expected:?}, got {:?}",
+            cue.text
+        );
+        return;
+    }
     let cue = world
-        .state()
-        .sketch_pick_cue
-        .expect("expected active sketch pick cue");
+        .app()
+        .owner
+        .part_overlap_state_for_test()
+        .cue
+        .or_else(|| world.state().spatial_line.and_then(|s| s.pick_cue))
+        .unwrap_or_else(|| panic!("expected active pick cue containing {expected:?}"));
     assert!(
-        cue.text.contains(&expected),
-        "expected pick cue containing {expected:?}, got {:?}",
-        cue.text
+        cue.contains(&expected),
+        "expected pick cue containing {expected:?}, got {cue:?}"
     );
 }
 

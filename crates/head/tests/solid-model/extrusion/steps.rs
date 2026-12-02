@@ -23,6 +23,18 @@ mod edit_properties;
 #[cfg(target_os = "linux")]
 mod long_feature_history;
 #[cfg(target_os = "linux")]
+mod offset_from_cone;
+#[cfg(target_os = "linux")]
+mod priority_extents;
+#[cfg(target_os = "linux")]
+mod priority_helpers;
+#[cfg(target_os = "linux")]
+mod priority_options;
+#[cfg(target_os = "linux")]
+mod priority_piston;
+#[cfg(target_os = "linux")]
+mod priority_profiles;
+#[cfg(target_os = "linux")]
 mod reference_extent;
 #[cfg(target_os = "linux")]
 mod resume_existing_profile;
@@ -31,6 +43,7 @@ mod sketch_edit_latency;
 mod tangent_arc_loop;
 #[cfg(target_os = "linux")]
 mod taper;
+mod taper_apex;
 mod two_arc_two_line_profile;
 #[cfg(target_os = "linux")]
 mod viewport_chamfer;
@@ -199,6 +212,30 @@ fn uncommitted_rectangle_preview(world: &mut ApplicationWorld) {
 
 #[when("Cancel is clicked")]
 fn cancel_extrusion(world: &mut ApplicationWorld) {
+    if super::diagnostics::window_geometry("Move could not be completed").is_some() {
+        let button = world
+            .run_in_window("Move could not be completed", "Cancel")
+            .center();
+        world.click(super::diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        return;
+    }
+    if super::diagnostics::window_geometry("Rectangular Pattern").is_some() {
+        let button = world
+            .run_in_window("Rectangular Pattern", "Cancel")
+            .center();
+        world.click(super::diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if super::diagnostics::window_geometry("Sketch Diagnostics").is_some() {
+        let button = world.run_in_window("Sketch Diagnostics", "Cancel").center();
+        world.click(super::diagnostics::pointer_pixels(button));
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
     if super::diagnostics::window_geometry("Create Linear Dimension").is_some() {
         world.click_text("Cancel");
         world.pump(Vec::new());

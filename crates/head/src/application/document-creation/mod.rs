@@ -13,15 +13,7 @@ pub(super) use template_material::project_material;
 mod template_material;
 use oblikovati_gui::GuiTemplateUnits;
 pub(crate) use template_material::gui_template_materials;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn create_template_document(
         &mut self,
         template: GuiDocumentTemplate,

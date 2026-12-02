@@ -7,11 +7,11 @@ pub use types::{
 };
 
 use crate::{
-    GuiAuthoringContext, GuiCommandState, GuiShellAction,
+    GuiCommandState, GuiShellAction,
     dockable_window::DockableWindow,
     feature_properties::{
-        FeatureOutputMode, SelectorStyle, SessionPresets, draw_output_section,
-        draw_properties_footer, draw_properties_header,
+        FeatureOutputMode, SelectorStyle, SessionPresets, draw_properties_footer,
+        draw_properties_header,
     },
     icons::GuiRibbonIcons,
 };
@@ -62,64 +62,70 @@ pub(crate) struct CoilDialog {
     request_sketch_plane: bool,
 }
 
-impl DockableWindow for CoilDialog {}
+impl crate::dockable_window::DockableWindow for CoilDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(CoilDialog, "Coil");
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    CoilDialog,
+    GuiShellAction::Coil(GuiCoilAction::Clear),
+    |this| {
+        this.submitted = None;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_sketch_part_sync! {
+    dialog: CoilDialog,
+    action: GuiCoilAction,
+    preview_field: coil_preview,
+    wait_sketch: waiting_for_sketch_doc,
+    request_plane: request_sketch_plane,
+    on_commit: |this, request| {
+        this.presets.record_accepted(CoilPresetFields {
+            method: request.method,
+            pitch: request.pitch,
+            revolutions: request.revolutions,
+            height: request.height,
+            taper: request.taper,
+            handedness: request.handedness,
+        });
+        this.document = None;
+        this.dock.set_open(false);
+    }
+}
 
 impl CoilDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Coil", &self.dock)
-    }
-
-    pub(crate) fn take_sketch_plane_request(&mut self) -> bool {
-        std::mem::take(&mut self.request_sketch_plane)
-    }
-
     pub(super) fn open(&mut self, state: &GuiCommandState, feature: Option<FeatureId>) {
-        let has_existing_body = state
-            .browser
-            .as_ref()
-            .is_some_and(|browser| !browser.bodies.is_empty());
-        let seed =
-            match feature {
-                Some(id) => {
-                    let Some(seed) = state
-                        .browser
-                        .as_ref()
-                        .and_then(|browser| browser.coil_edits.get(&id))
-                    else {
-                        return;
-                    };
-                    seed.clone()
+        let seed = match feature {
+            Some(id) => {
+                let Some(seed) = state
+                    .browser
+                    .as_ref()
+                    .and_then(|browser| browser.coil_edits.get(&id))
+                else {
+                    return;
+                };
+                seed.clone()
+            }
+            None => {
+                if crate::feature_properties::has_no_visible_sketch(state) {
+                    self.waiting_for_sketch_doc = state.document;
+                    self.request_sketch_plane = true;
+                    return;
                 }
-                None => {
-                    if state.browser.as_ref().is_some_and(|browser| {
-                        browser.sketches.iter().all(|sketch| !sketch.visible)
-                    }) {
-                        self.waiting_for_sketch_doc = state.document;
-                        self.request_sketch_plane = true;
-                        return;
-                    }
-                    let mut seed = GuiCoilEditSeed {
-                        output: if has_existing_body {
-                            FeatureOutputMode::Join
-                        } else {
-                            FeatureOutputMode::NewSolid
-                        },
-                        ..Default::default()
-                    };
-                    if let Some(fields) = self.presets.initial_fields() {
-                        seed.method = fields.method;
-                        seed.pitch = fields.pitch;
-                        seed.revolutions = fields.revolutions;
-                        seed.height = fields.height;
-                        seed.taper = fields.taper;
-                        seed.handedness = fields.handedness;
-                    }
-                    seed
+                let mut seed = GuiCoilEditSeed {
+                    output: crate::feature_properties::default_part_output(state),
+                    ..Default::default()
+                };
+                if let Some(fields) = self.presets.initial_fields() {
+                    seed.method = fields.method;
+                    seed.pitch = fields.pitch;
+                    seed.revolutions = fields.revolutions;
+                    seed.height = fields.height;
+                    seed.taper = fields.taper;
+                    seed.handedness = fields.handedness;
                 }
-            };
+                seed
+            }
+        };
         self.feature = feature;
         self.profile_cleared = false;
         self.axis = seed.axis;
@@ -143,57 +149,6 @@ impl CoilDialog {
         self.attempted = None;
         self.submitted = None;
         self.waiting_for_sketch_doc = None;
-    }
-
-    pub(super) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.submitted = None;
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Coil(GuiCoilAction::Clear));
-        }
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if let Some(doc) = self.waiting_for_sketch_doc {
-            if state.document != Some(doc) {
-                self.waiting_for_sketch_doc = None;
-            } else if state.authoring == GuiAuthoringContext::Part
-                && state
-                    .browser
-                    .as_ref()
-                    .is_some_and(|browser| browser.sketches.iter().any(|s| s.visible))
-            {
-                self.waiting_for_sketch_doc = None;
-                self.open(state, None);
-            }
-            return;
-        }
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || !GuiCoilAction::Open.enabled(state) {
-            self.close(actions);
-            return;
-        }
-        if state.coil_preview.is_none()
-            && let Some(request) = self.submitted.take()
-            && state.document_generation != Some(request.generation)
-        {
-            self.presets.record_accepted(CoilPresetFields {
-                method: request.method,
-                pitch: request.pitch,
-                revolutions: request.revolutions,
-                height: request.height,
-                taper: request.taper,
-                handedness: request.handedness,
-            });
-            self.document = None;
-            self.dock.set_open(false);
-        }
     }
 
     pub(crate) fn panel(
@@ -304,30 +259,20 @@ impl CoilDialog {
     }
 
     fn draw_output(&mut self, ui: &Ui, icons: &GuiRibbonIcons, state: &GuiCommandState) {
-        let Some(browser) = &state.browser else {
-            return;
-        };
-        let saved_boolean = self
-            .feature
-            .and_then(|id| browser.coil_edits.get(&id))
-            .is_some_and(|seed| seed.output.boolean().is_some());
-        let boolean_available = saved_boolean
-            || browser
-                .bodies
-                .iter()
-                .filter(|body| Some(body.feature) != self.feature)
-                .count()
-                == 1;
-        let solid_name = format!("Solid{}", browser.bodies.len() + 1);
-        let surface_name = format!("Srf{}", browser.surface_bodies.len() + 1);
-        draw_output_section(
+        let saved_boolean = state.browser.as_ref().is_some_and(|browser| {
+            self.feature
+                .and_then(|id| browser.coil_edits.get(&id))
+                .is_some_and(|seed| seed.output.boolean().is_some())
+        });
+        crate::feature_properties::draw_part_output_section(
             ui,
             icons,
+            state,
+            self.feature,
+            saved_boolean,
             &mut self.boolean_style,
             "coil",
             &mut self.output,
-            boolean_available,
-            (&solid_name, &surface_name),
         );
     }
 

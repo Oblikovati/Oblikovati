@@ -104,6 +104,7 @@ impl<Files: AtomicFiles> DocumentSnapshotTarget for ParameterPackageTarget<'_, F
         parameter_high_water: u64,
         sketch_marks: oblikovati_model::history::SketchReservationMarks,
         feature_high_water: u64,
+        occurrence_high_water: u64,
     ) -> Result<Option<RecipeDigest>, Self::Failure> {
         self.prepared = None;
         let candidate = capture_candidate(
@@ -113,6 +114,7 @@ impl<Files: AtomicFiles> DocumentSnapshotTarget for ParameterPackageTarget<'_, F
             parameter_high_water,
             sketch_marks,
             feature_high_water,
+            occurrence_high_water,
             self.assembly_references.as_ref(),
         )?;
         let candidate = self.named_candidate(candidate);
@@ -190,6 +192,7 @@ impl Error for SnapshotPackageError {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn capture_candidate(
     original: &DocumentPackage,
     snapshot: &DocumentSnapshot,
@@ -197,6 +200,7 @@ fn capture_candidate(
     parameter_high_water: u64,
     sketch_marks: oblikovati_model::history::SketchReservationMarks,
     feature_high_water: u64,
+    occurrence_high_water: u64,
     assembly_references: Option<&BTreeSet<String>>,
 ) -> Result<DocumentPackage, SnapshotPackageError> {
     snapshot
@@ -207,6 +211,7 @@ fn capture_candidate(
         snapshot,
         sketch_marks,
         feature_high_water,
+        occurrence_high_water,
         assembly_references,
     )?
     .with_derived_reservations(derived_high_water)
@@ -225,6 +230,7 @@ fn capture_nonparameter_sections(
     snapshot: &DocumentSnapshot,
     sketch_marks: oblikovati_model::history::SketchReservationMarks,
     feature_high_water: u64,
+    occurrence_high_water: u64,
     assembly_references: Option<&BTreeSet<String>>,
 ) -> Result<DocumentPackage, SnapshotPackageError> {
     if snapshot.part_design_views.is_some() {
@@ -241,8 +247,12 @@ fn capture_nonparameter_sections(
     }
     let candidate = match &snapshot.assembly {
         Some(occurrences) => match assembly_references {
-            Some(names) => original.with_owned_assembly_occurrences(occurrences, names),
-            None => original.with_assembly_occurrences(occurrences),
+            Some(names) => original.with_owned_assembly_occurrences_and_mark(
+                occurrences,
+                names,
+                occurrence_high_water,
+            ),
+            None => original.with_assembly_occurrences_and_mark(occurrences, occurrence_high_water),
         }
         .map_err(SnapshotPackageError::Codec)?,
         None => original.clone(),

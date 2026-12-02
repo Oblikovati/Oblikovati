@@ -8,11 +8,11 @@ pub use types::{
 };
 
 use crate::{
-    GuiAuthoringContext, GuiCommandState, GuiShellAction,
+    GuiCommandState, GuiShellAction,
     dockable_window::DockableWindow,
     feature_properties::{
-        FeatureOutputMode, SelectorStyle, SessionPresets, draw_output_section,
-        draw_properties_footer, draw_properties_header,
+        FeatureOutputMode, SelectorStyle, SessionPresets, draw_properties_footer,
+        draw_properties_header,
     },
     icons::{GuiRibbonIcons, IconGlyph},
     parameters::GuiParameterEditor,
@@ -80,29 +80,51 @@ pub(crate) struct RevolveDialog {
     requested: bool,
 }
 
-impl DockableWindow for RevolveDialog {}
+impl crate::dockable_window::DockableWindow for RevolveDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(RevolveDialog, "Revolution");
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    RevolveDialog,
+    GuiShellAction::Revolve(GuiRevolveAction::Clear),
+    |this| {
+        this.submitted = None;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_sketch_part_sync! {
+    dialog: RevolveDialog,
+    action: GuiRevolveAction,
+    preview_field: revolve_preview,
+    pre: |this, state| {
+        if std::mem::take(&mut this.requested) && GuiRevolveAction::Open.enabled(state) {
+            this.open(state, None);
+        }
+    },
+    wait_sketch: waiting_for_sketch_doc,
+    request_plane: request_sketch_plane,
+    on_commit: |this, request| {
+        this.presets.record_accepted(RevolvePresetFields {
+            extent: request.extent,
+            direction: request.direction,
+            angle: request.angle,
+            second_angle: request.second_angle,
+        });
+        if std::mem::take(&mut this.apply_and_new) {
+            this.axis = None;
+            this.profile_cleared = true;
+            this.attempted = None;
+        } else {
+            this.document = None;
+            this.dock.set_open(false);
+        }
+    }
+}
 
 impl RevolveDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Revolution", &self.dock)
-    }
-
     pub(crate) fn request_open(&mut self) {
         self.requested = true;
     }
 
-    pub(crate) fn take_sketch_plane_request(&mut self) -> bool {
-        std::mem::take(&mut self.request_sketch_plane)
-    }
-
     pub(super) fn open(&mut self, state: &GuiCommandState, feature: Option<FeatureId>) {
-        let has_existing_body = state
-            .browser
-            .as_ref()
-            .is_some_and(|browser| !browser.bodies.is_empty());
         let seed = match feature {
             Some(id) => {
                 let Some(seed) = state
@@ -116,11 +138,7 @@ impl RevolveDialog {
             }
             None => {
                 let mut seed = GuiRevolveEditSeed {
-                    output: if has_existing_body {
-                        FeatureOutputMode::Join
-                    } else {
-                        FeatureOutputMode::NewSolid
-                    },
+                    output: crate::feature_properties::default_part_output(state),
                     ..Default::default()
                 };
                 if let Some(fields) = self.presets.initial_fields() {
@@ -133,9 +151,8 @@ impl RevolveDialog {
             }
         };
         if feature.is_none()
-            && state.browser.as_ref().is_some_and(|browser| {
-                browser.sketches.iter().all(|sketch| !sketch.visible) && browser.bodies.is_empty()
-            })
+            && crate::feature_properties::has_no_visible_sketch(state)
+            && state.browser.as_ref().is_some_and(|b| b.bodies.is_empty())
         {
             self.waiting_for_sketch_doc = state.document;
             self.request_sketch_plane = true;
@@ -155,64 +172,6 @@ impl RevolveDialog {
         self.attempted = None;
         self.submitted = None;
         self.waiting_for_sketch_doc = None;
-    }
-
-    pub(super) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.submitted = None;
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Revolve(GuiRevolveAction::Clear));
-        }
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if std::mem::take(&mut self.requested) && GuiRevolveAction::Open.enabled(state) {
-            self.open(state, None);
-        }
-        if let Some(doc) = self.waiting_for_sketch_doc {
-            if state.document != Some(doc) {
-                self.waiting_for_sketch_doc = None;
-            } else if state.authoring == GuiAuthoringContext::Part
-                && state
-                    .browser
-                    .as_ref()
-                    .is_some_and(|browser| browser.sketches.iter().any(|s| s.visible))
-            {
-                self.waiting_for_sketch_doc = None;
-                self.open(state, None);
-            }
-            return;
-        }
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || !GuiRevolveAction::Open.enabled(state) {
-            self.close(actions);
-            return;
-        }
-        if state.revolve_preview.is_none()
-            && let Some(request) = self.submitted.take()
-            && state.document_generation != Some(request.generation)
-        {
-            self.presets.record_accepted(RevolvePresetFields {
-                extent: request.extent,
-                direction: request.direction,
-                angle: request.angle,
-                second_angle: request.second_angle,
-            });
-            if std::mem::take(&mut self.apply_and_new) {
-                self.axis = None;
-                self.profile_cleared = true;
-                self.attempted = None;
-            } else {
-                self.document = None;
-                self.dock.set_open(false);
-            }
-        }
     }
 
     pub(crate) fn panel(
@@ -252,7 +211,7 @@ impl RevolveDialog {
             return;
         }
 
-        crate::widget_abi::fit_viewport_properties(ui, "Revolution", area, [280., 530.]);
+        crate::widget_abi::fit_viewport_properties(ui, "Revolution", area, [280., 620.]);
         let _border = crate::theme::property_window_border(ui);
         Self::dockable_window(ui, "Revolution", &mut keep_open)
             .scroll_bar(false)
@@ -392,30 +351,20 @@ impl RevolveDialog {
     }
 
     fn draw_output(&mut self, ui: &Ui, icons: &GuiRibbonIcons, state: &GuiCommandState) {
-        let Some(browser) = &state.browser else {
-            return;
-        };
-        let saved_boolean = self
-            .feature
-            .and_then(|id| browser.revolve_edits.get(&id))
-            .is_some_and(|seed| seed.output.boolean().is_some());
-        let boolean_available = saved_boolean
-            || browser
-                .bodies
-                .iter()
-                .filter(|body| Some(body.feature) != self.feature)
-                .count()
-                == 1;
-        let solid_name = format!("Solid{}", browser.bodies.len() + 1);
-        let surface_name = format!("Srf{}", browser.surface_bodies.len() + 1);
-        draw_output_section(
+        let saved_boolean = state.browser.as_ref().is_some_and(|browser| {
+            self.feature
+                .and_then(|id| browser.revolve_edits.get(&id))
+                .is_some_and(|seed| seed.output.boolean().is_some())
+        });
+        crate::feature_properties::draw_part_output_section(
             ui,
             icons,
+            state,
+            self.feature,
+            saved_boolean,
             &mut self.boolean_style,
             "revolve",
             &mut self.output,
-            boolean_available,
-            (&solid_name, &surface_name),
         );
     }
 

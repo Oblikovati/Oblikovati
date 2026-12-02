@@ -1,47 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `features/sketch` on the same native window and owner as the application scenarios.
 use super::*;
-#[path = "arc-center-point/steps.rs"]
-mod arc_center_point;
-#[path = "arc-tangent/steps.rs"]
-mod arc_tangent;
-#[path = "arc-three-point/steps.rs"]
-mod arc_three_point;
-#[path = "auto-dimension/steps.rs"]
-mod auto_dimension;
-#[path = "bridge-curve/steps.rs"]
-mod bridge_curve;
-#[path = "centerline/steps.rs"]
-mod centerline;
-#[cfg(target_os = "linux")]
-#[path = "chamfer/advanced_steps.rs"]
-mod chamfer_advanced_steps;
-#[cfg(target_os = "linux")]
-#[path = "chamfer/core_steps.rs"]
-mod chamfer_core_steps;
-#[cfg(target_os = "linux")]
-#[path = "chamfer/helpers.rs"]
-mod chamfer_helpers;
-#[path = "circle-center-point/steps.rs"]
-mod circle_center_point;
-#[path = "circle-tangent/steps.rs"]
-mod circle_tangent;
-#[path = "coincident/context.rs"]
-mod coincident_context;
-#[path = "coincident/fixtures.rs"]
-mod coincident_fixtures;
-#[path = "coincident/junction.rs"]
-mod coincident_junction;
-#[path = "coincident/move_relation.rs"]
-mod coincident_move_relation;
-#[path = "coincident/multi_move.rs"]
-mod coincident_multi_move;
-#[path = "coincident/overlap.rs"]
-mod coincident_overlap;
-#[path = "coincident/points.rs"]
-mod coincident_points;
-#[path = "coincident/segments.rs"]
-mod coincident_segments;
+include!("extra_feature_modules.rs");
 #[cfg(target_os = "linux")]
 #[path = "collinear/ellipse.rs"]
 mod collinear_ellipse;
@@ -89,10 +49,16 @@ mod copy_helpers;
 mod copy_hourglass_steps;
 #[path = "copy/precise_steps.rs"]
 mod copy_precise_steps;
+#[path = "create-block/mod.rs"]
+mod create_block;
 #[path = "degrees-of-freedom/steps.rs"]
 mod degrees_of_freedom;
 #[path = "dimension-aligned/steps.rs"]
 mod dimension_aligned;
+#[path = "dimension-angular/steps.rs"]
+mod dimension_angular;
+#[path = "dimension-arc-length/steps.rs"]
+mod dimension_arc_length;
 #[path = "dimension-diameter/steps.rs"]
 mod dimension_diameter;
 #[path = "dimension-driven/steps.rs"]
@@ -108,6 +74,10 @@ pub(super) mod dimension_label_overlap;
 mod dimension_linear;
 #[path = "dimension-radius/steps.rs"]
 mod dimension_radius;
+#[path = "dimension-settings/steps.rs"]
+mod dimension_settings;
+#[path = "edit-coordinate-system/mod.rs"]
+mod edit_coordinate_system;
 #[path = "ellipse/steps.rs"]
 mod ellipse;
 #[cfg(target_os = "linux")]
@@ -119,10 +89,20 @@ mod equal_circles;
 #[cfg(target_os = "linux")]
 #[path = "equal/fixtures.rs"]
 mod equal_fixtures;
-#[path = "explode-block/steps.rs"]
+#[path = "equation-curve/creation_steps.rs"]
+mod equation_curve_creation_steps;
+#[path = "equation-curve/editing_steps.rs"]
+mod equation_curve_editing_steps;
+#[path = "equation-curve/helpers.rs"]
+mod equation_curve_helpers;
+#[path = "equation-curve/polar_steps.rs"]
+mod equation_curve_polar_steps;
+#[path = "equation-curve/selection_context_steps.rs"]
+mod equation_curve_selection_context_steps;
+#[path = "equation-curve/selection_steps.rs"]
+mod equation_curve_selection_steps;
+#[path = "explode-block/mod.rs"]
 mod explode_block;
-#[path = "explode-block/history.rs"]
-mod explode_block_history;
 #[path = "extend/steps.rs"]
 mod extend;
 #[cfg(target_os = "linux")]
@@ -144,6 +124,12 @@ mod fix_move_steps;
 pub(super) mod fixtures;
 #[path = "fixtures_midpoint.rs"]
 mod fixtures_midpoint;
+#[path = "geometry-format/mod.rs"]
+mod geometry_format;
+#[path = "geometry-properties/steps.rs"]
+mod geometry_properties;
+#[path = "geometry-text/mod.rs"]
+mod geometry_text;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/fixtures.rs"]
 mod horizontal_fixtures;
@@ -153,6 +139,10 @@ mod horizontal_points;
 #[cfg(target_os = "linux")]
 #[path = "horizontal/targets.rs"]
 mod horizontal_targets;
+#[path = "image/mod.rs"]
+pub(super) mod image;
+#[path = "insert-block/mod.rs"]
+mod insert_block;
 #[path = "line/steps.rs"]
 mod line;
 #[path = "line-midpoint/native.rs"]
@@ -173,16 +163,26 @@ mod mirror_persistence_steps;
 mod move_cancel;
 #[path = "move/close.rs"]
 mod move_close;
+#[path = "move/ellipse_steps.rs"]
+mod move_ellipse_steps;
 #[path = "move/fade.rs"]
 mod move_fade;
+#[path = "move/helpers.rs"]
+mod move_helpers;
+#[path = "move/hourglass_steps.rs"]
+mod move_hourglass_steps;
 #[path = "move/mixed.rs"]
 mod move_mixed;
 #[path = "move/pin.rs"]
 mod move_pin;
 #[path = "move/polar.rs"]
 mod move_polar;
+#[path = "move/policy_steps.rs"]
+mod move_policy_steps;
 #[path = "move/precise.rs"]
 mod move_precise;
+#[path = "move/rectangle_steps.rs"]
+mod move_rectangle_steps;
 #[path = "move/reset.rs"]
 mod move_reset;
 #[path = "new-sketch/steps.rs"]
@@ -216,6 +216,10 @@ mod parallel_fixtures;
 #[cfg(target_os = "linux")]
 #[path = "parallel/history.rs"]
 mod parallel_history;
+#[path = "pattern-circular/mod.rs"]
+mod pattern_circular;
+#[path = "pattern-rectangular/mod.rs"]
+mod pattern_rectangular;
 #[cfg(target_os = "linux")]
 #[path = "perpendicular/ellipse.rs"]
 mod perpendicular_ellipse;
@@ -227,6 +231,8 @@ mod perpendicular_fixtures;
 mod perpendicular_lines;
 #[path = "point/steps.rs"]
 mod point;
+#[path = "points-import/mod.rs"]
+mod points_import;
 #[cfg(target_os = "linux")]
 #[path = "polygon/dimension_steps.rs"]
 mod polygon_dimension_steps;
@@ -247,6 +253,16 @@ mod polygon_placement_steps;
 mod polygon_validation_steps;
 #[path = "precise-input/steps.rs"]
 mod precise_input;
+#[path = "project-cut-edges/mod.rs"]
+mod project_cut_edges;
+#[path = "project-dwg-geometry/mod.rs"]
+mod project_dwg_geometry;
+#[path = "project-flat-pattern/mod.rs"]
+mod project_flat_pattern;
+#[path = "project-geometry/mod.rs"]
+mod project_geometry;
+#[path = "project-to-3d-sketch/mod.rs"]
+mod project_to_3d_sketch;
 #[path = "rectangle-center/steps.rs"]
 mod rectangle_center;
 #[path = "rectangle-three-point/steps.rs"]
@@ -255,6 +271,8 @@ mod rectangle_three_point;
 mod rectangle_three_point_center;
 #[path = "rectangle-two-point/steps.rs"]
 mod rectangle_two_point;
+#[path = "region-properties/mod.rs"]
+mod region_properties;
 #[path = "rotate/constraint_steps.rs"]
 mod rotate_constraint_steps;
 #[path = "rotate/core_steps.rs"]
@@ -277,12 +295,23 @@ mod scale_measure_steps;
 mod scale_policy_steps;
 #[path = "scale/prompt_steps.rs"]
 mod scale_prompt_steps;
+#[path = "shared-tool-lifecycle/steps.rs"]
+mod shared_tool_lifecycle;
+#[path = "sketch-doctor/mod.rs"]
+mod sketch_doctor;
+#[path = "sketch-preferences/auto_scale.rs"]
+mod sketch_preferences_auto_scale;
 #[path = "sketch-preferences/axes.rs"]
 mod sketch_preferences_axes;
 #[path = "sketch-preferences/hud.rs"]
 mod sketch_preferences_hud;
 #[path = "sketch-visibility/steps.rs"]
 mod sketch_visibility;
+#[path = "slot-arc/mod.rs"]
+mod slot_arc;
+#[cfg(target_os = "linux")]
+#[path = "slot-center-point-arc/mod.rs"]
+mod slot_center_point_arc;
 #[cfg(target_os = "linux")]
 #[path = "slot-center-point/edit_steps.rs"]
 mod slot_center_point_edit_steps;
@@ -328,6 +357,10 @@ mod smooth_helpers;
 #[cfg(target_os = "linux")]
 #[path = "smooth/splines.rs"]
 mod smooth_splines;
+#[path = "snap-to-grid/steps.rs"]
+mod snap_to_grid;
+#[path = "spline-control-vertex/mod.rs"]
+pub(in crate::native::gui_loop_tests::application_bdd) mod spline_control_vertex;
 #[path = "spline-interpolation/steps.rs"]
 mod spline_interpolation;
 #[path = "split/steps.rs"]
@@ -393,69 +426,11 @@ mod vertical_points;
 mod vertical_targets;
 
 #[path = "viewport-entity-interaction/steps.rs"]
-mod viewport_entity_interaction;
+pub(in crate::native::gui_loop_tests::application_bdd) mod viewport_entity_interaction;
 
-/// Features the gate requires; each is one finished folder under `features/sketch`.
-const ACCEPTED_FEATURES: &[&str] = &[
-    "arc-center-point",
-    "arc-tangent",
-    "arc-three-point",
-    "auto-dimension",
-    "bridge-curve",
-    "centerline",
-    "chamfer",
-    "circle-center-point",
-    "circle-tangent",
-    "coincident",
-    "collinear",
-    "concentric",
-    "constraint-settings",
-    "constraint-state-display",
-    "construction",
-    "copy",
-    "degrees-of-freedom",
-    "dimension-aligned",
-    "dimension-diameter",
-    "dimension-driven",
-    "dimension-edit",
-    "dimension-expression",
-    "dimension-linear",
-    "dimension-radius",
-    "ellipse",
-    "equal",
-    "extend",
-    "fillet",
-    "fix",
-    "horizontal",
-    "line",
-    "line-midpoint",
-    "mirror",
-    "new-sketch",
-    "offset",
-    "parallel",
-    "perpendicular",
-    "point",
-    "polygon",
-    "precise-input",
-    "rectangle-center",
-    "rectangle-three-point",
-    "rectangle-three-point-center",
-    "rectangle-two-point",
-    "rotate",
-    "scale",
-    "slot-center-point",
-    "slot-center-to-center",
-    "slot-overall",
-    "smooth",
-    "spline-interpolation",
-    "split",
-    "stretch",
-    "symmetric",
-    "tangent",
-    "text",
-    "trim",
-    "vertical",
-];
+#[path = "accepted_features.rs"]
+mod accepted_features;
+use accepted_features::ACCEPTED_FEATURES;
 #[test]
 fn sketch_step_binding_diagnostic() {
     super::binding_inventory::report_step_bindings(

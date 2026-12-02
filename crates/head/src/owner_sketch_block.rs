@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The block dialog uses the document's checked selection and typed sketch API.
+#[path = "owner_sketch_block_edit.rs"]
+pub(super) mod edit;
 use super::*;
+pub(super) use edit::BlockDialogState;
 use oblikovati_session::selection::{SelectionClickMode, SketchPickTarget};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn select_inference_geometry(
         &mut self,
         entities: Option<&[u64]>,
@@ -56,6 +51,7 @@ impl<
                 SelectionClickMode::Toggle,
             )?;
         }
+        self.publish_selection_count(edit)?;
         Ok(true)
     }
     pub(super) fn set_active_inference_scope(
@@ -82,6 +78,7 @@ impl<
             .sketch()
             .set_inference_scope(scope)
             .map_err(|error| error.to_string())?;
+        self.command_notice = Some(DesktopCommandNotice::Ready);
         Ok(true)
     }
     pub(super) fn select_browser_block(
@@ -121,11 +118,17 @@ impl<
             .ok_or("block selection: expected an active sketch")?;
         self.store_sketch_click(edit, None, SelectionClickMode::Replace)?;
         self.block_selection = Some(edit);
-        self.block_created = None;
+        self.block_dialog.created = None;
+        self.block_dialog.insertion_point = None;
+        self.block_dialog.insertion_point_pick_active = false;
+        self.block_dialog.create_failure = None;
         Ok(true)
     }
     fn end_block_selection(&mut self) -> Result<bool, String> {
         let old = self.block_selection.take();
+        self.block_dialog.insertion_point = None;
+        self.block_dialog.insertion_point_pick_active = false;
+        self.block_dialog.create_failure = None;
         if let Some(edit) = old
             && self.active_sketch_edit() == Some(edit)
         {
@@ -139,7 +142,7 @@ impl<
             .sketch()
             .create_block_definition(&request)
             .map_err(|cause| cause.to_string())?;
-        self.block_created = Some(name.into());
+        self.block_dialog.created = Some(name.into());
         Ok(true)
     }
     pub(super) fn explode_browser_sketch_block(
@@ -150,11 +153,7 @@ impl<
     ) -> Result<bool, String> {
         let edit = self.active_sketch_edit().filter(|edit| edit.document == document && edit.sketch == sketch)
             .ok_or_else(|| format!("block instance {instance:?} in sketch {sketch:?}: expected the active edited sketch"))?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let sketch_index =
             crate::sketch_geometric::wire_sketch_index(&session.snapshot().sketches, sketch)?;
         let request = oblikovati_api::wire::ExplodeSketchBlockArgs {
@@ -195,11 +194,7 @@ impl<
             .active_sketch_edit()
             .filter(|edit| Some(*edit) == self.block_selection)
             .ok_or("create block: expected the active block selection")?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let index =
             crate::sketch_geometric::wire_sketch_index(&session.snapshot().sketches, edit.sketch)?;
         let entities: Vec<_> = session

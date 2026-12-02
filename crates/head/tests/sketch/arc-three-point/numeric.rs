@@ -195,6 +195,10 @@ fn upper_bowed(_: &mut ApplicationWorld) {
 }
 #[when("the user measure its curve")]
 fn measure_its_curve(world: &mut ApplicationWorld) {
+    if !world.state().sketch_block_names.is_empty() {
+        super::super::create_block::measure_block_curve(world);
+        return;
+    }
     measure_arc(world);
 }
 #[then("length is 9.459 mm and sweep is 90.33 degrees")]

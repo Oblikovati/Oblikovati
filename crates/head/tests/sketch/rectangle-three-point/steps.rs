@@ -85,7 +85,7 @@ fn ready_none(world: &mut ApplicationWorld) {
 // rectangle-three-point-07
 #[given("an editable sketch")]
 fn editable(world: &mut ApplicationWorld) {
-    world.start_empty_sketch();
+    world.ensure_editable_sketch();
 }
 #[when("the user select distinct first and second corners through Three Point Rectangle")]
 fn first_and_second(world: &mut ApplicationWorld) {

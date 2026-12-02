@@ -198,6 +198,10 @@ fn candidate_list_has_constraint_then_point(world: &mut ApplicationWorld) {
 
 #[when("the user chooses the Constraint entry")]
 fn choose_constraint_entry(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        crate::native::gui_loop_tests::application_bdd::sketch::viewport_entity_interaction::junctions_and_choosers::choose_constraint_entry_2d(world);
+        return;
+    }
     dispatch_spatial(world, GuiSpatialSketchAction::SelectCandidate(0));
 }
 
@@ -244,6 +248,13 @@ fn constraint_context_displays_items(world: &mut ApplicationWorld) {
 #[when("the user presses Escape to dismiss the context menu")]
 fn press_escape_dismiss_context_menu(world: &mut ApplicationWorld) {
     press_key(world, ViewportPhysicalKey::Escape);
+    if world
+        .state()
+        .spatial_line
+        .is_some_and(|st| st.hovered_axis_constraint.is_some() || st.hovered_line.is_some())
+    {
+        press_key(world, ViewportPhysicalKey::Escape);
+    }
 }
 
 #[when("the user clicks the same point")]
@@ -286,6 +297,17 @@ fn press_f8_show_constraints(world: &mut ApplicationWorld) {
 
 #[then("the point is no longer selected")]
 fn point_no_longer_selected(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert!(
+            !world
+                .state()
+                .sketch_selection
+                .entities
+                .iter()
+                .any(|(_, id)| world.edited_geometry().point(*id).is_ok())
+        );
+        return;
+    }
     assert!(spatial_state(world).selected_point.is_none());
 }
 

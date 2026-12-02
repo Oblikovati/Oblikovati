@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview and commit a Shell from current named face selections (#4106).
-use super::*;
 use oblikovati_api::wire::featureargs::Shell;
 use oblikovati_gui::GuiShellFeatureRequest;
 
@@ -10,15 +9,7 @@ struct ShellInputs {
     request: Shell,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     fn shell_input(&self, request: &GuiShellFeatureRequest) -> Result<ShellInputs, String> {
         self.require_browser_document(request.document)?;
         let workspace = self.files.workspace();
@@ -67,11 +58,7 @@ impl<
     ) -> Result<bool, String> {
         self.clear_extrusion_preview();
         let input = self.shell_input(request)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(request.document)?;
         let prepared = oblikovati_automation::prepare_shell(
             session.snapshot(),
             input.body,

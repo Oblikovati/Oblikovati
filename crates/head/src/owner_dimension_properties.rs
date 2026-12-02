@@ -12,15 +12,7 @@ use oblikovati_model::{
     sketch::SketchConstraintId,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn open_dimension_properties(&mut self) -> Result<bool, String> {
         let Some(document) = self.files.workspace().active_document() else {
             return Err("Dimension Properties: expected an active document".into());
@@ -28,11 +20,7 @@ impl<
         let Some(edit) = self.active_sketch_edit() else {
             return Err("Dimension Properties: expected an active sketch edit".into());
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let constraint_id = session
             .selected_sketch_picks(edit.sketch)
             .into_iter()
@@ -105,6 +93,7 @@ impl<
             precision: state.annotations.precision,
             tolerance: state.tolerance.clone(),
             model_value_type: state.model_value_type,
+            decimal_comma: self.decimal_comma,
             document_settings: GuiDocumentDimensionSettings {
                 dimension_display_type: settings.dimension_display_type,
                 linear_dimension_precision: settings.linear_dimension_precision,
@@ -121,11 +110,7 @@ impl<
         &mut self,
         edit: &GuiDimensionPropertiesEdit,
     ) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let current_name = session
             .snapshot()
             .parameters
@@ -215,6 +200,46 @@ impl<
                     .clone_from(&settings.linear_standard_tolerance);
                 next.angular_standard_tolerance
                     .clone_from(&settings.angular_standard_tolerance);
+                apply_settings_and_properties(snapshot, next)
+            })
+            .map_err(|cause| cause.to_string())?;
+        Ok(true)
+    }
+
+    /// Configure whether dimension values format with a decimal comma.
+    pub fn set_decimal_comma(&mut self, enabled: bool) {
+        self.decimal_comma = enabled;
+    }
+
+    pub(in crate::owner) fn dimension_display_type(
+        &self,
+    ) -> oblikovati_api::types::DimensionDisplayType {
+        let Some(document) = self.files.workspace().active_document() else {
+            return oblikovati_api::types::DIMENSION_DISPLAY_VALUE;
+        };
+        let Ok(session) = self.files.workspace().session(document) else {
+            return oblikovati_api::types::DIMENSION_DISPLAY_VALUE;
+        };
+        session
+            .snapshot()
+            .parameters
+            .settings()
+            .dimension_display_type
+    }
+
+    pub(super) fn set_dimension_display_type(
+        &mut self,
+        mode: oblikovati_api::types::DimensionDisplayType,
+    ) -> Result<bool, String> {
+        let Some(document) = self.files.workspace().active_document() else {
+            return Err("Dimension Display: expected an active document".into());
+        };
+        self.files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run("Dimension Display", |snapshot, _| {
+                let mut next = snapshot.parameters.settings().clone();
+                next.dimension_display_type = mode;
                 apply_settings_and_properties(snapshot, next)
             })
             .map_err(|cause| cause.to_string())?;

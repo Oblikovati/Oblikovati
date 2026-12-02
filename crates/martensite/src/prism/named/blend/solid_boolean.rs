@@ -45,10 +45,13 @@ pub(super) fn build_boolean_candidate(
     kind: PrismBoolean,
     operation: &str,
 ) -> Result<BlendCandidate, BooleanFailure> {
-    build_boolean_candidate_with_properties(input, history, document, tools, kind, operation, None)
-        .map(|(candidate, _)| candidate)
+    build_boolean_candidate_with_properties(
+        input, history, document, tools, kind, operation, None, None,
+    )
+    .map(|(candidate, _)| candidate)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn build_boolean_candidate_with_properties(
     input: BlendInputTopology<'_>,
     history: &DocumentEditHistory,
@@ -57,21 +60,28 @@ pub(super) fn build_boolean_candidate_with_properties(
     kind: PrismBoolean,
     operation: &str,
     cached_before: Option<&crate::ReleaseProbeProperties>,
+    cached_face_volumes: Option<&incremental_check::FaceVolumeCache>,
 ) -> Result<(BlendCandidate, crate::ReleaseProbeProperties), BooleanFailure> {
     let mut copier = crate::checked_shape::copy_shape(input.body, &format!("{operation} input"))
         .map_err(|error| error.to_string())?;
     let copied = copy_named_sources(&mut copier, input.source)?;
+    let remapped_face_volumes =
+        cached_face_volumes.map(|cache| cache.remap_through_copy(&mut copier));
     let target = copier.shape().map_err(|error| error.to_string())?;
+    let target_snapshot =
+        incremental_check::TargetTopologySnapshot::capture(target, &format!("{operation} input"))?;
     let boolean = performed_boolean(target, &tools, kind)
         .map_err(|error| format!("{operation}: expected completed Boolean operation: {error}"))?;
-    let (shape, achieved_tolerance, after) = checked_boolean(
+    let (shape, achieved_tolerance, after, next_face_volumes) = checked_boolean(
         target,
+        &target_snapshot,
         &boolean,
         input.resolution,
         &tools,
         kind,
         operation,
         cached_before,
+        remapped_face_volumes.as_ref(),
     )?;
     let mut records = boolean_history(&boolean, copied, false)?;
     for tool in tools {
@@ -90,6 +100,10 @@ pub(super) fn build_boolean_candidate_with_properties(
             inherited_splits: input.inherited_splits,
             document,
             scope: history.evaluation_scope(),
+            cached_properties: Some(incremental_check::CachedBooleanProperties {
+                properties: after.clone(),
+                face_volumes: Some(next_face_volumes),
+            }),
         },
         after,
     ))
@@ -118,15 +132,26 @@ fn performed_boolean(
     Ok(boolean)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn checked_boolean(
     target: &Shape,
+    target_snapshot: &incremental_check::TargetTopologySnapshot,
     boolean: &BRepAlgoAPIBooleanOperation,
     resolution: Option<PrismResolution>,
     tools: &[BooleanTool],
     kind: PrismBoolean,
     operation: &str,
     cached_before: Option<&crate::ReleaseProbeProperties>,
-) -> Result<(Shape, PrismAchievedTolerance, crate::ReleaseProbeProperties), BooleanFailure> {
+    remapped_face_volumes: Option<&incremental_check::FaceVolumeCache>,
+) -> Result<
+    (
+        Shape,
+        PrismAchievedTolerance,
+        crate::ReleaseProbeProperties,
+        std::sync::Arc<incremental_check::FaceVolumeCache>,
+    ),
+    BooleanFailure,
+> {
     if !boolean.is_done() || boolean.has_errors() || boolean.has_warnings() {
         return Err(format!(
             "{operation}: expected a completed Boolean without errors or warnings (done={}, errors={}, warnings={})",
@@ -136,8 +161,11 @@ fn checked_boolean(
         ).into());
     }
     let result = single_solid(boolean.shape(), operation)?;
-    crate::checked_shape::require_geometry(&result, &format!("{operation} result"))
-        .map_err(|error| error.to_string())?;
+    incremental_check::validate_boolean_geometry(
+        target_snapshot,
+        &result,
+        &format!("{operation} result"),
+    )?;
     validate_result_faces(target, &result, operation)?;
     let resolved_tools = tools
         .iter()
@@ -152,8 +180,11 @@ fn checked_boolean(
         None => crate::checked_shape::analytic_properties(target, &format!("{operation} input"))
             .map_err(|error| error.to_string())?,
     };
-    let after = crate::checked_shape::analytic_properties(&result, &format!("{operation} result"))
-        .map_err(|error| error.to_string())?;
+    let (after, next_face_volumes) = incremental_check::incremental_analytic_properties(
+        &result,
+        remapped_face_volumes,
+        &format!("{operation} result"),
+    )?;
     let changed = match kind {
         PrismBoolean::Cut => after.volume > 0. && after.volume < before.volume,
         PrismBoolean::Join => after.volume > before.volume,
@@ -175,7 +206,7 @@ fn checked_boolean(
         }
         return Err(message.into());
     }
-    Ok((result, achieved, after))
+    Ok((result, achieved, after, next_face_volumes))
 }
 
 fn validate_result_faces(target: &Shape, result: &Shape, operation: &str) -> Result<(), String> {
@@ -216,12 +247,17 @@ fn single_solid(result: &Shape, operation: &str) -> Result<Shape, String> {
     }
     let solid = solids[0].clone();
     for kind in [ShapeEnum::Face, ShapeEnum::Edge, ShapeEnum::Vertex] {
-        let all = entities(result, kind)?;
-        let retained = entities(&solid, kind)?;
-        if all.len() != retained.len()
-            || all
-                .iter()
-                .any(|item| !retained.iter().any(|other| item.is_same(other)))
+        let mut all = IndexedMapOfShape::default();
+        topexp::map_shapes_of_type(result, kind, &mut all).map_err(|error| error.to_string())?;
+        let mut retained = IndexedMapOfShape::default();
+        topexp::map_shapes_of_type(&solid, kind, &mut retained)
+            .map_err(|error| error.to_string())?;
+        if all.extent() != retained.extent()
+            || (1..=all.extent()).any(|index| {
+                all.find_key(index)
+                    .map(|item| retained.find_index(item) == 0)
+                    .unwrap_or(true)
+            })
         {
             return Err(format!(
                 "{operation} result {kind:?}: expected all result entities in the single solid"
@@ -301,16 +337,20 @@ mod tests {
             sources: Vec::new(),
             resolution: None,
         }];
+        let target_snapshot =
+            incremental_check::TargetTopologySnapshot::capture(&target, "square prism").unwrap();
         let boolean = performed_boolean(&target, &tools, PrismBoolean::Cut).unwrap();
         let result = single_solid(boolean.shape(), "square prism").unwrap();
         crate::checked_shape::require_geometry(&result, "cut result").unwrap();
         let decline = checked_boolean(
             &target,
+            &target_snapshot,
             &boolean,
             Some(resolution),
             &tools,
             PrismBoolean::Cut,
             "square prism",
+            None,
             None,
         )
         .unwrap_err();
@@ -321,13 +361,15 @@ mod tests {
             "{decline}"
         );
         tools[0].resolution = Some(resolution);
-        let (_, tolerance, _) = checked_boolean(
+        let (_, tolerance, _, _) = checked_boolean(
             &target,
+            &target_snapshot,
             &boolean,
             Some(resolution),
             &tools,
             PrismBoolean::Cut,
             "square prism",
+            None,
             None,
         )
         .unwrap();
@@ -339,11 +381,13 @@ mod tests {
         assert!(
             checked_boolean(
                 &target,
+                &target_snapshot,
                 &boolean,
                 Some(resolution),
                 &tools,
                 PrismBoolean::Cut,
                 "square prism",
+                None,
                 None,
             )
             .is_err()

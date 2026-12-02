@@ -10,6 +10,8 @@ fn input(line: SketchEntityId) -> SketchRectangularPatternRequest {
         spacing: ["10 mm".into(), "5 mm".into()],
         fitted: false,
         suppressed: BTreeSet::new(),
+        associative: true,
+        options: Default::default(),
     }
 }
 #[test]

@@ -14,7 +14,7 @@ fn sketch_delete_ribbon_uses_owner_capability_and_transaction_guards_at_both_sca
     for scale in [1., 2.] {
         let mut engine = GuiFrameEngine::new().unwrap();
         let mut request = deletion_request(scale);
-        request.extent[0] = 1920 * scale as u32;
+        request.extent[0] = 2200 * scale as u32;
         expect_caption(
             &mut engine,
             &mut request,

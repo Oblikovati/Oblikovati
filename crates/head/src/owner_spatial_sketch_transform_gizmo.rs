@@ -155,22 +155,8 @@ pub(in crate::owner) fn append_transform_gizmo_overlay(
     }
 }
 
+use super::super::shared::{add3 as add, scale3 as scale};
+
 fn push_axis(axes: &mut Vec<ViewportDatumAxis>, a: [f64; 3], b: [f64; 3], color: Rgba, width: f32) {
-    let item = ViewportDatumAxis {
-        endpoints: [a, b],
-        color,
-        width,
-        selected: false,
-    };
-    if item.validate().is_ok() {
-        axes.push(item);
-    }
-}
-
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
+    super::super::shared::push_datum_axis(axes, a, b, color, width, false);
 }

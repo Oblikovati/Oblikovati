@@ -5,14 +5,9 @@ mod controls;
 mod diagram;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::{SessionPresets, draw_properties_header};
-use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
-use crate::{
-    GuiAuthoringContext, GuiCommandState, GuiHoleSeatKind, GuiHoleTermination, GuiShellAction,
-};
-use catalog::{clearance_dimensions, parse_browser_plane, validate_fields};
+use crate::feature_properties::SessionPresets;
+use crate::{GuiCommandState, GuiHoleSeatKind, GuiHoleTermination};
+use catalog::{clearance_dimensions, validate_fields};
 use imgui::Ui;
 use oblikovati_model::feature::{
     FeatureId,
@@ -44,6 +39,31 @@ pub(super) struct SlotPresetFields {
     pub(super) extend_start: bool,
     pub(super) imate: bool,
     pub(super) fastener: Option<HoleFastenerSpec>,
+}
+
+impl Default for SlotPresetFields {
+    fn default() -> Self {
+        Self {
+            shape: SlotShape::Rounded,
+            kind: HoleKind::Simple,
+            seat: GuiHoleSeatKind::None,
+            length: "4 mm".into(),
+            width: "2 mm".into(),
+            rotation: "0 deg".into(),
+            depth: "8 mm".into(),
+            seat_width: "4 mm".into(),
+            seat_depth: "2 mm".into(),
+            seat_angle: "90 deg".into(),
+            termination: GuiHoleTermination::ThroughAll,
+            end_mill_pointed: false,
+            end_mill_angle: "90 deg".into(),
+            center_marks: SlotCenterMarks::None,
+            direction_flipped: false,
+            extend_start: false,
+            imate: false,
+            fastener: None,
+        }
+    }
 }
 
 pub(crate) struct SlotDialog {
@@ -85,6 +105,7 @@ impl Default for SlotDialog {
     fn default() -> Self {
         let mut presets = SessionPresets::default();
         presets.shown = true;
+        let f = SlotPresetFields::default();
         Self {
             dock: Default::default(),
             document: None,
@@ -92,25 +113,25 @@ impl Default for SlotDialog {
             body: None,
             face: None,
             position: None,
-            shape: SlotShape::Rounded,
-            kind: HoleKind::Simple,
-            seat: GuiHoleSeatKind::None,
-            length: "4 mm".into(),
-            width: "2 mm".into(),
-            rotation: "0 deg".into(),
-            depth: "8 mm".into(),
-            seat_width: "4 mm".into(),
-            seat_depth: "2 mm".into(),
-            seat_angle: "90 deg".into(),
-            termination: GuiHoleTermination::ThroughAll,
+            shape: f.shape,
+            kind: f.kind,
+            seat: f.seat,
+            length: f.length,
+            width: f.width,
+            rotation: f.rotation,
+            depth: f.depth,
+            seat_width: f.seat_width,
+            seat_depth: f.seat_depth,
+            seat_angle: f.seat_angle,
+            termination: f.termination,
             termination_surface: None,
-            end_mill_pointed: false,
-            end_mill_angle: "90 deg".into(),
-            center_marks: SlotCenterMarks::None,
-            direction_flipped: false,
-            extend_start: false,
-            imate: false,
-            fastener: None,
+            end_mill_pointed: f.end_mill_pointed,
+            end_mill_angle: f.end_mill_angle,
+            center_marks: f.center_marks,
+            direction_flipped: f.direction_flipped,
+            extend_start: f.extend_start,
+            imate: f.imate,
+            fastener: f.fastener,
             preview_hidden: false,
             input_geometry_open: true,
             presets,
@@ -122,88 +143,13 @@ impl Default for SlotDialog {
     }
 }
 
-impl DockableWindow for SlotDialog {}
+impl crate::dockable_window::DockableWindow for SlotDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(SlotDialog, "Slot");
 
 impl SlotDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Slot", &self.dock)
-    }
-
-    pub(crate) fn open(&mut self, state: &GuiCommandState, edit: Option<FeatureId>) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.preview_hidden = false;
-        self.consumed_pick = state.slot_pick.clone();
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.slot_edits.get(&id))
-        {
-            self.presets.clear_selection();
-            self.body = Some(seed.body.clone());
-            self.face = Some(seed.face.clone());
-            self.position = seed.position;
-            self.shape = seed.shape;
-            self.kind = seed.kind;
-            self.seat = seed.seat;
-            self.length = seed.length.clone();
-            self.width = seed.width.clone();
-            self.rotation = seed.rotation.clone();
-            self.depth = seed.depth.clone();
-            self.seat_width = seed.seat_width.clone();
-            self.seat_depth = seed.seat_depth.clone();
-            self.seat_angle = seed.seat_angle.clone();
-            self.termination = seed.termination;
-            self.termination_surface = seed.termination_surface.clone();
-            self.end_mill_pointed = seed.end_mill_pointed;
-            self.end_mill_angle = seed.end_mill_angle.clone();
-            self.center_marks = seed.center_marks;
-            self.direction_flipped = seed.direction_flipped;
-            self.extend_start = seed.extend_start;
-            self.imate = seed.imate;
-            self.fastener = seed.fastener.clone();
-            self.input_geometry_open = false;
-            return;
-        }
-        self.body = None;
-        self.face = state.selected_model_face.clone();
-        self.position = None;
-        self.input_geometry_open = true;
-        if let Some(saved) = self.presets.initial_fields() {
-            self.apply_preset(saved);
-        } else {
-            self.reset_defaults();
-        }
-    }
-
     fn reset_defaults(&mut self) {
-        self.shape = SlotShape::Rounded;
-        self.kind = HoleKind::Simple;
-        self.seat = GuiHoleSeatKind::None;
-        self.length = "4 mm".into();
-        self.width = "2 mm".into();
-        self.rotation = "0 deg".into();
-        self.depth = "8 mm".into();
-        self.seat_width = "4 mm".into();
-        self.seat_depth = "2 mm".into();
-        self.seat_angle = "90 deg".into();
-        self.termination = GuiHoleTermination::ThroughAll;
         self.termination_surface = None;
-        self.end_mill_pointed = false;
-        self.end_mill_angle = "90 deg".into();
-        self.center_marks = SlotCenterMarks::None;
-        self.direction_flipped = false;
-        self.extend_start = false;
-        self.imate = false;
-        self.fastener = None;
+        self.apply_preset(SlotPresetFields::default());
     }
 
     pub(super) fn apply_clearance_dimensions(&mut self, spec: &HoleFastenerSpec) {
@@ -257,41 +203,6 @@ impl SlotDialog {
         self.fastener = preset.fastener;
     }
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Slot(GuiSlotAction::Clear));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-    }
-
-    pub(crate) fn sync_before_docking(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            self.presets.record_accepted(self.current_preset());
-            if self.reopen_after_commit {
-                self.reopen_after_commit = false;
-                self.open(state, None);
-            } else {
-                self.close(actions);
-            }
-        }
-    }
-
     pub(super) fn request(&self, state: &GuiCommandState) -> Option<GuiSlotRequest> {
         let document = self.document?;
         let generation = state.document_generation?;
@@ -323,96 +234,6 @@ impl SlotDialog {
             fastener: self.fastener.clone(),
             preview_hidden: self.preview_hidden,
         })
-    }
-
-    fn consume_picks(&mut self, state: &GuiCommandState, browser_plane: Option<&str>) {
-        if let Some(plane_ref) = browser_plane
-            && self.termination == GuiHoleTermination::ToSurface
-            && let Some(surface) = parse_browser_plane(plane_ref)
-        {
-            self.termination_surface = Some(surface);
-        }
-        if self.editing.is_none() {
-            if let Some(pick) = &state.slot_pick
-                && self.consumed_pick.as_ref() != Some(pick)
-            {
-                self.consumed_pick = Some(pick.clone());
-                self.body = Some(pick.body.clone());
-                self.face = Some(pick.face.clone());
-                self.position = pick.position;
-            } else if self.face.is_none()
-                && let Some(face) = &state.selected_model_face
-            {
-                self.face = Some(face.clone());
-            }
-        }
-    }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        area: crate::application::document_creation::workspaces::WorkspaceArea,
-        icons: &GuiRibbonIcons,
-        browser_plane: Option<&str>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.sync_before_docking(state, actions);
-        if self.document.is_none() {
-            return;
-        }
-        self.consume_picks(state, browser_plane);
-        let height = ((area.bottom - area.top) - 24.0).clamp(340.0, 660.0);
-        widget_abi::fit_viewport_properties(ui, "Slot", area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut enter_commit = false;
-        Self::dockable_window(ui, "Slot", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                "Slot",
-                "##slot-adv",
-                &mut self.presets.shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            let had_popup = self.presets.popup_open;
-            if let Some(chosen) = self.presets.draw(
-                ui,
-                icons,
-                "slot",
-                "New Slot Default",
-                Some(self.current_preset()),
-                "Slot Preset",
-            ) {
-                self.apply_preset(chosen);
-            }
-            ui.separator();
-            let footer_h = 44.0;
-            let body_h = (ui.content_region_avail()[1] - footer_h).max(120.0);
-            ui.child_window("##slot-body")
-                .size([0.0, body_h])
-                .build(|| {
-                    enter_commit = self.draw_body(ui, state);
-                });
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer_controls(
-                ui,
-                state,
-                enter_commit,
-                had_popup || self.presets.popup_open,
-                actions,
-            );
-        });
-        if !open {
-            self.close(actions);
-        }
     }
 
     fn draw_body(&mut self, ui: &Ui, state: &GuiCommandState) -> bool {
@@ -451,19 +272,69 @@ impl SlotDialog {
         enter_commit |= self.draw_dimensions(ui, local_error);
         enter_commit
     }
-
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::Slot(GuiSlotAction::Preview(Box::new(req.clone()))).dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => {
-                    actions.push(GuiShellAction::Slot(GuiSlotAction::Preview(Box::new(req))))
-                }
-                None => actions.push(GuiShellAction::Slot(GuiSlotAction::Clear)),
-            }
-        }
-    }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_dialog_sync_and_preview! {
+    SlotDialog,
+    shell_variant: Slot,
+    action: GuiSlotAction,
+    reopen_with_actions: |this: &mut SlotDialog, state, _actions| this.open(state, None)
+}
+
+crate::feature_properties::part_dialog_macros::impl_fastener_dialog_wiring! {
+    dialog: SlotDialog,
+    preset: SlotPresetFields,
+    shell_variant: Slot,
+    action: GuiSlotAction,
+    pick_field: slot_pick,
+    title: "Slot",
+    id: "slot",
+    size: (280.0, 660.0, 340.0)
+}
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(SlotDialog, |this, state, edit| {
+    this.reopen_after_commit = false;
+    this.preview_hidden = false;
+    this.consumed_pick = state.slot_pick.clone();
+    if let Some(id) = edit
+        && let Some(seed) = state
+            .browser
+            .as_ref()
+            .and_then(|browser| browser.slot_edits.get(&id))
+    {
+        this.presets.clear_selection();
+        this.body = Some(seed.body.clone());
+        this.face = Some(seed.face.clone());
+        this.position = seed.position;
+        this.shape = seed.shape;
+        this.kind = seed.kind;
+        this.seat = seed.seat;
+        this.length = seed.length.clone();
+        this.width = seed.width.clone();
+        this.rotation = seed.rotation.clone();
+        this.depth = seed.depth.clone();
+        this.seat_width = seed.seat_width.clone();
+        this.seat_depth = seed.seat_depth.clone();
+        this.seat_angle = seed.seat_angle.clone();
+        this.termination = seed.termination;
+        this.termination_surface = seed.termination_surface.clone();
+        this.end_mill_pointed = seed.end_mill_pointed;
+        this.end_mill_angle = seed.end_mill_angle.clone();
+        this.center_marks = seed.center_marks;
+        this.direction_flipped = seed.direction_flipped;
+        this.extend_start = seed.extend_start;
+        this.imate = seed.imate;
+        this.fastener = seed.fastener.clone();
+        this.input_geometry_open = false;
+        return;
+    }
+    this.body = None;
+    this.face = state.selected_model_face.clone();
+    this.position = None;
+    this.input_geometry_open = true;
+    if let Some(saved) = this.presets.initial_fields() {
+        this.apply_preset(saved);
+    } else {
+        this.reset_defaults();
+    }
+});

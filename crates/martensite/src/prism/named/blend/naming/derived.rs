@@ -40,16 +40,17 @@ impl BlendNamedTopology {
         &self.shape
     }
 
-    pub(crate) fn from_derived(
+    fn from_derived_ordinal(
         history: &DocumentEditHistory,
         document: DocumentGuid,
         feature: FeatureId,
+        tag: &str,
+        ordinal: u64,
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let body =
-            SemanticReferenceName::new(document, feature.0, 4, "derived-part", "body", &[1])?
-                .encode()?;
+        let body = SemanticReferenceName::new(document, feature.0, 4, tag, "body", &[ordinal])?
+            .encode()?;
         Self::from_derived_with_bodies(
             history,
             document,
@@ -57,6 +58,24 @@ impl BlendNamedTopology {
             body.clone(),
             body,
             Vec::new(),
+            shape,
+            resolution,
+        )
+    }
+
+    pub(crate) fn from_derived(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        Self::from_derived_ordinal(
+            history,
+            document,
+            feature,
+            "derived-part",
+            1,
             shape,
             resolution,
         )
@@ -71,18 +90,8 @@ impl BlendNamedTopology {
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
         let ordinal = u64::from(output_index).saturating_add(1);
-        let body =
-            SemanticReferenceName::new(document, feature.0, 4, "simplify", "body", &[ordinal])?
-                .encode()?;
-        Self::from_derived_with_bodies(
-            history,
-            document,
-            feature,
-            body.clone(),
-            body,
-            Vec::new(),
-            shape,
-            resolution,
+        Self::from_derived_ordinal(
+            history, document, feature, "simplify", ordinal, shape, resolution,
         )
     }
 
@@ -159,6 +168,33 @@ impl BlendNamedTopology {
         }
         require_unique(&faces)?;
         let edges = incident_names(document, feature, &shape, ShapeEnum::Edge, 2, &faces)?;
+        Self::finalize_derived_with_edges(
+            history,
+            document,
+            feature,
+            active_body,
+            primary_body,
+            deleted,
+            shape,
+            resolution,
+            faces,
+            edges,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn finalize_derived_with_edges(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        active_body: Vec<u8>,
+        primary_body: Vec<u8>,
+        deleted: Vec<Vec<u8>>,
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+        faces: Vec<(Vec<u8>, Shape)>,
+        edges: Vec<(Vec<u8>, Shape)>,
+    ) -> Result<Self, String> {
         let vertices = incident_names(document, feature, &shape, ShapeEnum::Vertex, 3, &edges)?;
         let mut body_entries = vec![(active_body.clone(), shape.clone())];
         if primary_body != active_body {
@@ -191,57 +227,20 @@ impl BlendNamedTopology {
         ))
     }
 
-    pub(crate) fn from_unwrap_shell(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        Self::from_tagged_shell(history, document, feature, "unwrap", shape, resolution)
-    }
+    tagged_shell_ctors!(
+        from_unwrap_shell => "unwrap",
+        from_offset_shell => "thicken-offset",
+        from_boundary_patch_shell => "boundary-patch",
+        from_ruled_surface_shell => "ruled-surface",
+        from_fit_mesh_face_shell => "fit-mesh-face",
+        from_stitch_shell => "stitch",
+    );
 
-    pub(crate) fn from_offset_shell(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        Self::from_tagged_shell(
-            history,
-            document,
-            feature,
-            "thicken-offset",
-            shape,
-            resolution,
-        )
-    }
-
-    pub(crate) fn from_extended_shell_preserving_body(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        primary_body: Vec<u8>,
-        deleted: Vec<Vec<u8>>,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        let active_body =
-            SemanticReferenceName::new(document, feature.0, 4, "extend-surface", "body", &[1])?
-                .encode()?;
-        Self::from_tagged_shell_with_bodies(
-            history,
-            document,
-            feature,
-            "extend-surface",
-            primary_body,
-            active_body,
-            deleted,
-            shape,
-            resolution,
-        )
-    }
+    tagged_shell_ctors!(@preserving
+        from_extended_shell_preserving_body => "extend-surface",
+        from_trimmed_shell_preserving_body => "surface-trim",
+        from_repair_shape_preserving_body => "repair-bodies",
+    );
 
     #[allow(clippy::too_many_arguments)]
     fn from_preserving_body(
@@ -268,11 +267,6 @@ impl BlendNamedTopology {
             resolution,
         )
     }
-
-    tagged_shell_ctors!(@preserving
-        from_trimmed_shell_preserving_body => "surface-trim",
-        from_repair_shape_preserving_body => "repair-bodies",
-    );
 
     pub(crate) fn from_copy_object_shell(
         history: &DocumentEditHistory,
@@ -307,13 +301,6 @@ impl BlendNamedTopology {
         )
     }
 
-    tagged_shell_ctors!(
-        from_boundary_patch_shell => "boundary-patch",
-        from_ruled_surface_shell => "ruled-surface",
-        from_fit_mesh_face_shell => "fit-mesh-face",
-        from_stitch_shell => "stitch",
-    );
-
     pub(crate) fn from_mirror_solid(
         history: &DocumentEditHistory,
         document: DocumentGuid,
@@ -322,16 +309,12 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let body =
-            SemanticReferenceName::new(document, feature.0, 4, "mirror", "body", &[output_index])?
-                .encode()?;
-        Self::from_derived_with_bodies(
+        Self::from_derived_ordinal(
             history,
             document,
             feature,
-            body.clone(),
-            body,
-            Vec::new(),
+            "mirror",
+            output_index,
             shape,
             resolution,
         )
@@ -453,35 +436,17 @@ impl BlendNamedTopology {
                 Ok((name, edge))
             })
             .collect::<Result<Vec<_>, String>>()?;
-        let vertices = incident_names(document, feature, &shape, ShapeEnum::Vertex, 3, &edges)?;
-        let mut body_entries = vec![(active_body.clone(), shape.clone())];
-        if primary_body != active_body {
-            body_entries.push((primary_body.clone(), shape.clone()));
-        }
-        let entries: Vec<_> = body_entries
-            .into_iter()
-            .chain(faces)
-            .chain(edges)
-            .chain(vertices)
-            .collect();
-        let bindings = ExactReferenceBindings::from_entries(
+        Self::finalize_derived_with_edges(
+            history,
             document,
-            history.evaluation_scope(),
-            entries.clone(),
-        )?;
-        verify_round_trip(&bindings, history, document, &entries)?;
-        let live = bindings
-            .encoded_keys(history, document)?
-            .map(<[u8]>::to_vec)
-            .collect();
-        Ok(Self::from_derived_bindings(
-            resolution,
-            live,
-            deleted,
-            bindings,
+            feature,
             active_body,
             primary_body,
+            deleted,
             shape,
-        ))
+            resolution,
+            faces,
+            edges,
+        )
     }
 }

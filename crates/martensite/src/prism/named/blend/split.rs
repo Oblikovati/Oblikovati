@@ -26,19 +26,8 @@ impl NamedPrismSnapshot {
         feature: FeatureId,
         input: &ResolvedSplit,
     ) -> Result<Vec<BlendCandidate>, String> {
-        let source = self.blend_sources(history, document)?;
-        let body = self.body_reference_key(history, document)?.to_vec();
         build_split_candidates(
-            BlendInputTopology {
-                body: &self.snapshot.shape,
-                source,
-                source_bodies: vec![body.clone()],
-                body_parent: body.clone(),
-                primary_body: body,
-                inherited_deleted: Vec::new(),
-                inherited_splits: Default::default(),
-                resolution: self.certification.as_ref().map(|value| value.resolution),
-            },
+            self.blend_input_topology(history, document)?,
             history,
             document,
             feature,
@@ -195,6 +184,7 @@ fn build_face_split_candidate(
         inherited_splits: input.inherited_splits.clone(),
         document: input.document,
         scope: history.evaluation_scope(),
+        cached_properties: None,
     })
 }
 
@@ -289,6 +279,7 @@ fn build_solid_split_candidates(
             inherited_splits: input.inherited_splits.clone(),
             document: input.document,
             scope: history.evaluation_scope(),
+            cached_properties: None,
         });
     }
     Ok(candidates)
@@ -408,11 +399,13 @@ fn named_face_source<'a>(sources: &'a [(Vec<u8>, Shape)], key: &[u8]) -> Result<
         .collect();
     let [shape] = matches.as_slice() else {
         return Err(format!(
-            "split face {key:?}, matches {}: expected one named face in source body",
+            "split {}, matches {}: expected one named face in source body",
+            diagnostics::format_key_summary(key),
             matches.len()
         ));
     };
-    topods::face(shape).map_err(|cause| format!("split face {key:?}: expected a face: {cause}"))?;
+    let label = diagnostics::format_shape_label(None, key, shape);
+    topods::face(shape).map_err(|cause| format!("split {label}: expected a face: {cause}"))?;
     Ok(shape)
 }
 

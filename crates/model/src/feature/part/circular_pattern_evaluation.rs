@@ -2,6 +2,7 @@
 //! Evaluate Part Pattern Circular Pattern features (extrusion and non-extrusion features, #3918).
 use super::{
     PartFeatureDefinition, PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
+    body_lineage::BodySlot,
     body_resolution::{resolve_body_face, resolve_body_slot},
 };
 use crate::{
@@ -18,6 +19,8 @@ use crate::{
     },
     history::DocumentSnapshot,
 };
+
+type PatternPrismSources<'a> = (BodySlot, Vec<&'a [u8]>, Vec<PatternPrismSource<'a>>);
 
 impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     pub(super) fn evaluate_circular_pattern<
@@ -146,12 +149,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         backend
             .verify_body_reference(&result, target_key)
             .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        self.commit_replaced_body(slot, feature, result)
     }
 
     fn resolve_circular_axis(
@@ -209,28 +207,60 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         occurrences: &[ExtrusionPatternOccurrence],
     ) -> Result<(), PartFeatureFailure<Failure>> {
         let recipe = definition.recipe();
-        let mut slot = None;
-        let mut sources = Vec::new();
-        let mut target_keys = Vec::new();
+        let (slot, target_keys, sources) = self.resolve_pattern_prism_sources(
+            snapshot,
+            backend,
+            &recipe.sources,
+            "extrusion pattern",
+            "circular pattern",
+        )?;
+        let result = backend.evaluate_extrusion_pattern(
+            feature,
+            &self.bodies[&slot],
+            &sources,
+            occurrences,
+        )?;
+        for key in target_keys {
+            backend
+                .verify_body_reference(&result, key)
+                .map_err(PartFeatureFailure::BodyReference)?;
+        }
+        self.commit_replaced_body(slot, feature, result)
+    }
+
+    pub(super) fn resolve_pattern_prism_sources<
+        'a,
+        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
+    >(
+        &self,
+        snapshot: &'a DocumentSnapshot,
+        backend: &B,
+        source_ids: &[FeatureId],
+        source_label: &str,
+        pattern_label: &str,
+    ) -> Result<PatternPrismSources<'a>, PartFeatureFailure<Failure>> {
+        let mut slot: Option<BodySlot> = None;
+        let mut target_keys = Vec::with_capacity(source_ids.len());
+        let mut sources = Vec::with_capacity(source_ids.len());
         let resolver = DatumFaceResolver {
             datums: &self.datums,
             resolve_face: &|reference: &WorkPlaneFaceReference| {
                 resolve_body_face(&self.bodies, &self.body_lineage, backend, reference)
             },
         };
-        for source in &recipe.sources {
+        for source in source_ids {
             let authored = snapshot
                 .work_geometry
                 .get(*source)
                 .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
             let PartFeatureDefinition::SketchPrism(prism) = authored.definition() else {
                 return Err(PartFeatureFailure::Unsupported(format!(
-                    "extrusion pattern source {source:?}: expected an extrusion"
+                    "{source_label} source {source:?}: expected an extrusion"
                 )));
             };
             let target = prism.boolean_target().ok_or_else(|| {
                 PartFeatureFailure::Unsupported(format!(
-                    "extrusion pattern source {source:?}: expected a Join or Cut extrusion"
+                    "{source_label} source {source:?}: expected a Join or Cut extrusion"
                 ))
             })?;
             let current = resolve_body_slot(
@@ -248,7 +278,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                     .any(|id| id == current)
             {
                 return Err(PartFeatureFailure::BodyReference(format!(
-                    "extrusion pattern source {source:?}: expected a healthy source on the common current body"
+                    "{source_label} source {source:?}: expected a healthy source on the common current body"
                 )));
             }
             let body = &self.bodies[&current];
@@ -266,24 +296,8 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             slot = Some(current);
         }
         let slot = slot.ok_or_else(|| {
-            PartFeatureFailure::BodyReference("circular pattern: expected a source body".into())
+            PartFeatureFailure::BodyReference(format!("{pattern_label}: expected a source body"))
         })?;
-        let result = backend.evaluate_extrusion_pattern(
-            feature,
-            &self.bodies[&slot],
-            &sources,
-            occurrences,
-        )?;
-        for key in target_keys {
-            backend
-                .verify_body_reference(&result, key)
-                .map_err(PartFeatureFailure::BodyReference)?;
-        }
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        Ok((slot, target_keys, sources))
     }
 }

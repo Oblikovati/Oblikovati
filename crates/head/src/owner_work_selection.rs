@@ -67,5 +67,8 @@ macro_rules! desktop_selection_work {
         fn selected_edge_outlines(&mut self) -> Vec<Vec<[[f64; 3]; 2]>> {
             self.current_selected_edge_outlines()
         }
+        fn sketch_motion_fast_path(&self) -> Option<(bool, bool)> {
+            Some(self.sketch_motion_fast_path_flags())
+        }
     };
 }

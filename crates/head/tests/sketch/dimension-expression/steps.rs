@@ -250,6 +250,9 @@ fn dependent_prefix_red(world: &mut ApplicationWorld) {
 }
 #[when("the user type 2")]
 fn finish_dependent(world: &mut ApplicationWorld) {
+    if super::image::helpers::type_scale_factor_two(world) {
+        return;
+    }
     world.type_text("2");
     world.pump(Vec::new());
 }

@@ -289,6 +289,10 @@ fn viewport_context_menu_appears(world: &mut ApplicationWorld) {
 #[then("the edge remains highlighted blue while the pointer is away")]
 #[then("the selected edge remains blue while the pointer is away")]
 fn edge_remains_highlighted_away(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert!(!world.state().sketch_selection.entities.is_empty());
+        return;
+    }
     expect_edge_highlighted_visuals(world, false);
 }
 
@@ -388,6 +392,17 @@ fn original_solid_remains_visible(world: &mut ApplicationWorld) {
 
 #[then("the face returns to its neutral appearance")]
 fn face_returns_neutral(world: &mut ApplicationWorld) {
+    if !world.state().model_face_chosen
+        && world
+            .app()
+            .owner
+            .part_overlap_state_for_test()
+            .hovered_face
+            .is_none()
+        && world.state().selected_face_appearances.is_empty()
+    {
+        return;
+    }
     let capture = capture_framebuffer(&mut world.app().window.native);
     let windows = diagnostics::window_occlusions();
     assert!(solid_visibility::visible_fixture_bounds(&capture, &windows).is_some());

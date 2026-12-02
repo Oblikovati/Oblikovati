@@ -26,6 +26,8 @@ pub(super) enum PullDirectionArg {
     Geom(GeomFaceSelector),
 }
 
+const SUPPORTED_NEUTRAL_PLANES: &str = "origin plane (origin/plane/xy, origin/plane/xz, origin/plane/yz), work plane (plane/<index>, datum/v2/<doc-guid>/<id>: fixed-frame, offset, angle), or planar face reference";
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn resolve_parting_tool<
     O: TransactionObserver,
@@ -68,15 +70,19 @@ pub(super) fn resolve_parting_tool<
     if let Some(origin) = parse_origin_plane(trimmed) {
         return Ok(Some(DraftPartingTool::OriginPlane(origin)));
     }
-    if trimmed.starts_with("plane/") || trimmed.starts_with("datum/v1/") {
+    if trimmed.starts_with("plane/") || trimmed.starts_with("datum/") {
         let snapshot = files
             .workspace()
             .session(document)
             .map_err(api_error)?
             .snapshot();
-        return resolve_work_plane_parting(snapshot, trimmed);
+        return resolve_work_plane_parting(guid, snapshot, trimmed);
     }
-    let face = crate::reference_bytes::hex_bytes(trimmed)?;
+    let face = crate::reference_bytes::hex_bytes(trimmed).map_err(|_| {
+        Error(format!(
+            "draft neutral plane {raw:?}: unsupported plane kind; supported kinds: {SUPPORTED_NEUTRAL_PLANES}"
+        ))
+    })?;
     let candidate_body = crate::hole::current_face_body(owner, files, document, guid, &face)?;
     if candidate_body != target_body {
         return Err(Error(format!(
@@ -246,8 +252,8 @@ fn resolve_pull_ref<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             label,
         );
     }
-    if trimmed.starts_with("plane/") || trimmed.starts_with("datum/v1/") {
-        let (origin, normal) = resolve_work_plane_frame(owner, files, document, trimmed)?;
+    if trimmed.starts_with("plane/") || trimmed.starts_with("datum/") {
+        let (origin, normal) = resolve_work_plane_frame(owner, files, document, guid, trimmed)?;
         return resolve_pull_face_by_direction(
             owner,
             files,
@@ -261,7 +267,7 @@ fn resolve_pull_ref<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         );
     }
     if trimmed.starts_with("axis/") {
-        let dir = resolve_work_axis_direction(owner, files, document, trimmed)?;
+        let dir = resolve_work_axis_direction(owner, files, document, guid, trimmed)?;
         return resolve_pull_face_by_direction(
             owner,
             files,
@@ -285,6 +291,7 @@ fn resolve_pull_ref<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
 }
 
 fn resolve_work_plane_parting(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     trimmed: &str,
 ) -> Result<Option<DraftPartingTool>, Error> {
@@ -301,11 +308,16 @@ fn resolve_work_plane_parting(
             ))),
             SketchPlacement::WorkPlane(id) => Ok(Some(DraftPartingTool::WorkPlane(id))),
             _ => Err(Error(format!(
-                "draft partingTool {trimmed:?}: expected a work plane"
+                "draft partingTool {trimmed:?}: unsupported plane kind; supported kinds: {SUPPORTED_NEUTRAL_PLANES}"
             ))),
         };
     }
-    let id = crate::datums::resolve_work_plane_reference(snapshot, trimmed)?;
+    let id =
+        crate::datums::resolve_work_plane_reference(guid, snapshot, trimmed).map_err(|cause| {
+            Error(format!(
+                "draft neutral plane {trimmed:?}: {cause}; supported kinds: {SUPPORTED_NEUTRAL_PLANES}"
+            ))
+        })?;
     Ok(Some(DraftPartingTool::WorkPlane(id)))
 }
 
@@ -313,6 +325,7 @@ fn resolve_work_plane_frame<O: TransactionObserver, W: WorkspaceObserver, F: Doc
     owner: &mut dyn crate::PartUpdateAccess<O, W, F>,
     files: &mut FileWorkspace<O, W, F>,
     document: u64,
+    guid: DocumentGuid,
     trimmed: &str,
 ) -> Result<([f64; 3], [f64; 3]), Error> {
     let feature_or_origin = {
@@ -340,7 +353,7 @@ fn resolve_work_plane_frame<O: TransactionObserver, W: WorkspaceObserver, F: Doc
                 }
             }
         } else {
-            crate::datums::resolve_work_plane_reference(snapshot, trimmed)?
+            crate::datums::resolve_work_plane_reference(guid, snapshot, trimmed)?
         }
     };
     let datums = owner.datum_evaluation(files, document).map_err(Error)?;
@@ -352,6 +365,7 @@ fn resolve_work_axis_direction<O: TransactionObserver, W: WorkspaceObserver, F: 
     owner: &mut dyn crate::PartUpdateAccess<O, W, F>,
     files: &mut FileWorkspace<O, W, F>,
     document: u64,
+    guid: DocumentGuid,
     trimmed: &str,
 ) -> Result<[f64; 3], Error> {
     let axis_ref = {
@@ -360,7 +374,7 @@ fn resolve_work_axis_direction<O: TransactionObserver, W: WorkspaceObserver, F: 
             .session(document)
             .map_err(api_error)?
             .snapshot();
-        crate::datums::axis_reference(snapshot, trimmed)?
+        crate::datums::axis_reference(guid, snapshot, trimmed)?
     };
     match axis_ref {
         WorkAxisReference::OriginX => Ok([1.0, 0.0, 0.0]),

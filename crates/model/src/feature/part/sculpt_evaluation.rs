@@ -73,11 +73,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                         .verify_body_reference(&body, key)
                         .map_err(PartFeatureFailure::BodyReference)?;
                 }
-                self.body_lineage
-                    .replace(slot, feature)
-                    .map_err(PartFeatureFailure::BodyReference)?;
-                self.bodies.remove(&slot);
-                self.bodies.insert(feature.into(), body);
+                self.commit_replaced_body(slot, feature, body)?;
             }
             (Some(slot), None) => {
                 // Completed empty Sculpt removal consumes the target solid without error.

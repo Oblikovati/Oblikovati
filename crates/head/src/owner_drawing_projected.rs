@@ -1,26 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands for projected drawing view previews, batch creation, and alignment.
-use super::super::*;
-use oblikovati_api::types::{SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE};
 use oblikovati_drawing::project_evaluated_part;
 use oblikovati_gui::{
-    GuiDrawingLine, GuiDrawingProjection, GuiDrawingViewAlignmentMode,
-    GuiDrawingViewAlignmentRequest, GuiProjectedViewsCreateRequest,
+    GuiDrawingProjection, GuiDrawingViewAlignmentMode, GuiDrawingViewAlignmentRequest,
+    GuiProjectedViewsCreateRequest,
 };
 use oblikovati_model::drawing::{
     DrawingBaseViewDefinition, DrawingDocument, ProjectedDirection, drawing_view_bounds,
     projected_orientation,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn set_drawing_projected_preview(
         &mut self,
         request: Option<&GuiProjectedViewsCreateRequest>,
@@ -33,12 +23,7 @@ impl<
             return Ok(changed);
         }
         self.require_editable_drawing(request.drawing)?;
-        let content = self
-            .files
-            .workspace()
-            .session(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let content = self.workspace_snapshot(request.drawing)?
             .drawing
             .clone()
             .ok_or("projected preview: expected drawing content")?;
@@ -68,20 +53,13 @@ impl<
                     }
                 }
                 if index == last_index {
-                    output
-                        .lines
-                        .extend(lines.into_iter().map(|line| GuiDrawingLine {
-                            points: line.points,
-                            hidden: line.hidden,
-                            preview: true,
-                            view_name: None,
-                        }));
-                    if matches!(
+                    super::auxiliary::append_preview_lines_and_shade(
+                        &mut output,
+                        view,
                         effective_style,
-                        SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE
-                    ) {
-                        super::auxiliary::append_shaded(&mut output, view, part, true)?;
-                    }
+                        lines,
+                        part,
+                    )?;
                 }
             }
             Ok(output)
@@ -95,53 +73,31 @@ impl<
         request: &GuiProjectedViewsCreateRequest,
     ) -> Result<bool, String> {
         self.drawing_view_preview = None;
-        self.require_editable_drawing(request.drawing)?;
-        let drawing_snapshot = self
-            .files
-            .workspace()
-            .session(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .drawing
-            .clone()
-            .ok_or("active drawing: expected drawing content")?;
+        let drawing_snapshot = self.editable_drawing_snapshot(
+            request.drawing,
+            "active drawing: expected drawing content",
+        )?;
         let views = build_projected_views(&drawing_snapshot, request)?;
         let sheet_views = &drawing_snapshot.sheets()[drawing_snapshot.active_sheet()].views;
         let reference = views[0]
             .resolved_model_reference(sheet_views, drawing_snapshot.model_reference())
             .to_owned();
         let source = self.resolve_attached_drawing_source(request.drawing, &reference)?;
-        self.with_drawing_part(source, |part, history, document| {
+        self.validate_drawing_views(source, &views)?;
+        self.run_active_drawing_command(request.drawing, "Add Projected View", |drawing, sheet| {
             for view in &views {
-                project_evaluated_part(history, document, view, part)?;
+                drawing
+                    .add_base_view_definition(sheet, view.clone())
+                    .map_err(|cause| cause.to_string())?;
             }
             Ok(())
-        })?;
-        self.files
-            .commands(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .run("Add Projected View", |snapshot, _| {
-                let drawing = snapshot
-                    .drawing
-                    .as_mut()
-                    .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                let sheet = drawing.active_sheet();
-                for view in &views {
-                    drawing
-                        .add_base_view_definition(sheet, view.clone())
-                        .map_err(|cause| cause.to_string())?;
-                }
-                Ok::<_, String>(())
-            })
-            .map_err(|cause| cause.to_string())?;
-        Ok(true)
+        })
     }
 
     pub(crate) fn set_drawing_view_alignment(
         &mut self,
         request: &GuiDrawingViewAlignmentRequest,
     ) -> Result<bool, String> {
-        self.require_editable_drawing(request.drawing)?;
         let (broken, mode, label) = match request.mode {
             GuiDrawingViewAlignmentMode::Break => (true, "break", "Break Alignment"),
             GuiDrawingViewAlignmentMode::Vertical => (false, "vertical", "Align View Vertical"),
@@ -152,27 +108,17 @@ impl<
                 (false, "inPosition", "Align View In Position")
             }
         };
-        self.files
-            .commands(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .run(label, |snapshot, _| {
-                let drawing = snapshot
-                    .drawing
-                    .as_mut()
-                    .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                let sheet = drawing.active_sheet();
-                drawing
-                    .set_projected_view_alignment(
-                        sheet,
-                        &request.view_name,
-                        broken,
-                        mode,
-                        request.base_view.as_deref(),
-                    )
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        Ok(true)
+        self.run_active_drawing_command(request.drawing, label, |drawing, sheet| {
+            drawing
+                .set_projected_view_alignment(
+                    sheet,
+                    &request.view_name,
+                    broken,
+                    mode,
+                    request.base_view.as_deref(),
+                )
+                .map_err(|cause| cause.to_string())
+        })
     }
 }
 
@@ -180,17 +126,11 @@ fn build_projected_views(
     drawing: &DrawingDocument,
     request: &GuiProjectedViewsCreateRequest,
 ) -> Result<Vec<DrawingBaseViewDefinition>, String> {
-    let sheet = &drawing.sheets()[drawing.active_sheet()];
-    let parent = sheet
-        .views
-        .iter()
-        .find(|v| v.name == request.parent_view)
-        .ok_or_else(|| {
-            format!(
-                "projected parent {:?}: expected an existing view on active sheet",
-                request.parent_view
-            )
-        })?;
+    let parent = crate::owner::drawing_create::active_sheet_parent_view(
+        drawing,
+        &request.parent_view,
+        "projected",
+    )?;
     let standard = drawing.recipe().standard;
     let parent_center = [parent.center_x_mm, parent.center_y_mm];
     let mut temp = drawing.clone();
@@ -203,7 +143,7 @@ fn build_projected_views(
         let direction = ProjectedDirection::parse(&staged.direction)
             .unwrap_or_else(|| ProjectedDirection::from_offset(parent_center, staged.center));
         let orientation = projected_orientation(parent.orientation, direction, standard);
-        let child_name = next_projected_name(&temp, offset + 1);
+        let child_name = crate::owner::drawing_create::next_projected_name(&temp, offset + 1);
         let mut projected = DrawingBaseViewDefinition::new_projected(
             &child_name,
             &parent.name,
@@ -219,16 +159,4 @@ fn build_projected_views(
         views.push(projected);
     }
     Ok(views)
-}
-
-fn next_projected_name(drawing: &DrawingDocument, start: usize) -> String {
-    let existing = &drawing.sheets()[drawing.active_sheet()].views;
-    let mut index = existing.len() + start;
-    while existing
-        .iter()
-        .any(|view| view.name == format!("VIEW:{index}"))
-    {
-        index += 1;
-    }
-    format!("VIEW:{index}")
 }

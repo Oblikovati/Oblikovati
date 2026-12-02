@@ -113,30 +113,12 @@ impl SpatialSketch {
 
     /// Replace points and perpendicular constraints while preserving all other sketch geometry.
     pub fn with_points_and_perpendicular_constraints(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         perpendicular_constraints: Vec<super::SpatialSketchPerpendicularConstraint>,
     ) -> Result<Self, String> {
-        Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
+        self.points = points;
+        self.perpendicular_constraints = perpendicular_constraints;
+        self.rebuild_core_validated()
     }
 }

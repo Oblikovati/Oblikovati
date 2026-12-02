@@ -213,24 +213,6 @@ impl NamedSolid {
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
 
-    fn prior_non_body_keys(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        primary_body: &[u8],
-    ) -> Result<Vec<Vec<u8>>, String> {
-        let mut keys = self.reference_keys(history, document)?;
-        keys.extend(self.subentity_reference_keys(history, document)?);
-        if let Self::Derived(body) = self {
-            keys.extend(body.live_keys().iter().cloned());
-            keys.extend(body.deleted_keys().iter().cloned());
-        }
-        keys.retain(|k| k.as_slice() != primary_body);
-        keys.sort();
-        keys.dedup();
-        Ok(keys)
-    }
-
     fn body_resolution(&self) -> Option<PrismResolution> {
         match self {
             Self::Prism(body) => body.certification.as_ref().map(|c| c.resolution),
@@ -253,7 +235,8 @@ impl NamedSolid {
             let copies = copier.modified(source).map_err(|cause| cause.to_string())?;
             let Some(copied) = copies.first() else {
                 return Err(format!(
-                    "thicken/offset face {key:?}: expected one detached face copy"
+                    "thicken/offset {}: expected one detached face copy",
+                    super::diagnostics::format_shape_label(None, key, source)
                 ));
             };
             out.push(copied.clone());

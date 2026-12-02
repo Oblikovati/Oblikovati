@@ -151,11 +151,21 @@ impl DocumentSnapshot {
             Some(datums) => self.resolve_sketch_projected_points_with_datums(id, datums)?,
             None => self.resolve_sketch_projected_points(id)?,
         };
-        placed.geometry().entity_constraint_states(
+        let mut states = placed.geometry().entity_constraint_states(
             &self.parameters,
             &anchors,
             crate::sketch::SketchMovementOptions::default(),
-        )
+        )?;
+        for projection in placed.geometry_projections() {
+            states.insert(
+                projection.entity,
+                crate::sketch::SketchEntityConstraintState::Projected,
+            );
+            for &point in &projection.points {
+                states.insert(point, crate::sketch::SketchEntityConstraintState::Projected);
+            }
+        }
+        Ok(states)
     }
 }
 

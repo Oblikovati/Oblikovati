@@ -3,15 +3,12 @@
 use super::subdivide_mesh::{
     FreeformControlCage, build_cage_display_triangles, pick_cage_face, subdivide_control_cage,
 };
-use crate::owner::*;
 use oblikovati_gui::{
     GuiFreeformSubdivideAction, GuiFreeformSubdividePick, GuiFreeformSubdividePreview,
     GuiFreeformSubdividePreviewState, GuiFreeformSubdivideRequest,
 };
 use oblikovati_model::feature::{
-    FeatureId,
-    freeform::{FreeformBoxSpec, FreeformPrimitive},
-    part::PartFeatureDefinition,
+    FeatureId, freeform::FreeformBoxSpec, part::PartFeatureDefinition,
 };
 use oblikovati_viewport::ViewportScene;
 use std::collections::BTreeMap;
@@ -38,15 +35,7 @@ impl FreeformSubdivideOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_subdivide_preview(
         &self,
         document: u64,
@@ -119,11 +108,7 @@ impl<
         let Some(face_index) = pick_cage_face(line, &plane, spec.center_cm, &cage) else {
             return Ok(Some(false));
         };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let sub = &mut self.create_features.freeform.subdivide;
         sub.pick_seq += 1;
@@ -242,37 +227,8 @@ impl<
             .unwrap_or_else(|| FreeformControlCage::from_box(spec))
     }
 
-    fn active_freeform_box_spec(
-        &self,
-        document: u64,
-    ) -> Result<Option<(FeatureId, FreeformBoxSpec)>, String> {
-        let Some(form_id) = self.active_freeform_for(document) else {
-            return Ok(None);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(None);
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
-            return Ok(None);
-        };
-        let box_spec = def.primitives().iter().find_map(|p| match p {
-            FreeformPrimitive::Box(spec) => Some(spec.clone()),
-            _ => None,
-        });
-        Ok(box_spec.map(|spec| (form_id, spec)))
-    }
-
     fn is_active_form_finished(&self, document: u64, form_id: FeatureId) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         Ok(session
             .snapshot()
             .work_geometry

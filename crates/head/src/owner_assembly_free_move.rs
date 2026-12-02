@@ -34,15 +34,7 @@ impl AssemblyFreeMoveSession {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn assembly_free_move_action_from_gui(
         &mut self,
         action: GuiAssemblyFreeMoveAction,
@@ -67,11 +59,7 @@ impl<
             .files
             .document_type(document)
             .map_err(|cause| cause.to_string())?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if document_type != DOCUMENT_ASSEMBLY || session.in_transaction() {
             return Ok(false);
         }

@@ -133,22 +133,15 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             ))
         },
     )?;
-    let document = crate::part_owner::active_part(files)?;
-    let owner =
-        replay.ok_or_else(|| Error("decal: expected a certified part replay owner".into()))?;
-    let policy = owner
-        .resolution_policy()
-        .ok_or_else(|| Error("decal: expected a certified resolution policy".into()))?;
-    owner.ensure_part(files, document).map_err(Error)?;
-    let datums = owner.datum_evaluation(files, document).map_err(Error)?;
+    let (document, owner, policy, datums, guid) =
+        crate::part_feature_transaction::prepare_certified_part(files, replay, "decal")?;
     let target_face = crate::reference_bytes::hex_bytes(&input.face_ref)?;
     let target_body = crate::sweep::sweep_boolean_target(files, owner, document, None)?;
-    let workspace = files.workspace();
-    let guid = workspace
-        .identity(document)
+    let snapshot = files
+        .workspace()
+        .session(document)
         .map_err(api_error)?
-        .internal_name;
-    let snapshot = workspace.session(document).map_err(api_error)?.snapshot();
+        .snapshot();
     let placed = usize::try_from(input.sketch_index)
         .ok()
         .and_then(|index| snapshot.sketches.sketches().get(index))
@@ -178,18 +171,15 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             wrap_to_face: input.wrap_to_face,
         },
     )?;
-    let prefix = owner.candidate_prefix(files, document).map_err(Error)?;
-    let ((reply, candidate), transition) = crate::part_feature_transaction::create(
+    crate::part_feature_transaction::commit_blend_feature(
         files,
+        owner,
         document,
         guid,
         policy,
-        prefix,
         "Decal",
         |snapshot, ids| prepared.create(snapshot, ids),
-    )?;
-    crate::fillet::publish_blend_candidate(files, Some(owner), document, candidate, &transition)?;
-    Ok(reply)
+    )
 }
 
 fn api_error(error: impl std::fmt::Display) -> Error {

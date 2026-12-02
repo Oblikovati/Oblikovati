@@ -45,21 +45,11 @@ pub(super) fn validate_perpendicular_constraints(
     Ok(())
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot as dot3;
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross as cross3;
 
-fn norm3(v: [f64; 3]) -> f64 {
-    dot3(v, v).sqrt()
-}
+use crate::vec3::norm as norm3;
 
 fn unit_perpendicular_direction(seg_dir: [f64; 3], ref_unit: [f64; 3]) -> Result<[f64; 3], String> {
     let proj = dot3(seg_dir, ref_unit);

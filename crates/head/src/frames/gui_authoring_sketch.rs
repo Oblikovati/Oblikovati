@@ -136,6 +136,12 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::RuledSurface(action) => owner.ruled_surface_from_gui(action.clone()),
         GuiShellAction::WorkAxis(action) => owner.work_axis_from_gui(*action),
         GuiShellAction::Ucs(action) => owner.ucs_from_gui(action.clone()),
+        GuiShellAction::SketchCoordinateSystem(action) => {
+            owner.sketch_coord_from_gui(action.clone())
+        }
+        GuiShellAction::SketchAcadImport(action) => {
+            owner.sketch_acad_import_from_gui(action.clone())
+        }
         GuiShellAction::WorkPoint(action) => owner.work_point_from_gui(action.clone()),
         GuiShellAction::WorkPlane(action) => owner.work_plane_from_gui(action.clone()),
         GuiShellAction::SpatialSketch(action) => owner.spatial_sketch_from_gui(action.clone()),
@@ -232,10 +238,20 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             second_distance.as_deref(),
         ),
         GuiShellAction::ToggleSketchFormat(format) => owner.toggle_sketch_format_from_gui(*format),
+        GuiShellAction::SketchGeometryFormat(action) => {
+            owner.apply_sketch_geometry_format_from_gui(action)
+        }
+        GuiShellAction::SketchPointsImport(action) => owner.sketch_points_import_from_gui(action),
+        GuiShellAction::SetSketchEntityFormat(patch) => {
+            owner.set_sketch_entity_format_from_gui(patch)
+        }
         GuiShellAction::DeleteSketchSelection => owner.delete_sketch_selection_from_gui(),
         GuiShellAction::Dimension(action) => owner.dimension_tool_from_gui(action),
         GuiShellAction::PreviewSketchPattern(request) => {
             owner.preview_sketch_pattern_from_gui(request.clone())
+        }
+        GuiShellAction::SketchPatternPickMode(mode) => {
+            owner.sketch_pattern_pick_mode_from_gui(mode.clone())
         }
         GuiShellAction::CreateSketchPattern(request) => {
             owner.create_sketch_pattern_from_gui(request.clone())
@@ -255,13 +271,24 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         GuiShellAction::SketchChamfer(action) => owner.sketch_chamfer_from_gui(action.clone()),
         GuiShellAction::SketchFillet(action) => owner.sketch_fillet_from_gui(action.clone()),
         GuiShellAction::SketchPolygon(action) => owner.sketch_polygon_from_gui(action.clone()),
+        GuiShellAction::SketchEquationCurve(action) => {
+            owner.sketch_equation_curve_from_gui(action.clone())
+        }
         GuiShellAction::DismissSketchPlacementFailure => owner.dismiss_sketch_placement_failure(),
+        GuiShellAction::SelectSketchHudField(index) => owner.select_sketch_hud_field(*index),
         GuiShellAction::SketchTrim(action) => owner.sketch_trim_from_gui(*action),
         GuiShellAction::SketchExtend(action) => owner.sketch_extend_from_gui(*action),
         GuiShellAction::SketchSplit(action) => owner.sketch_split_from_gui(*action),
         GuiShellAction::SketchOffset(action) => owner.sketch_offset_from_gui(*action),
+        GuiShellAction::SketchProjectGeometry(action) => {
+            owner.sketch_project_geometry_from_gui(*action)
+        }
         GuiShellAction::SketchMirror(action) => owner.sketch_mirror_from_gui(*action),
+        GuiShellAction::SketchCircularPattern(action) => owner.sketch_circ_pattern(action.clone()),
         GuiShellAction::SketchText(action) => owner.sketch_text_from_gui(action.clone()),
+        GuiShellAction::SketchGeometryText(action) => {
+            owner.sketch_geometry_text_from_gui(action.clone())
+        }
         GuiShellAction::ConstrainSketch(choice) => owner.constrain_sketch_from_gui(*choice),
         GuiShellAction::PlaceSketchTool(tool) => owner.place_sketch_tool_from_gui(*tool),
         _ => unsupported(action),

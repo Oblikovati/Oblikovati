@@ -321,6 +321,60 @@ where
     ) -> Result<(f64, f64), String> {
         self.0.prism_through_all_span(body.get(), plane, direction)
     }
+    fn verify_face_reference(&self, body: &Self::Body, key: &[u8]) -> Result<(), String> {
+        self.0.verify_face_reference(body.get(), key)
+    }
+    fn evaluate_prism_to_surface(
+        &mut self,
+        feature: FeatureId,
+        target: Option<(&Self::Body, crate::feature::sketch_prism::PrismBoolean)>,
+        input: ResolvedSketchPrism<'_>,
+        bounds: crate::feature::sketch_prism::SurfaceExtrudeBounds<'_, Self::Body>,
+    ) -> Result<Self::Body, PartFeatureFailure<Self::Failure>> {
+        use crate::feature::sketch_prism::{SurfaceExtrudeBound, SurfaceExtrudeBounds};
+        fn map_bound<'a, Body>(
+            bound: SurfaceExtrudeBound<'a, PrefixBody<'_, Body>>,
+        ) -> SurfaceExtrudeBound<'a, Body> {
+            match bound {
+                SurfaceExtrudeBound::Face(body, key) => SurfaceExtrudeBound::Face(body.get(), key),
+                SurfaceExtrudeBound::OffsetFace {
+                    body,
+                    key,
+                    translation,
+                    offset,
+                    reverse_offset,
+                } => SurfaceExtrudeBound::OffsetFace {
+                    body: body.get(),
+                    key,
+                    translation,
+                    offset,
+                    reverse_offset,
+                },
+                SurfaceExtrudeBound::Plane(origin, normal) => {
+                    SurfaceExtrudeBound::Plane(origin, normal)
+                }
+                SurfaceExtrudeBound::UpToNext(body) => SurfaceExtrudeBound::UpToNext(body.get()),
+                SurfaceExtrudeBound::UpToBody(body) => SurfaceExtrudeBound::UpToBody(body.get()),
+                SurfaceExtrudeBound::ThroughAll(body) => {
+                    SurfaceExtrudeBound::ThroughAll(body.get())
+                }
+            }
+        }
+        let mapped = SurfaceExtrudeBounds {
+            from: bounds.from.map(map_bound),
+            to: bounds.to.map(map_bound),
+            direction: bounds.direction,
+            directional: bounds.directional,
+        };
+        self.0
+            .evaluate_prism_to_surface(
+                feature,
+                target.map(|(body, op)| (body.get(), op)),
+                input,
+                mapped,
+            )
+            .map(PrefixBody::Created)
+    }
     fn evaluate_prism_boolean(
         &mut self,
         feature: FeatureId,

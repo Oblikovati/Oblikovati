@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport overlays, solid face extraction, and model browser rows for Silhouette Curve.
 use super::{BodyBounds, SpatialSilhouetteToolState};
-use crate::owner::owner_blend::owner_spatial_sketch::{
-    line::SpatialLineToolState, parallel::reset_constraint_tools,
-};
+use crate::owner::owner_blend::owner_spatial_sketch::line::SpatialLineToolState;
 use oblikovati_gui::{
     GuiBrowserSilhouetteCurve, GuiSpatialSilhouettePickMode, GuiSpatialSilhouetteState,
 };
@@ -298,24 +296,10 @@ fn ortho_basis(dir: [f64; 3]) -> ([f64; 3], [f64; 3]) {
     (u, v)
 }
 
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
-}
+use super::super::super::shared::{add3 as add, cross3 as cross, scale3 as scale};
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
 }
 
 fn normalize(v: [f64; 3]) -> [f64; 3] {
@@ -378,21 +362,5 @@ impl SpatialSilhouetteToolState {
 }
 
 pub(in crate::owner) fn clear_other_spatial_tools(st: &mut SpatialLineToolState) {
-    st.active = false;
-    st.point.active = false;
-    st.point.clear_coords();
-    st.arc.mode = None;
-    st.arc.points.clear();
-    st.arc.clear_selection();
-    st.bend.active = false;
-    st.bend.clear_selection();
-    reset_constraint_tools(st);
-    st.spline.clear_selection();
-    st.clear_pending_input();
-    st.selected_line = None;
-    st.reposition_preview = false;
-    st.selected_constraint = None;
-    st.coincident_error = false;
-    st.candidates.clear();
-    st.pick_cue = None;
+    super::super::super::shared::reset_spatial_line_tool_state(st);
 }

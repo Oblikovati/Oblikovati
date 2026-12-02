@@ -20,6 +20,8 @@ mod clock;
 mod native_services;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod part_view_display;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+mod sketch_points_xlsx;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "../../gui/src/test_context.rs"]
 mod test_context;
@@ -35,6 +37,8 @@ pub use native_services::NativeAddInDesktop;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod addin_discovery;
 mod arguments;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+pub(crate) mod sketch_image_decode;
 pub use arguments::{HeadCommand, HeadOptions, parse_arguments};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod camera_automation;
@@ -89,6 +93,8 @@ mod work_project;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_shell_feature;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+mod work_sketch_geometry_format;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_sweep;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[macro_use]
@@ -105,6 +111,8 @@ mod work;
 mod work_extrusion;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_forwarding;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+mod work_forwarding_core;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[path = "work_idle.rs"]
 mod work_idle;
@@ -128,6 +136,9 @@ pub use work::HeadWork;
 pub use work_sketch::HeadSketchWork;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use work_status::{HeadInvalidation, HeadWorkStatus};
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[macro_use]
+mod owner_helpers;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod owner;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]

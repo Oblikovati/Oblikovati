@@ -113,6 +113,7 @@ fn build_block_history() -> (
         taper: None,
         reversed_normal: false,
         centered_normal: false,
+        flip_side_to_cut: false,
         second_depth: None,
         extent: None,
         cut_target: None,

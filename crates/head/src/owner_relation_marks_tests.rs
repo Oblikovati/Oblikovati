@@ -63,13 +63,13 @@ fn parallel_mark_keeps_constraint_and_both_related_lines() {
         [
             RelationMark {
                 id,
-                at: [2., 2.],
+                at: [1.28, 2.],
                 text: "//".into(),
                 related: lines.to_vec()
             },
             RelationMark {
                 id,
-                at: [2., 0.],
+                at: [1.28, 0.],
                 text: "//".into(),
                 related: lines.to_vec()
             },

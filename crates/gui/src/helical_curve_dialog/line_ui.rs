@@ -249,33 +249,48 @@ pub(crate) fn spatial_context_menu(
         return true;
     }
     if line.selected_constraint.is_some() || line.selected_axis_constraint.is_some() {
-        if ui.menu_item("Hide") {
+        draw_constraint_menu_items(ui, actions);
+        return true;
+    }
+    if line.selected_bend_annotation.is_some()
+        || line.dimension.annotations.iter().any(|a| a.selected)
+    {
+        let _ = ui.menu_item("Dimension Properties");
+        let _ = ui.menu_item("Edit 3D Sketch");
+        if ui.menu_item("General Dimension") {
             actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::HideSelectedConstraint,
+                GuiSpatialSketchAction::StartDimension,
+            ));
+        }
+        if ui.menu_item("Finish 3D Sketch") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::Finish,
             ));
         }
         if ui.menu_item("Delete") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::DeleteSelectedEntity,
-            ));
-        }
-        if ui.menu_item("Show All Constraints") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleShowConstraints(true),
-            ));
-        }
-        if ui.menu_item("Hide All Constraints") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::ToggleShowConstraints(false),
             ));
         }
         return true;
     }
-    if line.selected_bend_annotation.is_some() {
-        let _ = ui.menu_item("Dimension Properties");
-        if ui.menu_item("Delete") {
+    if let Some((_, _, kind)) = line.planar_selection {
+        use super::line_types::GuiSpatialPlanarSelectionKind as PK;
+        if kind == PK::Dimension {
+            let _ = ui.menu_item("Dimension Properties");
+        }
+        let _ = ui.menu_item("Edit Sketch");
+        if kind == PK::Circle {
+            let _ = ui.menu_item("Display Curvature");
+        }
+        if ui.menu_item("Include Geometry") {
             actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::DeleteSelectedEntity,
+                GuiSpatialSketchAction::StartIncludeGeometry,
+            ));
+        }
+        if ui.menu_item("Finish 3D Sketch") {
+            actions.push(GuiShellAction::SpatialSketch(
+                GuiSpatialSketchAction::Finish,
             ));
         }
         return true;
@@ -294,11 +309,7 @@ pub(crate) fn spatial_context_menu(
                 GuiSpatialSketchAction::ToggleSelectedArcConstruction,
             ));
         }
-        if ui.menu_item("Delete") {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::DeleteSelectedEntity,
-            ));
-        }
+        draw_delete_undo_finish_items(ui, actions);
         if ui
             .menu_item_config("Display Curvature")
             .selected(line.selected_arc_curvature)
@@ -378,18 +389,48 @@ pub(crate) fn spatial_context_menu(
             GuiSpatialSketchAction::ToggleConstruction,
         ));
     }
+    draw_delete_undo_finish_items(ui, actions);
+    draw_selected_line_menu(ui, line, actions);
+    true
+}
+
+pub(super) fn draw_constraint_menu_items(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+    if ui.menu_item("Hide") {
+        actions.push(GuiShellAction::SpatialSketch(
+            GuiSpatialSketchAction::HideSelectedConstraint,
+        ));
+    }
     if ui.menu_item("Delete") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::DeleteSelectedEntity,
         ));
+    }
+    if ui.menu_item("Show All Constraints") {
+        actions.push(GuiShellAction::SpatialSketch(
+            GuiSpatialSketchAction::ToggleShowConstraints(true),
+        ));
+    }
+    if ui.menu_item("Hide All Constraints") {
+        actions.push(GuiShellAction::SpatialSketch(
+            GuiSpatialSketchAction::ToggleShowConstraints(false),
+        ));
+    }
+}
+
+pub(super) fn draw_delete_undo_finish_items(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+    if ui.menu_item("Delete") {
+        actions.push(GuiShellAction::SpatialSketch(
+            GuiSpatialSketchAction::DeleteSelectedEntity,
+        ));
+    }
+    if ui.menu_item("Undo") {
+        actions.push(GuiShellAction::Undo);
     }
     if ui.menu_item("Finish 3D Sketch") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::Finish,
         ));
     }
-    draw_selected_line_menu(ui, line, actions);
-    true
 }
 
 fn draw_repeat_action(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<GuiShellAction>) {

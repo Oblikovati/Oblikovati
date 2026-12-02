@@ -131,14 +131,14 @@ fn validate_root(xml: &str) -> Result<(), Error> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(tag)) | Ok(Event::Empty(tag))
-                if tag.name().as_ref() == b"parameters" =>
+                if tag.name().as_ref() == "parameters" =>
             {
                 return Ok(());
             }
             Ok(Event::Start(tag)) | Ok(Event::Empty(tag)) => {
                 return Err(Error(format!(
                     "parameters.import root {:?}: expected <parameters>",
-                    String::from_utf8_lossy(tag.name().as_ref())
+                    tag.name().as_ref()
                 )));
             }
             Ok(Event::Eof) => {

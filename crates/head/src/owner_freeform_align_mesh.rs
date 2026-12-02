@@ -441,29 +441,15 @@ fn ray_triangle_intersect(origin: [f64; 3], dir: [f64; 3], tri: [[f64; 3]; 3]) -
     t.is_finite().then_some(t)
 }
 
-fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
+use super::shared::add3;
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use super::shared::sub3;
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use super::shared::dot3;
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use super::shared::cross3;
 
-fn len3(a: [f64; 3]) -> f64 {
-    dot3(a, a).sqrt()
-}
+use super::shared::len3;
 
 #[cfg(test)]
 #[path = "owner_freeform_align_mesh_tests.rs"]

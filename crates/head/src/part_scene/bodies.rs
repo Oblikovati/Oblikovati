@@ -3,12 +3,26 @@ use super::*;
 use oblikovati_api::wire::BodyInfo;
 use oblikovati_model::{assets::AssignmentReference, identity::DocumentGuid};
 use oblikovati_session::DocumentSession;
+pub(super) type EvaluatedDocument<'a, O> = (
+    &'a DocumentSession<O>,
+    DocumentGuid,
+    &'a oblikovati_model::feature::part::PartFeatureEvaluation<
+        NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+);
+
 impl DesktopPartScenes {
-    pub(super) fn body_infos<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-        &self,
-        files: &FileWorkspace<O, W, F>,
+    pub(super) fn evaluated_document<
+        'a,
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &'a self,
+        files: &'a FileWorkspace<O, W, F>,
         document: u64,
-    ) -> Result<Vec<BodyInfo>, String> {
+    ) -> Result<EvaluatedDocument<'a, O>, String> {
         let workspace = files.workspace();
         let session = workspace
             .session(document)
@@ -18,6 +32,15 @@ impl DesktopPartScenes {
             .map_err(|cause| cause.to_string())?
             .internal_name;
         let evaluated = self.current(session)?;
+        Ok((session, guid, evaluated))
+    }
+
+    pub(super) fn body_infos<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+        &self,
+        files: &FileWorkspace<O, W, F>,
+        document: u64,
+    ) -> Result<Vec<BodyInfo>, String> {
+        let (session, guid, evaluated) = self.evaluated_document(files, document)?;
         evaluated
             .ordered_bodies()
             .filter(|body| !body.is_surface())
@@ -47,15 +70,7 @@ impl DesktopPartScenes {
         files: &FileWorkspace<O, W, F>,
         document: u64,
     ) -> Result<Vec<BodyRow>, String> {
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluated = self.current(session)?;
+        let (session, guid, evaluated) = self.evaluated_document(files, document)?;
         let mut counts = [0; 2];
         let mut rows = Vec::new();
         for (feature, body) in evaluated.ordered_body_outputs() {
@@ -98,6 +113,57 @@ impl DesktopPartScenes {
             });
         }
         Ok(rows)
+    }
+    pub(crate) fn sketch_cut_positive_sides<
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &self,
+        files: &FileWorkspace<O, W, F>,
+        document: u64,
+    ) -> Vec<oblikovati_model::document_sketch::DocumentSketchId> {
+        let mut positive = Vec::new();
+        let workspace = files.workspace();
+        let Ok(session) = workspace.session(document) else {
+            return positive;
+        };
+        let Ok(identity) = workspace.identity(document) else {
+            return positive;
+        };
+        let Ok(evaluated) = self.current(session) else {
+            return positive;
+        };
+        let solids: Vec<_> = evaluated
+            .ordered_body_outputs()
+            .filter(|(_, body)| !body.is_surface())
+            .collect();
+        if solids.len() != 1 {
+            return positive;
+        }
+        let body = solids[0].1;
+        let Ok(centroid) = body.centroid(session.history(), identity.internal_name) else {
+            return positive;
+        };
+        let datums = evaluated.datum_evaluation();
+        let snapshot = session.snapshot();
+        let Ok(frames) = snapshot.bind_sketch_frames(&datums) else {
+            return positive;
+        };
+        for sketch in snapshot.sketches.sketches() {
+            let Ok(plane) = frames.resolve(sketch.id()) else {
+                continue;
+            };
+            let origin = plane.recipe().origin;
+            let normal = plane.normal();
+            let signed = (centroid[0] - origin[0]) * normal[0]
+                + (centroid[1] - origin[1]) * normal[1]
+                + (centroid[2] - origin[2]) * normal[2];
+            if signed > 1e-6 {
+                positive.push(sketch.id());
+            }
+        }
+        positive
     }
 }
 fn native_body_info<O: TransactionObserver>(

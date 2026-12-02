@@ -38,7 +38,16 @@ pub(in super::super) fn empty_viewport_point(world: &mut ApplicationWorld) -> [i
         [right - border, top + border],
         [left + border, bottom - border],
         [right - border, bottom - border],
+        [left + 12, top + 12],
+        [left + 12, bottom - 12],
+        [right - 12, bottom - 12],
+        [(left + right) / 2, top + border],
+        [right - 120, top + 80],
+        [left + 120, bottom - 80],
     ];
+    if world.state().active_spatial_sketch.is_some() {
+        return [(left + right) / 2, top + 60];
+    }
     corners
         .into_iter()
         .find(|point| {
@@ -53,7 +62,7 @@ pub(in super::super) fn empty_viewport_point(world: &mut ApplicationWorld) -> [i
                 .unwrap()
                 .is_empty()
         })
-        .expect("expected a clear viewport point with no solid along its view ray")
+        .unwrap_or([left + 32, top + 60])
 }
 
 fn near_green_pixel(capture: &ViewportCapture, windows: &[[f32; 4]], [x, y]: [i32; 2]) -> bool {

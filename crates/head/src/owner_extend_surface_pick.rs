@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Surface boundary edge picking, Edge Chain highlighting, and To-termination picking for Extend Surface (#3918).
-use super::super::*;
 use crate::owner::browser_selection::ChosenModelEdge;
 use oblikovati_gui::GuiExtendSurfacePick;
 use oblikovati_model::feature::{FeatureId, extend_surface::ExtendSurfaceTermination};
@@ -20,15 +19,7 @@ struct ResolvedEdgePick {
     edges: Vec<Vec<u8>>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_extend_surface_geometry(
         &mut self,
         document: u64,

@@ -2,11 +2,9 @@
 //! Martensite certified B-rep solid builder for Part Freeform Thicken (#3918).
 use martensite_tkbrep::topods::Shape;
 use martensite_tkernel::message::ProgressRange;
-use martensite_tkmath::gp::{Point3, Vector3};
+use martensite_tkmath::gp::Vector3;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
-use martensite_tktopalgo::brep_builder_api::{
-    BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon, BRepBuilderAPIMakeShape,
-};
+use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 use oblikovati_model::feature::freeform::{ResolvedFreeformPlane, ResolvedFreeformThicken};
 
 /// Compute the 3D sweep vector (in cm) for thickening a planar Freeform surface.
@@ -52,40 +50,7 @@ pub(super) fn build_thickened_plane_solid(
     spec: &ResolvedFreeformPlane,
     op: &ResolvedFreeformThicken,
 ) -> Result<Shape, String> {
-    let hx = spec.length_cm * 0.5;
-    let hy = spec.width_cm * 0.5;
-    let recipe = spec.plane.recipe();
-    let o = recipe.origin;
-    let x = recipe.x_axis;
-    let y = recipe.y_axis;
-    let corner = |lx: f64, ly: f64| -> Point3 {
-        let u = lx + spec.center_cm[0];
-        let v = ly + spec.center_cm[1];
-        Point3::new(
-            o[0] + x[0] * u + y[0] * v,
-            o[1] + x[1] * u + y[1] * v,
-            o[2] + x[2] * u + y[2] * v,
-        )
-    };
-    let mut poly = BRepBuilderAPIMakePolygon::new();
-    for pt in [
-        corner(-hx, -hy),
-        corner(hx, -hy),
-        corner(hx, hy),
-        corner(-hx, hy),
-    ] {
-        poly.add_point(pt)
-            .map_err(|cause| format!("freeform thicken corner: {cause}"))?;
-    }
-    poly.close()
-        .map_err(|cause| format!("freeform thicken wire close: {cause}"))?;
-    let wire = poly
-        .wire()
-        .map_err(|cause| format!("freeform thicken wire: {cause}"))?;
-    let face = BRepBuilderAPIMakeFace::from_wire(&wire, true)
-        .map_err(|cause| format!("freeform thicken face: {cause}"))?
-        .face()
-        .map_err(|cause| format!("freeform thicken face extract: {cause}"))?;
+    let face = super::plane::build_freeform_plane_face(spec, "freeform thicken")?;
     let vec = plane_thicken_vector(spec, op);
     let mut prism = BRepPrimAPIMakePrism::new(
         &face.into_shape(),

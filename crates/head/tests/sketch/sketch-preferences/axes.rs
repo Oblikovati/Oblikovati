@@ -5,15 +5,14 @@ use cucumber::{given, then, when};
 
 #[given(expr = "Axes is checked {word} Sketch preferences")]
 fn axes_checked(world: &mut ApplicationWorld, _preposition: String) {
-    open_checked_axes(world);
+    assert_axes_checked(world);
 }
 #[given("Axes is checked on Sketch preferences page")]
 fn axes_checked_on_page(world: &mut ApplicationWorld) {
-    open_checked_axes(world);
+    assert_axes_checked(world);
 }
-fn open_checked_axes(world: &mut ApplicationWorld) {
-    world.start_empty_sketch();
-    world.open_application_options();
+fn assert_axes_checked(world: &mut ApplicationWorld) {
+    assert!(super::super::diagnostics::window_geometry("Application Options").is_some());
     assert!(world.checked("Axes"));
 }
 #[when("the user unchecks Axes")]

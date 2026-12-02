@@ -31,18 +31,12 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
     request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
-    let document = crate::part_owner::active_part(files)?;
-    let owner = replay
-        .ok_or_else(|| Error("extrusion pattern: expected a certified part replay owner".into()))?;
-    let policy = owner
-        .resolution_policy()
-        .ok_or_else(|| Error("extrusion pattern: expected a certified part resolution".into()))?;
-    owner.ensure_part(files, document).map_err(Error)?;
-    let guid = files
-        .workspace()
-        .identity(document)
-        .map_err(api_error)?
-        .internal_name;
+    let (document, owner, policy, guid) =
+        crate::part_feature_transaction::prepare_certified_part_base(
+            files,
+            replay,
+            "extrusion pattern",
+        )?;
     let value = request.args.0.unwrap_or_else(|| serde_json::json!({}));
     let (name_prefix, definition) = match request.kind.as_str() {
         KIND_MIRROR => (

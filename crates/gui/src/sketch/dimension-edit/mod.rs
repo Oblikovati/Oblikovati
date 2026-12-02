@@ -55,6 +55,7 @@ fn dimension_choice_action(
     ui: &Ui,
     draft: &crate::GuiDimensionDraft,
 ) -> Option<crate::GuiDimensionAction> {
+    ui.dummy([280., 0.]);
     ui.text_wrapped(
         "Adding this dimension will over-constrain the sketch. Create a Driven Dimension?",
     );

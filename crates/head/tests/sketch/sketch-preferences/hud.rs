@@ -6,6 +6,8 @@ use cucumber::{given, then, when};
 #[test]
 fn escape_closes_the_hud_before_application_options() {
     let mut world = ApplicationWorld::new();
+    world.start_empty_sketch();
+    open_application_options_and_hud(&mut world);
     pointer_enabled(&mut world);
     world.escape();
     assert!(super::super::diagnostics::window_geometry("HUD Settings").is_none());
@@ -18,6 +20,8 @@ fn escape_closes_the_hud_before_application_options() {
 #[test]
 fn accepting_hud_changes_waits_for_application_apply() {
     let mut world = ApplicationWorld::new();
+    world.start_empty_sketch();
+    open_application_options_and_hud(&mut world);
     pointer_enabled(&mut world);
     world.click_text("Enable Pointer Input");
     world.click_text("OK");
@@ -29,11 +33,15 @@ fn accepting_hud_changes_waits_for_application_apply() {
     world.close();
 }
 
-#[given("Pointer Input is enabled with Cartesian Coordinates")]
-fn pointer_enabled(world: &mut ApplicationWorld) {
-    world.start_empty_sketch();
+#[given("the user opens Application Options and HUD Settings")]
+fn open_application_options_and_hud(world: &mut ApplicationWorld) {
     world.open_application_options();
     world.click_text("HUD Settings");
+    assert!(super::super::diagnostics::window_geometry("HUD Settings").is_some());
+}
+
+#[given("Pointer Input is enabled with Cartesian Coordinates")]
+fn pointer_enabled(world: &mut ApplicationWorld) {
     assert!(world.checked("Enable Pointer Input"));
     assert!(world.radio_selected("Pointer Cartesian Coordinates"));
 }

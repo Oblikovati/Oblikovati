@@ -5,7 +5,6 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
@@ -62,16 +61,13 @@ impl Default for ExtractIFeatureDialog {
     }
 }
 
-impl DockableWindow for ExtractIFeatureDialog {}
+impl crate::dockable_window::DockableWindow for ExtractIFeatureDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    ExtractIFeatureDialog,
+    DIALOG_TITLE
+);
 
 impl ExtractIFeatureDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(DIALOG_TITLE, &self.dock)
-    }
-
     pub(crate) fn is_opening(&self) -> bool {
         self.save_as.is_opening() || self.punch_warning.is_opening()
     }
@@ -100,23 +96,6 @@ impl ExtractIFeatureDialog {
                 GuiExtractIFeatureAction::Open,
             ));
         }
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::ExtractIFeature(
-                GuiExtractIFeatureAction::Clear,
-            ));
-        }
-        self.features.clear();
-        self.size_parameters.clear();
-        self.position_geometry.clear();
-        self.selected_tree_param = None;
-        self.selected_size_row = None;
-        self.last_synced = None;
-        self.save_as.close();
-        self.punch_warning.close();
     }
 
     pub(crate) fn synchronize(
@@ -204,99 +183,12 @@ impl ExtractIFeatureDialog {
 
     fn sync_owner_state(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         let next = self.current_state(state);
-        if next != self.last_synced {
-            self.last_synced = next.clone();
-            if let Some(snapshot) = next {
-                actions.push(GuiShellAction::ExtractIFeature(
-                    GuiExtractIFeatureAction::SyncState(Box::new(snapshot)),
-                ));
-            }
-        }
-    }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
-            return;
-        }
-        self.consume_picks(state);
-        let height = 640.0_f32.min((area.bottom - area.top) - 16.0).max(340.0);
-        widget_abi::fit_viewport_properties(ui, DIALOG_TITLE, area, [430.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut should_close = false;
-        Self::dockable_window(ui, DIALOG_TITLE, &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let _ = draw_properties_header(
-                ui,
-                icons,
-                DIALOG_TITLE,
-                "##extract-ifeature-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            let body_height = (ui.content_region_avail()[1] - 42.0).max(160.0);
-            ui.child_window("##extract-ifeature-body")
-                .size([0., body_height])
-                .border(false)
-                .build(|| {
-                    self.draw_mode_selector(ui);
-                    ui.separator();
-                    self.draw_selected_features_tree(ui);
-                    self.draw_transfer_buttons(ui);
-                    self.draw_size_parameters(ui);
-                    self.draw_position_geometry(ui);
-                    if self.mode == GuiExtractIFeatureMode::SheetMetalPunch {
-                        ui.separator();
-                        self.draw_punch_options(ui);
-                    }
-                });
-            ui.separator();
-            if self.draw_footer(ui) {
-                should_close = true;
-            }
-            if let Some(SaveAsOutcome::Saved(path)) = self.save_as.draw(ui)
-                && let (Some(document), Some(generation)) =
-                    (self.document, state.document_generation)
-            {
-                actions.push(GuiShellAction::ExtractIFeature(
-                    GuiExtractIFeatureAction::Save(Box::new(GuiExtractIFeatureSaveRequest {
-                        document,
-                        generation,
-                        path,
-                        mode: self.mode,
-                        selected_features: self
-                            .features
-                            .iter()
-                            .map(|node| node.name.clone())
-                            .collect(),
-                        size_parameters: self.size_parameters.clone(),
-                        position_geometry: self.position_geometry.clone(),
-                        punch_id: self.punch_id.clone(),
-                        custom_depth: self.custom_depth.clone(),
-                        simplified_representation: self.simplified_representation.clone(),
-                    })),
-                ));
-                should_close = true;
-            }
-            self.punch_warning.draw(ui);
-        });
-        if !open || should_close {
-            self.close(actions);
-        } else {
-            self.sync_owner_state(state, actions);
-        }
+        crate::feature_properties::sync_snapshot_if_changed(
+            &mut self.last_synced,
+            next,
+            actions,
+            |s| GuiShellAction::ExtractIFeature(GuiExtractIFeatureAction::SyncState(Box::new(s))),
+        );
     }
 
     fn draw_mode_selector(&mut self, ui: &Ui) {
@@ -460,3 +352,95 @@ impl ExtractIFeatureDialog {
         crate::theme::secondary_button(ui, "Cancel", [84., 28.])
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    ExtractIFeatureDialog,
+    GuiShellAction::ExtractIFeature(GuiExtractIFeatureAction::Clear,),
+    |this| {
+        this.features.clear();
+        this.size_parameters.clear();
+        this.position_geometry.clear();
+        this.selected_tree_param = None;
+        this.selected_size_row = None;
+        this.last_synced = None;
+        this.save_as.close();
+        this.punch_warning.close();
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    ExtractIFeatureDialog,
+    sync: synchronize,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        this.consume_picks(state);
+        let height = 640.0_f32.min((area.bottom - area.top) - 16.0).max(340.0);
+        widget_abi::fit_viewport_properties(ui, DIALOG_TITLE, area, [430.0, height]);
+        let _border = crate::theme::property_window_border(ui);
+        let mut open = true;
+        let mut should_close = false;
+        ExtractIFeatureDialog::dockable_window(ui, DIALOG_TITLE, &mut open).build(|| {
+            crate::theme::floating_property_shadow(ui);
+            let _ = draw_properties_header(
+                ui,
+                icons,
+                DIALOG_TITLE,
+                "##extract-ifeature-adv",
+                &mut this.presets_shown,
+                None,
+                |_| {},
+            );
+            ui.separator();
+            let body_height = (ui.content_region_avail()[1] - 42.0).max(160.0);
+            ui.child_window("##extract-ifeature-body")
+                .size([0., body_height])
+                .border(false)
+                .build(|| {
+                    this.draw_mode_selector(ui);
+                    ui.separator();
+                    this.draw_selected_features_tree(ui);
+                    this.draw_transfer_buttons(ui);
+                    this.draw_size_parameters(ui);
+                    this.draw_position_geometry(ui);
+                    if this.mode == GuiExtractIFeatureMode::SheetMetalPunch {
+                        ui.separator();
+                        this.draw_punch_options(ui);
+                    }
+                });
+            ui.separator();
+            if this.draw_footer(ui) {
+                should_close = true;
+            }
+            if let Some(SaveAsOutcome::Saved(path)) = this.save_as.draw(ui)
+                && let (Some(document), Some(generation)) =
+                    (this.document, state.document_generation)
+            {
+                actions.push(GuiShellAction::ExtractIFeature(
+                    GuiExtractIFeatureAction::Save(Box::new(GuiExtractIFeatureSaveRequest {
+                        document,
+                        generation,
+                        path,
+                        mode: this.mode,
+                        selected_features: this
+                            .features
+                            .iter()
+                            .map(|node| node.name.clone())
+                            .collect(),
+                        size_parameters: this.size_parameters.clone(),
+                        position_geometry: this.position_geometry.clone(),
+                        punch_id: this.punch_id.clone(),
+                        custom_depth: this.custom_depth.clone(),
+                        simplified_representation: this.simplified_representation.clone(),
+                    })),
+                ));
+                should_close = true;
+            }
+            this.punch_warning.draw(ui);
+        });
+        if !open || should_close {
+            this.close(actions);
+        } else {
+            this.sync_owner_state(state, actions);
+        }
+    }
+);

@@ -15,9 +15,17 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         ) => IconGlyph::Move,
         GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Start) => IconGlyph::Copy,
         GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start) => IconGlyph::Rotate,
+        GuiShellAction::SketchCircularPattern(crate::GuiSketchCircularPatternAction::Start) => {
+            IconGlyph::CircularPattern
+        }
         GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start) => IconGlyph::Scale,
         GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Start) => IconGlyph::Stretch,
         GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start) => IconGlyph::Offset,
+        GuiShellAction::SketchProjectGeometry(
+            crate::GuiSketchProjectGeometryAction::Start
+            | crate::GuiSketchProjectGeometryAction::ProjectCutEdges
+            | crate::GuiSketchProjectGeometryAction::ProjectDwgGeometry,
+        ) => IconGlyph::ProjectGeometry,
         GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(_)) => {
             IconGlyph::FreeMove
         }
@@ -227,7 +235,10 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
             crate::GuiSpatialSketchAction::StartPoint
             | crate::GuiSpatialSketchAction::RepeatPoint
             | crate::GuiSpatialSketchAction::OpenInsertPoints,
-        ) => IconGlyph::Point,
+        )
+        | GuiShellAction::SketchPointsImport(crate::GuiSketchPointsImportAction::Open) => {
+            IconGlyph::Point
+        }
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::ToggleCenterPointMode) => {
             IconGlyph::CenterPoint
         }
@@ -243,9 +254,8 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::OpenHelicalCurve) => {
             IconGlyph::Coil
         }
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad) => {
-            IconGlyph::InsertImage
-        }
+        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::StartInsertAcad)
+        | GuiShellAction::SketchAcadImport(_) => IconGlyph::InsertImage,
         GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Finish) => {
             IconGlyph::FinishSketch
         }
@@ -343,11 +353,16 @@ fn tool_glyph(tool: GuiSketchTool) -> IconGlyph {
         GuiSketchTool::SlotCenterToCenter => IconGlyph::SlotCenterToCenter,
         GuiSketchTool::SlotOverall => IconGlyph::SlotOverall,
         GuiSketchTool::SlotCenterPoint => IconGlyph::SlotCenterPoint,
-        GuiSketchTool::SplineInterpolation => IconGlyph::SplineInterpolation,
+        GuiSketchTool::SlotArc => IconGlyph::SlotArc,
+        GuiSketchTool::SlotCenterPointArc => IconGlyph::SlotCenterPointArc,
+        GuiSketchTool::SplineInterpolation | GuiSketchTool::SplineControlVertex => {
+            IconGlyph::SplineInterpolation
+        }
         GuiSketchTool::BridgeCurve => IconGlyph::BridgeCurve,
         GuiSketchTool::Fillet => IconGlyph::SketchFillet,
         GuiSketchTool::Chamfer => IconGlyph::SketchChamfer,
-        GuiSketchTool::Text => IconGlyph::SketchText,
+        GuiSketchTool::Text | GuiSketchTool::GeometryText => IconGlyph::SketchText,
+        GuiSketchTool::EquationCurve => IconGlyph::OnCurve,
     }
 }
 

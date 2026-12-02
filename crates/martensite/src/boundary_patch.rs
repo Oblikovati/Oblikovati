@@ -6,8 +6,8 @@ mod chain;
 pub use chain::{chain_sketch_boundary_loop, is_interior_diagonal_curve};
 
 use crate::{
-    BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure,
-    EvaluationFailureKind, EvaluationPhase, NamedSolid,
+    BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
+    NamedSolid,
 };
 use martensite_tkbrep::topods::{Builder, Shape, Shell};
 use martensite_tkmath::gp::{Axis2, Circle3, Direction3, Ellipse3, Point3};
@@ -30,12 +30,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedBoundaryPatch<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind: EvaluationFailureKind, message: String| {
-            PartFeatureFailure::Kernel(
-                EvaluationPhase::Prism
-                    .refused(kind, EvaluationEntity::Body, message)
-                    .for_feature(feature),
-            )
+        let failure = |kind, msg| {
+            crate::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
         };
         let shell = build_boundary_patch_shell(&input)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
@@ -286,7 +282,7 @@ fn next_disconnected_chain(
     best.map(|(idx, rev, _)| (idx, rev))
 }
 
-fn build_planar_face_from_points(points: &[[f64; 3]]) -> Result<Shape, String> {
+pub(crate) fn build_planar_face_from_points(points: &[[f64; 3]]) -> Result<Shape, String> {
     let mut poly = BRepBuilderAPIMakePolygon::new();
     for &[x, y, z] in points {
         poly.add_point(Point3::new(x, y, z))
@@ -301,7 +297,7 @@ fn build_planar_face_from_points(points: &[[f64; 3]]) -> Result<Shape, String> {
     Ok(face.into_shape())
 }
 
-fn wrap_face_as_shell(face: Shape) -> Result<Shape, String> {
+pub(crate) fn wrap_face_as_shell(face: Shape) -> Result<Shape, String> {
     let mut shell = Shell::default();
     let builder = Builder;
     builder.make_shell(&mut shell);
@@ -349,9 +345,7 @@ fn sketch_rotated_axis2(
     .map_err(|e| e.to_string())
 }
 
-fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-}
+use oblikovati_model::vec3::dist as dist3;
 
 fn polygon_area_3d(points: &[[f64; 3]]) -> f64 {
     let origin = points[0];

@@ -29,6 +29,7 @@ impl GuiFrameEngine {
         self.workspace.draw_selected_origin(ui, request);
         crate::application::view_visibility::draw_cog_triad(ui, request);
         crate::ucs_tool::draw_ucs_triads(ui, request, &mut selected);
+        crate::sketch::edit_coordinate_system::draw_triad(ui, request, &mut selected);
         self.document_files.home_in_front = self.home.active;
         let home_was_active = self.home.active;
         // The selector can close before the same gesture releases over the viewport.
@@ -129,7 +130,7 @@ impl GuiFrameEngine {
             .dimension_positions(ui, request, area);
         let constraint_hover =
             crate::sketch::draw_viewport_overlays(ui, request, &dimension_positions);
-        let over_fields = crate::sketch::line::hud_panel(ui, request);
+        let over_fields = crate::sketch::line::hud_panel(ui, request, &mut selected);
         crate::sketch::line::placement_failure_modal(ui, &request.commands, &mut selected);
         self.document_tabs.previews.synchronize(&request.commands);
         self.document_tabs.panel(
@@ -398,7 +399,7 @@ impl GuiFrameEngine {
             &mut self.parameter_editor,
             &mut selected,
         );
-        crate::sketch_delete::append_keyboard_delete(ui, &request.commands, &mut selected);
+        crate::sketch_delete::key(ui, commands, &self.home, &mut self.workspace, &mut selected);
         crate::application::document_tabs::document_keys(
             ui,
             keys.switch_document,

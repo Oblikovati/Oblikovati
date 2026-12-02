@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Mutation, ray hit-testing, and viewport overlays for 3D Sketch `Equation Curve`.
 use super::super::super::pick::{distance3, point_distance_to_segment};
-use super::super::super::*;
 use super::super::SpatialLineToolState;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -23,17 +22,8 @@ const CURVE_CYAN: Rgba = Rgba {
     b: 0.92,
     a: 1.0,
 };
-const CURVE_SELECTED_BLUE: Rgba = Rgba {
-    r: 0.20,
-    g: 0.55,
-    b: 1.0,
-    a: 1.0,
-};
-const CURVE_PREVIEW_WHITE: Rgba = Rgba {
-    r: 0.92,
-    g: 0.94,
-    b: 0.98,
-    a: 0.95,
+use super::super::super::shared::{
+    COLOR_PREVIEW_WHITE as CURVE_PREVIEW_WHITE, COLOR_SELECTED_BLUE as CURVE_SELECTED_BLUE,
 };
 const CURVATURE_GOLD: Rgba = Rgba {
     r: 0.95,
@@ -42,41 +32,21 @@ const CURVATURE_GOLD: Rgba = Rgba {
     a: 1.0,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn toggle_equation_curve_construction(
         &mut self,
         document: u64,
         sketch_id: DocumentSketchId,
         curve_id: SketchEntityId,
     ) -> Result<bool, String> {
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Construction", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut curves = current.equation_curves().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "Construction", |current, _| {
+            let mut curves = current.equation_curves().to_vec();
                 if let Some(slot) = curves.iter_mut().find(|c| c.id == curve_id) {
                     slot.construction = !slot.construction;
                 }
                 let updated = current.with_equation_curves(curves)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         self.part_scenes.invalidate_presentation();
         Ok(true)
     }
@@ -87,24 +57,12 @@ impl<
         sketch_id: DocumentSketchId,
         curve_id: SketchEntityId,
     ) -> Result<bool, String> {
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Delete", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut curves = current.equation_curves().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "Delete", |current, _| {
+            let mut curves = current.equation_curves().to_vec();
                 curves.retain(|c| c.id != curve_id);
                 let updated = current.with_equation_curves(curves)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         self.create_features
             .spatial_sketch
             .line
@@ -121,16 +79,7 @@ pub(in crate::owner) fn ray_hits_equation_curve(
     tol: f64,
 ) -> Option<[f64; 3]> {
     let pts = curve.sample_points(48).ok()?;
-    for seg in pts.windows(2) {
-        if super::super::super::super::owner_sweep::ray_hits_segment(ray, [seg[0], seg[1]], tol) {
-            return Some([
-                (seg[0][0] + seg[1][0]) * 0.5,
-                (seg[0][1] + seg[1][1]) * 0.5,
-                (seg[0][2] + seg[1][2]) * 0.5,
-            ]);
-        }
-    }
-    None
+    super::super::super::shared::ray_hits_polyline(ray, &pts, tol)
 }
 
 pub(in crate::owner) fn point_distance_to_equation_curve(
@@ -211,35 +160,6 @@ pub(in crate::owner) fn append_equation_curve_preview(
     }
 }
 
-fn push_axis_seg(
-    axes: &mut Vec<ViewportDatumAxis>,
-    a: [f64; 3],
-    b: [f64; 3],
-    color: Rgba,
-    width: f32,
-    selected: bool,
-) {
-    let item = ViewportDatumAxis {
-        endpoints: [a, b],
-        color,
-        width,
-        selected,
-    };
-    if item.validate().is_ok() {
-        axes.push(item);
-    }
-}
+use crate::owner::owner_blend::owner_spatial_sketch::push_axis_seg;
 
-fn push_point_cross(
-    axes: &mut Vec<ViewportDatumAxis>,
-    center: [f64; 3],
-    half: f64,
-    color: Rgba,
-    selected: bool,
-) {
-    for d in [[half, 0.0, 0.0], [0.0, half, 0.0], [0.0, 0.0, half]] {
-        let a = [center[0] - d[0], center[1] - d[1], center[2] - d[2]];
-        let b = [center[0] + d[0], center[1] + d[1], center[2] + d[2]];
-        push_axis_seg(axes, a, b, color.clone(), 1.8, selected);
-    }
-}
+use crate::owner::owner_blend::owner_spatial_sketch::push_point_cross;

@@ -3,12 +3,7 @@
 mod controls;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use imgui::Ui;
+use crate::{GuiCommandState, GuiShellAction};
 use oblikovati_model::feature::{
     FeatureId,
     extend_surface::{ExtendSurfaceExtent, ExtendSurfaceMethod, ExtendSurfaceTermination},
@@ -68,108 +63,20 @@ impl Default for ExtendSurfaceDialog {
     }
 }
 
-impl DockableWindow for ExtendSurfaceDialog {}
+impl crate::dockable_window::DockableWindow for ExtendSurfaceDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    ExtendSurfaceDialog,
+    PANEL_WINDOW_TITLE
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_simple_sync_and_preview! {
+    ExtendSurfaceDialog,
+    sync_fn: synchronize,
+    shell_variant: ExtendSurface,
+    action: GuiExtendSurfaceAction
+}
 
 impl ExtendSurfaceDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(PANEL_WINDOW_TITLE, &self.dock)
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.preview_hidden = false;
-        self.consumed_pick = state.extend_surface_pick.clone();
-        self.input_geometry_open = true;
-        self.more_open = true;
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.extend_surface_edits.get(&id))
-        {
-            self.target_body = Some(seed.target_body.clone());
-            self.edges = seed.edges.clone();
-            self.edge_chain = seed.edge_chain;
-            self.method = seed.method;
-            match &seed.extent {
-                ExtendSurfaceExtent::Distance(cm) => {
-                    self.extent_mode = GuiExtendSurfaceExtentMode::Distance;
-                    self.distance_text = format_mm_distance(*cm);
-                    self.termination = None;
-                    self.picking_termination = false;
-                }
-                ExtendSurfaceExtent::To(target) => {
-                    self.extent_mode = GuiExtendSurfaceExtentMode::To;
-                    self.distance_text = DEFAULT_DISTANCE_TEXT.to_string();
-                    self.termination = Some(target.clone());
-                    self.picking_termination = false;
-                }
-            }
-            actions.push(GuiShellAction::ExtendSurface(
-                GuiExtendSurfaceAction::SetEdgeChain(self.edge_chain),
-            ));
-            actions.push(GuiShellAction::ExtendSurface(
-                GuiExtendSurfaceAction::SetPickTermination(self.picking_termination),
-            ));
-            return;
-        }
-        self.target_body = None;
-        self.edges.clear();
-        self.edge_chain = true;
-        self.extent_mode = GuiExtendSurfaceExtentMode::Distance;
-        self.distance_text = DEFAULT_DISTANCE_TEXT.to_string();
-        self.termination = None;
-        self.picking_termination = false;
-        self.method = ExtendSurfaceMethod::Extend;
-        actions.push(GuiShellAction::ExtendSurface(
-            GuiExtendSurfaceAction::SetEdgeChain(self.edge_chain),
-        ));
-        actions.push(GuiShellAction::ExtendSurface(
-            GuiExtendSurfaceAction::SetPickTermination(false),
-        ));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::ExtendSurface(GuiExtendSurfaceAction::Clear));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.picking_termination = false;
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            self.close(actions);
-        }
-    }
-
     pub(super) fn set_picking_termination(
         &mut self,
         enabled: bool,
@@ -233,108 +140,118 @@ impl ExtendSurfaceDialog {
             }
         }
     }
+}
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
+use crate::feature_properties::part_dialog::{format_mm_distance, parse_distance_cm};
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    ExtendSurfaceDialog,
+    GuiShellAction::ExtendSurface(GuiExtendSurfaceAction::Clear),
+    |this| {
+        this.editing = None;
+        this.attempted = None;
+        this.submitted = None;
+        this.picking_termination = false;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    ExtendSurfaceDialog,
+    sync: synchronize,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        this.consume_picks(state, actions);
+        let (mut presets_shown, mut preview_hidden) = (this.presets_shown, this.preview_hidden);
+        let open = crate::feature_properties::part_dialog::draw_part_properties_window::<ExtendSurfaceDialog>(
+            ui,
+            (area, icons),
+            PANEL_WINDOW_TITLE,
+            "Extend Surface",
+            "##extend-surface-adv",
+            (280.0, 520.0, 360.0),
+            &mut presets_shown,
+            &mut preview_hidden,
+            |ui| {
+                let body_h = (ui.content_region_avail()[1] - 44.0).max(160.0);
+                ui.child_window("##extend-surface-body")
+                    .size([0.0, body_h])
+                    .build(|| {
+                        this.draw_input_geometry(ui, actions);
+                        ui.separator();
+                        this.draw_extents_controls(ui, actions);
+                        ui.separator();
+                        this.draw_more_controls(ui);
+                        this.draw_status_error(ui, state);
+                    });
+                this.refresh_preview(state, actions);
+                ui.separator();
+                this.draw_footer_controls(ui, state, actions);
+            },
+        );
+        this.presets_shown = presets_shown;
+        this.preview_hidden = preview_hidden;
+        if !open {
+            this.close(actions);
+        }
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    ExtendSurfaceDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.preview_hidden = false;
+        this.consumed_pick = state.extend_surface_pick.clone();
+        this.input_geometry_open = true;
+        this.more_open = true;
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.extend_surface_edits.get(&id))
+        {
+            this.target_body = Some(seed.target_body.clone());
+            this.edges = seed.edges.clone();
+            this.edge_chain = seed.edge_chain;
+            this.method = seed.method;
+            match &seed.extent {
+                ExtendSurfaceExtent::Distance(cm) => {
+                    this.extent_mode = GuiExtendSurfaceExtentMode::Distance;
+                    this.distance_text = format_mm_distance(*cm);
+                    this.termination = None;
+                    this.picking_termination = false;
+                }
+                ExtendSurfaceExtent::To(target) => {
+                    this.extent_mode = GuiExtendSurfaceExtentMode::To;
+                    this.distance_text = DEFAULT_DISTANCE_TEXT.to_string();
+                    this.termination = Some(target.clone());
+                    this.picking_termination = false;
+                }
+            }
+            actions.push(GuiShellAction::ExtendSurface(
+                GuiExtendSurfaceAction::SetEdgeChain(this.edge_chain),
+            ));
+            actions.push(GuiShellAction::ExtendSurface(
+                GuiExtendSurfaceAction::SetPickTermination(this.picking_termination),
+            ));
             return;
         }
-        self.consume_picks(state, actions);
-        let height = ((area.bottom - area.top) - 16.0).clamp(360.0, 520.0);
-        widget_abi::fit_viewport_properties(ui, PANEL_WINDOW_TITLE, area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        Self::dockable_window(ui, PANEL_WINDOW_TITLE, &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                "Extend Surface",
-                "##extend-surface-adv",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            ui.separator();
-            let footer_h = 44.0;
-            let body_h = (ui.content_region_avail()[1] - footer_h).max(160.0);
-            ui.child_window("##extend-surface-body")
-                .size([0.0, body_h])
-                .build(|| {
-                    self.draw_input_geometry(ui, actions);
-                    ui.separator();
-                    self.draw_extents_controls(ui, actions);
-                    ui.separator();
-                    self.draw_more_controls(ui);
-                    self.draw_status_error(ui, state);
-                });
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer_controls(ui, state, actions);
-        });
-        if !open {
-            self.close(actions);
-        }
+        this.target_body = None;
+        this.edges.clear();
+        this.edge_chain = true;
+        this.extent_mode = GuiExtendSurfaceExtentMode::Distance;
+        this.distance_text = DEFAULT_DISTANCE_TEXT.to_string();
+        this.termination = None;
+        this.picking_termination = false;
+        this.method = ExtendSurfaceMethod::Extend;
+        actions.push(GuiShellAction::ExtendSurface(
+            GuiExtendSurfaceAction::SetEdgeChain(this.edge_chain),
+        ));
+        actions.push(GuiShellAction::ExtendSurface(
+            GuiExtendSurfaceAction::SetPickTermination(false),
+        ));
     }
-
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::ExtendSurface(GuiExtendSurfaceAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::ExtendSurface(
-                    GuiExtendSurfaceAction::Preview(Box::new(req)),
-                )),
-                None => actions.push(GuiShellAction::ExtendSurface(GuiExtendSurfaceAction::Clear)),
-            }
-        }
-    }
-}
-
-fn parse_distance_cm(raw: &str) -> Option<f64> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    let lower = trimmed.to_ascii_lowercase();
-    let (num_str, scale_to_cm) = if let Some(prefix) = lower.strip_suffix("mm") {
-        (prefix.trim(), 0.1)
-    } else if let Some(prefix) = lower.strip_suffix("cm") {
-        (prefix.trim(), 1.0)
-    } else if let Some(prefix) = lower.strip_suffix("in") {
-        (prefix.trim(), 2.54)
-    } else {
-        (trimmed, 0.1)
-    };
-    let val = num_str.parse::<f64>().ok()?;
-    val.is_finite().then_some(val * scale_to_cm)
-}
-
-fn format_mm_distance(cm: f64) -> String {
-    let mm = cm * 10.0;
-    if (mm - mm.round()).abs() < 1.0e-6 {
-        format!("{} mm", mm.round() as i64)
-    } else {
-        let formatted = format!("{mm:.3}");
-        let trimmed = formatted.trim_end_matches('0').trim_end_matches('.');
-        format!("{trimmed} mm")
-    }
-}
+);
 
 #[cfg(test)]
 mod tests {

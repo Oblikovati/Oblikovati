@@ -93,6 +93,9 @@ fn stale_context_token_and_unoffered_entity_are_refused() {
     let first = open_context(&mut owner);
     let second = open_context(&mut owner);
     assert_ne!(first.token, second.token);
+    let before = owner.gui_command_state().unwrap().sketch_selection.entities;
+    assert_eq!(before.len(), 1);
+    assert_eq!(before[0].1, point);
     assert!(
         owner
             .select_sketch_context_candidate(first.token, line)
@@ -103,13 +106,9 @@ fn stale_context_token_and_unoffered_entity_are_refused() {
             .select_sketch_context_candidate(second.token, SketchEntityId(u64::MAX))
             .is_err()
     );
-    assert!(
-        owner
-            .gui_command_state()
-            .unwrap()
-            .sketch_selection
-            .entities
-            .is_empty()
+    assert_eq!(
+        owner.gui_command_state().unwrap().sketch_selection.entities,
+        before
     );
     assert!(
         owner

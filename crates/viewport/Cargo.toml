@@ -16,15 +16,15 @@ oblikovati-model = { path = "../model" }
 oblikovati-martensite = { path = "../martensite" }
 
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
-martensite-vulkan = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.9.1" }
+martensite-vulkan = { git = "https://github.com/Oblikovati/Martensite", rev = "86693ce75c56e8d3f87cb76be30e0bbce2a637d0", version = "=0.9.1" }
 
 [target.'cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))'.dependencies]
-martensite-render-core = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.1.1" }
-martensite-webgpu = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.2.0" }
-martensite-tkernel = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.5.3" }
-martensite-tkmath = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.4.2" }
-martensite-tkservice = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.6.1" }
-martensite-tkv3d = { git = "https://github.com/Oblikovati/Martensite", rev = "113d6b5bb2cc1552fa6690539670dd82e40abe65", version = "=0.8.1" }
+martensite-render-core = { git = "https://github.com/Oblikovati/Martensite", rev = "86693ce75c56e8d3f87cb76be30e0bbce2a637d0", version = "=0.1.2" }
+martensite-webgpu = { git = "https://github.com/Oblikovati/Martensite", rev = "86693ce75c56e8d3f87cb76be30e0bbce2a637d0", version = "=0.2.1" }
+martensite-tkernel = { git = "https://github.com/Oblikovati/Martensite", rev = "86693ce75c56e8d3f87cb76be30e0bbce2a637d0", version = "=0.5.4" }
+martensite-tkmath = { git = "https://github.com/Oblikovati/Martensite", rev = "86693ce75c56e8d3f87cb76be30e0bbce2a637d0", version = "=0.4.3" }
+martensite-tkservice = { git = "https://github.com/Oblikovati/Martensite", rev = "86693ce75c56e8d3f87cb76be30e0bbce2a637d0", version = "=0.6.2" }
+martensite-tkv3d = { git = "https://github.com/Oblikovati/Martensite", rev = "86693ce75c56e8d3f87cb76be30e0bbce2a637d0", version = "=0.8.2" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { version = "=0.3.107", features = ["HtmlCanvasElement", "OffscreenCanvas"] }

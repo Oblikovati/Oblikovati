@@ -75,32 +75,13 @@ impl SpatialSketch {
 
     /// Replace points and On Face constraints while preserving all other sketch geometry.
     pub fn with_points_and_on_face_constraints(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         on_face_constraints: Vec<SpatialSketchOnFaceConstraint>,
     ) -> Result<Self, String> {
-        Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )?
-        .with_on_face_constraints(on_face_constraints)
+        self.points = points;
+        self.rebuild_core_validated()?
+            .with_on_face_constraints(on_face_constraints)
     }
 
     pub(super) fn set_validated_on_face_constraints(

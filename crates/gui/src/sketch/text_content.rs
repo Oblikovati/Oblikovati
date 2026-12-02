@@ -7,7 +7,7 @@ use oblikovati_model::sketch::SketchTextFieldProjection;
 use std::ops::Range;
 
 #[path = "text_character_ranges.rs"]
-mod character_ranges;
+pub(in crate::sketch) mod character_ranges;
 use character_ranges::{TextFaceFlag, selection_has};
 #[path = "text_numbering.rs"]
 mod numbering;

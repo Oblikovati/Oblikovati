@@ -24,21 +24,12 @@ const MENU_ID: &str = "##trim-command-menu";
 
 /// Render the active Trim context menu when right-clicking over the sketch canvas.
 pub(crate) fn command_menu(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    if !state.sketch_trim_active {
-        return;
-    }
-    let over_panel = ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel());
-    if !over_panel && ui.is_mouse_released(imgui::MouseButton::Right) {
-        ui.open_popup(MENU_ID);
-    }
-    let Some(_popup) = ui.begin_popup(MENU_ID) else {
-        return;
-    };
-    if ui.menu_item("Cancel") {
-        actions.push(GuiShellAction::SketchTrim(GuiSketchTrimAction::Cancel));
-    }
-    ui.separator();
-    let _ = ui.menu_item_config("Extend").enabled(false).build();
-    let _ = ui.menu_item_config("Trim").selected(true).build();
-    let _ = ui.menu_item_config("Split").enabled(false).build();
+    super::constraint_prompts::draw_sketch_modify_context_menu(
+        ui,
+        MENU_ID,
+        state.sketch_trim_active,
+        "Trim",
+        GuiShellAction::SketchTrim(GuiSketchTrimAction::Cancel),
+        actions,
+    );
 }

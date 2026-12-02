@@ -26,16 +26,13 @@ pub(crate) struct RepairBodiesDialog {
     tools: tools::RepairToolLocalState,
 }
 
-impl DockableWindow for RepairBodiesDialog {}
+impl crate::dockable_window::DockableWindow for RepairBodiesDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    RepairBodiesDialog,
+    PANEL_WINDOW_TITLE
+);
 
 impl RepairBodiesDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(PANEL_WINDOW_TITLE, &self.dock)
-    }
-
     pub(crate) fn open(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         self.document = state.document;
         self.selected_body = None;

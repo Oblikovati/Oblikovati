@@ -7,7 +7,10 @@ use syn::{Expr, ExprCall, ExprMethodCall, ItemFn, ItemImpl, ItemMod, Lit, Meta};
 
 #[path = "dockable_window_guard/infrastructure.rs"]
 mod infrastructure;
+#[path = "dockable_window_guard/infrastructure_extra.rs"]
+mod infrastructure_extra;
 use infrastructure::INFRASTRUCTURE;
+use infrastructure_extra::INFRASTRUCTURE_EXTRA;
 
 #[derive(Default)]
 struct WindowCalls {
@@ -189,7 +192,7 @@ fn inventory(root: &Path) -> BTreeMap<(String, String), usize> {
 fn tool_windows_use_the_dockable_window_trait() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut expected = BTreeMap::new();
-    for (path, name) in INFRASTRUCTURE {
+    for (path, name) in INFRASTRUCTURE.iter().chain(INFRASTRUCTURE_EXTRA.iter()) {
         *expected
             .entry((path.to_string(), name.to_string()))
             .or_insert(0) += 1;
@@ -246,6 +249,30 @@ fn is_dockable_constructor(ident: &syn::Ident) -> bool {
     ident == "dockable_window" || ident == "tabbed_dockable_window"
 }
 
+fn is_shared_dockable_helper(ident: &syn::Ident) -> bool {
+    matches!(
+        ident.to_string().as_str(),
+        "draw_part_properties_window"
+            | "run_part_preset_window"
+            | "run_standard_part_preset_window"
+            | "run_simple_part_properties_panel"
+            | "run_simple_freeform_panel"
+            | "run_freeform_primitive_window"
+            | "draw_freeform_properties_window"
+            | "draw_freeform_panel"
+    )
+}
+
+fn first_type_ident_in_str(text: &str) -> Option<String> {
+    text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .find(|tok| {
+            !tok.is_empty()
+                && *tok != "dialog"
+                && tok.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+        })
+        .map(str::to_owned)
+}
+
 #[derive(Default)]
 struct DockableInventory {
     implementations: std::collections::BTreeSet<String>,
@@ -271,6 +298,57 @@ impl<'ast> Visit<'ast> for DockableInventory {
         visit::visit_item_impl(self, item);
         self.owner = previous;
     }
+    fn visit_item_macro(&mut self, item: &'ast syn::ItemMacro) {
+        let Some(name) = item
+            .mac
+            .path
+            .segments
+            .last()
+            .map(|part| part.ident.to_string())
+        else {
+            return;
+        };
+        let text = item.mac.tokens.to_string();
+        if let Some(ty) = first_type_ident_in_str(&text) {
+            if matches!(
+                name.as_str(),
+                "impl_part_dockable"
+                    | "impl_freeform_primitive_dialog"
+                    | "impl_freeform_shell_methods"
+                    | "impl_drawing_stage_dialog"
+                    | "impl_dim_dock_dialog"
+                    | "impl_table_subdialog"
+                    | "impl_parameter_modal_methods"
+            ) {
+                self.lifecycle_owners.insert(ty.clone());
+            }
+            if matches!(
+                name.as_str(),
+                "impl_freeform_primitive_dialog"
+                    | "impl_freeform_shell_methods"
+                    | "impl_parameter_modal_methods"
+                    | "impl_fastener_dialog_wiring"
+                    | "impl_part_edit_preset_wiring"
+                    | "impl_modal_part_panel"
+                    | "impl_freeform_simple_panel"
+            ) {
+                self.constructions.insert(ty.clone());
+            }
+            if name == "impl_part_panel"
+                && (text.contains("dockable_window")
+                    || text.contains("draw_part_properties_window")
+                    || text.contains("run_part_preset_window")
+                    || text.contains("run_standard_part_preset_window")
+                    || text.contains("run_simple_part_properties_panel")
+                    || text.contains("run_simple_freeform_panel")
+                    || text.contains("draw_freeform_properties_window")
+                    || text.contains("draw_freeform_panel"))
+            {
+                self.constructions.insert(ty);
+            }
+        }
+        visit::visit_item_macro(self, item);
+    }
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
         if let Expr::Path(path) = call.func.as_ref() {
             let parts = &path.path.segments;
@@ -280,7 +358,34 @@ impl<'ast> Visit<'ast> for DockableInventory {
                     .is_some_and(|part| is_dockable_constructor(&part.ident))
             {
                 let name = parts.iter().nth(parts.len() - 2).unwrap().ident.to_string();
-                if let Some(owner) = resolve_owner(&name, self.owner.as_deref()) {
+                if name != "W"
+                    && name != "D"
+                    && let Some(owner) = resolve_owner(&name, self.owner.as_deref())
+                {
+                    self.constructions.insert(owner.to_string());
+                }
+            } else if let Some(last) = parts.last()
+                && is_shared_dockable_helper(&last.ident)
+            {
+                let explicit = match &last.arguments {
+                    syn::PathArguments::AngleBracketed(args) => {
+                        args.args.first().and_then(|arg| match arg {
+                            syn::GenericArgument::Type(syn::Type::Path(p)) => {
+                                p.path.segments.last().map(|s| s.ident.to_string())
+                            }
+                            _ => None,
+                        })
+                    }
+                    _ => None,
+                };
+                let owner = explicit
+                    .as_deref()
+                    .and_then(|n| resolve_owner(n, self.owner.as_deref()))
+                    .or(self.owner.as_deref());
+                if let Some(owner) = owner
+                    && owner != "W"
+                    && owner != "D"
+                {
                     self.constructions.insert(owner.to_string());
                 }
             }

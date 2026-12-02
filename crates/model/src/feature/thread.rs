@@ -185,33 +185,11 @@ fn validate_spec(spec: &ThreadSpecification) -> Result<(), String> {
 }
 
 fn validate_positive_source(length: DatumLength, label: &str) -> Result<(), String> {
-    length
-        .validate_source()
-        .map_err(|cause| format!("{label} {length:?}: expected finite length source: {cause}"))?;
-    if length.parameter() == Some(0) {
-        return Err(format!("{label}: expected nonzero parameter id"));
-    }
-    if let DatumLength::Constant(v) = length
-        && (!v.is_finite() || v <= 0.0)
-    {
-        return Err(format!("{label} {v}: expected finite positive length"));
-    }
-    Ok(())
+    super::slot::validate_length_source_with_zero(length, label, false)
 }
 
 fn validate_nonnegative_source(length: DatumLength, label: &str) -> Result<(), String> {
-    length
-        .validate_source()
-        .map_err(|cause| format!("{label} {length:?}: expected finite length source: {cause}"))?;
-    if length.parameter() == Some(0) {
-        return Err(format!("{label}: expected nonzero parameter id"));
-    }
-    if let DatumLength::Constant(v) = length
-        && (!v.is_finite() || v < 0.0)
-    {
-        return Err(format!("{label} {v}: expected finite nonnegative length"));
-    }
-    Ok(())
+    super::slot::validate_length_source_with_zero(length, label, true)
 }
 
 fn resolve_positive(

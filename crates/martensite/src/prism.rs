@@ -11,7 +11,7 @@ pub use certified::{
     CertifiedPrismSnapshot, PrismAchievedTolerance, retain_certified_profile_prism,
     retain_certified_profile_prisms,
 };
-mod named;
+pub(crate) mod named;
 pub use named::{
     AnalyticEdgeAxis, AnalyticEdgeAxisKind, BlendCandidate, BlendHistoryRecord, BlendNamedTopology,
     CapturedNamedSolid, CertifiedNamedSolidEvaluator, CertifiedPrismEvidence,
@@ -44,6 +44,7 @@ mod snapshot;
 #[path = "../tests/unit/prism_snapshot.rs"]
 mod snapshot_tests;
 mod taper;
+mod taper_apex;
 mod types;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
@@ -74,7 +75,7 @@ pub(crate) fn build_prism(
     crate::checked_shape::require_geometry(&shape, "prism result")?;
     let lineage = report::construction_lineage(&mut maker, &profile, &shape)?;
     if let Some(taper) = PrismTaper::new(plane, vector, taper_radians) {
-        let tapered = taper.apply(&shape, &lineage, &[])?;
+        let tapered = taper.apply(&shape, &lineage, &[], None)?;
         return snapshot::capture_prism(&tapered.shape, &tapered.faces);
     }
     snapshot::capture_prism(&shape, &lineage)

@@ -2,7 +2,6 @@
 //! Point placement, commit, and live keyboard/motion input for 3D Sketch Line.
 use super::overlay::plane_normal;
 use super::pick::{distance3, intersect_ray_with_plane, numeric_key_char, parse_leading_number};
-use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
@@ -15,15 +14,7 @@ use oblikovati_viewport::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn place_spatial_line_point(
         &mut self,
         document: u64,
@@ -82,115 +73,86 @@ impl<
         length_annotation_mm: Option<f64>,
     ) -> Result<SketchEntityId, String> {
         let infer_axis = self.create_features.spatial_sketch.line.infer_constraints;
-        let end_point_id = self
-            .files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Line", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut lines = current.lines().to_vec();
-                let mut constraints = current.constraints().to_vec();
-                let mut axis_constraints = current.axis_constraints().to_vec();
-                let mut annotations = current.length_annotations().to_vec();
-
-                let p1_id = match start.1 {
-                    Some(id) if points.iter().any(|p| p.id == id) => id,
+        self.update_spatial_sketch_with(document, sketch_id, "3D Line", |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut lines = current.lines().to_vec();
+            let mut constraints = current.constraints().to_vec();
+            let mut axis_constraints = current.axis_constraints().to_vec();
+            let mut annotations = current.length_annotations().to_vec();
+            let mut ensure_pt = |pos: [f64; 3], existing: Option<SketchEntityId>| -> Result<SketchEntityId, String> {
+                match existing {
+                    Some(id) if points.iter().any(|p| p.id == id) => Ok(id),
                     _ => {
                         let id = ids
                             .allocate_sketch_entity()
                             .map_err(|cause| cause.to_string())?;
-                        points.push(SpatialSketchPoint {
-                            id,
-                            position: start.0,
-                        });
-                        id
-                    }
-                };
-                let p2_id = match end.1 {
-                    Some(id) if points.iter().any(|p| p.id == id) => id,
-                    _ => {
-                        let id = ids
-                            .allocate_sketch_entity()
-                            .map_err(|cause| cause.to_string())?;
-                        points.push(SpatialSketchPoint {
-                            id,
-                            position: end.0,
-                        });
-                        id
-                    }
-                };
-                let line_id = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                lines.push(SpatialSketchLine {
-                    id: line_id,
-                    endpoints: [p1_id, p2_id],
-                    construction: false,
-                });
-                for (pt_id, curve_opt) in [(p1_id, start.2), (p2_id, end.2)] {
-                    if let Some(curve_id) = curve_opt
-                        && !constraints
-                            .iter()
-                            .any(|c| c.point == pt_id && c.curve == curve_id)
-                    {
-                        let cid = ids
-                            .allocate_sketch_entity()
-                            .map_err(|cause| cause.to_string())?;
-                        constraints.push(SpatialSketchCoincident {
-                            id: cid,
-                            point: pt_id,
-                            curve: curve_id,
-                            hidden: false,
-                            external_sketch: None,
-                        });
+                        points.push(SpatialSketchPoint { id, position: pos });
+                        Ok(id)
                     }
                 }
-                if infer_axis && let Some(axis) = infer_line_axis(start.0, end.0) {
-                    let aid = ids
+            };
+            let p1_id = ensure_pt(start.0, start.1)?;
+            let p2_id = ensure_pt(end.0, end.1)?;
+            let line_id = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            lines.push(SpatialSketchLine {
+                id: line_id,
+                endpoints: [p1_id, p2_id],
+                construction: false,
+            });
+            for (pt_id, curve_opt) in [(p1_id, start.2), (p2_id, end.2)] {
+                if let Some(curve_id) = curve_opt
+                    && !constraints
+                        .iter()
+                        .any(|c| c.point == pt_id && c.curve == curve_id)
+                {
+                    let cid = ids
                         .allocate_sketch_entity()
                         .map_err(|cause| cause.to_string())?;
-                    axis_constraints.push(SpatialSketchAxisConstraint {
-                        id: aid,
-                        line: line_id,
-                        axis,
+                    constraints.push(SpatialSketchCoincident {
+                        id: cid,
+                        point: pt_id,
+                        curve: curve_id,
                         hidden: false,
+                        external_sketch: None,
                     });
                 }
-                if let Some(value_mm) = length_annotation_mm {
-                    annotations.push(SpatialSketchLengthAnnotation {
-                        line: line_id,
-                        value_mm,
-                    });
-                }
-                let updated = SpatialSketch::with_complete_spatial_geometry(
-                    current.id(),
-                    current.name().map(str::to_owned),
-                    points,
-                    lines,
-                    current.arcs().to_vec(),
-                    current.splines().to_vec(),
-                    current.center_points().to_vec(),
-                    current.helices().to_vec(),
-                    constraints,
-                    axis_constraints,
-                    annotations,
-                    current.radius_annotations().to_vec(),
-                    current.visible(),
-                )?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
+            }
+            if infer_axis && let Some(axis) = infer_line_axis(start.0, end.0) {
+                let aid = ids
+                    .allocate_sketch_entity()
                     .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(p2_id)
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(end_point_id)
+                axis_constraints.push(SpatialSketchAxisConstraint {
+                    id: aid,
+                    line: line_id,
+                    axis,
+                    hidden: false,
+                });
+            }
+            if let Some(value_mm) = length_annotation_mm {
+                annotations.push(SpatialSketchLengthAnnotation {
+                    line: line_id,
+                    value_mm,
+                });
+            }
+            let updated = SpatialSketch::with_complete_spatial_geometry(
+                current.id(),
+                current.name().map(str::to_owned),
+                points,
+                lines,
+                current.arcs().to_vec(),
+                current.splines().to_vec(),
+                current.center_points().to_vec(),
+                current.helices().to_vec(),
+                constraints,
+                axis_constraints,
+                annotations,
+                current.radius_annotations().to_vec(),
+                current.visible(),
+            )?;
+            Ok((updated, p2_id))
+        })
     }
 
     pub(in crate::owner) fn process_spatial_line_inputs(
@@ -311,10 +273,6 @@ impl<
             return true;
         }
         if st.arc.mode.is_some() {
-            if st.arc.points.is_empty() && st.pick_cue.is_some() {
-                st.pick_cue = None;
-                return true;
-            }
             st.arc.mode = None;
             st.arc.points.clear();
             st.pick_cue = None;
@@ -336,6 +294,9 @@ impl<
             st.clear_pending_input();
             return true;
         }
+        if st.clear_hover_only() {
+            return true;
+        }
         if st.reposition_preview {
             st.reposition_preview = false;
             st.selected_line = None;
@@ -343,8 +304,8 @@ impl<
             st.helix.selected_helix_diameter = None;
             return true;
         }
-        if st.arc.selected_point.is_some() {
-            st.arc.clear_selection();
+        if st.has_any_selection() {
+            st.clear_all_selections();
             st.pick_cue = None;
             return true;
         }
@@ -371,18 +332,14 @@ impl<
             && !modifiers.shift
             && !modifiers.alt
         {
+            let show = key == ViewportPhysicalKey::F8;
             let st = &mut self.create_features.spatial_sketch.line;
-            st.show_constraints = key == ViewportPhysicalKey::F8;
-            st.selected_line = None;
-            st.reposition_preview = false;
-            st.selected_constraint = None;
-            st.arc.clear_selection();
-            st.bend.clear_selection();
-            st.equation_curve.clear_selection();
-            st.spline.clear_selection();
-            st.helix.clear_selection();
-            st.candidates.clear();
+            st.show_constraints = show;
+            st.clear_all_selections();
             self.create_features.spatial_sketch.context_helix = None;
+            if show {
+                let _ = self.unhide_all_spatial_constraints(document, sketch_id);
+            }
             return Ok(true);
         }
         if key == ViewportPhysicalKey::R && modifiers.control && !modifiers.shift {

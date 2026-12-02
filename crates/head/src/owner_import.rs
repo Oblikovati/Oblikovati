@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Source inspection, preview, edit seeds, link commands, and commit for desktop Import.
-use super::*;
 use oblikovati_automation::{
     ImportInputs, PreparedImport, build_import_definition, prepare_import_definition,
     replace_imported_model,
@@ -80,15 +79,7 @@ pub(in crate::owner) fn third_party_entries(snapshot: &DocumentSnapshot) -> Vec<
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_import_preview(
         &self,
         document: u64,
@@ -181,25 +172,11 @@ impl<
     }
 
     fn require_import_generation(&self, request: &GuiImportRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("import: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "import")
     }
 
     fn build_import_commit(&self, request: &GuiImportRequest) -> Result<ImportCommit, String> {
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let template_scale = snapshot.parameters.units().working_scale();
         let unit_scale = match request.file_kind {
             ImportedFileKind::Stl => request.stl_options.units.scale_to_cm(template_scale),
@@ -251,33 +228,10 @@ impl<
             ImportCommit::Edit(id, definition) => {
                 let id = *id;
                 let definition = definition.clone();
-                let session = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?;
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_imported_model(candidate, id, *definition),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
+                let projection = self.preview_edit_feature_projection(request.document, id, |candidate, _| replace_imported_model(candidate, id, *definition))?;
                 match projection {
                     Ok(scene) => {
-                        self.extrusion_preview = Some((
-                            request.document,
-                            request.generation,
-                            scene,
-                            super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                        ));
-                        self.part_scenes.invalidate_presentation();
+                        self.set_replacement_preview(request.document, request.generation, scene);
                     }
                     Err(cause) => return Err(cause.to_string()),
                 }
@@ -289,24 +243,10 @@ impl<
     fn commit_import(&mut self, document: u64, commit: ImportCommit) -> Result<(), String> {
         match commit {
             ImportCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Import",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Import", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             ImportCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Import",
-                    |snapshot, _| replace_imported_model(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Import", |snapshot, _| replace_imported_model(snapshot, id, *definition))?;
             }
         }
         Ok(())
@@ -320,12 +260,7 @@ impl<
     ) -> Result<(), String> {
         self.require_browser_document(document)?;
         let updated = {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(document)?;
             let authored = snapshot
                 .work_geometry
                 .get(feature)
@@ -335,14 +270,7 @@ impl<
             };
             transform(definition)
         };
-        oblikovati_automation::edit_part_with_checkpoints(
-            &mut self.files,
-            &mut self.part_scenes,
-            document,
-            "Update Import Link",
-            |snapshot, _| replace_imported_model(snapshot, feature, updated),
-        )
-        .map_err(|cause| cause.to_string())?;
+        self.commit_part_feature_edit(document, "Update Import Link", |snapshot, _| replace_imported_model(snapshot, feature, updated))?;
         Ok(())
     }
 }

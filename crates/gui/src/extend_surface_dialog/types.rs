@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Surface Extend Properties panel (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_model::feature::{
     FeatureId,
     extend_surface::{ExtendSurfaceExtent, ExtendSurfaceMethod, ExtendSurfaceTermination},
@@ -93,41 +92,13 @@ pub enum GuiExtendSurfaceAction {
     Commit(Box<GuiExtendSurfaceRequest>),
 }
 
-impl GuiExtendSurfaceAction {
-    /// Whether this Extend Surface action is enabled in the current desktop command state.
-    pub fn enabled(&self, state: &GuiCommandState) -> bool {
-        let part_open = state.document.is_some()
-            && state.authoring == GuiAuthoringContext::Part
-            && !state.transaction_open;
-        match self {
-            Self::Open => part_open,
-            Self::OpenEdit(feature) => {
-                part_open
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|browser| browser.extend_surface_edits.contains_key(feature))
-            }
-            Self::Clear | Self::SetEdgeChain(_) | Self::SetPickTermination(_) => true,
-            Self::Preview(request) => {
-                part_open
-                    && state.document == Some(request.document)
-                    && state.document_generation == Some(request.generation)
-            }
-            Self::Commit(request) => {
-                part_open
-                    && state.fillet_available
-                    && state.document == Some(request.document)
-                    && !request.edges.is_empty()
-                    && request.resolved_extent().is_some()
-                    && state
-                        .extend_surface_preview
-                        .as_ref()
-                        .is_some_and(|preview| {
-                            preview.request == **request
-                                && matches!(preview.result, GuiExtendSurfacePreview::Ready { .. })
-                        })
-            }
-        }
-    }
+crate::feature_properties::part_dialog_macros::impl_part_action_enabled_commit_gated! {
+    GuiExtendSurfaceAction,
+    open_gated: false,
+    edits_field: extend_surface_edits,
+    preview_field: extend_surface_preview,
+    ready_pat: GuiExtendSurfacePreview::Ready { .. },
+    avail_field: fillet_available,
+    passthrough: [Self::SetEdgeChain(_), Self::SetPickTermination(_)],
+    commit_guard: |request: &GuiExtendSurfaceRequest| !request.edges.is_empty() && request.resolved_extent().is_some()
 }

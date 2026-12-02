@@ -214,21 +214,31 @@ fn add_set<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         );
         dim.wire_type = Some(spelling.into());
         dim.baseline_set_id = set_id.clone();
-        let name = drawing
-            .add_drawing_dimension(sheet, dim)
-            .map_err(api_error)?;
-        if let Some(stored) = drawing
-            .dimensions_on_sheet(sheet)
-            .into_iter()
-            .find(|d| d.name == name)
-        {
-            created.push(dimension_info(stored));
-        }
+        add_and_collect_dimension(&mut drawing, sheet, dim, &mut created)?;
     }
     commit_drawing(files, owner, "Add Dimension", drawing)?;
     crate::encode(&DimensionSetResult {
         dimensions: Some(created),
     })
+}
+
+fn add_and_collect_dimension(
+    drawing: &mut DrawingDocument,
+    sheet: usize,
+    dim: DrawingDimensionDefinition,
+    created: &mut Vec<oblikovati_api::wire::DrawingDimensionInfo>,
+) -> Result<(), Error> {
+    let name = drawing
+        .add_drawing_dimension(sheet, dim)
+        .map_err(api_error)?;
+    if let Some(stored) = drawing
+        .dimensions_on_sheet(sheet)
+        .into_iter()
+        .find(|d| d.name == name)
+    {
+        created.push(dimension_info(stored));
+    }
+    Ok(())
 }
 
 fn add_ordinate<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
@@ -258,16 +268,7 @@ fn add_ordinate<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
             value_mm,
         );
         dim.wire_type = Some("ordinate".into());
-        let name = drawing
-            .add_drawing_dimension(sheet, dim)
-            .map_err(api_error)?;
-        if let Some(stored) = drawing
-            .dimensions_on_sheet(sheet)
-            .into_iter()
-            .find(|d| d.name == name)
-        {
-            created.push(dimension_info(stored));
-        }
+        add_and_collect_dimension(&mut drawing, sheet, dim, &mut created)?;
     }
     commit_drawing(files, owner, "Add Dimension", drawing)?;
     crate::encode(&DimensionSetResult {
@@ -323,16 +324,7 @@ fn retrieve<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         );
         dim.wire_type = Some("horizontal".into());
         dim.retrieved_from = Some(item.name);
-        let name = drawing
-            .add_drawing_dimension(sheet, dim)
-            .map_err(api_error)?;
-        if let Some(stored) = drawing
-            .dimensions_on_sheet(sheet)
-            .into_iter()
-            .find(|d| d.name == name)
-        {
-            created.push(dimension_info(stored));
-        }
+        add_and_collect_dimension(&mut drawing, sheet, dim, &mut created)?;
     }
     commit_drawing(files, owner, "Retrieve Dimensions", drawing)?;
     crate::encode(&RetrievedDimensionsResult {

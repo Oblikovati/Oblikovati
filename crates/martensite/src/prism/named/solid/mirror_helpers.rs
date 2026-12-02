@@ -12,7 +12,11 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
 use oblikovati_model::{
-    feature::{FeatureId, mirror::ResolvedMirrorPlane},
+    feature::{
+        FeatureId,
+        draft::{DraftMode, DraftPartingTool, ResolvedDraft},
+        mirror::ResolvedMirrorPlane,
+    },
     identity::ReferenceEnvelope,
 };
 
@@ -124,24 +128,6 @@ pub(super) fn fuse_shapes(a: &Shape, b: &Shape) -> Result<Shape, String> {
     Ok(result)
 }
 
-pub(super) fn prior_non_body_keys(
-    body: &NamedSolid,
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-    primary_body: &[u8],
-) -> Result<Vec<Vec<u8>>, String> {
-    let mut keys = body.reference_keys(history, document)?;
-    keys.extend(body.subentity_reference_keys(history, document)?);
-    if let NamedSolid::Derived(derived) = body {
-        keys.extend(derived.live_keys().iter().cloned());
-        keys.extend(derived.deleted_keys().iter().cloned());
-    }
-    keys.retain(|k| k.as_slice() != primary_body);
-    keys.sort();
-    keys.dedup();
-    Ok(keys)
-}
-
 /// Locate live unblended edges opposite a source Chamfer/Fillet feature's generated faces.
 pub(super) fn find_reflected_blend_edges(
     body: &NamedSolid,
@@ -219,6 +205,121 @@ pub(super) fn find_reflected_blend_edges(
     Ok(matched)
 }
 
-fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+/// Build a reflected `ResolvedDraft` targeting the mirrored faces of a source Draft feature.
+pub(super) fn build_reflected_draft(
+    body: &NamedSolid,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    source: FeatureId,
+    draft: &ResolvedDraft,
+    plane: ResolvedMirrorPlane,
+) -> Result<Option<ResolvedDraft>, String> {
+    let nlen = (plane.normal[0].powi(2) + plane.normal[1].powi(2) + plane.normal[2].powi(2)).sqrt();
+    if nlen <= 1e-12 {
+        return Ok(None);
+    }
+    let pn = plane.normal.map(|c| c / nlen);
+    let reflect_pt = |p: [f64; 3]| -> [f64; 3] {
+        let d = (p[0] - plane.origin[0]) * pn[0]
+            + (p[1] - plane.origin[1]) * pn[1]
+            + (p[2] - plane.origin[2]) * pn[2];
+        [
+            p[0] - 2.0 * d * pn[0],
+            p[1] - 2.0 * d * pn[1],
+            p[2] - 2.0 * d * pn[2],
+        ]
+    };
+    let reflect_vec = |v: [f64; 3]| -> [f64; 3] {
+        let d = v[0] * pn[0] + v[1] * pn[1] + v[2] * pn[2];
+        [
+            v[0] - 2.0 * d * pn[0],
+            v[1] - 2.0 * d * pn[1],
+            v[2] - 2.0 * d * pn[2],
+        ]
+    };
+
+    let parting_plane = match &draft.parting_tool {
+        None => None,
+        Some(DraftPartingTool::OriginPlane(op)) => Some(op.frame()),
+        Some(DraftPartingTool::Face(face_key)) => {
+            let frame = body.face_plane(history, document, face_key)?;
+            Some((frame.recipe().origin, frame.normal()))
+        }
+        Some(DraftPartingTool::WorkPlane(_)) => draft.parting_work_plane,
+    };
+    let (neutral_origin, mut pull_vec) = if !draft.pull_direction.is_empty() {
+        let frame = body.face_plane(history, document, &draft.pull_direction)?;
+        let origin = parting_plane
+            .map(|(o, _)| o)
+            .unwrap_or(frame.recipe().origin);
+        (origin, frame.normal())
+    } else if let Some((origin, normal)) = parting_plane {
+        (origin, normal)
+    } else {
+        return Err("mirror draft: missing pull direction or neutral plane".into());
+    };
+    if draft.direction_flipped {
+        pull_vec = pull_vec.map(|c| -c);
+    }
+    let reflected_origin = reflect_pt(neutral_origin);
+    let reflected_pull = reflect_vec(pull_vec);
+    let all_faces = body.face_reference_keys(history, document)?;
+
+    let mut mirrored_faces = Vec::new();
+    for orig_key in &draft.faces {
+        let Ok(orig_center) = body.face_bounds_center(history, document, orig_key) else {
+            continue;
+        };
+        let target = reflect_pt(orig_center);
+        if dist3(orig_center, target) <= 1e-4 {
+            continue;
+        }
+        let mut best: Option<(f64, Vec<u8>)> = None;
+        for fkey in &all_faces {
+            if draft.faces.contains(fkey)
+                || (!draft.pull_direction.is_empty() && fkey == &draft.pull_direction)
+            {
+                continue;
+            }
+            if let Ok(fp) = body.face_plane(history, document, fkey) {
+                let fn_ = fp.normal();
+                let align = (fn_[0] * reflected_pull[0]
+                    + fn_[1] * reflected_pull[1]
+                    + fn_[2] * reflected_pull[2])
+                    .abs();
+                if align > 0.99 {
+                    continue;
+                }
+            }
+            let Ok(center) = body.face_bounds_center(history, document, fkey) else {
+                continue;
+            };
+            let d = dist3(center, target);
+            if best.as_ref().is_none_or(|(bd, _)| d < *bd) {
+                best = Some((d, fkey.clone()));
+            }
+        }
+        if let Some((_, key)) = best
+            && !mirrored_faces.contains(&key)
+        {
+            mirrored_faces.push(key);
+        }
+    }
+    if mirrored_faces.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(ResolvedDraft {
+        mode: DraftMode::FixedPlane,
+        pull_direction: Vec::new(),
+        parting_tool: Some(DraftPartingTool::WorkPlane(source)),
+        parting_work_plane: Some((reflected_origin, reflected_pull)),
+        faces: mirrored_faces,
+        angle_deg: draft.angle_deg,
+        angle_mode: draft.angle_mode,
+        direction_flipped: false,
+        tangent_propagation: draft.tangent_propagation,
+        has_shell_feature: false,
+    }))
 }
+
+use oblikovati_model::vec3::dist as dist3;

@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Apply model browser selections and representation commands.
-use super::*;
+#[path = "owner_browser/delete.rs"]
+mod delete;
 use oblikovati_session::selection::SelectionClickMode;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn browser_choice(
         &mut self,
         document: u64,
@@ -18,15 +11,24 @@ impl<
     ) -> Result<bool, String> {
         use oblikovati_gui::GuiBrowserChoice::{
             ActivateIpartMember, ActivateModelState, ActivatePartView, AddRigidRelationship, Body,
-            BodyVisible, CopyModelState, CopyPartView, CreateModelState, DatumVisible,
-            LockPartView, Nothing, Occurrence, OriginVisible, PartViewAnnotationScale,
+            BodyVisible, CopyModelState, CopyPartView, CreateModelState, DatumVisible, DeleteItems,
+            HoverDatumFeature, LockPartView, Nothing, Occurrence, OriginVisible,
+            PartViewAnnotationScale,
             PartViewAutosave, PartViewBodyVisibility, PublishPartView, RenameModelState,
             RenamePartView, RestorePartViewCamera, Root, SavePartViewCamera, SelectOtherChoose,
             SelectOtherOpen, SelectOtherToggleList, SetOccurrenceEnabled, SetOccurrenceGrounded,
             SetOccurrenceSuppressed, SetOccurrenceVisible, ShowFeatureDimensions,
-            SketchDimensionsShown, ToggleModelStateEditScope,
+            SketchDimensionsShown, ToggleFeatureSelection, ToggleModelStateEditScope,
         };
         self.require_browser_document(document)?;
+        if let HoverDatumFeature(feature) = choice {
+            let next = feature.map(|id| (document, id));
+            if self.create_features.work_plane.hovered_browser_datum == next {
+                return Ok(false);
+            }
+            self.create_features.work_plane.hovered_browser_datum = next;
+            return Ok(true);
+        }
         if let Body { key, feature, .. } = choice
             && let Some(changed) = self.handle_mirror_browser_body(document, *feature, key)?
         {
@@ -249,14 +251,15 @@ impl<
                 .map_err(|cause| cause.to_string())?
                 .set_origin_visibility(*item, *visible);
         }
+        if let ToggleFeatureSelection(feature) = choice {
+            return self.toggle_browser_feature(document, *feature);
+        }
+        if let DeleteItems { sketches, features } = choice {
+            return self.delete_browser_items(document, sketches, features);
+        }
         if let BodyVisible { key, visible } = choice {
             use oblikovati_api::contract::PartDesignView as _;
-            let active = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot()
+            let active = self.workspace_snapshot(document)?
                 .part_design_views
                 .as_ref()
                 .and_then(|views| views.active())
@@ -300,7 +303,10 @@ impl<
             | ShowFeatureDimensions(_)
             | SketchDimensionsShown { .. }
             | DatumVisible { .. }
+            | HoverDatumFeature(_)
+            | DeleteItems { .. }
             | OriginVisible { .. }
+            | ToggleFeatureSelection(_)
             | SetOccurrenceEnabled { .. }
             | SetOccurrenceGrounded { .. }
             | AddRigidRelationship { .. }

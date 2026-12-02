@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session-scoped inspection state and the settings draft.
-use super::*;
 use crate::HeadSketchEdit;
 use oblikovati_gui::{GuiCurvatureAction, GuiCurvatureSettings, GuiCurvatureSliders};
 use oblikovati_model::sketch::{Sketch2D, SketchEntityId};
@@ -152,9 +151,11 @@ impl CurvaturePresentation {
 }
 
 fn supports_curvature(geometry: &Sketch2D, entity: SketchEntityId) -> bool {
-    geometry.ellipse(entity).is_ok()
+    geometry.circle(entity).is_ok()
+        || geometry.ellipse(entity).is_ok()
         || geometry.arc(entity).is_ok()
         || geometry.spline(entity).is_ok()
+        || geometry.equation_curve(entity).is_ok()
 }
 
 fn overlay(entity: SketchEntityId, sliders: GuiCurvatureSliders) -> ViewportSketchCurvature {
@@ -166,15 +167,7 @@ fn overlay(entity: SketchEntityId, sliders: GuiCurvatureSliders) -> ViewportSket
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn curvature_context_shown(
         &self,
         edit: HeadSketchEdit,

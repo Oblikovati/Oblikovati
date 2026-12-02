@@ -2,15 +2,7 @@
 //! Render all the New Solid draft outputs against the current document prefix.
 use super::*;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_grouped_extrusion_preview(
         &mut self,
         draft: &oblikovati_gui::GuiExtrudePreview,
@@ -76,6 +68,40 @@ impl<
         self.extrusion_handle_axis = axis;
         self.extrusion_draft_preview = Some(draft.clone());
         self.part_scenes.invalidate_presentation();
+        Ok(true)
+    }
+
+    pub(super) fn preview_extended_extrusion(
+        &mut self,
+        preview: &oblikovati_gui::GuiExtrudePreview,
+    ) -> Result<bool, String> {
+        let document = preview.document;
+        let args = self.extrusion_draft_args(preview)?;
+        let backend = self.extrusion_access.as_ref().ok_or_else(|| {
+            "extrusion preview: expected a certified geometry service".to_string()
+        })?;
+        let prepared = oblikovati_automation::prepare_owned_extrusion_args(
+            &mut self.files,
+            document,
+            backend,
+            &args,
+            &preview.additional_profiles,
+            Some(&mut self.part_scenes),
+        )
+        .map_err(|cause| cause.to_string())?;
+        let kind = if preview.operation.is_some() {
+            PreviewKind::Replacement
+        } else {
+            PreviewKind::Additive
+        };
+        self.preview_added_replacement(document, kind, |snapshot, ids| {
+            prepared.create(snapshot, ids)
+        })?;
+        self.extrusion_handle_axis = self
+            .workspace_snapshot(document)
+            .ok()
+            .and_then(|snapshot| fallback_handle_axes(snapshot, preview));
+        self.extrusion_draft_preview = Some(preview.clone());
         Ok(true)
     }
 }

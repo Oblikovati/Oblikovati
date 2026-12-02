@@ -38,17 +38,7 @@ pub(super) fn create(
     );
     let (position, size) = icons.appearance.flyout_cell(8);
     icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(true);
-    icons.button(
-        ui,
-        "Project Geometry",
-        crate::icons::IconGlyph::ProjectGeometry,
-        size,
-    );
-    drop(disabled);
-    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text("This command is not available in this build.");
-    }
+    crate::sketch::project_geometry::projection_flyout(ui, state, icons, size, actions);
     sketch_tool(
         ui,
         origin,

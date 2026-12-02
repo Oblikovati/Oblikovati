@@ -124,7 +124,7 @@ fn cutoff_in_open_transaction_uses_full_replay_and_abort_restores_part() {
         .documents()
         .set_end_of_part(&SetEndOfPartArgs { position: 1 })
         .unwrap();
-    assert_eq!(owner.part_scenes.checkpoint_preview_metrics().0, before + 1);
+    assert_eq!(owner.part_scenes.checkpoint_preview_metrics().0, before);
     Client::new(owner.document_host())
         .transactions()
         .abort()

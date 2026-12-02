@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Active-sketch degrees-of-freedom display toggle and indicator extraction.
-use super::*;
 use oblikovati_gui::GuiFreedomIndicator;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Toggle degrees-of-freedom indicators on the active edited sketch as an undoable edit.
     pub(in crate::owner) fn set_degrees_of_freedom_shown(
         &mut self,

@@ -28,16 +28,13 @@ pub(crate) struct ContentCenterFeatureDialog {
     advanced: AdvancedSearchModal,
 }
 
-impl DockableWindow for ContentCenterFeatureDialog {}
+impl crate::dockable_window::DockableWindow for ContentCenterFeatureDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    ContentCenterFeatureDialog,
+    PLACE_FEATURE_TITLE
+);
 
 impl ContentCenterFeatureDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(PLACE_FEATURE_TITLE, &self.dock)
-    }
-
     pub(crate) fn open(&mut self, state: &GuiCommandState, _actions: &mut Vec<GuiShellAction>) {
         let Some(document) = state.document else {
             return;
@@ -161,38 +158,19 @@ impl ContentCenterFeatureDialog {
         ui.separator();
 
         let can_ok = self.selected_family_id.is_some() && !matches.is_empty();
-        let ok = {
-            let _disabled = (!can_ok).then(|| ui.begin_disabled(true));
-            widget_abi::button(ui, "OK", [72., 28.])
-        };
-        ui.same_line_with_spacing(0., 8.);
-        let cancel = widget_abi::button(ui, "Cancel", [72., 28.])
-            || (!self.advanced.is_open()
-                && ui.is_window_focused()
-                && ui.is_key_pressed_no_repeat(imgui::Key::Escape));
-        if ok && can_ok {
-            *close_requested = true;
-        }
-        if cancel {
+        let (ok, cancel) = modals::draw_ok_cancel_buttons(
+            ui,
+            can_ok,
+            !self.advanced.is_open() && ui.is_window_focused(),
+        );
+        if (ok && can_ok) || cancel {
             *close_requested = true;
         }
     }
 
     fn draw_quick_search_controls(&mut self, ui: &Ui) {
         ui.separator();
-        crate::theme::property_label(ui, "Look For");
-        ui.set_next_item_width(150.);
-        if let Some(_combo) = ui.begin_combo("##cc-quick-look-for", self.look_for.label()) {
-            for option in GuiContentCenterLookFor::ALL {
-                if ui
-                    .selectable_config(option.label())
-                    .selected(self.look_for == option)
-                    .build()
-                {
-                    self.look_for = option;
-                }
-            }
-        }
+        modals::draw_look_for_combo(ui, "##cc-quick-look-for", 150., &mut self.look_for);
         ui.same_line_with_spacing(0., 8.);
         if widget_abi::button(ui, "Advanced", [84., 24.]) {
             self.advanced

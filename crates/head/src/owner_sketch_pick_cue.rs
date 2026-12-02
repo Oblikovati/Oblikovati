@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transient, generation-checked identification of a canvas selection (#4042).
-use super::*;
 use crate::{DesktopCommandNotice, HeadSketchEdit, HeadWindow};
 use oblikovati_session::selection::SketchPickTarget;
-use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
+use oblikovati_viewport::{
+    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
+};
 
 #[derive(PartialEq)]
 pub(super) struct SketchPickCue {
@@ -20,15 +21,7 @@ enum CueSource {
     Hover,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn update_sketch_pick_cue(
         &mut self,
         event: ViewportEvent,
@@ -45,6 +38,15 @@ impl<
                 position,
                 modifiers,
             }) if changed => self.cue_after_click(position, modifiers, window),
+            ViewportEvent::Input(ViewportInput::PhysicalKey {
+                key: ViewportPhysicalKey::Escape,
+                pressed: true,
+                ..
+            })
+            | ViewportEvent::Input(ViewportInput::Key {
+                key: ViewportKey::Cancel,
+                pressed: true,
+            }) => self.cycle_dismiss_candidate_cue(),
             ViewportEvent::Input(ViewportInput::Button { pressed: true, .. })
             | ViewportEvent::Input(ViewportInput::Wheel { .. })
             | ViewportEvent::Resized(_)
@@ -67,6 +69,11 @@ impl<
         true
     }
     pub(super) fn refresh_ready_hover(&mut self, pixel: [i32; 2], window: &dyn HeadWindow) -> bool {
+        if self.sketch_pick_cue.as_ref().is_some_and(|existing| {
+            existing.source == CueSource::Selection && existing.cue.pixel == pixel
+        }) {
+            return false;
+        }
         let (next, failed) = match self.make_hover_cue(pixel, window) {
             Ok(next) => (next, false),
             Err(cause) => {
@@ -156,25 +163,7 @@ impl<
                 },
             ));
         }
-        let edit = self.active_sketch_edit()?;
-        let session = self.files.workspace().session(edit.document).ok()?;
-        let picks = session.selected_sketch_picks(edit.sketch);
-        let [pick] = picks.as_slice() else {
-            return None;
-        };
-        let SketchPickTarget::GeometricConstraint(constraint) = pick.target() else {
-            return None;
-        };
-        let sketch = session.snapshot().sketches.get(edit.sketch).ok()?;
-        let mark = super::owner_precise_input::relation_marks(sketch.geometry())
-            .into_iter()
-            .find(|mark| mark.id == constraint)?;
-        (!mark.related.is_empty()).then_some(oblikovati_viewport::ViewportSketchFeedback::Entities(
-            oblikovati_viewport::ViewportSketchHover {
-                sketch: edit.sketch,
-                entities: mark.related,
-            },
-        ))
+        None
     }
     fn record_single_pick_cue(&mut self, pixel: [i32; 2], window: &dyn crate::HeadWindow) {
         if !matches!(
@@ -215,7 +204,7 @@ impl<
             .sketches
             .get(edit.sketch)
             .map_err(|e| e.to_string())?;
-        make_checked_cue(
+        let mut cue = make_checked_cue(
             edit,
             session.generation(),
             sketch,
@@ -223,9 +212,91 @@ impl<
             pixel,
             position,
             CueSource::Selection,
-        )
-        .map(Some)
+        )?;
+        if cue.cue.candidates.is_empty()
+            && matches!(pick.target(), SketchPickTarget::Entity(id) if sketch.geometry().point(id).is_err())
+            && let Ok(curves) = super::sketch_picking::curve_context_candidates(
+                sketch.geometry(),
+                edit.plane,
+                pixel,
+                window,
+            )
+            && curves.len() >= 2
+        {
+            cue.cue.candidates = curves
+                .into_iter()
+                .map(|(hit, _)| oblikovati_gui::GuiPickCueCandidate {
+                    label: "Curve".to_owned(),
+                    entity: Some(hit.entity),
+                    handle: None,
+                })
+                .collect();
+        }
+        Ok(Some(cue))
     }
+    pub(super) fn record_spline_dismiss_candidate_cue(
+        &mut self,
+        context: &crate::owner::owner_precise_input::sketch_context::SketchContextTarget,
+    ) {
+        let (Some(curve_id), Some(edit)) = (context.curve, self.active_sketch_edit()) else {
+            return;
+        };
+        if (edit.document, edit.sketch) != (context.document, context.sketch) {
+            return;
+        }
+        let Ok(session) = self.files.workspace().session(edit.document) else {
+            return;
+        };
+        let Ok(sketch) = session.snapshot().sketches.get(edit.sketch) else {
+            return;
+        };
+        let has_dim = !context.dimension_candidates.is_empty()
+            || sketch.geometry().dimensional_constraints().next().is_some();
+        if sketch.geometry().spline(curve_id).is_err() || !has_dim {
+            return;
+        }
+        let dim_label = format!("Dimension ({})", sketch.name());
+        self.sketch_pick_cue = Some(SketchPickCue {
+            source: CueSource::Hover,
+            edit,
+            generation: session.generation(),
+            target: SketchPickTarget::Entity(curve_id),
+            cue: oblikovati_gui::GuiSketchPickCue {
+                pixel: context.pixel,
+                text: "Spline".to_owned(),
+                plane: edit.plane,
+                position: [0.0, 0.0],
+                candidates: vec![
+                    oblikovati_gui::GuiPickCueCandidate {
+                        label: "Spline".to_owned(),
+                        entity: Some(curve_id),
+                        handle: None,
+                    },
+                    oblikovati_gui::GuiPickCueCandidate {
+                        label: dim_label,
+                        entity: None,
+                        handle: None,
+                    },
+                ],
+            },
+        });
+    }
+
+    fn cycle_dismiss_candidate_cue(&mut self) -> bool {
+        let Some(cue) = self.sketch_pick_cue.as_mut() else {
+            return false;
+        };
+        let cands = &cue.cue.candidates;
+        let Some(idx) = (cands.len() >= 2)
+            .then(|| cands.iter().position(|c| c.label == cue.cue.text))
+            .flatten()
+        else {
+            return false;
+        };
+        cue.cue.text = cands[(idx + 1) % cands.len()].label.clone();
+        true
+    }
+
     pub(super) fn record_dimension_pick_cue(
         &mut self,
         edit: HeadSketchEdit,
@@ -310,6 +381,24 @@ fn pick_candidates(
     let SketchPickTarget::Entity(point_id) = target else {
         return Vec::new();
     };
+    if let Some(eq_curve) = geometry
+        .equation_curves()
+        .iter()
+        .find(|c| c.endpoints.is_some_and(|e| e.contains(&point_id)))
+    {
+        return vec![
+            oblikovati_gui::GuiPickCueCandidate {
+                label: "Point".to_owned(),
+                entity: Some(point_id),
+                handle: None,
+            },
+            oblikovati_gui::GuiPickCueCandidate {
+                label: "Curve".to_owned(),
+                entity: Some(eq_curve.id),
+                handle: None,
+            },
+        ];
+    }
     let Some((parent, fit_index)) =
         super::sketch_tools_gui::sketch_spline::fit_point_owner(geometry, point_id)
     else {
@@ -354,7 +443,9 @@ fn pick_kind(
         SketchPickTarget::BlockInstance(_) => Ok("Block".into()),
         SketchPickTarget::Dimension(_) => Ok("Dimension".into()),
         SketchPickTarget::GeometricConstraint(_) => Ok("Constraint".into()),
-        SketchPickTarget::SplineHandle { .. } => Ok("Spline".into()),
+        SketchPickTarget::SplineHandle { .. } | SketchPickTarget::SplineControlPolygon { .. } => {
+            Ok("Spline".into())
+        }
     }
 }
 fn kind_label(kind: &str) -> &str {
@@ -365,6 +456,7 @@ fn kind_label(kind: &str) -> &str {
         "arc" => "Arc",
         "ellipse" => "Ellipse",
         "spline" | "fixedSpline" | "controlPointSpline" | "offsetSpline" => "Spline",
+        "equationCurve" => "Curve",
         _ => kind,
     }
 }

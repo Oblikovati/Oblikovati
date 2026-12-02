@@ -48,14 +48,6 @@ fn segment_ends_at_curve_endpoint(world: &mut ApplicationWorld) {
     );
 }
 
-#[then("a pick cue identifies \"1. Point (3D Sketch3)\"")]
-fn pick_cue_3d_sketch3(world: &mut ApplicationWorld) {
-    assert_eq!(
-        spatial_line_state(world).pick_cue.as_deref(),
-        Some("1. Point (3D Sketch3)")
-    );
-}
-
 #[given(
     "the isolated measured line in planar Sketch1 and one of its endpoints are visible in the viewport"
 )]
@@ -360,8 +352,10 @@ fn show_constraints_and_click_junction(world: &mut ApplicationWorld) {
 #[when("the user opens the selection candidate list")]
 fn open_junction_candidate_list(world: &mut ApplicationWorld) {
     if world.state().document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY) {
-        super::super::assembly_occurrence_selection::open_assembly_candidate_list(world);
-        return;
+        return super::super::assembly_occurrence_selection::open_assembly_candidate_list(world);
+    }
+    if world.state().active_spatial_sketch.is_none() && world.app().owner.active_sketch_edit().is_some() {
+        return world.pump(Vec::new());
     }
     if !spatial_line_state(world).helix.diameter_annotations.is_empty() {
         dispatch_spatial(world, GuiSpatialSketchAction::OpenSelectOther);

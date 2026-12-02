@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive User Coordinate System (UCS) placement state, actions, and viewport triad (#3918).
-mod draw;
+pub(crate) mod draw;
 pub(crate) use draw::draw_ucs_triads;
 
 use crate::{GuiAuthoringContext, GuiCommandState};

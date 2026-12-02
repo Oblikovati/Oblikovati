@@ -83,8 +83,13 @@ fn create_constraint_reports_over_constrained(world: &mut ApplicationWorld) {
 
 #[when("the user click Cancel and press Escape")]
 fn click_cancel_and_press_escape(world: &mut ApplicationWorld) {
-    let cancel = world.run_in_window("Create Constraint", "Cancel").center();
-    synthetic_click(world, diagnostics::pointer_pixels(cancel));
+    if diagnostics::window_geometry("Create Constraint").is_some() {
+        let cancel = world.run_in_window("Create Constraint", "Cancel").center();
+        synthetic_click(world, diagnostics::pointer_pixels(cancel));
+    } else {
+        world.click_text("Cancel");
+        world.pump(Vec::new());
+    }
     world.escape();
     world.pump(Vec::new());
 }

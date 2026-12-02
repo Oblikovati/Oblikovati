@@ -9,7 +9,6 @@ use super::mesh::{
     TRANSLUCENT_MESH_LINE_COLOR, build_box_control_cage, catmull_clark_step, local_to_world,
     push_quad_triangles, push_subdivision_grid_lines, push_symmetry_planes,
 };
-use crate::owner::*;
 use oblikovati_gui::{
     GuiFreeformFlattenAction, GuiFreeformFlattenMode, GuiFreeformFlattenPickTarget,
     GuiFreeformFlattenState, GuiOriginPlaneKind, MIN_FLATTEN_VERTICES,
@@ -17,8 +16,7 @@ use oblikovati_gui::{
 use oblikovati_model::{
     feature::{
         FeatureId,
-        freeform::{FreeformBoxSpec, FreeformPrimitive},
-        part::PartFeatureDefinition,
+        freeform::FreeformBoxSpec,
         work_plane::{WorkPlaneOrigin, WorkPlaneReference},
     },
     sketch::SketchPlane,
@@ -118,15 +116,7 @@ pub(super) fn build_freeform_box_triangles_with_overrides(
     tris
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_flatten_state(
         &self,
         document: u64,
@@ -338,24 +328,7 @@ impl<
         &self,
         document: u64,
     ) -> Result<Option<ActiveBoxVertices>, String> {
-        let Some(form_id) = self.active_freeform_for(document) else {
-            return Ok(None);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(None);
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
-            return Ok(None);
-        };
-        let Some(spec) = def.primitives().iter().find_map(|p| match p {
-            FreeformPrimitive::Box(spec) => Some(spec.clone()),
-            _ => None,
-        }) else {
+        let Some((form_id, spec)) = self.active_freeform_box_spec(document)? else {
             return Ok(None);
         };
         let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;

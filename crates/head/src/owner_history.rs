@@ -15,15 +15,7 @@ impl DesktopHistoryAction {
         }
     }
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_histories(
         &self,
     ) -> Result<Vec<oblikovati_api::wire::TransactionHistory>, String> {
@@ -66,6 +58,11 @@ impl<
             Ok(session) if session.in_transaction() => return None,
             Err(cause) => return Some(history_failure(action, cause.to_string())),
             _ => {}
+        }
+        if action == DesktopHistoryAction::Undo
+            && matches!(self.try_undo_finish_spatial_sketch(document), Ok(true))
+        {
+            return Some(DesktopCommandNotice::HistoryCompleted { document, action });
         }
         Some(self.call_document_history(document, action, window))
     }

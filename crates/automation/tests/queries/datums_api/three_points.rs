@@ -179,11 +179,24 @@ fn save_reopen_and_independent_copy_keep_sources_and_authored_flip() {
     assert_normal(&files, [0.0, 0.0, -1.0]);
     copy_and_open(&mut files, document, &mut source);
     assert_normal(&files, [0.0, 0.0, -1.0]);
-    assert_eq!(plane_rows(&files, true)[3].ref_, created.ref_);
+    super::history::assert_copied_datum_ref(&plane_rows(&files, true)[3].ref_, &created.ref_);
+    // Original document's point refs are rejected on the true copy; the copy's own refs succeed.
+    assert!(
+        redefine(
+            &mut files,
+            &mut source,
+            &repick(3, &[(1, &refs[2]), (2, &refs[1])]),
+        )
+        .is_err()
+    );
+    let copied_points = point_rows(&files, false);
     redefine(
         &mut files,
         &mut source,
-        &repick(3, &[(1, &refs[2]), (2, &refs[1])]),
+        &repick(
+            3,
+            &[(1, &copied_points[2].ref_), (2, &copied_points[1].ref_)],
+        ),
     )
     .unwrap();
     assert_normal(&files, [0.0, 0.0, 1.0]);

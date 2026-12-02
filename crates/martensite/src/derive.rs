@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Derived Part features against external source Part snapshots.
 use crate::{
-    BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure,
-    EvaluationFailureKind, EvaluationPhase, NamedSolid,
+    BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
+    NamedSolid,
 };
 use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
@@ -26,12 +26,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedDerivedPart,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind: EvaluationFailureKind, message: String| {
-            PartFeatureFailure::Kernel(
-                EvaluationPhase::Prism
-                    .refused(kind, EvaluationEntity::Body, message)
-                    .for_feature(feature),
-            )
+        let failure = |kind, msg| {
+            crate::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
         };
         if !input.include_bodies {
             return Err(failure(

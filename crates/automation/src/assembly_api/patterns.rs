@@ -243,31 +243,61 @@ fn pattern_delete<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
     })
 }
 
-fn pattern_set_suppressed<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+fn edit_pattern<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
-    args: SetPatternSuppressedArgs,
+    method: &str,
+    command_name: &str,
+    pattern_id: u64,
+    mutate: impl FnOnce(
+        &mut StoredPattern,
+        &mut oblikovati_model::history::DocumentSnapshot,
+    ) -> Result<(), Error>,
 ) -> Result<Vec<u8>, Error> {
-    let owner = active_assembly(files, METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED)?;
+    let owner = active_assembly(files, method)?;
     let updated = files
         .commands(owner)
         .map_err(|cause| Error(cause.to_string()))?
-        .run("Suppress Pattern", |snapshot, _| {
+        .run(command_name, |snapshot, _| {
             let mut state = read_state(snapshot)?;
             let pat = state
                 .patterns
                 .iter_mut()
-                .find(|p| p.id == args.pattern)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "{METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED}: no pattern with id {}",
-                        args.pattern
-                    ))
-                })?;
+                .find(|p| p.id == pattern_id)
+                .ok_or_else(|| Error(format!("{method}: no pattern with id {pattern_id}")))?;
+            mutate(pat, snapshot)?;
+            let result = pat.clone();
+            write_state(snapshot, &state)?;
+            Ok::<StoredPattern, Error>(result)
+        })
+        .map_err(|cause| Error(cause.to_string()))?;
+    encode(&pattern_info(&updated))
+}
+
+fn find_pattern_element<'a>(
+    pat: &'a mut StoredPattern,
+    element: i64,
+    method: &str,
+) -> Result<&'a mut StoredPatternElement, Error> {
+    pat.elements
+        .iter_mut()
+        .find(|e| e.index == element)
+        .ok_or_else(|| Error(format!("{method}: element {element} out of range")))
+}
+
+fn pattern_set_suppressed<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    args: SetPatternSuppressedArgs,
+) -> Result<Vec<u8>, Error> {
+    edit_pattern(
+        files,
+        METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED,
+        "Suppress Pattern",
+        args.pattern,
+        |pat, snapshot| {
             let occ_ids: Vec<u64> = pat.elements.iter().map(|e| e.occurrence_id).collect();
             for elem in &mut pat.elements {
                 elem.suppressed = args.suppressed;
             }
-            let result = pat.clone();
             if let Some(rows) = snapshot.assembly.as_mut() {
                 for row in rows.iter_mut() {
                     if occ_ids.contains(&row.session_id) {
@@ -275,11 +305,9 @@ fn pattern_set_suppressed<O: TransactionObserver, W: WorkspaceObserver, F: Docum
                     }
                 }
             }
-            write_state(snapshot, &state)?;
-            Ok::<StoredPattern, Error>(result)
-        })
-        .map_err(|cause| Error(cause.to_string()))?;
-    encode(&pattern_info(&updated))
+            Ok(())
+        },
+    )
 }
 
 fn pattern_element_set_suppressed<
@@ -290,91 +318,52 @@ fn pattern_element_set_suppressed<
     files: &mut FileWorkspace<O, W, F>,
     args: SetPatternElementSuppressedArgs,
 ) -> Result<Vec<u8>, Error> {
-    let owner = active_assembly(files, METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS)?;
-    let updated = files
-        .commands(owner)
-        .map_err(|cause| Error(cause.to_string()))?
-        .run("Suppress Pattern Element", |snapshot, _| {
-            let mut state = read_state(snapshot)?;
-            let pat = state
-                .patterns
-                .iter_mut()
-                .find(|p| p.id == args.pattern)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "{METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS}: no pattern with id {}",
-                        args.pattern
-                    ))
-                })?;
-            let elem = pat
-                .elements
-                .iter_mut()
-                .find(|e| e.index == args.element)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "{METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS}: element {} out of range",
-                        args.element
-                    ))
-                })?;
+    edit_pattern(
+        files,
+        METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
+        "Suppress Pattern Element",
+        args.pattern,
+        |pat, snapshot| {
+            let elem =
+                find_pattern_element(pat, args.element, METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS)?;
             elem.suppressed = args.suppressed;
             let target_occ = elem.occurrence_id;
-            let result = pat.clone();
             if let Some(rows) = snapshot.assembly.as_mut()
                 && let Some(row) = rows.iter_mut().find(|r| r.session_id == target_occ)
             {
                 row.suppressed = args.suppressed;
             }
-            write_state(snapshot, &state)?;
-            Ok::<StoredPattern, Error>(result)
-        })
-        .map_err(|cause| Error(cause.to_string()))?;
-    encode(&pattern_info(&updated))
+            Ok(())
+        },
+    )
 }
 
 fn pattern_element_reposition<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     args: RepositionPatternElementArgs,
 ) -> Result<Vec<u8>, Error> {
-    let owner = active_assembly(files, METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION)?;
     let transform = matrix_or_identity(&args.transform);
-    let updated = files
-        .commands(owner)
-        .map_err(|cause| Error(cause.to_string()))?
-        .run("Reposition Pattern Element", |snapshot, _| {
-            let mut state = read_state(snapshot)?;
-            let pat = state
-                .patterns
-                .iter_mut()
-                .find(|p| p.id == args.pattern)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "{METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION}: no pattern with id {}",
-                        args.pattern
-                    ))
-                })?;
-            let elem = pat
-                .elements
-                .iter_mut()
-                .find(|e| e.index == args.element)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "{METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION}: element {} out of range",
-                        args.element
-                    ))
-                })?;
+    edit_pattern(
+        files,
+        METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION,
+        "Reposition Pattern Element",
+        args.pattern,
+        |pat, snapshot| {
+            let elem = find_pattern_element(
+                pat,
+                args.element,
+                METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION,
+            )?;
             elem.repositioned = true;
             let target_occ = elem.occurrence_id;
-            let result = pat.clone();
             if let Some(rows) = snapshot.assembly.as_mut()
                 && let Some(row) = rows.iter_mut().find(|r| r.session_id == target_occ)
             {
                 row.transform = transform.cells.to_vec();
             }
-            write_state(snapshot, &state)?;
-            Ok::<StoredPattern, Error>(result)
-        })
-        .map_err(|cause| Error(cause.to_string()))?;
-    encode(&pattern_info(&updated))
+            Ok(())
+        },
+    )
 }
 
 fn pattern_info(pat: &StoredPattern) -> PatternInfo {

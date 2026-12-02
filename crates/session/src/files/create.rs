@@ -161,6 +161,7 @@ fn initial_history(package: &DocumentPackage) -> Result<DocumentEditHistory, Fil
         feature_mark,
         sketch_marks,
         restored.derived_high_water,
+        0,
     )
 }
 

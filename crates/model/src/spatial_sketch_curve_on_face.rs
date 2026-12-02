@@ -174,49 +174,13 @@ impl SpatialSketch {
 
     /// Replace points and Curves On Face while preserving all other sketch geometry.
     pub fn with_points_and_curves_on_face(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         curves_on_face: Vec<SpatialSketchCurveOnFace>,
     ) -> Result<Self, String> {
-        let on_face = self.on_face_constraints;
-        let smooth = self.smooth_constraints;
-        let dimensions = self.dimensions;
-        let included_curves = self.included_curves;
-        let intersection_curves = self.intersection_curves;
-        let projected_curves = self.projected_curves;
-        let silhouette_curves = self.silhouette_curves;
-        let equation_curves = self.equation_curves;
-        let mut built = Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )?;
-        built.set_validated_on_face_constraints(on_face)?;
-        built.set_validated_smooth_constraints(smooth)?;
-        built.set_validated_dimensions(dimensions)?;
-        built.set_validated_curves_on_face(curves_on_face)?;
-        built.set_validated_included_curves(included_curves)?;
-        built.set_validated_intersection_curves(intersection_curves)?;
-        built.set_validated_projected_curves(projected_curves)?;
-        built.set_validated_silhouette_curves(silhouette_curves)?;
-        built.set_validated_equation_curves(equation_curves)?;
-        Ok(built)
+        self.points = points;
+        self.curves_on_face = curves_on_face;
+        self.rebuild_validated()
     }
 
     pub fn length_annotations(&self) -> &[super::SpatialSketchLengthAnnotation] {
@@ -237,41 +201,13 @@ impl SpatialSketch {
 
     /// Replace the sketch's points and helical curves while preserving all other geometry.
     pub fn with_helices_and_points(
-        self,
+        mut self,
         points: Vec<super::SpatialSketchPoint>,
         helices: Vec<super::SpatialSketchHelix>,
     ) -> Result<Self, String> {
-        let mut built = Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )?;
-        built.set_validated_on_face_constraints(self.on_face_constraints)?;
-        built.set_validated_smooth_constraints(self.smooth_constraints)?;
-        built.set_validated_dimensions(self.dimensions)?;
-        built.set_validated_curves_on_face(self.curves_on_face)?;
-        built.set_validated_included_curves(self.included_curves)?;
-        built.set_validated_intersection_curves(self.intersection_curves)?;
-        built.set_validated_projected_curves(self.projected_curves)?;
-        built.set_validated_silhouette_curves(self.silhouette_curves)?;
-        built.set_validated_equation_curves(self.equation_curves)?;
-        Ok(built)
+        self.points = points;
+        self.helices = helices;
+        self.rebuild_validated()
     }
     pub fn visible(&self) -> bool {
         self.visible

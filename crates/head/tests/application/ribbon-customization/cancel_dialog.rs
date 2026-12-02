@@ -10,6 +10,7 @@ pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
         return;
     }
     for title in [
+        "Move could not be completed",
         "Silhouette Curve Update Error",
         "Create Silhouette Curve",
         "Helical Curve",

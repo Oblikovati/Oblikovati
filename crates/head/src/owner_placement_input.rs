@@ -25,27 +25,14 @@ impl PlacementWindow<'_> {
         }
     }
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn point_vertex_under_pointer(
         &self,
         tool: &SketchPlacementState,
         window: &dyn HeadWindow,
         pixel: [i32; 2],
     ) -> Result<Option<([f64; 2], SketchEntityId)>, String> {
-        let settings = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let settings = self.workspace_snapshot(tool.document)?
             .effective_sketch_settings();
         if !settings.infer_constraints || !settings.auto_apply_constraints {
             return Ok(None);
@@ -77,11 +64,7 @@ impl<
         let plane = self.resolve_edit(document, sketch)?.plane;
         self.retire_sketch_tool()?;
         self.require_edit_document(document)?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let mut tool = SketchPlacementState::new(document, sketch, generation, plane, kind)?;
         tool.formats = self.sketch_formats.clone();
@@ -169,7 +152,7 @@ impl<
             self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));
             return false;
         }
-        if tool.tool == crate::SketchPlacementTool::SplineInterpolation {
+        if super::sketch_tools_gui::spline_placement::is_spline_tool(tool.tool) {
             let completed = self.process_spline_placement_event(&mut tool, event, window);
             if !completed {
                 self.sketch_tool = Some(crate::sketch_tool::SketchToolState::Placement(tool));
@@ -260,16 +243,15 @@ impl<
         if !tool.enter_finishes_shape() {
             if tool.accept_typed_stage()? {
                 self.evaluate_placement_fields(tool)?;
+                if tool.at_finishing_stage() {
+                    self.refresh_placement_fields(tool);
+                }
                 self.placement_notice(tool.prompt());
             }
             return Ok(false);
         }
         if tool.typed_size_is_zero() {
-            let generation = self
-                .files
-                .workspace()
-                .session(tool.document)
-                .map_err(|cause| cause.to_string())?
+            let generation = self.workspace_session(tool.document)?
                 .generation();
             tool.restart(generation);
             self.placement_notice(tool.prompt());
@@ -286,11 +268,7 @@ impl<
     }
     /// Evaluate each typed field against the document's parameters; example: after a key.
     fn evaluate_placement_fields(&self, tool: &mut SketchPlacementState) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let parameters = &session.snapshot().parameters;
         let least_radius = tool.least_typed_radius();
         let kind = tool.tool;
@@ -309,12 +287,13 @@ impl<
             self.command_notice = Some(DesktopCommandNotice::PlacementFailed { cause });
             return;
         }
+        tool.refresh_stage_preview(&self.sketch_construction);
         match self.resolved_placement_preview(tool) {
             Ok(preview) => {
                 tool.resolved_preview = preview;
                 self.placement_notice(tool.field_prompt());
             }
-            Err(_) if tool.tool == crate::SketchPlacementTool::SlotOverall => {
+            Err(_) if tool.tool.allows_invalid_width_preview() => {
                 self.placement_notice(tool.field_prompt());
             }
             Err(cause) => {
@@ -360,10 +339,20 @@ impl<
         let outcome = acquired
             .and_then(|vertex| {
                 tool.cursor_vertex = vertex;
-                if snap_vertex && vertex.is_some() {
-                    Ok(vertex.map(|(position, _)| position))
+                if (snap_vertex || tool.tool == crate::SketchPlacementTool::Point)
+                    && let Some((position, _)) = vertex
+                {
+                    Ok(Some(position))
                 } else {
-                    self.placement_cursor_point(tool, window, pixel)
+                    self.placement_cursor_point(tool, window, pixel).map(|point| {
+                        point.map(|at| {
+                            if tool.tool == crate::SketchPlacementTool::Point {
+                                self.snap_point_to_grid(tool.document, at)
+                            } else {
+                                at
+                            }
+                        })
+                    })
                 }
             })
             .and_then(|point| tool.cursor(point, place, &self.sketch_construction))
@@ -415,25 +404,26 @@ impl<
         locks: Vec<Option<oblikovati_model::history::SketchPlacementFieldLock>>,
     ) -> Result<bool, String> {
         use super::placement::PlacementFailure;
-        match self.try_commit_sketch_placement(tool.document, tool.sketch, &recipe, &locks) {
-            Ok(_) => {}
-            Err(PlacementFailure::Choice(index)) => {
-                self.set_pending_dimension(
-                    tool,
-                    index,
-                    crate::placement_input::PendingDimensionPlacement::Recipe { recipe, locks },
-                )?;
-                return Ok(false);
+        if self.is_editing_block(tool.document, tool.sketch) {
+            self.commit_recipe_to_editing_block(tool.document, tool.sketch, &recipe)?;
+        } else {
+            match self.try_commit_sketch_placement(tool.document, tool.sketch, &recipe, &locks) {
+                Ok(_) => {}
+                Err(PlacementFailure::Choice(index)) => {
+                    let placement =
+                        crate::placement_input::PendingDimensionPlacement::Recipe { recipe, locks };
+                    self.set_pending_dimension(tool, index, placement)?;
+                    return Ok(false);
+                }
+                Err(PlacementFailure::Other(error)) => return Err(error),
             }
-            Err(PlacementFailure::Other(error)) => return Err(error),
         }
-        let generation = self
+        let session = self
             .files
             .workspace()
             .session(tool.document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
-        tool.restart(generation);
+            .map_err(|e| e.to_string())?;
+        tool.restart(session.generation());
         Ok(false)
     }
     pub(super) fn set_pending_dimension(

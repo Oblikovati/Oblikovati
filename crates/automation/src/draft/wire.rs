@@ -44,6 +44,8 @@ struct DraftArgs {
     direction_flipped: Option<bool>,
     #[serde(default = "default_true")]
     automatic_blending: bool,
+    #[serde(default = "default_true")]
+    tangent_propagation: bool,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -130,6 +132,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         angle_mode,
         direction_flipped: user_flipped ^ auto_flip,
         automatic_blending: input.automatic_blending,
+        tangent_propagation: input.tangent_propagation,
     };
 
     let snapshot = files
@@ -138,18 +141,15 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .map_err(api_error)?
         .snapshot();
     let prepared = prepare_draft_definition(snapshot, &inputs)?;
-    let prefix = owner.candidate_prefix(files, document).map_err(Error)?;
-    let ((reply, candidate), transition) = crate::part_feature_transaction::create(
+    crate::part_feature_transaction::commit_blend_feature(
         files,
+        owner,
         document,
         guid,
         policy,
-        prefix,
         "draft",
         |candidate, ids| prepared.create(candidate, ids),
-    )?;
-    crate::fillet::publish_blend_candidate(files, Some(owner), document, candidate, &transition)?;
-    Ok(reply)
+    )
 }
 
 fn parse_mode(input: &DraftArgs) -> Result<DraftMode, Error> {

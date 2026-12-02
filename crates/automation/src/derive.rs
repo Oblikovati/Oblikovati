@@ -184,24 +184,18 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
 ) -> Result<Vec<u8>, Error> {
     let input = serde_json::from_value::<WireDeriveArgs>(request.args.0.unwrap_or_default())
         .map_err(|cause| Error(format!("derive arguments: expected Derive object: {cause}")))?;
-    let document = crate::part_owner::active_part(files)?;
-    let owner =
-        replay.ok_or_else(|| Error("derive: expected a certified part replay owner".into()))?;
-    let policy = owner
-        .resolution_policy()
-        .ok_or_else(|| Error("derive: expected a certified resolution policy".into()))?;
-    owner.ensure_part(files, document).map_err(Error)?;
+    let (document, owner, policy, guid) =
+        crate::part_feature_transaction::prepare_certified_part_base(files, replay, "derive")?;
     files
         .sync_derived_sources(document, &[&input.source_path])
         .map_err(Error)?;
-    let (guid, prepared) = {
-        let workspace = files.workspace();
-        let guid = workspace
-            .identity(document)
+    let prepared = {
+        let snapshot = files
+            .workspace()
+            .session(document)
             .map_err(api_error)?
-            .internal_name;
-        let snapshot = workspace.session(document).map_err(api_error)?.snapshot();
-        let prepared = prepare_derived_part_definition(
+            .snapshot();
+        prepare_derived_part_definition(
             snapshot,
             DeriveInputs {
                 source_path: &input.source_path,
@@ -221,21 +215,17 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                 model_state: &input.model_state,
                 design_view: &input.design_view,
             },
-        )?;
-        (guid, prepared)
+        )?
     };
-    let prefix = owner.candidate_prefix(files, document).map_err(Error)?;
-    let ((reply, candidate), transition) = crate::part_feature_transaction::create(
+    crate::part_feature_transaction::commit_blend_feature(
         files,
+        owner,
         document,
         guid,
         policy,
-        prefix,
         "Derive",
         |snapshot, ids| prepared.create(snapshot, ids),
-    )?;
-    crate::fillet::publish_blend_candidate(files, Some(owner), document, candidate, &transition)?;
-    Ok(reply)
+    )
 }
 
 fn parse_positive_scale(raw: &str) -> Result<f64, Error> {

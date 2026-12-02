@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Pattern Sketch Driven Pattern Properties panel (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
 pub use oblikovati_model::feature::sketch_driven_pattern::{
     SketchDrivenPatternBasePoint as GuiSketchDrivenPatternBasePoint,
     SketchDrivenPatternComputeMethod as GuiSketchDrivenPatternComputeMethod,
@@ -122,41 +121,11 @@ pub enum GuiSketchDrivenPatternAction {
     Commit(Box<GuiSketchDrivenPatternRequest>),
 }
 
-impl GuiSketchDrivenPatternAction {
-    /// Whether this Sketch Driven Pattern action is enabled in the current command state.
-    pub fn enabled(&self, state: &GuiCommandState) -> bool {
-        let part_open = state.document.is_some()
-            && state.authoring == GuiAuthoringContext::Part
-            && !state.transaction_open;
-        match self {
-            Self::Open => part_open && state.certified_part_feature_available,
-            Self::OpenEdit(feature) => {
-                part_open
-                    && state.certified_part_feature_available
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|b| b.sketch_driven_pattern_edits.contains_key(feature))
-            }
-            Self::Clear | Self::SetPickTarget(_) => true,
-            Self::Preview(request) => {
-                part_open
-                    && state.certified_part_feature_available
-                    && state.document == Some(request.document)
-                    && state.document_generation == Some(request.generation)
-            }
-            Self::Commit(request) => {
-                part_open
-                    && state.certified_part_feature_available
-                    && state.document == Some(request.document)
-                    && state
-                        .sketch_driven_pattern_preview
-                        .as_ref()
-                        .is_some_and(|preview| {
-                            preview.request == **request
-                                && preview.result == GuiSketchDrivenPatternPreview::Ready
-                        })
-            }
-        }
-    }
+crate::feature_properties::part_dialog_macros::impl_part_action_enabled! {
+    GuiSketchDrivenPatternAction,
+    edits_field: sketch_driven_pattern_edits,
+    preview_field: sketch_driven_pattern_preview,
+    ready_pat: GuiSketchDrivenPatternPreview::Ready,
+    avail_field: certified_part_feature_available,
+    passthrough: [Self::SetPickTarget(_)]
 }

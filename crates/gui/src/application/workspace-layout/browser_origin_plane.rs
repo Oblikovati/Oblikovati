@@ -85,4 +85,83 @@ pub(super) fn forward_origin_plane_picks(
             actions.push(action);
         }
     }
+    crate::sketch::project_to_3d::forward_origin_plane_pick(state, plane, actions);
+}
+
+pub(super) fn record_work_feature_pick(
+    state: &GuiCommandState,
+    feature: &crate::GuiBrowserFeature,
+    view: &mut super::browser_view::BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if feature.suppressed {
+        return;
+    }
+    if feature.kind == "Work Plane" {
+        let reference = state
+            .browser
+            .as_ref()
+            .and_then(|browser| browser.document_guid)
+            .and_then(|guid| {
+                oblikovati_model::identity::DatumReference::new(guid, feature.id)
+                    .ok()
+                    .map(|datum| datum.to_string())
+            })
+            .unwrap_or_else(|| format!("datum/v1/{}", feature.id.0));
+        view.picked_plane_reference = Some(reference);
+        forward_work_plane_picks(state, feature.id, actions);
+    } else if feature.kind == "Work Axis" {
+        view.picked_axis_reference =
+            Some(oblikovati_model::feature::work_axis::WorkAxisReference::Feature(feature.id));
+    }
+}
+
+pub(super) fn forward_work_plane_picks(
+    state: &GuiCommandState,
+    feature: oblikovati_model::feature::FeatureId,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if state.section_view.awaiting_plane() {
+        actions.push(GuiShellAction::SectionView(
+            crate::GuiSectionViewAction::PickWorkPlane(feature),
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction, GuiSectionViewMode,
+        GuiSectionViewSession,
+    };
+    use oblikovati_model::feature::FeatureId;
+
+    #[test]
+    fn forward_work_plane_picks_routes_to_section_view_when_awaiting_plane() {
+        let mut state = GuiCommandState::default();
+        let mut actions = Vec::new();
+        forward_work_plane_picks(&state, FeatureId(11), &mut actions);
+        assert!(actions.is_empty());
+
+        state.section_view.session = Some(GuiSectionViewSession {
+            document: 1,
+            mode: GuiSectionViewMode::Half,
+            stage: GuiSectionStage::PickPlane1,
+            active_plane: 0,
+            manipulation: GuiSectionManipulationMode::Move,
+            offset_mm: 0.0,
+            angle_deg: 0.0,
+            flipped: false,
+            toolbar_anchor: None,
+            rotate_ring: Vec::new(),
+        });
+        forward_work_plane_picks(&state, FeatureId(11), &mut actions);
+        assert_eq!(
+            actions,
+            vec![GuiShellAction::SectionView(
+                GuiSectionViewAction::PickWorkPlane(FeatureId(11))
+            )]
+        );
+    }
 }

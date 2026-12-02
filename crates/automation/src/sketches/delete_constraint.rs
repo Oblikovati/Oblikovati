@@ -5,13 +5,8 @@ pub(super) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     files: &mut FileWorkspace<O, W, F>,
     request: DeleteConstraintArgs,
 ) -> Result<Vec<u8>, Error> {
-    let (document, sketch) = active_sketch(files, request.sketch_index)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let geometry = snapshot.sketches.get(sketch).map_err(api_error)?.geometry();
+    let (document, sketch, _, geometry) =
+        super::indices::active_sketch_geometry(files, request.sketch_index)?;
     let constraint = selected_constraint(geometry, request.constraint_index)?;
     files
         .commands(document)

@@ -38,17 +38,10 @@ impl DocumentSnapshot {
         definition: MoveBodyDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::MoveBody(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })
-            .map(|_| ())
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::MoveBody(Box::new(definition)),
+            reads,
+        )
     }
 }

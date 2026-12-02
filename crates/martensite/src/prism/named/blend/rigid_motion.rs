@@ -30,20 +30,13 @@ impl NamedSolid {
         let transform = compose(moves)?;
         let achieved = self.achieved_tolerance();
         match self {
-            Self::Prism(prism) => {
-                let body = prism.body_reference_key(history, document)?.to_vec();
-                let input = BlendInputTopology {
-                    body: &prism.snapshot.shape,
-                    source: prism.blend_sources(history, document)?,
-                    source_bodies: vec![body.clone()],
-                    body_parent: body.clone(),
-                    primary_body: body,
-                    inherited_deleted: Vec::new(),
-                    inherited_splits: Default::default(),
-                    resolution: prism.certification.as_ref().map(|value| value.resolution),
-                };
-                build_rigid(input, history, document, transform, achieved)
-            }
+            Self::Prism(prism) => build_rigid(
+                prism.blend_input_topology(history, document)?,
+                history,
+                document,
+                transform,
+                achieved,
+            ),
             Self::Derived(body) => body.rigid_candidate(history, document, transform, achieved),
         }
     }
@@ -130,16 +123,13 @@ fn finite(values: [f64; 3], label: &str) -> Result<(), String> {
     ))
 }
 pub(super) fn build_rigid(
-    input: BlendInputTopology<'_>,
+    mut input: BlendInputTopology<'_>,
     history: &DocumentEditHistory,
     document: DocumentGuid,
     transform: Transform3,
     achieved: Option<PrismAchievedTolerance>,
 ) -> Result<BlendCandidate, String> {
-    let mut copier = crate::checked_shape::copy_shape(input.body, "rigid input")
-        .map_err(|error| error.to_string())?;
-    let copied = copy_named_sources(&mut copier, input.source)?;
-    let detached = copier.shape().map_err(|error| error.to_string())?.clone();
+    let (detached, copied) = input.copy_body_and_sources("rigid input")?;
     let mut moved = BRepBuilderAPITransform::with_shape(&detached, transform, false, false)
         .map_err(|error| error.to_string())?;
     let shape = moved.shape().map_err(|error| error.to_string())?.clone();
@@ -148,19 +138,7 @@ pub(super) fn build_rigid(
     crate::checked_shape::analytic_properties(&shape, "rigid result")
         .map_err(|error| error.to_string())?;
     let records = moved_history(&moved, copied)?;
-    Ok(BlendCandidate {
-        resolution: input.resolution,
-        achieved_tolerance: achieved,
-        shape,
-        history: records,
-        source_bodies: input.source_bodies,
-        body_parent: input.body_parent,
-        primary_body: input.primary_body,
-        inherited_deleted: input.inherited_deleted,
-        inherited_splits: input.inherited_splits,
-        document,
-        scope: history.evaluation_scope(),
-    })
+    Ok(input.into_candidate(history, document, shape, records, achieved))
 }
 fn moved_history(
     moved: &BRepBuilderAPITransform,
@@ -170,7 +148,10 @@ fn moved_history(
         .into_iter()
         .map(|(name, source)| {
             let output = moved.modified_shape(&source).map_err(|cause| {
-                format!("rigid source {name:?}: expected one transformed entity: {cause}")
+                format!(
+                    "rigid source {}: expected one transformed entity: {cause}",
+                    super::diagnostics::format_shape_label(None, &name, &source)
+                )
             })?;
             Ok(BlendHistoryRecord {
                 name,

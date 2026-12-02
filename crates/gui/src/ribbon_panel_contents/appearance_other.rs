@@ -5,6 +5,14 @@ use crate::icons::IconGlyph as Glyph;
 #[path = "drawing_panels.rs"]
 mod drawing_panels;
 
+pub(super) type PanelEnv<'a, 'b> = (
+    &'a Ui,
+    [f32; 2],
+    &'a GuiCommandState,
+    &'a mut crate::ribbon_panels::RibbonPanelOwners<'b>,
+    &'a mut Vec<GuiShellAction>,
+);
+
 pub(super) fn draw(
     ui: &Ui,
     panel: RibbonPanel,
@@ -14,26 +22,40 @@ pub(super) fn draw(
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
     match panel {
-        RibbonPanel::Component => component(ui, origin, state, owners, actions),
-        RibbonPanel::AssemblePosition => assemble_position(ui, origin, state, owners, actions),
+        RibbonPanel::Component => component((ui, origin, state, owners, actions)),
+        RibbonPanel::AssemblePosition => assemble_position((ui, origin, state, owners, actions)),
         RibbonPanel::AssembleRelationships => {
-            assemble_relationships(ui, origin, state, owners, actions)
+            assemble_relationships((ui, origin, state, owners, actions))
         }
-        RibbonPanel::AssembleManage => assemble_manage(ui, origin, state, owners, actions),
-        RibbonPanel::AssemblyPattern => assembly_pattern(ui, origin, state, owners, actions),
+        RibbonPanel::AssembleManage => assemble_manage((ui, origin, state, owners, actions)),
+        RibbonPanel::AssemblyPattern => assembly_pattern((ui, origin, state, owners, actions)),
         RibbonPanel::AssembleWorkFeatures => assemble_work_features(ui, origin, owners),
-        RibbonPanel::AssembleAppearance => assemble_appearance(ui, origin, state, owners, actions),
-        RibbonPanel::AssembleSimplification => {
-            assemble_simplification(ui, origin, state, owners, actions)
-        }
+        RibbonPanel::AssembleAppearance => single_command_button(
+            ui,
+            origin,
+            owners.icons,
+            "Finish",
+            GuiShellAction::Finish(crate::GuiFinishAction::Open),
+            state,
+            actions,
+        ),
+        RibbonPanel::AssembleSimplification => single_command_button(
+            ui,
+            origin,
+            owners.icons,
+            "Simplify",
+            GuiShellAction::Simplify(crate::GuiSimplifyAction::Open),
+            state,
+            actions,
+        ),
         RibbonPanel::DrawingViews => drawing_panels::drawing_views(ui, origin, state, owners),
         RibbonPanel::DrawingModify => {
-            drawing_panels::drawing_modify(ui, origin, state, owners, actions)
+            drawing_panels::drawing_modify((ui, origin, state, owners, actions))
         }
         RibbonPanel::DrawingSketch => drawing_panels::drawing_sketch(ui, state, owners),
         RibbonPanel::DrawingSheets => drawing_panels::drawing_sheets(ui, state, owners, actions),
         RibbonPanel::AnnotateDimension => {
-            drawing_panels::annotate_dimension(ui, origin, state, owners, actions)
+            drawing_panels::annotate_dimension((ui, origin, state, owners, actions))
         }
         RibbonPanel::AnnotateText => drawing_panels::annotate_text(ui, origin, state, owners),
         RibbonPanel::AnnotateTable => drawing_panels::annotate_table(ui, origin, state, owners),
@@ -51,13 +73,7 @@ pub(super) fn draw(
     }
     true
 }
-fn component(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
+fn component((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     let icons = owners.icons;
     if state.active_express() {
         if let Some(id) = state.document {
@@ -95,13 +111,7 @@ fn component(
     }
     drop(disabled);
 }
-fn assemble_position(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
+fn assemble_position((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     let icons = owners.icons;
     let (position, size) = icons.appearance.cell(0);
     icons.cursor(ui, origin, position);
@@ -131,13 +141,7 @@ fn assemble_position(
     unavailable_tooltip(ui);
     drop(disabled);
 }
-fn assemble_relationships(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
+fn assemble_relationships((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     let icons = owners.icons;
     let pair = state
         .document
@@ -216,51 +220,50 @@ fn assemble_work_features(
         drop(disabled);
     }
 }
-fn assemble_appearance(
+pub(super) fn cell_icon_button(
     ui: &Ui,
     origin: [f32; 2],
+    icons: &crate::icons::GuiRibbonIcons,
+    index: usize,
+    label: &str,
+    glyph: Glyph,
+    disabled: bool,
+) -> bool {
+    let (position, size) = icons.appearance.cell(index);
+    icons.cursor(ui, origin, position);
+    let _dis = ui.begin_disabled(disabled);
+    icons.button(ui, label, glyph, size)
+}
+
+fn cell_command_button(
+    ui: &Ui,
+    origin: [f32; 2],
+    icons: &crate::icons::GuiRibbonIcons,
+    (index, label): (usize, &str),
+    action: GuiShellAction,
     state: &GuiCommandState,
-    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let icons = owners.icons;
+    let (position, size) = icons.appearance.cell(index);
+    icons.cursor(ui, origin, position);
+    icons.command_button(ui, label, action, state, size, actions);
+}
+
+fn single_command_button(
+    ui: &Ui,
+    origin: [f32; 2],
+    icons: &crate::icons::GuiRibbonIcons,
+    label: &str,
+    action: GuiShellAction,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
     let size = icons.appearance.single_cell();
     icons.cursor(ui, origin, [0., 0.]);
-    icons.command_button(
-        ui,
-        "Finish",
-        GuiShellAction::Finish(crate::GuiFinishAction::Open),
-        state,
-        size,
-        actions,
-    );
+    icons.command_button(ui, label, action, state, size, actions);
 }
-fn assemble_simplification(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let icons = owners.icons;
-    let size = icons.appearance.single_cell();
-    icons.cursor(ui, origin, [0., 0.]);
-    icons.command_button(
-        ui,
-        "Simplify",
-        GuiShellAction::Simplify(crate::GuiSimplifyAction::Open),
-        state,
-        size,
-        actions,
-    );
-}
-fn assemble_manage(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
+
+fn assemble_manage((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     let icons = owners.icons;
     let size = icons.appearance.single_cell();
     icons.cursor(ui, origin, [0., 0.]);
@@ -274,42 +277,38 @@ fn assemble_manage(
     );
 }
 
-fn assembly_pattern(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
+fn assembly_pattern((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     let icons = owners.icons;
-    let (position, size) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, position);
-    icons.command_button(
+    cell_command_button(
         ui,
-        "Pattern",
+        origin,
+        icons,
+        (0, "Pattern"),
         GuiShellAction::AssemblyPattern(crate::GuiAssemblyPatternAction::Open),
         state,
-        size,
         actions,
     );
-    let (position, size) = icons.appearance.cell(1);
-    icons.cursor(ui, origin, position);
-    icons.command_button(
+    cell_command_button(
         ui,
-        "Mirror",
+        origin,
+        icons,
+        (1, "Mirror"),
         GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open),
         state,
-        size,
         actions,
     );
-    let (position, size) = icons.appearance.cell(2);
-    icons.cursor(ui, origin, position);
     let action = GuiShellAction::CopyComponents(crate::GuiCopyComponentsAction::Open);
-    let disabled = ui.begin_disabled(owners.home_active || !action.enabled(state));
-    if icons.button(ui, "Copy", Glyph::Copy, size) {
+    if cell_icon_button(
+        ui,
+        origin,
+        icons,
+        2,
+        "Copy",
+        Glyph::Copy,
+        owners.home_active || !action.enabled(state),
+    ) {
         actions.push(action);
     }
-    drop(disabled);
 }
 fn unavailable(
     ui: &Ui,
@@ -363,24 +362,22 @@ fn manage_author(
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let (position, size) = owners.icons.appearance.cell(0);
-    owners.icons.cursor(ui, origin, position);
-    owners.icons.command_button(
+    cell_command_button(
         ui,
-        "iMate",
+        origin,
+        owners.icons,
+        (0, "iMate"),
         GuiShellAction::IMate(crate::GuiIMateAction::Open),
         state,
-        size,
         actions,
     );
-    let (position, size) = owners.icons.appearance.cell(1);
-    owners.icons.cursor(ui, origin, position);
-    owners.icons.command_button(
+    cell_command_button(
         ui,
-        "Export Objects",
+        origin,
+        owners.icons,
+        (1, "Export Objects"),
         GuiShellAction::ExportObjects(crate::GuiExportObjectsAction::Open),
         state,
-        size,
         actions,
     );
     let (position, size) = owners.icons.appearance.cell(2);
@@ -391,14 +388,13 @@ fn manage_author(
             .icons
             .button(ui, "Create iPart", Glyph::NewPart, size)
     });
-    let (position, size) = owners.icons.appearance.cell(3);
-    owners.icons.cursor(ui, origin, position);
-    owners.icons.command_button(
+    cell_command_button(
         ui,
-        "Extract iFeature",
+        origin,
+        owners.icons,
+        (3, "Extract iFeature"),
         GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open),
         state,
-        size,
         actions,
     );
     super::factory_scope::draw(ui, origin, state, owners.icons, actions);

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Spline placement, commit, conversion, and polygon/handle picking.
 use super::super::line::SpatialLineToolState;
-use super::super::parallel::reset_constraint_tools;
 use super::super::pick::{distance3, point_distance_to_segment, ray_distance_to_point};
-use super::super::*;
 use super::ActiveSpatialSplineHandle;
 use oblikovati_gui::GuiSpatialLastCommand;
 use oblikovati_model::{
@@ -184,15 +182,7 @@ pub(in crate::owner) fn append_spline_placement_preview(
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn dispatch_spatial_spline_action(
         &mut self,
         document: u64,
@@ -213,24 +203,7 @@ impl<
     }
 
     pub(in crate::owner) fn start_spatial_spline(&mut self, interpolation: bool) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.point.active = false;
-        st.point.clear_coords();
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        reset_constraint_tools(st);
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
-        st.spline.clear_selection();
+        let st = self.reset_spatial_tool_state();
         st.spline.active = true;
         st.spline.interpolation = interpolation;
         st.spline.points.clear();
@@ -294,64 +267,50 @@ impl<
         } else {
             "Control Vertex Spline"
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run(label, |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut splines = current.splines().to_vec();
-                let mut constraints = current.constraints().to_vec();
-                let mut control_vertices = Vec::with_capacity(placed.len());
-                for (pos, existing, external) in placed {
-                    let pt_id = match existing {
-                        Some(id) if points.iter().any(|p| p.id == id) => id,
-                        _ => {
-                            let id = ids
-                                .allocate_sketch_entity()
-                                .map_err(|cause| cause.to_string())?;
-                            points.push(SpatialSketchPoint { id, position: pos });
-                            id
-                        }
-                    };
-                    control_vertices.push(pt_id);
-                    if let Some((ext_sketch, ext_pt)) = external {
-                        let cid = ids
+        self.update_spatial_sketch_with(document, sketch_id, label, |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut splines = current.splines().to_vec();
+            let mut constraints = current.constraints().to_vec();
+            let mut control_vertices = Vec::with_capacity(placed.len());
+            for (pos, existing, external) in placed {
+                let pt_id = match existing {
+                    Some(id) if points.iter().any(|p| p.id == id) => id,
+                    _ => {
+                        let id = ids
                             .allocate_sketch_entity()
                             .map_err(|cause| cause.to_string())?;
-                        constraints.push(SpatialSketchCoincident {
-                            id: cid,
-                            point: pt_id,
-                            curve: ext_pt,
-                            hidden: false,
-                            external_sketch: Some(ext_sketch),
-                        });
+                        points.push(SpatialSketchPoint { id, position: pos });
+                        id
                     }
+                };
+                control_vertices.push(pt_id);
+                if let Some((ext_sketch, ext_pt)) = external {
+                    let cid = ids
+                        .allocate_sketch_entity()
+                        .map_err(|cause| cause.to_string())?;
+                    constraints.push(SpatialSketchCoincident {
+                        id: cid,
+                        point: pt_id,
+                        curve: ext_pt,
+                        hidden: false,
+                        external_sketch: Some(ext_sketch),
+                    });
                 }
-                let spline_id = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                splines.push(SpatialSketchControlVertexSpline {
-                    id: spline_id,
-                    control_vertices,
-                    construction: false,
-                    polygon_visible: !interpolation,
-                    kind,
-                });
-                let updated =
-                    current.with_splines_points_and_constraints(points, splines, constraints)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(true)
+            }
+            let spline_id = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            splines.push(SpatialSketchControlVertexSpline {
+                id: spline_id,
+                control_vertices,
+                construction: false,
+                polygon_visible: !interpolation,
+                kind,
+            });
+            let updated =
+                current.with_splines_points_and_constraints(points, splines, constraints)?;
+            Ok((updated, true))
+        })
     }
 
     pub(in crate::owner) fn convert_selected_spline(
@@ -367,16 +326,8 @@ impl<
         else {
             return Ok(false);
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Convert Spline", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let points = current.points().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "Convert Spline", |current, _| {
+            let points = current.points().to_vec();
                 let mut splines = current.splines().to_vec();
                 if let Some(slot) = splines.iter_mut().find(|s| s.id == spline_id) {
                     slot.kind = match slot.kind {
@@ -391,12 +342,8 @@ impl<
                     };
                 }
                 let updated = current.with_splines_and_points(points, splines)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         self.part_scenes.invalidate_presentation();
         Ok(true)
     }
@@ -413,16 +360,8 @@ impl<
         let Some((sketch_id, spline_id, seg_idx)) = target else {
             return Ok(false);
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Insert Vertex", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "Insert Vertex", |current, ids| {
+            let mut points = current.points().to_vec();
                 let mut splines = current.splines().to_vec();
                 if let Some(slot) = splines.iter_mut().find(|s| s.id == spline_id)
                     && slot.control_vertices.len() >= 2
@@ -453,12 +392,8 @@ impl<
                     slot.control_vertices.insert(idx + 1, new_id);
                 }
                 let updated = current.with_splines_and_points(points, splines)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         self.part_scenes.invalidate_presentation();
         Ok(true)
     }

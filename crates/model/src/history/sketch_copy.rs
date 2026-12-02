@@ -14,15 +14,41 @@ impl DocumentSnapshot {
         definition: crate::sketch::SketchRectangularPatternDefinition,
         reservations: &mut RecipeReservations<'_>,
     ) -> Result<crate::sketch::SketchRectangularPatternEdit, SketchCopyError> {
+        self.edit_rectangular_pattern_inner(sketch, pattern, definition, reservations, false)
+    }
+    /// Preview editing a recorded pattern with fractional fitted counts.
+    pub fn preview_edit_rectangular_pattern_fractional(
+        &mut self,
+        sketch: DocumentSketchId,
+        pattern: SketchEntityId,
+        definition: crate::sketch::SketchRectangularPatternDefinition,
+        reservations: &mut RecipeReservations<'_>,
+    ) -> Result<crate::sketch::SketchRectangularPatternEdit, SketchCopyError> {
+        self.edit_rectangular_pattern_inner(sketch, pattern, definition, reservations, true)
+    }
+    fn edit_rectangular_pattern_inner(
+        &mut self,
+        sketch: DocumentSketchId,
+        pattern: SketchEntityId,
+        definition: crate::sketch::SketchRectangularPatternDefinition,
+        reservations: &mut RecipeReservations<'_>,
+        preview_fractional: bool,
+    ) -> Result<crate::sketch::SketchRectangularPatternEdit, SketchCopyError> {
         let placed = self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
         let sources = super::sketch_entity_delete::dimension_sources(placed.geometry());
         let mut geometry = placed.geometry().clone();
-        let edit = geometry.edit_rectangular_pattern(
-            pattern,
-            definition,
-            &self.parameters,
-            &mut || reservations.allocate_sketch_entity(),
-        )?;
+        let edit = if preview_fractional {
+            geometry.preview_edit_rectangular_pattern_fractional(
+                pattern,
+                definition,
+                &self.parameters,
+                &mut || reservations.allocate_sketch_entity(),
+            )?
+        } else {
+            geometry.edit_rectangular_pattern(pattern, definition, &self.parameters, &mut || {
+                reservations.allocate_sketch_entity()
+            })?
+        };
         let bindings = placed
             .point_projections()
             .iter()
@@ -44,6 +70,49 @@ impl DocumentSnapshot {
         *self = candidate;
         Ok(edit)
     }
+    fn edit_sketch_geometry<T>(
+        &mut self,
+        sketch: DocumentSketchId,
+        apply: impl FnOnce(
+            &mut crate::sketch::Sketch2D,
+            &crate::parameter::ParameterCollection<u64>,
+        ) -> Result<T, SketchCopyError>,
+    ) -> Result<T, SketchCopyError> {
+        let source = self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
+        let mut geometry = source.geometry().clone();
+        let output = apply(&mut geometry, &self.parameters)?;
+        self.sketches
+            .replace_geometry(sketch, geometry)
+            .map_err(SketchCopyError::Sketch)?;
+        Ok(output)
+    }
+
+    fn create_rectangular_pattern_inner(
+        &mut self,
+        sketch: DocumentSketchId,
+        definition: crate::sketch::SketchRectangularPatternDefinition,
+        reservations: &mut RecipeReservations<'_>,
+        preview_fractional: bool,
+    ) -> Result<crate::sketch::SketchRectangularPattern, SketchCopyError> {
+        self.edit_sketch_geometry(sketch, |geometry, parameters| {
+            let id = reservations
+                .allocate_sketch_entity()
+                .map_err(SketchCopyError::Identity)?;
+            if preview_fractional {
+                geometry.preview_create_rectangular_pattern_fractional(
+                    id,
+                    definition,
+                    parameters,
+                    &mut || reservations.allocate_sketch_entity(),
+                )
+            } else {
+                geometry.create_rectangular_pattern(id, definition, parameters, &mut || {
+                    reservations.allocate_sketch_entity()
+                })
+            }
+        })
+    }
+
     /// Create a recorded rectangular pattern with permanently reserved identities.
     /// Example: `snapshot.create_rectangular_pattern(sketch, definition, reservations)?;`.
     pub fn create_rectangular_pattern(
@@ -52,19 +121,16 @@ impl DocumentSnapshot {
         definition: crate::sketch::SketchRectangularPatternDefinition,
         reservations: &mut RecipeReservations<'_>,
     ) -> Result<crate::sketch::SketchRectangularPattern, SketchCopyError> {
-        let source = self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
-        let mut geometry = source.geometry().clone();
-        let id = reservations
-            .allocate_sketch_entity()
-            .map_err(SketchCopyError::Identity)?;
-        let pattern =
-            geometry.create_rectangular_pattern(id, definition, &self.parameters, &mut || {
-                reservations.allocate_sketch_entity()
-            })?;
-        self.sketches
-            .replace_geometry(sketch, geometry)
-            .map_err(SketchCopyError::Sketch)?;
-        Ok(pattern)
+        self.create_rectangular_pattern_inner(sketch, definition, reservations, false)
+    }
+    /// Preview creating a rectangular pattern with fractional fitted counts.
+    pub fn preview_create_rectangular_pattern_fractional(
+        &mut self,
+        sketch: DocumentSketchId,
+        definition: crate::sketch::SketchRectangularPatternDefinition,
+        reservations: &mut RecipeReservations<'_>,
+    ) -> Result<crate::sketch::SketchRectangularPattern, SketchCopyError> {
+        self.create_rectangular_pattern_inner(sketch, definition, reservations, true)
     }
     /// Copy linked members whose offsets are evaluated from document parameters.
     /// Example: `snapshot.copy_parametric_translations(sketch, &[circle], &[terms], reservations)?;`.
@@ -75,18 +141,11 @@ impl DocumentSnapshot {
         occurrences: &[Vec<crate::sketch::SketchPatternOffsetTerm>],
         reservations: &mut RecipeReservations<'_>,
     ) -> Result<Vec<SketchCopyReport>, SketchCopyError> {
-        let source = self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
-        let mut geometry = source.geometry().clone();
-        let reports = geometry.copy_parametric_translations(
-            entities,
-            occurrences,
-            &self.parameters,
-            &mut || reservations.allocate_sketch_entity(),
-        )?;
-        self.sketches
-            .replace_geometry(sketch, geometry)
-            .map_err(SketchCopyError::Sketch)?;
-        Ok(reports)
+        self.edit_sketch_geometry(sketch, |geometry, parameters| {
+            geometry.copy_parametric_translations(entities, occurrences, parameters, &mut || {
+                reservations.allocate_sketch_entity()
+            })
+        })
     }
     /// Copy and link translated sketch members as one document edit.
     /// Example: `snapshot.copy_associative_translations(sketch, &[circle], &[[10.0, 0.0]], reservations)?;`.
@@ -97,15 +156,11 @@ impl DocumentSnapshot {
         offsets: &[[f64; 2]],
         reservations: &mut RecipeReservations<'_>,
     ) -> Result<Vec<SketchCopyReport>, SketchCopyError> {
-        let source = self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
-        let mut geometry = source.geometry().clone();
-        let reports = geometry.copy_associative_translations(entities, offsets, &mut || {
-            reservations.allocate_sketch_entity()
-        })?;
-        self.sketches
-            .replace_geometry(sketch, geometry)
-            .map_err(SketchCopyError::Sketch)?;
-        Ok(reports)
+        self.edit_sketch_geometry(sketch, |geometry, _| {
+            geometry.copy_associative_translations(entities, offsets, &mut || {
+                reservations.allocate_sketch_entity()
+            })
+        })
     }
     /// Copy multiple instances as one snapshot edit; failed edits retain reserved identities.
     /// Example: `snapshot.copy_selected_sketch_entities_batch(sketch, &[line], &[operation], reservations)?;`.
@@ -116,15 +171,11 @@ impl DocumentSnapshot {
         operations: &[SketchCopyOperation],
         reservations: &mut RecipeReservations<'_>,
     ) -> Result<Vec<SketchCopyReport>, SketchCopyError> {
-        let source = self.sketches.get(sketch).map_err(SketchCopyError::Sketch)?;
-        let mut geometry = source.geometry().clone();
-        let reports = geometry.copy_selected_entities_batch(entities, operations, &mut || {
-            reservations.allocate_sketch_entity()
-        })?;
-        self.sketches
-            .replace_geometry(sketch, geometry)
-            .map_err(SketchCopyError::Sketch)?;
-        Ok(reports)
+        self.edit_sketch_geometry(sketch, |geometry, _| {
+            geometry.copy_selected_entities_batch(entities, operations, &mut || {
+                reservations.allocate_sketch_entity()
+            })
+        })
     }
     /// Copy an owned selection; reservations stay consumed if a later command stage declines. Resolve the operation in its current owner; example: `snapshot.copy_selected_sketch_entities(sketch, &[arc], SketchCopyOperation::Mirror(line), reservations)?;`.
     pub fn copy_selected_sketch_entities(

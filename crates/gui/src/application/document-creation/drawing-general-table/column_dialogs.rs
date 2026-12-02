@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Column Chooser, Format Column, and Column Width dialogs for drawing general tables.
-use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
 use oblikovati_model::drawing::{
@@ -28,17 +28,10 @@ pub(crate) struct GeneralTableColumnChooser {
     pub(crate) selected: usize,
 }
 
-impl DockableWindow for GeneralTableColumnChooser {}
+impl crate::dockable_window::DockableWindow for GeneralTableColumnChooser {}
+super::impl_table_subdialog!(GeneralTableColumnChooser, COLUMN_CHOOSER_WINDOW);
 
 impl GeneralTableColumnChooser {
-    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(COLUMN_CHOOSER_WINDOW, &self.dock_state)
-    }
-
-    pub(crate) fn is_open(&self) -> bool {
-        self.open
-    }
-
     pub(crate) fn open_for(&mut self, table: &DrawingGeneralTableDefinition) {
         self.items = table
             .columns
@@ -47,14 +40,6 @@ impl GeneralTableColumnChooser {
             .collect();
         self.selected = 0;
         self.open = true;
-    }
-
-    pub(crate) fn close(&mut self) {
-        self.open = false;
-    }
-
-    pub(crate) fn sync_before_docking(&mut self) {
-        self.dock_state.set_open(self.open);
     }
 
     pub(crate) fn draw(&mut self, ui: &Ui) -> Option<ColumnChooserOutcome> {
@@ -165,17 +150,10 @@ impl Default for GeneralTableFormatColumn {
     }
 }
 
-impl DockableWindow for GeneralTableFormatColumn {}
+impl crate::dockable_window::DockableWindow for GeneralTableFormatColumn {}
+super::impl_table_subdialog!(GeneralTableFormatColumn, FORMAT_COLUMN_WINDOW);
 
 impl GeneralTableFormatColumn {
-    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(FORMAT_COLUMN_WINDOW, &self.dock_state)
-    }
-
-    pub(crate) fn is_open(&self) -> bool {
-        self.open
-    }
-
     pub(crate) fn open_for(&mut self, column_index: usize, col: &TableColumnDefinition) {
         self.column_index = column_index;
         self.column_id = col.id;
@@ -186,14 +164,6 @@ impl GeneralTableFormatColumn {
         self.use_default_formatting = col.use_default_formatting;
         self.unit_format = col.unit_format.clone();
         self.open = true;
-    }
-
-    pub(crate) fn close(&mut self) {
-        self.open = false;
-    }
-
-    pub(crate) fn sync_before_docking(&mut self) {
-        self.dock_state.set_open(self.open);
     }
 
     pub(crate) fn draw(&mut self, ui: &Ui) -> Option<FormatColumnOutcome> {
@@ -369,29 +339,14 @@ pub(crate) struct GeneralTableColumnWidth {
     pub(crate) width_mm: f32,
 }
 
-impl DockableWindow for GeneralTableColumnWidth {}
+impl crate::dockable_window::DockableWindow for GeneralTableColumnWidth {}
+super::impl_table_subdialog!(GeneralTableColumnWidth, COLUMN_WIDTH_WINDOW);
 
 impl GeneralTableColumnWidth {
-    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(COLUMN_WIDTH_WINDOW, &self.dock_state)
-    }
-
-    pub(crate) fn is_open(&self) -> bool {
-        self.open
-    }
-
     pub(crate) fn open_for(&mut self, column_index: usize, width_mm: f64) {
         self.column_index = column_index;
         self.width_mm = width_mm as f32;
         self.open = true;
-    }
-
-    pub(crate) fn close(&mut self) {
-        self.open = false;
-    }
-
-    pub(crate) fn sync_before_docking(&mut self) {
-        self.dock_state.set_open(self.open);
     }
 
     pub(crate) fn draw(&mut self, ui: &Ui) -> Option<(usize, f64)> {

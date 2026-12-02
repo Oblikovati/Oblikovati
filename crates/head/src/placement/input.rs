@@ -34,6 +34,8 @@ pub(crate) use tangent_arc::TangentArcSource;
 mod pending_dimension;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub(crate) use pending_dimension::{PendingDimensionChoice, PendingDimensionPlacement};
+#[path = "stage_preview.rs"]
+mod stage_preview;
 #[path = "typed_stage.rs"]
 mod typed_stage;
 pub(crate) struct SketchPlacementState {
@@ -47,6 +49,7 @@ pub(crate) struct SketchPlacementState {
     pub plane: SketchPlane,
     pub tool: crate::SketchPlacementTool,
     pub preview: Option<SketchPlacementRecipe>,
+    pub stage_preview: Option<SketchPlacementRecipe>,
     pub resolved_preview: Option<oblikovati_viewport::ViewportSketchPreview>,
     accepted: Vec<[f64; 2]>,
     midpoint_vertex: Option<oblikovati_model::sketch::SketchEntityId>,
@@ -108,6 +111,7 @@ impl SketchPlacementState {
             plane,
             tool,
             preview: None,
+            stage_preview: None,
             resolved_preview: None,
             accepted: Vec::new(),
             midpoint_vertex: None,
@@ -170,28 +174,8 @@ impl SketchPlacementState {
     pub(crate) fn placement_field_range(&self) -> std::ops::Range<usize> {
         self.tool.stage_fields(self.accepted.len())
     }
-    /// A field's value before there is a shape to read it from, as the pointer gives it.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
-    pub(crate) fn stage_field_value(&self, index: usize) -> f64 {
-        let typed = self.fields.typed_values().get(index).copied().flatten();
-        let preview = self.preview.as_ref().and_then(|r| r.fields.get(index));
-        if let Some(value) = typed.or_else(|| preview.map(|f| f.value)) {
-            return value;
-        }
-        if index == 0 && self.least_typed_radius() > 0. {
-            return self.least_typed_radius();
-        }
-        let (Some(first), Some(cursor)) = (self.accepted.first(), self.cursor_point) else {
-            return 0.;
-        };
-        let delta = [cursor[0] - first[0], cursor[1] - first[1]];
-        if self.tool.typed_field_dimension(index) == oblikovati_model::quantity::Dimension::Angle {
-            return delta[1].atan2(delta[0]);
-        }
-        delta[0].hypot(delta[1]) * self.first_axis_scale()
-    }
     /// A centered rectangle's second point is half a side from its center.
-    fn first_axis_scale(&self) -> f64 {
+    pub(super) fn first_axis_scale(&self) -> f64 {
         if matches!(
             self.tool,
             crate::SketchPlacementTool::ThreePointCenterRectangle
@@ -290,6 +274,7 @@ impl SketchPlacementState {
         recipe: &SketchPlacementRecipe,
     ) -> Result<Vec<Option<oblikovati_model::history::SketchPlacementFieldLock>>, String> {
         let mut locks = self.fields.preview_locks();
+        self.filter_steering_locks(&mut locks);
         fields::validate_dimension_locks(&recipe.fields, &locks)?;
         for (lock, field) in locks.iter_mut().zip(&recipe.fields) {
             if let Some(lock) = lock {
@@ -402,6 +387,7 @@ impl SketchPlacementState {
     ) -> Result<Option<SketchPlacementRecipe>, String> {
         self.resolved_preview = None;
         self.preview = None;
+        self.stage_preview = None;
         self.cursor_point = point;
         let Some(point) = point else {
             self.press = None;
@@ -415,9 +401,9 @@ impl SketchPlacementState {
         self.repeated_click = false;
         if self.accepted.len() + 1 < self.tool.point_count() {
             if place {
-                let point = self.typed_stage_point(self.arc_start_at_radius(point));
-                self.accept_stage_point(point)?;
-                self.capture_anchor_vertex(point);
+                self.accept_intermediate_point(point, construction)?;
+            } else {
+                self.refresh_stage_preview(construction);
             }
             return Ok(None);
         }
@@ -442,6 +428,7 @@ impl SketchPlacementState {
         self.resolved_preview = None;
         self.press = None;
         self.preview = None;
+        self.stage_preview = None;
     }
     pub(crate) fn restart(&mut self, generation: u64) {
         self.resolved_preview = None;
@@ -459,6 +446,7 @@ impl SketchPlacementState {
         self.cursor_vertex = None;
         self.press = None;
         self.preview = None;
+        self.stage_preview = None;
     }
     pub(crate) fn prompt(&self) -> String {
         if self.tool == crate::SketchPlacementTool::Line {

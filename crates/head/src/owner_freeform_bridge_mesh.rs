@@ -3,6 +3,7 @@
 use super::mesh::{
     SUBDIVISION_LINE_COLOR, build_box_control_cage, local_to_world, push_ribbon_segment,
 };
+use super::shared::{add3, cross3, len3, normalize3, push_tri, ray_triangle_hit, scale3, sub3};
 use oblikovati_model::{feature::freeform::FreeformBoxSpec, sketch::SketchPlane};
 use oblikovati_viewport::ViewportTriangle;
 use std::f64::consts::TAU;
@@ -222,84 +223,7 @@ fn ray_triangle_t(
     v1: [f64; 3],
     v2: [f64; 3],
 ) -> Option<f64> {
-    let e1 = sub3(v1, v0);
-    let e2 = sub3(v2, v0);
-    let h = cross3(dir, e2);
-    let a = dot3(e1, h);
-    if a.abs() < 1e-10 {
-        return None;
-    }
-    let f = 1.0 / a;
-    let s = sub3(origin, v0);
-    let u = f * dot3(s, h);
-    if !(0.0..=1.0).contains(&u) {
-        return None;
-    }
-    let q = cross3(s, e1);
-    let v = f * dot3(dir, q);
-    if v < 0.0 || u + v > 1.0 {
-        return None;
-    }
-    let t = f * dot3(e2, q);
-    (t > 1e-6).then_some(t)
-}
-
-fn push_tri(
-    out: &mut Vec<ViewportTriangle>,
-    a: [f64; 3],
-    b: [f64; 3],
-    c: [f64; 3],
-    color: [f32; 4],
-) {
-    let n = normalize3(cross3(sub3(b, a), sub3(c, a)));
-    let nf = [n[0] as f32, n[1] as f32, n[2] as f32];
-    out.push(ViewportTriangle {
-        positions: [
-            [a[0] as f32, a[1] as f32, a[2] as f32],
-            [b[0] as f32, b[1] as f32, b[2] as f32],
-            [c[0] as f32, c[1] as f32, c[2] as f32],
-        ],
-        normals: Some([nf, nf, nf]),
-        color,
-        face_index: None,
-    });
-}
-
-fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn scale3(a: [f64; 3], s: f64) -> [f64; 3] {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
-
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn len3(a: [f64; 3]) -> f64 {
-    dot3(a, a).sqrt()
-}
-
-fn normalize3(a: [f64; 3]) -> [f64; 3] {
-    let len = len3(a);
-    if len > 1e-12 {
-        scale3(a, 1.0 / len)
-    } else {
-        [0.0, 0.0, 1.0]
-    }
+    ray_triangle_hit(origin, dir, [v0, v1, v2])
 }
 
 #[cfg(test)]

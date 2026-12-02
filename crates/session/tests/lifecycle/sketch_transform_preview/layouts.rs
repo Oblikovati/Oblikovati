@@ -12,7 +12,10 @@ fn rectangular_layout_preview_and_commit_share_fitted_suppression_and_history() 
         counts: [3, 2],
         vectors: [[-10., 0.], [0., 5.]],
         fitted: true,
+        symmetric: [false; 2],
         suppressed: BTreeSet::from([[1, 1]]),
+        boundary_excluded: BTreeSet::new(),
+        preview_counts: None,
     };
     let operations: Vec<_> = layout
         .occurrences()

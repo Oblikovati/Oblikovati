@@ -87,25 +87,14 @@ pub(crate) struct SketchPolygonState {
     pub(in crate::owner) ribbon_tooltip_shown: bool,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Enter the 2D Sketch Polygon tool on the selected sketch.
     pub(in crate::owner) fn start_sketch_polygon(
         &mut self,
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<(), String> {
-        self.select_placement_sketch(document, sketch)?;
-        self.retire_sketch_tool()?;
-        let (edit, generation) = self.capture_sketch_tool_context()?;
-        self.clear_geometric_picks(edit)?;
+        let (edit, generation) = self.prepare_sketch_tool_clearing_picks(document, sketch)?;
         self.sketch_tool = Some(SketchToolState::Polygon(Box::new(SketchPolygonState {
             edit,
             generation,
@@ -386,10 +375,7 @@ impl<
     }
 
     fn cancel_sketch_polygon(&mut self, edit: HeadSketchEdit) -> bool {
-        self.command_notice = Some(match self.clear_geometric_picks(edit) {
-            Ok(()) => DesktopCommandNotice::Ready,
-            Err(cause) => DesktopCommandNotice::AuthoringFailed { cause },
-        });
+        self.cancel_sketch_tool_clearing_picks(edit, false);
         true
     }
 

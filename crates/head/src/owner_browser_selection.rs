@@ -9,15 +9,7 @@ use super::*;
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_session::selection::SelectionClickMode;
 pub(super) use outline::{BrowserOutlineSource, EdgeOutlineCache};
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn select_browser_sketch(
         &mut self,
         document: u64,
@@ -220,11 +212,7 @@ impl<
         else {
             return Ok(Vec::new());
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let guid = self
             .files
             .workspace()
@@ -292,11 +280,7 @@ impl<
                 "document {document}, selected face {key:?}: expected exactly one current face"
             ));
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if pick.key != key
             || !self.chosen_model_edges(document).is_empty()
             || !session.selected_browser_bodies().is_empty()
@@ -350,38 +334,38 @@ impl<
 /// What the view marks as chosen: whole sketches from the browser, entities from the editor.
 pub(super) fn gui_sketch_selection<O: TransactionObserver>(
     session: &oblikovati_session::DocumentSession<O>,
+    formats_hidden: bool,
+    hidden_spline_polygons: &[(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)],
 ) -> oblikovati_viewport::ViewportSketchSelection {
     let picks = session.selected_editor_picks();
-    let spline_handles_hidden = picks.iter().any(|pick| {
-        matches!(
-            pick.target(),
-            oblikovati_session::selection::SketchPickTarget::Dimension(_)
-        )
-    });
-    oblikovati_viewport::ViewportSketchSelection {
-        sketches: session.selected_browser_sketches(),
-        entities: picks
-            .iter()
-            .filter_map(|pick| match pick.target() {
-                oblikovati_session::selection::SketchPickTarget::Entity(entity)
-                | oblikovati_session::selection::SketchPickTarget::BlockInstance(entity) => {
-                    Some((pick.sketch(), entity))
-                }
-                _ => None,
-            })
-            .collect(),
-        spline_handles: picks
-            .iter()
-            .filter_map(|pick| match pick.target() {
-                oblikovati_session::selection::SketchPickTarget::SplineHandle {
-                    parent,
-                    fit_index,
-                } => Some((pick.sketch(), parent, fit_index)),
-                _ => None,
-            })
-            .collect(),
-        spline_handles_hidden,
+    let mut selection = super::sketch_tools_gui::sketch_spline::cv::build_viewport_sketch_selection(
+        session.selected_browser_sketches(),
+        &picks,
+        formats_hidden,
+        hidden_spline_polygons,
+    );
+    let snapshot = session.snapshot();
+    for pick in &picks {
+        let oblikovati_session::selection::SketchPickTarget::GeometricConstraint(id) =
+            pick.target()
+        else {
+            continue;
+        };
+        let Ok(sketch) = snapshot.sketches.get(pick.sketch()) else {
+            continue;
+        };
+        if let Some(mark) = super::owner_precise_input::relation_marks(sketch.geometry())
+            .into_iter()
+            .find(|mark| mark.id == id)
+        {
+            selection.related_entities.extend(
+                mark.related
+                    .into_iter()
+                    .map(|entity| (pick.sketch(), entity)),
+            );
+        }
     }
+    selection
 }
 /// Block definition names in the active document for the sketch block dialogs.
 pub(super) fn gui_sketch_block_names<O: TransactionObserver>(

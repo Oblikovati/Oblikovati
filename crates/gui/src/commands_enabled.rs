@@ -24,6 +24,9 @@ impl GuiShellAction {
         if let Some(enabled) = create_enabled::enabled(self, state) {
             return enabled;
         }
+        if let Some(enabled) = sketch_enabled::enabled(self, state) {
+            return enabled;
+        }
         match self {
             Self::OpenTeamWebInBrowser(_) | Self::ProjectFile(_) => true,
             Self::OpenDocumentFolder(document) => state
@@ -31,80 +34,7 @@ impl GuiShellAction {
                 .get(document)
                 .and_then(|storage| storage.path.as_deref())
                 .is_some_and(|path| std::path::Path::new(path).is_absolute()),
-            Self::SketchCurvature(action) => action.enabled(state),
-            Self::DismissConstraintDialog => true,
-            Self::SketchSpline(action) => action.enabled(state),
-            Self::SelectContextConstraintGlyph { token, glyph }
-            | Self::HideContextConstraintGlyph { token, glyph }
-            | Self::DeleteContextConstraintGlyph { token, glyph } => {
-                sketch_enabled::glyph_context(state, *token, Some(*glyph))
-            }
-            Self::SetContextConstraintGlyphs { token, .. } => {
-                sketch_enabled::glyph_context(state, *token, None)
-            }
-            Self::ExplodeSketchContext { token, instance } => {
-                sketch_enabled::explode_context(state, *token, *instance)
-            }
-            Self::SelectSketchContextCandidate { token, entity } => {
-                sketch_enabled::context_candidate(state, *token, *entity)
-            }
-            Self::SelectSketchContextDimension { token, dimension } => {
-                sketch_enabled::context_dimension(state, *token, *dimension)
-            }
-            Self::PreviewSketchPattern(None) => true,
-            Self::OpenSketchPattern { sketch, pattern } => {
-                sketch_enabled::open_pattern(state, *sketch, *pattern)
-            }
-            Self::PreviewSketchPattern(Some(_))
-            | Self::CreateSketchPattern(_)
-            | Self::PreviewSketchPatternEdit { .. }
-            | Self::EditSketchPattern { .. } => {
-                state.sketch_pattern_available && state.sketch_at_ready && !state.transaction_open
-            }
-            Self::SketchText(action) => action.enabled(state),
-            Self::SketchTrim(action) => action.enabled(state),
-            Self::SketchExtend(action) => action.enabled(state),
-            Self::SketchSplit(action) => action.enabled(state),
-            Self::SketchOffset(action) => action.enabled(state),
-            Self::SketchMove(action) => sketch_enabled::sketch_move(state, *action),
-            Self::SketchCopy(action) => sketch_enabled::sketch_copy(state, *action),
-            Self::SketchRotate(action) => sketch_enabled::sketch_rotate(state, action),
-            Self::SketchScale(action) => sketch_enabled::sketch_scale(state, action),
-            Self::SketchStretch(action) => sketch_enabled::sketch_stretch(state, action),
-            Self::SketchMirror(action) => sketch_enabled::sketch_mirror(state, action),
-            Self::SetPromptMode { .. } => true,
-            Self::SketchChamfer(_) => state.sketch_chamfer.is_some(),
-            Self::SketchFillet(_) => state.sketch_fillet.is_some(),
-            Self::SketchPolygon(_) => state.sketch_polygon.is_some(),
-            Self::DismissSketchPlacementFailure => state.sketch_placement_failure.is_some(),
-            Self::PlaceSketchBlock(name) => {
-                state.authoring == GuiAuthoringContext::Sketch
-                    && !state.transaction_open
-                    && state.sketch_block_names.contains(name)
-            }
-            Self::SelectBrowserBlock {
-                document,
-                sketch,
-                instance,
-                ..
-            }
-            | Self::ExplodeSketchBlock {
-                document,
-                sketch,
-                instance,
-            } => sketch_enabled::select_browser_block(state, *document, *sketch, *instance),
-            Self::OpenInferenceScope => {
-                state.sketch_at_ready
-                    && state.sketch_inference_scope.is_some()
-                    && !state.transaction_open
-            }
-            Self::SelectInferenceGeometry(None) => true,
-            Self::SelectInferenceGeometry(Some(_)) | Self::SetInferenceScope(_) => {
-                state.sketch_at_ready && !state.transaction_open
-            }
-            Self::SelectBlockGeometry(false) => true,
-            Self::SelectBlockGeometry(true) => state.sketch_at_ready && !state.transaction_open,
-            Self::CreateSketchBlock(name) => sketch_enabled::create_block(state, name),
+            Self::DismissConstraintDialog | Self::SetPromptMode { .. } => true,
             Self::SetDocumentUnits { document, .. } => {
                 state.document == Some(*document)
                     && state.document_units.is_some()
@@ -140,6 +70,7 @@ impl GuiShellAction {
                     && !name.trim().is_empty()
             }
             Self::AssemblyPlacement(action) => action.enabled(state),
+            Self::SketchCoordinateSystem(action) => action.enabled(state),
             Self::OpenAssemblyBom => {
                 state.document.is_some()
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
@@ -477,7 +408,11 @@ impl GuiShellAction {
             | Self::StartSketchAt { .. } => state.authoring == GuiAuthoringContext::Part,
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
             Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
-            Self::ToggleSketchFormat(_) => sketch_enabled::format_available(state),
+            Self::ToggleSketchFormat(_) | Self::SetSketchEntityFormat(_) => {
+                sketch_enabled::format_available(state)
+            }
+            Self::SketchGeometryFormat(action) => action.enabled(state),
+            Self::SketchPointsImport(action) => action.enabled(state),
             Self::PlaceSketchTool(tool) => sketch_enabled::placement_available(state, *tool),
             Self::ConstrainSketch(_) | Self::FinishSketch => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open

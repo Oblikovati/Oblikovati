@@ -27,6 +27,26 @@ impl Sketch2D {
         parameters: &ParameterCollection<u64>,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchRectangularPatternEdit, SketchCopyError> {
+        self.edit_rectangular_pattern_inner(id, definition, parameters, reserve, false)
+    }
+    /// Preview editing grid settings, honoring fractional fitted counts when set.
+    pub fn preview_edit_rectangular_pattern_fractional(
+        &mut self,
+        id: SketchEntityId,
+        definition: SketchRectangularPatternDefinition,
+        parameters: &ParameterCollection<u64>,
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<SketchRectangularPatternEdit, SketchCopyError> {
+        self.edit_rectangular_pattern_inner(id, definition, parameters, reserve, true)
+    }
+    fn edit_rectangular_pattern_inner(
+        &mut self,
+        id: SketchEntityId,
+        definition: SketchRectangularPatternDefinition,
+        parameters: &ParameterCollection<u64>,
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+        preview_fractional: bool,
+    ) -> Result<SketchRectangularPatternEdit, SketchCopyError> {
         let position = self
             .rectangular_patterns
             .iter()
@@ -46,7 +66,9 @@ impl Sketch2D {
         definition
             .validate_parameters(parameters)
             .map_err(SketchCopyError::Sketch)?;
-        let desired = definition.occurrences().map_err(SketchCopyError::Sketch)?;
+        let desired = definition
+            .occurrences_with_preview(preview_fractional)
+            .map_err(SketchCopyError::Sketch)?;
         let mut candidate = self.clone();
         candidate.rectangular_patterns.remove(position);
         let deletion = candidate
@@ -54,20 +76,24 @@ impl Sketch2D {
             .map_err(SketchCopyError::Sketch)?;
         let members =
             candidate.rebuild_pattern_members(&old, &definition, &desired, parameters, reserve)?;
+        let has_fractional_preview =
+            preview_fractional && definition.options.count_values.is_some();
         let pattern = SketchRectangularPattern {
             id,
             definition,
             members,
         };
-        candidate
-            .adopt_rectangular_pattern(pattern.clone())
-            .map_err(SketchCopyError::Sketch)?;
-        let added = candidate.rectangular_patterns.pop().ok_or_else(|| {
-            SketchCopyError::Sketch(SketchError::Definition(format!(
-                "pattern edit {id:?}: expected the validated replacement record"
-            )))
-        })?;
-        candidate.rectangular_patterns.insert(position, added);
+        if !has_fractional_preview {
+            candidate
+                .adopt_rectangular_pattern(pattern.clone())
+                .map_err(SketchCopyError::Sketch)?;
+            let added = candidate.rectangular_patterns.pop().ok_or_else(|| {
+                SketchCopyError::Sketch(SketchError::Definition(format!(
+                    "pattern edit {id:?}: expected the validated replacement record"
+                )))
+            })?;
+            candidate.rectangular_patterns.insert(position, added);
+        }
         *self = candidate;
         Ok(SketchRectangularPatternEdit { pattern, deletion })
     }

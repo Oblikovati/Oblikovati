@@ -45,7 +45,7 @@ pub(crate) fn feature_row<'ui>(
     let mut flags = TreeNodeFlags::OPEN_ON_ARROW
         | TreeNodeFlags::SPAN_AVAIL_WIDTH
         | TreeNodeFlags::ALLOW_ITEM_OVERLAP;
-    if browser.selected_feature == Some(feature.id) {
+    if edit::is_feature_selected(browser, feature.id) {
         flags |= TreeNodeFlags::SELECTED;
     }
     let glyph = crate::browser::browser_art::feature_glyph(feature.kind);
@@ -68,7 +68,7 @@ pub(crate) fn feature_row<'ui>(
         (false, Some(open)) => node.opened(open, Condition::Always),
         (false, None) => node,
     };
-    let hidden = browser.hidden_datums.contains(&feature.id);
+    let hidden = browser.hidden_datums.contains(&feature.id) || state.sketch_isolated;
     let muted = (feature.suppressed || hidden).then(|| {
         ui.push_style_color(
             imgui::StyleColor::Text,
@@ -90,6 +90,7 @@ pub(crate) fn feature_row<'ui>(
         );
     }
     let row_hovered = ui.is_item_hovered();
+    view.note_feature_hover(row_hovered, feature);
     let row_left = ui.item_rect_min()[0];
     let indicator_hovered = states::model_state_indicator(ui, browser, feature);
     choose_on_press(
@@ -130,13 +131,13 @@ fn choose_on_press(
     if clicked || asks_menu {
         view.selected_origin_row = None;
         view.origin_folder_chosen = false;
-        actions.push(GuiShellAction::SelectBrowserFeature {
-            document: state.document.unwrap_or(0),
-            feature: feature.id,
-        });
+        let document = state.document.unwrap_or(0);
+        actions.push(edit::feature_click_action(
+            ui, document, feature.id, asks_menu,
+        ));
     }
-    if clicked && feature.kind == "Work Plane" && !feature.suppressed {
-        view.picked_plane_reference = Some(format!("datum/v1/{}", feature.id.0));
+    if clicked {
+        super::browser_origin_plane::record_work_feature_pick(state, feature, view, actions);
     }
     if clicked && ui.is_mouse_double_clicked(MouseButton::Left) {
         edit::push_double_click_action(state, browser, feature, actions);
@@ -173,9 +174,9 @@ fn feature_menu(
         });
     }
     ui.separator();
-    for row in ["Copy", "Delete", "Measure"] {
-        muted_menu_item(ui, row);
-    }
+    muted_menu_item(ui, "Copy");
+    edit::feature_delete_menu_item(ui, state, feature, actions);
+    muted_menu_item(ui, "Measure");
     if ui.menu_item("Properties") {
         view.feature_properties.request(feature);
     }

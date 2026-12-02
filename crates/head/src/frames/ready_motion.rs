@@ -4,6 +4,9 @@ use super::*;
 use oblikovati_viewport::ViewportInput;
 
 pub(super) fn owner_is_ready(owner: &mut dyn HeadWork) -> Result<bool, String> {
+    if let Some((allow_coalesce, _)) = owner.sketch_motion_fast_path() {
+        return Ok(allow_coalesce);
+    }
     let state = owner.gui_command_state()?;
     use oblikovati_gui::GuiAuthoringContext::{Part, Sketch};
     Ok(!state.transaction_open

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview, edit seeds, image-sketch discovery, and commit for the desktop Decal Properties panel.
-use super::*;
 use oblikovati_automation::{
-    DecalInputs, PartUpdateAccess, PreparedDecal, build_decal_definition, prepare_decal_definition,
-    replace_decal, sweep_boolean_target,
+    DecalInputs, PreparedDecal, build_decal_definition, prepare_decal_definition, replace_decal,
+    sweep_boolean_target,
 };
 use oblikovati_gui::{
     GuiDecalAction, GuiDecalEditSeed, GuiDecalImageCandidate, GuiDecalPreview,
@@ -11,7 +10,7 @@ use oblikovati_gui::{
 };
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use oblikovati_model::{
-    document_sketch::{DocumentSketchId, SketchPlacement},
+    document_sketch::DocumentSketchId,
     feature::{
         FeatureId,
         part::{PartFeatureDefinition, PartFeatureEvaluator},
@@ -88,15 +87,7 @@ pub(in crate::owner) fn visible_image_candidates(
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_decal_preview(
         &self,
         document: u64,
@@ -170,16 +161,7 @@ impl<
     }
 
     fn require_decal_generation(&self, request: &GuiDecalRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("decal: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "decal")
     }
 
     fn face_supports_wrap(&self, document: u64, face_key: &[u8]) -> bool {
@@ -232,31 +214,7 @@ impl<
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<WorkGeometryEvaluation, String> {
-        let placement = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .sketches
-            .get(sketch)
-            .map_err(|cause| cause.to_string())?
-            .placement();
-        if let SketchPlacement::Face(face) = placement {
-            let current =
-                self.part_scenes
-                    .current_part_datums_for_face(&mut self.files, document, &face)?;
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            return current
-                .current(session)
-                .cloned()
-                .map_err(|cause| cause.to_string());
-        }
-        self.part_scenes.datum_evaluation(&mut self.files, document)
+        self.sketch_datums_for_document(document, sketch)
     }
 
     fn preview_decal_create(
@@ -276,12 +234,7 @@ impl<
                 .map_err(|cause| cause.to_string())?,
         };
         let datums = self.decal_datums_for_sketch(document, sketch)?;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(document)?;
         let prepared = prepare_decal_definition(
             snapshot,
             &datums,
@@ -309,12 +262,7 @@ impl<
         wrap_available: bool,
     ) -> Result<DecalOutcome, String> {
         let existing = {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(request.document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(request.document)?;
             let authored = snapshot
                 .work_geometry
                 .get(id)
@@ -334,12 +282,7 @@ impl<
             Some(hex) if !hex.is_empty() => decode_hex(hex)?,
             _ => existing.target_body().0.to_vec(),
         };
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let edited = build_decal_definition(
             snapshot,
             &datums,
@@ -359,24 +302,10 @@ impl<
     fn commit_decal(&mut self, document: u64, commit: DecalCommit) -> Result<(), String> {
         match commit {
             DecalCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Decal",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Decal", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             DecalCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Decal",
-                    |snapshot, _| replace_decal(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Decal", |snapshot, _| replace_decal(snapshot, id, *definition))?;
             }
         }
         Ok(())
@@ -384,26 +313,9 @@ impl<
 }
 
 fn hex_encode(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
+    crate::owner::owner_shared::encode_hex_key(bytes)
 }
 
 fn decode_hex(raw: &str) -> Result<Vec<u8>, String> {
-    let trimmed = raw.trim();
-    if !trimmed.len().is_multiple_of(2) {
-        return Err("decal target body: expected even-length hex key".into());
-    }
-    let mut bytes = Vec::with_capacity(trimmed.len() / 2);
-    for pair in trimmed.as_bytes().as_chunks::<2>().0 {
-        let text = std::str::from_utf8(pair)
-            .map_err(|_| "decal target body: expected ASCII hex".to_string())?;
-        let byte = u8::from_str_radix(text, 16)
-            .map_err(|_| "decal target body: expected hex digits".to_string())?;
-        bytes.push(byte);
-    }
-    Ok(bytes)
+    crate::owner::owner_shared::decode_hex_key(raw)
 }

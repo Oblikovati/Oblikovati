@@ -12,13 +12,15 @@ use oblikovati_model::{
     identity::DocumentGuid,
     sketch::{Sketch2D, SketchEntityId, SketchPlane, SketchText2D},
 };
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportSketchPreview};
+use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
 use std::sync::{Arc, OnceLock};
 
 #[path = "owner_sketch_text_activation.rs"]
 mod activation;
 #[path = "owner_sketch_text_commit.rs"]
 mod commit;
+#[path = "owner_sketch_geometry_text.rs"]
+pub(crate) mod geometry_text;
 #[path = "owner_sketch_text_placement.rs"]
 mod placement;
 #[path = "owner_sketch_text_presentation.rs"]
@@ -45,33 +47,15 @@ struct TextPlacementDraft {
     editor_fields: OnceLock<Option<Arc<GuiSketchTextEditorFields>>>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Activate Text for the selected planar sketch, for example from the Part ribbon.
     pub(super) fn start_sketch_text(
         &mut self,
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<(), String> {
-        self.select_placement_sketch(document, sketch)?;
-        self.retire_sketch_tool()?;
-        let (edit, generation) = self.capture_sketch_tool_context()?;
-        let working_scale = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?
-            .snapshot()
-            .parameters
-            .units()
-            .working_scale();
+        let (edit, generation, working_scale) =
+            self.prepare_sketch_tool_with_scale(document, sketch)?;
         self.sketch_tool = Some(SketchToolState::Text(Box::new(SketchTextTool {
             edit,
             generation,
@@ -91,13 +75,7 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if matches!(
-            event,
-            ViewportEvent::Input(ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true
-            })
-        ) {
+        if crate::owner::sketch_interaction::sketch_shared::is_cancel_key(event) {
             if tool
                 .placement
                 .take()
@@ -216,6 +194,9 @@ impl<
         generation: u64,
         entity: SketchEntityId,
     ) -> Result<bool, String> {
+        if self.open_geometry_text_draft(edit, generation, entity)? {
+            return Ok(true);
+        }
         self.sketch_tool = Some(SketchToolState::Text(Box::new(
             self.existing_text_tool(edit, generation, entity)?,
         )));
@@ -435,9 +416,20 @@ pub(super) fn pick_existing_text(
             .map_err(|cause| cause.to_string())?
             .position;
         let scale = parameters.units().working_scale();
-        if let Some(distance) =
+        let hit = if let Some(layout) = &text.geometry_path {
+            oblikovati_martensite::planar_curve::sketch::pick_geometry_text(
+                geometry, &display, layout, scale, cursor,
+            )
+            .ok()
+            .flatten()
+            .map(|pt| window.sketch_pixel(plane, pt))
+            .transpose()?
+            .map(|proj| super::sketch_picking::screen_distance(proj, pixel))
+            .filter(|&d| d <= 8.)
+        } else {
             text_hit_distance(&display, anchor, cursor, scale, plane, pixel, window)?
-        {
+        };
+        if let Some(distance) = hit {
             candidates.push((distance, text.id));
         }
     }

@@ -35,9 +35,7 @@ pub(super) fn delete_selection(state: &GuiCommandState) -> bool {
 pub(super) fn create_block(state: &GuiCommandState, name: &str) -> bool {
     state.sketch_at_ready
         && !state.transaction_open
-        && !name.trim().is_empty()
         && !name.contains('\0')
-        && !state.sketch_block_names.iter().any(|item| item == name)
         && !state.sketch_selection.entities.is_empty()
 }
 
@@ -141,6 +139,9 @@ pub(super) fn dimension_action(
         | crate::GuiDimensionAction::ApplyDocumentSettings(_) => {
             !state.transaction_open && state.dimension_properties.is_some()
         }
+        crate::GuiDimensionAction::SetDisplayType(_) => {
+            state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
+        }
         crate::GuiDimensionAction::Apply { id, .. } => {
             !state.transaction_open
                 && state
@@ -199,29 +200,22 @@ pub(super) fn open_pattern(
 }
 
 pub(super) fn sketch_move(state: &GuiCommandState, action: crate::GuiSketchMoveAction) -> bool {
+    use crate::{GuiSketchMoveAction as A, GuiSketchMoveStage as S};
+    let st = state.sketch_move;
     match action {
-        crate::GuiSketchMoveAction::Start => state.sketch_at_ready && !state.transaction_open,
-        crate::GuiSketchMoveAction::Done => state.sketch_move.is_some(),
-        crate::GuiSketchMoveAction::SetOptimizeSingle(_)
-        | crate::GuiSketchMoveAction::SetCopy(_) => state
-            .sketch_move
-            .is_some_and(|status| status.stage == crate::GuiSketchMoveStage::Geometry),
-        crate::GuiSketchMoveAction::CancelRejection => state.sketch_move.is_some_and(|status| {
-            matches!(
-                status.stage,
-                crate::GuiSketchMoveStage::ZeroDisplacement
-                    | crate::GuiSketchMoveStage::ConstrainedRejection
-            )
-        }),
-        crate::GuiSketchMoveAction::RespondConstraintRemoval(_) => {
-            state.sketch_move.is_some_and(|status| {
-                status.stage == crate::GuiSketchMoveStage::ConfirmConstraintRemoval
-            })
+        A::Start => state.sketch_at_ready && !state.transaction_open,
+        A::Done | A::SetDimPolicy(_) | A::SetGeomPolicy(_) => st.is_some(),
+        A::SetOptimizeSingle(_) | A::SetCopy(_) => st.is_some_and(|s| s.stage == S::Geometry),
+        A::CancelRejection => {
+            st.is_some_and(|s| matches!(s.stage, S::ZeroDisplacement | S::ConstrainedRejection))
         }
-        crate::GuiSketchMoveAction::ChooseBase => {
-            state.sketch_move.is_some_and(|status| {
-                status.stage == crate::GuiSketchMoveStage::Geometry && status.selection_count > 0
-            }) && !state.transaction_open
+        A::RespondDimRelax(_) => st.is_some_and(|s| s.stage == S::ConfirmDimRelax),
+        A::RespondConstraintRemoval(_) => {
+            st.is_some_and(|s| s.stage == S::ConfirmConstraintRemoval)
+        }
+        A::ChooseBase => {
+            st.is_some_and(|s| s.stage == S::Geometry && s.selection_count > 0)
+                && !state.transaction_open
         }
     }
 }
@@ -284,6 +278,30 @@ pub(super) fn sketch_rotate(
             .sketch_rotate
             .as_ref()
             .is_some_and(|status| status.stage == Stage::ConstrainedRejection),
+    }
+}
+
+pub(super) fn sketch_circular_pattern(
+    state: &GuiCommandState,
+    action: &crate::GuiSketchCircularPatternAction,
+) -> bool {
+    use crate::GuiSketchCircularPatternAction as Action;
+    match action {
+        Action::Start => state.sketch_at_ready && !state.transaction_open,
+        Action::Edit { sketch, .. } => {
+            state.sketch_at_ready && !state.transaction_open && state.active_sketch == Some(*sketch)
+        }
+        Action::SelectBrowserEntry { sketch, .. } => {
+            state.active_sketch == Some(*sketch) && !state.transaction_open
+        }
+        Action::Ok => {
+            state
+                .sketch_circular_pattern
+                .as_ref()
+                .is_some_and(|status| status.ok_enabled)
+                && !state.transaction_open
+        }
+        _ => state.sketch_circular_pattern.is_some(),
     }
 }
 
@@ -380,4 +398,94 @@ pub(super) fn sketch_mirror(
                 && !state.transaction_open
         }
     }
+}
+
+pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Option<bool> {
+    Some(match action {
+        GuiShellAction::SketchCurvature(action) => action.enabled(state),
+        GuiShellAction::SketchSpline(action) => action.enabled(state),
+        GuiShellAction::SelectContextConstraintGlyph { token, glyph }
+        | GuiShellAction::HideContextConstraintGlyph { token, glyph }
+        | GuiShellAction::DeleteContextConstraintGlyph { token, glyph } => {
+            glyph_context(state, *token, Some(*glyph))
+        }
+        GuiShellAction::SetContextConstraintGlyphs { token, .. } => {
+            glyph_context(state, *token, None)
+        }
+        GuiShellAction::ExplodeSketchContext { token, instance } => {
+            explode_context(state, *token, *instance)
+        }
+        GuiShellAction::SelectSketchContextCandidate { token, entity } => {
+            context_candidate(state, *token, *entity)
+        }
+        GuiShellAction::SelectSketchContextDimension { token, dimension } => {
+            context_dimension(state, *token, *dimension)
+        }
+        GuiShellAction::PreviewSketchPattern(None) | GuiShellAction::SketchPatternPickMode(_) => {
+            true
+        }
+        GuiShellAction::OpenSketchPattern { sketch, pattern } => {
+            open_pattern(state, *sketch, *pattern)
+        }
+        GuiShellAction::PreviewSketchPattern(Some(_))
+        | GuiShellAction::CreateSketchPattern(_)
+        | GuiShellAction::PreviewSketchPatternEdit { .. }
+        | GuiShellAction::EditSketchPattern { .. } => {
+            state.sketch_pattern_available && state.sketch_at_ready && !state.transaction_open
+        }
+        GuiShellAction::SketchText(action) => action.enabled(state),
+        GuiShellAction::SketchGeometryText(action) => action.enabled(state),
+        GuiShellAction::SketchTrim(action) => action.enabled(state),
+        GuiShellAction::SketchExtend(action) => action.enabled(state),
+        GuiShellAction::SketchSplit(action) => action.enabled(state),
+        GuiShellAction::SketchOffset(action) => action.enabled(state),
+        GuiShellAction::SketchProjectGeometry(action) => action.enabled(state),
+        GuiShellAction::SketchMove(action) => sketch_move(state, *action),
+        GuiShellAction::SketchCopy(action) => sketch_copy(state, *action),
+        GuiShellAction::SketchRotate(action) => sketch_rotate(state, action),
+        GuiShellAction::SketchCircularPattern(action) => sketch_circular_pattern(state, action),
+        GuiShellAction::SketchScale(action) => sketch_scale(state, action),
+        GuiShellAction::SketchStretch(action) => sketch_stretch(state, action),
+        GuiShellAction::SketchMirror(action) => sketch_mirror(state, action),
+        GuiShellAction::SketchChamfer(_) => state.sketch_chamfer.is_some(),
+        GuiShellAction::SketchFillet(_) => state.sketch_fillet.is_some(),
+        GuiShellAction::SketchPolygon(_) => state.sketch_polygon.is_some(),
+        GuiShellAction::SketchBlock(action) => action.enabled(state),
+        GuiShellAction::SketchImage(a) => crate::sketch::image_state::action_enabled(state, a),
+        GuiShellAction::SketchEquationCurve(_) => crate::sketch::equation_curve::enabled(state),
+        GuiShellAction::DismissSketchPlacementFailure => state.sketch_placement_failure.is_some(),
+        GuiShellAction::SelectSketchHudField(_) => state.sketch_hud.is_some(),
+        GuiShellAction::PlaceSketchBlock(name) => {
+            state.authoring == GuiAuthoringContext::Sketch
+                && !state.transaction_open
+                && state.sketch_block_names.contains(name)
+        }
+        GuiShellAction::SelectBrowserBlock {
+            document,
+            sketch,
+            instance,
+            ..
+        }
+        | GuiShellAction::ExplodeSketchBlock {
+            document,
+            sketch,
+            instance,
+        } => select_browser_block(state, *document, *sketch, *instance),
+        GuiShellAction::OpenInferenceScope => {
+            state.sketch_at_ready
+                && state.sketch_inference_scope.is_some()
+                && !state.transaction_open
+        }
+        GuiShellAction::SelectInferenceGeometry(None)
+        | GuiShellAction::SelectBlockGeometry(false) => true,
+        GuiShellAction::SelectInferenceGeometry(Some(_))
+        | GuiShellAction::SetInferenceScope(_)
+        | GuiShellAction::SelectBlockGeometry(true) => {
+            state.sketch_at_ready && !state.transaction_open
+        }
+        GuiShellAction::CreateSketchBlock(name) => create_block(state, name),
+        GuiShellAction::SketchDoctor(action) => action.enabled(state),
+        GuiShellAction::SketchAcadImport(action) => action.enabled(state),
+        _ => return None,
+    })
 }

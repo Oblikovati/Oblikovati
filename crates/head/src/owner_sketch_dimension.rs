@@ -13,15 +13,7 @@ mod dimension_properties;
 #[path = "owner_sketch_dimension_placement.rs"]
 mod placement_choice;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn apply_dimension_intent(
         &mut self,
         action: &GuiDimensionAction,
@@ -50,6 +42,7 @@ impl<
             GuiDimensionAction::ApplyDocumentSettings(settings) => {
                 self.apply_document_dimension_settings(settings)
             }
+            GuiDimensionAction::SetDisplayType(mode) => self.set_dimension_display_type(*mode),
             GuiDimensionAction::Apply {
                 id,
                 expression,
@@ -168,9 +161,7 @@ impl<
         let duplicate = tool.duplicate_warning;
         let had_committed = tool.committed.is_some();
         let linear = tool.proposal.as_ref().is_some_and(|proposal| {
-            proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_DISTANCE.0.as_ref()
-                || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_OFFSET.0.as_ref()
-                || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_RADIUS.0.as_ref()
+            crate::sketch_dimension::single_escape_dimension_kind(&proposal.kind)
         });
         if duplicate {
             let edit = tool.edit;
@@ -410,11 +401,7 @@ impl<
     ) -> Result<oblikovati_gui::GuiDimensionEdit, String> {
         let index = usize::try_from(index)
             .map_err(|_| format!("dimension index {index}: expected a nonnegative index"))?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let snapshot = session.snapshot();
         let sketch = snapshot
             .sketches
@@ -430,6 +417,7 @@ impl<
             sketch,
             constraint.id,
             parameter,
+            self.decimal_comma,
         )?
         .and_then(|label| label.edit)
         .ok_or_else(|| format!("dimension index {index}: expected an editable placed annotation"))
@@ -446,11 +434,7 @@ impl<
             return Ok(false);
         };
         let (wants, mode, is_point, midpoint) = {
-            let session = self
-                .files
-                .workspace()
-                .session(tool.edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(tool.edit.document)?;
             let geometry = session
                 .snapshot()
                 .sketches

@@ -2,8 +2,8 @@
 use oblikovati_model::{history::SketchPlacementFieldLock, sketch::SketchPlacementField};
 use oblikovati_viewport::{ViewportInput, ViewportKey, ViewportPhysicalKey};
 
-/// The most values any shape asks for: a three-point rectangle's length, angle and width.
-const FIELD_LIMIT: usize = 3;
+/// The most values any shape asks for: a center-point arc slot's radius, start angle, sweep and width.
+const FIELD_LIMIT: usize = 4;
 #[derive(Default)]
 pub(super) struct PlacementFieldEntry {
     active: usize,
@@ -137,6 +137,24 @@ impl PlacementFieldEntry {
         }
         self.replace_on_type = !self.buffer.is_empty();
         PlacementFieldAction::Changed
+    }
+    /// Focus a HUD field by index (e.g. clicking inside it) and highlight its value for replacement.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+    pub(super) fn select_field(&mut self, index: usize, count: usize) {
+        if count == 0 || index >= count {
+            return;
+        }
+        self.locked.resize(count, None);
+        if self.active != index {
+            self.lock_buffer();
+            self.active = index;
+        }
+        if self.buffer.is_empty()
+            && let Some(lock) = self.locked[self.active].take()
+        {
+            self.buffer = lock.expression;
+        }
+        self.replace_on_type = true;
     }
     fn key(&mut self, key: ViewportPhysicalKey) -> PlacementFieldAction {
         match key {

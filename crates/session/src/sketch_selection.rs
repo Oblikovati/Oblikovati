@@ -17,7 +17,9 @@ impl<O: TransactionObserver> DocumentSession<O> {
         let geometry = placed.geometry();
         match target {
             SketchPickTarget::Entity(id) => {
-                geometry.entity_kind(id)?;
+                if placed.image(id).is_none() {
+                    geometry.entity_kind(id)?;
+                }
             }
             SketchPickTarget::BlockInstance(id) => {
                 if !placed
@@ -41,6 +43,17 @@ impl<O: TransactionObserver> DocumentSession<O> {
                 if fit_index >= spline.points().len() {
                     return Err(SketchError::Definition(format!(
                         "spline handle ({parent:?}, {fit_index}) in sketch {sketch:?}: fit index out of range"
+                    )));
+                }
+            }
+            SketchPickTarget::SplineControlPolygon {
+                parent,
+                segment_index,
+            } => {
+                let spline = geometry.spline(parent)?;
+                if segment_index >= spline.points().len() {
+                    return Err(SketchError::Definition(format!(
+                        "spline polygon ({parent:?}, {segment_index}) in sketch {sketch:?}: segment index out of range"
                     )));
                 }
             }

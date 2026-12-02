@@ -37,6 +37,10 @@ impl<W: DispatchWakeup> QueuedCaller<W> {
     pub fn in_progress(&self) -> Result<Option<(String, Duration)>, Error> {
         self.shared.in_progress_snapshot("in-progress query")
     }
+    /// Signal the owner loop when background work finishes without enqueueing a call (#4083).
+    pub fn wake(&self) -> Result<(), String> {
+        self.shared.wakeup.wake()
+    }
     fn deadline(&self, method: &str) -> Result<Instant, Error> {
         Instant::now().checked_add(self.shared.timeout).ok_or_else(|| Error(format!(
             "dispatch method {method:?} timeout {:?}: expected a representable monotonic deadline", self.shared.timeout

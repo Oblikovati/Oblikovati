@@ -2,22 +2,13 @@
 //! Drive, Modify, Recover, and live preview transform helpers for Assembly Constraints.
 use super::owner_assembly_constraint::{ActiveDriveDraft, ActiveModifyDraft};
 use super::owner_assembly_constraint_commit::apply_solved_transform;
-use super::*;
 use oblikovati_gui::{GuiAssemblyConstraintAction, GuiRecoverStage, GuiRecoverTreatment};
 use oblikovati_model::assembly::{AssemblyRelationshipKind, AssemblyRelationshipRecipe};
 use oblikovati_model::assembly_constraint::{
     AssemblyDriveSettings, format_constraint_value, parse_constraint_expression,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn assembly_constraint_auxiliary_command(
         &mut self,
         document: u64,
@@ -318,16 +309,12 @@ impl<
         Ok(true)
     }
 
-    pub(super) fn find_relationship(
+    pub(in crate::owner) fn find_relationship(
         &self,
         document: u64,
         id: u64,
     ) -> Result<Option<AssemblyRelationshipRecipe>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
+        let session = self.workspace_session(document)?;
         Ok(session
             .snapshot()
             .assembly
@@ -338,15 +325,11 @@ impl<
             .cloned())
     }
 
-    pub(super) fn all_relationships(
+    pub(in crate::owner) fn all_relationships(
         &self,
         document: u64,
     ) -> Result<Vec<AssemblyRelationshipRecipe>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
+        let session = self.workspace_session(document)?;
         let mut seen = std::collections::BTreeSet::new();
         let mut out = Vec::new();
         for rel in session
@@ -368,11 +351,7 @@ impl<
         document: u64,
         id: u64,
     ) -> Result<Vec<String>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
+        let session = self.workspace_session(document)?;
         Ok(session
             .snapshot()
             .assembly
@@ -443,20 +422,24 @@ impl<
         self.compute_preview_transforms(document, &recipe)
     }
 
+    pub(in crate::owner) fn cloned_assembly_rows(
+        &self,
+        document: u64,
+    ) -> Result<Vec<oblikovati_model::assembly::AssemblyOccurrenceRecipe>, String> {
+        Ok(self
+            .workspace_session(document)?
+            .snapshot()
+            .assembly
+            .clone()
+            .unwrap_or_default())
+    }
+
     fn compute_preview_transforms(
         &mut self,
         document: u64,
         recipe: &AssemblyRelationshipRecipe,
     ) -> Result<(), String> {
-        let mut rows = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?
-            .snapshot()
-            .assembly
-            .clone()
-            .unwrap_or_default();
+        let mut rows = self.cloned_assembly_rows(document)?;
         apply_solved_transform(&mut rows, recipe);
         self.create_features
             .assembly_constraint

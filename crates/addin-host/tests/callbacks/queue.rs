@@ -101,12 +101,12 @@ fn verify_late_result(
     assert!(
         String::from_utf8(error)
             .unwrap()
-            .contains("accepted request may still execute")
+            .contains("request was cancelled before execution")
     );
     assert_eq!(binding.in_flight(), 0);
     let host = RetainedCaller::default();
-    assert_eq!(owner.drain(0, &host).unwrap(), 1);
-    assert_eq!(host.request.borrow().as_slice(), b"copied");
+    assert_eq!(owner.drain(0, &host).unwrap(), 0);
+    assert!(host.request.borrow().is_empty());
     assert_eq!(owner.pending().unwrap(), 0);
     assert_eq!(binding.buffer_counts().outstanding, 0);
 }

@@ -3,15 +3,7 @@ use super::*;
 use crate::HeadSketchEdit;
 use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_PART, DocumentType};
 use oblikovati_model::{document_sketch::DocumentSketchId, history::DocumentSketchCreation};
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn sketch_inspection_edit(
         &self,
     ) -> Option<oblikovati_automation::SketchInspectionEdit> {
@@ -199,6 +191,9 @@ impl<
     /// Leave the edit and discard unfinished placement; committed commands keep their own undo entries.
     /// Example: `owner.finish_sketch_edit()?` before selecting another sketch.
     pub fn finish_sketch_edit(&mut self) -> Result<(), String> {
+        if let Some(block_edit) = self.sketch_memory.block_definition_edit.take() {
+            return self.finish_block_definition_edit(block_edit);
+        }
         self.synchronize_sketch_edit();
         let edit = self.active_sketch_edit().ok_or_else(|| {
             format!(
@@ -296,7 +291,11 @@ impl<
             && self.files.workspace().active_document() == Some(*document))
         .then(|| watch.sketch())
     }
-    fn watch_sketch_edit(&mut self, document: u64, sketch: DocumentSketchId) -> Result<(), String> {
+    pub(super) fn watch_sketch_edit(
+        &mut self,
+        document: u64,
+        sketch: DocumentSketchId,
+    ) -> Result<(), String> {
         let snapshot = self
             .files
             .workspace()
@@ -326,11 +325,7 @@ impl<
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<HeadSketchEdit, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let plane = if oblikovati_automation::requires_part_replay(snapshot) {
             match self.part_scenes.current(session) {
@@ -365,11 +360,7 @@ impl<
             ));
         }
         self.sketch_document_kind(document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if session.in_transaction() {
             return Err(format!(
                 "sketch edit document {document}: expected no open transaction"

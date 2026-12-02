@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use oblikovati_api::{
     client::Client,
     wire::{SaveDocumentArgs, SaveDocumentAsArgs},
@@ -163,15 +162,7 @@ impl DesktopCommandNotice {
         }
     }
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn process_document_inputs(
         &mut self,
         inputs: &[ViewportEvent],
@@ -232,10 +223,7 @@ impl<
         document: u64,
         path: &std::path::Path,
     ) -> Result<oblikovati_api::wire::SaveDocumentResult, String> {
-        self.files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        self.workspace_session(document)?;
         let name = path
             .to_str()
             .ok_or_else(|| format!("save path {path:?}: expected a UTF-8 document name"))?;
@@ -321,15 +309,7 @@ fn document_command(input: &ViewportEvent) -> Option<NativeDocumentCommand> {
     }
 }
 
-impl<
-    O: super::TransactionObserver,
-    W: super::WorkspaceObserver,
-    F: super::DocumentFiles,
-    G: super::GuidSource,
-    R: super::DocumentObserverFactory<Observer = O> + super::HeadInvalidation,
-    S: super::DispatchWakeup,
-> super::DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn jump_history_action(
         &mut self,
         document: u64,

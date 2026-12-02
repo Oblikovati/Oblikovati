@@ -3,7 +3,6 @@
 #[path = "owner_shell_v2_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedShell, build_shell_v2_definition, prepare_shell_v2, replace_shell,
 };
@@ -48,15 +47,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot, generation)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_shell_v2_preview(
         &self,
         document: u64,
@@ -157,15 +148,9 @@ impl<
         if mode == GuiShellPickMode::None {
             return Ok(None);
         }
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
+        let Some(picked) = self.pick_part_hit(document, ray, tolerance, [
             oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
+        ])? else {
             return Ok(None);
         };
         let crate::part_scene::pick_candidates::PickTarget::Face(feature, face_key) = picked.target
@@ -217,16 +202,7 @@ impl<
     }
 
     fn require_shell_v2_generation(&self, request: &GuiShellV2Request) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("shell: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "shell")
     }
 
     fn resolve_body_for_shell_face(
@@ -234,14 +210,7 @@ impl<
         document: u64,
         face_key: &[u8],
     ) -> Result<Vec<u8>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         for body in evaluation.ordered_bodies().filter(|b| !b.is_surface()) {
             let faces = body.face_reference_keys(session.history(), guid)?;
@@ -267,23 +236,13 @@ impl<
         let inputs = seed::request_to_inputs(request, body);
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared =
                     prepare_shell_v2(snapshot, &inputs).map_err(|cause| cause.to_string())?;
                 ShellV2Commit::Create(Box::new(prepared))
             }
             Some(id) => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let edited = build_shell_v2_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 ShellV2Commit::Edit(id, Box::new(edited))
@@ -291,13 +250,7 @@ impl<
         };
         match self.evaluate_shell_v2_preview_scene(request, &commit) {
             Ok(scene) => {
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
+                self.set_replacement_preview(request.document, request.generation, scene);
                 Ok(ShellV2Outcome::Ready(commit))
             }
             Err(cause) => {
@@ -312,46 +265,15 @@ impl<
         request: &GuiShellV2Request,
         commit: &ShellV2Commit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             ShellV2Commit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             ShellV2Commit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_shell(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_shell(candidate, id, edited.clone()))
             }
         }
     }
@@ -359,24 +281,10 @@ impl<
     fn commit_shell_v2(&mut self, document: u64, commit: ShellV2Commit) -> Result<(), String> {
         match commit {
             ShellV2Commit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Shell",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Shell", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             ShellV2Commit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Shell",
-                    |snapshot, _| replace_shell(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Shell", |snapshot, _| replace_shell(snapshot, id, *definition))?;
             }
         }
         Ok(())

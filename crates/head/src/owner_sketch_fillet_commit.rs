@@ -3,7 +3,6 @@
 #[path = "owner_sketch_fillet_target.rs"]
 mod target;
 
-use super::super::*;
 use super::SketchFilletState;
 use crate::HeadSketchEdit;
 use oblikovati_model::{
@@ -20,31 +19,13 @@ use oblikovati_model::{
 };
 use target::{FilletTarget, matching_line_ends, resolve_fillet_target};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn sketch_fillet_curve_supported(
         &self,
         edit: HeadSketchEdit,
         entity: SketchEntityId,
     ) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(edit)?;
         Ok(geometry.line(entity).is_ok() || geometry.arc(entity).is_ok())
     }
 
@@ -53,32 +34,7 @@ impl<
         edit: HeadSketchEdit,
         point_id: SketchEntityId,
     ) -> Result<Option<[SketchEntityId; 2]>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
-        let mut incident = Vec::new();
-        for line in geometry.lines() {
-            if line
-                .endpoints
-                .iter()
-                .any(|&ep| geometry.points_coincident(ep, point_id).unwrap_or(false))
-            {
-                incident.push(line.id);
-            }
-        }
-        if incident.len() == 2 {
-            Ok(Some([incident[0], incident[1]]))
-        } else {
-            Ok(None)
-        }
+        self.sketch_corner_at_point(edit, point_id)
     }
 
     pub(super) fn commit_sketch_fillet_lines(
@@ -87,17 +43,7 @@ impl<
         lines: [SketchEntityId; 2],
     ) -> Result<bool, String> {
         let target = {
-            let session = self
-                .files
-                .workspace()
-                .session(tool.edit.document)
-                .map_err(|cause| cause.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(tool.edit.sketch)
-                .map_err(|cause| cause.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(tool.edit)?;
             let ends = matching_line_ends(geometry, lines)?
                 .ok_or_else(|| "Selected lines must meet at a corner".to_string())?;
             FilletTarget::LineCorner { lines, ends }
@@ -112,17 +58,7 @@ impl<
         second: (SketchEntityId, [f64; 2]),
     ) -> Result<bool, String> {
         let target = {
-            let session = self
-                .files
-                .workspace()
-                .session(tool.edit.document)
-                .map_err(|cause| cause.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(tool.edit.sketch)
-                .map_err(|cause| cause.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(tool.edit)?;
             resolve_fillet_target(geometry, first, second)?
         };
         self.commit_sketch_fillet_target(tool, target)
@@ -255,24 +191,11 @@ impl<
 }
 
 pub(super) fn evaluate_length_positive(snapshot: &DocumentSnapshot, expr: &str) -> Option<f64> {
-    let q = snapshot
-        .parameters
-        .evaluate_scalar_expression(expr.trim(), Dimension::Length)
-        .ok()?;
-    (q.value.is_finite() && q.value > 0.0).then_some(q.value)
+    crate::owner::sketch_interaction::sketch_shared::evaluate_length_positive(snapshot, expr)
 }
 
 fn normalize_length_expr(snapshot: &DocumentSnapshot, raw: &str) -> String {
-    let trimmed = raw.trim();
-    if trimmed.parse::<f64>().is_ok() {
-        let unit = snapshot
-            .parameters
-            .units()
-            .preferred_name(Dimension::Length);
-        format!("{trimmed} {unit}")
-    } else {
-        trimmed.to_string()
-    }
+    crate::owner::sketch_interaction::sketch_shared::normalize_length_expr(snapshot, raw)
 }
 
 fn format_fillet_length(snapshot: &DocumentSnapshot, value_cm: f64) -> String {

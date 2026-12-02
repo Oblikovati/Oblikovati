@@ -242,6 +242,9 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedSketchPrism<'_>,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        if input.symmetric && input.taper_radians != 0.0 {
+            return self.evaluate_symmetric_tapered_prism_outputs(feature, input);
+        }
         let Some(prism) = &self.prism else {
             return Err(PartFeatureFailure::Unsupported(
                 "extrusion outputs: expected an explicit model resolution policy".into(),
@@ -262,6 +265,9 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedSketchPrism<'_>,
     ) -> Result<NamedSolid, EvaluationFailure> {
+        if input.symmetric && input.taper_radians != 0.0 {
+            return self.evaluate_symmetric_tapered_prism(feature, input);
+        }
         let body = match &mut self.prism {
             Some(prism) => prism.evaluate_prism(feature, input),
             None => self.diagnostic.evaluate_prism(feature, input),
@@ -275,6 +281,22 @@ impl PartFeatureEvaluator for CertifiedNamedSolidEvaluator<'_> {
         direction: oblikovati_model::feature::sketch_prism::ThroughAllDirection,
     ) -> Result<(f64, f64), String> {
         self.named_prism_through_all_span(body, plane, direction)
+    }
+    fn verify_face_reference(&self, body: &NamedSolid, key: &[u8]) -> Result<(), String> {
+        body.named_face_shape(self.history, self.document, key)
+            .map(|_| ())
+    }
+    fn evaluate_prism_to_surface(
+        &mut self,
+        feature: FeatureId,
+        target: Option<(
+            &NamedSolid,
+            oblikovati_model::feature::sketch_prism::PrismBoolean,
+        )>,
+        input: ResolvedSketchPrism<'_>,
+        bounds: oblikovati_model::feature::sketch_prism::SurfaceExtrudeBounds<'_, NamedSolid>,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        self.evaluate_named_prism_to_surface(feature, target, input, bounds)
     }
     fn evaluate_prism_boolean(
         &mut self,

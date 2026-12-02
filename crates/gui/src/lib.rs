@@ -31,10 +31,10 @@ pub use material_editor::GuiMaterialEdit;
 mod browser;
 pub use browser::{
     GuiAssemblySelectOther, GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern,
-    GuiBrowserCurveOnFace, GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence,
-    GuiBrowserProjectedCurve, GuiBrowserRectangularPattern, GuiBrowserSilhouetteCurve,
-    GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed, GuiMaterialChoice, GuiModelBrowser,
-    GuiOccurrencePath,
+    GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind,
+    GuiBrowserOccurrence, GuiBrowserProjectedCurve, GuiBrowserRectangularPattern,
+    GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed,
+    GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;
@@ -47,7 +47,9 @@ mod commands;
 mod context_owner;
 mod dockable_lifecycle;
 mod dockable_window;
+mod document_sketch_settings;
 mod document_tabs;
+pub use sketch::axes::GuiSketchGrid;
 mod document_units;
 mod document_units_draft;
 mod engine;
@@ -120,10 +122,19 @@ pub use application::workspace_layout::{
     browser_origin::GuiOriginAxis,
     object_visibility::GuiOverlayCategory,
 };
+pub use sketch::rectangular_pattern::types::*;
 pub use sketch::{
-    GuiSketchExtendAction, GuiSketchSplitAction, GuiSketchTrimAction,
+    GuiBlockDefinitionProperties, GuiCutEdgesDiagnostic, GuiProjectDwgSelectionMode,
+    GuiSketchBlockAction, GuiSketchBlockState, GuiSketchExtendAction, GuiSketchProjectDwgStatus,
+    GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode, GuiSketchSplitAction,
+    GuiSketchTrimAction, PROJECT_DWG_MINI_TOOLBAR_TITLE,
     auto_dimension::{GuiAutoDimensionAction, GuiAutoDimensionStatus},
+    block_placement::GuiSketchBlockPlacementStatus,
     chamfer::{GuiSketchChamferAction, GuiSketchChamferMethod, GuiSketchChamferStatus},
+    circular_pattern_tool::{
+        GuiSketchCircularPatternAction, GuiSketchCircularPatternStage,
+        GuiSketchCircularPatternStatus,
+    },
     constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState},
     constraint_glyphs::{GuiConstraintCandidate, GuiConstraintGlyph, GuiConstraintHover},
     copy_tool::{GuiSketchCopyAction, GuiSketchCopyStage, GuiSketchCopyStatus},
@@ -132,19 +143,27 @@ pub use sketch::{
     dimension_properties::{
         GuiDimensionPropertiesEdit, GuiDimensionPropertiesSnapshot, GuiDocumentDimensionSettings,
     },
+    equation_curve::{
+        GuiEquationCurveField, GuiSketchEquationCurveAction, GuiSketchEquationCurveStatus,
+    },
     fillet::{GuiSketchFilletAction, GuiSketchFilletStatus},
     freedom_glyphs::GuiFreedomIndicator,
+    geometry_text::{GuiSketchGeometryTextAction, GuiSketchGeometryTextDraft},
     inspect::*,
     line::{
         GuiLineCommand, GuiLineCommandMenu, GuiSketchHud, GuiSketchHudField,
         GuiSketchPlacementFailure,
     },
     mirror_tool::{GuiSketchMirrorAction, GuiSketchMirrorStage, GuiSketchMirrorStatus},
-    move_tool::{GuiSketchMoveAction, GuiSketchMoveStage, GuiSketchMoveStatus},
+    move_tool::{
+        GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
+        GuiSketchMoveStatus,
+    },
     offset_tool::{GuiSketchOffsetAction, GuiSketchOffsetStage, GuiSketchOffsetStatus},
+    points_import_dialog::{GuiSketchPointImportMode, GuiSketchPointsImportAction},
     polygon::{GuiSketchPolygonAction, GuiSketchPolygonMode, GuiSketchPolygonStatus},
     precise_input::{GuiPreciseMode, GuiPrecisePoint, GuiPreciseTarget, GuiTriadCommand},
-    region_properties::GuiRegionPanel,
+    region_properties::{GuiRegionDualUnits, GuiRegionPanel},
     rotate_tool::{
         GuiSketchRotateAction, GuiSketchRotateDimPolicy, GuiSketchRotateGeomPolicy,
         GuiSketchRotateStage, GuiSketchRotateStatus,
@@ -155,6 +174,8 @@ pub use sketch::{
 };
 mod sketch_flyouts;
 mod sketch_formats;
+mod sketch_geometry_format;
+pub use sketch_geometry_format::{GuiSketchGeometryFormatAction, GuiSketchGeometryFormatState};
 mod sketch_tools;
 mod snapshot;
 mod theme;
@@ -178,7 +199,8 @@ pub use engine::{
 pub use extrude_handle::GuiExtrudeHandle;
 pub use oblikovati_model::feature::sketch_prism::SketchPrismDirection as GuiExtrudeDirection;
 pub use sketch::spline::{
-    GuiSplineAction, GuiSplineContext, GuiSplineCurveContext, GuiSplinePlacementOverlay,
+    GuiCloseLoopMessagePref, GuiCvSplineCurveContext, GuiCvSplinePointContext, GuiSplineAction,
+    GuiSplineContext, GuiSplineCurveContext, GuiSplineCvState, GuiSplinePlacementOverlay,
     GuiSplinePointContext, GuiSplineTensionDialog,
 };
 pub use sketch_pick_cue::{GuiModelPickCue, GuiPickCueCandidate, GuiSketchPickCue};

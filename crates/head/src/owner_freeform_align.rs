@@ -8,14 +8,12 @@ use super::align_mesh::{
     push_vertex_marker,
 };
 use super::mesh::push_world_quad;
-use crate::owner::*;
 use oblikovati_gui::{
     GuiFreeformAlignAction, GuiFreeformAlignMode, GuiFreeformAlignSelector, GuiFreeformAlignState,
     GuiOriginPlaneKind,
 };
 use oblikovati_model::feature::{
-    FeatureId, freeform::FreeformPrimitive, part::PartFeatureDefinition,
-    work_plane::WorkPlaneOrigin,
+    FeatureId, freeform::FreeformPrimitive, work_plane::WorkPlaneOrigin,
 };
 use oblikovati_viewport::ViewportTriangle;
 use std::collections::BTreeMap;
@@ -82,15 +80,7 @@ impl FreeformAlignOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_align_state(
         &self,
         document: u64,
@@ -315,19 +305,11 @@ impl<
         form_id: FeatureId,
         transform: &AlignTransform,
     ) -> Result<Vec<[f64; 3]>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(Vec::new());
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
+        let Some((_, primitives)) = self.freeform_primitives_for(document, form_id)? else {
             return Ok(Vec::new());
         };
         let mut vertices = Vec::new();
-        for primitive in def.primitives() {
+        for primitive in &primitives {
             if let FreeformPrimitive::Box(spec) = primitive {
                 let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
                 vertices.extend(extract_box_control_vertices(&plane, spec, transform));
@@ -342,19 +324,11 @@ impl<
         form_id: FeatureId,
         transform: &AlignTransform,
     ) -> Result<Vec<SymmetryPlaneQuad>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(Vec::new());
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
+        let Some((_, primitives)) = self.freeform_primitives_for(document, form_id)? else {
             return Ok(Vec::new());
         };
         let mut planes = Vec::new();
-        for primitive in def.primitives() {
+        for primitive in &primitives {
             if let FreeformPrimitive::Box(spec) = primitive {
                 let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
                 planes.extend(extract_box_symmetry_planes(&plane, spec, transform));

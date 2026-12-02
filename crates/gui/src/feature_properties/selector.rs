@@ -69,15 +69,27 @@ fn draw_icons<T: Copy + Eq>(
     enabled: impl Fn(T) -> bool,
 ) -> Option<T> {
     let spacing = 4.;
-    let count = choices.len().max(1) as f32;
-    let cell = ((ui.content_region_avail()[0] - spacing * (count - 1.)) / count).max(1.);
+    let avail = ui.content_region_avail()[0];
+    let single_row_cell = ((avail - spacing * (choices.len().saturating_sub(1) as f32))
+        / choices.len().max(1) as f32)
+        .max(1.);
+    let needs_two_rows = choices.len() == 4
+        && choices
+            .iter()
+            .any(|(_, label, _)| ui.calc_text_size(label)[0] > single_row_cell - 4.);
+    let cols = if needs_two_rows {
+        2
+    } else {
+        choices.len().max(1)
+    };
+    let cell = ((avail - spacing * (cols.saturating_sub(1) as f32)) / cols as f32).max(1.);
     let show_caption = choices
         .iter()
         .all(|(_, label, _)| ui.calc_text_size(label)[0] <= cell + 8.);
     let icon = icons.logical[IconSize::Small.index()].map(|axis| axis.min(cell));
     let mut selected = None;
     for (index, (choice, label, glyph)) in choices.iter().copied().enumerate() {
-        if index > 0 {
+        if index % cols > 0 {
             ui.same_line_with_spacing(0., spacing);
         }
         let _disabled = ui.begin_disabled(!enabled(choice));

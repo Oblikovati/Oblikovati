@@ -5,6 +5,7 @@ use super::{FieldSpec, enum_field, field};
 pub(super) const EXTRUDE_KEYS: &[&str] = &[
     "sketchIndex",
     "profileIndex",
+    "profileIndices",
     "distance",
     "operation",
     "extent",
@@ -16,11 +17,31 @@ pub(super) const EXTRUDE_KEYS: &[&str] = &[
     "fromFace",
     "fromFaceGeom",
     "profileSeeds",
+    "flipSideToCut",
+    "offset",
+    "reverseOffset",
+    "toVertex",
+    "toVertexGeom",
+    "toBody",
+    "toBodyGeom",
+    "extent2",
+    "distance2",
+    "offset2",
+    "reverseOffset2",
+    "toFace2",
+    "toFaceGeom2",
+    "toVertex2",
+    "toVertexGeom2",
+    "toBody2",
+    "toBodyGeom2",
+    "targetBody",
+    "targetBodyGeom",
 ];
 
 pub(super) const EXTRUDE_FIELDS: &[FieldSpec] = &[
     field("sketchIndex", "integer"),
     field("profileIndex", "integer"),
+    field("profileIndices", "array"),
     field("distance", "string"),
     enum_field(
         "operation",
@@ -32,9 +53,21 @@ pub(super) const EXTRUDE_FIELDS: &[FieldSpec] = &[
         "string",
         &[
             "distance",
+            "blind",
             "through-all",
+            "through-all-both",
             "to-next",
+            "up-to-next",
             "to-face",
+            "to",
+            "up-to-surface",
+            "to-surface",
+            "offset-from-surface",
+            "up-to-vertex",
+            "to-vertex",
+            "up-to-body",
+            "to-body",
+            "mid-plane",
             "from-to",
             "distance-from-face",
         ],
@@ -51,6 +84,44 @@ pub(super) const EXTRUDE_FIELDS: &[FieldSpec] = &[
     field("fromFace", "string"),
     field("fromFaceGeom", "object"),
     field("profileSeeds", "array"),
+    field("flipSideToCut", "boolean"),
+    field("offset", "string"),
+    field("reverseOffset", "boolean"),
+    field("toVertex", "string"),
+    field("toVertexGeom", "object"),
+    field("toBody", "string"),
+    field("toBodyGeom", "object"),
+    enum_field(
+        "extent2",
+        "string",
+        &[
+            "distance",
+            "blind",
+            "through-all",
+            "to-next",
+            "up-to-next",
+            "to-face",
+            "to",
+            "up-to-surface",
+            "to-surface",
+            "offset-from-surface",
+            "up-to-vertex",
+            "to-vertex",
+            "up-to-body",
+            "to-body",
+        ],
+    ),
+    field("distance2", "string"),
+    field("offset2", "string"),
+    field("reverseOffset2", "boolean"),
+    field("toFace2", "string"),
+    field("toFaceGeom2", "object"),
+    field("toVertex2", "string"),
+    field("toVertexGeom2", "object"),
+    field("toBody2", "string"),
+    field("toBodyGeom2", "object"),
+    field("targetBody", "string"),
+    field("targetBodyGeom", "object"),
 ];
 
 pub(super) const DRAFT_KEYS: &[&str] = &[
@@ -68,6 +139,7 @@ pub(super) const DRAFT_KEYS: &[&str] = &[
     "flipDirection",
     "directionFlipped",
     "automaticBlending",
+    "tangentPropagation",
 ];
 
 pub(super) const DRAFT_FIELDS: &[FieldSpec] = &[
@@ -89,10 +161,13 @@ pub(super) const DRAFT_FIELDS: &[FieldSpec] = &[
     field("flipDirection", "boolean"),
     field("directionFlipped", "boolean"),
     field("automaticBlending", "boolean"),
+    field("tangentPropagation", "boolean"),
 ];
 
 pub(super) const FILLET_KEYS: &[&str] = &[
     "edgeRefs",
+    "faceRefs",
+    "facesGeom",
     "radius",
     "edgeSets",
     "faceRefsA",
@@ -103,10 +178,13 @@ pub(super) const FILLET_KEYS: &[&str] = &[
     "concaveStrategy",
     "edgesGeom",
     "width",
+    "tangentPropagation",
 ];
 
 pub(super) const CHAMFER_KEYS: &[&str] = &[
     "edgeRefs",
+    "faceRefs",
+    "facesGeom",
     "distance",
     "chamferType",
     "distance2",
@@ -114,8 +192,44 @@ pub(super) const CHAMFER_KEYS: &[&str] = &[
     "concaveStrategy",
     "edgesGeom",
     "referenceFace",
+    "referenceFaceGeom",
     "partialStart",
     "partialLength",
+    "tangentPropagation",
+];
+
+pub(super) const CHAMFER_FIELDS: &[FieldSpec] = &[
+    field("edgeRefs", "array"),
+    field("distance", "string"),
+    enum_field(
+        "chamferType",
+        "string",
+        &[
+            "equal",
+            "equal-distance",
+            "equalDistance",
+            "distance",
+            "two-distance",
+            "two-distances",
+            "distance-distance",
+            "twoDistance",
+            "twoDistances",
+            "distanceDistance",
+            "distance-angle",
+            "distance-and-angle",
+            "distanceAngle",
+            "distanceAndAngle",
+        ],
+    ),
+    field("distance2", "string"),
+    field("angle", "string"),
+    enum_field("concaveStrategy", "string", &["outward"]),
+    field("edgesGeom", "array"),
+    field("referenceFace", "string"),
+    field("referenceFaceGeom", "object"),
+    field("partialStart", "string"),
+    field("partialLength", "string"),
+    field("tangentPropagation", "boolean"),
 ];
 
 pub(super) const MOVE_BODY_KEYS: &[&str] = &["bodyIndex", "translation", "operations"];
@@ -293,6 +407,12 @@ pub(super) const PATTERN_RECT_KEYS: &[&str] = &[
     "midPlaneX",
     "midPlaneY",
     "patternPlacement",
+    "spacingType",
+    "computeType",
+    "orientation",
+    "positioningMethod",
+    "suppressedElements",
+    "boundary",
 ];
 
 pub(super) const PATTERN_CIRC_KEYS: &[&str] = &[
@@ -304,6 +424,12 @@ pub(super) const PATTERN_CIRC_KEYS: &[&str] = &[
     "axisDir",
     "midPlane",
     "patternPlacement",
+    "spacingType",
+    "computeType",
+    "orientation",
+    "positioningMethod",
+    "suppressedElements",
+    "boundary",
 ];
 
 pub(super) const MIRROR_KEYS: &[&str] = &[

@@ -73,7 +73,7 @@ pub(in crate::owner) fn ray_distance_to_point([origin, dir]: [[f64; 3]; 2], pt: 
     distance3(closest, pt)
 }
 
-pub(super) fn closest_point_on_segment_to_ray(
+pub(in crate::owner) fn closest_point_on_segment_to_ray(
     [origin, dir]: [[f64; 3]; 2],
     a: [f64; 3],
     b: [f64; 3],
@@ -119,16 +119,7 @@ pub(in crate::owner) fn ray_hits_arc(
 ) -> Option<[f64; 3]> {
     let (center, start, _) = sketch.arc_points(arc)?;
     let pts = arc.sample_points(center, start, 24);
-    for seg in pts.windows(2) {
-        if super::super::owner_sweep::ray_hits_segment(ray, [seg[0], seg[1]], tol) {
-            return Some([
-                (seg[0][0] + seg[1][0]) * 0.5,
-                (seg[0][1] + seg[1][1]) * 0.5,
-                (seg[0][2] + seg[1][2]) * 0.5,
-            ]);
-        }
-    }
-    None
+    super::super::shared::ray_hits_polyline(ray, &pts, tol)
 }
 
 pub(in crate::owner) fn point_distance_to_arc(

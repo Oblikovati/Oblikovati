@@ -22,23 +22,9 @@ pub(in crate::owner) const CONSTRUCTION_CYAN: Rgba = Rgba {
     b: 0.95,
     a: 1.0,
 };
-const LINE_PURPLE: Rgba = Rgba {
-    r: 0.68,
-    g: 0.32,
-    b: 0.92,
-    a: 1.0,
-};
-const LINE_SELECTED_BLUE: Rgba = Rgba {
-    r: 0.20,
-    g: 0.55,
-    b: 1.0,
-    a: 1.0,
-};
-const SPLINE_CANCELED_GREEN: Rgba = Rgba {
-    r: 0.15,
-    g: 0.85,
-    b: 0.25,
-    a: 1.0,
+use super::shared::{
+    COLOR_HOVER_GREEN as SPLINE_CANCELED_GREEN, COLOR_PURPLE as LINE_PURPLE,
+    COLOR_SELECTED_BLUE as LINE_SELECTED_BLUE,
 };
 const CONTROL_POLYGON_COLOR: Rgba = Rgba {
     r: 0.74,
@@ -194,16 +180,7 @@ pub(in crate::owner) fn ray_hits_spline(
 ) -> Option<[f64; 3]> {
     let positions = sketch.spline_control_positions(spline)?;
     let pts = spline.sample_points(&positions, 32);
-    for seg in pts.windows(2) {
-        if super::owner_sweep::ray_hits_segment(ray, [seg[0], seg[1]], tol) {
-            return Some([
-                (seg[0][0] + seg[1][0]) * 0.5,
-                (seg[0][1] + seg[1][1]) * 0.5,
-                (seg[0][2] + seg[1][2]) * 0.5,
-            ]);
-        }
-    }
-    None
+    super::shared::ray_hits_polyline(ray, &pts, tol)
 }
 
 pub(in crate::owner) fn append_dashed_segment(
@@ -214,27 +191,7 @@ pub(in crate::owner) fn append_dashed_segment(
     width: f32,
     selected: bool,
 ) {
-    const DASH_SUBDIVISIONS: usize = 12;
-    for idx in (0..DASH_SUBDIVISIONS).step_by(2) {
-        let t0 = idx as f64 / DASH_SUBDIVISIONS as f64;
-        let t1 = (idx + 1) as f64 / DASH_SUBDIVISIONS as f64;
-        let p0 = [
-            a[0] + (b[0] - a[0]) * t0,
-            a[1] + (b[1] - a[1]) * t0,
-            a[2] + (b[2] - a[2]) * t0,
-        ];
-        let p1 = [
-            a[0] + (b[0] - a[0]) * t1,
-            a[1] + (b[1] - a[1]) * t1,
-            a[2] + (b[2] - a[2]) * t1,
-        ];
-        axes.push(ViewportDatumAxis {
-            endpoints: [p0, p1],
-            color: color.clone(),
-            width,
-            selected,
-        });
-    }
+    super::shared::append_dashed_datum_segment(axes, a, b, color, width, selected, 12);
 }
 
 pub(in crate::owner) fn append_spatial_splines(

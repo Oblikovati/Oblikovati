@@ -2,7 +2,6 @@
 //! Interactive 3D Sketch Arc placement, selection, right-click hover, and commit logic.
 use super::overlay::plane_normal;
 use super::pick::distance3;
-use super::*;
 use oblikovati_gui::{GuiSpatialArcMode, GuiSpatialLastCommand};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -137,15 +136,7 @@ impl SpatialArcToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_arc(&mut self, mode: GuiSpatialArcMode) -> bool {
         let st = &mut self.create_features.spatial_sketch.line;
         st.active = false;
@@ -222,108 +213,56 @@ impl<
             GuiSpatialArcMode::ThreePoint => "3D Three Point Arc",
             GuiSpatialArcMode::CenterPoint => "3D Center Point Arc",
         };
-        let name = self
-            .files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run(label, |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let sketch_name = current.name().unwrap_or("3D Sketch").to_owned();
-                let mut points = current.points().to_vec();
-                let mut arcs = current.arcs().to_vec();
-                let mut center_points = current.center_points().to_vec();
-                let (arc, center_id) = match mode {
-                    GuiSpatialArcMode::ThreePoint => {
-                        let center_id = ids
-                            .allocate_sketch_entity()
-                            .map_err(|cause| cause.to_string())?;
-                        let start_id = match p0.1 {
-                            Some(id) if points.iter().any(|p| p.id == id) => id,
-                            _ => {
-                                let id = ids
-                                    .allocate_sketch_entity()
-                                    .map_err(|cause| cause.to_string())?;
-                                points.push(SpatialSketchPoint { id, position: p0.0 });
-                                id
-                            }
-                        };
-                        let end_id = match p1.1 {
-                            Some(id) if points.iter().any(|p| p.id == id) => id,
-                            _ => {
-                                let id = ids
-                                    .allocate_sketch_entity()
-                                    .map_err(|cause| cause.to_string())?;
-                                points.push(SpatialSketchPoint { id, position: p1.0 });
-                                id
-                            }
-                        };
-                        let arc_id = ids
-                            .allocate_sketch_entity()
-                            .map_err(|cause| cause.to_string())?;
-                        let (arc, center_pos) = SpatialSketchArc::from_three_points(
-                            arc_id, center_id, start_id, end_id, p0.0, p1.0, p2.0,
-                        )?;
-                        points.push(SpatialSketchPoint {
-                            id: center_id,
-                            position: center_pos,
-                        });
-                        (arc, center_id)
-                    }
-                    GuiSpatialArcMode::CenterPoint => {
-                        let center_id = match p0.1 {
-                            Some(id) if points.iter().any(|p| p.id == id) => id,
-                            _ => {
-                                let id = ids
-                                    .allocate_sketch_entity()
-                                    .map_err(|cause| cause.to_string())?;
-                                points.push(SpatialSketchPoint { id, position: p0.0 });
-                                id
-                            }
-                        };
-                        let start_id = match p1.1 {
-                            Some(id) if points.iter().any(|p| p.id == id) => id,
-                            _ => {
-                                let id = ids
-                                    .allocate_sketch_entity()
-                                    .map_err(|cause| cause.to_string())?;
-                                points.push(SpatialSketchPoint { id, position: p1.0 });
-                                id
-                            }
-                        };
-                        let end_id = ids
-                            .allocate_sketch_entity()
-                            .map_err(|cause| cause.to_string())?;
-                        let arc_id = ids
-                            .allocate_sketch_entity()
-                            .map_err(|cause| cause.to_string())?;
-                        let (arc, end_pos) = SpatialSketchArc::from_center_start_end(
-                            arc_id, center_id, start_id, end_id, p0.0, p1.0, p2.0, plane_norm,
-                        )?;
-                        points.push(SpatialSketchPoint {
-                            id: end_id,
-                            position: end_pos,
-                        });
-                        (arc, center_id)
-                    }
-                };
-                arcs.push(arc);
-                if !center_points.contains(&center_id) {
-                    center_points.push(center_id);
+        self.update_spatial_sketch_with(document, sketch_id, label, |current, ids| {
+            let sketch_name = current.name().unwrap_or("3D Sketch").to_owned();
+            let mut points = current.points().to_vec();
+            let mut arcs = current.arcs().to_vec();
+            let mut center_points = current.center_points().to_vec();
+            let (arc, center_id) = match mode {
+                GuiSpatialArcMode::ThreePoint => {
+                    let center_id = ids
+                        .allocate_sketch_entity()
+                        .map_err(|cause| cause.to_string())?;
+                    let start_id = super::shared::ensure_spatial_point(&mut points, ids, p0.0, p0.1)?;
+                    let end_id = super::shared::ensure_spatial_point(&mut points, ids, p1.0, p1.1)?;
+                    let arc_id = ids
+                        .allocate_sketch_entity()
+                        .map_err(|cause| cause.to_string())?;
+                    let (arc, center_pos) = SpatialSketchArc::from_three_points(
+                        arc_id, center_id, start_id, end_id, p0.0, p1.0, p2.0,
+                    )?;
+                    points.push(SpatialSketchPoint {
+                        id: center_id,
+                        position: center_pos,
+                    });
+                    (arc, center_id)
                 }
-                let updated = current.with_arcs_and_points(points, arcs, center_points)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(sketch_name)
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(name)
+                GuiSpatialArcMode::CenterPoint => {
+                    let center_id = super::shared::ensure_spatial_point(&mut points, ids, p0.0, p0.1)?;
+                    let start_id = super::shared::ensure_spatial_point(&mut points, ids, p1.0, p1.1)?;
+                    let end_id = ids
+                        .allocate_sketch_entity()
+                        .map_err(|cause| cause.to_string())?;
+                    let arc_id = ids
+                        .allocate_sketch_entity()
+                        .map_err(|cause| cause.to_string())?;
+                    let (arc, end_pos) = SpatialSketchArc::from_center_start_end(
+                        arc_id, center_id, start_id, end_id, p0.0, p1.0, p2.0, plane_norm,
+                    )?;
+                    points.push(SpatialSketchPoint {
+                        id: end_id,
+                        position: end_pos,
+                    });
+                    (arc, center_id)
+                }
+            };
+            arcs.push(arc);
+            if !center_points.contains(&center_id) {
+                center_points.push(center_id);
+            }
+            let updated = current.with_arcs_and_points(points, arcs, center_points)?;
+            Ok((updated, sketch_name))
+        })
     }
 
     pub(in crate::owner) fn toggle_selected_arc_curvature(&mut self) -> bool {
@@ -346,16 +285,8 @@ impl<
         else {
             return Ok(false);
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Center Point", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let points = current.points().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "Center Point", |current, _| {
+            let points = current.points().to_vec();
                 let arcs = current.arcs().to_vec();
                 let mut center_points = current.center_points().to_vec();
                 if let Some(pos) = center_points.iter().position(|id| *id == pt_id) {
@@ -364,12 +295,8 @@ impl<
                     center_points.push(pt_id);
                 }
                 let updated = current.with_arcs_and_points(points, arcs, center_points)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         Ok(true)
     }
 

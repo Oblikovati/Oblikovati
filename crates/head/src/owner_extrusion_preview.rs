@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Build a temporary certified extrusion without changing the document.
-use super::*;
 use oblikovati_martensite::PrismPresentationSource;
 pub(super) struct ComponentPreview {
     assembly: u64,
@@ -16,15 +15,7 @@ pub(super) enum PreviewKind {
     BlendInput,
 }
 pub(super) type ScenePreview = (u64, u64, oblikovati_viewport::ViewportScene, PreviewKind);
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_component_preview(
         &mut self,
         request: Option<(u64, u64)>,
@@ -137,39 +128,26 @@ impl<
     ) -> Result<bool, String> {
         self.clear_extrusion_preview();
         let document = preview.document;
+        let needs_extended = preview.operation.is_some()
+            || preview.flip_side_to_cut
+            || preview.taper.is_some()
+            || matches!(
+                preview.reference_extent,
+                Some(oblikovati_gui::GuiExtrudeReferenceExtent::Directional { .. })
+            );
+        if needs_extended {
+            return self.preview_extended_extrusion(preview);
+        }
         let request = self.extrusion_draft_request(preview)?;
         if !preview.additional_profiles.is_empty() {
             return self.set_grouped_extrusion_preview(preview, &request);
-        }
-        if preview.operation.is_some() {
-            let backend = self.extrusion_access.as_ref().ok_or_else(|| {
-                "extrusion preview: expected a certified geometry service".to_string()
-            })?;
-            let prepared = oblikovati_automation::prepare_owned_extrusion(
-                &mut self.files,
-                document,
-                backend,
-                &request,
-                Some(&mut self.part_scenes),
-            )
-            .map_err(|cause| cause.to_string())?;
-            self.preview_added_replacement(document, PreviewKind::Replacement, |snapshot, ids| {
-                prepared.create(snapshot, ids)
-            })?;
-            self.extrusion_draft_preview = Some(preview.clone());
-            return Ok(true);
         }
         let presentation = self.preview_extrusion_from_gui(document, &request)?;
         let handle_axis = if matches!(
             preview.reference_extent,
             None | Some(oblikovati_gui::GuiExtrudeReferenceExtent::DistanceFromPlane { .. })
         ) {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(document)?;
             handle_axis(&presentation, snapshot, preview)
         } else {
             None
@@ -179,11 +157,7 @@ impl<
             [0., 0., 1.],
             crate::part_scene::NEW_SOLID_PREVIEW,
         )?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         self.extrusion_preview = Some((document, generation, scene, PreviewKind::Additive));
         self.extrusion_handle_axis = handle_axis;
@@ -216,11 +190,7 @@ impl<
         self.clear_extrusion_preview();
         let scene =
             self.edited_extrusion_scene(document, feature, distance, second_distance, taper)?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         self.extrusion_preview = Some((document, generation, scene, PreviewKind::Replacement));
         self.part_scenes.invalidate_presentation();
@@ -235,11 +205,7 @@ impl<
         taper: Option<&str>,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
         self.require_browser_document(document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let request = feature_distances_request(feature, distance, second_distance);
         session
             .preview_projected(
@@ -269,11 +235,7 @@ impl<
         &self,
         request: &oblikovati_gui::GuiExtrudeEditRequest,
     ) -> Result<bool, String> {
-        let actual = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
+        let actual = self.workspace_session(request.document)?
             .generation();
         Ok(request.generation.is_none_or(|expected| expected == actual))
     }
@@ -297,28 +259,7 @@ impl<
             taper,
         )?;
         let edit = feature_distances_request(request.feature.0, &request.distance, second_distance);
-        if let Some(taper) = taper {
-            oblikovati_automation::edit_part_with_checkpoints(
-                &mut self.files,
-                &mut self.part_scenes,
-                request.document,
-                "Edit Extrusion",
-                |snapshot, _| {
-                    oblikovati_automation::apply_feature_extrusion_edit(
-                        snapshot,
-                        &edit,
-                        Some(taper),
-                    )?;
-                    Ok(request.feature)
-                },
-            )
-            .map_err(|cause| cause.to_string())?;
-        } else {
-            oblikovati_api::client::Client::new(self.document_host())
-                .features()
-                .edit(&edit)
-                .map_err(|cause| cause.to_string())?;
-        }
+        self.commit_extrusion_edit_with_cut_edges(request.document, request.feature, &edit, taper)?;
         self.clear_extrusion_preview();
         Ok(true)
     }
@@ -383,12 +324,25 @@ impl<
                     .triangles
                     .extend(preview.triangles.iter().copied());
             }
+            if let Some(axes) = self.extrusion_handle_axis {
+                update
+                    .scene
+                    .triangles
+                    .extend(oblikovati_viewport::extrude_direction_arrow_triangles(
+                        axes.primary,
+                        axes.secondary,
+                    ));
+            }
         }
         if let Some(hover) = &self.extrusion_profile_hover {
             update
                 .scene
                 .triangles
                 .extend(hover.scene.triangles.iter().copied());
+        }
+        let region_tris = self.region_highlight_triangles();
+        if !region_tris.is_empty() {
+            update.scene.triangles.extend(region_tris.iter().copied());
         }
         if let Some(preview) = &self.component_preview {
             update
@@ -419,11 +373,7 @@ impl<
         let backend = self.extrusion_access.as_ref().ok_or_else(|| {
             "extrusion preview: expected a certified geometry service".to_string()
         })?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let prepared =
             oblikovati_automation::prepare_extrusion(session.snapshot(), backend, request)
                 .map_err(|cause| cause.to_string())?;
@@ -454,7 +404,8 @@ impl<
 mod group_preview;
 #[path = "owner_extrusion_handle.rs"]
 mod handle;
-use handle::handle_axis;
+pub(in crate::owner) use handle::ExtrudeHandleAxes;
+use handle::{fallback_handle_axes, handle_axis};
 
 fn extrusion_preview_presentation(
     body: &oblikovati_martensite::NamedSolid,

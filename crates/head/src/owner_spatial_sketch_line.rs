@@ -29,7 +29,7 @@ use super::coincident::SpatialCoincidentToolState;
 use super::colinear::{SpatialColinearToolState, active_spatial_status_prompt};
 use super::equal::SpatialEqualToolState;
 use super::fix::{SpatialFixToolState, fix_gui_fields};
-use super::parallel::{SpatialParallelToolState, reset_constraint_tools, visible_parallel_glyphs};
+use super::parallel::{SpatialParallelToolState, visible_parallel_glyphs};
 use super::perpendicular::{SpatialPerpendicularToolState, visible_perpendicular_glyphs};
 use super::spline::{SpatialSplineToolState, spline_gui_fields};
 use super::tangent::{SpatialTangentToolState, visible_tangent_glyphs};
@@ -91,6 +91,18 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub constraint_visibility: oblikovati_gui::GuiConstraintVisibilityState,
     pub coincident_error: bool,
     pub selected_line: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_line: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_axis_constraint: Option<(DocumentSketchId, SketchEntityId)>,
+    pub planar_selection: Option<(
+        DocumentSketchId,
+        u64,
+        oblikovati_gui::GuiSpatialPlanarSelectionKind,
+    )>,
+    pub hovered_planar: Option<(
+        DocumentSketchId,
+        u64,
+        oblikovati_gui::GuiSpatialPlanarSelectionKind,
+    )>,
     pub reposition_preview: bool,
     pub selected_constraint: Option<(DocumentSketchId, SketchEntityId)>,
     pub pick_cue: Option<String>,
@@ -101,15 +113,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub hud_pixel: [i32; 2],
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_spatial_line_state(
         &self,
         document: u64,
@@ -208,6 +212,10 @@ impl<
             selected_arc_curvature,
             hovered_arc: st.arc.hovered_arc,
             hovered_point: st.arc.hovered_point,
+            hovered_line: st.hovered_line,
+            hovered_axis_constraint: st.hovered_axis_constraint,
+            planar_selection: st.planar_selection,
+            hovered_planar: st.hovered_planar,
             context_overlap_available: st.arc.context_overlap_pos.is_some(),
             reposition_preview: st.reposition_preview,
             selected_constraint: st.selected_constraint,
@@ -304,21 +312,8 @@ impl<
         let st = &mut self.create_features.spatial_sketch.line;
         match action {
             GuiSpatialSketchAction::StartLine | GuiSpatialSketchAction::RepeatLine => {
+                super::shared::reset_spatial_line_tool_state(st);
                 st.active = true;
-                st.point.active = false;
-                st.point.clear_coords();
-                st.arc.mode = None;
-                st.arc.points.clear();
-                st.arc.clear_selection();
-                st.bend.active = false;
-                st.bend.clear_selection();
-                reset_constraint_tools(st);
-                st.clear_pending_input();
-                st.selected_line = None;
-                st.reposition_preview = false;
-                st.selected_constraint = None;
-                st.coincident_error = false;
-                st.candidates.clear();
                 st.last_command_was_line = true;
                 st.arc.last_command = GuiSpatialLastCommand::Line;
                 Ok(true)
@@ -420,6 +415,10 @@ impl<
             }
             GuiSpatialSketchAction::ToggleShowConstraints(enabled) => {
                 st.show_constraints = enabled;
+                st.clear_all_selections();
+                if enabled {
+                    let _ = self.unhide_all_spatial_constraints(document, sketch_id);
+                }
                 Ok(true)
             }
             GuiSpatialSketchAction::DismissCoincidentError => {
@@ -449,43 +448,5 @@ impl<
             }
             _ => Ok(false),
         }
-    }
-
-    pub(in crate::owner) fn pick_spatial_line_viewport(
-        &mut self,
-        document: u64,
-        ray: [[f64; 3]; 2],
-        tolerance: Option<f64>,
-    ) -> Result<Option<bool>, String> {
-        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
-            return Ok(None);
-        };
-        let tol = tolerance.unwrap_or(0.35).max(0.25);
-        if let Some(handled) = self.pick_spatial_constraint_tool(document, sketch_id, ray, tol)? {
-            return Ok(Some(handled));
-        }
-        if !self.create_features.spatial_sketch.line.tool_active() {
-            return self.pick_spatial_ready_mode(document, sketch_id, ray, tol);
-        }
-        if let Some(handled) =
-            self.pick_spatial_draw_or_surface_tool(document, sketch_id, ray, tol)?
-        {
-            return Ok(Some(handled));
-        }
-        if let Some(handled) =
-            self.pick_spatial_silhouette_or_curve_on_face(document, sketch_id, ray)?
-        {
-            return Ok(Some(handled));
-        }
-        if self
-            .create_features
-            .spatial_sketch
-            .line
-            .equation_curve
-            .active
-        {
-            return Ok(Some(false));
-        }
-        self.pick_spatial_line_or_arc_point(document, sketch_id, ray, tol)
     }
 }

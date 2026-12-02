@@ -41,6 +41,44 @@ impl CertifiedFilletAccess {
             self.validation_replays.load(Ordering::Relaxed),
         )
     }
+    fn check_prefix_and_kind(
+        &self,
+        kind: oblikovati_model::feature::part::PartBlendKind,
+        document: DocumentGuid,
+        candidate: &DocumentSnapshot,
+        feature: FeatureId,
+        prefix: &crate::CertifiedPartPrefix,
+    ) -> Result<(), String> {
+        if prefix.replay.policy() != Some(self.policy) {
+            return Err("part candidate prefix: expected the blend validation policy".into());
+        }
+        if !prefix.replay.owns_identity(document) {
+            return Err(format!(
+                "document {document:?}: expected the part replay owner identity"
+            ));
+        }
+        let expected = match kind {
+            oblikovati_model::feature::part::PartBlendKind::Fillet => "fillet",
+            oblikovati_model::feature::part::PartBlendKind::Chamfer => "chamfer",
+        };
+        require_feature_kind(candidate, feature, expected)
+    }
+    fn validate_by_kind(
+        &self,
+        kind: oblikovati_model::feature::part::PartBlendKind,
+        document: DocumentGuid,
+        candidate: &DocumentSnapshot,
+        feature: FeatureId,
+    ) -> Result<usize, String> {
+        match kind {
+            oblikovati_model::feature::part::PartBlendKind::Fillet => {
+                self.validate(document, candidate, feature)
+            }
+            oblikovati_model::feature::part::PartBlendKind::Chamfer => {
+                self.validate_chamfer(document, candidate, feature)
+            }
+        }
+    }
 }
 impl FilletAccess for CertifiedFilletAccess {
     fn capture_with_checkpoints(
@@ -93,32 +131,13 @@ impl FilletAccess for CertifiedFilletAccess {
         feature: FeatureId,
         prefix: &crate::CertifiedPartPrefix,
     ) -> Result<(usize, Option<crate::CertifiedPartCandidate>), String> {
-        if prefix.replay.policy() != Some(self.policy) {
-            return Err("part candidate prefix: expected the blend validation policy".into());
-        }
-        if !prefix.replay.owns_identity(document) {
-            return Err(format!(
-                "document {document:?}: expected the part replay owner identity"
-            ));
-        }
-        let expected = match kind {
-            oblikovati_model::feature::part::PartBlendKind::Fillet => "fillet",
-            oblikovati_model::feature::part::PartBlendKind::Chamfer => "chamfer",
-        };
-        require_feature_kind(candidate, feature, expected)?;
+        self.check_prefix_and_kind(kind, document, candidate, feature, prefix)?;
         let Some((count, candidate)) = prefix
             .replay
             .prepare(history, candidate, feature)
             .map_err(|error| error.to_string())?
         else {
-            let count = match kind {
-                oblikovati_model::feature::part::PartBlendKind::Fillet => {
-                    self.validate(document, candidate, feature)
-                }
-                oblikovati_model::feature::part::PartBlendKind::Chamfer => {
-                    self.validate_chamfer(document, candidate, feature)
-                }
-            }?;
+            let count = self.validate_by_kind(kind, document, candidate, feature)?;
             return Ok((count, None));
         };
         Ok((
@@ -172,33 +191,14 @@ impl FilletAccess for CertifiedFilletAccess {
         feature: FeatureId,
         prefix: &crate::CertifiedPartPrefix,
     ) -> Result<usize, String> {
-        if prefix.replay.policy() != Some(self.policy) {
-            return Err("part candidate prefix: expected the blend validation policy".into());
-        }
-        if !prefix.replay.owns_identity(document) {
-            return Err(format!(
-                "document {document:?}: expected the part replay owner identity"
-            ));
-        }
-        let expected = match kind {
-            oblikovati_model::feature::part::PartBlendKind::Fillet => "fillet",
-            oblikovati_model::feature::part::PartBlendKind::Chamfer => "chamfer",
-        };
-        require_feature_kind(candidate, feature, expected)?;
+        self.check_prefix_and_kind(kind, document, candidate, feature, prefix)?;
         match prefix
             .replay
             .validate(history, candidate, feature)
             .map_err(|error| error.to_string())?
         {
             Some(count) => Ok(count),
-            None => match kind {
-                oblikovati_model::feature::part::PartBlendKind::Fillet => {
-                    self.validate(document, candidate, feature)
-                }
-                oblikovati_model::feature::part::PartBlendKind::Chamfer => {
-                    self.validate_chamfer(document, candidate, feature)
-                }
-            },
+            None => self.validate_by_kind(kind, document, candidate, feature),
         }
     }
     fn validate_chamfer(
@@ -238,7 +238,8 @@ pub(crate) fn resolve_blend_body(
     match owners.as_slice() {
         [body] => Ok(body.clone()),
         _ => Err(format!(
-            "blend edges {edges:?}, matching bodies {}: expected one current body containing every edge",
+            "blend ({} selected edge(s)), matching bodies {}: expected one current body containing every edge",
+            edges.len(),
             owners.len()
         )),
     }

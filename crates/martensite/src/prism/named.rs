@@ -138,7 +138,7 @@ mod frame_origin;
 pub use face_mesh::NamedFaceMesh;
 mod captured;
 mod face_topology;
-mod solid;
+pub(crate) mod solid;
 pub use captured::{
     CapturedNamedSolid, capture_full_named_candidate, complete_named_candidate,
     complete_named_checkpoints, prepare_dependent_named_publication,
@@ -353,8 +353,12 @@ pub fn named_part_properties<'a>(
 
 #[path = "named/base_view.rs"]
 mod base_view;
+#[path = "named/cut_edges.rs"]
+mod cut_edges;
 #[path = "named/discretize.rs"]
 mod discretize;
+#[path = "named/face_geom_match.rs"]
+mod face_geom_match;
 #[path = "named/projection.rs"]
 mod projection;
 #[path = "named/work_axis_queries.rs"]

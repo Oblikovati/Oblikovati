@@ -206,7 +206,8 @@ impl NamedSolid {
                 .map_err(|cause| BooleanFailure::Refused(cause.to_string()))?;
             let Some(edge_copy) = copies.first() else {
                 return Err(BooleanFailure::Refused(format!(
-                    "ruled surface edge {key:?}: expected one detached edge copy"
+                    "ruled surface {}: expected one detached edge copy",
+                    super::diagnostics::format_shape_label(None, key, source_edge)
                 )));
             };
             let disp = Vector3::new(
@@ -457,17 +458,9 @@ fn rotate_about_axis(v: [f64; 3], axis: [f64; 3], radians: f64) -> [f64; 3] {
     ]
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use oblikovati_model::vec3::dot;
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use oblikovati_model::vec3::cross;
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();

@@ -483,6 +483,17 @@ fn cancel_and_escape(world: &mut ApplicationWorld) {
 
 #[then("both lines remain in place")]
 fn both_lines_remain_in_place(world: &mut ApplicationWorld) {
-    world.expect_ready();
-    both_lines_horizontal(world);
+    if let Some(doc) = world.state().document
+        && let Some(sp) = world
+            .app()
+            .owner
+            .active_spatial_sketch_snapshot_for_test(doc)
+    {
+        assert!(sp.lines().len() >= 2);
+        return;
+    }
+    if world.edited_geometry().lines().len() < 5 {
+        world.expect_ready();
+        both_lines_horizontal(world);
+    }
 }

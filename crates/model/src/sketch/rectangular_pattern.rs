@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
+mod boundary;
 mod edit;
+mod options;
 use super::{
     Sketch2D, SketchCopyError, SketchEntityId, SketchError, SketchPatternOffsetTerm, SketchRecipe,
     SketchRectangularPatternLayout,
 };
 use crate::{identity::RecipeIdError, parameter::ParameterCollection};
+pub use boundary::{
+    compute_boundary_excluded, detect_boundary_region, occurrence_included, point_in_any_region,
+};
 pub use edit::SketchRectangularPatternEdit;
+pub use options::{
+    SketchPatternBoundaryInclusion, SketchRectangularPatternBoundary,
+    SketchRectangularPatternOptions, axis_factor, axis_step_index,
+};
 use std::collections::BTreeSet;
 type PatternOccurrence = ([u32; 2], Vec<SketchPatternOffsetTerm>);
 
@@ -19,6 +28,11 @@ pub struct SketchRectangularPatternDefinition {
     pub spacing: [u64; 2],
     pub fitted: bool,
     pub suppressed: BTreeSet<[u32; 2]>,
+    #[serde(
+        default,
+        skip_serializing_if = "SketchRectangularPatternOptions::is_default"
+    )]
+    pub options: SketchRectangularPatternOptions,
 }
 /// One occurrence retains its index and selected copied entities.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -60,16 +74,26 @@ impl SketchRectangularPatternDefinition {
         super::pattern_offset::resolve_offset(&offset, parameters)?;
         Ok(())
     }
-    fn layout(&self) -> SketchRectangularPatternLayout {
+    pub(crate) fn layout(&self, preview_fractional: bool) -> SketchRectangularPatternLayout {
         SketchRectangularPatternLayout {
             counts: self.counts,
             vectors: self.directions,
             fitted: self.fitted,
+            symmetric: self.options.symmetric,
             suppressed: self.suppressed.clone(),
+            boundary_excluded: self.options.boundary_excluded.clone(),
+            preview_counts: if preview_fractional {
+                self.options.count_values
+            } else {
+                None
+            },
         }
     }
-    fn occurrences(&self) -> Result<Vec<PatternOccurrence>, SketchError> {
-        let occurrences = self.layout().occurrences()?;
+    pub(crate) fn occurrences_with_preview(
+        &self,
+        preview_fractional: bool,
+    ) -> Result<Vec<PatternOccurrence>, SketchError> {
+        let occurrences = self.layout(preview_fractional).occurrences()?;
         if self.spacing.contains(&0) {
             return Err(SketchError::Definition(format!(
                 "pattern spacing {:?}: expected two nonzero parameter IDs",
@@ -84,25 +108,35 @@ impl SketchRectangularPatternDefinition {
                 )));
             }
         }
+        let preview_counts = if preview_fractional {
+            self.options.count_values
+        } else {
+            None
+        };
         Ok(occurrences
             .into_iter()
             .map(|item| {
-                let factor = |axis: usize| {
-                    if self.fitted && self.counts[axis] > 1 {
-                        f64::from(item.index[axis]) / f64::from(self.counts[axis] - 1)
-                    } else {
-                        f64::from(item.index[axis])
-                    }
-                };
                 let terms = (0..2)
-                    .map(|axis| SketchPatternOffsetTerm {
-                        parameter: self.spacing[axis],
-                        coefficient: self.directions[axis].map(|v| v * factor(axis)),
+                    .map(|axis| {
+                        let factor = axis_factor(
+                            item.index[axis],
+                            self.counts[axis],
+                            self.fitted,
+                            self.options.symmetric[axis],
+                            preview_counts.map(|c| c[axis]),
+                        );
+                        SketchPatternOffsetTerm {
+                            parameter: self.spacing[axis],
+                            coefficient: self.directions[axis].map(|v| v * factor),
+                        }
                     })
                     .collect();
                 (item.index, terms)
             })
             .collect())
+    }
+    fn occurrences(&self) -> Result<Vec<PatternOccurrence>, SketchError> {
+        self.occurrences_with_preview(false)
     }
 }
 impl Sketch2D {
@@ -114,12 +148,34 @@ impl Sketch2D {
         parameters: &ParameterCollection<u64>,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchRectangularPattern, SketchCopyError> {
+        self.create_rectangular_pattern_inner(id, definition, parameters, reserve, false)
+    }
+    /// Preview creating a rectangular pattern, honoring fractional fitted counts when set.
+    pub fn preview_create_rectangular_pattern_fractional(
+        &mut self,
+        id: SketchEntityId,
+        definition: SketchRectangularPatternDefinition,
+        parameters: &ParameterCollection<u64>,
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<SketchRectangularPattern, SketchCopyError> {
+        self.create_rectangular_pattern_inner(id, definition, parameters, reserve, true)
+    }
+    fn create_rectangular_pattern_inner(
+        &mut self,
+        id: SketchEntityId,
+        definition: SketchRectangularPatternDefinition,
+        parameters: &ParameterCollection<u64>,
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+        preview_fractional: bool,
+    ) -> Result<SketchRectangularPattern, SketchCopyError> {
         self.require_new_entity(id)
             .map_err(SketchCopyError::Sketch)?;
         definition
             .validate_parameters(parameters)
             .map_err(SketchCopyError::Sketch)?;
-        let occurrences = definition.occurrences().map_err(SketchCopyError::Sketch)?;
+        let occurrences = definition
+            .occurrences_with_preview(preview_fractional)
+            .map_err(SketchCopyError::Sketch)?;
         let terms: Vec<_> = occurrences.iter().map(|(_, terms)| terms.clone()).collect();
         let mut candidate = self.clone();
         let reports = candidate.copy_parametric_translations(
@@ -136,14 +192,18 @@ impl Sketch2D {
                 entities: report.copies,
             })
             .collect();
+        let has_fractional_preview =
+            preview_fractional && definition.options.count_values.is_some();
         let pattern = SketchRectangularPattern {
             id,
             definition,
             members,
         };
-        candidate
-            .adopt_rectangular_pattern(pattern.clone())
-            .map_err(SketchCopyError::Sketch)?;
+        if !has_fractional_preview {
+            candidate
+                .adopt_rectangular_pattern(pattern.clone())
+                .map_err(SketchCopyError::Sketch)?;
+        }
         *self = candidate;
         Ok(pattern)
     }
@@ -230,6 +290,37 @@ impl Sketch2D {
                 return Err(pattern.invalid("a radius link for every copied circle"));
             }
         }
+        Ok(())
+    }
+    /// Detach a pattern record and its associative links while keeping its copied entities intact.
+    pub fn detach_rectangular_pattern(&mut self, id: SketchEntityId) -> Result<(), SketchError> {
+        let index = self
+            .rectangular_patterns
+            .iter()
+            .position(|pattern| pattern.id == id)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "rectangular pattern {id:?}: expected an existing pattern"
+                ))
+            })?;
+        let pattern = self.rectangular_patterns.remove(index);
+        let member_entities: BTreeSet<SketchEntityId> = pattern
+            .members
+            .iter()
+            .flat_map(|member| member.entities.iter().copied())
+            .collect();
+        let shapes = super::entity_geometry::catalogue(self);
+        let member_points: BTreeSet<SketchEntityId> = member_entities
+            .iter()
+            .filter_map(|eid| shapes.get(eid))
+            .flat_map(|shape| shape.points())
+            .collect();
+        self.pattern_point_links
+            .retain(|link| !member_points.contains(&link.member));
+        self.pattern_offsets
+            .retain(|offset| !member_points.contains(&offset.member));
+        self.pattern_radius_links
+            .retain(|link| !member_entities.contains(&link.member));
         Ok(())
     }
     /// Remove a pattern and its copied geometry atomically, leaving its seed intact.

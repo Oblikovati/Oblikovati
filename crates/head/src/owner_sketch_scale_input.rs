@@ -6,47 +6,17 @@ use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_gui::GuiPrecisePoint;
 use oblikovati_martensite::planar_curve::sketch::measure_sketch_curve;
 use oblikovati_model::quantity::Dimension;
-use oblikovati_session::selection::SelectionClickMode;
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-};
+use oblikovati_viewport::ViewportEvent;
 
 fn is_cancel(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::owner_shared::is_cancel_key(event)
 }
 
 fn scale_pointer(event: ViewportEvent) -> Option<([i32; 2], bool)> {
-    match event {
-        ViewportEvent::Input(ViewportInput::Motion { position, .. }) => Some((position, false)),
-        ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            modifiers,
-        }) if !modifiers.alt && !modifiers.super_key => Some((position, true)),
-        _ => None,
-    }
+    crate::owner::owner_shared::sketch_pointer_event(event)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn process_sketch_scale(
         &mut self,
         mut tool: Box<SketchScaleState>,
@@ -128,27 +98,16 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let Some(hit) = self.resolve_sketch_hit(
-            tool.edit,
-            pixel,
-            window,
-            crate::owner::sketch_picking::SketchPickFilter::Any,
-        )?
-        else {
+        let Some(entity) = self.pick_sketch_entity_any(tool.edit, pixel, window)? else {
             return Ok(false);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|e| e.to_string())?;
-        let snapshot = session.snapshot();
+        let snapshot = self.workspace_snapshot(tool.edit.document)?;
         let geometry = snapshot
             .sketches
             .get(tool.edit.sketch)
             .map_err(|e| e.to_string())?
             .geometry();
-        let measured = measure_sketch_curve(geometry, hit.entity).map_err(|e| e.to_string())?;
+        let measured = measure_sketch_curve(geometry, entity).map_err(|e| e.to_string())?;
         let units = snapshot.parameters.units();
         let unit = units.preferred_name(Dimension::Length);
         let display_len = units.to_preferred(oblikovati_model::quantity::Quantity::new(
@@ -173,31 +132,13 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let Some(hit) = self.resolve_sketch_hit(
-            tool.edit,
-            pixel,
-            window,
-            crate::owner::sketch_picking::SketchPickFilter::Any,
-        )?
-        else {
+        let Some(entity) = self.pick_sketch_entity_or_image(tool.edit, pixel, window)? else {
             return Ok(false);
         };
         let single = self.sketch_memory.scale_optimize_single;
-        let mode = if single {
-            SelectionClickMode::Replace
-        } else {
-            SelectionClickMode::Toggle
-        };
-        self.store_sketch_click(tool.edit, Some(hit.entity), mode)?;
-        if single {
-            tool.entities.clear();
-            tool.entities.push(hit.entity);
+        if self.apply_transform_entity_selection(tool.edit, &mut tool.entities, entity, single)? {
             tool.stage = ScaleStage::BasePoint;
             self.placement_notice("Scale: Select base point".into());
-        } else if let Some(index) = tool.entities.iter().position(|id| *id == hit.entity) {
-            tool.entities.remove(index);
-        } else {
-            tool.entities.push(hit.entity);
         }
         Ok(true)
     }
@@ -234,17 +175,24 @@ impl<
             .workspace()
             .session(edit.document)
             .map_err(|e| e.to_string())?;
-        let geometry = session
+        let placed = session
             .snapshot()
             .sketches
             .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
+            .map_err(|e| e.to_string())?;
+        let geometry = placed.geometry();
         let mut best: Option<(i64, [f64; 2])> = None;
         for pos in geometry
             .points()
             .iter()
             .map(|p| p.position)
+            .chain(
+                placed
+                    .images()
+                    .iter()
+                    .filter(|img| img.visible)
+                    .flat_map(|img| img.corners()),
+            )
             .chain(std::iter::once([0.0, 0.0]))
         {
             if let Ok(projected) = window.sketch_pixel(edit.plane, pos) {
@@ -262,15 +210,15 @@ impl<
     pub(in crate::owner) fn scale_precise_target(
         &self,
     ) -> Option<(HeadSketchEdit, Option<[f64; 2]>)> {
-        let Some(SketchToolState::Scale(tool)) = &self.sketch_tool else {
+        let SketchToolState::Scale(tool) = self.sketch_tool.as_ref()? else {
             return None;
         };
-        if !matches!(tool.stage, ScaleStage::BasePoint)
-            || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-        {
-            return None;
-        }
-        Some((tool.edit, tool.pointer))
+        self.active_sketch_precise_target(
+            tool.edit,
+            tool.generation,
+            tool.pointer,
+            matches!(tool.stage, ScaleStage::BasePoint),
+        )
     }
 
     pub(in crate::owner) fn precise_scale_point(

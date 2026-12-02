@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types and actions for Freeform Match Edge (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
+use crate::GuiCommandState;
 
 /// Active edge picking target inside the Freeform Match Edge dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -87,10 +87,7 @@ pub enum GuiFreeformMatchEdgeAction {
 impl GuiFreeformMatchEdgeAction {
     /// Whether this Match Edge action is enabled in the current authoring context.
     pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let ready = state.document.is_some()
-            && !state.transaction_open
-            && state.authoring == GuiAuthoringContext::Freeform
-            && state.certified_part_feature_available;
+        let ready = crate::feature_properties::freeform_macros::freeform_only_feature_ready(state);
         match self {
             Self::Cancel | Self::DismissFailure => true,
             Self::Commit => {

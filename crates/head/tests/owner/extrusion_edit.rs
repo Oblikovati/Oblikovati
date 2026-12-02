@@ -268,3 +268,232 @@ fn stale_extrusion_edit_is_rejected_without_changing_the_feature() {
         generation
     );
 }
+
+#[test]
+fn owned_extrusion_taper_drives_model_states_validation_undo_redo_and_persistence() {
+    use oblikovati_api::wire::{
+        CreateModelStateArgs, ModelStateTableParameter, ModelStateTableParameterCell, RepRef,
+        SetModelStateTableArgs,
+    };
+    let (owner, _) = owner();
+    let mut owner = owner.with_extrusion_resolution(resolution()).unwrap();
+    let document = open_sketch(&mut owner);
+    let mut input = request();
+    input.distance = "10 mm".into();
+    input.taper = "0 deg".into();
+    Client::new(owner.document_host())
+        .features()
+        .add_feature(&input)
+        .unwrap();
+
+    // Verify owned d0 (distance) and d1 (taper, 0 deg) parameters.
+    let (distance_id, taper_id) = {
+        let session = owner.documents().workspace().session(document).unwrap();
+        let snapshot = session.snapshot();
+        let d0 = snapshot.parameters.find("d0").expect("owned d0");
+        let d1 = snapshot.parameters.find("d1").expect("owned d1");
+        assert_eq!(snapshot.parameters.get(d0).unwrap().source, "10 mm");
+        assert_eq!(snapshot.parameters.get(d1).unwrap().source, "0 deg");
+        let feature = snapshot
+            .work_geometry
+            .get(oblikovati_model::feature::FeatureId(1))
+            .unwrap();
+        let roles: Vec<_> = feature
+            .owned_scalars()
+            .iter()
+            .map(|b| (b.role.as_str(), b.parameter))
+            .collect();
+        assert_eq!(roles, vec![("distance", d0), ("taper", d1)]);
+        (d0, d1)
+    };
+
+    let depth = 1.0_f64;
+    let vol_0_mm3 = 1000.0;
+    let slope_5 = 5.0_f64.to_radians().tan();
+    let vol_5_mm3 =
+        (depth + 2.0 * depth.powi(2) * slope_5 + 4.0 / 3.0 * depth.powi(3) * slope_5.powi(2))
+            * 1000.0;
+
+    let mass0 = Client::new(owner.document_host())
+        .analysis()
+        .mass_properties(&Default::default())
+        .unwrap();
+    assert!((mass0.volume_mm3 - vol_0_mm3).abs() < 1e-4);
+
+    // Create Copy State and inspect available model-state parameters.
+    let copy_id = Client::new(owner.document_host())
+        .model_states()
+        .create(&CreateModelStateArgs {
+            name: "Copy State".into(),
+            ..Default::default()
+        })
+        .unwrap()
+        .model_state
+        .id;
+    Client::new(owner.document_host())
+        .model_states()
+        .activate(&RepRef { id: copy_id })
+        .unwrap();
+
+    let table = Client::new(owner.document_host())
+        .model_states()
+        .get_table(&Default::default())
+        .unwrap();
+    let avail = table.available_parameters.as_ref().unwrap();
+    let avail_d1 = avail
+        .iter()
+        .find(|p| p.id == taper_id)
+        .expect("d1 in table");
+    assert_eq!(avail_d1.name, "d1");
+    assert_eq!(avail_d1.unit, "deg");
+    assert_eq!(avail_d1.base_expression, "0 deg");
+    assert_eq!(avail_d1.feature_id, 1);
+
+    let rows = table.rows.as_ref().unwrap();
+    let primary_row = rows.iter().find(|r| r.name == "Primary").unwrap();
+    let copy_row = rows.iter().find(|r| r.name == "Copy State").unwrap();
+    let make_edit = |copy_taper: &str| SetModelStateTableArgs {
+        expected_generation: table.generation,
+        rows: table.rows.clone(),
+        columns: table.columns.clone(),
+        properties: table.properties.clone(),
+        suppressions: table.suppressions.clone(),
+        parameters: Some(vec![
+            ModelStateTableParameter {
+                parameter_id: distance_id,
+                base: "10 mm".into(),
+                cells: Some(vec![
+                    ModelStateTableParameterCell {
+                        row: primary_row.ref_.clone(),
+                        expression: None,
+                    },
+                    ModelStateTableParameterCell {
+                        row: copy_row.ref_.clone(),
+                        expression: None,
+                    },
+                ]),
+            },
+            ModelStateTableParameter {
+                parameter_id: taper_id,
+                base: "0 deg".into(),
+                cells: Some(vec![
+                    ModelStateTableParameterCell {
+                        row: primary_row.ref_.clone(),
+                        expression: None,
+                    },
+                    ModelStateTableParameterCell {
+                        row: copy_row.ref_.clone(),
+                        expression: Some(Box::new(copy_taper.into())),
+                    },
+                ]),
+            },
+        ]),
+    };
+
+    // Validation refuses invalid taper dimension and out-of-range angle.
+    let bad_unit = Client::new(owner.document_host())
+        .model_states()
+        .verify_table(&make_edit("5 mm"))
+        .unwrap();
+    assert!(!bad_unit.valid, "dimension mismatch must fail verification");
+    let bad_angle = Client::new(owner.document_host())
+        .model_states()
+        .verify_table(&make_edit("90 deg"))
+        .unwrap();
+    assert!(!bad_angle.valid, "90 deg taper must fail verification");
+
+    // Apply valid 5 deg taper on Copy State; verify 5-deg and 0-deg solids.
+    Client::new(owner.document_host())
+        .model_states()
+        .set_table(&make_edit("5 deg"))
+        .unwrap();
+    let mass_copy = Client::new(owner.document_host())
+        .analysis()
+        .mass_properties(&Default::default())
+        .unwrap();
+    assert!(
+        (mass_copy.volume_mm3 - vol_5_mm3).abs() < 1e-2,
+        "expected 5-deg volume {vol_5_mm3:.4}, got {:.4}",
+        mass_copy.volume_mm3
+    );
+
+    let primary_id = primary_row.ref_.member_id;
+    Client::new(owner.document_host())
+        .model_states()
+        .activate(&RepRef { id: primary_id })
+        .unwrap();
+    let mass_primary = Client::new(owner.document_host())
+        .analysis()
+        .mass_properties(&Default::default())
+        .unwrap();
+    assert!((mass_primary.volume_mm3 - vol_0_mm3).abs() < 1e-4);
+
+    // Undo/redo across model-state activation & table edit.
+    Client::new(owner.document_host())
+        .transactions()
+        .undo()
+        .unwrap();
+    let mass_after_undo_activate = Client::new(owner.document_host())
+        .analysis()
+        .mass_properties(&Default::default())
+        .unwrap();
+    assert!((mass_after_undo_activate.volume_mm3 - vol_5_mm3).abs() < 1e-2);
+
+    Client::new(owner.document_host())
+        .transactions()
+        .undo()
+        .unwrap();
+    let mass_after_undo_table = Client::new(owner.document_host())
+        .analysis()
+        .mass_properties(&Default::default())
+        .unwrap();
+    assert!((mass_after_undo_table.volume_mm3 - vol_0_mm3).abs() < 1e-4);
+
+    Client::new(owner.document_host())
+        .transactions()
+        .redo()
+        .unwrap();
+    let mass_after_redo_table = Client::new(owner.document_host())
+        .analysis()
+        .mass_properties(&Default::default())
+        .unwrap();
+    assert!((mass_after_redo_table.volume_mm3 - vol_5_mm3).abs() < 1e-2);
+
+    // Save, close, and reopen; verify 5-deg and 0-deg solids persist.
+    let path = document_fixture_path!("/memory/model-state-taper-4127.opd");
+    Client::new(owner.document_host())
+        .documents()
+        .save_as(&SaveDocumentAsArgs {
+            document,
+            new_full_document_name: path.into(),
+        })
+        .unwrap();
+    Client::new(owner.document_host())
+        .documents()
+        .close(&CloseDocumentArgs {
+            id: document,
+            force: true,
+        })
+        .unwrap();
+    Client::new(owner.document_host())
+        .documents()
+        .open(&OpenDocumentArgs {
+            full_document_name: path.into(),
+            ..Default::default()
+        })
+        .unwrap();
+    let reopened_copy = Client::new(owner.document_host())
+        .analysis()
+        .mass_properties(&Default::default())
+        .unwrap();
+    assert!((reopened_copy.volume_mm3 - vol_5_mm3).abs() < 1e-2);
+    Client::new(owner.document_host())
+        .model_states()
+        .activate(&RepRef { id: primary_id })
+        .unwrap();
+    let reopened_primary = Client::new(owner.document_host())
+        .analysis()
+        .mass_properties(&Default::default())
+        .unwrap();
+    assert!((reopened_primary.volume_mm3 - vol_0_mm3).abs() < 1e-4);
+}

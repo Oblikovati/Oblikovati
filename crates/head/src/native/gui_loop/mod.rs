@@ -267,7 +267,7 @@ impl NativeGui {
         self.backing_scale = Some(backing_scale);
         self.document_area = Some((extent, output.document_area));
         self.parameter_changed = false;
-        self.commands = Some(Box::new(commands.clone()));
+        self.commands = Some(Box::new(request.commands));
         self.notice = notice.map(str::to_owned);
         self.last_frame = Some(now);
         self.activity = output.activity;
@@ -290,12 +290,15 @@ impl NativeGui {
             ..Default::default()
         })
     }
+    pub(in crate::native) fn has_frame(&self) -> bool {
+        self.draws.is_some()
+    }
     pub(super) fn allows_ready_sketch_motion(&self, [x, y]: [i32; 2]) -> bool {
         if !self.focused
             || !self.mapped
             || self.dirty
             || self.activity.needs_frame()
-            || !self.pointer.idle()
+            || !self.pointer.viewport_owned()
             || self.last_capture.pointer
             || self.last_capture.popup
             || self.last_capture.text

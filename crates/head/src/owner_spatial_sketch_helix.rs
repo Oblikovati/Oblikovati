@@ -149,16 +149,7 @@ pub(in crate::owner) fn ray_hits_helix_body(
     tol: f64,
 ) -> Option<[f64; 3]> {
     let pts = helix.sample_points(16).ok()?;
-    for seg in pts.windows(2) {
-        if super::super::owner_sweep::ray_hits_segment(ray, [seg[0], seg[1]], tol) {
-            return Some([
-                (seg[0][0] + seg[1][0]) * 0.5,
-                (seg[0][1] + seg[1][1]) * 0.5,
-                (seg[0][2] + seg[1][2]) * 0.5,
-            ]);
-        }
-    }
-    None
+    super::shared::ray_hits_polyline(ray, &pts, tol)
 }
 
 pub(in crate::owner) fn ray_hits_helix_axis(
@@ -374,39 +365,7 @@ fn push_dotted_line(
     width: f32,
     selected: bool,
 ) {
-    let steps = 16;
-    for idx in (0..steps).step_by(2) {
-        let t0 = idx as f64 / steps as f64;
-        let t1 = (idx + 1) as f64 / steps as f64;
-        let p0 = [
-            a[0] + (b[0] - a[0]) * t0,
-            a[1] + (b[1] - a[1]) * t0,
-            a[2] + (b[2] - a[2]) * t0,
-        ];
-        let p1 = [
-            a[0] + (b[0] - a[0]) * t1,
-            a[1] + (b[1] - a[1]) * t1,
-            a[2] + (b[2] - a[2]) * t1,
-        ];
-        push_axis_seg(axes, p0, p1, color.clone(), width, selected);
-    }
+    super::shared::append_dashed_datum_segment(axes, a, b, color, width, selected, 16);
 }
 
-fn push_axis_seg(
-    axes: &mut Vec<ViewportDatumAxis>,
-    a: [f64; 3],
-    b: [f64; 3],
-    color: Rgba,
-    width: f32,
-    selected: bool,
-) {
-    let item = ViewportDatumAxis {
-        endpoints: [a, b],
-        color,
-        width,
-        selected,
-    };
-    if item.validate().is_ok() {
-        axes.push(item);
-    }
-}
+use crate::owner::owner_blend::owner_spatial_sketch::push_axis_seg;

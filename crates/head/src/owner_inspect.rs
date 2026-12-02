@@ -7,36 +7,25 @@ mod measure_block;
 mod measure_block_points;
 #[path = "owner_inspect/measure_projection.rs"]
 mod measure_projection;
+#[path = "owner_inspect/region_properties.rs"]
+mod region_properties;
 use super::*;
 use crate::{
     HeadWindow,
-    sketch_inspect::{
-        measure::{MeasureContext, MeasurePick, SketchMeasureState, measure_rows},
-        region_properties::{SketchRegionState, region_result_rows},
-    },
+    sketch_inspect::measure::{MeasureContext, MeasurePick, SketchMeasureState, measure_rows},
     sketch_tool::SketchToolState,
 };
 use measure_projection::first_near;
-use oblikovati_gui::{GuiInspectAction, GuiMeasurePanel, GuiRegionPanel};
+use oblikovati_gui::{GuiInspectAction, GuiMeasurePanel};
 use oblikovati_model::sketch::SketchPlane;
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportPhysicalKey};
 
 /// A vertex is a selection of its own within this reach of the pointer, in pixels.
 const VERTEX_REACH: f64 = 4.;
 /// A line's midpoint is too, nearer in: a short segment's middle is also where it is clicked.
 const MIDPOINT_REACH: f64 = 3.;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Accept a typed value into its dimension, one history step; an error keeps the old value.
     pub(super) fn edit_dimension_value(
         &mut self,
@@ -69,45 +58,38 @@ impl<
         }
         let pending = self.dimension_state().and_then(|tool| {
             let owned = tool.committed.as_ref()?;
-            (owned.sketch == value.sketch && owned.constraint == value.constraint)
-                .then_some((tool.serial, owned.expression.clone()))
+            let kind = tool
+                .proposal
+                .as_ref()
+                .map(|p| p.kind.clone())
+                .unwrap_or_default();
+            (owned.sketch == value.sketch && owned.constraint == value.constraint).then_some((
+                tool.serial,
+                owned.expression.clone(),
+                kind,
+            ))
         });
-        if let Some((id, _)) = &pending {
+        if let Some((id, _, _)) = &pending {
             self.checked_dimension_draft(*id)?;
         }
-        if pending
-            .as_ref()
-            .is_none_or(|(_, original)| *original != value.expression)
+        let record_unchanged = pending.as_ref().is_some_and(|(_, original, kind)| {
+            *original == value.expression
+                && kind == oblikovati_api::types::DIM_CONSTRAINT_ANGLE.0.as_ref()
+        });
+        if record_unchanged
+            || pending
+                .as_ref()
+                .is_none_or(|(_, original, _)| *original != value.expression)
         {
             let auto_scale =
                 pending.is_some() && self.sketch_options.auto_scale_on_initial_dimension;
-            self.files
-                .commands(edit.document)
-                .map_err(|cause| cause.to_string())?
-                .edit_sketch_dimension_auto_scale(
-                    oblikovati_model::document_sketch::DocumentSketchId(value.sketch),
-                    oblikovati_model::sketch::SketchConstraintId(value.constraint),
-                    &oblikovati_model::history::SketchDimensionEdit {
-                        target_expression: Some(value.expression.clone()),
-                        resolve_once: false,
-                        reference: None,
-                        drive_limits: None,
-                    },
-                    auto_scale,
-                )
-                .map_err(|cause| cause.to_string())?;
+            self.commit_dimension_value_edit(edit.document, value, auto_scale, record_unchanged)?;
         }
-        if let Some((id, _)) = pending {
-            let linear = self
-                .dimension_state()
-                .and_then(|tool| tool.proposal.as_ref())
-                .is_some_and(|proposal| {
-                    proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_DISTANCE.0.as_ref()
-                        || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_OFFSET.0.as_ref()
-                        || proposal.kind == oblikovati_api::types::DIM_CONSTRAINT_RADIUS.0.as_ref()
-                });
+        if let Some((id, _, kind)) = pending {
             self.reset_dimension_draft(id)?;
-            if !linear && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() {
+            if !crate::sketch_dimension::single_escape_dimension_kind(&kind)
+                && let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut()
+            {
                 tool.escape_once_after_accept = true;
             }
         } else if self.dimension_state().is_some() {
@@ -131,19 +113,44 @@ impl<
             StartMeasure => self.start_part_measure()?,
             OpenRegionProperties => self.open_region_properties()?,
             CalculateRegions => self.calculate_regions()?,
+            SetRegionDualUnits(dual_units) => self.set_region_dual_units(dual_units)?,
+            ActivateRegionClickToAdd => self.activate_region_click_to_add()?,
             FinishMeasure | FinishRegionProperties => {
+                if matches!(self.sketch_tool, Some(SketchToolState::Region(_))) {
+                    self.part_scenes.invalidate_presentation();
+                }
                 self.sketch_tool = None;
                 self.part_measure = None;
                 self.command_notice = Some(DesktopCommandNotice::Ready);
             }
             SetDegreesOfFreedomShown(s) => self.set_degrees_of_freedom_shown(s)?,
             SetConstraintsShown(shown) => self.set_constraints_shown(shown)?,
+            SketchDoctor(action) => {
+                self.sketch_doctor_from_gui(action)?;
+            }
         }
         Ok(true)
     }
     /// At Ready, M starts Measure and F8 and F9 show and hide every relation's mark; while a
     /// command runs these keys are that command's.
     pub(super) fn sketch_ready_key(&mut self, event: ViewportEvent) -> Result<bool, String> {
+        if self.sketch_cut_edges_ready_key(event)? {
+            return Ok(true);
+        }
+        if let ViewportEvent::Input(ViewportInput::Key {
+            key: oblikovati_viewport::ViewportKey::Cancel,
+            pressed: true,
+        }) = event
+        {
+            if self.sketch_memory.context.is_none()
+                && let Some(edit) = self.active_sketch_edit()
+            {
+                let _ = self.clear_geometric_picks(edit);
+                let _ = self.publish_selection_count(edit);
+                return Ok(true);
+            }
+            return Ok(false);
+        }
         let ViewportEvent::Input(ViewportInput::PhysicalKey {
             key,
             pressed: true,
@@ -174,6 +181,12 @@ impl<
             ViewportPhysicalKey::M => self.start_measure()?,
             ViewportPhysicalKey::F8 => self.set_constraints_shown(true)?,
             ViewportPhysicalKey::F9 => self.set_constraints_shown(false)?,
+            ViewportPhysicalKey::Escape if self.sketch_memory.context.is_none() => {
+                if let Some(edit) = self.active_sketch_edit() {
+                    let _ = self.clear_geometric_picks(edit);
+                    let _ = self.publish_selection_count(edit);
+                }
+            }
             ViewportPhysicalKey::F10 if modifiers.shift => self.open_selection_priority_menu(),
             _ => return Ok(false),
         }
@@ -182,11 +195,7 @@ impl<
     fn start_measure(&mut self) -> Result<(), String> {
         let (edit, generation) = self.capture_sketch_tool_context()?;
         self.retire_sketch_tool()?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let snapshot = session.snapshot();
         let sketch = snapshot
             .sketches
@@ -216,33 +225,6 @@ impl<
         self.placement_notice("Select geometry to measure".into());
         Ok(())
     }
-    fn open_region_properties(&mut self) -> Result<(), String> {
-        let (edit, generation) = self.capture_sketch_tool_context()?;
-        self.retire_sketch_tool()?;
-        self.sketch_tool = Some(SketchToolState::Region(Box::new(SketchRegionState {
-            edit,
-            generation,
-            loops: Vec::new(),
-            results: Vec::new(),
-        })));
-        self.placement_notice("Select a closed region".into());
-        Ok(())
-    }
-    fn calculate_regions(&mut self) -> Result<(), String> {
-        let Some(SketchToolState::Region(tool)) = self.sketch_tool.as_ref() else {
-            return Ok(());
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let rows = region_result_rows(&tool.loops, session.snapshot().parameters.units());
-        if let Some(SketchToolState::Region(tool)) = self.sketch_tool.as_mut() {
-            tool.results = rows;
-        }
-        Ok(())
-    }
     pub(super) fn gui_measure_panel(&self) -> Option<GuiMeasurePanel> {
         if let Some(SketchToolState::Measure(tool)) = self.sketch_tool.as_ref() {
             return Some(GuiMeasurePanel {
@@ -250,15 +232,6 @@ impl<
             });
         }
         self.gui_part_measure()
-    }
-    pub(super) fn gui_region_panel(&self) -> Option<GuiRegionPanel> {
-        let Some(SketchToolState::Region(tool)) = self.sketch_tool.as_ref() else {
-            return None;
-        };
-        Some(GuiRegionPanel {
-            loops: tool.loop_names(),
-            results: tool.results.clone(),
-        })
     }
     pub(super) fn measure_candidate(
         &self,
@@ -271,11 +244,7 @@ impl<
         {
             return Ok(None);
         }
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let pick = measure_block::target(session.snapshot(), edit, pixel, window)?;
         let pick = pick.filter(|candidate| match self.sketch_tool.as_ref() {
             Some(SketchToolState::Measure(tool)) => !tool.picks.contains(candidate),
@@ -338,86 +307,21 @@ impl<
                 tool.edit.sketch
             ));
         }
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let snapshot = session.snapshot();
-        // A click on nothing starts the selection over, as Done would without closing the panel.
         let Some(pick) = measure_block::target(snapshot, tool.edit, pixel, window)? else {
-            tool.picks.clear();
-            tool.rows.clear();
+            super::sketch_tools_gui::sketch_image::props::measure_image_miss(
+                snapshot, tool, pixel, window,
+            );
             return Ok(true);
         };
         tool.add_pick(pick);
         tool.rows = measure_block::rows(snapshot, tool.edit, &tool.picks)?;
         Ok(true)
     }
-    /// One event while Region Properties is open; a press accepts or releases the loop under it.
-    pub(super) fn process_region_event(
-        &mut self,
-        mut tool: Box<SketchRegionState>,
-        event: ViewportEvent,
-        window: &dyn HeadWindow,
-    ) -> bool {
-        if ends_inspection(event) {
-            self.command_notice = Some(DesktopCommandNotice::Ready);
-            return true;
-        }
-        let changed = match selection_pixel(event) {
-            Some(pixel) => self
-                .region_press(&mut tool, pixel, window)
-                .unwrap_or_else(|cause| {
-                    self.command_notice = Some(DesktopCommandNotice::SelectionFailed { cause });
-                    true
-                }),
-            None => false,
-        };
-        self.sketch_tool = Some(SketchToolState::Region(tool));
-        changed
-    }
-    fn region_press(
-        &self,
-        tool: &mut SketchRegionState,
-        pixel: [i32; 2],
-        window: &dyn HeadWindow,
-    ) -> Result<bool, String> {
-        let Some(point) = window.sketch_point(pixel, tool.edit.plane)? else {
-            return Ok(false);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
-        let region = oblikovati_martensite::sketch_region::sketch_region_at(geometry, point)
-            .map_err(|cause| cause.to_string())?;
-        let Some(region) = region else {
-            return Ok(false);
-        };
-        tool.toggle_loop(region);
-        Ok(true)
-    }
 }
 fn ends_inspection(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::owner_shared::is_cancel_key(event)
 }
 fn selection_pixel(event: ViewportEvent) -> Option<[i32; 2]> {
     match event {

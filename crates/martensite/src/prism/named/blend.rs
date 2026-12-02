@@ -10,8 +10,11 @@ use oblikovati_model::identity::ReferenceEnvelope;
 mod chamfer_v2;
 mod combine;
 mod delete_face;
+mod diagnostics;
 mod direct_edit;
 mod draft;
+mod draft_fallback;
+mod draft_fallback_geom;
 mod extend_surface;
 mod extend_surface_geom;
 pub(super) mod extrusion_boolean;
@@ -19,6 +22,8 @@ mod fillet_topology;
 mod fillet_v2;
 pub(super) mod finish;
 mod hole;
+pub(in crate::prism::named) mod incremental_check;
+mod input_helpers;
 pub(super) mod mark;
 mod repair_bodies;
 mod repair_bodies_diag;
@@ -72,6 +77,7 @@ pub struct BlendCandidate {
     inherited_splits: SplitTopologyNames,
     document: DocumentGuid,
     scope: EvaluationScope,
+    cached_properties: Option<incremental_check::CachedBooleanProperties>,
 }
 
 /// The kernel history for one exact named input entity.
@@ -85,6 +91,41 @@ pub struct BlendHistoryRecord {
 }
 
 impl BlendCandidate {
+    pub(in crate::prism::named) fn standalone(
+        resolution: Option<PrismResolution>,
+        shape: Shape,
+        named_faces: &[(Vec<u8>, Shape)],
+        body_key: Vec<u8>,
+        document: DocumentGuid,
+        scope: EvaluationScope,
+    ) -> Self {
+        let history = named_faces
+            .iter()
+            .map(|(name, face)| BlendHistoryRecord {
+                name: name.clone(),
+                source: face.clone(),
+                generated: Vec::new(),
+                modified: Vec::new(),
+                deleted: false,
+                transient: false,
+            })
+            .collect();
+        Self {
+            resolution,
+            achieved_tolerance: None,
+            shape,
+            history,
+            source_bodies: vec![body_key.clone()],
+            body_parent: body_key.clone(),
+            primary_body: body_key,
+            inherited_deleted: Vec::new(),
+            inherited_splits: Default::default(),
+            document,
+            scope,
+            cached_properties: None,
+        }
+    }
+
     pub(in crate::prism::named) fn with_body_parent(mut self, key: &[u8]) -> Self {
         self.body_parent = key.to_vec();
         self
@@ -173,7 +214,7 @@ impl NamedPrismSnapshot {
         )
     }
 
-    fn blend_sources(
+    pub(in crate::prism::named) fn blend_sources(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
@@ -283,6 +324,7 @@ fn build_candidate(
         inherited_splits: input.inherited_splits,
         document,
         scope: history.evaluation_scope(),
+        cached_properties: None,
     })
 }
 
@@ -301,8 +343,9 @@ fn validate_inputs(edges: &[Vec<u8>], radius: f64) -> Result<(), String> {
 fn validate_selected_edges(sources: &[(Vec<u8>, Shape)], edges: &[Vec<u8>]) -> Result<(), String> {
     for key in edges {
         let shape = named_edge_source(sources, key)?;
+        let label = diagnostics::format_source_key_label(key, sources);
         martensite_tkbrep::topods::edge(shape)
-            .map_err(|cause| format!("blend edge {key:?}: expected an edge: {cause}"))?;
+            .map_err(|cause| format!("blend {label}: expected an edge: {cause}"))?;
     }
     Ok(())
 }
@@ -312,7 +355,12 @@ fn named_edge_source<'a>(sources: &'a [(Vec<u8>, Shape)], key: &[u8]) -> Result<
         .iter()
         .find(|(candidate, _)| candidate == key)
         .map(|(_, shape)| shape)
-        .ok_or_else(|| format!("blend edge {key:?}: expected a named edge in the source body"))
+        .ok_or_else(|| {
+            format!(
+                "blend {}: expected a named edge in the source body",
+                diagnostics::format_key_summary(key)
+            )
+        })
 }
 
 fn copy_named_sources(
@@ -321,15 +369,21 @@ fn copy_named_sources(
 ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
     sources
         .into_iter()
-        .map(|(key, shape)| {
+        .enumerate()
+        .map(|(idx, (key, shape))| {
             let copies = copier.modified(&shape).map_err(|cause| cause.to_string())?;
             if copies.len() != 1 {
+                let label = diagnostics::format_shape_label(Some(idx), &key, &shape);
                 return Err(format!(
-                    "blend input {key:?}, copies {}: expected one detached entity",
+                    "blend input {label}, copies {}: expected one detached entity",
                     copies.len()
                 ));
             }
-            Ok((key, copies.first().expect("one verified copy").clone()))
+            let copied = copies.first().cloned().ok_or_else(|| {
+                let label = diagnostics::format_shape_label(Some(idx), &key, &shape);
+                format!("blend input {label}: expected one detached entity")
+            })?;
+            Ok((key, copied))
         })
         .collect()
 }
@@ -356,12 +410,16 @@ fn construct_fillet(
         .map_err(|cause| cause.to_string())?;
     for key in edges {
         let shape = named_edge_source(sources, key)?;
+        let label = diagnostics::format_source_key_label(key, sources);
         let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
         maker.add_with_radius(radius, &edge).map_err(|cause| {
-            format!("fillet edge {key:?}, radius {radius}: expected an admissible fillet: {cause}")
+            format!(
+                "fillet {label}, radius {:.2} mm: expected an admissible fillet: {cause}",
+                radius * 10.0
+            )
         })?;
     }
-    finish_blend(&mut maker, sources, "fillet", radius)
+    diagnostics::finish_fillet_blend(&mut maker, sources, edges, radius)
 }
 
 fn construct_chamfer(
@@ -373,34 +431,16 @@ fn construct_chamfer(
     let mut maker = BRepFilletAPIMakeChamfer::new(body).map_err(|cause| cause.to_string())?;
     for key in edges {
         let shape = named_edge_source(sources, key)?;
+        let label = diagnostics::format_source_key_label(key, sources);
         let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
         maker.add_with_dist(distance, &edge).map_err(|cause| {
             format!(
-                "chamfer edge {key:?}, distance {distance}: expected an admissible chamfer: {cause}"
+                "chamfer {label}, distance {:.2} mm: expected an admissible chamfer: {cause}",
+                distance * 10.0
             )
         })?;
     }
-    finish_blend(&mut maker, sources, "chamfer", distance)
-}
-
-fn finish_blend(
-    maker: &mut impl BRepBuilderAPIMakeShape,
-    sources: &[(Vec<u8>, Shape)],
-    operation: &str,
-    distance: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
-    let shape = maker
-        .shape()
-        .map_err(|cause| {
-            format!("{operation} distance {distance}: expected a completed shape: {cause}")
-        })?
-        .clone();
-    crate::checked_shape::require_geometry(&shape, operation).map_err(|cause| cause.to_string())?;
-    let history = sources
-        .iter()
-        .map(|(name, source)| history_record(maker, name, source))
-        .collect::<Result<_, _>>()?;
-    Ok((shape, history))
+    diagnostics::finish_chamfer_blend(&mut maker, sources, edges, distance)
 }
 
 fn history_record(

@@ -19,7 +19,25 @@ pub(crate) fn copy_object_menu(
     if !browser.copy_object_edits.contains_key(&feature.id) {
         return false;
     }
-    let redefine = GuiShellAction::CopyObject(GuiCopyObjectAction::OpenRedefine(feature.id));
+    draw_redefine_and_feature_footer(
+        ui,
+        state,
+        feature,
+        GuiShellAction::CopyObject(GuiCopyObjectAction::OpenRedefine(feature.id)),
+        view,
+        actions,
+    );
+    true
+}
+
+pub(crate) fn draw_redefine_and_feature_footer(
+    ui: &Ui,
+    state: &GuiCommandState,
+    feature: &GuiBrowserFeature,
+    redefine: GuiShellAction,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
     if ui
         .menu_item_config("Redefine")
         .enabled(redefine.enabled(state))
@@ -38,5 +56,4 @@ pub(crate) fn copy_object_menu(
     if ui.menu_item("Find in Window") {
         find_in_window(view, ui, actions);
     }
-    true
 }

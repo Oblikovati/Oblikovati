@@ -21,6 +21,8 @@ mod loading;
 mod loft;
 #[path = "owner_offset_plane.rs"]
 mod offset_plane;
+#[path = "owner_shared.rs"]
+mod owner_shared;
 #[path = "owner_sketch_text.rs"]
 pub(crate) mod sketch_text;
 #[path = "owner_sketch_tools.rs"]
@@ -150,6 +152,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     datum_bounds_cache: Option<datum_overlay::DatumBoundsCache>,
     transient_brep: oblikovati_martensite::TransientBrepRegistry,
     document_loading: Option<loading::DocumentLoadingOverlay>,
+    pending_express_opens: std::collections::VecDeque<oblikovati_api::wire::OpenDocumentArgs>,
     work_plane_overlays_hidden: bool,
     window_captures: Option<crate::DesktopWindowCaptures>,
     model_state_table_cache: model_state_table::ModelStateTableCache,
@@ -182,7 +185,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     extrusion_draft_preview: Option<oblikovati_gui::GuiExtrudePreview>,
     extrusion_profile_pick: Option<oblikovati_gui::GuiExtrudeProfileHit>,
     extrusion_profile_hover: Option<owner_extrusion::ProfileHover>,
-    extrusion_handle_axis: Option<[[f64; 3]; 2]>,
+    extrusion_handle_axis: Option<owner_extrusion_preview::ExtrudeHandleAxes>,
     extrusion_distance_validation: Option<(u64, oblikovati_gui::GuiExtrudeDistanceValidation)>,
     offset_plane_validation: Option<oblikovati_gui::GuiOffsetPlaneValidation>,
     component_preview: Option<owner_extrusion_preview::ComponentPreview>,
@@ -198,20 +201,19 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     )>,
     sketch_tool: Option<crate::sketch_tool::SketchToolState>,
     text_preset_links: sketch_text::TextPresetLinks,
-    pattern_preview: Option<(
-        crate::HeadSketchEdit,
-        u64,
-        oblikovati_viewport::ViewportSketchPreview,
-    )>,
+    pattern_preview: Option<sketch_pattern::PatternPreview>,
     pattern_result: Option<(u64, bool)>,
+    pattern_ui: sketch_pattern::SketchPatternOwnerUi,
     dimension_serial: u64,
     dimension_properties_target: Option<(u64, u64, u64, u64)>,
+    decimal_comma: bool,
     sketch_formats: oblikovati_api::types::SketchFormatModes,
+    sketch_geometry_format: sketch_formats::geometry_format::SketchGeometryFormatOwner,
     sketch_memory: owner_precise_input::SketchCommandMemory,
     sketch_pick_cue: Option<sketch_pick_cue::SketchPickCue>,
     model_pick_cue: Option<model_pick_cue::ModelPickCue>,
     block_selection: Option<crate::HeadSketchEdit>,
-    block_created: Option<String>,
+    block_dialog: sketch_block::BlockDialogState,
     opened_hidden_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
     model_face: Option<browser_selection::ChosenModelFace>,
     model_edges: Vec<browser_selection::ChosenModelEdge>,
@@ -287,6 +289,7 @@ impl<
             datum_bounds_cache: None,
             transient_brep: Default::default(),
             document_loading: None,
+            pending_express_opens: std::collections::VecDeque::new(),
             work_plane_overlays_hidden: false,
             window_captures: None,
             files,
@@ -323,11 +326,12 @@ impl<
             command_notice: None,
             sketch_construction: Default::default(),
             sketch_formats: Default::default(),
+            sketch_geometry_format: Default::default(),
             sketch_memory: Default::default(),
             sketch_pick_cue: None,
             model_pick_cue: None,
             block_selection: None,
-            block_created: None,
+            block_dialog: Default::default(),
             opened_hidden_sketch: None,
             model_face: None,
             model_edges: Vec::new(),
@@ -353,8 +357,10 @@ impl<
             text_preset_links: Default::default(),
             pattern_preview: None,
             pattern_result: None,
+            pattern_ui: Default::default(),
             dimension_serial: 0,
             dimension_properties_target: None,
+            decimal_comma: false,
             parked_sketch_edits: Default::default(),
             sketch_edit: None,
         }
@@ -392,71 +398,6 @@ impl<
         self.dispatch.close();
         self.files
     }
-    fn finish_owner_poll(&mut self, serviced: usize) -> Result<crate::HeadWorkStatus, String> {
-        let changed = self.factory.take_changed() || serviced != 0;
-        let changed = self.synchronize_sketch_edit() || changed;
-        let changed = self.synchronize_model_pick_cue() || changed;
-        let changed = self.retire_stale_face_properties() || changed;
-        let pending = self.dispatch.pending().map_err(|error| error.to_string())? != 0;
-        Ok(crate::HeadWorkStatus {
-            changed,
-            pending,
-            wake_after: None,
-        })
-    }
-    fn drain_calls(
-        &mut self,
-        budget: usize,
-        display: Option<&mut dyn oblikovati_automation::PartViewDisplayAccess>,
-    ) -> Result<usize, String> {
-        let editing = self.sketch_inspection_edit();
-        let host = owner_host::borrowed_host(
-            &mut self.files,
-            &mut self.guids,
-            &self.version,
-            &mut self.factory,
-            &mut self.part_scenes,
-            &self.sketch_construction,
-            &mut self.window_captures,
-        )
-        .with_drawing_views(&self.drawing_projection_access)
-        .with_sketch_edit(editing)
-        .with_marking_menus(&mut self.marking_menus)
-        .with_keymap(&mut self.keymap)
-        .with_color_schemes(&mut self.color_schemes)
-        .with_startup_projection(self.sketch_options.auto_project_origin);
-        let host = match self.part_store.as_mut() {
-            Some(store) => host.with_part_preferences(store.as_mut()),
-            None => host,
-        };
-        let host = match self.marking_store.as_mut() {
-            Some(store) => host.with_marking_store(store.as_mut()),
-            None => host,
-        };
-        let host = match self.keymap_store.as_mut() {
-            Some(store) => host.with_keymap_store(store.as_mut()),
-            None => host,
-        };
-        let host = match &self.extrusion_access {
-            Some(backend) => host.with_extrusion(backend),
-            None => host,
-        };
-        let host = match &self.fillet_access {
-            Some(backend) => host.with_fillet(backend),
-            None => host,
-        };
-        let host = match &self.themes {
-            Some(library) => host.with_themes(library),
-            None => host,
-        };
-        let host = match display {
-            Some(display) => host.with_part_view_display(display),
-            None => host,
-        };
-        self.dispatch
-            .drain(budget, &host)
-            .map_err(|error| error.to_string())
-    }
 }
 #[path = "owner_themes.rs"]
 mod application_themes;
@@ -474,6 +415,8 @@ pub(crate) mod owner_extrusion;
 mod owner_extrusion_preview;
 #[path = "owner_host.rs"]
 mod owner_host;
+#[path = "owner_poll.rs"]
+mod owner_poll;
 #[path = "owner_prompts.rs"]
 mod owner_prompts;
 #[path = "owner_shortcuts.rs"]

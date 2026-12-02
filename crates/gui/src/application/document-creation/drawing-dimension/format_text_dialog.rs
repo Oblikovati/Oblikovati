@@ -1,19 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Format Text dialog for editing a drawing dimension member's text template.
-use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
-use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
+use crate::{GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
 use oblikovati_model::drawing::DrawingDimensionDefinition;
 
 pub(crate) const DIM_FORMAT_TEXT_WINDOW: &str = "Format Text###drawing-dim-format-text";
 const WINDOW_WIDTH: f32 = 420.0;
 const WINDOW_HEIGHT: f32 = 310.0;
-const PRESETS: [&str; 1] = ["No Preset"];
-const FONTS: [&str; 3] = ["ISOPEUR", "Arial", "Tahoma"];
-const SIZES: [&str; 4] = ["2.5 mm", "3.5 mm", "5.0 mm", "7.0 mm"];
-const PROP_TYPES: [&str; 2] = ["Dimension Properties", "Sheet Properties"];
-const PROP_NAMES: [&str; 3] = ["VALUE", "SCALE", "SHEET"];
 
 /// Owns the dockable Format Text editor opened from a baseline dimension set member's Text action.
 pub(crate) struct DimensionFormatTextDialog {
@@ -50,24 +45,41 @@ impl Default for DimensionFormatTextDialog {
     }
 }
 
-impl DockableWindow for DimensionFormatTextDialog {}
+macro_rules! impl_dim_dock_dialog {
+    ($ty:ty, $window:expr) => {
+        impl $ty {
+            pub(crate) fn register_dockable(
+                &self,
+                registry: &mut crate::dockable_lifecycle::DockRegistry,
+            ) -> Result<(), String> {
+                registry.register::<Self>($window, &self.dock_state)
+            }
+
+            pub(crate) fn is_open(&self) -> bool {
+                self.open && self.working.is_some()
+            }
+
+            pub(crate) fn sync_before_docking(&mut self, state: &crate::GuiCommandState) {
+                if self.open && self.document != state.document {
+                    self.close();
+                }
+                self.dock_state.set_open(self.is_open());
+            }
+
+            pub(crate) fn close(&mut self) {
+                self.open = false;
+                self.working = None;
+                self.document = None;
+            }
+        }
+    };
+}
+pub(super) use impl_dim_dock_dialog;
+
+impl crate::dockable_window::DockableWindow for DimensionFormatTextDialog {}
+impl_dim_dock_dialog!(DimensionFormatTextDialog, DIM_FORMAT_TEXT_WINDOW);
 
 impl DimensionFormatTextDialog {
-    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(DIM_FORMAT_TEXT_WINDOW, &self.dock_state)
-    }
-
-    pub(crate) fn is_open(&self) -> bool {
-        self.open && self.working.is_some()
-    }
-
-    pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
-        if self.open && self.document != state.document {
-            self.close();
-        }
-        self.dock_state.set_open(self.is_open());
-    }
-
     pub(crate) fn open_for(&mut self, document: u64, mut dimension: DrawingDimensionDefinition) {
         if dimension.text_template.is_empty() {
             dimension.text_template = "<<>>".into();
@@ -75,12 +87,6 @@ impl DimensionFormatTextDialog {
         self.document = Some(document);
         self.working = Some(dimension);
         self.open = true;
-    }
-
-    pub(crate) fn close(&mut self) {
-        self.open = false;
-        self.working = None;
-        self.document = None;
     }
 
     pub(crate) fn draw(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) -> bool {
@@ -99,32 +105,18 @@ impl DimensionFormatTextDialog {
             )
             .begin();
         if let Some(_win) = _token {
-            ui.set_next_item_width(150.0);
-            ui.combo_simple_string("Preset", &mut self.preset, &PRESETS);
-            ui.separator();
-            ui.set_next_item_width(120.0);
-            ui.combo_simple_string("Font", &mut self.font, &FONTS);
-            ui.same_line();
-            ui.set_next_item_width(85.0);
-            ui.combo_simple_string("Size", &mut self.size, &SIZES);
-            ui.checkbox("Bold", &mut self.bold);
-            ui.same_line();
-            ui.checkbox("Italic", &mut self.italic);
-            ui.same_line();
-            ui.checkbox("Underline", &mut self.underline);
-            ui.separator();
-            ui.set_next_item_width(150.0);
-            ui.combo_simple_string("Type", &mut self.prop_type, &PROP_TYPES);
-            ui.same_line();
-            ui.set_next_item_width(95.0);
-            ui.combo_simple_string("Property", &mut self.prop_name, &PROP_NAMES);
-            ui.same_line();
-            if ui.button("Add Parameter")
-                && let Some(dim) = self.working.as_mut()
-            {
-                let token = PROP_NAMES[self.prop_name];
-                dim.text_template.push_str(&format!("<{token}>"));
-            }
+            super::leader_text::format_text_dialog::draw_format_text_toolbar(
+                ui,
+                &mut self.preset,
+                &mut self.font,
+                &mut self.size,
+                &mut self.bold,
+                &mut self.italic,
+                &mut self.underline,
+                &mut self.prop_type,
+                &mut self.prop_name,
+                self.working.as_mut().map(|d| &mut d.text_template),
+            );
             ui.separator();
             if let Some(dim) = self.working.as_mut() {
                 ui.input_text_multiline(

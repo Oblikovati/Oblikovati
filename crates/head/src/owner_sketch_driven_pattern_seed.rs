@@ -104,50 +104,8 @@ pub(super) fn request_to_inputs(
     })
 }
 
-fn body_label(
-    snapshot: &DocumentSnapshot,
-    evaluation: Option<&PartFeatureEvaluation<NamedSolid, EvaluationFailure>>,
-    history: &DocumentEditHistory,
-    guid: DocumentGuid,
-    key: &[u8],
-) -> String {
-    let hex = encode_hex(key);
-    if let Some(name) = snapshot.body_names.get(&hex) {
-        return name.clone();
-    }
-    if let Some(eval) = evaluation {
-        let mut solid_idx = 0usize;
-        for (_, body) in eval.ordered_body_outputs() {
-            if body.is_surface() {
-                continue;
-            }
-            solid_idx += 1;
-            if body
-                .body_reference_key(history, guid)
-                .is_ok_and(|k| k == key)
-            {
-                return format!("Solid{solid_idx}");
-            }
-        }
-    }
-    "1 Solid".to_string()
-}
+use crate::owner::owner_blend::owner_mirror::seed::body_label;
 
 pub(super) fn decode_hex(hex: &str) -> Result<Vec<u8>, String> {
-    if !hex.len().is_multiple_of(2) {
-        return Err(format!(
-            "sketch driven pattern body key {hex:?}: expected even hex length"
-        ));
-    }
-    (0..hex.len())
-        .step_by(2)
-        .map(|i| {
-            u8::from_str_radix(&hex[i..i + 2], 16)
-                .map_err(|cause| format!("sketch driven pattern body key {hex:?}: {cause}"))
-        })
-        .collect()
-}
-
-pub(super) fn encode_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    crate::owner::owner_shared::decode_hex_key(hex)
 }

@@ -125,6 +125,7 @@ pub struct ResolvedSlot {
     pub rotation_deg: f64,
     pub depth: Option<f64>,
     pub termination_surface: Option<HoleTerminationSurface>,
+    pub termination_work_plane: Option<([f64; 3], [f64; 3])>,
     pub seat: ResolvedSlotSeat,
     pub end_mill: SlotEndMill,
     pub direction_flipped: bool,
@@ -157,6 +158,11 @@ impl SlotDefinition {
         validate_length_source(recipe.width, "slot width")?;
         if let HoleExtent::Distance(depth) = recipe.extent {
             validate_length_source(depth, "slot depth")?;
+        }
+        if let HoleExtent::ToSurface(HoleTerminationSurface::WorkPlane(id)) = &recipe.extent
+            && id.0 == 0
+        {
+            return Err("slot termination work plane: expected nonzero feature id".into());
         }
         match &recipe.seat {
             SlotSeat::None => {}
@@ -214,6 +220,9 @@ impl SlotDefinition {
         }
         if let HoleExtent::Distance(DatumLength::Parameter(id)) = self.recipe.extent {
             keys.insert(FeatureReadKey::Parameter(id));
+        }
+        if let HoleExtent::ToSurface(HoleTerminationSurface::WorkPlane(id)) = &self.recipe.extent {
+            keys.insert(FeatureReadKey::Feature(*id));
         }
         if let HolePosition::ModelPoint(coords) = self.recipe.position {
             for c in coords {
@@ -318,6 +327,7 @@ impl SlotDefinition {
             rotation_deg: self.recipe.rotation_deg,
             depth,
             termination_surface,
+            termination_work_plane: None,
             seat,
             end_mill: self.recipe.end_mill,
             direction_flipped: self.recipe.direction_flipped,
@@ -326,19 +336,30 @@ impl SlotDefinition {
     }
 }
 
-fn validate_length_source(length: DatumLength, label: &str) -> Result<(), String> {
+pub(crate) fn validate_length_source_with_zero(
+    length: DatumLength,
+    label: &str,
+    allow_zero: bool,
+) -> Result<(), String> {
     length
         .validate_source()
         .map_err(|cause| format!("{label} {length:?}: expected finite length source: {cause}"))?;
     if length.parameter() == Some(0) {
         return Err(format!("{label}: expected nonzero parameter id"));
     }
-    if let DatumLength::Constant(v) = length
-        && (!v.is_finite() || v <= 0.0)
-    {
-        return Err(format!("{label} {v}: expected finite positive length"));
+    if let DatumLength::Constant(v) = length {
+        if allow_zero && (!v.is_finite() || v < 0.0) {
+            return Err(format!("{label} {v}: expected finite nonnegative length"));
+        }
+        if !allow_zero && (!v.is_finite() || v <= 0.0) {
+            return Err(format!("{label} {v}: expected finite positive length"));
+        }
     }
     Ok(())
+}
+
+fn validate_length_source(length: DatumLength, label: &str) -> Result<(), String> {
+    validate_length_source_with_zero(length, label, false)
 }
 
 fn positive(

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transient cue tied to an exact selected face and document generation (#4048).
-use super::*;
 use crate::part_scene::pick_candidates::{PickCandidate, PickTarget};
 use oblikovati_viewport::{ViewportEvent, ViewportInput};
 
@@ -13,15 +12,7 @@ pub(super) struct ModelPickCue {
     label_visible: bool,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn face_cue_from_hit(
         &self,
         document: u64,
@@ -35,11 +26,7 @@ impl<
         else {
             return Ok(None);
         };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         Ok(Some(ModelPickCue {
             document,

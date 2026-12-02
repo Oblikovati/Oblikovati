@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document-loading progress modal lifecycle on the desktop owner.
-use super::*;
 use oblikovati_gui::GuiDocumentLoadingState;
 use std::path::Path;
 
@@ -33,15 +32,7 @@ impl DocumentLoadingOverlay {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn begin_document_loading(&mut self, path: &str) {
         self.document_loading = Some(DocumentLoadingOverlay::for_path(path));
     }

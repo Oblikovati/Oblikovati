@@ -5,7 +5,7 @@ use super::base_view_modals::BaseViewModals;
 use super::base_view_tabs::style_index;
 use super::drawing_break_out_overlay::find_view;
 use super::drawing_sheet_hit_test::hit_test_view;
-use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use crate::{
     GuiCommandState, GuiDrawingOverlayAction, GuiDrawingOverlayCreateRequest,
@@ -83,42 +83,21 @@ impl Default for OverlayViewDialog {
     }
 }
 
-impl DockableWindow for OverlayViewDialog {}
+impl crate::dockable_window::DockableWindow for OverlayViewDialog {}
+super::base_view_tabs::impl_drawing_stage_dialog!(
+    OverlayViewDialog,
+    OverlayStage,
+    WINDOW_TITLE,
+    extra_needs_frame: |this| this.modals.needs_frame()
+);
 
 impl OverlayViewDialog {
-    pub(super) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(WINDOW_TITLE, &self.dock_state)
-    }
-
-    pub(super) fn is_active(&self) -> bool {
-        !matches!(self.stage, OverlayStage::Idle)
-    }
-
-    pub(super) fn is_form_open(&self) -> bool {
-        matches!(
-            self.stage,
-            OverlayStage::Create { .. } | OverlayStage::Edit { .. }
-        )
-    }
-
-    pub(super) fn needs_frame(&self) -> bool {
-        self.is_active() || self.modals.needs_frame() || self.redraw_frames > 0
-    }
-
     pub(crate) fn cancel(&mut self) {
         if self.is_active() {
             self.redraw_frames = 2;
         }
         self.stage = OverlayStage::Idle;
         self.document = None;
-    }
-
-    pub(super) fn sync_before_docking(&mut self, state: &GuiCommandState) {
-        self.redraw_frames = self.redraw_frames.saturating_sub(1);
-        if self.is_active() && self.document != state.document {
-            self.cancel();
-        }
-        self.dock_state.set_open(self.is_form_open());
     }
 
     pub(super) fn status_prompt(&self) -> Option<&'static str> {

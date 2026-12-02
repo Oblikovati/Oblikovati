@@ -88,6 +88,15 @@ impl BlendNamedTopology {
         key: &[u8],
     ) -> Result<PrismTopologySummary, String> {
         let shape = self.bindings.bind(history, document, key, 4)?;
+        if shape.is_same(&self.shape) {
+            if let Some(cached) = self.cached_topology_summary.get() {
+                return Ok(cached.clone());
+            }
+            let summary = super::super::super::report::topology_summary(shape)
+                .map_err(|cause| cause.to_string())?;
+            let _ = self.cached_topology_summary.set(summary.clone());
+            return Ok(summary);
+        }
         super::super::super::report::topology_summary(shape).map_err(|cause| cause.to_string())
     }
 
@@ -105,7 +114,8 @@ impl BlendNamedTopology {
         let area = properties.mass();
         if !area.is_finite() || area <= 0. {
             return Err(format!(
-                "face {key:?}, area {area}: expected finite positive area"
+                "face {}, area {area}: expected finite positive area",
+                super::diagnostics::format_shape_label(None, key, face)
             ));
         }
         Ok(area)
@@ -134,7 +144,8 @@ impl BlendNamedTopology {
             .kind;
         if !matches!(kind, 2 | 3) {
             return Err(format!(
-                "frame origin key {key:?}, kind {kind}: expected edge 2 or vertex 3"
+                "frame origin {}, kind {kind}: expected edge 2 or vertex 3",
+                super::diagnostics::format_key_summary(key)
             ));
         }
         let entity = self.bindings.bind(history, document, key, kind)?;
@@ -152,7 +163,8 @@ impl BlendNamedTopology {
             .kind;
         if !matches!(kind, 2 | 3) {
             return Err(format!(
-                "subentity key {key:?}, kind {kind}: expected edge 2 or vertex 3"
+                "subentity {}, kind {kind}: expected edge 2 or vertex 3",
+                super::diagnostics::format_key_summary(key)
             ));
         }
         let entity = self.bindings.bind(history, document, key, kind)?;

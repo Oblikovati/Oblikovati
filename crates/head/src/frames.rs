@@ -77,6 +77,10 @@ impl FrameControl {
     fn should_wait(&self) -> bool {
         !self.stopped() && !(self.mapped && self.pending) && self.options.frames.is_none()
     }
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn has_pending_frame(&self) -> bool {
+        self.mapped && self.pending
+    }
     fn presented(&mut self, outcome: HeadPresentation) -> Result<(), String> {
         self.summary.attempts = self.summary.attempts.checked_add(1).ok_or_else(|| {
             format!(
@@ -150,13 +154,32 @@ pub(crate) fn run_owner_frame(
 ) -> Result<crate::HeadWorkStatus, String> {
     let inputs = window.events(64)?;
     owner.observe_window_capture_extent(window.window_capture_extent()?);
-    control.pending |= process_frame_inputs(window, owner, &inputs)?;
+    let inputs_result = process_frame_inputs(window, owner, &inputs)?;
+    control.pending |= inputs_result.changed;
     let mut activity = owner.poll_window(32, window)?;
-    publish_command_notice(window, owner)?;
-    let gui = gui::advance_gui(window, owner, None)?;
+    let notice_published = publish_command_notice(window, owner)?;
+    let skip_post_gui = inputs_result.deferred_motion.is_none()
+        && inputs_result.ran_gui
+        && inputs_result.motion_only
+        && !inputs_result.had_gui_actions
+        && !activity.changed
+        && !notice_published
+        && owner
+            .sketch_motion_fast_path()
+            .is_some_and(|(_, skip)| skip);
+    let gui = if skip_post_gui {
+        HeadGuiUpdate {
+            wake_after: inputs_result.wake_after,
+            ..Default::default()
+        }
+    } else {
+        gui::advance_gui(window, owner, inputs_result.deferred_motion.as_ref())?
+    };
     control.pending |= gui.changed;
     // Deferred GUI input can dispatch after polling; drain its owner effects before idle.
-    activity.pending |= !gui.actions.is_empty() || !gui.parameter_actions.is_empty();
+    activity.pending |= !gui.actions.is_empty()
+        || !gui.parameter_actions.is_empty()
+        || inputs_result.had_gui_actions;
     activity.wake_after = earliest_wake(activity.wake_after, gui.wake_after);
     control.startup_ready = owner.startup_ready();
     control.pending |= activity.changed;
@@ -201,17 +224,37 @@ fn publish_window_capture_requests(
     window.request_window_captures(requests)?;
     Ok(true)
 }
+#[derive(Debug, Default)]
+struct FrameInputResult {
+    changed: bool,
+    ran_gui: bool,
+    motion_only: bool,
+    had_gui_actions: bool,
+    deferred_motion: Option<ViewportEvent>,
+    wake_after: Option<std::time::Duration>,
+}
+
 fn process_frame_inputs(
     window: &mut dyn HeadWindow,
     owner: &mut dyn HeadWork,
     inputs: &[ViewportEvent],
-) -> Result<bool, String> {
+) -> Result<FrameInputResult, String> {
     let mut changed = owner.process_live_window_inputs(&[], window)?;
     changed |= synchronize_sketch_view(window, owner)?;
     if inputs.is_empty() {
-        return Ok(changed);
+        return Ok(FrameInputResult {
+            changed,
+            ..Default::default()
+        });
     }
-    changed |= gui::advance_gui(window, owner, None)?.changed;
+    if changed || !window.has_gui_frame() {
+        changed |= gui::advance_gui(window, owner, None)?.changed;
+    }
+    let mut ran_gui = false;
+    let mut motion_only = true;
+    let mut had_gui_actions = false;
+    let mut deferred_motion = None;
+    let mut wake_after = None;
     let mut index = 0;
     while index < inputs.len() {
         if window.batches_navigation_motion() {
@@ -229,10 +272,32 @@ fn process_frame_inputs(
         let event = inputs[index];
         index += 1;
         if event == ViewportEvent::CloseRequested {
+            motion_only = false;
             continue;
+        }
+        if let ViewportEvent::Input(oblikovati_viewport::ViewportInput::Motion { position, .. }) =
+            event
+            && index == inputs.len()
+            && window.allows_ready_sketch_motion(position)
+            && owner
+                .sketch_motion_fast_path()
+                .is_some_and(|(_, skip)| skip)
+        {
+            changed |= gui::dispatch_frame_input(window, owner, &event)?;
+            deferred_motion = Some(event);
+            break;
+        }
+        if !matches!(
+            event,
+            ViewportEvent::Input(oblikovati_viewport::ViewportInput::Motion { .. })
+        ) {
+            motion_only = false;
         }
         let event = owner.resolve_shortcut(event);
         let gui = gui::advance_gui(window, owner, Some(&event))?;
+        ran_gui = true;
+        had_gui_actions |= !gui.actions.is_empty() || !gui.parameter_actions.is_empty();
+        wake_after = earliest_wake(wake_after, gui.wake_after);
         let shortcut = owner.take_shortcut_action();
         let shortcut = match shortcut {
             Some(
@@ -259,23 +324,34 @@ fn process_frame_inputs(
         if !gui.consumed_input {
             if gui.sketch_double_click && gui::dispatch_sketch_double_click(window, owner, event)? {
                 changed = true;
+                motion_only = false;
                 continue;
             }
             if let Some(action) = shortcut {
                 changed |= gui::dispatch_shortcut_action(window, owner, &action)?;
+                motion_only = false;
             } else {
                 let (consumed, action) = owner.accept_sketch_alias(event);
                 if let Some(action) = action {
                     changed |= gui::dispatch_gui_action(window, owner, &action)?;
+                    motion_only = false;
                 } else if consumed {
                     changed = true;
+                    motion_only = false;
                 } else {
                     changed |= gui::dispatch_frame_input(window, owner, &event)?;
                 }
             }
         }
     }
-    Ok(changed)
+    Ok(FrameInputResult {
+        changed,
+        ran_gui,
+        motion_only,
+        had_gui_actions,
+        deferred_motion,
+        wake_after,
+    })
 }
 fn checked_summary(
     summary: HeadSummary,
@@ -320,11 +396,12 @@ fn publish_owner_scene(
 fn publish_command_notice(
     window: &mut dyn HeadWindow,
     owner: &mut dyn HeadWork,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     if let Some(notice) = owner.take_command_notice() {
         window.show_command_notice(notice)?;
+        return Ok(true);
     }
-    Ok(())
+    Ok(false)
 }
 
 fn publish_sketch_preview(

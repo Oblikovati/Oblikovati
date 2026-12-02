@@ -1,23 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Fastener clearance and thread lookup tables plus client-side Hole validation.
 use super::types::{GuiHoleSeatKind, GuiHoleTermination};
-use oblikovati_model::feature::hole::{
-    HoleFastenerFit, HoleFastenerSpec, HoleKind, HoleOriginPlane, HoleTerminationSurface,
-    HoleThreadSpec,
+pub(super) use crate::feature_properties::fastener_common::{
+    CLEARANCE_FASTENER_TYPES, CLEARANCE_STANDARDS, parse_angle_deg, parse_length_mm,
 };
-
-pub(super) const CLEARANCE_STANDARDS: &[&str] =
-    &["ANSI Unified Screw Threads", "ISO Metric profile"];
-
-pub(super) const CLEARANCE_FASTENER_TYPES: &[&str] = &[
-    "Hex Head Bolt",
-    "Socket Head Cap Screw",
-    "Flat Head Machine Screw",
-];
-
-pub(super) const CLEARANCE_SIZES: &[&str] = &[
-    "#0", "#2", "#4", "#6", "#8", "#10", "1/4", "5/16", "3/8", "1/2",
-];
+use crate::feature_properties::fastener_common::{
+    common_clearance_dimensions, default_clearance_fallback,
+};
+use oblikovati_model::feature::hole::{
+    HoleFastenerFit, HoleFastenerSpec, HoleKind, HoleThreadSpec,
+};
 
 pub(super) const TAPPED_THREAD_TYPES: &[&str] = &[
     "ISO Metric profile",
@@ -89,88 +81,14 @@ pub(super) fn clearance_dimensions(
         "1/2" => (13.50, 20.60, 12.70),
         _ => (4.00, 7.00, 3.50),
     };
-    match (size, fit) {
-        ("#4", HoleFastenerFit::Close) => ("3.05 mm", "5.84 mm", "2.85 mm"),
-        ("#4", HoleFastenerFit::Normal) => ("3.26 mm", "5.84 mm", "2.85 mm"),
-        ("#4", HoleFastenerFit::Loose) => ("3.45 mm", "6.10 mm", "3.18 mm"),
-        ("#6", HoleFastenerFit::Close) => ("3.66 mm", "6.80 mm", "3.50 mm"),
-        ("#6", HoleFastenerFit::Normal) => ("3.80 mm", "6.80 mm", "3.50 mm"),
-        ("#6", HoleFastenerFit::Loose) => ("4.04 mm", "7.10 mm", "3.80 mm"),
-        ("#8", HoleFastenerFit::Close) => ("4.39 mm", "7.90 mm", "4.20 mm"),
-        ("#8", HoleFastenerFit::Normal) => ("4.50 mm", "7.90 mm", "4.20 mm"),
-        ("#8", HoleFastenerFit::Loose) => ("4.75 mm", "8.30 mm", "4.50 mm"),
-        _ => match fit {
-            HoleFastenerFit::Close if base.0 < 3.0 => ("2.20 mm", "4.40 mm", "2.20 mm"),
-            HoleFastenerFit::Loose if base.0 < 3.0 => ("2.60 mm", "4.80 mm", "2.40 mm"),
-            HoleFastenerFit::Close => ("4.80 mm", "8.80 mm", "4.60 mm"),
-            HoleFastenerFit::Normal => ("5.10 mm", "9.00 mm", "4.80 mm"),
-            HoleFastenerFit::Loose => ("5.40 mm", "9.40 mm", "5.10 mm"),
-        },
+    if let Some(dims) = common_clearance_dimensions(size, fit) {
+        return dims;
     }
-}
-
-pub(super) fn fit_label(fit: HoleFastenerFit) -> &'static str {
     match fit {
-        HoleFastenerFit::Close => "Close",
-        HoleFastenerFit::Normal => "Normal",
-        HoleFastenerFit::Loose => "Loose",
+        HoleFastenerFit::Close if base.0 < 3.0 => ("2.20 mm", "4.40 mm", "2.20 mm"),
+        HoleFastenerFit::Loose if base.0 < 3.0 => ("2.60 mm", "4.80 mm", "2.40 mm"),
+        other => default_clearance_fallback(other),
     }
-}
-
-pub(super) fn termination_label(termination: GuiHoleTermination) -> &'static str {
-    match termination {
-        GuiHoleTermination::Distance => "Distance",
-        GuiHoleTermination::ThroughAll => "Through All",
-        GuiHoleTermination::ToSurface => "To Surface",
-    }
-}
-
-pub(super) fn surface_label(surface: &HoleTerminationSurface) -> &'static str {
-    match surface {
-        HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xy) => "1 Surface (XY Plane)",
-        HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xz) => "1 Surface (XZ Plane)",
-        HoleTerminationSurface::OriginPlane(HoleOriginPlane::Yz) => "1 Surface (YZ Plane)",
-        HoleTerminationSurface::Face(_) => "1 Surface",
-    }
-}
-
-pub(super) fn parse_browser_plane(reference: &str) -> Option<HoleTerminationSurface> {
-    let lower = reference.trim().to_ascii_lowercase();
-    if lower.contains("xy") {
-        Some(HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xy))
-    } else if lower.contains("xz") {
-        Some(HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xz))
-    } else if lower.contains("yz") {
-        Some(HoleTerminationSurface::OriginPlane(HoleOriginPlane::Yz))
-    } else {
-        None
-    }
-}
-
-/// Parse a simple numeric length text (mm, cm, in) for live UI validation & diagram preview.
-pub(super) fn parse_length_mm(text: &str) -> Option<f64> {
-    let trimmed = text.trim().replace(',', ".");
-    let (num_str, factor) = if let Some(s) = trimmed.strip_suffix("mm") {
-        (s.trim(), 1.0)
-    } else if let Some(s) = trimmed.strip_suffix("cm") {
-        (s.trim(), 10.0)
-    } else if let Some(s) = trimmed.strip_suffix("in") {
-        (s.trim(), 25.4)
-    } else {
-        (trimmed.as_str(), 1.0)
-    };
-    let value: f64 = num_str.parse().ok()?;
-    (value.is_finite() && value > 0.0).then_some(value * factor)
-}
-
-pub(super) fn parse_angle_deg(text: &str) -> Option<f64> {
-    let trimmed = text
-        .trim()
-        .replace(',', ".")
-        .replace('\u{00b0}', "")
-        .replace("deg", "");
-    let value: f64 = trimmed.trim().parse().ok()?;
-    (value.is_finite() && value > 0.0 && value < 180.0).then_some(value)
 }
 
 /// Return a validation message when current Hole dialog values violate CAD constraints.
@@ -218,4 +136,30 @@ pub(super) fn validate_fields(dialog: &super::HoleDialog) -> Option<&'static str
         return Some("Drill point angle must be between 0° and 180°");
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::feature_properties::fastener_common::{parse_browser_plane, surface_label};
+    use oblikovati_model::feature::{
+        FeatureId,
+        hole::{HoleOriginPlane, HoleTerminationSurface},
+    };
+
+    #[test]
+    fn parse_browser_plane_accepts_origin_and_custom_work_planes() {
+        assert_eq!(
+            parse_browser_plane("origin/v1/xy"),
+            Some(HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xy))
+        );
+        assert_eq!(
+            parse_browser_plane("datum/v1/7"),
+            Some(HoleTerminationSurface::WorkPlane(FeatureId(7)))
+        );
+        assert_eq!(parse_browser_plane("datum/v1/0"), None);
+        assert_eq!(
+            surface_label(&HoleTerminationSurface::WorkPlane(FeatureId(7))),
+            "1 Surface (Work Plane)"
+        );
+    }
 }

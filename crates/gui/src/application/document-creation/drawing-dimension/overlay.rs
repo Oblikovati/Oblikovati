@@ -208,33 +208,7 @@ pub(crate) fn draw_overlay(
             maximum,
             dimensions,
         );
-        for edge in &tool.selected_edges {
-            for pair in edge.points_mm.windows(2) {
-                let a = screen_point(pair[0], minimum, maximum, dimensions);
-                let b = screen_point(pair[1], minimum, maximum, dimensions);
-                list.add_line(a, b, EDGE_HIGHLIGHT).thickness(3.0).build();
-            }
-        }
-        if tool.selected_edges.len() == 1
-            && let Some(mid) = tool.selected_edges[0]
-                .points_mm
-                .get(tool.selected_edges[0].points_mm.len() / 2)
-        {
-            let pos = screen_point(*mid, minimum, maximum, dimensions);
-            let badge_min = [pos[0] + 6.0, pos[1] - 18.0];
-            let badge_max = [badge_min[0] + 54.0, badge_min[1] + 16.0];
-            list.add_rect(badge_min, badge_max, [0.96, 0.98, 1.0, 0.94])
-                .filled(true)
-                .build();
-            list.add_rect(badge_min, badge_max, EDGE_HIGHLIGHT)
-                .thickness(1.0)
-                .build();
-            list.add_text(
-                [badge_min[0] + 4.0, badge_min[1] + 1.0],
-                EDGE_HIGHLIGHT,
-                "1. Edge",
-            );
-        }
+        draw_selected_edge_highlights(list, &tool.selected_edges, minimum, maximum, dimensions);
 
         if tool.selected_edges.len() >= 2
             && tool.forced_type.is_some()
@@ -389,46 +363,12 @@ pub(super) fn draw_dimension(
                 color,
             );
         }
-        DrawingDimensionKind::LinearHorizontal => {
-            let p1 = [a[0], t[1]];
-            let p2 = [b[0], t[1]];
-            list.add_line(a, p1, color).thickness(1.0).build();
-            list.add_line(b, p2, color).thickness(1.0).build();
-            list.add_line(p1, p2, color).thickness(1.25).build();
-            let d1 = if dim.first_arrowhead_inside {
-                unit_dir(p2, p1)
+        DrawingDimensionKind::LinearHorizontal | DrawingDimensionKind::LinearVertical => {
+            let (p1, p2) = if dim.kind == DrawingDimensionKind::LinearHorizontal {
+                ([a[0], t[1]], [b[0], t[1]])
             } else {
-                unit_dir(p1, p2)
+                ([t[0], a[1]], [t[0], b[1]])
             };
-            let d2 = if dim.second_arrowhead_inside {
-                unit_dir(p1, p2)
-            } else {
-                unit_dir(p2, p1)
-            };
-            draw_arrowhead(
-                list,
-                p1,
-                d1,
-                resolve_arrow(dim.first_arrowhead_style, style),
-                color,
-            );
-            draw_arrowhead(
-                list,
-                p2,
-                d2,
-                resolve_arrow(dim.second_arrowhead_style, style),
-                color,
-            );
-            if selected {
-                draw_grip(list, a, DIM_SELECTED);
-                draw_grip(list, b, DIM_SELECTED);
-                draw_grip(list, p1, DIM_SELECTED);
-                draw_grip(list, p2, DIM_SELECTED);
-            }
-        }
-        DrawingDimensionKind::LinearVertical => {
-            let p1 = [t[0], a[1]];
-            let p2 = [t[0], b[1]];
             list.add_line(a, p1, color).thickness(1.0).build();
             list.add_line(b, p2, color).thickness(1.0).build();
             list.add_line(p1, p2, color).thickness(1.25).build();
@@ -486,5 +426,41 @@ pub(super) fn draw_dimension(
     draw_formatted_text(ui, list, t, &formatted, color);
     if selected {
         draw_grip(list, t, DIM_SELECTED);
+    }
+}
+
+pub(super) fn draw_selected_edge_highlights(
+    list: &imgui::DrawListMut<'_>,
+    selected_edges: &[super::pick::PickedDrawingEdge],
+    minimum: [f32; 2],
+    maximum: [f32; 2],
+    dimensions: [f64; 2],
+) {
+    for edge in selected_edges {
+        for pair in edge.points_mm.windows(2) {
+            let a = screen_point(pair[0], minimum, maximum, dimensions);
+            let b = screen_point(pair[1], minimum, maximum, dimensions);
+            list.add_line(a, b, EDGE_HIGHLIGHT).thickness(3.0).build();
+        }
+    }
+    if selected_edges.len() == 1
+        && let Some(mid) = selected_edges[0]
+            .points_mm
+            .get(selected_edges[0].points_mm.len() / 2)
+    {
+        let pos = screen_point(*mid, minimum, maximum, dimensions);
+        let badge_min = [pos[0] + 6.0, pos[1] - 18.0];
+        let badge_max = [badge_min[0] + 54.0, badge_min[1] + 16.0];
+        list.add_rect(badge_min, badge_max, [0.96, 0.98, 1.0, 0.94])
+            .filled(true)
+            .build();
+        list.add_rect(badge_min, badge_max, EDGE_HIGHLIGHT)
+            .thickness(1.0)
+            .build();
+        list.add_text(
+            [badge_min[0] + 4.0, badge_min[1] + 1.0],
+            EDGE_HIGHLIGHT,
+            "1. Edge",
+        );
     }
 }

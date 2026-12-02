@@ -4,6 +4,57 @@ use super::{
     *,
 };
 
+#[allow(clippy::too_many_arguments)]
+pub(super) fn bind_named_faces_and_edges_section_body(
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    feature: FeatureId,
+    body: Vec<u8>,
+    shape: Shape,
+    resolution: PrismResolution,
+    achieved_tolerance: Option<PrismAchievedTolerance>,
+    faces: Vec<(Vec<u8>, Shape)>,
+    edges: Vec<(Vec<u8>, Shape)>,
+) -> Result<BlendNamedTopology, String> {
+    let vertices = incident_names(document, feature, &shape, ShapeEnum::Vertex, 3, &edges)?;
+    let subentities = faces.into_iter().chain(edges).chain(vertices).collect();
+    bind_section_body(
+        history,
+        document,
+        body,
+        shape,
+        resolution,
+        achieved_tolerance,
+        subentities,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn bind_named_faces_section_body(
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    feature: FeatureId,
+    body: Vec<u8>,
+    shape: Shape,
+    resolution: PrismResolution,
+    achieved_tolerance: Option<PrismAchievedTolerance>,
+    faces: Vec<(Vec<u8>, Shape)>,
+) -> Result<BlendNamedTopology, String> {
+    require_unique(&faces)?;
+    let edges = incident_names(document, feature, &shape, ShapeEnum::Edge, 2, &faces)?;
+    bind_named_faces_and_edges_section_body(
+        history,
+        document,
+        feature,
+        body,
+        shape,
+        resolution,
+        achieved_tolerance,
+        faces,
+        edges,
+    )
+}
+
 pub(super) fn bind_section_body(
     history: &DocumentEditHistory,
     document: DocumentGuid,
@@ -40,7 +91,9 @@ pub(super) fn bind_section_body(
         mark_overlays: Vec::new(),
         finish_face_colors: BTreeMap::new(),
         cached_properties: None,
+        cached_face_volumes: None,
         cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+        cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
     })
 }
 

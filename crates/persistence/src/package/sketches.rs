@@ -125,11 +125,6 @@ fn require_legacy_import(package: &DocumentPackage) -> Result<(), PackageCodecEr
     let Some(model) = package.root.get("model") else {
         return Ok(());
     };
-    if model.get("<<").is_some() {
-        return Err(PackageCodecError(
-            "model.<<: expected explicit fields until model YAML merges are supported".into(),
-        ));
-    }
     for name in ["sketches", "sketches3D"] {
         require_empty_legacy_sketch_section(model, name)?;
     }

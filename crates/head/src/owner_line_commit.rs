@@ -14,15 +14,7 @@ use oblikovati_model::{
 /// A new start this close to a vertex is at that vertex.
 const ACQUIRE_VERTEX_PIXELS: f64 = 12.;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Move or place with the pointer. A placing press with a start commits one segment.
     pub(super) fn line_pointer(
         &mut self,
@@ -53,11 +45,7 @@ impl<
         window: &dyn HeadWindow,
         pixel: [i32; 2],
     ) -> Result<Option<([f64; 2], SketchEntityId)>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let snapshot = session.snapshot();
         let geometry = snapshot
             .sketches
@@ -136,11 +124,7 @@ impl<
             }
             Err(super::placement::PlacementFailure::Other(error)) => return Err(error),
         };
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let generation = session.generation();
         let display_on_creation = session
             .snapshot()
@@ -198,11 +182,7 @@ impl<
         Ok(())
     }
     fn evaluate_line_fields(&self, tool: &mut SketchPlacementState) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let parameters = &session.snapshot().parameters;
         tool.evaluate_line_values(&|index, source| {
             let dimension = line_field_dimension(index);
@@ -285,12 +265,35 @@ impl<
         } else {
             session.analyze_sketch(edit.sketch)
         };
-        let extra_handle_dof = snapshot
-            .sketches
-            .get(edit.sketch)
-            .ok()
-            .map_or(0, |placed| placed.geometry().spline_handles().len() * 4);
-        Some(structure.ok()?.degrees_of_freedom + extra_handle_dof)
+        let placed = snapshot.sketches.get(edit.sketch).ok();
+        let extra_handle_dof = placed.map_or(0, |placed| {
+            placed.geometry().spline_handles().len() * 4
+                + placed.geometry().equation_curve_extra_dof()
+        });
+        let rank_tolerance = session.sketch_solve_options().rank_tolerance;
+        let block_dof: usize = placed.map_or(0, |placed| {
+            placed
+                .block_instances()
+                .iter()
+                .map(|instance| {
+                    let internal = snapshot
+                        .sketches
+                        .block_definitions()
+                        .iter()
+                        .find(|def| def.name() == instance.definition())
+                        .and_then(|def| {
+                            def.geometry()
+                                .analyze(&snapshot.parameters, rank_tolerance)
+                                .ok()
+                                .map(|a| a.degrees_of_freedom)
+                        })
+                        .unwrap_or(0);
+                    3 + internal
+                })
+                .sum()
+        });
+        let image_dof = placed.map_or(0, |placed| placed.images().len() * 4);
+        Some(structure.ok()?.degrees_of_freedom + extra_handle_dof + block_dof + image_dof)
     }
     pub(super) fn sketch_hud_enabled(&self) -> bool {
         self.sketch_options.heads_up_display

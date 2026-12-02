@@ -4,7 +4,6 @@
 mod geometry;
 
 use super::mesh::{build_box_control_cage, local_to_world};
-use crate::owner::*;
 use geometry::{
     build_distance_annotation_triangles, closest_point_to_ray, compute_distance_annotation,
 };
@@ -15,12 +14,9 @@ use oblikovati_gui::{
     GuiOriginPlaneKind,
 };
 use oblikovati_model::feature::{
-    FeatureId,
-    freeform::FreeformPrimitive,
-    part::PartFeatureDefinition,
-    work_plane::{WorkPlaneOrigin, WorkPlaneReference},
+    FeatureId, freeform::FreeformPrimitive, work_plane::WorkPlaneReference,
 };
-use oblikovati_viewport::{ViewportScene, ViewportTriangle};
+use oblikovati_viewport::ViewportTriangle;
 use std::collections::BTreeMap;
 
 pub(in crate::owner) struct FreeformAddDistancePreview {
@@ -59,15 +55,7 @@ impl FreeformAddDistanceOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_add_distance_preview(
         &self,
         document: u64,
@@ -203,11 +191,7 @@ impl<
         let Some(point_cm) = closest_point_to_ray(&candidates, line) else {
             return Ok(Some(false));
         };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let label = match self.create_features.freeform.add_distance.filter {
             GuiFreeformEntityFilter::All | GuiFreeformEntityFilter::Point => "Point".to_string(),
@@ -230,22 +214,11 @@ impl<
         &mut self,
         kind: GuiOriginPlaneKind,
     ) -> Result<bool, String> {
-        if !self.create_features.freeform.add_distance.active {
+        let Some((document, generation, plane_ref)) =
+            self.resolve_origin_plane_pick(self.create_features.freeform.add_distance.active, kind)?
+        else {
             return Ok(false);
-        }
-        let document = self.active_document_id()?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
-        let origin = match kind {
-            GuiOriginPlaneKind::Xy => WorkPlaneOrigin::XY,
-            GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ,
-            GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ,
         };
-        let plane_ref = WorkPlaneReference::Origin(origin);
         let label = kind.label().to_string();
         let state = &mut self.create_features.freeform.add_distance;
         state.picked_plane = Some((plane_ref.clone(), label.clone()));
@@ -278,13 +251,7 @@ impl<
                     ann.point_world_cm,
                     ann.plane_point_world_cm,
                 ));
-                let scene = ViewportScene {
-                    background: self.part_background(),
-                    triangles,
-                };
-                let kind = super::super::owner_extrusion_preview::PreviewKind::Additive;
-                self.extrusion_preview = Some((request.document, request.generation, scene, kind));
-                self.part_scenes.invalidate_presentation();
+                self.set_additive_freeform_preview(request.document, request.generation, triangles);
             }
             Err(_) => {
                 self.refresh_active_freeform_overlay()?;
@@ -326,19 +293,11 @@ impl<
         let Some(form_id) = self.active_freeform_for(document) else {
             return Ok(Vec::new());
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(Vec::new());
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
+        let Some((_, primitives)) = self.freeform_primitives_for(document, form_id)? else {
             return Ok(Vec::new());
         };
         let mut points = Vec::new();
-        for primitive in def.primitives() {
+        for primitive in &primitives {
             match primitive {
                 FreeformPrimitive::Box(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
@@ -356,11 +315,7 @@ impl<
                     }
                 }
                 FreeformPrimitive::Sphere(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    let r = spec.radius_cm;
-                    for p in [[r, 0.0, 0.0], [-r, 0.0, 0.0], [0.0, r, 0.0], [0.0, 0.0, r]] {
-                        points.push(local_to_world(&plane, spec.center_cm, p));
-                    }
+                    self.push_radial_candidate_points(document, &spec.plane, spec.center_cm, spec.radius_cm, &mut points)?;
                 }
                 FreeformPrimitive::Cylinder(spec) => {
                     let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
@@ -377,14 +332,25 @@ impl<
                     }
                 }
                 FreeformPrimitive::Quadball(spec) => {
-                    let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                    let r = spec.radius_cm;
-                    for p in [[r, 0.0, 0.0], [-r, 0.0, 0.0], [0.0, r, 0.0], [0.0, 0.0, r]] {
-                        points.push(local_to_world(&plane, spec.center_cm, p));
-                    }
+                    self.push_radial_candidate_points(document, &spec.plane, spec.center_cm, spec.radius_cm, &mut points)?;
                 }
             }
         }
         Ok(points)
+    }
+
+    fn push_radial_candidate_points(
+        &self,
+        document: u64,
+        plane_ref: &WorkPlaneReference,
+        center_cm: [f64; 2],
+        r: f64,
+        points: &mut Vec<[f64; 3]>,
+    ) -> Result<(), String> {
+        let plane = self.resolve_freeform_plane_ref(document, plane_ref)?;
+        for p in [[r, 0.0, 0.0], [-r, 0.0, 0.0], [0.0, r, 0.0], [0.0, 0.0, r]] {
+            points.push(local_to_world(&plane, center_cm, p));
+        }
+        Ok(())
     }
 }

@@ -22,15 +22,7 @@ pub(crate) struct SketchAutoDimensionState {
     pub curves_selecting: bool,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_auto_dimension_status(&self) -> Option<GuiAutoDimensionStatus> {
         let Some(SketchToolState::AutoDimension(tool)) = self.sketch_tool.as_ref() else {
             return None;
@@ -127,11 +119,7 @@ impl<
         let curves = self.selected_auto_dimension_curves(edit)?;
         self.clear_geometric_picks(edit)?;
         let plan = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(edit.document)?;
             let snapshot = session.snapshot();
             let geometry = snapshot
                 .sketches
@@ -191,17 +179,7 @@ impl<
         };
         let curves = self.selected_auto_dimension_curves(edit)?;
         let removable = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(edit.sketch)
-                .map_err(|cause| cause.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(edit)?;
             removable_auto_dimensions(geometry, &curves)
         };
         self.clear_geometric_picks(edit)?;
@@ -234,10 +212,7 @@ impl<
     }
 
     fn close_auto_dimension(&mut self, edit: HeadSketchEdit) -> bool {
-        self.command_notice = Some(match self.clear_geometric_picks(edit) {
-            Ok(()) => DesktopCommandNotice::Ready,
-            Err(cause) => DesktopCommandNotice::AuthoringFailed { cause },
-        });
+        self.cancel_sketch_tool_clearing_picks(edit, false);
         true
     }
 
@@ -273,11 +248,7 @@ impl<
         &self,
         edit: HeadSketchEdit,
     ) -> Result<Vec<SketchEntityId>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         Ok(session
             .selected_sketch_picks(edit.sketch)
             .into_iter()
@@ -289,11 +260,7 @@ impl<
     }
 
     fn sync_auto_dimension_generation(&mut self, edit: HeadSketchEdit) -> Result<(), String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(edit.document)?
             .generation();
         if let Some(SketchToolState::AutoDimension(tool)) = self.sketch_tool.as_mut() {
             tool.generation = generation;

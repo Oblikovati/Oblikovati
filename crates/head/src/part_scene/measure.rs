@@ -73,15 +73,7 @@ impl DesktopPartScenes {
         key: &[u8],
         measure: NamedMeasurement<T>,
     ) -> Result<T, String> {
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluated = self.current(session)?;
+        let (session, guid, evaluated) = self.evaluated_document(files, document)?;
         evaluated.inspect_body_reference(feature, key, |body| {
             measure(body, session.history(), guid, key)
         })

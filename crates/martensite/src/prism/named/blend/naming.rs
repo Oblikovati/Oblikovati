@@ -17,12 +17,14 @@ pub struct BlendNamedTopology {
     pub(in crate::prism::named) bindings: ExactReferenceBindings<Shape>,
     active_body: Vec<u8>,
     primary_body: Vec<u8>,
-    shape: Shape,
+    pub(super) shape: Shape,
     thread_overlays: Vec<crate::DisplayTriangle>,
     mark_overlays: Vec<crate::DisplayTriangle>,
     finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
     cached_properties: Option<crate::ReleaseProbeProperties>,
+    cached_face_volumes: Option<std::sync::Arc<incremental_check::FaceVolumeCache>>,
     cached_body_properties: std::sync::Arc<std::sync::OnceLock<crate::AnalyticBodyProperties>>,
+    pub(super) cached_topology_summary: std::sync::Arc<std::sync::OnceLock<PrismTopologySummary>>,
 }
 
 mod capture;
@@ -66,7 +68,9 @@ impl BlendNamedTopology {
             mark_overlays: Vec::new(),
             finish_face_colors: BTreeMap::new(),
             cached_properties: None,
+            cached_face_volumes: None,
             cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+            cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
         }
     }
     pub(in crate::prism::named) fn is_surface(&self) -> bool {
@@ -75,24 +79,6 @@ impl BlendNamedTopology {
 
     pub(crate) fn resolution(&self) -> Option<PrismResolution> {
         self.resolution
-    }
-    pub(crate) fn thread_overlay_triangles(&self) -> &[crate::DisplayTriangle] {
-        &self.thread_overlays
-    }
-    pub(crate) fn set_thread_overlays(&mut self, overlays: Vec<crate::DisplayTriangle>) {
-        self.thread_overlays = overlays;
-    }
-    pub(crate) fn mark_overlay_triangles(&self) -> &[crate::DisplayTriangle] {
-        &self.mark_overlays
-    }
-    pub(crate) fn set_mark_overlays(&mut self, overlays: Vec<crate::DisplayTriangle>) {
-        self.mark_overlays = overlays;
-    }
-    pub(crate) fn finish_face_colors(&self) -> &BTreeMap<Vec<u8>, [f32; 4]> {
-        &self.finish_face_colors
-    }
-    pub(crate) fn set_finish_face_colors(&mut self, colors: BTreeMap<Vec<u8>, [f32; 4]>) {
-        self.finish_face_colors = colors;
     }
     pub(in crate::prism::named) fn capture_current(
         &self,
@@ -113,7 +99,9 @@ impl BlendNamedTopology {
             mark_overlays: self.mark_overlays.clone(),
             finish_face_colors: self.finish_face_colors.clone(),
             cached_properties: self.cached_properties.clone(),
+            cached_face_volumes: self.cached_face_volumes.clone(),
             cached_body_properties: std::sync::Arc::clone(&self.cached_body_properties),
+            cached_topology_summary: std::sync::Arc::clone(&self.cached_topology_summary),
         })
     }
     pub(in crate::prism::named) fn native_edge<'a>(
@@ -243,6 +231,15 @@ impl BlendNamedTopology {
             .map(|_| true)
     }
 
+    pub(in crate::prism::named) fn named_face_shape(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<Shape, String> {
+        self.bindings.bind(history, document, key, 1).cloned()
+    }
+
     /// Resolve a current planar face for a later feature; example: `named.face_plane(&history, doc, &key)?`.
     pub fn face_plane(
         &self,
@@ -298,23 +295,9 @@ impl BlendNamedTopology {
         edges: &[Vec<u8>],
         operation: super::BlendOperation,
     ) -> Result<BlendCandidate, String> {
-        let input = self.source_topology(history, document)?;
-        super::build_candidate(
-            super::BlendInputTopology {
-                body: &input.body,
-                source: input.entities,
-                source_bodies: input.body_keys,
-                body_parent: self.active_body.clone(),
-                primary_body: self.primary_body.clone(),
-                inherited_deleted: self.deleted.clone(),
-                inherited_splits: self.splits.clone(),
-                resolution: self.resolution,
-            },
-            history,
-            document,
-            edges,
-            operation,
-        )
+        self.with_blend_input(history, document, |input| {
+            super::build_candidate(input, history, document, edges, operation)
+        })
     }
 }
 
@@ -411,8 +394,16 @@ impl BlendCandidate {
             thread_overlays: Vec::new(),
             mark_overlays: Vec::new(),
             finish_face_colors: BTreeMap::new(),
-            cached_properties: None,
+            cached_properties: self
+                .cached_properties
+                .as_ref()
+                .map(|cached| cached.properties.clone()),
+            cached_face_volumes: self
+                .cached_properties
+                .as_ref()
+                .and_then(|cached| cached.face_volumes.clone()),
             cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+            cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
         })
     }
 
@@ -421,24 +412,13 @@ impl BlendCandidate {
         live: &[Vec<u8>],
         splits: &SplitTopologyNames,
     ) -> Result<Vec<Vec<u8>>, String> {
-        let live: BTreeSet<_> = live.iter().collect();
-        let mut deleted: BTreeSet<_> = self.inherited_deleted.iter().cloned().collect();
-        for record in &self.history {
-            if record.transient {
-                continue;
-            }
-            if live.contains(&record.name) || splits.contains_key(&record.name) {
-                continue;
-            }
-            if !record.deleted {
-                return Err(format!(
-                    "blend input {:?}: expected a preserved name, a split, or kernel deletion",
-                    record.name
-                ));
-            }
-            deleted.insert(record.name.clone());
-        }
-        Ok(deleted.into_iter().collect())
+        history_index::deleted_inputs_for(
+            &self.shape,
+            &self.history,
+            &self.inherited_deleted,
+            live,
+            splits,
+        )
     }
 }
 
@@ -478,7 +458,8 @@ fn verify_round_trip(
             .kind;
         if !bindings.bind(history, document, key, kind)?.is_same(shape) {
             return Err(format!(
-                "blend name {key:?}: expected exact entity round trip"
+                "blend name {}: expected exact entity round trip",
+                super::diagnostics::format_shape_label(None, key, shape)
             ));
         }
     }

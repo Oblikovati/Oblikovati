@@ -90,9 +90,10 @@ impl NamedPrismSnapshot {
             kind,
             operation,
             None,
+            None,
         )
     }
-    fn boolean_tool(
+    pub(in crate::prism::named) fn boolean_tool(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,

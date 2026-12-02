@@ -3,16 +3,12 @@
 use super::{
     bridge_mesh::{
         FINISHED_BRIDGE_COLOR, FreeformFaceId, FreeformQuadFace, SIDE1_HIGHLIGHT_COLOR,
-        SIDE2_HIGHLIGHT_COLOR, extract_box_control_faces, pick_nearest_face,
-        push_bridge_span_triangles, push_face_highlight,
+        SIDE2_HIGHLIGHT_COLOR, pick_nearest_face, push_bridge_span_triangles, push_face_highlight,
     },
     mesh::{FREEFORM_PURPLE, FREEFORM_PURPLE_TRANSLUCENT},
 };
-use crate::owner::*;
 use oblikovati_gui::{GuiFreeformBridgeAction, GuiFreeformBridgeSide, GuiFreeformBridgeState};
-use oblikovati_model::feature::{
-    FeatureId, freeform::FreeformPrimitive, part::PartFeatureDefinition,
-};
+use oblikovati_model::feature::FeatureId;
 use oblikovati_viewport::ViewportTriangle;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -67,15 +63,7 @@ impl FreeformBridgeOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_bridge_state(
         &self,
         document: u64,
@@ -231,19 +219,7 @@ impl<
         };
 
         if let Some(committed) = state.committed_by_form.get(&(document, form_id)) {
-            for item in committed {
-                if let (Some(&s1), Some(&s2)) = (by_id.get(&item.side1), by_id.get(&item.side2)) {
-                    push_bridge_span_triangles(
-                        out,
-                        s1,
-                        s2,
-                        item.faces,
-                        item.twists,
-                        surface_color,
-                        false,
-                    );
-                }
-            }
+            push_committed_bridges(out, &by_id, committed, surface_color);
         }
         for id in &state.side1_faces {
             if let Some(&face) = by_id.get(id) {
@@ -288,46 +264,21 @@ impl<
             let faces = self.freeform_control_faces(document, form_id)?;
             let by_id: BTreeMap<FreeformFaceId, &FreeformQuadFace> =
                 faces.iter().map(|f| (f.id, f)).collect();
-            for item in &bridges {
-                if let (Some(&s1), Some(&s2)) = (by_id.get(&item.side1), by_id.get(&item.side2)) {
-                    push_bridge_span_triangles(
-                        out,
-                        s1,
-                        s2,
-                        item.faces,
-                        item.twists,
-                        FINISHED_BRIDGE_COLOR,
-                        false,
-                    );
-                }
-            }
+            push_committed_bridges(out, &by_id, &bridges, FINISHED_BRIDGE_COLOR);
         }
         Ok(())
     }
+}
 
-    fn freeform_control_faces(
-        &self,
-        document: u64,
-        form_id: FeatureId,
-    ) -> Result<Vec<FreeformQuadFace>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(Vec::new());
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
-            return Ok(Vec::new());
-        };
-        let mut all_faces = Vec::new();
-        for (prim_idx, primitive) in def.primitives().iter().enumerate() {
-            if let FreeformPrimitive::Box(spec) = primitive {
-                let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                all_faces.extend(extract_box_control_faces(prim_idx, &plane, spec));
-            }
+fn push_committed_bridges(
+    out: &mut Vec<ViewportTriangle>,
+    by_id: &BTreeMap<FreeformFaceId, &FreeformQuadFace>,
+    bridges: &[CommittedFreeformBridge],
+    color: [f32; 4],
+) {
+    for item in bridges {
+        if let (Some(&s1), Some(&s2)) = (by_id.get(&item.side1), by_id.get(&item.side2)) {
+            push_bridge_span_triangles(out, s1, s2, item.faces, item.twists, color, false);
         }
-        Ok(all_faces)
     }
 }

@@ -50,7 +50,11 @@ const MENU_ID: &str = "##line-command-menu";
 
 /// Draw the pending segment's fields beside the pointer; they follow it and take no input.
 /// True while the pointer rests on the fields: a click there is theirs, not the sketch's.
-pub(crate) fn hud_panel(ui: &Ui, request: &GuiFrameRequest) -> bool {
+pub(crate) fn hud_panel(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
     let Some(hud) = &request.commands.sketch_hud else {
         return false;
     };
@@ -61,16 +65,28 @@ pub(crate) fn hud_panel(ui: &Ui, request: &GuiFrameRequest) -> bool {
     ui.window("##sketch-hud")
         .flags(hud_flags())
         .build(|| {
+            let [mx, my] = ui.io().mouse_pos;
+            let clicked = ui.is_mouse_clicked(imgui::MouseButton::Left)
+                || ui.is_mouse_released(imgui::MouseButton::Left);
             for (index, field) in hud.fields.iter().enumerate() {
                 if index > 0 {
                     ui.same_line();
                 }
+                let [fx, fy] = ui.cursor_screen_pos();
+                let fh = ui.text_line_height();
                 hud_field(ui, field);
+                if clicked
+                    && mx >= fx - 2.
+                    && mx <= fx + FIELD_WIDTH + 2.
+                    && my >= fy - 1.
+                    && my <= fy + fh + 1.
+                {
+                    actions.push(GuiShellAction::SelectSketchHudField(index));
+                }
             }
-            let [x, y] = ui.io().mouse_pos;
             let [left, top] = ui.window_pos();
             let [width, height] = ui.window_size();
-            (x >= left && x <= left + width) && (y >= top && y <= top + height)
+            (mx >= left && mx <= left + width) && (my >= top && my <= top + height)
         })
         .unwrap_or(false)
 }
@@ -185,16 +201,12 @@ pub(crate) fn placement_failure_modal(
     let Some(failure) = &state.sketch_placement_failure else {
         return;
     };
-    ui.open_popup(&failure.title);
-    let Some(_popup) = ui.begin_modal_popup(&failure.title) else {
-        return;
-    };
-    ui.text(&failure.message);
-    ui.spacing();
-    if crate::widget_abi::button(ui, "Cancel", [76.0, 24.0])
-        || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-    {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::DismissSketchPlacementFailure);
-    }
+    super::constraint_prompts::draw_dismiss_modal(
+        ui,
+        &failure.title,
+        Some(&failure.message),
+        "Cancel",
+        false,
+        || actions.push(GuiShellAction::DismissSketchPlacementFailure),
+    );
 }

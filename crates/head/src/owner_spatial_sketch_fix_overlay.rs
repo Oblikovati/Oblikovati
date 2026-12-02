@@ -17,23 +17,9 @@ const FIXED_WHITE: Rgba = Rgba {
     b: 0.98,
     a: 1.0,
 };
-const LINE_PURPLE: Rgba = Rgba {
-    r: 0.68,
-    g: 0.32,
-    b: 0.92,
-    a: 1.0,
-};
-const LINE_SELECTED_BLUE: Rgba = Rgba {
-    r: 0.20,
-    g: 0.55,
-    b: 1.0,
-    a: 1.0,
-};
-const HOVER_GREEN: Rgba = Rgba {
-    r: 0.15,
-    g: 0.85,
-    b: 0.25,
-    a: 1.0,
+use super::super::shared::{
+    COLOR_HOVER_GREEN as HOVER_GREEN, COLOR_PURPLE as LINE_PURPLE,
+    COLOR_SELECTED_BLUE as LINE_SELECTED_BLUE,
 };
 const LOCK_RED: Rgba = Rgba {
     r: 0.92,

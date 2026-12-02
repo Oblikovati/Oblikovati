@@ -2,6 +2,8 @@
 //! Snapshot of command availability and validation.
 use super::*;
 pub use methods::{GuiAuthoringContext, GuiWindowChrome};
+use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_model::sketch::SketchEntityId;
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiCommandState {
@@ -47,10 +49,11 @@ pub struct GuiCommandState {
     pub model_pick_cue: Option<crate::GuiModelPickCue>,
     /// The picked point remains the toolbar anchor until the selected face changes.
     pub face_toolbar_anchor: Option<crate::GuiModelPickCue>,
-    /// Names in the active document's block registry.
     pub sketch_block_names: Vec<String>,
-    /// Last block creation acknowledged by the document owner during this dialog.
     pub sketch_block_created: Option<String>,
+    pub sketch_block: crate::GuiSketchBlockState,
+    pub sketch_image: crate::GuiSketchImageState,
+    pub sketch_block_placement: Option<crate::GuiSketchBlockPlacementStatus>,
     pub sketch_pattern_created: Option<(u64, bool)>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
@@ -59,6 +62,8 @@ pub struct GuiCommandState {
     pub active_sketch_plane: Option<oblikovati_model::sketch::SketchPlane>,
     /// Sketch axes projected into framebuffer pixels by the desktop frame.
     pub sketch_axes: Vec<[[i32; 2]; 2]>,
+    /// Projected active-sketch minor and major grid lines.
+    pub sketch_grid: crate::GuiSketchGrid,
     pub color_scheme: Option<crate::GuiColorSchemeState>,
     pub theme: Option<crate::GuiThemeState>,
     pub browser: Option<crate::GuiModelBrowser>,
@@ -102,6 +107,8 @@ pub struct GuiCommandState {
     pub document_properties: Vec<oblikovati_api::wire::PropertyInfo>,
     /// Open sketch Dimension Properties dialog target, if any.
     pub dimension_properties: Option<crate::GuiDimensionPropertiesSnapshot>,
+    /// Active document's sketch dimension display mode.
+    pub dimension_display_type: oblikovati_api::types::DimensionDisplayType,
     /// Component occurrence tree projected for the Assembly Bill of Materials window.
     pub assembly_bom_components: Vec<oblikovati_model::assembly_bom::BomSourceComponent>,
     /// The active part model-state property table.
@@ -279,6 +286,7 @@ pub struct GuiCommandState {
     pub curvature_settings: Option<crate::GuiCurvatureSettings>,
     pub spline_tension: Option<crate::GuiSplineTensionDialog>,
     pub spline_placement: Option<crate::GuiSplinePlacementOverlay>,
+    pub spline_cv: crate::GuiSplineCvState,
     /// The command the canvas menu offers to run again.
     pub repeat_command: Option<crate::GuiSketchRepeat>,
     pub line_command: Option<crate::GuiLineCommandMenu>,
@@ -295,6 +303,7 @@ pub struct GuiCommandState {
     /// Current canvas copy stage when the Copy tool is open.
     pub sketch_copy: Option<crate::GuiSketchCopyStatus>,
     pub sketch_rotate: Option<crate::GuiSketchRotateStatus>,
+    pub sketch_circular_pattern: Option<crate::GuiSketchCircularPatternStatus>,
     pub sketch_scale: Option<crate::GuiSketchScaleStatus>,
     pub sketch_stretch: Option<crate::GuiSketchStretchStatus>,
     pub sketch_mirror: Option<crate::GuiSketchMirrorStatus>,
@@ -306,7 +315,11 @@ pub struct GuiCommandState {
     pub sketch_extend_active: bool,
     pub sketch_split_active: bool,
     pub sketch_offset: Option<crate::GuiSketchOffsetStatus>,
+    pub sketch_project_geometry: Option<crate::GuiSketchProjectGeometryMode>,
+    pub sketch_projection_flyout_open: bool,
+    pub sketch_cut_edges_diagnostic: Option<crate::GuiCutEdgesDiagnostic>,
     pub sketch_text: Option<crate::GuiSketchTextDraft>,
+    pub sketch_geometry_text: Option<crate::GuiSketchGeometryTextDraft>,
     pub sketch_text_existing: bool,
     pub sketch_text_preset: Option<crate::GuiSketchTextPresetId>,
     pub sketch_text_font_families: Option<std::sync::Arc<[String]>>,
@@ -363,6 +376,8 @@ pub struct GuiCommandState {
     pub sketch_delete_available: bool,
     pub sketch_format_available: bool,
     pub sketch_formats: oblikovati_api::types::SketchFormatModes,
+    pub sketch_geometry_format: crate::GuiSketchGeometryFormatState,
+    pub sketch_entity_format: crate::GuiSketchEntityFormatState,
     /// Active Freeform feature being edited in the Freeform environment, if any.
     pub active_freeform_feature: Option<oblikovati_model::feature::FeatureId>,
     /// True when Toggle Smooth has switched the active Freeform display to faceted control-cage view.
@@ -453,35 +468,30 @@ pub struct GuiCommandState {
     pub freeform_insert_edge_pick: Option<crate::GuiFreeformInsertEdgePick>,
     /// Latest face pick routed to the active Freeform Symmetry dialog.
     pub freeform_symmetry_pick: Option<crate::GuiFreeformSymmetryPick>,
-    /// Live state for the active Freeform Flatten dialog (#3918).
     pub freeform_flatten: Option<crate::GuiFreeformFlattenState>,
     pub freeform_mirror_active: bool,
     pub freeform_mirror_preview: Option<crate::GuiFreeformMirrorPreviewState>,
     pub freeform_mirror_pick: Option<crate::GuiFreeformMirrorPick>,
     pub sketch_polygon: Option<crate::GuiSketchPolygonStatus>,
-    /// Latest browser occurrence pick routed to the active Assembly Mirror Components dialog.
+    pub sketch_equation_curve: Option<crate::GuiSketchEquationCurveStatus>,
     pub assembly_constraint: Option<crate::GuiAssemblyConstraintState>,
     pub assembly_in_place: Option<crate::GuiAssemblyInPlaceState>,
     pub assembly_joint: Option<crate::GuiAssemblyJointState>,
     pub assembly_mirror_pick: Option<crate::GuiAssemblyMirrorPick>,
-    /// True while the Assembly Pattern Component / Edit Component Pattern dialog is open.
     pub assembly_pattern_active: bool,
-    /// Latest browser occurrence pick routed to the active Assembly Pattern Component dialog.
     pub assembly_pattern_pick: Option<crate::GuiAssemblyPatternPick>,
-    /// Latest browser origin axis or Center Point pick routed to Assembly Pattern Component.
     pub assembly_pattern_origin_pick: Option<(u64, crate::GuiAssemblyPatternOriginPick)>,
-    /// Live preview state for the active Assembly Component Pattern draft.
     pub assembly_pattern_preview: Option<crate::GuiAssemblyPatternPreview>,
     pub active_spatial_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
     pub helical_curve_preview: Option<crate::GuiHelicalCurvePreviewState>,
     pub helical_curve_pick: Option<crate::GuiHelicalCurveViewportPick>,
-    pub context_helix: Option<(
-        oblikovati_model::document_sketch::DocumentSketchId,
-        oblikovati_model::sketch::SketchEntityId,
-    )>,
+    pub context_helix: Option<(DocumentSketchId, SketchEntityId)>,
     pub spatial_line: Option<crate::GuiSpatialLineState>,
-    /// Active document-loading progress modal; `None` once loading completes.
     pub document_loading: Option<crate::GuiDocumentLoadingState>,
+    pub sketch_coordinate_system: crate::GuiSketchCoordState,
+    pub sketch_pattern_ui: crate::GuiSketchPatternUiState,
+    pub sketch_doctor: crate::GuiSketchDoctorState,
+    pub sketch_acad_import: crate::GuiSketchAcadImportState,
 }
 
 #[path = "state_methods.rs"]

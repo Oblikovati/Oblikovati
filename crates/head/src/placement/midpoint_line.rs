@@ -11,6 +11,7 @@ impl SketchPlacementState {
                 | crate::SketchPlacementTool::SlotCenterToCenter
                 | crate::SketchPlacementTool::SlotOverall
                 | crate::SketchPlacementTool::SlotCenterPoint
+                | crate::SketchPlacementTool::SlotCenterPointArc
         ) && self.accepted.is_empty()
     }
 
@@ -22,6 +23,7 @@ impl SketchPlacementState {
                     | crate::SketchPlacementTool::SlotCenterToCenter
                     | crate::SketchPlacementTool::SlotOverall
                     | crate::SketchPlacementTool::SlotCenterPoint
+                    | crate::SketchPlacementTool::SlotCenterPointArc
             )
         {
             self.midpoint_vertex = self
@@ -34,6 +36,7 @@ impl SketchPlacementState {
     pub(super) fn bind_midpoint_vertex(&self, recipe: &mut SketchPlacementRecipe) {
         if let Some(id) = self.midpoint_vertex {
             let index = match self.tool {
+                crate::SketchPlacementTool::SlotCenterPointArc => 0,
                 crate::SketchPlacementTool::SlotCenterToCenter => 5,
                 crate::SketchPlacementTool::SlotOverall
                 | crate::SketchPlacementTool::SlotCenterPoint => 6,
@@ -51,7 +54,16 @@ impl SketchPlacementState {
     ) -> Result<Option<SketchPlacementRecipe>, String> {
         match self.tool.recipe(&self.accepted, point, construction) {
             Ok(recipe) => Ok(Some(recipe)),
-            Err(_) if !place && self.tool == crate::SketchPlacementTool::SlotOverall => Ok(None),
+            Err(_)
+                if !place
+                    && matches!(
+                        self.tool,
+                        crate::SketchPlacementTool::SlotOverall
+                            | crate::SketchPlacementTool::SlotCenterPointArc
+                    ) =>
+            {
+                Ok(None)
+            }
             Err(cause) => Err(cause),
         }
     }
@@ -61,7 +73,7 @@ impl SketchPlacementState {
             return pointer;
         };
         let delta = [pointer[0] - center[0], pointer[1] - center[1]];
-        let [length, angle, _] = self.fields.typed_values();
+        let [length, angle, _, _] = self.fields.typed_values();
         if length.is_none() && angle.is_none() {
             return pointer;
         }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for `display.*` and `document.*DisplaySettings`.
 
+use super::DocAccess;
 use crate::{decode, encode};
 use oblikovati_api::{
     Error,
@@ -15,8 +16,6 @@ use oblikovati_api::{
         SetDisplaySettingsArgs, ShadedDisplayModeOptionsView, WireframeDisplayModeOptionsView,
     },
 };
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::collections::BTreeMap;
 
 pub(crate) struct DisplayState {
@@ -104,13 +103,10 @@ fn default_display_settings() -> DisplaySettingsView {
     }
 }
 
-fn parse_doc_id<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
-    raw: &str,
-) -> Result<u64, Error> {
+fn parse_doc_id(docs: &dyn DocAccess, raw: &str) -> Result<u64, Error> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Ok(files.workspace().active_document().unwrap_or(0));
+        return Ok(docs.active_document().unwrap_or(0));
     }
     trimmed.parse::<u64>().map_err(|err| {
         Error(format!(
@@ -130,14 +126,14 @@ impl DisplayState {
         encode(&options)
     }
 
-    pub(crate) fn get_settings<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn get_settings(
         &self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: GetDisplaySettingsArgs = decode(method, request)?;
-        let doc_id = parse_doc_id(files, &args.document)?;
+        let doc_id = parse_doc_id(docs, &args.document)?;
         let settings = self
             .per_document
             .get(&doc_id)
@@ -146,14 +142,14 @@ impl DisplayState {
         encode(&settings)
     }
 
-    pub(crate) fn set_settings<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn set_settings(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: SetDisplaySettingsArgs = decode(method, request)?;
-        let doc_id = parse_doc_id(files, &args.document)?;
+        let doc_id = parse_doc_id(docs, &args.document)?;
         self.per_document.insert(doc_id, args.settings.clone());
         encode(&args.settings)
     }

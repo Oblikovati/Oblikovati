@@ -16,7 +16,10 @@ fn display_settings_survive_reopen_and_copy_with_the_same_key() {
         .unwrap();
     super::super::history::open_copied_datum(&mut files, &mut source, path);
     assert_explicit(&plane_rows(&files, true)[3]);
-    assert_eq!(plane_rows(&files, true)[3].ref_, created.ref_);
+    super::super::history::assert_copied_datum_ref(
+        &plane_rows(&files, true)[3].ref_,
+        &created.ref_,
+    );
 }
 
 #[test]

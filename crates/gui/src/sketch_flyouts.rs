@@ -16,6 +16,7 @@ pub(crate) fn sketch_tool_flyout_button(
         GuiSketchTool::ThreePointRectangle => Some(GuiSketchTool::ThreePointCenterRectangle),
         GuiSketchTool::SlotCenterToCenter => Some(GuiSketchTool::SlotOverall),
         GuiSketchTool::Fillet => Some(GuiSketchTool::Chamfer),
+        GuiSketchTool::Text => Some(GuiSketchTool::GeometryText),
         _ => None,
     };
     let size = match icons.appearance {
@@ -25,10 +26,15 @@ pub(crate) fn sketch_tool_flyout_button(
         crate::ribbon_command_layout::RibbonAppearance::Normal => [108., 20.],
         _ => icons.appearance.cell(0).1,
     };
+    let active_primary = if primary == GuiSketchTool::Circle {
+        state.sketch_block.last_circle_tool.unwrap_or(primary)
+    } else {
+        primary
+    };
     icons.command_button(
         ui,
         primary.label(),
-        GuiShellAction::PlaceSketchTool(primary),
+        GuiShellAction::PlaceSketchTool(active_primary),
         state,
         size,
         actions,
@@ -59,6 +65,7 @@ fn circular_tool_menu(
     let mut choices = vec![primary, alternate];
     if primary == GuiSketchTool::Line {
         choices.push(GuiSketchTool::SplineInterpolation);
+        choices.push(GuiSketchTool::SplineControlVertex);
         choices.push(GuiSketchTool::BridgeCurve);
     } else if primary == GuiSketchTool::Circle {
         choices.push(GuiSketchTool::TangentCircle);
@@ -67,11 +74,15 @@ fn circular_tool_menu(
         choices.push(GuiSketchTool::TangentArc);
     } else if primary == GuiSketchTool::SlotCenterToCenter {
         choices.push(GuiSketchTool::SlotCenterPoint);
+        choices.push(GuiSketchTool::SlotArc);
+        choices.push(GuiSketchTool::SlotCenterPointArc);
     } else if primary == GuiSketchTool::ThreePointRectangle {
         choices.push(GuiSketchTool::Polygon);
         choices.push(GuiSketchTool::SlotCenterToCenter);
         choices.push(GuiSketchTool::SlotOverall);
         choices.push(GuiSketchTool::SlotCenterPoint);
+        choices.push(GuiSketchTool::SlotArc);
+        choices.push(GuiSketchTool::SlotCenterPointArc);
     }
     circular_tool_choices(ui, state, actions, &identity, &choices);
 }

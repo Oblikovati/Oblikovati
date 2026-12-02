@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Model Browser context menu for Fit Mesh Face (`Surface1`, ...) features (#3918).
-use crate::application::model_browser::browser_root::find_in_window;
-use crate::application::workspace_layout::browser_view::{BrowserBranch, BrowserView};
+use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::{
     GuiBrowserFeature, GuiCommandState, GuiFitMeshFaceAction, GuiModelBrowser, GuiShellAction,
 };
@@ -35,24 +34,13 @@ pub(crate) fn fit_mesh_face_menu(
     {
         actions.push(repeat);
     }
-    let redefine = GuiShellAction::FitMeshFace(GuiFitMeshFaceAction::OpenRedefine(feature.id));
-    if ui
-        .menu_item_config("Redefine")
-        .enabled(redefine.enabled(state))
-        .build()
-    {
-        actions.push(redefine);
-    }
-    ui.separator();
-    if ui.menu_item("Properties") {
-        view.feature_properties.request(feature);
-    }
-    if ui.menu_item("Expand All Children") {
-        view.open_branch(BrowserBranch::Feature(feature.id));
-    }
-    ui.menu_item("Collapse All Children");
-    if ui.menu_item("Find in Window") {
-        find_in_window(view, ui, actions);
-    }
+    super::copy_object::draw_redefine_and_feature_footer(
+        ui,
+        state,
+        feature,
+        GuiShellAction::FitMeshFace(GuiFitMeshFaceAction::OpenRedefine(feature.id)),
+        view,
+        actions,
+    );
     true
 }

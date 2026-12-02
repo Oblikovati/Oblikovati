@@ -7,7 +7,6 @@ use super::super::{
     select::ray_hits_arc,
 };
 use super::{SpatialDimensionEditorDraft, SpatialDimensionSelection};
-use crate::owner::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
@@ -33,15 +32,7 @@ const DIM_SELECTED_BLUE: Rgba = Rgba {
     a: 1.0,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_spatial_dimension(
         &mut self,
         document: u64,
@@ -59,11 +50,7 @@ impl<
         {
             return Ok(false);
         }
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let Some(spatial) = session.snapshot().sketches.spatial(sketch_id).cloned() else {
             return Ok(false);
         };
@@ -201,57 +188,41 @@ impl<
         draft: &SpatialDimensionEditorDraft,
         value: f64,
     ) -> Result<SketchEntityId, String> {
-        let dim_id = self
-            .files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Dimension", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut arcs = current.arcs().to_vec();
-                let mut dimensions = current.dimensions().to_vec();
-                if !draft.driven {
-                    apply_driving_dimension_geometry(
-                        &current,
-                        &mut points,
-                        &mut arcs,
-                        draft.kind,
-                        value,
-                    )?;
+        self.update_spatial_sketch_with(document, sketch_id, "3D Dimension", |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut arcs = current.arcs().to_vec();
+            let mut dimensions = current.dimensions().to_vec();
+            if !draft.driven {
+                apply_driving_dimension_geometry(
+                    &current,
+                    &mut points,
+                    &mut arcs,
+                    draft.kind,
+                    value,
+                )?;
+            }
+            let id = if let Some(existing_id) = draft.existing_id {
+                if let Some(slot) = dimensions.iter_mut().find(|d| d.id == existing_id) {
+                    slot.value = value;
                 }
-                let id = if let Some(existing_id) = draft.existing_id {
-                    if let Some(slot) = dimensions.iter_mut().find(|d| d.id == existing_id) {
-                        slot.value = value;
-                    }
-                    existing_id
-                } else {
-                    let id = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    dimensions.push(SpatialSketchDimension {
-                        id,
-                        name: draft.name.clone(),
-                        kind: draft.kind,
-                        value,
-                        driven: draft.driven,
-                        text_position: draft.text_position,
-                    });
-                    id
-                };
-                let updated = current.with_points_arcs_and_dimensions(points, arcs, dimensions)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
+                existing_id
+            } else {
+                let id = ids
+                    .allocate_sketch_entity()
                     .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(id)
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(dim_id)
+                dimensions.push(SpatialSketchDimension {
+                    id,
+                    name: draft.name.clone(),
+                    kind: draft.kind,
+                    value,
+                    driven: draft.driven,
+                    text_position: draft.text_position,
+                });
+                id
+            };
+            let updated = current.with_points_arcs_and_dimensions(points, arcs, dimensions)?;
+            Ok((updated, id))
+        })
     }
 }
 
@@ -349,6 +320,22 @@ pub(in crate::owner) fn append_dimension_overlays(
         let sel = state.dimension.selected_dimension == Some((sketch.id(), dim.id));
         let color = if sel { DIM_SELECTED_BLUE } else { DIM_GREEN };
         let width = if sel { 2.4 } else { 1.6 };
+        if let Some((dim_line, ext_a, ext_b)) =
+            super::super::planar_pick::length_dimension_segments(sketch, dim)
+        {
+            for endpoints in [dim_line, ext_a, ext_b] {
+                let item = ViewportDatumAxis {
+                    endpoints,
+                    color: color.clone(),
+                    width,
+                    selected: sel,
+                };
+                if item.validate().is_ok() {
+                    axes.push(item);
+                }
+            }
+            continue;
+        }
         let anchor = match dim.kind {
             SpatialSketchDimensionKind::Length { line } => sketch
                 .line(line)

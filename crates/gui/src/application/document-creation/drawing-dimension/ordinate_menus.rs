@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Active and placed context menus for drawing Ordinate Dimension (delegating set menus to `ordinate_set_ops`).
-use super::ordinate_geometry::arrange_ordinate_dimensions;
 use super::ordinate_set_ops::draw_set_placed_menu;
 use super::ordinate_tool::{
     ORDINATE_ACTIVE_MENU, ORDINATE_PLACED_MENU, OrdinateDimensionStage, OrdinateDimensionTool,
     PRECISION_MENU_LABELS,
 };
-use super::style_editor::{DimensionStyleEditorDialog, StyleEditorTab};
+use super::style_editor::DimensionStyleEditorDialog;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
 use oblikovati_model::drawing::DrawingOrdinateDimension;
@@ -252,20 +251,14 @@ fn draw_placed_menu(
         tool.selected_ordinate = None;
     }
     ui.separator();
-    if ui
-        .menu_item_config("Hide Origin Indicator")
-        .selected(origin_hidden)
-        .build()
-    {
-        actions.push(GuiShellAction::DrawingDimension(
-            GuiDrawingDimensionAction::SetOrdinateOriginVisibility {
-                drawing: doc_id,
-                origin_name: ord.origin_name.clone(),
-                visible: origin_hidden,
-            },
-        ));
-        tool.mark_redraw();
-    }
+    super::ordinate_set_ops::draw_hide_origin_indicator_item(
+        ui,
+        tool,
+        doc_id,
+        &ord.origin_name,
+        origin_hidden,
+        actions,
+    );
     if let Some(_prec) = ui.begin_menu("Precision") {
         let style = drawing.resolve_dimension_style(ord.style_name.as_deref());
         let cur = ord.effective_precision(&style);
@@ -284,26 +277,19 @@ fn draw_placed_menu(
     }
     let _ = ui.menu_item("Edit");
     let _ = ui.menu_item("Text");
-    if ui.menu_item("Arrange Dimensions") {
-        let group: Vec<DrawingOrdinateDimension> = drawing
-            .ordinate_dimensions_on_sheet(active)
-            .into_iter()
-            .filter(|d| d.origin_name == ord.origin_name)
-            .cloned()
-            .collect();
-        let arranged = arrange_ordinate_dimensions(&group);
-        if !arranged.is_empty() {
-            actions.push(GuiShellAction::DrawingDimension(
-                GuiDrawingDimensionAction::UpdateOrdinateBatch {
-                    drawing: doc_id,
-                    label: "Arrange Ordinate Dimensions".into(),
-                    dimensions: arranged,
-                },
-            ));
-        }
-    }
-    if ui.menu_item("Edit Dimension Style") {
-        let style = drawing.resolve_dimension_style(ord.style_name.as_deref());
-        style_editor.open_for(doc_id, style, StyleEditorTab::Units);
-    }
+    let group: Vec<DrawingOrdinateDimension> = drawing
+        .ordinate_dimensions_on_sheet(active)
+        .into_iter()
+        .filter(|d| d.origin_name == ord.origin_name)
+        .cloned()
+        .collect();
+    super::ordinate_set_ops::draw_arrange_and_edit_style(
+        ui,
+        drawing,
+        doc_id,
+        &ord,
+        &group,
+        style_editor,
+        actions,
+    );
 }

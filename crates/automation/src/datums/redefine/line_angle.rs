@@ -7,6 +7,7 @@ pub(super) struct LineAngleRevision {
     pub(super) expression: Option<String>,
 }
 pub(super) fn prepare(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     mut source: WorkPlaneLineAngle,
     args: &RedefineWorkPlaneArgs,
@@ -17,8 +18,20 @@ pub(super) fn prepare(
         OwnedDatumScalar::Angle,
     )?;
     planes::reference_only::validate_repicks(args, WORK_PLANE_LINE_PLANE_ANGLE.0.as_ref(), 2)?;
-    source.line = repick(snapshot, args, (0, source.line), input::axis_reference)?;
-    source.base = repick(snapshot, args, (1, source.base), planes::plane_reference)?;
+    source.line = repick(
+        guid,
+        snapshot,
+        args,
+        (0, source.line),
+        input::axis_reference,
+    )?;
+    source.base = repick(
+        guid,
+        snapshot,
+        args,
+        (1, source.base),
+        planes::plane_reference,
+    )?;
     Ok(PlaneGeometryRevision::LineAngle(LineAngleRevision {
         source,
         expression,

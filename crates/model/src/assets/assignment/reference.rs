@@ -22,6 +22,24 @@ impl AssignmentReference {
             occurrence_path,
         })
     }
+    /// Retain exact identity scoped to a validated document-qualified occurrence path (#3986).
+    /// Example: `AssignmentReference::for_occurrence("body-key", &occurrence_path)?`.
+    pub fn for_occurrence(
+        reference_key: &str,
+        occurrence_path: &crate::identity::OccurrencePath,
+    ) -> Result<Self, String> {
+        Self::new(reference_key, occurrence_path.to_strings())
+    }
+    /// Parse the stored occurrence path as document-qualified occurrence identities, if present.
+    /// Example: `reference.parsed_occurrence_path()?`.
+    pub fn parsed_occurrence_path(
+        &self,
+    ) -> Result<Option<crate::identity::OccurrencePath>, String> {
+        if self.occurrence_path.is_empty() {
+            return Ok(None);
+        }
+        crate::identity::OccurrencePath::parse(&self.occurrence_path).map(Some)
+    }
     /// Borrow the opaque persistent key; example: `reference.reference_key()` for storage.
     pub fn reference_key(&self) -> &str {
         &self.reference_key

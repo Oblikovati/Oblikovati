@@ -17,6 +17,8 @@ pub enum GuiBrowserKind {
 pub struct GuiModelBrowser {
     pub name: String,
     pub kind: GuiBrowserKind,
+    /// Persistent document identity used to emit document-qualified datum references (#3983).
+    pub document_guid: Option<oblikovati_model::identity::DocumentGuid>,
     pub has_origin: bool,
     /// Part members owned by the document, including its active member.
     pub model_states: Option<oblikovati_model::model_state::ModelStateMembers>,
@@ -30,6 +32,8 @@ pub struct GuiModelBrowser {
     pub analyses: Vec<crate::GuiBrowserAnalysis>,
     /// Definitions and their placed instances, in authored order.
     pub block_definitions: Vec<String>,
+    /// Effective Geometry Properties style for each block definition by name.
+    pub block_definition_styles: std::collections::BTreeMap<String, crate::GuiSketchLineStyle>,
     pub block_instances: Vec<GuiBrowserBlockInstance>,
     /// Rectangular patterns owned by each sketch.
     pub rectangular_patterns: Vec<GuiBrowserRectangularPattern>,
@@ -39,8 +43,14 @@ pub struct GuiModelBrowser {
     pub curves_on_face: Vec<GuiBrowserCurveOnFace>,
     /// Projected curves owned by each 3D sketch.
     pub projected_curves: Vec<GuiBrowserProjectedCurve>,
+    /// Associative 2D-to-3D projection children owned by each 3D sketch.
+    pub projected_2d_sketches: Vec<GuiBrowserProjected2dSketch>,
     /// Silhouette curves owned by each 3D sketch.
     pub silhouette_curves: Vec<GuiBrowserSilhouetteCurve>,
+    /// 2D equation curves owned by each planar sketch.
+    pub equation_curves: Vec<GuiBrowserEquationCurve>,
+    /// Placed raster images owned by each planar sketch.
+    pub images: Vec<crate::GuiBrowserSketchImage>,
     pub features: Vec<GuiBrowserFeature>,
     /// Authored datum features currently marked hidden in the model.
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,
@@ -113,6 +123,8 @@ pub struct GuiModelBrowser {
         std::collections::BTreeMap<FeatureId, crate::GuiCircularPatternEditSeed>,
     /// Authored options for editable Mirror features.
     pub mirror_edits: std::collections::BTreeMap<FeatureId, crate::GuiMirrorEditSeed>,
+    /// Sketches whose single-body target lies on the +normal side (Cut stays Positive).
+    pub sketch_cut_positive: Vec<DocumentSketchId>,
     /// Authored options for editable Fit Mesh Face features.
     pub fit_mesh_face_edits: std::collections::BTreeMap<FeatureId, crate::GuiFitMeshFaceEditSeed>,
     /// Authored Freeform features (`Form1`, ...) that can be reopened for Freeform editing.
@@ -161,8 +173,10 @@ pub struct GuiModelBrowser {
     /// Active assembly viewport Select Other candidate list, when overlapping occurrences were picked.
     pub assembly_select_other: Option<GuiAssemblySelectOther>,
     pub selected_sketches: Vec<DocumentSketchId>,
-    /// The feature row a press chose.
+    /// The feature row a press chose, when exactly one is selected.
     pub selected_feature: Option<FeatureId>,
+    /// All feature rows chosen in the browser (single or multi-selection).
+    pub selected_features: Vec<FeatureId>,
     /// The body row a press chose, by the feature that made it.
     pub selected_body: Option<FeatureId>,
     /// The document's own row is chosen.
@@ -237,12 +251,13 @@ pub struct GuiBrowserCircularPattern {
     pub pattern: oblikovati_model::sketch::SketchCircularPattern,
 }
 /// A placed block's document identity and browser caption.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GuiBrowserBlockInstance {
     pub sketch: DocumentSketchId,
     pub id: oblikovati_model::sketch::SketchEntityId,
     pub definition: String,
     pub ordinal: u64,
+    pub style: crate::GuiSketchLineStyle,
 }
 /// One 3D Sketch Curve On Face entry listed under its owning 3D sketch in the model browser.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -260,9 +275,24 @@ pub struct GuiBrowserProjectedCurve {
     pub id: oblikovati_model::sketch::SketchEntityId,
     pub ordinal: u64,
 }
+/// One associative 2D-to-3D projection child listed under its owning 3D sketch (e.g. `Project from Sketch3`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserProjected2dSketch {
+    pub sketch: DocumentSketchId,
+    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub label: String,
+    pub selected: bool,
+}
 /// One associative 3D Silhouette Curve entry listed under a 3D sketch in the model browser.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserSilhouetteCurve {
+    pub sketch: DocumentSketchId,
+    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub ordinal: u64,
+}
+/// One 2D sketch Equation Curve child row in the Model browser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuiBrowserEquationCurve {
     pub sketch: DocumentSketchId,
     pub id: oblikovati_model::sketch::SketchEntityId,
     pub ordinal: u64,

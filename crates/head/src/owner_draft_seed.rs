@@ -30,6 +30,7 @@ pub(super) fn edit_seeds(snapshot: &DocumentSnapshot) -> BTreeMap<FeatureId, Gui
                     angle_mode: recipe.angle_mode,
                     direction_flipped: recipe.direction_flipped,
                     automatic_blending: recipe.automatic_blending,
+                    tangent_propagation: recipe.tangent_propagation,
                 },
             ))
         })
@@ -53,6 +54,7 @@ pub(super) fn request_to_inputs(
         angle_mode: request.angle_mode,
         direction_flipped: request.direction_flipped,
         automatic_blending: request.automatic_blending,
+        tangent_propagation: request.tangent_propagation,
     })
 }
 

@@ -73,8 +73,8 @@ pub struct GuiWorkAxisDisplay {
     pub selected: bool,
 }
 
-/// Draw visible user work axes and highlight whichever work axis is currently selected.
-pub(crate) fn draw_work_axes(ui: &Ui, request: &GuiFrameRequest) {
+/// Draw visible user work axes and highlight whichever work axis is currently selected or hovered.
+pub(crate) fn draw_work_axes(ui: &Ui, request: &GuiFrameRequest, hovered: Option<FeatureId>) {
     if request.commands.work_axes.is_empty() {
         return;
     }
@@ -89,7 +89,8 @@ pub(crate) fn draw_work_axes(ui: &Ui, request: &GuiFrameRequest) {
             scheme.geometry_selection(false)
         });
     for axis in &request.commands.work_axes {
-        let (color, thickness) = if axis.selected {
+        let highlighted = axis.selected || hovered == Some(axis.id);
+        let (color, thickness) = if highlighted {
             (selected_color, WORK_AXIS_SELECTED_THICKNESS)
         } else {
             (WORK_AXIS_COLOR, WORK_AXIS_THICKNESS)

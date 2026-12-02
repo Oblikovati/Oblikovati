@@ -25,6 +25,7 @@ pub struct LoadedParameterPackage {
     pub ipart_factory: Option<oblikovati_model::ipart_factory::IpartFactory>,
     pub drawing: Option<oblikovati_model::drawing::DrawingDocument>,
     pub assembly: Option<Vec<oblikovati_model::assembly::AssemblyOccurrenceRecipe>>,
+    pub occurrence_high_water: u64,
     pub assets: oblikovati_model::assets::DocumentAssets,
     pub sketch_settings: Option<oblikovati_model::sketch_settings::SketchSettings>,
     pub properties: oblikovati_model::property::DocumentProperties,
@@ -66,6 +67,7 @@ pub fn load_parameter_package(
         ipart_factory: prepared.ipart_factory,
         drawing: prepared.drawing,
         assembly: prepared.assembly,
+        occurrence_high_water: prepared.occurrence_high_water,
         assets: prepared.assets,
         sketch_settings: prepared.sketch_settings,
     })
@@ -92,6 +94,7 @@ pub struct PreparedParameterPackage {
     pub ipart_factory: Option<oblikovati_model::ipart_factory::IpartFactory>,
     pub drawing: Option<oblikovati_model::drawing::DrawingDocument>,
     pub assembly: Option<Vec<oblikovati_model::assembly::AssemblyOccurrenceRecipe>>,
+    pub occurrence_high_water: u64,
     pub assets: oblikovati_model::assets::DocumentAssets,
     pub sketch_settings: Option<oblikovati_model::sketch_settings::SketchSettings>,
     pub properties: oblikovati_model::property::DocumentProperties,
@@ -119,9 +122,13 @@ pub fn read_parameter_package(
     let drawing = package
         .restore_drawing()
         .map_err(|error| load_error(path, LoadFailure::Codec(error)))?;
-    let assembly = package
+    let (assembly, occurrence_high_water) = match package
         .assembly_occurrences_for_open()
-        .map_err(|error| load_error(path, LoadFailure::Codec(error)))?;
+        .map_err(|error| load_error(path, LoadFailure::Codec(error)))?
+    {
+        Some((records, mark)) => (Some(records), mark),
+        None => (None, 0),
+    };
     let origin_visibility = package
         .restore_origin_visibility()
         .map_err(|error| load_error(path, LoadFailure::Codec(error)))?;
@@ -195,6 +202,7 @@ pub fn read_parameter_package(
         ipart_factory,
         drawing,
         assembly,
+        occurrence_high_water,
         sketch_settings,
         properties,
         identity,

@@ -123,41 +123,13 @@ impl SpatialSketch {
 
     /// Replace points and intersection curves while preserving all other sketch geometry.
     pub fn with_points_and_intersection_curves(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         intersection_curves: Vec<SpatialSketchIntersectionCurve>,
     ) -> Result<Self, String> {
-        let curves_on_face = self.curves_on_face;
-        let on_face = self.on_face_constraints;
-        let smooth = self.smooth_constraints;
-        let dimensions = self.dimensions;
-        let mut built = Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )?;
-        built.set_validated_curves_on_face(curves_on_face)?;
-        built.set_validated_intersection_curves(intersection_curves)?;
-        built.set_validated_on_face_constraints(on_face)?;
-        built.set_validated_smooth_constraints(smooth)?;
-        built.set_validated_dimensions(dimensions)?;
-        Ok(built)
+        self.points = points;
+        self.intersection_curves = intersection_curves;
+        self.rebuild_validated()
     }
 
     pub(super) fn set_validated_intersection_curves(
@@ -180,21 +152,11 @@ impl SpatialSketch {
     }
 }
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use crate::vec3::sub as sub3;
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot as dot3;
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross as cross3;
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = dot3(v, v).sqrt();

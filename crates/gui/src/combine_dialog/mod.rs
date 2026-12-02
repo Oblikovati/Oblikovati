@@ -3,11 +3,9 @@
 mod controls;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::{SessionPresets, draw_properties_header};
+use crate::feature_properties::SessionPresets;
 use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
+use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_model::feature::{FeatureId, combine::CombineOperation};
 pub use types::{
@@ -69,53 +67,10 @@ impl Default for CombineDialog {
     }
 }
 
-impl DockableWindow for CombineDialog {}
+impl crate::dockable_window::DockableWindow for CombineDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(CombineDialog, "Combine");
 
 impl CombineDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Combine", &self.dock)
-    }
-
-    pub(crate) fn open(&mut self, state: &GuiCommandState, edit: Option<FeatureId>) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.preview_hidden = false;
-        self.consumed_pick = state.combine_pick.clone();
-        self.edit_error = None;
-        self.edit_error_open = false;
-        self.input_geometry_open = true;
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.combine_edits.get(&id))
-        {
-            self.presets.clear_selection();
-            self.base_body = Some(seed.base_body.clone());
-            self.tool_bodies = seed.tool_bodies.clone();
-            self.operation = seed.operation;
-            self.keep_toolbodies = seed.keep_toolbodies;
-            self.pick_mode = GuiCombinePickMode::Toolbodies;
-            return;
-        }
-        self.base_body = None;
-        self.tool_bodies.clear();
-        self.pick_mode = GuiCombinePickMode::Base;
-        if let Some(saved) = self.presets.initial_fields() {
-            self.apply_preset(saved);
-        } else {
-            self.operation = CombineOperation::Join;
-            self.keep_toolbodies = false;
-        }
-    }
-
     fn current_preset(&self) -> CombinePresetFields {
         CombinePresetFields {
             operation: self.operation,
@@ -126,43 +81,6 @@ impl CombineDialog {
     fn apply_preset(&mut self, preset: CombinePresetFields) {
         self.operation = preset.operation;
         self.keep_toolbodies = preset.keep_toolbodies;
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Combine(GuiCombineAction::Clear));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.edit_error = None;
-        self.edit_error_open = false;
-    }
-
-    pub(crate) fn sync_before_docking(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            self.presets.record_accepted(self.current_preset());
-            if self.reopen_after_commit {
-                self.reopen_after_commit = false;
-                self.open(state, None);
-            } else {
-                self.close(actions);
-            }
-        }
     }
 
     pub(super) fn request(&self, state: &GuiCommandState) -> Option<GuiCombineRequest> {
@@ -224,52 +142,17 @@ impl CombineDialog {
             return;
         }
         self.consume_picks(state, actions);
-        let height = ((area.bottom - area.top) - 24.0).clamp(320.0, 520.0);
-        widget_abi::fit_viewport_properties(ui, "Combine", area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        Self::dockable_window(ui, "Combine", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                "Combine",
-                "##combine-adv",
-                &mut self.presets.shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            let had_popup = self.presets.popup_open;
-            if let Some(chosen) = self.presets.draw(
-                ui,
-                icons,
-                "combine",
-                "New Combine Default",
-                Some(self.current_preset()),
-                "Combine Preset",
-            ) {
-                self.apply_preset(chosen);
-            }
-            ui.separator();
-            let footer_h = 44.0;
-            let body_h = (ui.content_region_avail()[1] - footer_h).max(120.0);
-            ui.child_window("##combine-body")
-                .size([0.0, body_h])
-                .build(|| {
-                    self.draw_body(ui, state, actions);
-                });
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer_controls(
-                ui,
-                state,
-                had_popup || self.presets.popup_open || self.edit_error.is_some(),
-                actions,
-            );
-        });
+        let open = crate::feature_properties::part_dialog::run_standard_part_preset_window(
+            self,
+            ui,
+            state,
+            (area, icons),
+            "Combine",
+            "combine",
+            (280.0, 520.0, 320.0),
+            120.0,
+            actions,
+        );
         if self.draw_edit_error_modal(ui) {
             self.close(actions);
             return;
@@ -291,27 +174,64 @@ impl CombineDialog {
             ui.text_colored([0.92, 0.34, 0.34, 1.0], format!("! {msg}"));
         }
     }
+}
 
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::Combine(GuiCombineAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::Combine(GuiCombineAction::Preview(
-                    Box::new(req),
-                ))),
-                None => actions.push(GuiShellAction::Combine(GuiCombineAction::Clear)),
-            }
+crate::feature_properties::part_dialog_macros::impl_part_dialog_sync_and_preview! {
+    CombineDialog,
+    shell_variant: Combine,
+    action: GuiCombineAction,
+    reopen_with_actions: |this: &mut CombineDialog, state, _actions| this.open(state, None)
+}
+
+crate::feature_properties::part_dialog_macros::impl_part_edit_preset_wiring! {
+    dialog: CombineDialog,
+    preset: CombinePresetFields,
+    shell_variant: Combine,
+    action: GuiCombineAction,
+    error: (edit_error, edit_error_open),
+    apply_preset: |this, preset, _actions| this.apply_preset(preset),
+    draw_body: |this, ui, state, actions| this.draw_body(ui, state, actions)
+}
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    CombineDialog,
+    |this, state, edit| {
+        this.reopen_after_commit = false;
+        this.preview_hidden = false;
+        this.consumed_pick = state.combine_pick.clone();
+        this.edit_error = None;
+        this.edit_error_open = false;
+        this.input_geometry_open = true;
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.combine_edits.get(&id))
+        {
+            this.presets.clear_selection();
+            this.base_body = Some(seed.base_body.clone());
+            this.tool_bodies = seed.tool_bodies.clone();
+            this.operation = seed.operation;
+            this.keep_toolbodies = seed.keep_toolbodies;
+            this.pick_mode = GuiCombinePickMode::Toolbodies;
+            return;
+        }
+        this.base_body = None;
+        this.tool_bodies.clear();
+        this.pick_mode = GuiCombinePickMode::Base;
+        if let Some(saved) = this.presets.initial_fields() {
+            this.apply_preset(saved);
+        } else {
+            this.operation = CombineOperation::Join;
+            this.keep_toolbodies = false;
         }
     }
-}
+);
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::GuiAuthoringContext;
 
     #[test]
     fn combine_picks_advance_from_base_to_multiple_tools_and_clear_restores_mode() {

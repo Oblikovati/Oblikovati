@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Slice dialog for creating and editing drawing view Slice operations.
 use super::drawing_break_out_overlay::find_view;
-use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use crate::{
     GuiCommandState, GuiDrawingSliceAction, GuiDrawingSliceCreateRequest,
@@ -63,28 +63,10 @@ impl Default for SliceViewDialog {
     }
 }
 
-impl DockableWindow for SliceViewDialog {}
+impl crate::dockable_window::DockableWindow for SliceViewDialog {}
+super::base_view_tabs::impl_drawing_stage_dialog!(SliceViewDialog, SliceStage, WINDOW_TITLE);
 
 impl SliceViewDialog {
-    pub(super) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(WINDOW_TITLE, &self.dock_state)
-    }
-
-    pub(super) fn is_active(&self) -> bool {
-        !matches!(self.stage, SliceStage::Idle)
-    }
-
-    pub(super) fn is_form_open(&self) -> bool {
-        matches!(
-            self.stage,
-            SliceStage::Create { .. } | SliceStage::Edit { .. }
-        )
-    }
-
-    pub(super) fn needs_frame(&self) -> bool {
-        self.is_active() || self.redraw_frames > 0
-    }
-
     pub(crate) fn cancel(&mut self) {
         if self.is_active() {
             self.redraw_frames = 2;
@@ -93,14 +75,6 @@ impl SliceViewDialog {
         self.select_sketch_active = true;
         self.slice_whole_part = false;
         self.document = None;
-    }
-
-    pub(super) fn sync_before_docking(&mut self, state: &GuiCommandState) {
-        self.redraw_frames = self.redraw_frames.saturating_sub(1);
-        if self.is_active() && self.document != state.document {
-            self.cancel();
-        }
-        self.dock_state.set_open(self.is_form_open());
     }
 
     pub(super) fn status_prompt(&self) -> Option<&'static str> {

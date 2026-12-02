@@ -57,17 +57,36 @@ pub(super) fn apply_quick_access(
         parameters.0.open(parameters.1.document);
     }
     let mut open_properties_sketch = None;
-    selected.retain(|action| {
-        if let GuiShellAction::SpatialSketch(
+    let mut open_block_instance = None;
+    selected.retain(|action| match action {
+        GuiShellAction::SpatialSketch(
             crate::GuiSpatialSketchAction::OpenIncludedCurveProperties { sketch, .. },
-        ) = action
-        {
+        ) => {
             open_properties_sketch = Some(*sketch);
             false
-        } else {
-            true
         }
+        GuiShellAction::SketchGeometryFormat(
+            crate::GuiSketchGeometryFormatAction::OpenBlockInstanceProperties { sketch, instance },
+        ) => {
+            open_block_instance = Some((*sketch, *instance));
+            false
+        }
+        _ => true,
     });
+    if let Some((sketch, instance)) = open_block_instance
+        && let Some(row) = parameters
+            .1
+            .browser
+            .as_ref()
+            .and_then(|b| b.block_instances.iter().find(|i| i.id == instance))
+    {
+        let resolved_sketch = if sketch.0 == 0 { row.sketch } else { sketch };
+        workspace.view.geometry.request_block_instance(
+            resolved_sketch,
+            instance,
+            row.style.clone(),
+        );
+    }
     if let Some(sketch) = open_properties_sketch {
         let style = parameters
             .1

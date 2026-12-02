@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for `views.*` (view collection, tiling layout, and named views).
 
+use super::DocAccess;
 use crate::{decode, encode};
 use oblikovati_api::{
     Error,
@@ -15,8 +16,6 @@ use oblikovati_api::{
         NamedViewsResult, OKResult, RenameViewArgs, SetLayoutArgs, ViewInfo,
     },
 };
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::collections::BTreeMap;
 
 #[derive(Clone)]
@@ -83,13 +82,13 @@ impl Default for ViewsState {
     }
 }
 
-pub(super) fn resolve_doc_id<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
+pub(super) fn resolve_doc_id(
+    docs: &dyn DocAccess,
     requested: u64,
     method: &str,
 ) -> Result<u64, Error> {
     let doc_id = if requested == 0 {
-        files.workspace().active_document().ok_or_else(|| {
+        docs.active_document().ok_or_else(|| {
             Error(format!(
                 "{method}: no active document (pass a non-zero document id or open a document)"
             ))
@@ -97,10 +96,11 @@ pub(super) fn resolve_doc_id<O: TransactionObserver, W: WorkspaceObserver, F: Do
     } else {
         requested
     };
-    files
-        .workspace()
-        .session(doc_id)
-        .map_err(|_| Error(format!("{method}: no open document with id {doc_id}")))?;
+    if !docs.has_open_document(doc_id) {
+        return Err(Error(format!(
+            "{method}: no open document with id {doc_id}"
+        )));
+    }
     Ok(doc_id)
 }
 
@@ -146,26 +146,26 @@ impl ViewsState {
         }
     }
 
-    pub(crate) fn list<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn list(
         &self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: ListViewsArgs = decode(method, request)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views(doc_id);
         encode(&self.render_list(&dv))
     }
 
-    pub(crate) fn add<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn add(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: AddViewArgs = decode(method, request)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let mode = self.display_mode;
         let dv = self.doc_views_mut(doc_id);
         let camera = if args.copy_active_camera {
@@ -199,14 +199,14 @@ impl ViewsState {
         encode(&info)
     }
 
-    pub(crate) fn activate<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn activate(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: ActivateViewArgs = decode(method, request)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let idx = usize::try_from(args.index)
             .map_err(|_| Error(format!("{method}: view index {} out of range", args.index)))?;
         let dv = self.doc_views_mut(doc_id);
@@ -222,14 +222,14 @@ impl ViewsState {
         encode(&self.render_list(&snapshot))
     }
 
-    pub(crate) fn close<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn close(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: CloseViewArgs = decode(method, request)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let idx = usize::try_from(args.index)
             .map_err(|_| Error(format!("{method}: view index {} out of range", args.index)))?;
         let dv = self.doc_views_mut(doc_id);
@@ -251,14 +251,14 @@ impl ViewsState {
         encode(&self.render_list(&snapshot))
     }
 
-    pub(crate) fn rename<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn rename(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: RenameViewArgs = decode(method, request)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let name = args.name.trim();
         if name.is_empty() {
             return Err(Error(format!("{method}: view name must not be empty")));
@@ -284,14 +284,14 @@ impl ViewsState {
         encode(&info)
     }
 
-    pub(crate) fn get_layout<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn get_layout(
         &self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: ListViewsArgs = decode(method, request)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views(doc_id);
         encode(&LayoutResult {
             document: args.document,
@@ -299,9 +299,9 @@ impl ViewsState {
         })
     }
 
-    pub(crate) fn set_layout<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn set_layout(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
@@ -312,7 +312,7 @@ impl ViewsState {
                 args.layout.0
             )));
         }
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views_mut(doc_id);
         dv.layout = args.layout;
         encode(&LayoutResult {
@@ -321,9 +321,9 @@ impl ViewsState {
         })
     }
 
-    pub(crate) fn capture_named<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn capture_named(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
@@ -334,7 +334,7 @@ impl ViewsState {
                 "{method}: named view name must not be empty"
             )));
         }
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views_mut(doc_id);
         let camera = dv
             .views
@@ -348,14 +348,14 @@ impl ViewsState {
         })
     }
 
-    pub(crate) fn list_named<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn list_named(
         &self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: ListViewsArgs = decode(method, request)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views(doc_id);
         let views = dv
             .named
@@ -368,14 +368,14 @@ impl ViewsState {
         encode(&NamedViewsResult { views: Some(views) })
     }
 
-    pub(crate) fn restore_named<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn restore_named(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: NamedViewRefArgs = decode(method, request)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views_mut(doc_id);
         let camera = dv
             .named
@@ -388,14 +388,14 @@ impl ViewsState {
         encode(&camera)
     }
 
-    pub(crate) fn delete_named<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn delete_named(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: NamedViewRefArgs = decode(method, request)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views_mut(doc_id);
         if dv.named.remove(&args.name).is_none() {
             return Err(Error(format!("{method}: no named view {:?}", args.name)));

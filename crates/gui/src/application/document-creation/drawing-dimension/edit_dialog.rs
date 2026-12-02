@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Edit Dimension dialog for drawing general dimensions (Text, Precision and Tolerance, Inspection Dimension).
-use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
@@ -79,24 +79,10 @@ impl Default for EditDimensionDialog {
     }
 }
 
-impl DockableWindow for EditDimensionDialog {}
+impl crate::dockable_window::DockableWindow for EditDimensionDialog {}
+super::format_text_dialog::impl_dim_dock_dialog!(EditDimensionDialog, EDIT_DIMENSION_WINDOW);
 
 impl EditDimensionDialog {
-    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(EDIT_DIMENSION_WINDOW, &self.dock_state)
-    }
-
-    pub(crate) fn is_open(&self) -> bool {
-        self.open && self.working.is_some()
-    }
-
-    pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
-        if self.open && self.document != state.document {
-            self.close();
-        }
-        self.dock_state.set_open(self.is_open());
-    }
-
     pub(crate) fn preview_dimension(&self) -> Option<&DrawingDimensionDefinition> {
         self.open.then_some(self.working.as_ref()).flatten()
     }
@@ -118,12 +104,6 @@ impl EditDimensionDialog {
         self.lower_text = format!("{:.2}", dimension.lower_tolerance);
         self.working = Some(dimension);
         self.open = true;
-    }
-
-    pub(crate) fn close(&mut self) {
-        self.open = false;
-        self.working = None;
-        self.document = None;
     }
 
     pub(crate) fn draw(

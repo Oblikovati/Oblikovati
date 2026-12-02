@@ -68,6 +68,7 @@ fn same_placed_evaluated_state(first: &PlacedSketch, second: &PlacedSketch) -> b
         && orientation::same_orientation(first.orientation, second.orientation)
         && frame_edit::same(first.frame_edit.as_ref(), second.frame_edit.as_ref())
         && first.point_projections == second.point_projections
+        && first.geometry_projections == second.geometry_projections
         && block_instances::same_instances(&first.block_instances, &second.block_instances)
         && first.images == second.images
         && first.geometry.same_recipe(&second.geometry)

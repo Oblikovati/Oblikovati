@@ -8,15 +8,7 @@ use oblikovati_model::feature::FeatureId;
 
 type ResolvedModeEdges = (Vec<u8>, Vec<Vec<Vec<u8>>>);
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_fillet_v2_geometry(
         &mut self,
         document: u64,
@@ -29,11 +21,7 @@ impl<
         if mode == GuiFilletSelectionMode::Edge {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         if mode == GuiFilletSelectionMode::CornerVertex {
             let vertices = self
@@ -58,15 +46,9 @@ impl<
             }
             return Ok(None);
         }
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
+        let Some(picked) = self.pick_part_hit(document, ray, tolerance, [
             oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
+        ])? else {
             return Ok(None);
         };
         let crate::part_scene::pick_candidates::PickTarget::Face(feature, face_key) = picked.target
@@ -95,14 +77,7 @@ impl<
         face_key: &[u8],
         mode: GuiFilletSelectionMode,
     ) -> Result<ResolvedModeEdges, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let body = evaluation
             .body(feature)
@@ -142,14 +117,7 @@ impl<
         if edges.len() < 3 {
             return Ok(Vec::new());
         }
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(request.document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(request.document)?;
         let evaluation = self.part_scenes.current(session)?;
         for body in evaluation.ordered_bodies() {
             let Ok(bkey) = body.body_reference_key(session.history(), guid) else {
@@ -178,14 +146,7 @@ impl<
         document: u64,
         edge: &[u8],
     ) -> Result<Vec<u8>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         for body in evaluation.ordered_bodies() {
             let Ok(keys) = body.edge_reference_keys(session.history(), guid) else {
@@ -196,6 +157,103 @@ impl<
             }
         }
         Err("fillet: expected a current solid edge".into())
+    }
+
+    pub(in crate::owner) fn record_fillet_edge_pick(
+        &mut self,
+        document: u64,
+        generation: u64,
+        feature: FeatureId,
+        key: &[u8],
+        toggle: bool,
+    ) {
+        let seeds = &mut self.create_features.fillet_v2.seed_edges;
+        if !toggle
+            || seeds
+                .iter()
+                .any(|edge| edge.document != document || edge.generation != generation)
+        {
+            seeds.clear();
+        }
+        if let Some(index) = seeds.iter().position(|edge| edge.key.as_slice() == key) {
+            if toggle {
+                seeds.remove(index);
+            }
+        } else {
+            seeds.push(browser_selection::ChosenModelEdge {
+                document,
+                generation,
+                feature,
+                key: key.to_vec(),
+            });
+        }
+        if self.create_features.fillet_v2.tangent_propagation
+            && self
+                .create_features
+                .fillet_v2
+                .active_mode
+                .is_none_or(|mode| mode == GuiFilletSelectionMode::Edge)
+        {
+            self.expand_fillet_tangent_edges(document, generation);
+        }
+    }
+
+    pub(super) fn refresh_fillet_tangent_edges(&mut self) {
+        if self.create_features.fillet_v2.seed_edges.is_empty() && !self.model_edges.is_empty() {
+            self.create_features.fillet_v2.seed_edges = self.model_edges.clone();
+        }
+        let Some(first) = self.create_features.fillet_v2.seed_edges.first().cloned() else {
+            return;
+        };
+        if self.create_features.fillet_v2.tangent_propagation {
+            self.expand_fillet_tangent_edges(first.document, first.generation);
+        } else {
+            self.model_edges = self.create_features.fillet_v2.seed_edges.clone();
+        }
+    }
+
+    fn expand_fillet_tangent_edges(&mut self, document: u64, generation: u64) {
+        let seeds = self.create_features.fillet_v2.seed_edges.clone();
+        let workspace = self.files.workspace();
+        let Ok(session) = workspace.session(document) else {
+            return;
+        };
+        if session.generation() != generation {
+            return;
+        }
+        let Ok(identity) = workspace.identity(document) else {
+            return;
+        };
+        let guid = identity.internal_name;
+        let Ok(evaluation) = self.part_scenes.current(session) else {
+            return;
+        };
+        let mut expanded = Vec::new();
+        for seed in &seeds {
+            let chain = evaluation
+                .body(seed.feature)
+                .and_then(|body| {
+                    body.tangent_edge_chain(session.history(), guid, &seed.key)
+                        .ok()
+                })
+                .unwrap_or_else(|| vec![seed.key.clone()]);
+            for edge_key in chain {
+                if !expanded
+                    .iter()
+                    .any(|e: &browser_selection::ChosenModelEdge| e.key == edge_key)
+                {
+                    expanded.push(browser_selection::ChosenModelEdge {
+                        document,
+                        generation,
+                        feature: seed.feature,
+                        key: edge_key,
+                    });
+                }
+            }
+        }
+        if !expanded.is_empty() {
+            self.model_edges = expanded;
+        }
     }
 }
 

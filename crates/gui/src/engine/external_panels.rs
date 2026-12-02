@@ -23,6 +23,7 @@ pub(super) fn draw(
     crate::sketch::scale_tool::panel(ui, state, precise, parameters, actions, &docks.sketch_scale);
     crate::sketch::stretch_tool::panel(ui, state, precise, actions, &docks.sketch_stretch);
     crate::sketch::mirror_tool::panel(ui, state, actions, &docks.sketch_mirror);
+    crate::sketch::circular_pattern_tool::panel(ui, state, actions, &docks.sketch_circular_pattern);
     crate::sketch::chamfer::panel(ui, state, parameters, actions, &docks.sketch_chamfer);
     crate::sketch::fillet::panel(ui, state, parameters, actions, &docks.sketch_fillet);
     crate::sketch::polygon::panel(
@@ -37,4 +38,9 @@ pub(super) fn draw(
     crate::sketch::inspect::measure_panel(ui, state, actions, &docks.measure);
     crate::face_properties::draw(ui, state, actions, &docks.face);
     crate::sketch::region_properties::panel(ui, state, actions, &docks.region);
+    crate::sketch::sketch_doctor::panel::draw(ui, state, actions, &docks.sketch_doctor);
+    crate::sketch::equation_curve::draw(ui, state, actions);
+    crate::sketch::image_overlay::draw(ui, state);
+    crate::sketch::image_dialog::draw(ui, state, actions);
+    crate::sketch::image_properties::draw(ui, state, actions);
 }

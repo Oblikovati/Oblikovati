@@ -74,7 +74,10 @@ fn copied_offset_keeps_formula_identity_and_current_driver_dependencies() {
     assert_eq!(scalar_id(&files, copied), id);
     assert_source(&files, copied, id, "width / 2");
     edit_driver(&mut files, copied, "8 cm");
-    assert_eq!(plane_rows(&files, true)[3].ref_, created.ref_);
+    super::super::history::assert_copied_datum_ref(
+        &plane_rows(&files, true)[3].ref_,
+        &created.ref_,
+    );
     assert_eq!(
         plane_rows(&files, true)[3].origin,
         Some(vec![0.0, 0.0, 40.0])

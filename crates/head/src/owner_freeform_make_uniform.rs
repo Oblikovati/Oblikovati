@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner state, body picking, and knot uniformization lifecycle for Freeform Make Uniform (#3918).
 use super::make_uniform_mesh::{FreeformBoxKnots, pick_box_body, push_body_highlight_triangles};
-use crate::owner::*;
 use oblikovati_gui::{GuiFreeformMakeUniformAction, GuiFreeformMakeUniformState};
-use oblikovati_model::feature::{
-    FeatureId, freeform::FreeformPrimitive, part::PartFeatureDefinition,
-};
+use oblikovati_model::feature::{FeatureId, freeform::FreeformPrimitive};
 use oblikovati_viewport::ViewportTriangle;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,15 +21,7 @@ impl FreeformMakeUniformOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_make_uniform_state(
         &self,
         document: u64,
@@ -119,17 +108,15 @@ impl<
             return Err("insert_freeform_edge_at_location: expected an active freeform".into());
         };
         let box_spec = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let feature = session
                 .snapshot()
                 .work_geometry
                 .get(form_id)
                 .map_err(|cause| cause.to_string())?;
-            let PartFeatureDefinition::Freeform(def) = feature.definition() else {
+            let oblikovati_model::feature::part::PartFeatureDefinition::Freeform(def) =
+                feature.definition()
+            else {
                 return Err("insert_freeform_edge_at_location: expected Freeform feature".into());
             };
             def.primitives().iter().enumerate().find_map(|(idx, p)| {
@@ -243,22 +230,14 @@ impl<
         )>,
         String,
     > {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(Vec::new());
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
+        let Some((_, primitives)) = self.freeform_primitives_for(document, form_id)? else {
             return Ok(Vec::new());
         };
         let mut out = Vec::new();
-        for (idx, primitive) in def.primitives().iter().enumerate() {
+        for (idx, primitive) in primitives.into_iter().enumerate() {
             if let FreeformPrimitive::Box(spec) = primitive {
                 let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                out.push((idx, plane, spec.clone()));
+                out.push((idx, plane, spec));
             }
         }
         Ok(out)

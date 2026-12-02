@@ -24,9 +24,9 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
     },
     KindSchema {
         kind: featureargs::KIND_CHAMFER,
-        summary: "Bevel selected solid edges by equal distance, two distances, or distance and angle.",
+        summary: "Bevel selected solid edges by equal distance, two distances, or distance and angle. For two-distance and distance-angle modes, distance is measured along referenceFace or referenceFaceGeom (and distance2 or the angled leg along the other adjacent face); when omitted, distance defaults deterministically to each edge's first incident face.",
         accepted: CHAMFER_KEYS,
-        fields: &[],
+        fields: CHAMFER_FIELDS,
     },
     KindSchema {
         kind: featureargs::KIND_MOVE_BODY,

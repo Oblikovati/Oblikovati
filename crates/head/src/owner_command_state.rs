@@ -1,56 +1,33 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Everything the GUI draws from in one frame, read from the owner's documents and settings.
 #[path = "owner_bom.rs"]
 mod bom;
 #[path = "owner_command_state_helpers.rs"]
 mod helpers;
 use super::*;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn gui_command_snapshot(
         &mut self,
     ) -> Result<oblikovati_gui::GuiCommandState, String> {
         let theme = self.gui_theme_snapshot();
-        let color_scheme = Some(
-            oblikovati_gui::GuiColorSchemeState::from_registry_and_theme(
-                &self.color_schemes,
-                theme.as_ref().map(oblikovati_gui::GuiThemeState::palette),
-            )?,
-        );
-        let (template_sizes, template_size_issue) = document_creation::template_size_snapshot();
-        let template_materials = document_creation::gui_template_materials(&self.files);
+        let color_scheme = Some(self.gui_color_scheme_snapshot(theme.as_ref())?);
+        let (ts, tsi) = document_creation::template_size_snapshot();
+        let tm = document_creation::gui_template_materials(&self.files);
         let Some(document) = self.files.workspace().active_document() else {
-            return Ok(self.gui_empty_command_snapshot(
-                theme,
-                color_scheme,
-                template_sizes,
-                template_size_issue,
-                template_materials,
-            ));
+            return Ok(self.gui_empty_command_snapshot(theme, color_scheme, ts, tsi, tm));
         };
+        let (template_sizes, template_size_issue, template_materials) = (ts, tsi, tm);
         let drawing_projections = self.gui_drawing_projections()?;
         let (is_part, model_state_table) = self.gui_model_state_table(document)?;
         let mark_eligibility = self.part_mark_eligibility(document);
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
+        let has_threadable_faces = self.part_has_threadable_faces(document);
+        let ws = self.files.workspace();
+        let session = ws.session(document).map_err(|e| e.to_string())?;
         let doc_gen = session.generation();
         let (inference_scope, inference_scope_error) = self.gui_inference_scope()?;
         let active_edit = self.active_sketch_edit().filter(|e| e.document == document);
         let (face_toolbar_anchor, model_pick_cue) = self.gui_model_pick_presentation();
-        let (wp, sp) = (
-            &self.create_features.work_plane,
-            &self.create_features.spatial_sketch,
-        );
+        let cf = &self.create_features;
+        let (wp, sp) = (&cf.work_plane, &cf.spatial_sketch);
         Ok(oblikovati_gui::GuiCommandState {
             window_maximized: false,
             window_chrome: oblikovati_gui::GuiWindowChrome::Application,
@@ -97,10 +74,12 @@ impl<
             color_scheme,
             dimension_draft: self.gui_dimension_draft()?,
             sketch_formats: self.sketch_formats.clone(),
+            sketch_geometry_format: self.gui_sketch_geometry_format_state(),
+            sketch_entity_format: self.gui_sketch_entity_format(session),
             sketch_format_available: self.gui_sketch_format_available(),
             dimension_labels: Vec::new(),
             sketch_delete_available: self.sketch_delete_available(document),
-            sketch_selection: browser_selection::gui_sketch_selection(session),
+            sketch_selection: self.gui_sketch_selection_state(session),
             selected_sketch_dimensions: browser_selection::gui_selected_sketch_dimensions(session),
             sketch_inference_scope: inference_scope,
             sketch_inference_scope_error: inference_scope_error,
@@ -108,12 +87,20 @@ impl<
             model_pick_cue,
             face_toolbar_anchor,
             sketch_block_names: browser_selection::gui_sketch_block_names(session),
-            sketch_block_created: self.block_created.clone(),
+            sketch_block_created: self.block_dialog.created.clone(),
+            sketch_block: self.gui_sketch_block_state(session),
+            sketch_image: self.gui_sketch_image_state(Some(document), None),
+            sketch_block_placement: self.gui_sketch_block_placement_status(),
             sketch_pattern_created: self.pattern_result,
             sketch_pattern_available: true,
+            sketch_pattern_ui: oblikovati_gui::GuiSketchPatternUiState {
+                pick: self.pattern_ui.pick.clone(),
+                overlay: Default::default(),
+            },
             active_sketch: active_edit.map(|edit| edit.sketch),
             active_sketch_plane: active_edit.map(|edit| edit.plane),
             sketch_axes: Vec::new(),
+            sketch_grid: Default::default(),
             documents: self.gui_document_rows()?,
             document_model_states: self.gui_document_model_states()?,
             document_storage: self.gui_document_storage()?,
@@ -185,6 +172,7 @@ impl<
                 })
                 .collect(),
             dimension_properties: self.dimension_properties_snapshot(),
+            dimension_display_type: self.dimension_display_type(),
             assembly_bom_components: bom::components(&self.files, document),
             authoring: self.gui_authoring_context(document)?,
             undo_label: session.undo_label().map(str::to_owned),
@@ -241,7 +229,7 @@ impl<
             combine_pick: self.gui_combine_pick(document, session.generation()),
             draft_preview: self.gui_draft_preview(document, session.generation()),
             draft_pick: self.gui_draft_pick(document, session.generation()),
-            has_threadable_faces: self.part_has_threadable_faces(document),
+            has_threadable_faces,
             thread_preview: self.gui_thread_preview(document, session.generation()),
             thread_pick: self.gui_thread_pick(document, session.generation()),
             delete_face_preview: self.gui_delete_face_preview(document, session.generation()),
@@ -372,14 +360,8 @@ impl<
             move_body_pick: self.gui_move_body_pick(document, session.generation()),
             section_view: self.gui_section_view_state(document),
             copy_components: self.gui_copy_components_state(document),
-            assembly_placement: self
-                .create_features
-                .assembly_placement
-                .to_gui(Some(document)),
-            assembly_free_move: self
-                .create_features
-                .assembly_free_move
-                .to_gui(Some(document)),
+            assembly_placement: cf.assembly_placement.to_gui(Some(document)),
+            assembly_free_move: cf.assembly_free_move.to_gui(Some(document)),
             selected_model_face: self
                 .chosen_model_face(document)
                 .map(|face| face.key.clone()),
@@ -401,7 +383,10 @@ impl<
                         draft.document == document && draft.generation == Some(session.generation())
                     })
                 })
-                .map(oblikovati_gui::GuiExtrudeHandle::new),
+                .map(|axes| {
+                    oblikovati_gui::GuiExtrudeHandle::new(axes.primary)
+                        .with_secondary(axes.secondary)
+                }),
             sketch_tool_keyboard: self
                 .placement_state()
                 .is_some_and(|tool| self.placement_context_valid(tool)),
@@ -423,27 +408,29 @@ impl<
             sketch_chamfer: self.gui_sketch_chamfer_status(),
             sketch_fillet: self.gui_sketch_fillet_status(),
             sketch_polygon: self.gui_sketch_polygon_status(),
+            sketch_equation_curve: self.gui_sketch_equation_curve_status(),
             sketch_placement_failure: self.placement_state().and_then(|tool| tool.failure.clone()),
             auto_dimension: self.gui_auto_dimension_status(),
             sketch_trim_active: self.gui_sketch_trim_active(),
             sketch_extend_active: self.gui_sketch_extend_active(),
             sketch_split_active: self.gui_sketch_split_active(),
             sketch_offset: self.gui_sketch_offset_status(),
+            sketch_project_geometry: self.gui_sketch_project_geometry_mode(),
+            sketch_projection_flyout_open: self.sketch_memory.projection_flyout_open,
+            sketch_cut_edges_diagnostic: self.sketch_memory.cut_edges_diagnostic.clone(),
             sketch_mirror: self.gui_sketch_mirror_status(),
+            sketch_circular_pattern: self.gui_sketch_circular_pattern_status(),
             sketch_text: self.gui_sketch_text(),
+            sketch_geometry_text: self.gui_sketch_geometry_text(),
             sketch_text_existing: self.gui_sketch_text_existing(),
             sketch_text_preset: self.gui_sketch_text_preset(),
-            sketch_text_font_families: self.gui_sketch_text_font_families(),
+            sketch_text_font_families: self
+                .gui_sketch_text_font_families()
+                .or_else(|| self.gui_sketch_geometry_text_font_families()),
             sketch_text_field_sources: self.gui_sketch_text_field_sources(),
             sketch_text_editor_fields: self.gui_sketch_text_editor_fields(),
             sketch_at_ready: self.sketch_tool.is_none() && self.active_sketch_edit().is_some(),
-            sketch_constraints_shown: self.active_sketch_edit().is_some_and(|edit| {
-                session
-                    .snapshot()
-                    .sketches
-                    .get(edit.sketch)
-                    .is_ok_and(|sketch| sketch.constraints_shown())
-            }),
+            sketch_constraints_shown: self.gui_sketch_constraints_shown(document),
             // Projected by the frame, which owns the camera.
             origin_planes: Vec::new(),
             origin_visibility: session.snapshot().origin_visibility.clone(),
@@ -480,6 +467,7 @@ impl<
             curvature_settings: self.gui_curvature_settings(),
             spline_tension: self.gui_spline_tension(),
             spline_placement: self.gui_spline_placement_overlay(),
+            spline_cv: self.gui_spline_cv_state(),
             repeat_command: self.sketch_memory.repeat_command,
             line_command: self.gui_line_command_menu(),
             work_plane_pick: wp.last_pick.clone().filter(|p| p.document == document),
@@ -493,6 +481,9 @@ impl<
                 .and_then(|(d, s, h)| (d == document).then_some((s, h))),
             spatial_line: self.gui_spatial_line_state(document),
             document_loading: self.gui_document_loading(),
+            sketch_coordinate_system: self.gui_sketch_coord_state(document),
+            sketch_doctor: self.gui_sketch_doctor_state(),
+            sketch_acad_import: self.gui_sketch_acad_import_state(),
         })
     }
 }

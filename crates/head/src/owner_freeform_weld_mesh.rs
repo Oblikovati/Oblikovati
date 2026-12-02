@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Freeform control-cage vertex extraction, ray picking, weld preview/deformed mesh, and markers (#3918).
 use super::super::mesh::{
-    FREEFORM_PURPLE, FREEFORM_PURPLE_TRANSLUCENT, SUBDIVISION_LINE_COLOR,
-    TRANSLUCENT_MESH_LINE_COLOR, build_box_control_cage, catmull_clark_step, local_to_world,
-    push_quad_triangles, push_ribbon_segment, push_subdivision_grid_lines,
+    FREEFORM_PURPLE, FREEFORM_PURPLE_TRANSLUCENT, SUBDIVISION_LINE_COLOR, build_box_control_cage,
+    local_to_world, push_catmull_clark_surface, push_quad_triangles, push_ribbon_segment,
+    push_subdivision_grid_lines,
 };
+use super::super::shared::{dist3 as distance, midpoint3 as midpoint};
 use oblikovati_gui::GuiFreeformWeldMode;
 use oblikovati_model::{feature::freeform::FreeformBoxSpec, sketch::SketchPlane};
 use oblikovati_viewport::ViewportTriangle;
@@ -139,38 +140,21 @@ pub(crate) fn build_freeform_box_welded_display_triangles(
         }
     }
     let to_world = |p: [f64; 3]| local_to_world(plane, spec.center_cm, p);
-    let surface_color = if translucent {
-        FREEFORM_PURPLE_TRANSLUCENT
-    } else {
-        FREEFORM_PURPLE
-    };
     let mut triangles = Vec::new();
     if smooth {
-        let (v1, q1) = catmull_clark_step(&cage_verts, &cage_quads);
-        let (v2, q2) = catmull_clark_step(&v1, &q1);
-        let world_verts: Vec<[f64; 3]> = v2.iter().copied().map(to_world).collect();
-        for quad in &q2 {
-            push_quad_triangles(&mut triangles, &world_verts, *quad, surface_color);
-        }
-        push_subdivision_grid_lines(
+        push_catmull_clark_surface(
             &mut triangles,
-            &v1,
-            &q1,
-            0.025,
-            SUBDIVISION_LINE_COLOR,
-            to_world,
+            &cage_verts,
+            &cage_quads,
+            translucent,
+            &to_world,
         );
-        if translucent {
-            push_subdivision_grid_lines(
-                &mut triangles,
-                &v2,
-                &q2,
-                0.015,
-                TRANSLUCENT_MESH_LINE_COLOR,
-                to_world,
-            );
-        }
     } else {
+        let surface_color = if translucent {
+            FREEFORM_PURPLE_TRANSLUCENT
+        } else {
+            FREEFORM_PURPLE
+        };
         let world_verts: Vec<[f64; 3]> = cage_verts.iter().copied().map(to_world).collect();
         for quad in &cage_quads {
             push_quad_triangles(&mut triangles, &world_verts, *quad, surface_color);
@@ -228,21 +212,6 @@ fn push_vertex_marker(
         b[axis] += half;
         push_ribbon_segment(out, a, b, half * 0.45, color);
     }
-}
-
-fn midpoint(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        (a[0] + b[0]) * 0.5,
-        (a[1] + b[1]) * 0.5,
-        (a[2] + b[2]) * 0.5,
-    ]
-}
-
-fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let dx = a[0] - b[0];
-    let dy = a[1] - b[1];
-    let dz = a[2] - b[2];
-    (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
 fn ray_to_point_distance_and_depth(line: [[f64; 3]; 2], p: [f64; 3]) -> (f64, f64) {

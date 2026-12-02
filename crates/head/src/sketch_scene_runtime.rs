@@ -287,6 +287,8 @@ fn scene_blocks(
             geometry,
             text_declines,
             definition_color: definition.color().cloned(),
+            definition_line_type: definition.line_type().map(str::to_owned),
+            definition_line_weight: definition.line_weight(),
         });
     }
     blocks

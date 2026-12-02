@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pending over-constraint resolution for placement-time sketch dimensions.
-use super::super::*;
 use crate::sketch_tool::SketchToolState;
 use oblikovati_gui::GuiDimensionAction;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_dimension_type(&mut self, kind: &str) -> Result<bool, String> {
         let parsed = crate::sketch_dimension::parse_curve_kind(kind)?;
         let Some(SketchToolState::Dimension(tool)) = self.sketch_tool.as_mut() else {
@@ -64,11 +55,7 @@ impl<
             .active_sketch_edit()
             .ok_or_else(|| "driven dimension: expected an active sketch".to_string())?;
         let (dimension, currently_driven, over_constrained, measured_expr) = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(edit.document)?;
             let dimension = session
                 .selected_sketch_picks(edit.sketch)
                 .into_iter()
@@ -243,6 +230,29 @@ impl<
             }
         }
         Ok(())
+    }
+    pub(in crate::owner) fn commit_dimension_value_edit(
+        &mut self,
+        document: u64,
+        value: &oblikovati_gui::GuiDimensionValue,
+        auto_scale: bool,
+        record_unchanged: bool,
+    ) -> Result<(), String> {
+        let sketch = oblikovati_model::document_sketch::DocumentSketchId(value.sketch);
+        let dim = oblikovati_model::sketch::SketchConstraintId(value.constraint);
+        let req = oblikovati_model::history::SketchDimensionEdit {
+            target_expression: Some(value.expression.clone()),
+            resolve_once: false,
+            reference: None,
+            drive_limits: None,
+        };
+        let mut cmds = self.files.commands(document).map_err(|c| c.to_string())?;
+        if record_unchanged {
+            cmds.edit_sketch_dimension_confirm(sketch, dim, &req, auto_scale)
+        } else {
+            cmds.edit_sketch_dimension_auto_scale(sketch, dim, &req, auto_scale)
+        }
+        .map_err(|cause| cause.to_string())
     }
 }
 

@@ -1,20 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Coordinate-system Constraint Set commit and preview solving on `DesktopOwner`.
-use super::super::*;
 use super::target_occurrences_for_recipe;
 use oblikovati_model::assembly_constraint::{
     AssemblyConstraintRef, AssemblyConstraintTab, constraint_set,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn commit_constraint_set(
         &mut self,
         document: u64,
@@ -79,16 +70,7 @@ impl<
                 Ok::<(), String>(())
             })
             .map_err(|e| e.to_string())?;
-        if close_on_success {
-            self.create_features.assembly_constraint.dialog = None;
-            self.command_notice = Some(DesktopCommandNotice::Ready);
-        } else if let Some(d) = self.create_features.assembly_constraint.dialog.as_mut() {
-            d.first_ref = None;
-            d.second_refs.clear();
-            d.third_ref = None;
-            d.active_selector = 0;
-            d.name_text.clear();
-        }
+        self.finish_constraint_dialog_commit(close_on_success);
         Ok(true)
     }
 

@@ -38,11 +38,6 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         backend
             .verify_body_reference(&result, definition.source_body())
             .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(target_slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&target_slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        self.commit_replaced_body(target_slot, feature, result)
     }
 }

@@ -48,18 +48,20 @@ fn face_offset_command_binds_a_current_face_and_reports_its_geometry() {
     let origin = plane.origin.as_ref().unwrap();
     let normal = plane.normal.as_ref().unwrap();
     let point = face.point.as_ref().unwrap();
-    let distance: f64 = (0..3).map(|i| (origin[i] - point[i]) * normal[i]).sum();
+    let distance: f64 = (0..3)
+        .map(|i| (origin[i] / 10. - point[i]) * normal[i])
+        .sum();
     assert!(
         (distance - 0.5).abs() < 1e-9,
         "offset {distance}: expected 0.5 cm"
     );
-    assert!((origin[2] - 2.5).abs() < 1e-9);
+    assert!((origin[2] - 25.0).abs() < 1e-9);
     set_parameter(&mut owner, "depth", "3 cm");
-    assert!((plane_height(&mut owner, result.index) - 3.5).abs() < 1e-9);
+    assert!((plane_height(&mut owner, result.index) - 35.0).abs() < 1e-9);
     owner.files.commands(document).unwrap().undo().unwrap();
-    assert!((plane_height(&mut owner, result.index) - 2.5).abs() < 1e-9);
+    assert!((plane_height(&mut owner, result.index) - 25.0).abs() < 1e-9);
     owner.files.commands(document).unwrap().redo().unwrap();
-    assert!((plane_height(&mut owner, result.index) - 3.5).abs() < 1e-9);
+    assert!((plane_height(&mut owner, result.index) - 35.0).abs() < 1e-9);
     let path = document_fixture_path!("/memory/face-plane.opd");
     Client::new(owner.document_host())
         .documents()
@@ -82,7 +84,7 @@ fn face_offset_command_binds_a_current_face_and_reports_its_geometry() {
             ..Default::default()
         })
         .unwrap();
-    assert!((plane_height(&mut owner, result.index) - 3.5).abs() < 1e-9);
+    assert!((plane_height(&mut owner, result.index) - 35.0).abs() < 1e-9);
 }
 
 fn plane_height(owner: &mut TestOwner, index: i64) -> f64 {
@@ -161,7 +163,7 @@ fn desktop_part_owner_resolves_face_again_after_a_parameter_edit() {
         .planes
         .unwrap();
     assert!(rows[3].healthy);
-    assert!((rows[3].origin.as_ref().unwrap()[2] - 3.5).abs() < 1e-9);
+    assert!((rows[3].origin.as_ref().unwrap()[2] - 35.0).abs() < 1e-9);
     let mut headless = oblikovati_automation::PartReplayService::default();
     let replayed = headless
         .resolve_planar_face(&mut owner.files, document, &reference)
@@ -202,7 +204,7 @@ fn desktop_part_owner_resolves_face_again_after_a_parameter_edit() {
         .planes
         .unwrap();
     assert!(rows[3].healthy);
-    assert!((rows[3].origin.as_ref().unwrap()[2] - 4.5).abs() < 1e-9);
+    assert!((rows[3].origin.as_ref().unwrap()[2] - 45.0).abs() < 1e-9);
     owner
         .files
         .commands(document)

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interpolation-spline editing commands: closure, fit method, tension, handles, and Insert Point.
+#[path = "owner_sketch_spline_cv.rs"]
+pub(crate) mod cv;
 #[path = "owner_sketch_spline_handles.rs"]
 mod handles;
 #[path = "owner_sketch_spline_helpers.rs"]
@@ -15,16 +17,15 @@ use oblikovati_model::{
     sketch::{SketchEntityId, SketchSplineHandleMode},
 };
 use oblikovati_session::selection::{SelectionClickMode, SketchPickTarget};
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-    ViewportSketchPreview,
-};
+use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
 
 /// Active repeating Insert Point tool for one interpolation spline.
 pub(crate) struct SketchInsertPointState {
     pub edit: HeadSketchEdit,
     pub generation: u64,
     pub spline: SketchEntityId,
+    pub is_control_vertex: bool,
+    pub chooser_visible: bool,
 }
 
 /// Active transient Spline Tension dialog state stored in `SketchCommandMemory`.
@@ -37,15 +38,7 @@ pub(in crate::owner) struct SplineTensionDraft {
     pub preview: Option<ViewportSketchPreview>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sketch_spline_command(
         &mut self,
         action: GuiSplineAction,
@@ -82,6 +75,7 @@ impl<
             GuiSplineAction::SelectPickCandidate { entity, handle } => {
                 self.spline_select_pick_candidate(entity, handle)
             }
+            other => self.cv_spline_command(other),
         }
     }
 
@@ -138,16 +132,27 @@ impl<
             return Some(preview.clone());
         }
         if let Some(tool) = self.placement_state()
-            && tool.tool == crate::SketchPlacementTool::SplineInterpolation
+            && matches!(
+                tool.tool,
+                crate::SketchPlacementTool::SplineInterpolation
+                    | crate::SketchPlacementTool::SplineControlVertex
+            )
         {
             return tool.resolved_preview.clone();
         }
-        let recipe = self.placement_preview()?.clone();
-        let tool = self.placement_state()?;
-        if matches!(
-            tool.tool,
-            crate::SketchPlacementTool::Line | crate::SketchPlacementTool::Point
-        ) || tool.fields_engaged()
+        let tool = self
+            .placement_state()
+            .filter(|tool| self.placement_context_valid(tool))?;
+        let (recipe, is_final) = match (&tool.preview, &tool.stage_preview) {
+            (Some(recipe), _) => (recipe.clone(), true),
+            (None, Some(recipe)) => (recipe.clone(), false),
+            (None, None) => return None,
+        };
+        if is_final
+            && (matches!(
+                tool.tool,
+                crate::SketchPlacementTool::Line | crate::SketchPlacementTool::Point
+            ) || tool.fields_engaged())
         {
             return tool.resolved_preview.clone();
         }
@@ -159,7 +164,10 @@ impl<
         })
     }
 
-    fn checked_spline_context(&self, token: u64) -> Option<(HeadSketchEdit, SketchEntityId)> {
+    pub(super) fn checked_context_target(
+        &self,
+        token: u64,
+    ) -> Option<(HeadSketchEdit, &crate::owner::owner_precise_input::SketchContextTarget)> {
         let target = self
             .sketch_memory
             .context
@@ -168,20 +176,18 @@ impl<
         if !self.sketch_context_valid(target.document, target.sketch, target.generation) {
             return None;
         }
-        Some((self.active_sketch_edit()?, target.curve?))
+        Some((self.active_sketch_edit()?, target))
+    }
+
+    fn checked_spline_context(&self, token: u64) -> Option<(HeadSketchEdit, SketchEntityId)> {
+        let (edit, target) = self.checked_context_target(token)?;
+        Some((edit, target.curve?))
     }
 
     fn checked_point_context(&self, token: u64) -> Option<(HeadSketchEdit, SketchEntityId, usize)> {
-        let target = self
-            .sketch_memory
-            .context
-            .as_ref()
-            .filter(|target| target.token == token)?;
-        if !self.sketch_context_valid(target.document, target.sketch, target.generation) {
-            return None;
-        }
+        let (edit, target) = self.checked_context_target(token)?;
         let (parent, fit_index) = target.spline_point?;
-        Some((self.active_sketch_edit()?, parent, fit_index))
+        Some((edit, parent, fit_index))
     }
 
     fn spline_toggle_closed(&mut self, token: u64) -> Result<bool, String> {
@@ -189,15 +195,7 @@ impl<
             return Ok(false);
         };
         let closed = !self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry()
+            .sketch_geometry(edit)?
             .spline(spline)
             .map_err(|e| e.to_string())?
             .closed();
@@ -303,17 +301,7 @@ impl<
             return Ok(false);
         };
         let preview = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|e| e.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(edit.sketch)
-                .map_err(|e| e.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(edit)?;
             helpers::tension_preview(geometry, edit.plane, spline_id, value)?
         };
         if let Some(draft) = self.sketch_memory.spline_tension.as_mut() {
@@ -374,26 +362,60 @@ impl<
         Ok(matched)
     }
 
-    fn spline_start_insert_point(&mut self, token: u64) -> Result<bool, String> {
-        let Some((edit, spline)) = self.checked_spline_context(token) else {
-            return Ok(false);
-        };
-        let generation = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?
-            .generation();
+    pub(super) fn start_spline_insert_mode(
+        &mut self,
+        edit: HeadSketchEdit,
+        spline: SketchEntityId,
+        is_control_vertex: bool,
+        prompt: &str,
+    ) -> Result<bool, String> {
+        let generation = self.workspace_session(edit.document)?.generation();
         self.sketch_memory.context = None;
         self.sketch_tool = Some(SketchToolState::InsertSplinePoint(Box::new(
             SketchInsertPointState {
                 edit,
                 generation,
                 spline,
+                is_control_vertex,
+                chooser_visible: false,
             },
         )));
-        self.placement_notice("Select point to insert".to_owned());
+        self.placement_notice(prompt.to_owned());
         Ok(true)
+    }
+
+    pub(super) fn try_insert_spline_point(
+        &mut self,
+        tool: &mut SketchInsertPointState,
+        label: &str,
+        pt: [f64; 2],
+    ) -> bool {
+        if let Ok(index) = self.best_insert_index(tool.edit, tool.spline, pt)
+            && let Ok(mut cmds) = self.files.commands(tool.edit.document)
+            && cmds
+                .edit_sketch_spline(
+                    tool.edit.sketch,
+                    label,
+                    SketchSplinePropertyEdit::InsertFitPoint {
+                        spline: tool.spline,
+                        index,
+                        position: pt,
+                    },
+                )
+                .is_ok()
+            && let Ok(session) = self.files.workspace().session(tool.edit.document)
+        {
+            tool.generation = session.generation();
+            return true;
+        }
+        false
+    }
+
+    fn spline_start_insert_point(&mut self, token: u64) -> Result<bool, String> {
+        let Some((edit, spline)) = self.checked_spline_context(token) else {
+            return Ok(false);
+        };
+        self.start_spline_insert_mode(edit, spline, false, "Select point to insert")
     }
 
     pub(in crate::owner) fn process_insert_point_event(
@@ -402,91 +424,34 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if matches!(
-            event,
-            ViewportEvent::Input(ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true,
-            }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-                key: ViewportPhysicalKey::Escape,
-                pressed: true,
-                ..
-            })
-        ) {
+        if tool.is_control_vertex {
+            return self.process_cv_insert_vertex_event(tool, event, window);
+        }
+        if crate::owner::sketch_interaction::sketch_shared::is_cancel_or_escape(event) {
             self.command_notice = Some(DesktopCommandNotice::Ready);
             return true;
         }
-        if let ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            modifiers,
-        }) = event
-            && !modifiers.alt
-            && !modifiers.super_key
-            && let Ok(Some(pt)) = window.sketch_point(position, tool.edit.plane)
+        if let Some((_, pt)) =
+            crate::owner::sketch_interaction::sketch_shared::sketch_left_click_point(
+                event,
+                tool.edit.plane,
+                window,
+            )
         {
-            if let Ok(index) = self.best_insert_index(tool.edit, tool.spline, pt)
-                && let Ok(mut cmds) = self.files.commands(tool.edit.document)
-                && cmds
-                    .edit_sketch_spline(
-                        tool.edit.sketch,
-                        "Insert Fit Point",
-                        SketchSplinePropertyEdit::InsertFitPoint {
-                            spline: tool.spline,
-                            index,
-                            position: pt,
-                        },
-                    )
-                    .is_ok()
-                && let Ok(session) = self.files.workspace().session(tool.edit.document)
-            {
-                tool.generation = session.generation();
-            }
+            self.try_insert_spline_point(&mut tool, "Insert Fit Point", pt);
             self.placement_notice("Select point to insert".to_owned());
         }
         self.sketch_tool = Some(SketchToolState::InsertSplinePoint(tool));
         true
     }
 
-    fn best_insert_index(
+    pub(super) fn best_insert_index(
         &self,
         edit: HeadSketchEdit,
         spline_id: SketchEntityId,
         pt: [f64; 2],
     ) -> Result<usize, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
-        let spline = geometry.spline(spline_id).map_err(|e| e.to_string())?;
-        let coords: Vec<[f64; 2]> = spline
-            .points()
-            .iter()
-            .filter_map(|&id| geometry.point(id).ok().map(|p| p.position))
-            .collect();
-        if coords.len() < 2 {
-            return Ok(1);
-        }
-        let seg_count = if spline.closed() {
-            coords.len()
-        } else {
-            coords.len() - 1
-        };
-        let mut best = (f64::INFINITY, 1usize);
-        for i in 0..seg_count {
-            let d = helpers::point_segment_dist(pt, coords[i], coords[(i + 1) % coords.len()]);
-            if d < best.0 {
-                best = (d, i + 1);
-            }
-        }
-        Ok(best.1.min(coords.len()))
+        let geometry = self.sketch_geometry(edit)?;
+        helpers::best_insert_index_in_geometry(geometry, spline_id, pt)
     }
 }

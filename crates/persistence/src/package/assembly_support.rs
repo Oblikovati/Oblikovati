@@ -65,34 +65,50 @@ impl DocumentPackage {
     }
     pub(crate) fn assembly_occurrences_for_open(
         &self,
-    ) -> Result<Option<Vec<AssemblyOccurrenceRecipe>>, PackageCodecError> {
-        let mut records = self.assembly_occurrences()?;
-        if let Some(records) = &mut records {
-            oblikovati_model::assembly::assign_open_occurrence_ids(records)
+    ) -> Result<Option<(Vec<AssemblyOccurrenceRecipe>, u64)>, PackageCodecError> {
+        let Some(mut records) = self.assembly_occurrences()? else {
+            return Ok(None);
+        };
+        let (ids, high_water) = restore_occurrence_identities(self, &records)?;
+        if let Some(ids) = ids {
+            for (record, id) in records.iter_mut().zip(ids) {
+                record.session_id = id;
+            }
+        } else {
+            oblikovati_model::assembly::assign_open_occurrence_ids(&mut records)
                 .map_err(PackageCodecError)?;
         }
-        Ok(records)
+        Ok(Some((records, high_water)))
     }
     /// Prepare occurrence edits while retaining the rest of the package; example: `package.with_assembly_occurrences(&records)?` before an atomic save.
     pub fn with_assembly_occurrences(
         &self,
         records: &[AssemblyOccurrenceRecipe],
     ) -> Result<Self, PackageCodecError> {
-        self.capture_assembly_occurrences(records, None)
+        self.capture_assembly_occurrences(records, None, None)
     }
-    pub(super) fn with_owned_assembly_occurrences(
+    pub(super) fn with_assembly_occurrences_and_mark(
+        &self,
+        records: &[AssemblyOccurrenceRecipe],
+        occurrence_high_water: u64,
+    ) -> Result<Self, PackageCodecError> {
+        self.capture_assembly_occurrences(records, None, Some(occurrence_high_water))
+    }
+    pub(super) fn with_owned_assembly_occurrences_and_mark(
         &self,
         records: &[AssemblyOccurrenceRecipe],
         references: &std::collections::BTreeSet<String>,
+        occurrence_high_water: u64,
     ) -> Result<Self, PackageCodecError> {
-        self.capture_assembly_occurrences(records, Some(references))
+        self.capture_assembly_occurrences(records, Some(references), Some(occurrence_high_water))
     }
     fn capture_assembly_occurrences(
         &self,
         records: &[AssemblyOccurrenceRecipe],
         references: Option<&std::collections::BTreeSet<String>>,
+        requested_mark: Option<u64>,
     ) -> Result<Self, PackageCodecError> {
-        let previous = self.assembly_occurrences()?.ok_or_else(|| {
+        let (previous, prior_mark) = self.assembly_occurrences_for_open()?.ok_or_else(|| {
             PackageCodecError(format!(
                 "document type {}: expected an assembly",
                 self.manifest.document_type
@@ -101,7 +117,13 @@ impl DocumentPackage {
         for record in records {
             record.validate().map_err(PackageCodecError)?;
         }
-        if same_authored_occurrences(&previous, records) {
+        let persisted_ids = validated_occurrence_identities(records, prior_mark, requested_mark)?;
+        let has_prior_metadata = has_occurrence_identity_metadata(self);
+        let needs_metadata_write = persisted_ids.is_some()
+            && (!has_prior_metadata
+                || requested_mark.is_some_and(|mark| mark != prior_mark)
+                || !same_occurrence_ids(&previous, records));
+        if same_authored_occurrences(&previous, records) && !needs_metadata_write {
             return Ok(self.clone());
         }
         self.require_safe_occurrence_change(&previous, records, references)?;
@@ -114,6 +136,17 @@ impl DocumentPackage {
             .cloned()
             .unwrap_or_else(Mapping::new);
         model.insert("occurrences".into(), encoded);
+        if let Some((ids, mark)) = persisted_ids {
+            model.insert(
+                "occurrenceIds".into(),
+                serde_yaml_ng::to_value(&ids).map_err(|cause| {
+                    PackageCodecError(format!("assembly occurrenceIds {ids:?}: {cause}"))
+                })?,
+            );
+            model.insert("occurrenceHighWater".into(), mark.into());
+            candidate.manifest.schema_version = 3;
+            candidate.root.insert("schemaVersion".into(), 3u32.into());
+        }
         candidate.root.insert("model".into(), Value::Mapping(model));
         Ok(candidate)
     }
@@ -211,6 +244,93 @@ fn same_authored_occurrences(
             other.session_id = a.session_id;
             *a == other
         })
+}
+fn same_occurrence_ids(
+    left: &[AssemblyOccurrenceRecipe],
+    right: &[AssemblyOccurrenceRecipe],
+) -> bool {
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .all(|(a, b)| a.session_id == b.session_id)
+}
+fn has_occurrence_identity_metadata(package: &DocumentPackage) -> bool {
+    let model = package.root.get("model");
+    model.and_then(|m| m.get("occurrenceIds")).is_some()
+        || model.and_then(|m| m.get("occurrenceHighWater")).is_some()
+}
+fn restore_occurrence_identities(
+    package: &DocumentPackage,
+    records: &[AssemblyOccurrenceRecipe],
+) -> Result<(Option<Vec<u64>>, u64), PackageCodecError> {
+    let model = package.root.get("model");
+    let raw_ids = model.and_then(|m| m.get("occurrenceIds"));
+    let raw_mark = model.and_then(|m| m.get("occurrenceHighWater"));
+    if raw_ids.is_none() && raw_mark.is_none() {
+        let count = u64::try_from(records.len()).map_err(|_| {
+            PackageCodecError(format!(
+                "occurrence count {}: expected u64 range",
+                records.len()
+            ))
+        })?;
+        return Ok((None, count));
+    }
+    let (Some(raw_ids), Some(raw_mark)) = (raw_ids, raw_mark) else {
+        return Err(PackageCodecError(
+            "assembly occurrence identity metadata: expected schema 3 with both occurrenceIds and occurrenceHighWater".into(),
+        ));
+    };
+    if package.manifest.schema_version < 3 {
+        return Err(PackageCodecError(format!(
+            "assembly occurrence identity metadata in schema {}: expected schema 3",
+            package.manifest.schema_version
+        )));
+    }
+    let ids: Vec<u64> = serde_yaml_ng::from_value(raw_ids.clone()).map_err(|cause| {
+        PackageCodecError(format!(
+            "assembly model.occurrenceIds {raw_ids:?}: expected u64 sequence: {cause}"
+        ))
+    })?;
+    if ids.len() != records.len() {
+        return Err(PackageCodecError(format!(
+            "assembly model.occurrenceIds length {}: expected {} to match model.occurrences",
+            ids.len(),
+            records.len()
+        )));
+    }
+    let mark = raw_mark.as_u64().ok_or_else(|| {
+        PackageCodecError(format!(
+            "assembly model.occurrenceHighWater {raw_mark:?}: expected an unsigned 64-bit integer"
+        ))
+    })?;
+    oblikovati_model::identity::RecipeIdAllocator::restore(Some(mark), &ids)
+        .map_err(|cause| PackageCodecError(format!("assembly occurrence IDs: {cause}")))?;
+    Ok((Some(ids), mark))
+}
+fn validated_occurrence_identities(
+    records: &[AssemblyOccurrenceRecipe],
+    prior_mark: u64,
+    requested_mark: Option<u64>,
+) -> Result<Option<(Vec<u64>, u64)>, PackageCodecError> {
+    let ids: Vec<u64> = records.iter().map(|record| record.session_id).collect();
+    if requested_mark.is_none() && ids.contains(&0) {
+        return Ok(None);
+    }
+    let live_max = ids.iter().copied().max().unwrap_or(0);
+    let minimum = live_max.max(prior_mark);
+    let mark = requested_mark.unwrap_or(minimum);
+    if mark < minimum {
+        return Err(PackageCodecError(format!(
+            "assembly occurrenceHighWater {mark}: expected at least live/retained mark {minimum}"
+        )));
+    }
+    if mark == 0 && ids.is_empty() {
+        return Ok(None);
+    }
+    oblikovati_model::identity::RecipeIdAllocator::restore(Some(mark), &ids)
+        .map_err(|cause| PackageCodecError(format!("assembly occurrence IDs: {cause}")))?;
+    Ok(Some((ids, mark)))
 }
 fn component_references(records: &[AssemblyOccurrenceRecipe]) -> std::collections::BTreeSet<&str> {
     oblikovati_model::assembly::component_references(records)

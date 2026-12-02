@@ -71,39 +71,67 @@ pub(super) fn draw(
         if !additional_visible(label, context.owners.customization) {
             continue;
         }
-        let action = additional_action(label);
-        let coordinate = coordinate_restriction::ready(label, context.state);
-        let bend = label == "Bend Part" && super::bend_notice::BendNotice::available(context.state);
-        let disabled = ui.begin_disabled(
-            !coordinate
-                && !bend
-                && action
-                    .as_ref()
-                    .is_none_or(|action| !action.dispatchable(context.state)),
+        draw_additional_entry(
+            context,
+            tab,
+            panel,
+            display,
+            label,
+            glyph,
+            None,
+            bend_notice,
         );
-        let bend_context_click =
-            bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
-        let clicked = context.owners.icons.flyout_button(ui, label, glyph) || bend_context_click;
-        if clicked && coordinate {
-            coordinate_restriction::open(ui);
-        } else if bend_context_click {
-            bend_notice.request(context.state);
-        } else if clicked && let Some(action) = action.as_ref() {
-            context.actions.push(action.clone());
-        }
-        drop(disabled);
-        if label == "Move Bodies" && context.owners.key_tips_active {
-            crate::ribbon_key_tips::badge(ui, "OD");
-        }
-        let available = coordinate
-            || bend
-            || action
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_additional_entry(
+    context: &mut PanelDrawContext<'_>,
+    tab: RibbonTab,
+    panel: RibbonPanel,
+    display: &mut RibbonDisplayState,
+    label: &'static str,
+    glyph: crate::icons::IconGlyph,
+    button_size: Option<[f32; 2]>,
+    bend_notice: &mut super::bend_notice::BendNotice,
+) {
+    let ui = context.ui;
+    let action = additional_action(label);
+    let coordinate = coordinate_restriction::ready(label, context.state);
+    let bend = label == "Bend Part" && super::bend_notice::BendNotice::available(context.state);
+    let disabled = ui.begin_disabled(
+        !coordinate
+            && !bend
+            && action
                 .as_ref()
-                .is_some_and(|action| action.dispatchable(context.state));
-        unavailable_tooltip(ui, tab, panel, label, display, available);
-        if label == coordinate_restriction::LABEL {
-            coordinate_restriction::dialog(ui);
-        }
+                .is_none_or(|action| !action.dispatchable(context.state)),
+    );
+    let bend_context_click =
+        bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
+    let pressed = match button_size {
+        Some(size) => context.owners.icons.button(ui, label, glyph, size),
+        None => context.owners.icons.flyout_button(ui, label, glyph),
+    };
+    let clicked = pressed || bend_context_click;
+    if clicked && coordinate {
+        coordinate_restriction::open(ui);
+    } else if bend_context_click {
+        bend_notice.request(context.state);
+    } else if clicked && let Some(action) = action.as_ref() {
+        context.actions.push(action.clone());
+    }
+    drop(disabled);
+    if label == "Move Bodies" && context.owners.key_tips_active {
+        crate::ribbon_key_tips::badge(ui, "OD");
+    }
+    let available = coordinate
+        || bend
+        || action
+            .as_ref()
+            .is_some_and(|action| action.dispatchable(context.state));
+    unavailable_tooltip(ui, tab, panel, label, display, available);
+    if label == coordinate_restriction::LABEL {
+        coordinate_restriction::dialog(ui);
     }
 }
 
@@ -112,8 +140,13 @@ pub(super) fn normal_expansion_height(
     panel: RibbonPanel,
     customization: &crate::application::ribbon_customization::RibbonCustomization,
 ) -> Option<f32> {
+    if panel == RibbonPanel::Format {
+        return Some(190.);
+    }
     let rows = if matches!(panel, RibbonPanel::ToolOptions | RibbonPanel::Create) {
         2
+    } else if panel == RibbonPanel::Format {
+        3
     } else {
         additional_icon_entries(panel)?
             .iter()
@@ -156,39 +189,16 @@ fn additional_icons(
         if label == "Shell" && !crate::shell_ribbon::is_expanded(context.owners.customization) {
             continue;
         }
-        let action = additional_action(label);
-        let coordinate = coordinate_restriction::ready(label, context.state);
-        let bend = label == "Bend Part" && super::bend_notice::BendNotice::available(context.state);
-        let disabled = ui.begin_disabled(
-            !coordinate
-                && !bend
-                && action
-                    .as_ref()
-                    .is_none_or(|action| !action.dispatchable(context.state)),
+        draw_additional_entry(
+            context,
+            tab,
+            panel,
+            display,
+            label,
+            glyph,
+            Some(size),
+            bend_notice,
         );
-        let bend_context_click =
-            bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
-        let clicked = icons.button(ui, label, glyph, size) || bend_context_click;
-        if clicked && coordinate {
-            coordinate_restriction::open(ui);
-        } else if bend_context_click {
-            bend_notice.request(context.state);
-        } else if clicked && let Some(action) = action.as_ref() {
-            context.actions.push(action.clone());
-        }
-        drop(disabled);
-        if label == "Move Bodies" && context.owners.key_tips_active {
-            crate::ribbon_key_tips::badge(ui, "OD");
-        }
-        let available = coordinate
-            || bend
-            || action
-                .as_ref()
-                .is_some_and(|action| action.dispatchable(context.state));
-        unavailable_tooltip(ui, tab, panel, label, display, available);
-        if label == coordinate_restriction::LABEL {
-            coordinate_restriction::dialog(ui);
-        }
     }
     icons.cursor(ui, origin, [0., icons.appearance.command_height()]);
 }

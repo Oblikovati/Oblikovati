@@ -382,6 +382,9 @@ fn context_visibility_toggles_the_stored_flag_even_during_sketch_editing() {
         );
     }
 }
+#[path = "delete_unit.rs"]
+mod delete_unit;
+
 #[test]
 fn context_visibility_rechecks_an_open_transaction() {
     let (mut engine, mut request) = context_engine();

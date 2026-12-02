@@ -13,7 +13,7 @@ mod distance_editor;
 pub(crate) use distance_editor::ExtrudePanelControls;
 #[path = "extrude_output.rs"]
 mod output;
-pub(crate) use output::single_body;
+pub(crate) use output::{boolean_target_available, has_solid_body};
 #[path = "extrude_panel.rs"]
 mod panel;
 #[path = "extrude_pending.rs"]
@@ -55,6 +55,8 @@ pub(crate) struct ExtrudeDialog {
     presets: presets::ExtrudePresets,
     reference: reference::ReferenceDraft,
     operation: Option<oblikovati_model::feature::sketch_prism::PrismBoolean>,
+    target_body: Option<String>,
+    flip_side_to_cut: bool,
     body_name: String,
     match_shape: bool,
     previewed: bool,
@@ -93,6 +95,8 @@ impl ExtrudeDialog {
             self.handle = Default::default();
             self.taper = None;
             self.operation = None;
+            self.target_body = None;
+            self.flip_side_to_cut = false;
             self.preview_hidden = false;
             self.profile_pick_sketch = None;
             self.additional_profiles.clear();
@@ -128,6 +132,7 @@ impl ExtrudeDialog {
         self.direction = seed.direction;
         self.reference = Default::default();
         self.operation = None;
+        self.target_body = None;
         self.edit_feature = Some(feature);
         self.attempted = None;
         self.commit_error = None;
@@ -164,6 +169,7 @@ impl ExtrudeDialog {
         });
         self.distance = DEFAULT_DISTANCE.into();
         self.second_distance = "5 mm".into();
+        self.taper = Some(taper::TaperDraft::new("0 deg".into()));
         self.direction = GuiExtrudeDirection::Positive;
         self.reference = Default::default();
         self.seed_preset();
@@ -360,11 +366,18 @@ impl ExtrudeDialog {
                 sketch: self.sketch?,
                 profile: i64::from(self.profile),
                 additional_profiles: self.additional_profiles.clone(),
-                distance: String::new(),
+                distance: self.distance.clone(),
                 second_distance: None,
-                direction: self.reference_direction(),
-                operation: self.reference_operation(),
-                reference_extent: Some(self.reference.request()?),
+                direction: self.direction,
+                operation: self.operation.or_else(|| self.reference_operation()),
+                target_body: self.target_body.clone(),
+                reference_extent: Some(self.reference.request(&self.distance)?),
+                flip_side_to_cut: self.flip_side_to_cut,
+                taper: self
+                    .edit_feature
+                    .is_none()
+                    .then(|| self.taper.as_ref().and_then(taper::TaperDraft::change))
+                    .flatten(),
             });
         }
         if edited
@@ -375,7 +388,7 @@ impl ExtrudeDialog {
             return None;
         }
         let validation = self.current_distance_validation(state, document)?;
-        let reference_extent = self.reference.request();
+        let reference_extent = self.reference.request(&self.distance);
         if validation.error.is_some()
             || (self.reference.needs_start_plane() && reference_extent.is_none())
         {
@@ -391,7 +404,14 @@ impl ExtrudeDialog {
             second_distance: self.active_second_distance().map(str::to_owned),
             direction: self.direction,
             operation: self.operation,
+            target_body: self.target_body.clone(),
             reference_extent,
+            flip_side_to_cut: self.flip_side_to_cut,
+            taper: self
+                .edit_feature
+                .is_none()
+                .then(|| self.taper.as_ref().and_then(taper::TaperDraft::change))
+                .flatten(),
         })
     }
     fn edit_request(
@@ -448,6 +468,7 @@ impl ExtrudeDialog {
         self.start_without_sketch = false;
         self.set_document(Some(request.document));
         self.operation = request.operation;
+        self.target_body = request.target_body.clone();
         self.attempted = None;
         self.commit_error = Some(cause.into());
     }

@@ -241,6 +241,11 @@ macro_rules! desktop_extrusion_work {
                 ruled_surface_command
             ),
             (ucs_from_gui, GuiUcsAction, ucs_command),
+            (
+                sketch_coord_from_gui,
+                GuiSketchCoordAction,
+                sketch_coord_command
+            ),
             (work_plane_from_gui, GuiWorkPlaneAction, work_plane_command),
             (
                 spatial_sketch_from_gui,
@@ -449,12 +454,7 @@ macro_rules! desktop_extrusion_work {
                 return Ok(self.clear_extrusion_preview());
             };
             if let Some(generation) = preview.generation {
-                let current = self
-                    .files
-                    .workspace()
-                    .session(preview.document)
-                    .map_err(|cause| cause.to_string())?
-                    .generation();
+                let current = self.workspace_session(preview.document)?.generation();
                 if current != generation {
                     return Ok(false);
                 }

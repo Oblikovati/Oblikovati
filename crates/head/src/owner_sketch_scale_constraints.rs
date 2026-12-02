@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Constraint policy evaluation, factor parsing, preview, and commit for 2D Sketch Scale.
-use super::super::super::*;
 use super::{ScaleStage, SketchScaleState};
 use oblikovati_gui::{
     GuiPromptMode, GuiScalePromptFrequency, GuiSketchScaleDimPolicy, GuiSketchScaleGeomPolicy,
@@ -19,29 +18,11 @@ pub(super) fn inspect_scale_constraints_for_geometry(
     geometry: &Sketch2D,
     entities: &[SketchEntityId],
 ) -> (bool, Vec<SketchConstraintId>, bool) {
-    let entity_set: BTreeSet<SketchEntityId> = entities.iter().copied().collect();
-    let mut points = BTreeSet::new();
-    let index = geometry.read_index();
-    for &entity in entities {
-        if geometry.point(entity).is_ok() {
-            points.insert(entity);
-        }
-        if let Ok(entry) = index.entity(entity) {
-            points.extend(entry.points());
-        }
-    }
-    let has_driving_dims = geometry.constraints().iter().any(|c| {
-        !geometry.dimension_is_reference(c.id).unwrap_or(false)
-            && constraint_is_driving_length(&c.relation, &entity_set, &points)
-    });
-    let blocking = geometry
-        .constraints()
-        .iter()
-        .filter(|c| constraint_blocks_scale(&c.relation, geometry, &entity_set, &points))
-        .map(|c| c.id)
-        .collect();
-    let has_shared = geometry.has_shared_points_with_unselected(entities);
-    (has_driving_dims, blocking, has_shared)
+    crate::owner::sketch_interaction::sketch_shared::inspect_sketch_transform_constraints(
+        geometry,
+        entities,
+        constraint_is_driving_length,
+    )
 }
 
 fn constraint_is_driving_length(
@@ -62,47 +43,6 @@ fn constraint_is_driving_length(
         PlanarConstraint::OffsetSplineDistance { offset, .. } => entities.contains(offset),
         PlanarConstraint::TangentDistance { line, curve, .. } => {
             entities.contains(line) || entities.contains(curve)
-        }
-        _ => false,
-    }
-}
-
-fn constraint_blocks_scale(
-    relation: &PlanarConstraint,
-    geometry: &Sketch2D,
-    entities: &BTreeSet<SketchEntityId>,
-    points: &BTreeSet<SketchEntityId>,
-) -> bool {
-    match relation {
-        PlanarConstraint::Fix { point, .. } => points.contains(point),
-        PlanarConstraint::Ground { points: grounded } => {
-            grounded.iter().any(|p| points.contains(&p.id))
-        }
-        PlanarConstraint::FixCircle { circle, .. } => {
-            entities.contains(circle)
-                || geometry
-                    .circle(*circle)
-                    .is_ok_and(|shape| points.contains(&shape.center))
-        }
-        PlanarConstraint::Coincident { points: [a, b] } => points.contains(a) ^ points.contains(b),
-        PlanarConstraint::Horizontal { points: [a, b] }
-        | PlanarConstraint::Vertical { points: [a, b] } => points.contains(a) ^ points.contains(b),
-        PlanarConstraint::Lines { lines: [a, b], .. } => {
-            entities.contains(a) ^ entities.contains(b)
-        }
-        PlanarConstraint::PointOnLine { point, line }
-        | PlanarConstraint::Midpoint { point, line } => {
-            points.contains(point) ^ entities.contains(line)
-        }
-        PlanarConstraint::PointOnCircularCurve { point, curve } => {
-            points.contains(point) ^ entities.contains(curve)
-        }
-        PlanarConstraint::Concentric { curves: [a, b] }
-        | PlanarConstraint::EqualRadius { curves: [a, b] } => {
-            entities.contains(a) ^ entities.contains(b)
-        }
-        PlanarConstraint::LineTangent { line, curve, .. } => {
-            entities.contains(line) ^ entities.contains(curve)
         }
         _ => false,
     }
@@ -138,15 +78,7 @@ pub(super) fn evaluate_scale_factor(
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn enter_scale_base(&mut self, tool: &mut SketchScaleState, base: [f64; 2]) {
         self.sketch_memory.triad = Some(base);
         tool.has_driving_dimensions = false;
@@ -280,17 +212,7 @@ impl<
         &self,
         tool: &SketchScaleState,
     ) -> Result<(bool, Vec<SketchConstraintId>, bool), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|e| e.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(tool.edit)?;
         Ok(inspect_scale_constraints_for_geometry(
             geometry,
             &tool.entities,
@@ -342,6 +264,31 @@ impl<
         factor: f64,
     ) -> Option<ViewportSketchPreview> {
         let session = self.files.workspace().session(tool.edit.document).ok()?;
+        if let Ok(placed) = session.snapshot().sketches.get(tool.edit.sketch)
+            && !tool.entities.is_empty()
+            && tool.entities.iter().all(|id| placed.image(*id).is_some())
+        {
+            if factor <= 0.0 {
+                return None;
+            }
+            let rects: Vec<[[f64; 2]; 4]> = tool
+                .entities
+                .iter()
+                .filter_map(|id| placed.image(*id))
+                .map(|img| {
+                    img.corners().map(|c| {
+                        [
+                            base[0] + (c[0] - base[0]) * factor,
+                            base[1] + (c[1] - base[1]) * factor,
+                        ]
+                    })
+                })
+                .collect();
+            return crate::owner::sketch_tools_gui::sketch_image::props::image_boundary_preview(
+                tool.edit.plane,
+                &rects,
+            );
+        }
         let opts = Self::scale_options(tool);
         let preview = session
             .preview_sketch_scale(tool.edit.sketch, &tool.entities, base, factor, &opts)
@@ -391,12 +338,44 @@ impl<
             self.sketch_memory.scale_recent_factors.truncate(6);
         }
         let edit = tool.edit;
-        let opts = Self::scale_options(&tool);
-        let commit = self
+        let image_ids: Vec<SketchEntityId> = self
             .files
-            .commands(edit.document)
-            .map_err(|e| e.to_string())?
-            .scale_sketch_entities(edit.sketch, &tool.entities, base, factor, &opts);
+            .workspace()
+            .session(edit.document)
+            .ok()
+            .and_then(|s| s.snapshot().sketches.get(edit.sketch).ok())
+            .map(|placed| {
+                tool.entities
+                    .iter()
+                    .copied()
+                    .filter(|id| placed.image(*id).is_some())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let commit: Result<(), String> =
+            if !image_ids.is_empty() && image_ids.len() == tool.entities.len() {
+                self.files
+                    .commands(edit.document)
+                    .map_err(|e| e.to_string())?
+                    .run("Scale", |snapshot, _| {
+                        for id in &image_ids {
+                            snapshot
+                                .sketches
+                                .scale_image(edit.sketch, *id, base, factor)
+                                .map_err(|e| e.to_string())?;
+                        }
+                        Ok::<(), String>(())
+                    })
+                    .map_err(|e| e.to_string())
+            } else {
+                let opts = Self::scale_options(&tool);
+                self.files
+                    .commands(edit.document)
+                    .map_err(|e| e.to_string())?
+                    .scale_sketch_entities(edit.sketch, &tool.entities, base, factor, &opts)
+                    .map(|_| ())
+                    .map_err(|e| e.to_string())
+            };
         match commit {
             Ok(_) => {
                 tool.generation = self.capture_sketch_tool_context()?.1;

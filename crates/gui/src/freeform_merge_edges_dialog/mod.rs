@@ -4,7 +4,6 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
@@ -23,16 +22,13 @@ pub(crate) struct FreeformMergeEdgesDialog {
     presets_shown: bool,
 }
 
-impl DockableWindow for FreeformMergeEdgesDialog {}
+impl crate::dockable_window::DockableWindow for FreeformMergeEdgesDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformMergeEdgesDialog,
+    WINDOW_TITLE
+);
 
 impl FreeformMergeEdgesDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(WINDOW_TITLE, &self.dock)
-    }
-
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
         self.document?;
         Some(self.active_set.status_prompt())
@@ -60,77 +56,13 @@ impl FreeformMergeEdgesDialog {
         }
     }
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
-            return;
-        }
-        let height = 248.0_f32.min((area.bottom - area.top) - 12.0).max(204.0);
-        widget_abi::fit_viewport_properties(ui, WINDOW_TITLE, area, [264.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut accepted = false;
-        let mut cancelled = false;
-        let ok_enabled = self.set1_count > 0 && self.set2_count > 0;
-
-        Self::dockable_window(ui, WINDOW_TITLE, &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            draw_properties_header(
-                ui,
-                icons,
-                WINDOW_TITLE,
-                "##freeform-merge-edges-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            self.draw_edge_sets(ui);
-            ui.separator();
-            self.draw_mode_section(ui);
-            ui.separator();
-            let (ok_clicked, cancel_clicked) = draw_footer(ui, ok_enabled);
-            accepted = ok_clicked;
-            cancelled = cancel_clicked;
-        });
-
-        if accepted || cancelled || !open {
-            self.close(actions);
-        }
-    }
-
     fn draw_edge_sets(&mut self, ui: &Ui) {
-        let avail = ui.content_region_avail()[0].max(120.0);
-        let btn_w = ((avail - 4.0) * 0.5).floor().max(56.0);
-        if toggle_button(
+        crate::feature_properties::feature_controls::draw_two_way_toggle(
             ui,
-            "Set 1##ff-merge-set-1",
-            self.active_set == GuiFreeformMergeSet::Set1,
-            [btn_w, 22.0],
-        ) {
-            self.active_set = GuiFreeformMergeSet::Set1;
-        }
-        ui.same_line_with_spacing(0.0, 4.0);
-        if toggle_button(
-            ui,
-            "Set 2##ff-merge-set-2",
-            self.active_set == GuiFreeformMergeSet::Set2,
-            [btn_w, 22.0],
-        ) {
-            self.active_set = GuiFreeformMergeSet::Set2;
-        }
+            &mut self.active_set,
+            ("Set 1##ff-merge-set-1", GuiFreeformMergeSet::Set1),
+            ("Set 2##ff-merge-set-2", GuiFreeformMergeSet::Set2),
+        );
         ui.text(format!(
             "Set 1: {}  |  Set 2: {}",
             selection_summary(self.set1_count),
@@ -140,25 +72,15 @@ impl FreeformMergeEdgesDialog {
 
     fn draw_mode_section(&mut self, ui: &Ui) {
         ui.text(format!("Mode: {}", self.mode.label()));
-        let avail = ui.content_region_avail()[0].max(120.0);
-        let btn_w = ((avail - 4.0) * 0.5).floor().max(56.0);
-        if toggle_button(
+        crate::feature_properties::feature_controls::draw_two_way_toggle(
             ui,
-            "To Edge##ff-merge-mode-edge",
-            self.mode == GuiFreeformMergeMode::ToEdge,
-            [btn_w, 22.0],
-        ) {
-            self.mode = GuiFreeformMergeMode::ToEdge;
-        }
-        ui.same_line_with_spacing(0.0, 4.0);
-        if toggle_button(
-            ui,
-            "To Middle##ff-merge-mode-middle",
-            self.mode == GuiFreeformMergeMode::ToMiddle,
-            [btn_w, 22.0],
-        ) {
-            self.mode = GuiFreeformMergeMode::ToMiddle;
-        }
+            &mut self.mode,
+            ("To Edge##ff-merge-mode-edge", GuiFreeformMergeMode::ToEdge),
+            (
+                "To Middle##ff-merge-mode-middle",
+                GuiFreeformMergeMode::ToMiddle,
+            ),
+        );
     }
 }
 
@@ -168,16 +90,6 @@ fn selection_summary(count: usize) -> String {
     } else {
         format!("{count} selected")
     }
-}
-
-fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
-    let color = if selected {
-        ui.style_color(imgui::StyleColor::ButtonActive)
-    } else {
-        ui.style_color(imgui::StyleColor::Button)
-    };
-    let _c = widget_abi::push_style_color(ui, imgui::StyleColor::Button, color);
-    widget_abi::button(ui, label, size)
 }
 
 fn draw_footer(ui: &Ui, ok_enabled: bool) -> (bool, bool) {
@@ -191,6 +103,49 @@ fn draw_footer(ui: &Ui, ok_enabled: bool) -> (bool, bool) {
     let cancel = widget_abi::button(ui, "Cancel", [btn_w, 24.0]);
     (ok && ok_enabled, cancel)
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    FreeformMergeEdgesDialog,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        if this.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
+            this.close(actions);
+            return;
+        }
+        let height = 248.0_f32.min((area.bottom - area.top) - 12.0).max(204.0);
+        widget_abi::fit_viewport_properties(ui, WINDOW_TITLE, area, [264.0, height]);
+        let _border = crate::theme::property_window_border(ui);
+        let mut open = true;
+        let mut accepted = false;
+        let mut cancelled = false;
+        let ok_enabled = this.set1_count > 0 && this.set2_count > 0;
+
+        FreeformMergeEdgesDialog::dockable_window(ui, WINDOW_TITLE, &mut open).build(|| {
+            crate::theme::floating_property_shadow(ui);
+            draw_properties_header(
+                ui,
+                icons,
+                WINDOW_TITLE,
+                "##freeform-merge-edges-adv",
+                &mut this.presets_shown,
+                None,
+                |_| {},
+            );
+            ui.separator();
+            this.draw_edge_sets(ui);
+            ui.separator();
+            this.draw_mode_section(ui);
+            ui.separator();
+            let (ok_clicked, cancel_clicked) = draw_footer(ui, ok_enabled);
+            accepted = ok_clicked;
+            cancelled = cancel_clicked;
+        });
+
+        if accepted || cancelled || !open {
+            this.close(actions);
+        }
+    }
+);
 
 #[cfg(test)]
 mod tests {

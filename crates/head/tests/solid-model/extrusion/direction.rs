@@ -90,6 +90,7 @@ pub(super) fn preview_depth(world: &mut ApplicationWorld) -> [f32; 2] {
         .window
         .scene_triangles
         .iter()
+        .filter(|triangle| triangle.color != oblikovati_viewport::EXTRUDE_ARROW_COLOR)
         .flat_map(|triangle| triangle.positions)
         .map(|point| point[2])
         .fold([f32::INFINITY, f32::NEG_INFINITY], |[lo, hi], z| {

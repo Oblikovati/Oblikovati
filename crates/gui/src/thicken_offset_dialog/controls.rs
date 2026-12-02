@@ -73,27 +73,13 @@ impl ThickenOffsetDialog {
 
     pub(super) fn draw_behavior_controls(&mut self, ui: &Ui, _actions: &mut Vec<GuiShellAction>) {
         ui.text("Behavior");
-        crate::theme::property_label(ui, "Distance");
-        let dist_valid = self.parsed_distance_cm().is_some();
-        let field_w =
-            (ui.content_region_avail()[0] - if dist_valid { 0.0 } else { 20.0 }).max(80.0);
-        let border_color = (!dist_valid).then(|| {
-            widget_abi::push_style_color(
-                ui,
-                imgui::StyleColor::Border,
-                crate::theme::error_accent(ui),
-            )
-        });
-        let border_w =
-            (!dist_valid).then(|| ui.push_style_var(imgui::StyleVar::FrameBorderSize(1.5)));
-        ui.set_next_item_width(field_w);
-        ui.input_text("##thicken-distance", &mut self.distance_text)
-            .build();
-        drop(border_w);
-        drop(border_color);
-        if !dist_valid {
-            crate::feature_properties::draw_error_badge(ui, "Invalid distance");
-        }
+        let valid = self.parsed_distance_cm().is_some();
+        crate::feature_properties::feature_controls::draw_validated_distance_input(
+            ui,
+            "##thicken-distance",
+            &mut self.distance_text,
+            valid,
+        );
 
         ui.text("Direction");
         let show_third = !(self.output == ThickenOutputMode::Solid && self.automatic_blending);
@@ -255,135 +241,30 @@ impl ThickenOffsetDialog {
         }
     }
 
-    pub(super) fn draw_footer_controls(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        popup_active: bool,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        let local_valid = !self.faces.is_empty()
-            && self.parsed_distance_cm().is_some()
-            && self.approximation_valid();
-        let ready_request = local_valid
-            .then(|| self.request(state))
-            .flatten()
-            .filter(|req| {
-                GuiShellAction::ThickenOffset(GuiThickenOffsetAction::Commit(Box::new(req.clone())))
-                    .dispatchable(state)
-            });
-        let failed_edit_cause = (self.editing.is_some() && local_valid)
-            .then(|| {
-                state.thicken_offset_preview.as_ref().and_then(|preview| {
-                    let req = self.request(state)?;
-                    if preview.request != req {
-                        return None;
-                    }
-                    match &preview.result {
-                        GuiThickenOffsetPreview::Failed(msg) => Some(msg.clone()),
-                        _ => None,
-                    }
-                })
-            })
-            .flatten();
-        let can_ok = ready_request.is_some() || failed_edit_cause.is_some();
-        if crate::theme::property_accept(ui, can_ok) {
-            if let Some(req) = ready_request.clone() {
-                self.submitted = Some(req.clone());
-                self.reopen_after_commit = false;
-                actions.push(GuiShellAction::ThickenOffset(
-                    GuiThickenOffsetAction::Commit(Box::new(req)),
-                ));
-            } else if let Some(cause) = failed_edit_cause {
-                self.edit_error = Some(cause);
-            }
-        }
-        ui.same_line_with_spacing(0.0, 6.0);
-        if crate::theme::property_cancel(ui)
-            || (!popup_active
-                && ui.is_window_focused()
-                && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
-        {
-            self.close(actions);
-            return;
-        }
-        let plus_w = 28.0;
-        let right = ui.window_content_region_max()[0] - plus_w;
-        if right > ui.cursor_pos()[0] + 6.0 {
-            ui.same_line_with_spacing(0.0, 0.0);
-            ui.set_cursor_pos([right, ui.cursor_pos()[1]]);
-        } else {
-            ui.same_line_with_spacing(0.0, 6.0);
-        }
-        let _disabled = ui.begin_disabled(ready_request.is_none());
-        if widget_abi::button(ui, "+", [plus_w, 0.0])
-            && let Some(req) = ready_request
-        {
-            self.submitted = Some(req.clone());
-            self.reopen_after_commit = true;
-            actions.push(GuiShellAction::ThickenOffset(
-                GuiThickenOffsetAction::Commit(Box::new(req)),
-            ));
-        }
-    }
-
     pub(super) fn draw_edit_error_modal(&mut self, ui: &Ui) -> bool {
-        if self.edit_error.is_some() && !self.edit_error_open {
-            ui.open_popup(EDIT_ERROR_TITLE);
-        }
-        self.edit_error_open = self.edit_error.is_some();
-        let Some(_popup) = ui
-            .modal_popup_config(EDIT_ERROR_TITLE)
-            .always_auto_resize(true)
-            .begin_popup()
-        else {
-            return false;
-        };
-        let Some(cause) = self.edit_error.clone() else {
-            ui.close_current_popup();
-            return false;
-        };
-        ui.text("Problems occurred while executing the Edit Thicken feature command.");
-        if ui.collapsing_header("Details", imgui::TreeNodeFlags::empty()) {
-            ui.text_wrapped(&cause);
-        }
-        ui.spacing();
-        if widget_abi::button(ui, "Edit", [64.0, 28.0]) {
-            self.edit_error = None;
-            self.edit_error_open = false;
-            ui.close_current_popup();
-            return false;
-        }
-        ui.same_line_with_spacing(0.0, 6.0);
-        let cancel = widget_abi::button(ui, "Cancel", [68.0, 28.0])
-            || ui.is_key_pressed_no_repeat(imgui::Key::Escape);
-        if cancel {
-            self.edit_error = None;
-            self.edit_error_open = false;
-            ui.close_current_popup();
-            return true;
-        }
-        false
+        crate::feature_properties::part_dialog::draw_edit_error_modal(
+            ui,
+            EDIT_ERROR_TITLE,
+            "Problems occurred while executing the Edit Thicken feature command.",
+            &mut self.edit_error,
+            &mut self.edit_error_open,
+        )
     }
 }
 
-fn selector_pill(ui: &Ui, label: &str, selected: bool, active: bool, size: [f32; 2]) -> bool {
-    let color = if active {
-        [0.24, 0.44, 0.78, 1.0]
-    } else if selected {
-        [0.20, 0.34, 0.56, 1.0]
-    } else {
-        [0.28, 0.28, 0.31, 1.0]
-    };
-    let _bg = widget_abi::push_style_color(ui, imgui::StyleColor::Button, color);
-    widget_abi::button(ui, label, size)
+crate::feature_properties::part_dialog_macros::impl_part_commit_footer! {
+    dialog: ThickenOffsetDialog,
+    shell_variant: ThickenOffset,
+    action: GuiThickenOffsetAction,
+    preview_field: thicken_offset_preview,
+    preview_ty: GuiThickenOffsetPreview,
+    error_field: edit_error,
+    complete: |this| !this.faces.is_empty() && this.parsed_distance_cm().is_some() && this.approximation_valid(),
+    enter_submitted: |_| false
 }
+
+use crate::feature_properties::part_dialog::feature_selector_pill as selector_pill;
 
 fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
-    let color = selected.then(|| {
-        widget_abi::push_style_color(ui, imgui::StyleColor::Button, [0.26, 0.36, 0.68, 1.0])
-    });
-    let clicked = widget_abi::button(ui, label, size);
-    drop(color);
-    clicked
+    crate::feature_properties::feature_controls::toggle_button(ui, label, selected, false, size)
 }

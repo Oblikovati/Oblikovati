@@ -16,15 +16,7 @@ mod inspection_cache;
 #[path = "owner_browser/occurrences.rs"]
 pub(super) mod occurrences;
 pub(super) use inspection_cache::PlanarInspectionSlot;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn gui_browser_snapshot(&self, document: u64) -> Result<GuiModelBrowser, String> {
         self.browser_snapshot(document, None)
     }
@@ -38,11 +30,7 @@ impl<
         if !browser.has_origin {
             return Ok(browser);
         }
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let all_cached = retained.is_some_and(|cache| {
             snapshot
@@ -80,7 +68,22 @@ impl<
         occurrences::populate_browser_occurrences(&self.files, document, &mut browser)?;
         self.populate_assembly_selection_browser(document, &mut browser);
         browser.selected_sketches = self.selected_browser_sketches(document);
+        browser.projected_2d_sketches =
+            super::sketch_interaction::sketch_project_geometry::project_to_3d::browser_projected_2d_sketches(
+                snapshot,
+                self.create_features
+                    .spatial_sketch
+                    .line
+                    .project_to_surface
+                    .selected_projected_2d,
+            );
         (browser.bodies, browser.surface_bodies) = self.gui_browser_bodies(document);
+        browser.sketch_cut_positive = match retained {
+            Some(cache) => cache.sketch_cut_positive(),
+            None => self
+                .part_scenes
+                .sketch_cut_positive_sides(&self.files, document),
+        };
         browser.analyses = self.gui_browser_analyses(document);
         if matches!(
             browser.kind,
@@ -104,13 +107,9 @@ impl<
         } else if !browser.bodies.is_empty() {
             browser.appearances = self.gui_appearance_choices(document, None)?;
         }
-        browser.selected_feature = self
-            .files
-            .workspace()
-            .session(document)
-            .ok()
-            .and_then(|session| session.selected_browser_feature());
         if let Ok(session) = self.files.workspace().session(document) {
+            browser.selected_feature = session.selected_browser_feature();
+            browser.selected_features = session.selected_browser_features();
             browser.selected_body = session.selected_browser_body().map(|(_, feature)| feature);
             browser.root_selected = session.browser_root_selected();
         }
@@ -130,9 +129,16 @@ impl<
             .files
             .document_type(document)
             .map_err(|cause| cause.to_string())?;
+        let guid = self
+            .files
+            .workspace()
+            .identity(document)
+            .ok()
+            .map(|id| id.internal_name);
         Ok(GuiModelBrowser {
             kind: browser_kind(kind, &info.sub_type),
             name: info.name,
+            document_guid: guid,
             has_origin: matches!(kind, DOCUMENT_PART | DOCUMENT_ASSEMBLY),
             ..Default::default()
         })
@@ -159,19 +165,14 @@ fn populate_browser(
     browser.model_states = snapshot.model_states.clone();
     super::owner_blend::owner_ipart::populate_ipart_browser(browser, snapshot);
     browser.part_design_views = snapshot.part_design_views.clone();
-    browser.block_definitions = snapshot
-        .sketches
-        .block_definitions()
-        .iter()
-        .map(|definition| definition.name().to_owned())
-        .collect();
-    browser.block_instances = browser_block_instances(snapshot)?;
+    owner_browser_blocks::populate_browser_blocks(browser, snapshot)?;
     browser.rectangular_patterns = browser_rectangular_patterns(snapshot);
     browser.sketches = snapshot
         .sketches
         .sketches()
         .iter()
         .enumerate()
+        .filter(|(_, sketch)| !sketch.name().starts_with("__block_edit_"))
         .map(|(index, sketch)| browser_row(sketch, index))
         .chain(
             snapshot
@@ -219,6 +220,9 @@ fn populate_browser(
         super::owner_blend::owner_spatial_sketch::line::silhouette::browser_silhouette_curves(
             snapshot,
         );
+    browser.equation_curves =
+        super::sketch_tools_gui::equation_curve::ops::browser_equation_curves(snapshot);
+    browser.images = super::sketch_tools_gui::sketch_image::props::browser_sketch_images(snapshot);
     browser.revolve_edits = super::owner_blend::owner_revolve::edit_seeds(snapshot);
     browser.coil_edits = super::owner_blend::owner_coil::edit_seeds(snapshot);
     browser.emboss_edits = super::owner_blend::owner_emboss::edit_seeds(snapshot);
@@ -274,7 +278,7 @@ fn populate_browser(
                     distance,
                     second_distance,
                     direction: definition.direction(),
-                    taper: prism_taper_expression(snapshot, definition),
+                    taper: prism_taper_expression(snapshot, feature, definition),
                 },
             ))
         })
@@ -283,6 +287,9 @@ fn populate_browser(
 }
 fn prism_taper_expression(
     snapshot: &oblikovati_model::history::DocumentSnapshot,
+    feature: &oblikovati_model::feature::AuthoredFeature<
+        oblikovati_model::feature::part::PartFeatureDefinition,
+    >,
     definition: &oblikovati_model::feature::sketch_prism::SketchPrismDefinition,
 ) -> Option<String> {
     use oblikovati_model::feature::sketch_prism::SketchPrismDirection;
@@ -290,7 +297,9 @@ fn prism_taper_expression(
     use oblikovati_model::quantity::{Dimension, Quantity};
     if !matches!(
         definition.direction(),
-        SketchPrismDirection::Positive | SketchPrismDirection::Negative
+        SketchPrismDirection::Positive
+            | SketchPrismDirection::Negative
+            | SketchPrismDirection::Symmetric
     ) || definition.displacement()[..2] != [DatumLength::Constant(0.); 2]
     {
         return None;
@@ -300,7 +309,18 @@ fn prism_taper_expression(
     let radians = match definition.taper() {
         Some(source) => {
             if let Some(id) = source.parameter_id() {
-                return parameters.get(id).map(|parameter| parameter.name.clone());
+                let parameter = parameters.get(id)?;
+                return Some(
+                    if feature
+                        .owned_scalars()
+                        .iter()
+                        .any(|binding| binding.parameter == id)
+                    {
+                        parameter.source.clone()
+                    } else {
+                        parameter.name.clone()
+                    },
+                );
             }
             source.resolve(parameters).ok()?
         }
@@ -382,27 +402,8 @@ fn browser_rectangular_patterns(
     }
     rows
 }
-fn browser_block_instances(
-    snapshot: &oblikovati_model::history::DocumentSnapshot,
-) -> Result<Vec<oblikovati_gui::GuiBrowserBlockInstance>, String> {
-    let mut rows = Vec::new();
-    for sketch in snapshot.sketches.sketches() {
-        for instance in sketch.block_instances() {
-            rows.push(oblikovati_gui::GuiBrowserBlockInstance {
-                sketch: sketch.id(),
-                id: instance.id(),
-                definition: instance.definition().into(),
-                ordinal: instance.ordinal().ok_or_else(|| {
-                    format!(
-                        "block instance {:?}: expected an assigned browser number",
-                        instance.id()
-                    )
-                })?,
-            });
-        }
-    }
-    Ok(rows)
-}
+#[path = "owner_browser_blocks.rs"]
+mod owner_browser_blocks;
 #[path = "owner_browser_kind.rs"]
 mod owner_browser_kind;
 use owner_browser_kind::feature_kind_name;
@@ -431,6 +432,7 @@ fn extended_feature_name(
             SketchPrismExtent::ToFace { .. } => "To Face",
             SketchPrismExtent::FromTo { .. } => "From–To",
             SketchPrismExtent::DistanceFromPlane { .. } => "Distance from Plane",
+            SketchPrismExtent::Directional { .. } => "Directional",
         };
         return Some(format!("{operation}, {label}"));
     }
@@ -473,8 +475,10 @@ fn browser_spatial_sketch(
         .name()
         .map(str::to_owned)
         .unwrap_or_else(|| format!("3D Sketch{}", index + 1));
-    let entity_count =
-        (spatial.points().len() + spatial.lines().len() + spatial.helices().len()) as i64;
+    let entity_count = (spatial.points().len()
+        + spatial.lines().len()
+        + spatial.circles().len()
+        + spatial.helices().len()) as i64;
     GuiBrowserSketch {
         id: spatial.id(),
         visible: spatial.visible(),

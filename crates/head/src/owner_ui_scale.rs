@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use oblikovati_model::ui_scale::{UiScaleOptions, UiScalePreferenceAccess};
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Attach loaded application scale storage; example: `owner.with_ui_scale_preferences(Box::new(preferences))`.
     pub fn with_ui_scale_preferences(mut self, store: Box<dyn UiScalePreferenceAccess>) -> Self {
         self.ui_scale_store = Some(store);

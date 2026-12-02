@@ -8,7 +8,7 @@ use oblikovati_model::{
     sketch::{SketchBridgeCurveEnd, bridge_curve_endpoints, pick_bridge_curve_end},
 };
 use oblikovati_session::selection::SelectionClickMode;
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey};
+use oblikovati_viewport::ViewportEvent;
 
 /// Active 2D Sketch Bridge Curve selection state.
 pub(crate) struct SketchBridgeCurveState {
@@ -26,25 +26,14 @@ impl SketchBridgeCurveState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Enter the selected sketch and wait for the first open source curve.
     pub(in crate::owner) fn start_sketch_bridge_curve(
         &mut self,
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<(), String> {
-        self.select_placement_sketch(document, sketch)?;
-        self.retire_sketch_tool()?;
-        let (edit, generation) = self.capture_sketch_tool_context()?;
-        self.clear_geometric_picks(edit)?;
+        let (edit, generation) = self.prepare_sketch_tool_clearing_picks(document, sketch)?;
         self.sketch_tool = Some(SketchToolState::BridgeCurve(Box::new(
             SketchBridgeCurveState {
                 edit,
@@ -62,13 +51,7 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if matches!(
-            event,
-            ViewportEvent::Input(ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true
-            })
-        ) {
+        if crate::owner::sketch_interaction::sketch_shared::is_cancel_key(event) {
             return self.cancel_sketch_bridge_curve(tool.edit);
         }
         match self.pick_bridge_curve(&mut tool, event, window) {
@@ -90,10 +73,7 @@ impl<
     }
 
     fn cancel_sketch_bridge_curve(&mut self, edit: HeadSketchEdit) -> bool {
-        self.command_notice = Some(match self.clear_geometric_picks(edit) {
-            Ok(()) => DesktopCommandNotice::Ready,
-            Err(cause) => DesktopCommandNotice::AuthoringFailed { cause },
-        });
+        self.cancel_sketch_tool_clearing_picks(edit, false);
         true
     }
 
@@ -137,17 +117,7 @@ impl<
         curve: oblikovati_model::sketch::SketchEntityId,
         position: [f64; 2],
     ) -> Result<Option<SketchBridgeCurveEnd>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(edit)?;
         if bridge_curve_endpoints(geometry, curve).is_none() {
             return Ok(None);
         }

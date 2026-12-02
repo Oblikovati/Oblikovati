@@ -18,6 +18,8 @@ mod model_click;
 use input::{semantic_command_event, update_tool_candidate};
 #[path = "gui_dimension_labels.rs"]
 mod dimension_labels;
+#[path = "gui_sketch_grid.rs"]
+mod sketch_grid;
 /// GUI work joins the existing event and wake paths; lifecycle events remain owner-visible.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HeadGuiUpdate {
@@ -71,7 +73,10 @@ pub(super) fn advance_gui(
     commands.constraint_glyphs = dimension_labels::projected_constraint_glyphs(window, owner);
     dimension_labels::project_freedom_indicators(window, &mut commands);
     commands.sketch_axes = dimension_labels::projected_sketch_axes(window, &commands);
+    commands.sketch_grid = sketch_grid::projected_sketch_grid(window, &commands);
+    sketch_grid::project_sketch_doctor_highlight(window, &mut commands);
     dimension_labels::project_precise_triad(window, owner, &mut commands);
+    commands.sketch_pattern_ui.overlay = owner.projected_sketch_pattern_overlay(window);
     let mut update = window.gui_frame(event, &commands)?;
     update.changed |= metadata_changed || projection_resized || camera_changed;
     update.wake_after = earliest_wake(update.wake_after, camera_wake);
@@ -107,39 +112,6 @@ fn dispatch_frame_actions(
         update.changed |= dispatch_gui_action(window, owner, action)?;
     }
     Ok(())
-}
-
-fn dispatch_constraint_settings(
-    window: &mut dyn HeadWindow,
-    owner: &mut dyn HeadWork,
-    action: &GuiShellAction,
-    document: u64,
-    expected: &oblikovati_api::types::SketchSettings,
-    settings: &oblikovati_api::types::SketchSettings,
-) -> Result<bool, String> {
-    // #4172: the owner call and acknowledgement run in one dispatcher turn, without another GUI frame.
-    let active = match owner.gui_command_state() {
-        Ok(state) => state.document,
-        Err(error) => {
-            window.acknowledge_gui_constraint_settings(action, Some(document), Err(error))?;
-            return Ok(true);
-        }
-    };
-    if active != Some(document) {
-        window.acknowledge_gui_constraint_settings(
-            action,
-            active,
-            Err(format!(
-                "sketch settings document {document}: expected the active document"
-            )),
-        )?;
-        return Ok(true);
-    }
-    let result = window
-        .validate_gui_constraint_settings(action)
-        .and_then(|()| owner.set_document_sketch_settings_from_gui(document, expected, settings));
-    window.acknowledge_gui_constraint_settings(action, active, result.map(|_| ()))?;
-    Ok(true)
 }
 
 fn orient_view(
@@ -282,12 +254,18 @@ pub(super) fn dispatch_action(
     }
     match action {
         GuiShellAction::SetDocumentSketchSettings {
+            request_id,
             document,
             expected,
             settings,
-            ..
         } => {
-            return dispatch_constraint_settings(
+            if *request_id == 0 {
+                let result =
+                    owner.set_document_sketch_settings_from_gui(*document, expected, settings);
+                window.acknowledge_gui_document_units(*document, result.map(|_| ()))?;
+                return Ok(true);
+            }
+            return authoring::dispatch_constraint_settings(
                 window, owner, action, *document, expected, settings,
             );
         }
@@ -425,7 +403,10 @@ pub(super) fn dispatch_action(
                 direction: *direction,
                 second_distance: second_distance.clone(),
                 operation: None,
+                target_body: None,
                 reference_extent: None,
+                flip_side_to_cut: false,
+                taper: None,
             },
             cause,
         );

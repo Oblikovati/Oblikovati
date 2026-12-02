@@ -3,7 +3,6 @@
 #[path = "owner_direct_edit_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedDirectEdit, build_direct_edit_definition, prepare_direct_edit_definition,
     replace_direct_edit,
@@ -53,15 +52,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_direct_edit_preview(
         &self,
         document: u64,
@@ -109,23 +100,13 @@ impl<
             return Ok(None);
         }
         let filter = self.create_features.direct_edit.filter;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let kind = match filter {
             DirectEditSelectionFilter::Faces => oblikovati_session::selection::SelectionKind::Face,
             DirectEditSelectionFilter::Solids => oblikovati_session::selection::SelectionKind::Body,
         };
-        let allowed = oblikovati_session::selection::SelectionFilter::only([kind]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
+        let Some(picked) = self.pick_part_hit(document, ray, tolerance, [kind])? else {
             return Ok(None);
         };
         match (filter, picked.target) {
@@ -291,16 +272,7 @@ impl<
     }
 
     fn require_direct_edit_generation(&self, request: &GuiDirectEditRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("direct edit: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "direct edit")
     }
 
     fn preview_direct_edit(
@@ -315,12 +287,7 @@ impl<
             self.clear_extrusion_preview();
             return Ok(DirectEditOutcome::Incomplete);
         };
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let inputs = match seed::build_feature_inputs(snapshot, request, body) {
             Ok(inputs) => inputs,
             Err(cause) => {
@@ -346,13 +313,7 @@ impl<
         }
         match self.evaluate_direct_edit_preview_scene(request, &commit) {
             Ok(scene) => {
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
+                self.set_replacement_preview(request.document, request.generation, scene);
                 Ok(DirectEditOutcome::Ready(commit))
             }
             Err(cause) => {
@@ -367,46 +328,15 @@ impl<
         request: &GuiDirectEditRequest,
         commit: &DirectEditCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             DirectEditCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             DirectEditCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_direct_edit(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_direct_edit(candidate, id, edited.clone()))
             }
         }
     }
@@ -416,14 +346,7 @@ impl<
         document: u64,
         face: &[u8],
     ) -> Result<Vec<u8>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         for body in evaluation.ordered_bodies() {
             let Ok(keys) = body.face_reference_keys(session.history(), guid) else {
@@ -454,14 +377,7 @@ impl<
                 .map_err(|cause| cause.to_string())
             }
             DirectEditCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Direct Edit",
-                    |snapshot, _| replace_direct_edit(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Direct Edit", |snapshot, _| replace_direct_edit(snapshot, id, *definition))?;
                 Ok(id)
             }
         }

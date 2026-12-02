@@ -55,6 +55,15 @@ impl GuidSource for SequenceGuids {
     }
 }
 
+#[cfg(windows)]
+const PART_FIXTURE_PATH: &str = r"C:\fixtures\Bracket.obk";
+#[cfg(not(windows))]
+const PART_FIXTURE_PATH: &str = "/fixtures/Bracket.obk";
+#[cfg(windows)]
+const DRAWING_FIXTURE_PATH: &str = r"C:\fixtures\Bracket.odw";
+#[cfg(not(windows))]
+const DRAWING_FIXTURE_PATH: &str = "/fixtures/Bracket.odw";
+
 pub(crate) fn drawing_workspace() -> (
     FileWorkspace<SilentObserver, SilentObserver, MemoryDocumentFiles>,
     SequenceGuids,
@@ -63,7 +72,7 @@ pub(crate) fn drawing_workspace() -> (
     let mut files = FileWorkspace::new(SilentObserver, MemoryDocumentFiles::default());
     let part = files
         .create(
-            Path::new("/fixtures/Bracket.obk"),
+            Path::new(PART_FIXTURE_PATH),
             DocumentPackage::empty(DOCUMENT_PART, "Bracket.obk"),
             SilentObserver,
             "test",
@@ -90,7 +99,7 @@ pub(crate) fn drawing_workspace() -> (
 
     let dwg = files
         .create(
-            Path::new("/fixtures/Bracket.odw"),
+            Path::new(DRAWING_FIXTURE_PATH),
             DocumentPackage::empty(DOCUMENT_DRAWING, "Bracket.odw"),
             SilentObserver,
             "test",
@@ -103,7 +112,7 @@ pub(crate) fn drawing_workspace() -> (
         .run("Seed Drawing", |snapshot, _| {
             let mut drawing = DrawingDocument::new();
             drawing
-                .set_model_reference("/fixtures/Bracket.obk")
+                .set_model_reference(PART_FIXTURE_PATH)
                 .map_err(|e| e.to_string())?;
             let base = DrawingBaseViewDefinition::new("FRONT", BASE_VIEW_FRONT, 2.0, [120., 100.])
                 .map_err(|e| e.to_string())?;

@@ -134,6 +134,7 @@ fn centered_emboss_part() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
         taper: None,
         reversed_normal: false,
         centered_normal: false,
+        flip_side_to_cut: false,
         second_depth: None,
         extent: None,
         cut_target: None,

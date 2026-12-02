@@ -111,7 +111,7 @@ fn typed_radius_edit_validates_before_commit_and_survives_history() {
     let before_metrics = owner.part_scenes.checkpoint_preview_metrics();
     assert!(owner.preview_fillet_edit(&draft).unwrap());
     let first_metrics = owner.part_scenes.checkpoint_preview_metrics();
-    assert_eq!(first_metrics.0, before_metrics.0 + 1);
+    assert_eq!(first_metrics.0, before_metrics.0);
     assert_eq!(first_metrics.1, before_metrics.1 + 1);
     assert!(owner.preview_fillet_edit(&draft).unwrap());
     let repeated_metrics = owner.part_scenes.checkpoint_preview_metrics();

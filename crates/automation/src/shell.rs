@@ -33,18 +33,8 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             "shell faceRefs []: expected at least one opening face or facesGeom selector".into(),
         ));
     }
-    let document = crate::part_owner::active_part(files)?;
-    let owner =
-        replay.ok_or_else(|| Error("shell: expected a certified part replay owner".into()))?;
-    let policy = owner
-        .resolution_policy()
-        .ok_or_else(|| Error("shell: expected a certified part resolution policy".into()))?;
-    owner.ensure_part(files, document).map_err(Error)?;
-    let guid = files
-        .workspace()
-        .identity(document)
-        .map_err(api_error)?
-        .internal_name;
+    let (document, owner, policy, guid) =
+        crate::part_feature_transaction::prepare_certified_part_base(files, replay, "shell")?;
     let geom_openings = resolve_geom_faces(owner, files, document, guid, geom_selectors)?;
     let openings = crate::fillet::merge_unique_keys(explicit_openings, geom_openings);
     let body = opening_body(owner, files, document, guid, &openings, &input)?;
@@ -54,18 +44,15 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .map_err(api_error)?
         .snapshot();
     let prepared = prepare_shell(snapshot, body, openings, &input)?;
-    let prefix = owner.candidate_prefix(files, document).map_err(Error)?;
-    let ((reply, candidate), transition) = crate::part_feature_transaction::create(
+    crate::part_feature_transaction::commit_blend_feature(
         files,
+        owner,
         document,
         guid,
         policy,
-        prefix,
         "shell",
         |candidate, ids| prepared.create(candidate, ids),
-    )?;
-    crate::fillet::publish_blend_candidate(files, Some(owner), document, candidate, &transition)?;
-    Ok(reply)
+    )
 }
 
 fn normalize_faces_geom(value: &mut serde_json::Value) -> Result<(), Error> {

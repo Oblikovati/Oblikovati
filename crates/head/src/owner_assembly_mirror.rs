@@ -18,15 +18,7 @@ pub(in crate::owner) struct AssemblyMirrorOwnerState {
     pub(in crate::owner) pick: Option<GuiAssemblyMirrorPick>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_assembly_mirror_pick(
         &self,
         document: u64,
@@ -40,6 +32,30 @@ impl<
             .cloned()
     }
 
+    pub(in crate::owner) fn resolve_assembly_browser_occurrence(
+        &self,
+        document: u64,
+        path: &[(u64, u64, usize)],
+    ) -> Result<Option<(u64, String, String)>, String> {
+        let Some(&(_, _, index)) = path.first() else {
+            return Ok(None);
+        };
+        let session = self.workspace_session(document)?;
+        let Some(row) = session
+            .snapshot()
+            .assembly
+            .as_ref()
+            .and_then(|rows| rows.get(index))
+        else {
+            return Ok(None);
+        };
+        Ok(Some((
+            session.generation(),
+            row.name.clone(),
+            row.component.clone(),
+        )))
+    }
+
     pub(in crate::owner) fn handle_assembly_mirror_browser_occurrence(
         &mut self,
         document: u64,
@@ -48,20 +64,8 @@ impl<
         if !self.create_features.assembly_mirror.active {
             return Ok(false);
         }
-        let Some(&(_, _, index)) = path.first() else {
-            return Ok(false);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let generation = session.generation();
-        let Some(row) = session
-            .snapshot()
-            .assembly
-            .as_ref()
-            .and_then(|rows| rows.get(index))
+        let Some((generation, occurrence_name, component)) =
+            self.resolve_assembly_browser_occurrence(document, path)?
         else {
             return Ok(false);
         };
@@ -72,8 +76,8 @@ impl<
             generation,
             seq: state.pick_seq,
             occurrence_path: path.to_vec(),
-            occurrence_name: row.name.clone(),
-            component: row.component.clone(),
+            occurrence_name,
+            component,
         });
         Ok(true)
     }
@@ -111,12 +115,7 @@ impl<
                 request.document
             ));
         }
-        let source_rows = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let source_rows = self.workspace_snapshot(request.document)?
             .assembly
             .clone()
             .ok_or_else(|| format!("document {}: expected an assembly", request.document))?;

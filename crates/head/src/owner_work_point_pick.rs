@@ -5,26 +5,19 @@ use oblikovati_gui::GuiWorkPointMode;
 use oblikovati_model::{
     document_sketch::SketchFrameTopologyOrigin,
     feature::{
-        work_geometry::WorkGeometryDefinition,
+        work_geometry::{WorkGeometryDefinition, WorkPointReference},
         work_point::{WorkPointConstruction, WorkPointDefinition},
     },
     identity::ReferenceEnvelope,
+    origin_visibility::OriginItem,
 };
 
-struct PickedSolidVertex {
-    key: Vec<u8>,
-    position: [f64; 3],
+pub(in crate::owner) struct PickedSolidVertex {
+    pub(in crate::owner) key: Vec<u8>,
+    pub(super) position: [f64; 3],
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_work_point_geometry(
         &mut self,
         document: u64,
@@ -66,13 +59,21 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<bool>, String> {
-        let Some(picked) = self.pick_solid_vertex_on_ray(document, ray, depth_window)? else {
+        if let Some(picked) = self.pick_solid_vertex_on_ray(document, ray, depth_window)? {
+            let origin = SketchFrameTopologyOrigin::new(picked.key)?;
+            let def = WorkPointDefinition::new(WorkPointConstruction::OnVertex(origin))
+                .map_err(|cause| cause.to_string())?;
+            self.commit_work_point(document, WorkGeometryDefinition::WorkPoint(Box::new(def)))?;
+            self.finish_work_point_session();
+            return Ok(Some(true));
+        }
+        let Some((reference, _)) = self.pick_work_point_on_ray(document, ray, depth_window)? else {
             return Ok(Some(false));
         };
-        let origin = SketchFrameTopologyOrigin::new(picked.key)?;
-        let def = WorkPointDefinition::new(WorkPointConstruction::OnVertex(origin))
-            .map_err(|cause| cause.to_string())?;
-        self.commit_work_point(document, WorkGeometryDefinition::WorkPoint(Box::new(def)))?;
+        self.commit_work_point(
+            document,
+            WorkGeometryDefinition::PointAtReference(reference),
+        )?;
         self.finish_work_point_session();
         Ok(Some(true))
     }
@@ -83,15 +84,62 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<bool>, String> {
-        let Some(picked) = self.pick_solid_vertex_on_ray(document, ray, depth_window)? else {
+        let position = if let Some(picked) =
+            self.pick_solid_vertex_on_ray(document, ray, depth_window)?
+        {
+            picked.position
+        } else if let Some((_, pos)) = self.pick_work_point_on_ray(document, ray, depth_window)? {
+            pos
+        } else {
             return Ok(Some(false));
         };
         if let Some(active) = self.create_features.work_point.session.as_mut() {
-            active.grounded = Some(picked.position);
+            active.grounded = Some(position);
             let prompt = active.prompt();
             self.command_notice = Some(DesktopCommandNotice::PlacementPrompt { message: prompt });
         }
         Ok(Some(true))
+    }
+
+    fn pick_work_point_on_ray(
+        &self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        depth_window: Option<f64>,
+    ) -> Result<Option<(WorkPointReference, [f64; 3])>, String> {
+        let session = self.workspace_session(document)?;
+        let snapshot = session.snapshot();
+        let datums = self.part_scenes.current(session)?.datum_evaluation();
+        let tolerance = depth_window.unwrap_or(0.25).max(0.25);
+        let mut best: Option<(f64, f64, WorkPointReference, [f64; 3])> = None;
+        let mut consider = |reference: WorkPointReference, position: [f64; 3]| {
+            let Some((dist, reach)) = ray_point_distance(ray, position) else {
+                return;
+            };
+            if dist <= tolerance
+                && best.as_ref().is_none_or(|(d, r, _, _)| {
+                    dist < *d - 1.0e-6 || ((dist - *d).abs() <= 1.0e-6 && reach < *r)
+                })
+            {
+                best = Some((dist, reach, reference, position));
+            }
+        };
+        if snapshot
+            .origin_visibility
+            .is_visible(OriginItem::CenterPoint)
+        {
+            consider(WorkPointReference::Origin, [0.0, 0.0, 0.0]);
+        }
+        for (id, position) in datums.points() {
+            if snapshot
+                .work_geometry
+                .get(id)
+                .is_ok_and(|feature| feature.is_visible())
+            {
+                consider(WorkPointReference::Feature(id), position);
+            }
+        }
+        Ok(best.map(|(_, _, reference, position)| (reference, position)))
     }
 
     fn commit_loop_pick(
@@ -111,20 +159,13 @@ impl<
         Ok(Some(true))
     }
 
-    fn pick_solid_vertex_on_ray(
+    pub(in crate::owner) fn pick_solid_vertex_on_ray(
         &self,
         document: u64,
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<PickedSolidVertex>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let tolerance = depth_window.unwrap_or(0.25).max(0.25);
         let mut best: Option<(f64, f64, PickedSolidVertex)> = None;
@@ -157,20 +198,13 @@ impl<
         Ok(best.map(|(_, _, picked)| picked))
     }
 
-    fn pick_circular_edge_on_ray(
+    pub(in crate::owner) fn pick_circular_edge_on_ray(
         &self,
         document: u64,
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<Vec<u8>>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let tolerance = depth_window.unwrap_or(0.25).max(0.25);
         let mut best: Option<(f64, Vec<u8>)> = None;
@@ -193,7 +227,10 @@ impl<
     }
 }
 
-pub(super) fn ray_point_distance(ray: [[f64; 3]; 2], point: [f64; 3]) -> Option<(f64, f64)> {
+pub(in crate::owner) fn ray_point_distance(
+    ray: [[f64; 3]; 2],
+    point: [f64; 3],
+) -> Option<(f64, f64)> {
     let [origin, direction] = ray;
     let length = direction[0].hypot(direction[1]).hypot(direction[2]);
     if !length.is_finite() || length <= 1.0e-12 {
@@ -224,19 +261,6 @@ pub(super) fn ready_construction(
     active: &super::WorkPointSession,
 ) -> Option<WorkPointConstruction> {
     match active.mode {
-        GuiWorkPointMode::ThreePlanes if active.planes.len() == 3 => {
-            Some(WorkPointConstruction::ThreePlanes([
-                active.planes[0].clone(),
-                active.planes[1].clone(),
-                active.planes[2].clone(),
-            ]))
-        }
-        GuiWorkPointMode::TwoLines if active.axes.len() == 2 => {
-            Some(WorkPointConstruction::TwoLines {
-                first: active.axes[0],
-                second: active.axes[1],
-            })
-        }
         GuiWorkPointMode::PlaneAndLine | GuiWorkPointMode::General
             if !active.planes.is_empty() && !active.axes.is_empty() =>
         {
@@ -245,14 +269,14 @@ pub(super) fn ready_construction(
                 line: active.axes[0],
             })
         }
-        GuiWorkPointMode::General if active.planes.len() == 3 => {
+        GuiWorkPointMode::ThreePlanes | GuiWorkPointMode::General if active.planes.len() == 3 => {
             Some(WorkPointConstruction::ThreePlanes([
                 active.planes[0].clone(),
                 active.planes[1].clone(),
                 active.planes[2].clone(),
             ]))
         }
-        GuiWorkPointMode::General if active.axes.len() == 2 => {
+        GuiWorkPointMode::TwoLines | GuiWorkPointMode::General if active.axes.len() == 2 => {
             Some(WorkPointConstruction::TwoLines {
                 first: active.axes[0],
                 second: active.axes[1],

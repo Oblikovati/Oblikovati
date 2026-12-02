@@ -416,33 +416,7 @@ fn locate_occurrence<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFi
     Ok((owner, ordinal, records))
 }
 
-fn commit_occurrence<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &mut FileWorkspace<O, W, F>,
-    owner: u64,
-    ordinal: usize,
-    candidate: AssemblyOccurrenceRecipe,
-    label: &str,
-) -> Result<(), Error> {
-    files
-        .commands(owner)
-        .map_err(|cause| Error(cause.to_string()))?
-        .run(label, |snapshot, _| {
-            let row = snapshot
-                .assembly
-                .as_mut()
-                .and_then(|rows| rows.get_mut(ordinal))
-                .filter(|row| row.session_id == candidate.session_id)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "assembly {owner} index {ordinal}: expected occurrence {}",
-                        candidate.session_id
-                    ))
-                })?;
-            *row = candidate;
-            Ok::<(), Error>(())
-        })
-        .map_err(|cause| Error(cause.to_string()))
-}
+use crate::assembly_api::state::commit_occurrence;
 
 fn validate_occurrence_path<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &'a FileWorkspace<O, W, F>,

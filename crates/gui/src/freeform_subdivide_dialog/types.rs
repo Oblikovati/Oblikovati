@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Freeform Subdivide (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
+use crate::GuiCommandState;
 
 /// Maximum subdivision count per axis in the Freeform Subdivide dialog.
 pub const MAX_SUBDIVIDE_COUNT: u32 = 16;
@@ -69,10 +69,7 @@ pub enum GuiFreeformSubdivideAction {
 impl GuiFreeformSubdivideAction {
     /// Whether this Freeform Subdivide action is enabled in the current authoring context.
     pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let ready = state.document.is_some()
-            && !state.transaction_open
-            && state.authoring == GuiAuthoringContext::Freeform
-            && state.certified_part_feature_available;
+        let ready = crate::feature_properties::freeform_macros::freeform_only_feature_ready(state);
         match self {
             Self::Open => ready,
             Self::Clear => true,

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Equal constraint tool for straight segments and arcs.
-use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
@@ -63,37 +62,9 @@ impl SpatialEqualToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_equal(&mut self, from_search: bool) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        st.coincident.reset_for_sketch();
-        st.colinear.reset_for_sketch();
-        st.parallel.reset_for_sketch();
-        st.perpendicular.reset_for_sketch();
-        st.tangent.reset_for_sketch();
-        st.fix.reset_tool();
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.equal.active = true;
         st.equal.first_entity = None;
         st.equal.from_search = from_search;
@@ -108,19 +79,12 @@ impl<
         ray: [[f64; 3]; 2],
         tol: f64,
     ) -> Result<bool, String> {
-        let picked = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
-                return Ok(false);
-            };
-            let sketch_name = spatial.name().unwrap_or("3D Sketch1").to_owned();
-            pick_equal_entity(spatial, ray, tol).map(|entity| (entity, sketch_name))
-        };
-        let Some((entity, sketch_name)) = picked else {
+        let Some((entity, sketch_name)) =
+            self.query_spatial_sketch(document, sketch_id, |spatial| {
+                let sketch_name = spatial.name().unwrap_or("3D Sketch1").to_owned();
+                pick_equal_entity(spatial, ray, tol).map(|entity| (entity, sketch_name))
+            })?
+        else {
             return Ok(false);
         };
         let Some((first_sketch, first_entity)) =
@@ -158,49 +122,23 @@ impl<
         first_id: SketchEntityId,
         second_id: SketchEntityId,
     ) -> Result<(), String> {
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Equal", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let (ref_id, mov_id) = choose_equal_line_order(&current, first_id, second_id);
-                let ref_line = current
-                    .line(ref_id)
-                    .ok_or_else(|| format!("line {ref_id:?}: not found"))?;
-                let (ref_a, ref_b) = current
-                    .line_endpoints(ref_line)
-                    .ok_or_else(|| format!("line {ref_id:?}: missing endpoints"))?;
-                let mov_line = current
-                    .line(mov_id)
-                    .ok_or_else(|| format!("line {mov_id:?}: not found"))?;
-                let (mov_a, mov_b) = current
-                    .line_endpoints(mov_line)
-                    .ok_or_else(|| format!("line {mov_id:?}: missing endpoints"))?;
-                let target_len = segment_length(ref_a, ref_b);
-                let anchor_end = mov_line.endpoints[1] == ref_line.endpoints[0]
-                    || mov_line.endpoints[1] == ref_line.endpoints[1];
-                let (new_a, new_b) =
-                    resize_segment_to_length(mov_a, mov_b, target_len, anchor_end)?;
-                let mut points = current.points().to_vec();
-                update_point_pos(&mut points, mov_line.endpoints[0], new_a);
-                update_point_pos(&mut points, mov_line.endpoints[1], new_b);
-                let equal = append_equal_constraint(&current, first_id, second_id, || {
-                    ids.allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())
-                })?;
-                let arcs = current.arcs().to_vec();
-                let updated =
-                    current.with_points_arcs_and_equal_constraints(points, arcs, equal)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
+        self.update_spatial_sketch(document, sketch_id, "3D Equal", |current, ids| {
+            let (ref_id, mov_id) = choose_equal_line_order(&current, first_id, second_id);
+            let pair = super::shared::resolve_line_pair_endpoints(&current, ref_id, mov_id)?;
+            let target_len = segment_length(pair.ref_a, pair.ref_b);
+            let anchor_end = pair.mov_endpoints[1] == pair.ref_endpoints[0]
+                || pair.mov_endpoints[1] == pair.ref_endpoints[1];
+            let (new_a, new_b) =
+                resize_segment_to_length(pair.mov_a, pair.mov_b, target_len, anchor_end)?;
+            let points =
+                super::shared::updated_points_for_segment(&current, pair.mov_endpoints, new_a, new_b);
+            let equal = append_equal_constraint(&current, first_id, second_id, || {
+                ids.allocate_sketch_entity()
                     .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            })?;
+            let arcs = current.arcs().to_vec();
+            current.with_points_arcs_and_equal_constraints(points, arcs, equal)
+        })?;
         self.part_scenes.invalidate_presentation();
         Ok(())
     }
@@ -212,58 +150,36 @@ impl<
         first_id: SketchEntityId,
         second_id: SketchEntityId,
     ) -> Result<(), String> {
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Equal", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let first_fixed = current
-                    .fix_constraints()
-                    .iter()
-                    .any(|f| f.entity == first_id);
-                let second_fixed = current
-                    .fix_constraints()
-                    .iter()
-                    .any(|f| f.entity == second_id);
-                let (ref_id, mov_id) = if second_fixed && !first_fixed {
-                    (second_id, first_id)
-                } else {
-                    (first_id, second_id)
-                };
-                let ref_arc = current
-                    .arc(ref_id)
-                    .ok_or_else(|| format!("arc {ref_id:?}: not found"))?;
-                let mov_arc = *current
-                    .arc(mov_id)
-                    .ok_or_else(|| format!("arc {mov_id:?}: not found"))?;
-                let (center, start, _) = current
-                    .arc_points(&mov_arc)
-                    .ok_or_else(|| format!("arc {mov_id:?}: missing points"))?;
-                let (updated_arc, new_start, new_end) =
-                    resize_arc_to_radius(mov_arc, center, start, ref_arc.radius)?;
-                let mut points = current.points().to_vec();
-                update_point_pos(&mut points, mov_arc.start, new_start);
-                update_point_pos(&mut points, mov_arc.end, new_end);
-                let mut arcs = current.arcs().to_vec();
-                if let Some(slot) = arcs.iter_mut().find(|a| a.id == mov_id) {
-                    *slot = updated_arc;
-                }
-                let equal = append_equal_constraint(&current, first_id, second_id, || {
-                    ids.allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())
-                })?;
-                let updated =
-                    current.with_points_arcs_and_equal_constraints(points, arcs, equal)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
+        self.update_spatial_sketch(document, sketch_id, "3D Equal", |current, ids| {
+            let (ref_id, mov_id) =
+                super::shared::order_by_fix_priority(&current, first_id, second_id);
+            let ref_arc = current
+                .arc(ref_id)
+                .ok_or_else(|| format!("arc {ref_id:?}: not found"))?;
+            let mov_arc = *current
+                .arc(mov_id)
+                .ok_or_else(|| format!("arc {mov_id:?}: not found"))?;
+            let (center, start, _) = current
+                .arc_points(&mov_arc)
+                .ok_or_else(|| format!("arc {mov_id:?}: missing points"))?;
+            let (updated_arc, new_start, new_end) =
+                resize_arc_to_radius(mov_arc, center, start, ref_arc.radius)?;
+            let points = super::shared::updated_points_for_segment(
+                &current,
+                [mov_arc.start, mov_arc.end],
+                new_start,
+                new_end,
+            );
+            let mut arcs = current.arcs().to_vec();
+            if let Some(slot) = arcs.iter_mut().find(|a| a.id == mov_id) {
+                *slot = updated_arc;
+            }
+            let equal = append_equal_constraint(&current, first_id, second_id, || {
+                ids.allocate_sketch_entity()
                     .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            })?;
+            current.with_points_arcs_and_equal_constraints(points, arcs, equal)
+        })?;
         self.part_scenes.invalidate_presentation();
         Ok(())
     }
@@ -312,18 +228,8 @@ fn append_equal_constraint(
     Ok(equal)
 }
 
-fn update_point_pos(
-    points: &mut [oblikovati_model::spatial_sketch::SpatialSketchPoint],
-    id: SketchEntityId,
-    position: [f64; 3],
-) {
-    if let Some(slot) = points.iter_mut().find(|p| p.id == id) {
-        slot.position = position;
-    }
-}
-
 fn segment_length(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt()
+    super::pick::distance3(a, b)
 }
 
 fn pick_equal_entity(
@@ -331,10 +237,7 @@ fn pick_equal_entity(
     ray: [[f64; 3]; 2],
     tol: f64,
 ) -> Option<SpatialEqualEntity> {
-    if let Some(line_id) = spatial.lines().iter().find_map(|line| {
-        let (a, b) = spatial.line_endpoints(line)?;
-        super::owner_sweep::ray_hits_segment(ray, [a, b], tol).then_some(line.id)
-    }) {
+    if let Some(line_id) = super::shared::pick_spatial_line_by_ray(spatial, ray, tol) {
         return Some(SpatialEqualEntity::Line(line_id));
     }
     spatial.arcs().iter().find_map(|arc| {

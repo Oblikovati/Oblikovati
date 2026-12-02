@@ -146,9 +146,91 @@ fn visibility_refuses_a_live_non_datum_feature() {
         })
         .unwrap();
     let before = owner_revision(&files, document);
-    let non_datum_ref = format!("datum/v1/{}", delete_id.0);
+    let non_datum_ref = format!("datum/v2/{guid}/{}", delete_id.0);
     assert!(set(&mut files, &mut source, &non_datum_ref, false).is_err());
     assert_eq!(owner_revision(&files, document), before);
+}
+
+#[test]
+fn cross_document_unqualified_and_copied_document_datum_refs_are_rejected() {
+    let (mut files, first, mut source) = configured_files(DOCUMENT_PART, Default::default());
+    let first_point = create_point(&mut files, &mut source, [1., 2., 3.], false);
+    let first_plane = super::planes::fixed(&mut files, &mut source, false, true);
+    let first_guid = files.workspace().identity(first).unwrap().internal_name;
+    assert_eq!(first_point.ref_, format!("datum/v2/{first_guid}/1"));
+    // Unqualified v1 mutation reference is rejected even when local feature ID 1 exists.
+    assert!(set(&mut files, &mut source, "datum/v1/1", false).is_err());
+    // Create a second document with the same local feature IDs (1 and 2).
+    let package = DocumentPackage::decode(b"schemaVersion: 2\ndocumentType: 1\n").unwrap();
+    let second = files
+        .create(
+            Path::new("/fixtures/second-datum-doc.obk"),
+            package,
+            QueryObserver::default(),
+            "test",
+            &mut source,
+        )
+        .unwrap()
+        .session_id;
+    let second_point = create_point(&mut files, &mut source, [4., 5., 6.], false);
+    let second_plane = super::planes::fixed(&mut files, &mut source, false, true);
+    let second_guid = files.workspace().identity(second).unwrap().internal_name;
+    assert_ne!(first_guid, second_guid);
+    assert_eq!(second_point.ref_, format!("datum/v2/{second_guid}/1"));
+    assert_ne!(first_point.ref_, second_point.ref_);
+    let before = owner_revision(&files, second);
+    // Reject first document's datum refs while second document is active (visibility, plane create, redefine).
+    assert!(set(&mut files, &mut source, &first_point.ref_, false).is_err());
+    assert!(set(&mut files, &mut source, &first_plane.ref_, false).is_err());
+    assert!(set(&mut files, &mut source, "datum/v1/1", false).is_err());
+    let cross_offset = Client::new(FileHost::new(&mut files, &mut source, "test"))
+        .work_planes()
+        .create(&CreateWorkPlaneArgs {
+            kind: WORK_PLANE_OFFSET.0.into_owned(),
+            refs: Some(vec![first_plane.ref_.clone()]),
+            offset: "1 cm".into(),
+            ..Default::default()
+        });
+    assert!(cross_offset.is_err());
+    // Wrong-kind input (point ref where plane ref is expected) is rejected.
+    let wrong_kind = Client::new(FileHost::new(&mut files, &mut source, "test"))
+        .work_planes()
+        .create(&CreateWorkPlaneArgs {
+            kind: WORK_PLANE_OFFSET.0.into_owned(),
+            refs: Some(vec![second_point.ref_.clone()]),
+            offset: "1 cm".into(),
+            ..Default::default()
+        });
+    assert!(wrong_kind.is_err());
+    assert_eq!(owner_revision(&files, second), before);
+    // Active document's own v2 reference succeeds.
+    assert!(
+        set(&mut files, &mut source, &second_plane.ref_, false)
+            .unwrap()
+            .ok
+    );
+    // True document copy (Save Copy As + open) gets a new GUID and rejects original refs.
+    let copy_path = Path::new("/fixtures/copied-datum-doc.obk");
+    files
+        .save_copy(second, copy_path, None, "test", &mut source)
+        .unwrap();
+    let copied = files
+        .open(
+            copy_path,
+            QueryObserver::default(),
+            "test",
+            &mut source,
+            OpenActivation::Activate,
+        )
+        .unwrap()
+        .session_id();
+    let copied_guid = files.workspace().identity(copied).unwrap().internal_name;
+    assert_ne!(copied_guid, second_guid);
+    assert!(set(&mut files, &mut source, &second_point.ref_, false).is_err());
+    assert_eq!(
+        point_rows(&files, true)[1].ref_,
+        format!("datum/v2/{copied_guid}/1")
+    );
 }
 
 #[test]

@@ -299,8 +299,15 @@ fn idle_sketch_motion_gate_rejects_pointer_and_gui_interactions() {
     assert!(!gui.allows_ready_sketch_motion([99, 200]));
     let down = click_event([111, 45], true);
     gui.pointer.consumed(Some(&down), Default::default());
-    assert!(!gui.allows_ready_sketch_motion([300, 200]));
+    assert!(gui.allows_ready_sketch_motion([300, 200]));
     let up = click_event([111, 45], false);
+    gui.pointer.consumed(Some(&up), Default::default());
+    let gui_capture = oblikovati_gui::GuiInputCapture {
+        pointer: true,
+        ..Default::default()
+    };
+    gui.pointer.consumed(Some(&down), gui_capture);
+    assert!(!gui.allows_ready_sketch_motion([300, 200]));
     gui.pointer.consumed(Some(&up), Default::default());
     gui.last_capture.popup = true;
     assert!(!gui.allows_ready_sketch_motion([300, 200]));

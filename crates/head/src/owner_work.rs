@@ -476,11 +476,12 @@ impl<
     fn close_allowed(&mut self) -> Result<bool, String> {
         self.refused_close = self.close_blockers()?;
         let pending = self.dispatch.pending().map_err(|error| error.to_string())?;
-        Ok(self.refused_close.is_empty() && pending == 0)
+        Ok(self.refused_close.is_empty() && pending == 0 && self.pending_express_opens.is_empty())
     }
     fn finish(&mut self) -> Result<(), String> {
         self.retire_sketch_tool()?;
         self.sketch_edit = None;
+        self.pending_express_opens.clear();
         self.part_scenes.clear();
         self.sketch_scenes.clear();
         self.dispatch.close();

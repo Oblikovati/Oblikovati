@@ -11,15 +11,7 @@ pub(super) struct SelectedFaceAppearance {
     pub generation: u64,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn capture_face_appearance_pick(
         &mut self,
         document: u64,
@@ -130,11 +122,7 @@ impl<
     ) -> Result<Vec<AssignmentReference>, String> {
         if keys.is_empty() {
             self.require_browser_document(document)?;
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             if session.selected_browser_bodies().is_empty() {
                 return Ok(Vec::new());
             }
@@ -186,11 +174,7 @@ impl<
         document: u64,
         references: &[AssignmentReference],
     ) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         Ok(session
             .snapshot()
             .assets
@@ -210,11 +194,7 @@ impl<
         document: u64,
         refs: &[AssignmentReference],
     ) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let assignments = &session.snapshot().assets.assignments;
         Ok(refs
             .iter()
@@ -245,11 +225,7 @@ impl<
                 "document {document}: expected the active document for Clear"
             ));
         }
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         require_selected_keys(session, keys)
     }
 }

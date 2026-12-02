@@ -47,11 +47,15 @@ pub(super) fn preview(state: &GuiCommandState, request: &GuiExtrudePreview) -> b
     if !request.additional_profiles.is_empty()
         && (request.generation.is_none()
             || request.generation != state.document_generation
-            || request.operation.is_some()
             || request
                 .additional_profiles
                 .iter()
                 .any(|&index| index < 0 || index == request.profile))
+    {
+        return false;
+    }
+    if request.flip_side_to_cut
+        && request.operation != Some(oblikovati_model::feature::sketch_prism::PrismBoolean::Cut)
     {
         return false;
     }
@@ -64,15 +68,13 @@ pub(super) fn preview(state: &GuiCommandState, request: &GuiExtrudePreview) -> b
     {
         return false;
     }
-    let two_bounds = matches!(
-        request.reference_extent,
-        Some(GuiExtrudeReferenceExtent::ToFace { .. } | GuiExtrudeReferenceExtent::FromTo { .. })
-    );
     if request.operation.is_some()
-        && (two_bounds
-            || request.generation.is_none()
+        && (request.generation.is_none()
             || request.generation != state.document_generation
-            || !crate::extrude_dialog::single_body(state))
+            || !crate::extrude_dialog::boolean_target_available(
+                state,
+                request.target_body.as_deref(),
+            ))
     {
         return false;
     }

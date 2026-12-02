@@ -96,22 +96,37 @@ impl ModelStateParameterTable {
         Ok(())
     }
     pub(super) fn clone_member(&mut self, source: u64, target: u64) {
-        self.forget_member(target);
-        let copied: Vec<_> = self
-            .values
-            .iter()
-            .filter(|value| value.member == source)
-            .cloned()
-            .map(|mut value| {
-                value.member = target;
-                value
-            })
-            .collect();
-        self.values.extend(copied);
+        clone_member_rows(
+            &mut self.values,
+            source,
+            target,
+            |v| v.member,
+            |v, m| v.member = m,
+        );
     }
     pub(super) fn forget_member(&mut self, member: u64) {
         self.values.retain(|value| value.member != member);
     }
+}
+
+pub(super) fn clone_member_rows<T: Clone>(
+    values: &mut Vec<T>,
+    source: u64,
+    target: u64,
+    member_of: impl Fn(&T) -> u64,
+    set_member: impl Fn(&mut T, u64),
+) {
+    values.retain(|value| member_of(value) != target);
+    let copied: Vec<_> = values
+        .iter()
+        .filter(|value| member_of(value) == source)
+        .cloned()
+        .map(|mut value| {
+            set_member(&mut value, target);
+            value
+        })
+        .collect();
+    values.extend(copied);
 }
 fn validate_expression(parameter: u64, expression: &str) -> Result<(), String> {
     if parameter == 0 || expression.trim().is_empty() || expression.contains('\0') {

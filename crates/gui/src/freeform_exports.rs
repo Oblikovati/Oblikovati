@@ -4,6 +4,7 @@ pub use crate::application::section_view::types::{
     GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction, GuiSectionViewMode,
     GuiSectionViewSession, GuiSectionViewState,
 };
+pub use crate::browser::GuiBrowserProjected2dSketch;
 pub use crate::copy_components_dialog::{
     GuiCopyComponentsAction, GuiCopyComponentsRow, GuiCopyComponentsStage, GuiCopyComponentsState,
 };
@@ -108,8 +109,8 @@ pub use crate::helical_curve_dialog::line_types::{
     GuiSpatialDimensionAnnotation, GuiSpatialDimensionEditorState, GuiSpatialDimensionState,
     GuiSpatialIncludeGeometryState, GuiSpatialIntersectionSelector, GuiSpatialIntersectionState,
     GuiSpatialLastCommand, GuiSpatialLineState, GuiSpatialMirrorPickMode, GuiSpatialMirrorState,
-    GuiSpatialPointState, GuiSpatialProjectOutputMode, GuiSpatialProjectPickMode,
-    GuiSpatialProjectToSurfaceState, GuiSpatialSplineState,
+    GuiSpatialPlanarSelectionKind, GuiSpatialPointState, GuiSpatialProjectOutputMode,
+    GuiSpatialProjectPickMode, GuiSpatialProjectToSurfaceState, GuiSpatialSplineState,
 };
 pub use crate::helical_curve_dialog::silhouette_types::{
     GuiSpatialSilhouettePickMode, GuiSpatialSilhouetteState,
@@ -122,6 +123,9 @@ pub use crate::helical_curve_dialog::types::{
     GuiHelicalCurveDefinition, GuiHelicalCurveEditSeed, GuiHelicalCurvePreview,
     GuiHelicalCurvePreviewState, GuiHelicalCurveRequest, GuiHelicalCurveViewportPick,
     GuiSpatialConstraintFilter, GuiSpatialSketchAction,
+};
+pub use crate::sketch::project_to_3d::{
+    GuiProjectTo3dTarget, GuiSketchProjectTo3dStatus, PROJECT_TO_3D_DIALOG_TITLE,
 };
 pub use crate::work_point::{
     GuiGroundedPointState, GuiWorkPointAction, GuiWorkPointMarker, GuiWorkPointMode,

@@ -34,6 +34,9 @@ fn press_escape_close_bend(world: &mut ApplicationWorld) {
 
 #[given("no sketch command is active")]
 fn no_sketch_command_active(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        return;
+    }
     let st = spatial_state(world);
     assert!(!st.active && st.arc_mode.is_none() && !st.bend_active);
 }
@@ -41,6 +44,17 @@ fn no_sketch_command_active(world: &mut ApplicationWorld) {
 #[given(expr = "no sketch command is active and geometric constraints are {word}")]
 fn no_command_and_constraints_visibility(world: &mut ApplicationWorld, visibility: String) {
     let show = visibility == "shown";
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert!(world.state().sketch_at_ready);
+        let key = if show {
+            oblikovati_viewport::ViewportPhysicalKey::F8
+        } else {
+            oblikovati_viewport::ViewportPhysicalKey::F9
+        };
+        world.key(key, false);
+        world.pump(Vec::new());
+        return;
+    }
     dispatch_spatial(world, GuiSpatialSketchAction::ToggleShowConstraints(show));
     let st = spatial_state(world);
     assert!(!st.active && st.arc_mode.is_none() && !st.bend_active);

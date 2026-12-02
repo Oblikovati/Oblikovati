@@ -47,15 +47,7 @@ impl SketchStretchState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sketch_stretch_command(
         &mut self,
         action: GuiSketchStretchAction,
@@ -154,17 +146,7 @@ impl<
         };
         let edit = tool.edit;
         let curves: Vec<SketchEntityId> = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|e| e.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(edit.sketch)
-                .map_err(|e| e.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(edit)?;
             let mut ids = Vec::new();
             ids.extend(geometry.lines().iter().map(|l| l.id));
             ids.extend(geometry.arcs().iter().map(|a| a.id));

@@ -153,26 +153,46 @@ impl ConstraintDialogState {
         }
 
         ui.separator();
-        {
-            let _dis = ui.begin_disabled(self.face_ref.is_none());
-            if ui.button("OK")
-                && let Some(draft) = self.draft()
-            {
-                actions.push(GuiShellAction::ShapeGenerator(
-                    GuiShapeGeneratorAction::CommitConstraint(draft),
-                ));
-                self.open = false;
-            }
+        let mut open = self.open;
+        draw_face_draft_footer(
+            ui,
+            self.face_ref.is_some(),
+            &mut open,
+            actions,
+            |actions| {
+                if let Some(draft) = self.draft() {
+                    actions.push(GuiShellAction::ShapeGenerator(
+                        GuiShapeGeneratorAction::CommitConstraint(draft),
+                    ));
+                }
+            },
+            GuiShapeGeneratorAction::PreviewConstraint(None),
+        );
+        self.open = open;
+    }
+}
+
+pub(super) fn draw_face_draft_footer(
+    ui: &Ui,
+    has_face: bool,
+    open: &mut bool,
+    actions: &mut Vec<GuiShellAction>,
+    on_commit: impl FnOnce(&mut Vec<GuiShellAction>),
+    clear_preview: GuiShapeGeneratorAction,
+) {
+    {
+        let _dis = ui.begin_disabled(!has_face);
+        if ui.button("OK") {
+            on_commit(actions);
+            *open = false;
         }
-        ui.same_line();
-        if ui.button("Cancel") {
-            actions.push(GuiShellAction::ShapeGenerator(
-                GuiShapeGeneratorAction::PreviewConstraint(None),
-            ));
-            actions.push(GuiShellAction::ShapeGenerator(
-                GuiShapeGeneratorAction::SetPickMode(GuiShapeGeneratorPickMode::None),
-            ));
-            self.open = false;
-        }
+    }
+    ui.same_line();
+    if ui.button("Cancel") {
+        actions.push(GuiShellAction::ShapeGenerator(clear_preview));
+        actions.push(GuiShellAction::ShapeGenerator(
+            GuiShapeGeneratorAction::SetPickMode(GuiShapeGeneratorPickMode::None),
+        ));
+        *open = false;
     }
 }

@@ -2,6 +2,83 @@
 // Keep sketch commands on the same owner through service wrappers.
 macro_rules! forward_owner_sketch_work {
     ($owner:ident) => {
+        fn set_part_options_from_gui(
+            &mut self,
+            options: oblikovati_model::application_options::PartApplicationOptions,
+        ) -> Result<bool, String> {
+            self.$owner.set_part_options_from_gui(options)
+        }
+        fn accept_sketch_alias(
+            &mut self,
+            event: oblikovati_viewport::ViewportEvent,
+        ) -> (bool, Option<oblikovati_gui::GuiShellAction>) {
+            self.$owner.accept_sketch_alias(event)
+        }
+        fn set_document_sketch_settings_from_gui(
+            &mut self,
+            document: u64,
+            expected: &oblikovati_api::types::SketchSettings,
+            settings: &oblikovati_api::types::SketchSettings,
+        ) -> Result<bool, String> {
+            self.$owner
+                .set_document_sketch_settings_from_gui(document, expected, settings)
+        }
+        fn set_sketch_options_from_gui(
+            &mut self,
+            options: oblikovati_model::application_options::SketchApplicationOptions,
+        ) -> Result<bool, String> {
+            self.$owner.set_sketch_options_from_gui(options)
+        }
+        fn edit_dimension_value_from_gui(
+            &mut self,
+            value: &oblikovati_gui::GuiDimensionValue,
+        ) -> Result<bool, String> {
+            self.$owner.edit_dimension_value_from_gui(value)
+        }
+        fn start_sketch_on_plane_from_gui(
+            &mut self,
+            plane: oblikovati_gui::GuiOriginPlaneKind,
+        ) -> Result<bool, String> {
+            self.$owner.start_sketch_on_plane_from_gui(plane)
+        }
+        fn start_sketch_on_work_plane_from_gui(
+            &mut self,
+            plane: oblikovati_model::feature::FeatureId,
+        ) -> Result<bool, String> {
+            self.$owner.start_sketch_on_work_plane_from_gui(plane)
+        }
+        fn precise_point_from_gui(
+            &mut self,
+            point: &oblikovati_gui::GuiPrecisePoint,
+        ) -> Result<bool, String> {
+            self.$owner.precise_point_from_gui(point)
+        }
+        fn sketch_constraint_marks(&self) -> Vec<$crate::HeadConstraintMark> {
+            self.$owner.sketch_constraint_marks()
+        }
+        fn precise_triad_from_gui(
+            &mut self,
+            command: oblikovati_gui::GuiTriadCommand,
+        ) -> Result<bool, String> {
+            self.$owner.precise_triad_from_gui(command)
+        }
+        fn precise_triad_position(
+            &self,
+        ) -> Option<(oblikovati_model::sketch::SketchPlane, [f64; 2])> {
+            self.$owner.precise_triad_position()
+        }
+        fn toggle_center_point_format_from_gui(&mut self) -> Result<bool, String> {
+            self.$owner.toggle_center_point_format_from_gui()
+        }
+        fn set_center_point_from_gui(&mut self, point: u64, center: bool) -> Result<bool, String> {
+            self.$owner.set_center_point_from_gui(point, center)
+        }
+        fn line_command_from_gui(
+            &mut self,
+            command: oblikovati_gui::GuiLineCommand,
+        ) -> Result<bool, String> {
+            self.$owner.line_command_from_gui(command)
+        }
         fn set_sketch_isolation_from_gui(&mut self, isolated: bool) -> Result<bool, String> {
             self.$owner.set_sketch_isolation_from_gui(isolated)
         }
@@ -16,6 +93,18 @@ macro_rules! forward_owner_sketch_work {
         }
         fn place_sketch_block_from_gui(&mut self, name: &str) -> Result<bool, String> {
             self.$owner.place_sketch_block_from_gui(name)
+        }
+        fn sketch_block_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiSketchBlockAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_block_from_gui(action)
+        }
+        fn sketch_image_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchImageAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_image_from_gui(action)
         }
         fn explode_sketch_block_from_gui(
             &mut self,
@@ -41,6 +130,12 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner
                 .set_sketch_line_style_from_gui(document, sketch, style)
+        }
+        fn set_sketch_entity_format_from_gui(
+            &mut self,
+            patch: &oblikovati_gui::GuiSketchEntityFormatPatch,
+        ) -> Result<bool, String> {
+            self.$owner.set_sketch_entity_format_from_gui(patch)
         }
         fn start_sketch_on_face_from_gui(
             &mut self,
@@ -81,6 +176,18 @@ macro_rules! forward_owner_sketch_work {
             format: oblikovati_model::sketch::SketchCurveFormat,
         ) -> Result<bool, String> {
             self.$owner.toggle_sketch_format_from_gui(format)
+        }
+        fn apply_sketch_geometry_format_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiSketchGeometryFormatAction,
+        ) -> Result<bool, String> {
+            self.$owner.apply_sketch_geometry_format_from_gui(action)
+        }
+        fn sketch_points_import_from_gui(
+            &mut self,
+            action: &oblikovati_gui::GuiSketchPointsImportAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_points_import_from_gui(action)
         }
         fn delete_sketch_relation_from_gui(&mut self, id: u64) -> Result<bool, String> {
             self.$owner.delete_sketch_relation_from_gui(id)
@@ -145,6 +252,18 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.preview_sketch_pattern_from_gui(request)
         }
+        fn sketch_pattern_pick_mode_from_gui(
+            &mut self,
+            mode: Option<oblikovati_gui::GuiSketchPatternPickMode>,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_pattern_pick_mode_from_gui(mode)
+        }
+        fn projected_sketch_pattern_overlay(
+            &self,
+            window: &dyn crate::HeadWindow,
+        ) -> oblikovati_gui::GuiSketchPatternOverlay {
+            self.$owner.projected_sketch_pattern_overlay(window)
+        }
         fn create_sketch_pattern_from_gui(
             &mut self,
             request: oblikovati_model::history::SketchRectangularPatternRequest,
@@ -178,6 +297,12 @@ macro_rules! forward_owner_sketch_work {
             action: oblikovati_gui::GuiSketchTextAction,
         ) -> Result<bool, String> {
             self.$owner.sketch_text_from_gui(action)
+        }
+        fn sketch_geometry_text_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchGeometryTextAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_geometry_text_from_gui(action)
         }
         fn sketch_move_from_gui(
             &mut self,
@@ -234,8 +359,17 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_polygon_from_gui(action)
         }
+        fn sketch_equation_curve_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchEquationCurveAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_equation_curve_from_gui(action)
+        }
         fn dismiss_sketch_placement_failure(&mut self) -> Result<bool, String> {
             self.$owner.dismiss_sketch_placement_failure()
+        }
+        fn select_sketch_hud_field(&mut self, index: usize) -> Result<bool, String> {
+            self.$owner.select_sketch_hud_field(index)
         }
         fn sketch_trim_from_gui(
             &mut self,
@@ -261,11 +395,23 @@ macro_rules! forward_owner_sketch_work {
         ) -> Result<bool, String> {
             self.$owner.sketch_offset_from_gui(action)
         }
+        fn sketch_project_geometry_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchProjectGeometryAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_project_geometry_from_gui(action)
+        }
         fn sketch_mirror_from_gui(
             &mut self,
             action: oblikovati_gui::GuiSketchMirrorAction,
         ) -> Result<bool, String> {
             self.$owner.sketch_mirror_from_gui(action)
+        }
+        fn sketch_circ_pattern(
+            &mut self,
+            action: oblikovati_gui::GuiSketchCircularPatternAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_circ_pattern(action)
         }
         fn delete_sketch_selection_from_gui(&mut self) -> Result<bool, String> {
             self.$owner.delete_sketch_selection_from_gui()
@@ -320,6 +466,12 @@ macro_rules! forward_owner_sketch_work {
         }
         fn set_sketch_overlays(&mut self, visible: bool) -> bool {
             self.$owner.set_sketch_overlays(visible)
+        }
+        fn sketch_acad_import_from_gui(
+            &mut self,
+            action: oblikovati_gui::GuiSketchAcadImportAction,
+        ) -> Result<bool, String> {
+            self.$owner.sketch_acad_import_from_gui(action)
         }
     };
 }

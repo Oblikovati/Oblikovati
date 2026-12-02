@@ -142,3 +142,109 @@ fn entity_color_uses_distinct_constraint_and_role_state_colors() {
         }
     }
 }
+
+#[test]
+fn show_format_controls_entity_line_style_width_and_color() {
+    use oblikovati_api::types::{Color, OVERRIDE_COLOR_SOURCE, SketchEntityFormat, SketchLineType};
+    use oblikovati_model::{
+        document_sketch::DocumentSketchId,
+        sketch::{Sketch2D, SketchEntityId, SketchPlane},
+    };
+    let id = SketchEntityId(3);
+    let mut geometry = Sketch2D::default();
+    geometry.add_point(id, [0.0, 0.0]).unwrap();
+    geometry
+        .set_entity_format(
+            id,
+            SketchEntityFormat {
+                line_type: SketchLineType("BORDER".into()),
+                override_color: Color {
+                    r: 255,
+                    g: 0,
+                    b: 0,
+                    opacity: 1.0,
+                    source: OVERRIDE_COLOR_SOURCE,
+                },
+                line_weight: 3.99,
+            },
+        )
+        .unwrap();
+    let sketch = ViewportSketchDisplay {
+        text_declines: Vec::new(),
+        working_scale: 1.,
+        sketch: DocumentSketchId(1),
+        plane: SketchPlane::xy(),
+        geometry,
+        blocks: Vec::new(),
+        curvature: Vec::new(),
+        line_color: None,
+        entity_states: Default::default(),
+    };
+    let entity = SketchDisplayEntity {
+        entity: id,
+        construction: false,
+        centerline: false,
+        primitive: SketchDisplayPrimitive::Point([0.0, 0.0]),
+    };
+    let palette = crate::ViewportSketchPalette::default();
+    assert_eq!(
+        entity_line_style(&sketch, &entity, true),
+        AspectTypeOfLine::Dotdash
+    );
+    assert_eq!(
+        entity_line_style(&sketch, &entity, false),
+        AspectTypeOfLine::Solid
+    );
+    assert!(entity_line_width(&sketch, &entity, true) > 5.0);
+    assert_eq!(entity_line_width(&sketch, &entity, false), 1.0);
+    assert_eq!(
+        entity_style::entity_color_for(&sketch, id, false, false, None, &palette, false),
+        palette.geometry
+    );
+}
+
+#[test]
+fn entity_line_type_override_supersedes_default_role_style() {
+    use oblikovati_api::types::{SKETCH_LINE_DASHED, SketchEntityFormat};
+    use oblikovati_model::{
+        document_sketch::DocumentSketchId,
+        sketch::{Sketch2D, SketchEntityId, SketchPlane},
+    };
+    let id = SketchEntityId(3);
+    let mut geometry = Sketch2D::default();
+    geometry.add_point(SketchEntityId(1), [0.0, 0.0]).unwrap();
+    geometry.add_point(SketchEntityId(2), [4.0, 0.0]).unwrap();
+    geometry
+        .add_line(id, [SketchEntityId(1), SketchEntityId(2)])
+        .unwrap();
+    geometry
+        .set_entity_format(
+            id,
+            SketchEntityFormat {
+                line_type: SKETCH_LINE_DASHED,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let sketch = ViewportSketchDisplay {
+        text_declines: Vec::new(),
+        working_scale: 1.,
+        sketch: DocumentSketchId(1),
+        plane: SketchPlane::xy(),
+        geometry,
+        blocks: Vec::new(),
+        curvature: Vec::new(),
+        line_color: None,
+        entity_states: Default::default(),
+    };
+    let entity = SketchDisplayEntity {
+        entity: id,
+        construction: false,
+        centerline: false,
+        primitive: SketchDisplayPrimitive::Curve(vec![[0.0, 0.0], [4.0, 0.0]]),
+    };
+    assert_eq!(
+        entity_line_style(&sketch, &entity, true),
+        AspectTypeOfLine::Dash
+    );
+}

@@ -3,6 +3,46 @@
 use super::NOT_PORTED;
 use imgui::Ui;
 
+pub(super) fn sketch_insert_commands(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &crate::GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<crate::GuiShellAction>,
+) {
+    let size = muted_command_position(ui, origin, icons, 0);
+    icons.command_button(
+        ui,
+        "Image",
+        crate::GuiShellAction::SketchImage(crate::GuiSketchImageAction::Start),
+        state,
+        size,
+        actions,
+    );
+    let size = muted_command_position(ui, origin, icons, 1);
+    icons.command_button(
+        ui,
+        "Points",
+        crate::GuiShellAction::SketchPointsImport(crate::GuiSketchPointsImportAction::Open),
+        state,
+        size,
+        actions,
+    );
+    if ui.is_item_hovered() {
+        ui.tooltip_text(
+            "Import Points\nCreates sketch points, lines, or a spline from a spreadsheet.",
+        );
+    }
+    let size = muted_command_position(ui, origin, icons, 2);
+    icons.command_button(
+        ui,
+        "ACAD",
+        crate::GuiShellAction::SketchAcadImport(crate::GuiSketchAcadImportAction::Open),
+        state,
+        size,
+        actions,
+    );
+}
 pub(super) fn manage_insert_commands(
     ui: &Ui,
     origin: [f32; 2],

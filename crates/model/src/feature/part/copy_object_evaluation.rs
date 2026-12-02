@@ -90,11 +90,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                     .verify_body_reference(&result, target_key)
                     .map_err(PartFeatureFailure::BodyReference)?;
             }
-            self.body_lineage
-                .replace(slot, feature)
-                .map_err(PartFeatureFailure::BodyReference)?;
-            self.bodies.remove(&slot);
-            self.bodies.insert(feature.into(), result);
+            self.commit_replaced_body(slot, feature, result)?;
         } else {
             self.body_lineage
                 .register(feature)

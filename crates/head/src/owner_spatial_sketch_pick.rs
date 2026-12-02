@@ -16,6 +16,115 @@ pub(in crate::owner) struct SpatialCandidateEntry {
     pub helix_id: Option<SketchEntityId>,
     pub helix_axis_id: Option<SketchEntityId>,
     pub constraint_id: Option<SketchEntityId>,
+    pub dimension_id: Option<SketchEntityId>,
+}
+
+impl SpatialCandidateEntry {
+    pub(in crate::owner) fn new(
+        label: impl Into<String>,
+        kind: GuiSpatialCandidateKind,
+        position: [f64; 3],
+        sketch_id: DocumentSketchId,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            kind,
+            position,
+            sketch_id,
+            point_id: None,
+            line_id: None,
+            arc_id: None,
+            equation_curve_id: None,
+            spline_id: None,
+            spline_polygon_segment: None,
+            helix_id: None,
+            helix_axis_id: None,
+            constraint_id: None,
+            dimension_id: None,
+        }
+    }
+
+    pub(in crate::owner) fn curve(
+        name: &str,
+        position: [f64; 3],
+        sketch_id: DocumentSketchId,
+    ) -> Self {
+        Self::new(
+            format!("Curve ({name})"),
+            GuiSpatialCandidateKind::Curve,
+            position,
+            sketch_id,
+        )
+    }
+
+    pub(in crate::owner) fn point(
+        name: &str,
+        position: [f64; 3],
+        sketch_id: DocumentSketchId,
+        id: SketchEntityId,
+    ) -> Self {
+        Self::new(
+            format!("Point ({name})"),
+            GuiSpatialCandidateKind::Point,
+            position,
+            sketch_id,
+        )
+        .with_point(id)
+    }
+
+    pub(in crate::owner) fn with_point(mut self, id: SketchEntityId) -> Self {
+        self.point_id = Some(id);
+        self
+    }
+
+    pub(in crate::owner) fn with_line(mut self, id: SketchEntityId) -> Self {
+        self.line_id = Some(id);
+        self
+    }
+
+    pub(in crate::owner) fn with_arc(mut self, id: SketchEntityId) -> Self {
+        self.arc_id = Some(id);
+        self
+    }
+
+    pub(in crate::owner) fn with_equation_curve(mut self, id: SketchEntityId) -> Self {
+        self.equation_curve_id = Some(id);
+        self
+    }
+
+    pub(in crate::owner) fn with_spline(mut self, id: SketchEntityId) -> Self {
+        self.spline_id = Some(id);
+        self
+    }
+
+    pub(in crate::owner) fn with_spline_polygon_segment(
+        mut self,
+        id: SketchEntityId,
+        seg: usize,
+    ) -> Self {
+        self.spline_polygon_segment = Some((id, seg));
+        self
+    }
+
+    pub(in crate::owner) fn with_helix(mut self, id: SketchEntityId) -> Self {
+        self.helix_id = Some(id);
+        self
+    }
+
+    pub(in crate::owner) fn with_helix_axis(mut self, id: SketchEntityId) -> Self {
+        self.helix_axis_id = Some(id);
+        self
+    }
+
+    pub(in crate::owner) fn with_constraint(mut self, id: SketchEntityId) -> Self {
+        self.constraint_id = Some(id);
+        self
+    }
+
+    pub(in crate::owner) fn with_dimension(mut self, id: SketchEntityId) -> Self {
+        self.dimension_id = Some(id);
+        self
+    }
 }
 use super::overlay::plane_normal;
 use oblikovati_gui::GuiSpatialCandidateKind;
@@ -147,123 +256,64 @@ pub(in crate::owner) fn collect_candidates_near(
                     if let Some(pt) = active.point(constraint.point)
                         && distance3(pt.position, target) <= tol
                     {
-                        entries.push(SpatialCandidateEntry {
-                            label: "Constraint (3D Coincident)".into(),
-                            kind: GuiSpatialCandidateKind::Constraint,
-                            position: pt.position,
-                            sketch_id: active_id,
-                            point_id: Some(pt.id),
-                            line_id: Some(constraint.curve),
-                            arc_id: None,
-                            equation_curve_id: None,
-                            spline_id: None,
-                            spline_polygon_segment: None,
-                            helix_id: None,
-                            helix_axis_id: None,
-                            constraint_id: Some(constraint.id),
-                        });
+                        entries.push(
+                            SpatialCandidateEntry::new(
+                                "Constraint (3D Coincident)",
+                                GuiSpatialCandidateKind::Constraint,
+                                pt.position,
+                                active_id,
+                            )
+                            .with_point(pt.id)
+                            .with_line(constraint.curve)
+                            .with_constraint(constraint.id),
+                        );
                     }
                 }
             }
             for pt in active.points() {
-                if active.is_hidden_spline_interior_vertex(pt.id) {
-                    continue;
-                }
-                if distance3(pt.position, target) <= tol {
-                    entries.push(SpatialCandidateEntry {
-                        label: format!("Point ({name})"),
-                        kind: GuiSpatialCandidateKind::Point,
-                        position: pt.position,
-                        sketch_id: active_id,
-                        point_id: Some(pt.id),
-                        line_id: None,
-                        arc_id: None,
-                        equation_curve_id: None,
-                        spline_id: None,
-                        spline_polygon_segment: None,
-                        helix_id: None,
-                        helix_axis_id: None,
-                        constraint_id: None,
-                    });
+                if !active.is_hidden_spline_interior_vertex(pt.id)
+                    && distance3(pt.position, target) <= tol
+                {
+                    entries.push(SpatialCandidateEntry::point(
+                        name,
+                        pt.position,
+                        active_id,
+                        pt.id,
+                    ));
                 }
             }
             for spline in active.splines() {
                 if super::spline::ops::point_distance_to_spline(target, active, spline) <= tol {
-                    entries.push(SpatialCandidateEntry {
-                        label: format!("Curve ({name})"),
-                        kind: GuiSpatialCandidateKind::Curve,
-                        position: target,
-                        sketch_id: active_id,
-                        point_id: None,
-                        line_id: None,
-                        arc_id: None,
-                        equation_curve_id: None,
-                        spline_id: Some(spline.id),
-                        spline_polygon_segment: None,
-                        helix_id: None,
-                        helix_axis_id: None,
-                        constraint_id: None,
-                    });
+                    entries.push(
+                        SpatialCandidateEntry::curve(name, target, active_id)
+                            .with_spline(spline.id),
+                    );
                 }
                 if let Some((seg_idx, dist)) =
                     super::spline::ops::point_distance_to_spline_polygon(target, active, spline)
                     && dist <= tol
                 {
-                    entries.push(SpatialCandidateEntry {
-                        label: format!("Curve ({name})"),
-                        kind: GuiSpatialCandidateKind::Curve,
-                        position: target,
-                        sketch_id: active_id,
-                        point_id: None,
-                        line_id: None,
-                        arc_id: None,
-                        equation_curve_id: None,
-                        spline_id: None,
-                        spline_polygon_segment: Some((spline.id, seg_idx)),
-                        helix_id: None,
-                        helix_axis_id: None,
-                        constraint_id: None,
-                    });
+                    entries.push(
+                        SpatialCandidateEntry::curve(name, target, active_id)
+                            .with_spline_polygon_segment(spline.id, seg_idx),
+                    );
                 }
             }
             for arc in active.arcs() {
                 if super::select::point_distance_to_arc(target, active, arc) <= tol {
-                    entries.push(SpatialCandidateEntry {
-                        label: format!("Curve ({name})"),
-                        kind: GuiSpatialCandidateKind::Curve,
-                        position: target,
-                        sketch_id: active_id,
-                        point_id: None,
-                        line_id: None,
-                        arc_id: Some(arc.id),
-                        equation_curve_id: None,
-                        spline_id: None,
-                        spline_polygon_segment: None,
-                        helix_id: None,
-                        helix_axis_id: None,
-                        constraint_id: None,
-                    });
+                    entries.push(
+                        SpatialCandidateEntry::curve(name, target, active_id).with_arc(arc.id),
+                    );
                 }
             }
             for curve in active.equation_curves() {
                 if super::line::equation_curve::point_distance_to_equation_curve(target, curve)
                     <= tol
                 {
-                    entries.push(SpatialCandidateEntry {
-                        label: format!("Curve ({name})"),
-                        kind: GuiSpatialCandidateKind::Curve,
-                        position: target,
-                        sketch_id: active_id,
-                        point_id: None,
-                        line_id: None,
-                        arc_id: None,
-                        equation_curve_id: Some(curve.id),
-                        spline_id: None,
-                        spline_polygon_segment: None,
-                        helix_id: None,
-                        helix_axis_id: None,
-                        constraint_id: None,
-                    });
+                    entries.push(
+                        SpatialCandidateEntry::curve(name, target, active_id)
+                            .with_equation_curve(curve.id),
+                    );
                 }
             }
             super::helix::append_helix_candidates_near(
@@ -273,28 +323,23 @@ pub(in crate::owner) fn collect_candidates_near(
                 tol,
                 &mut entries,
             );
-            for line in active.lines() {
+            for line in active.lines().iter().rev() {
                 if let Some((a, b)) = active.line_endpoints(line)
                     && point_distance_to_segment(target, a, b) <= tol
                 {
-                    entries.push(SpatialCandidateEntry {
-                        label: format!("Curve ({name})"),
-                        kind: GuiSpatialCandidateKind::Curve,
-                        position: target,
-                        sketch_id: active_id,
-                        point_id: None,
-                        line_id: Some(line.id),
-                        arc_id: None,
-                        equation_curve_id: None,
-                        spline_id: None,
-                        spline_polygon_segment: None,
-                        helix_id: None,
-                        helix_axis_id: None,
-                        constraint_id: None,
-                    });
+                    entries.push(
+                        SpatialCandidateEntry::curve(name, target, active_id).with_line(line.id),
+                    );
                 }
             }
         }
+        super::lifecycle::append_dimension_and_cross_3d_candidates(
+            snapshot,
+            active_id,
+            target,
+            tol,
+            &mut entries,
+        );
         for sketch in snapshot.sketches.sketches() {
             if !sketch.visible() {
                 continue;
@@ -310,21 +355,10 @@ pub(in crate::owner) fn collect_candidates_near(
                         (plane.to_model(a.position), plane.to_model(b.position))
                     && point_distance_to_segment(target, a3, b3) <= tol
                 {
-                    entries.push(SpatialCandidateEntry {
-                        label: format!("Curve ({})", sketch.name()),
-                        kind: GuiSpatialCandidateKind::Curve,
-                        position: target,
-                        sketch_id: sketch.id(),
-                        point_id: None,
-                        line_id: Some(line.id),
-                        arc_id: None,
-                        equation_curve_id: None,
-                        spline_id: None,
-                        spline_polygon_segment: None,
-                        helix_id: None,
-                        helix_axis_id: None,
-                        constraint_id: None,
-                    });
+                    entries.push(
+                        SpatialCandidateEntry::curve(sketch.name(), target, sketch.id())
+                            .with_line(line.id),
+                    );
                 }
             }
         }
@@ -333,25 +367,18 @@ pub(in crate::owner) fn collect_candidates_near(
     if let Some(active) = snapshot.sketches.spatial(active_id) {
         let name = active.name().unwrap_or("3D Sketch");
         for pt in active.points() {
-            if active.is_hidden_spline_interior_vertex(pt.id) {
-                continue;
-            }
-            if distance3(pt.position, target) <= tol {
-                entries.push(SpatialCandidateEntry {
-                    label: format!("Curve Point ({name})"),
-                    kind: GuiSpatialCandidateKind::CurvePoint,
-                    position: pt.position,
-                    sketch_id: active_id,
-                    point_id: Some(pt.id),
-                    line_id: None,
-                    arc_id: None,
-                    equation_curve_id: None,
-                    spline_id: None,
-                    spline_polygon_segment: None,
-                    helix_id: None,
-                    helix_axis_id: None,
-                    constraint_id: None,
-                });
+            if !active.is_hidden_spline_interior_vertex(pt.id)
+                && distance3(pt.position, target) <= tol
+            {
+                entries.push(
+                    SpatialCandidateEntry::new(
+                        format!("Curve Point ({name})"),
+                        GuiSpatialCandidateKind::CurvePoint,
+                        pt.position,
+                        active_id,
+                    )
+                    .with_point(pt.id),
+                );
             }
         }
     }
@@ -366,21 +393,12 @@ pub(in crate::owner) fn collect_candidates_near(
             if let Ok(pos3) = plane.to_model(pt.position)
                 && distance3(pos3, target) <= tol
             {
-                entries.push(SpatialCandidateEntry {
-                    label: format!("Point ({})", sketch.name()),
-                    kind: GuiSpatialCandidateKind::Point,
-                    position: pos3,
-                    sketch_id: sketch.id(),
-                    point_id: Some(pt.id),
-                    line_id: None,
-                    arc_id: None,
-                    equation_curve_id: None,
-                    spline_id: None,
-                    spline_polygon_segment: None,
-                    helix_id: None,
-                    helix_axis_id: None,
-                    constraint_id: None,
-                });
+                entries.push(SpatialCandidateEntry::point(
+                    sketch.name(),
+                    pos3,
+                    sketch.id(),
+                    pt.id,
+                ));
             }
         }
     }
@@ -404,21 +422,10 @@ pub(in crate::owner) fn append_ray_cross_sketch_candidates(
                 && let Some(pos) =
                     super::line::equation_curve::ray_hits_equation_curve(ray, curve, tol)
             {
-                entries.push(SpatialCandidateEntry {
-                    label: format!("Curve ({name})"),
-                    kind: GuiSpatialCandidateKind::Curve,
-                    position: pos,
-                    sketch_id: active_id,
-                    point_id: None,
-                    line_id: None,
-                    arc_id: None,
-                    equation_curve_id: Some(curve.id),
-                    spline_id: None,
-                    spline_polygon_segment: None,
-                    helix_id: None,
-                    helix_axis_id: None,
-                    constraint_id: None,
-                });
+                entries.push(
+                    SpatialCandidateEntry::curve(name, pos, active_id)
+                        .with_equation_curve(curve.id),
+                );
             }
         }
         super::helix::append_ray_helix_candidates(active, active_id, ray, tol, entries);
@@ -442,21 +449,10 @@ pub(in crate::owner) fn append_ray_cross_sketch_candidates(
                 && let (Ok(a3), Ok(b3)) = (plane.to_model(a.position), plane.to_model(b.position))
                 && let Some(hit) = closest_point_on_segment_to_ray(ray, a3, b3, tol)
             {
-                entries.push(SpatialCandidateEntry {
-                    label: format!("Curve ({})", sketch.name()),
-                    kind: GuiSpatialCandidateKind::Curve,
-                    position: hit,
-                    sketch_id: sketch.id(),
-                    point_id: None,
-                    line_id: Some(line.id),
-                    arc_id: None,
-                    equation_curve_id: None,
-                    spline_id: None,
-                    spline_polygon_segment: None,
-                    helix_id: None,
-                    helix_axis_id: None,
-                    constraint_id: None,
-                });
+                entries.push(
+                    SpatialCandidateEntry::curve(sketch.name(), hit, sketch.id())
+                        .with_line(line.id),
+                );
             }
         }
     }
@@ -464,8 +460,8 @@ pub(in crate::owner) fn append_ray_cross_sketch_candidates(
 
 #[path = "owner_spatial_sketch_pick_math.rs"]
 mod math;
-use math::closest_point_on_segment_to_ray;
 pub(in crate::owner) use math::{
-    distance3, intersect_ray_with_plane, numeric_key_char, parse_leading_number,
-    point_distance_to_arc, point_distance_to_segment, ray_distance_to_point, ray_hits_arc,
+    closest_point_on_segment_to_ray, distance3, intersect_ray_with_plane, numeric_key_char,
+    parse_leading_number, point_distance_to_arc, point_distance_to_segment, ray_distance_to_point,
+    ray_hits_arc,
 };

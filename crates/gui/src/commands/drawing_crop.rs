@@ -47,20 +47,15 @@ pub enum GuiDrawingCropAction {
 
 impl GuiDrawingCropAction {
     pub(crate) fn enabled(&self, state: &crate::GuiCommandState) -> bool {
-        let base_ok = |drawing: u64, view_name: &str| {
-            state.document == Some(drawing)
-                && !state.drawing_updates_deferred
-                && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
-                && !state.transaction_open
-                && !view_name.trim().is_empty()
-        };
+        use super::drawing_break::drawing_view_action_ready as ready;
         match self {
             Self::Create(req) => {
-                base_ok(req.drawing, &req.view_name) && req.boundary.clone().normalized().is_ok()
+                ready(state, req.drawing, &req.view_name)
+                    && req.boundary.clone().normalized().is_ok()
             }
-            Self::SetCutLines(req) => base_ok(req.drawing, &req.view_name),
-            Self::Delete(req) => base_ok(req.drawing, &req.view_name),
-            Self::SaveSketch(req) => base_ok(req.drawing, &req.view_name),
+            Self::SetCutLines(req) => ready(state, req.drawing, &req.view_name),
+            Self::Delete(req) => ready(state, req.drawing, &req.view_name),
+            Self::SaveSketch(req) => ready(state, req.drawing, &req.view_name),
         }
     }
 }

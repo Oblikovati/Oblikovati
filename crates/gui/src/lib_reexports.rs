@@ -37,6 +37,19 @@ pub use crate::ruled_surface_dialog::{
     GuiRuledSurfacePickTarget, GuiRuledSurfacePreview, GuiRuledSurfacePreviewState,
     GuiRuledSurfaceRequest,
 };
+pub use crate::sketch::acad_import::{
+    GuiAcadImportUnit, GuiAcadUnitMode, GuiSketchAcadImportAction, GuiSketchAcadImportStage,
+    GuiSketchAcadImportState,
+};
+pub use crate::sketch::edit_coordinate_system::{
+    GuiSketchCoordAction, GuiSketchCoordState, GuiSketchCoordTarget, GuiSketchCoordView,
+};
+pub use crate::sketch::image_state::*;
+pub use crate::sketch::sketch_doctor::{
+    GuiCloseLoopPanel, GuiSketchDoctorAction, GuiSketchDoctorChecks, GuiSketchDoctorFinding,
+    GuiSketchDoctorHighlight, GuiSketchDoctorKind, GuiSketchDoctorModal, GuiSketchDoctorPanel,
+    GuiSketchDoctorStage, GuiSketchDoctorState, GuiSketchDoctorTreatment,
+};
 pub use crate::unwrap_dialog::{
     GuiUnwrapAction, GuiUnwrapEdgeMode, GuiUnwrapEditSeed, GuiUnwrapFacePick, GuiUnwrapPreview,
     GuiUnwrapPreviewState, GuiUnwrapRequest,

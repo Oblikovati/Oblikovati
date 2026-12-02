@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Create offset datums through the typed work-plane API.
-use super::*;
 use oblikovati_gui::{GuiOffsetPlaneBase, GuiOriginPlaneKind};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn publish_offset_plane_validation(
         &mut self,
         document: u64,
@@ -96,12 +87,18 @@ impl<
         document: u64,
         id: oblikovati_model::feature::FeatureId,
     ) -> Result<String, String> {
+        let guid = self
+            .files
+            .workspace()
+            .identity(document)
+            .map_err(|e| e.to_string())?
+            .internal_name;
         let session = self
             .files
             .workspace()
             .session(document)
             .map_err(|e| e.to_string())?;
-        oblikovati_automation::work_plane_reference(session.snapshot(), id)
+        oblikovati_automation::work_plane_reference(guid, session.snapshot(), id)
             .map_err(|error| error.to_string())
     }
 }

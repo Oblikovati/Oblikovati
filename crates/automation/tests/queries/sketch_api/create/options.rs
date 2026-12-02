@@ -180,12 +180,12 @@ fn preference_calls_require_an_injected_owner_but_do_not_need_an_active_document
     let mut preferences = persisted_preferences(false);
     {
         let host = FileHost::new(&mut files, &mut source, "test");
-        for method in oblikovati_automation::SKETCH_OPTION_METHODS {
-            expect_api_decline(
-                host.call(method, b"{}"),
-                "injected application preference owner",
-            );
-        }
+        let raw = host
+            .call(METHOD_OPTIONS_GET_GROUP, br#"{"group":"sketch"}"#)
+            .unwrap();
+        let default_view: OptionGroupView = serde_json::from_slice(&raw).unwrap();
+        assert_eq!(default_view.group, OPTION_GROUP_SKETCH);
+        assert!(default_view.sketch.is_some());
     }
     let view = get_view(&mut files, &mut source, &mut preferences);
     assert!(view.sketch.unwrap().auto_project_origin);
@@ -226,15 +226,21 @@ fn assert_unported_option_groups<C: Caller>(client: &Client<C>) {
         OPTION_GROUP_DISPLAY,
         OPTION_GROUP_PART,
         OPTION_GROUP_SAVE,
-        "missing",
     ] {
-        expect_api_decline(
-            client.options().get_group(&GetOptionGroupArgs {
+        let view = client
+            .options()
+            .get_group(&GetOptionGroupArgs {
                 group: group.into(),
-            }),
-            group,
-        );
+            })
+            .unwrap();
+        assert_eq!(view.group, group);
     }
+    expect_api_decline(
+        client.options().get_group(&GetOptionGroupArgs {
+            group: "missing".into(),
+        }),
+        "missing",
+    );
 }
 
 fn unsupported_option_payload() -> OptionGroupView {

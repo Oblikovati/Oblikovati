@@ -51,6 +51,7 @@ pub struct GuiDimensionPropertiesSnapshot {
     pub precision: i64,
     pub tolerance: Tolerance,
     pub model_value_type: ModelValueType,
+    pub decimal_comma: bool,
     pub document_settings: GuiDocumentDimensionSettings,
 }
 
@@ -92,6 +93,14 @@ pub(crate) const DISPLAY_MODES: [(DimensionDisplayType, &str); 5] = [
     (DIMENSION_DISPLAY_EXPRESSION, "Show Expression"),
     (DIMENSION_DISPLAY_TOLERANCE, "Show Tolerance"),
     (DIMENSION_DISPLAY_PRECISE_VALUE, "Show Precise Value"),
+];
+
+pub(crate) const CONTEXT_DISPLAY_MODES: [(DimensionDisplayType, &str); 5] = [
+    (DIMENSION_DISPLAY_VALUE, "Value"),
+    (DIMENSION_DISPLAY_NAME, "Name"),
+    (DIMENSION_DISPLAY_EXPRESSION, "Expression"),
+    (DIMENSION_DISPLAY_TOLERANCE, "Tolerance"),
+    (DIMENSION_DISPLAY_PRECISE_VALUE, "Precise Value"),
 ];
 
 pub(crate) const HOLE_CHOICES: [&str; 10] = [
@@ -141,9 +150,22 @@ pub(crate) fn is_absolute_limits(kind: ToleranceType) -> bool {
     matches!(kind, TOLERANCE_LIMITS_STACKED | TOLERANCE_LIMIT_LINEAR)
 }
 
-pub(crate) fn format_with_unit(value: f64, digits: usize, unit: &str) -> String {
+fn apply_decimal_sep(text: String, decimal_comma: bool) -> String {
+    if decimal_comma {
+        text.replace('.', ",")
+    } else {
+        text
+    }
+}
+
+pub(crate) fn format_with_unit(
+    value: f64,
+    digits: usize,
+    unit: &str,
+    decimal_comma: bool,
+) -> String {
     let clean = if value.abs() < 1e-12 { 0.0 } else { value };
-    format!("{clean:.digits$} {unit}")
+    apply_decimal_sep(format!("{clean:.digits$} {unit}"), decimal_comma)
 }
 
 pub(crate) fn format_evaluated_value(
@@ -151,11 +173,12 @@ pub(crate) fn format_evaluated_value(
     digits: usize,
     unit: &str,
     is_angle: bool,
+    decimal_comma: bool,
 ) -> String {
     if is_angle {
         let precise = format!("{value:.6}");
         let trimmed = precise.trim_end_matches('0').trim_end_matches('.');
-        return format!("{trimmed} {unit}");
+        return apply_decimal_sep(format!("{trimmed} {unit}"), decimal_comma);
     }
     let clean = if value.abs() < 1e-12 { 0.0 } else { value };
     let fixed = format!("{clean:.digits$}");
@@ -163,9 +186,9 @@ pub(crate) fn format_evaluated_value(
     if (clean - rounded).abs() > 1e-9 {
         let extended = format!("{clean:.6}");
         let trimmed = extended.trim_end_matches('0').trim_end_matches('.');
-        return format!("{trimmed} {unit}");
+        return apply_decimal_sep(format!("{trimmed} {unit}"), decimal_comma);
     }
-    format!("{fixed} {unit}")
+    apply_decimal_sep(format!("{fixed} {unit}"), decimal_comma)
 }
 
 pub(crate) fn parse_numeric_field(raw: &str) -> Option<f64> {
@@ -180,7 +203,8 @@ pub(crate) fn parse_numeric_field(raw: &str) -> Option<f64> {
     {
         return None;
     }
-    let value = token.parse::<f64>().ok()?;
+    let normalized = token.replace(',', ".");
+    let value = normalized.parse::<f64>().ok()?;
     value.is_finite().then_some(value)
 }
 

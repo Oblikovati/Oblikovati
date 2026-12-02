@@ -97,7 +97,7 @@ fn construction_curves_are_excluded_and_unconverted_splines_decline() {
     let error = certified_sketch_regions(&document, SKETCH, resolution()).unwrap_err();
     assert_eq!(
         error.kind(),
-        oblikovati_martensite::EvaluationFailureKind::Unsupported
+        oblikovati_martensite::EvaluationFailureKind::Incomplete
     );
     assert_eq!(error.sketch(), Some(SKETCH));
 }

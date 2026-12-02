@@ -335,7 +335,7 @@ impl super::ExtrudeDialog {
         let was_through_all = self.reference.through_all();
         let through_all_available = self.edit_feature.is_none()
             && self.additional_profiles.is_empty()
-            && super::single_body(state);
+            && super::has_solid_body(state);
         if self.reference.numeric() {
             let error = self.distance_error_ink(state);
             let unit = state
@@ -398,7 +398,12 @@ impl super::ExtrudeDialog {
             }
         }
         if self.edit_feature.is_none() {
-            edited |= self.reference.draw(ui, through_all_available);
+            let bodies = state
+                .browser
+                .as_ref()
+                .map(|browser| browser.bodies.as_slice())
+                .unwrap_or(&[]);
+            edited |= self.reference.draw(ui, through_all_available, bodies);
             if !was_through_all
                 && self.reference.through_all()
                 && matches!(

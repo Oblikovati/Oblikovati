@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored prism inputs, separate from kernel results and the complete extrude feature contract.
 mod boolean;
+mod end_condition;
 mod error;
 mod extent;
 mod recipe;
@@ -9,8 +10,11 @@ pub(crate) mod validation;
 use super::work_geometry::{DatumAngle, DatumLength};
 use crate::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 pub use boolean::{PrismBoolean, SketchPrismTarget};
+pub use end_condition::ExtrudeEndCondition;
 pub use error::{SketchPrismCause, SketchPrismError};
-pub use extent::{SketchPrismExtent, ThroughAllDirection};
+pub use extent::{
+    SketchPrismExtent, SurfaceExtrudeBound, SurfaceExtrudeBounds, ThroughAllDirection,
+};
 pub use recipe::SketchPrismRecipe;
 pub use resolve::ResolvedSketchPrism;
 /// One authored curve in a directed boundary; reversal changes traversal, not its source identity.
@@ -47,6 +51,7 @@ pub struct SketchPrismDefinition {
     taper: Option<DatumAngle>,
     extent: Option<SketchPrismExtent>,
     boolean_target: Option<SketchPrismTarget>,
+    flip_side_to_cut: bool,
 }
 /// Placement of the extrusion span relative to the source sketch plane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -75,6 +80,7 @@ impl SketchPrismDefinition {
             taper: None,
             extent: None,
             boolean_target: None,
+            flip_side_to_cut: false,
         };
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)
@@ -109,11 +115,6 @@ impl SketchPrismDefinition {
             validation::validate_selection(&output.selection)
                 .map_err(|cause| self.decline(cause))?;
             last = output.slot;
-        }
-        if !outputs.is_empty() && self.boolean_target.is_some() {
-            return Err(self.decline(SketchPrismCause::Definition(
-                "extrusion outputs: expected New Solid for multiple named bodies".into(),
-            )));
         }
         self.additional_outputs = outputs;
         Ok(self)
@@ -170,14 +171,58 @@ impl SketchPrismDefinition {
         validation::validate_sources(&next).map_err(|cause| next.decline(cause))?;
         Ok(next)
     }
+    /// Inspect whether a Cut extrusion keeps material inside the profile and cuts outside (#4228).
+    pub fn flip_side_to_cut(&self) -> bool {
+        self.flip_side_to_cut
+    }
+    /// Set whether a Cut extrusion cuts outside the profile instead of inside (#4228).
+    /// Example: `definition.with_flip_side_to_cut(true)?`.
+    pub fn with_flip_side_to_cut(mut self, flip: bool) -> Result<Self, SketchPrismError> {
+        if flip
+            && !matches!(
+                self.boolean_target
+                    .as_ref()
+                    .map(SketchPrismTarget::operation),
+                Some(PrismBoolean::Cut)
+            )
+        {
+            return Err(self.decline(SketchPrismCause::Definition(
+                "extrude flip side to cut: expected operation Cut".into(),
+            )));
+        }
+        self.flip_side_to_cut = flip;
+        Ok(self)
+    }
+    /// Replace directional extent scalar sources when owned parameters are allocated (#4228).
+    pub fn with_directional_length_sources(
+        mut self,
+        first_source: Option<DatumLength>,
+        second_source: Option<DatumLength>,
+    ) -> Result<Self, SketchPrismError> {
+        if let Some(SketchPrismExtent::Directional { first, second }) = &mut self.extent {
+            if let Some(src) = first_source {
+                *first = first.with_length_source(src);
+            }
+            if let (Some(cond), Some(src)) = (second.as_mut(), second_source) {
+                *cond = cond.with_length_source(src);
+            }
+        }
+        validation::validate_sources(&self).map_err(|cause| self.decline(cause))?;
+        Ok(self)
+    }
     /// Compare exact authored values, including signed zero; example: `before.same_recipe(&after)`.
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.sketch == other.sketch
             && self.selection == other.selection
             && self.additional_outputs == other.additional_outputs
             && self.direction == other.direction
-            && self.extent == other.extent
+            && match (&self.extent, &other.extent) {
+                (None, None) => true,
+                (Some(a), Some(b)) => a.same_recipe(b),
+                _ => false,
+            }
             && self.boolean_target == other.boolean_target
+            && self.flip_side_to_cut == other.flip_side_to_cut
             && match (self.taper, other.taper) {
                 (None, None) => true,
                 (Some(a), Some(b)) => a.same_recipe(b),

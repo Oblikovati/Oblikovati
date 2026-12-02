@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport & browser picking for Repair Bodies entry and Repair environment tools (#3918).
-use super::super::*;
 use crate::owner::browser_selection::ChosenModelEdge;
 use oblikovati_gui::{GuiRepairBodiesPick, GuiRepairReverseMode, GuiRepairToolKind};
 use oblikovati_model::feature::{
@@ -10,15 +9,7 @@ use oblikovati_viewport::{ViewportScene, ViewportTriangle};
 
 const PATCH_PREVIEW_GREEN: [f32; 4] = [0.18, 0.80, 0.32, 0.58];
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_repair_bodies_geometry(
         &mut self,
         document: u64,
@@ -59,15 +50,8 @@ impl<
         document: u64,
         feature: FeatureId,
     ) -> Result<bool, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let generation = session.generation();
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
         let eval = self.part_scenes.current(session)?;
         let qualifying_body = eval
             .body(feature)
@@ -124,15 +108,15 @@ impl<
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<bool>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-            oblikovati_session::selection::SelectionKind::Body,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
+        let Some(picked) = self.pick_part_hit(
+            document,
+            ray,
+            tolerance,
+            [
+                oblikovati_session::selection::SelectionKind::Face,
+                oblikovati_session::selection::SelectionKind::Body,
+            ],
+        )?
         else {
             return Ok(Some(false));
         };
@@ -152,14 +136,12 @@ impl<
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<bool>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
+        let Some(picked) = self.pick_part_hit(
+            document,
+            ray,
+            tolerance,
+            [oblikovati_session::selection::SelectionKind::Face],
+        )?
         else {
             return Ok(Some(false));
         };
@@ -170,14 +152,7 @@ impl<
         if feature != repair_feature {
             return Ok(Some(false));
         }
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let eval = self.part_scenes.current(session)?;
         let Some(body) = eval.body(repair_feature) else {
             return Ok(Some(false));
@@ -190,19 +165,31 @@ impl<
         Ok(Some(true))
     }
 
+    fn pick_repair_env_body(
+        &mut self,
+        document: u64,
+        repair_feature: FeatureId,
+        ray: [[f64; 3]; 2],
+        on_hit: impl FnOnce(&mut super::ActiveRepairEnv),
+    ) -> Result<Option<bool>, String> {
+        if !self.ray_hits_feature(document, repair_feature, ray)? {
+            return Ok(Some(false));
+        }
+        if let Some(env) = self.create_features.repair_bodies.env.as_mut() {
+            on_hit(env);
+        }
+        Ok(Some(true))
+    }
+
     fn pick_repair_body_for_stitch(
         &mut self,
         document: u64,
         repair_feature: FeatureId,
         ray: [[f64; 3]; 2],
     ) -> Result<Option<bool>, String> {
-        if !self.ray_hits_feature(document, repair_feature, ray)? {
-            return Ok(Some(false));
-        }
-        if let Some(env) = self.create_features.repair_bodies.env.as_mut() {
+        self.pick_repair_env_body(document, repair_feature, ray, |env| {
             env.stitch_body_selected = true;
-        }
-        Ok(Some(true))
+        })
     }
 
     fn pick_repair_body_for_heal(
@@ -211,13 +198,9 @@ impl<
         repair_feature: FeatureId,
         ray: [[f64; 3]; 2],
     ) -> Result<Option<bool>, String> {
-        if !self.ray_hits_feature(document, repair_feature, ray)? {
-            return Ok(Some(false));
-        }
-        if let Some(env) = self.create_features.repair_bodies.env.as_mut() {
+        self.pick_repair_env_body(document, repair_feature, ray, |env| {
             env.heal_selected_bodies = 1;
-        }
-        Ok(Some(true))
+        })
     }
 
     fn ray_hits_feature(
@@ -226,14 +209,15 @@ impl<
         target: FeatureId,
         ray: [[f64; 3]; 2],
     ) -> Result<bool, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-            oblikovati_session::selection::SelectionKind::Body,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) = candidates.resolve_hit(&allowed, &self.ambient_selection, 0.0)
+        let Some(picked) = self.pick_part_hit(
+            document,
+            ray,
+            Some(0.0),
+            [
+                oblikovati_session::selection::SelectionKind::Face,
+                oblikovati_session::selection::SelectionKind::Body,
+            ],
+        )?
         else {
             return Ok(false);
         };
@@ -253,15 +237,8 @@ impl<
         tolerance: Option<f64>,
     ) -> Result<Option<bool>, String> {
         let (generation, edge_key) = {
-            let workspace = self.files.workspace();
-            let session = workspace
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let (session, guid) = self.workspace_session_and_guid(document)?;
             let generation = session.generation();
-            let guid = workspace
-                .identity(document)
-                .map_err(|cause| cause.to_string())?
-                .internal_name;
             let eval = self.part_scenes.current(session)?;
             let Some(body) = eval.body(repair_feature) else {
                 return Ok(Some(false));
@@ -323,14 +300,7 @@ impl<
             return Ok(());
         }
         let triangles = {
-            let workspace = self.files.workspace();
-            let session = workspace
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let guid = workspace
-                .identity(document)
-                .map_err(|cause| cause.to_string())?
-                .internal_name;
+            let (session, guid) = self.workspace_session_and_guid(document)?;
             let eval = self.part_scenes.current(session)?;
             let Some(body) = eval.body(repair_feature) else {
                 return Ok(());

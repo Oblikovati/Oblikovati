@@ -355,7 +355,8 @@ fn current_owned_axis_references_select_the_requested_sketch_axis() {
 fn wrong_kind_axis_and_nonfinite_api_origin_decline_before_creation() {
     let (mut files, document, mut source) = configured_files(DOCUMENT_PART, Default::default());
     let plane = install_owned_plane(&mut files, document);
-    let reference = format!("datum/v1/{}", plane.0);
+    let guid = files.workspace().identity(document).unwrap().internal_name;
+    let reference = format!("datum/v2/{guid}/{}", plane.0);
     assert_creation_declines(
         &mut files,
         &mut source,

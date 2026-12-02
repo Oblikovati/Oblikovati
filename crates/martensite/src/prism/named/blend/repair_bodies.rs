@@ -36,7 +36,7 @@ impl NamedSolid {
         }
 
         let primary_body = self.body_reference_key(history, document)?.to_vec();
-        let deleted = self.repair_prior_non_body_keys(history, document, &primary_body)?;
+        let deleted = self.prior_non_body_keys(history, document, &primary_body)?;
         let resolution = match self {
             Self::Prism(body) => body.certification.as_ref().map(|c| c.resolution),
             Self::Derived(body) => body.resolution(),
@@ -139,24 +139,6 @@ impl NamedSolid {
             Self::Derived(body) => body.native_edge(history, document, key),
         }
     }
-
-    fn repair_prior_non_body_keys(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        primary_body: &[u8],
-    ) -> Result<Vec<Vec<u8>>, String> {
-        let mut keys = self.reference_keys(history, document)?;
-        keys.extend(self.subentity_reference_keys(history, document)?);
-        if let Self::Derived(body) = self {
-            keys.extend(body.live_keys().iter().cloned());
-            keys.extend(body.deleted_keys().iter().cloned());
-        }
-        keys.retain(|k| k.as_slice() != primary_body);
-        keys.sort();
-        keys.dedup();
-        Ok(keys)
-    }
 }
 
 fn apply_repair_operation(shape: &Shape, op: &RepairBodyOperation) -> Result<Shape, String> {
@@ -254,27 +236,7 @@ fn stitch_shell_to_solid(shape: &Shape, tolerance_cm: f64) -> Result<Shape, Stri
 }
 
 fn orient_positive_solid(shape: Shape, label: &str) -> Result<Shape, String> {
-    let solids = collect_shapes(&shape, ShapeEnum::Solid)?;
-    let Some(solid) = solids.into_iter().next() else {
-        return Err(format!("{label}: expected a closed solid result"));
-    };
-    let props = crate::checked_shape::analytic_properties(&solid, label)
-        .map_err(|cause| cause.to_string())?;
-    let solid = if props.volume < 0.0 {
-        let mut rebuilt = Solid::default();
-        let builder = Builder;
-        builder.make_solid(&mut rebuilt);
-        let mut rebuilt_shape = rebuilt.into_shape();
-        for mut shell in collect_shapes(&solid, ShapeEnum::Shell)? {
-            shell.reverse();
-            builder
-                .add(&mut rebuilt_shape, &shell)
-                .map_err(|cause| cause.to_string())?;
-        }
-        rebuilt_shape
-    } else {
-        solid
-    };
+    let solid = super::thicken_offset_chain::ensure_positive_solid(shape, label)?;
     let final_props = crate::checked_shape::analytic_properties(&solid, label)
         .map_err(|cause| cause.to_string())?;
     if !final_props.volume.is_finite() || final_props.volume <= 0.0 {

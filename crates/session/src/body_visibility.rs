@@ -10,6 +10,13 @@ pub(super) struct BodyVisibilityState {
     revision: u64,
 }
 impl BodyVisibilityState {
+    pub(super) fn from_hidden(hidden: BTreeSet<String>) -> Self {
+        Self {
+            hidden,
+            sketch_isolated: false,
+            revision: 0,
+        }
+    }
     fn effective_visibility(&self, key: &str) -> bool {
         !self.sketch_isolated && !self.hidden.contains(key)
     }

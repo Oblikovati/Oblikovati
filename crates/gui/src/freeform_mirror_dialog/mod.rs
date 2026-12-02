@@ -2,12 +2,9 @@
 //! Dockable Mirror dialog for the Part Freeform environment (#3918).
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiShellAction};
-use imgui::{StyleColor, Ui};
+use imgui::Ui;
 use oblikovati_model::feature::work_plane::WorkPlaneReference;
 pub use types::{
     GuiFreeformMirrorAction, GuiFreeformMirrorPick, GuiFreeformMirrorPreview,
@@ -53,55 +50,46 @@ impl Default for FreeformMirrorDialog {
     }
 }
 
-impl DockableWindow for FreeformMirrorDialog {}
+impl crate::dockable_window::DockableWindow for FreeformMirrorDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformMirrorDialog,
+    DIALOG_TITLE
+);
+
+crate::feature_properties::freeform_macros::impl_freeform_open!(
+    FreeformMirrorDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::Mirror(GuiFreeformMirrorAction::Open)),
+    |this, state| {
+        this.target = GuiFreeformMirrorTarget::Body;
+        this.body_index = None;
+        this.body_label.clear();
+        this.plane = None;
+        this.plane_label.clear();
+        this.weld = true;
+        this.weld_tolerance_text = DEFAULT_TOLERANCE_TEXT.to_string();
+        this.attempted = None;
+        this.last_pick_seq = state
+            .freeform_mirror_pick
+            .as_ref()
+            .map_or(0, |pick| pick.sequence);
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    FreeformMirrorDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::Mirror(GuiFreeformMirrorAction::Clear)),
+    |this| {
+        this.reset_draft();
+    }
+);
 
 impl FreeformMirrorDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(DIALOG_TITLE, &self.dock)
-    }
-
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
         self.document?;
         Some(match self.target {
             GuiFreeformMirrorTarget::Body => PROMPT_BODY,
             GuiFreeformMirrorTarget::MirrorPlane => PROMPT_PLANE,
         })
-    }
-
-    pub(crate) fn open(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        if state.document.is_none() || state.authoring != GuiAuthoringContext::Freeform {
-            return;
-        }
-        self.document = state.document;
-        self.target = GuiFreeformMirrorTarget::Body;
-        self.body_index = None;
-        self.body_label.clear();
-        self.plane = None;
-        self.plane_label.clear();
-        self.weld = true;
-        self.weld_tolerance_text = DEFAULT_TOLERANCE_TEXT.to_string();
-        self.attempted = None;
-        self.last_pick_seq = state
-            .freeform_mirror_pick
-            .as_ref()
-            .map_or(0, |pick| pick.sequence);
-        self.dock.set_open(true);
-        actions.push(GuiShellAction::Freeform(GuiFreeformAction::Mirror(
-            GuiFreeformMirrorAction::Open,
-        )));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.reset_draft();
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(GuiFreeformAction::Mirror(
-                GuiFreeformMirrorAction::Clear,
-            )));
-        }
     }
 
     fn close_committed(&mut self) {
@@ -200,68 +188,6 @@ impl FreeformMirrorDialog {
             .then_some(req)
     }
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if state.document != self.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
-            return;
-        }
-        let height = 276.0_f32.min((area.bottom - area.top) - 12.0).max(220.0);
-        widget_abi::fit_viewport_properties(ui, DIALOG_TITLE, area, [296.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut keep_open = true;
-        let mut ok_clicked = false;
-        let mut cancel_clicked = false;
-        let ready_request = self.can_accept(state);
-        Self::dockable_window(ui, DIALOG_TITLE, &mut keep_open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            draw_properties_header(
-                ui,
-                icons,
-                "Mirror",
-                "##freeform-mirror-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            self.draw_selector_row(ui, GuiFreeformMirrorTarget::Body, actions);
-            self.draw_selector_row(ui, GuiFreeformMirrorTarget::MirrorPlane, actions);
-            ui.separator();
-            self.draw_weld_controls(ui);
-            if let Some(preview) = state.freeform_mirror_preview.as_ref()
-                && let GuiFreeformMirrorPreview::Failed(cause) = &preview.result
-            {
-                ui.text_wrapped(cause);
-            }
-            ui.separator();
-            let (ok, cancel) = draw_footer(ui, ready_request.is_some());
-            ok_clicked = ok;
-            cancel_clicked = cancel;
-        });
-        if ok_clicked && let Some(req) = ready_request {
-            widget_abi::release_keyboard_focus(ui);
-            actions.push(GuiShellAction::Freeform(GuiFreeformAction::Mirror(
-                GuiFreeformMirrorAction::Commit(Box::new(req)),
-            )));
-            self.close_committed();
-        } else if cancel_clicked || !keep_open {
-            widget_abi::release_keyboard_focus(ui);
-            self.close(actions);
-        }
-    }
-
     fn draw_selector_row(
         &mut self,
         ui: &Ui,
@@ -289,17 +215,14 @@ impl FreeformMirrorDialog {
             None if active => format!("{title}: {placeholder} (Active)##{id}"),
             None => format!("{title}: {placeholder}##{id}"),
         };
-        let avail = ui.content_region_avail()[0].max(160.0);
-        let color = active.then(|| {
-            ui.push_style_color(StyleColor::Button, ui.style_color(StyleColor::ButtonActive))
-        });
-        if widget_abi::button(ui, &caption, [avail, 24.0]) {
+        if crate::feature_properties::freeform_macros::draw_freeform_selector_button(
+            ui, &caption, active,
+        ) {
             self.target = slot;
             actions.push(GuiShellAction::Freeform(GuiFreeformAction::Mirror(
                 GuiFreeformMirrorAction::SetPickTarget(slot),
             )));
         }
-        drop(color);
     }
 
     fn draw_weld_controls(&mut self, ui: &Ui) {
@@ -333,6 +256,55 @@ fn parse_tolerance_mm(text: &str) -> Option<f64> {
     let value: f64 = numeric.parse().ok()?;
     (value.is_finite() && value >= 0.0).then_some(value)
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    FreeformMirrorDialog,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        if state.document != this.document || state.authoring != GuiAuthoringContext::Freeform {
+            this.close(actions);
+            return;
+        }
+        let (mut ok_clicked, mut cancel_clicked) = (false, false);
+        let ready_request = this.can_accept(state);
+        let mut presets_shown = this.presets_shown;
+        let keep_open =
+            crate::feature_properties::freeform::draw_freeform_panel::<FreeformMirrorDialog>(
+                ui,
+                DIALOG_TITLE,
+                "##freeform-mirror-adv",
+                (area, icons),
+                (296.0, 276.0, 220.0),
+                &mut presets_shown,
+                |ui| {
+                    this.draw_selector_row(ui, GuiFreeformMirrorTarget::Body, actions);
+                    this.draw_selector_row(ui, GuiFreeformMirrorTarget::MirrorPlane, actions);
+                    ui.separator();
+                    this.draw_weld_controls(ui);
+                    if let Some(preview) = state.freeform_mirror_preview.as_ref()
+                        && let GuiFreeformMirrorPreview::Failed(cause) = &preview.result
+                    {
+                        ui.text_wrapped(cause);
+                    }
+                    ui.separator();
+                    let (ok, cancel) = draw_footer(ui, ready_request.is_some());
+                    ok_clicked = ok;
+                    cancel_clicked = cancel;
+                },
+            );
+        this.presets_shown = presets_shown;
+        if ok_clicked && let Some(req) = ready_request {
+            widget_abi::release_keyboard_focus(ui);
+            actions.push(GuiShellAction::Freeform(GuiFreeformAction::Mirror(
+                GuiFreeformMirrorAction::Commit(Box::new(req)),
+            )));
+            this.close_committed();
+        } else if cancel_clicked || !keep_open {
+            widget_abi::release_keyboard_focus(ui);
+            this.close(actions);
+        }
+    }
+);
 
 #[cfg(test)]
 mod tests {

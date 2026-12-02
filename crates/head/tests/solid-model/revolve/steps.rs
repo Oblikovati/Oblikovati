@@ -10,6 +10,8 @@ use oblikovati_viewport::{ViewportNavigation, ViewportPhysicalKey};
 mod booleans;
 #[path = "edit_and_surface.rs"]
 mod edit_and_surface;
+#[path = "piston_steps.rs"]
+mod piston_steps;
 
 fn open_fixture_copy(world: &mut ApplicationWorld, relative: &str) {
     let source = scenario_root().join(relative);

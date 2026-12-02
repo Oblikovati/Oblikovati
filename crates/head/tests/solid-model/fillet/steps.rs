@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop Wayland BDD bindings for Part Modify Fillet scenarios (fillet-01..fillet-08, fillet-11).
+mod piston_setup;
+mod piston_steps;
 mod setbacks_and_modes;
 pub(super) mod setup;
 

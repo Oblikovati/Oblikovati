@@ -55,6 +55,7 @@ pub struct ResolvedHole {
     pub diameter: f64,
     pub depth: Option<f64>,
     pub termination_surface: Option<HoleTerminationSurface>,
+    pub termination_work_plane: Option<([f64; 3], [f64; 3])>,
     pub seat: ResolvedHoleSeat,
     pub drill_point: HoleDrillPoint,
     pub direction_flipped: bool,
@@ -125,14 +126,18 @@ impl HoleDefinition {
     }
     /// Collect the feature and parameter dependencies; example: `hole.reads()` before insertion.
     pub fn reads(&self) -> FeatureReadFootprint {
-        let features = [self.body_source, self.face_source]
-            .into_iter()
-            .map(FeatureReadKey::Feature);
+        let mut features = vec![
+            FeatureReadKey::Feature(self.body_source),
+            FeatureReadKey::Feature(self.face_source),
+        ];
+        if let HoleExtent::ToSurface(HoleTerminationSurface::WorkPlane(id)) = &self.recipe.extent {
+            features.push(FeatureReadKey::Feature(*id));
+        }
         let parameters = input_lengths(&self.recipe)
             .into_iter()
             .filter_map(DatumLength::parameter)
             .map(FeatureReadKey::Parameter);
-        FeatureReadFootprint::new(features.chain(parameters), false)
+        FeatureReadFootprint::new(features.into_iter().chain(parameters), false)
     }
     /// Resolve current dimensions; example: `hole.resolve(&parameters)?` before geometry construction.
     pub fn resolve(&self, parameters: &ParameterCollection<u64>) -> Result<ResolvedHole, String> {
@@ -154,6 +159,7 @@ impl HoleDefinition {
             diameter,
             depth,
             termination_surface,
+            termination_work_plane: None,
             seat,
             drill_point: self.recipe.options.drill_point,
             direction_flipped: self.recipe.options.direction_flipped,
@@ -204,6 +210,11 @@ fn validate_inputs(recipe: &HoleRecipe) -> Result<(), String> {
     validate_positive_source(recipe.diameter, "diameter")?;
     if let HoleExtent::Distance(value) = recipe.extent {
         validate_positive_source(value, "depth")?;
+    }
+    if let HoleExtent::ToSurface(HoleTerminationSurface::WorkPlane(id)) = &recipe.extent
+        && id.0 == 0
+    {
+        return Err("hole termination work plane: expected nonzero feature id".into());
     }
     recipe.options.validate(recipe.diameter)?;
     Ok(())

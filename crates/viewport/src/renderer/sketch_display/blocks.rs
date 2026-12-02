@@ -48,28 +48,77 @@ impl SketchDisplayOverlay {
         }
         for point in report.center_markers {
             let entity = center_marker(point);
-            self.append_transformed_block_entity(viewer, &definition, &block.instance, entity);
+            self.append_transformed_block_entity(viewer, &definition, block, entity);
         }
         for entity in report.entities {
-            self.append_transformed_block_entity(viewer, &definition, &block.instance, entity);
+            self.append_transformed_block_entity(viewer, &definition, block, entity);
+        }
+        self.append_insertion_point_cross(viewer, sketch, block);
+    }
+    fn append_insertion_point_cross(
+        &mut self,
+        viewer: &V3dViewer,
+        sketch: &ViewportSketchDisplay,
+        block: &ViewportSketchBlock,
+    ) {
+        let instance = &block.instance;
+        let selected = self.selected.sketches.contains(&sketch.sketch)
+            || self
+                .selected
+                .entities
+                .contains(&(sketch.sketch, instance.id()));
+        let color = if selected {
+            self.palette.selected.clone()
+        } else if !self.selected.formats_hidden {
+            instance
+                .color()
+                .or(block.definition_color.as_ref())
+                .map(super::api_color)
+                .unwrap_or_else(|| self.palette.geometry.clone())
+        } else {
+            self.palette.geometry.clone()
+        };
+        let glyph = crate::renderer::sketch_marker::SketchPointGlyph::Cross;
+        match sketch_structure::point(
+            viewer,
+            sketch.plane,
+            instance.position(),
+            glyph,
+            &color,
+            false,
+        ) {
+            Ok(structure) => self.structures.push(structure),
+            Err(cause) => self.declines.push(display_decline(
+                sketch,
+                instance.id(),
+                format!("block insertion point: {cause}"),
+            )),
         }
     }
     fn append_transformed_block_entity(
         &mut self,
         viewer: &V3dViewer,
         sketch: &ViewportSketchDisplay,
-        instance: &SketchBlockInstance,
+        block: &ViewportSketchBlock,
         mut entity: SketchDisplayEntity,
     ) {
+        let instance = &block.instance;
         match transform_primitive(&entity.primitive, instance) {
             Ok(primitive) => {
                 entity.primitive = primitive;
+                let block_override = Some(entity_style::BlockLineOverride {
+                    instance_line_type: instance.line_type(),
+                    instance_line_weight: instance.line_weight(),
+                    definition_line_type: block.definition_line_type.as_deref(),
+                    definition_line_weight: block.definition_line_weight,
+                });
                 self.append_entity_for(
                     viewer,
                     sketch,
                     &entity,
                     instance.id(),
                     instance.color(),
+                    block_override,
                     None,
                 );
             }

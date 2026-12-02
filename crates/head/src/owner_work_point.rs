@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner lifecycle, browser datum picks, and transactional commits for Work Point (#3918).
 #[path = "owner_work_point_pick.rs"]
-mod pick;
+pub(super) mod pick;
 
 use super::*;
 use oblikovati_gui::{
@@ -66,15 +66,7 @@ pub(in crate::owner) struct WorkPointOwnerState {
     pub(super) session: Option<WorkPointSession>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_work_point_state(
         &self,
         document: u64,
@@ -111,13 +103,19 @@ impl<
         };
         let datums = evaluated.datum_evaluation();
         let selected = session.selected_browser_feature();
+        let hovered = self
+            .create_features
+            .work_plane
+            .hovered_browser_datum
+            .and_then(|(doc, id)| (doc == document).then_some(id));
         let snapshot = session.snapshot();
         let mut markers = Vec::new();
         for (id, position) in datums.points() {
             let Ok(feature) = snapshot.work_geometry.get(id) else {
                 continue;
             };
-            if !feature.is_visible() {
+            let is_hovered = hovered == Some(id);
+            if !feature.is_visible() && !is_hovered {
                 continue;
             }
             markers.push(GuiWorkPointMarker {
@@ -125,7 +123,7 @@ impl<
                 name: feature.name().into(),
                 position,
                 pixel: None,
-                selected: selected == Some(id),
+                selected: selected == Some(id) || is_hovered,
             });
         }
         markers
@@ -226,11 +224,7 @@ impl<
             return Ok(None);
         };
         let definition = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             session
                 .snapshot()
                 .work_geometry
@@ -278,6 +272,22 @@ impl<
         self.command_notice = Some(DesktopCommandNotice::Ready);
     }
 
+    fn advance_work_point_session(&mut self) -> Result<bool, String> {
+        let Some(active) = self.create_features.work_point.session.as_ref() else {
+            return Ok(false);
+        };
+        let document = active.document;
+        if let Some(construction) = pick::ready_construction(active) {
+            let def = WorkPointDefinition::new(construction).map_err(|cause| cause.to_string())?;
+            self.commit_work_point(document, WorkGeometryDefinition::WorkPoint(Box::new(def)))?;
+            self.finish_work_point_session();
+            return Ok(true);
+        }
+        let prompt = active.prompt();
+        self.command_notice = Some(DesktopCommandNotice::PlacementPrompt { message: prompt });
+        Ok(true)
+    }
+
     fn add_work_point_plane(&mut self, reference: WorkPlaneReference) -> Result<bool, String> {
         let Some(active) = self.create_features.work_point.session.as_mut() else {
             return Ok(false);
@@ -288,17 +298,7 @@ impl<
         if !active.planes.contains(&reference) {
             active.planes.push(reference);
         }
-        let document = active.document;
-        let ready = pick::ready_construction(active);
-        if let Some(construction) = ready {
-            let def = WorkPointDefinition::new(construction).map_err(|cause| cause.to_string())?;
-            self.commit_work_point(document, WorkGeometryDefinition::WorkPoint(Box::new(def)))?;
-            self.finish_work_point_session();
-            return Ok(true);
-        }
-        let prompt = active.prompt();
-        self.command_notice = Some(DesktopCommandNotice::PlacementPrompt { message: prompt });
-        Ok(true)
+        self.advance_work_point_session()
     }
 
     fn add_work_point_axis(&mut self, reference: WorkAxisReference) -> Result<bool, String> {
@@ -311,17 +311,7 @@ impl<
         if !active.axes.contains(&reference) {
             active.axes.push(reference);
         }
-        let document = active.document;
-        let ready = pick::ready_construction(active);
-        if let Some(construction) = ready {
-            let def = WorkPointDefinition::new(construction).map_err(|cause| cause.to_string())?;
-            self.commit_work_point(document, WorkGeometryDefinition::WorkPoint(Box::new(def)))?;
-            self.finish_work_point_session();
-            return Ok(true);
-        }
-        let prompt = active.prompt();
-        self.command_notice = Some(DesktopCommandNotice::PlacementPrompt { message: prompt });
-        Ok(true)
+        self.advance_work_point_session()
     }
 
     fn pick_work_point_origin_center(&mut self) -> Result<bool, String> {
@@ -355,11 +345,7 @@ impl<
             .as_ref()
             .map(|s| s.mode);
         if mode == Some(GuiWorkPointMode::Grounded) {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let evaluated = self.part_scenes.current(session)?.datum_evaluation();
             let pos = evaluated
                 .point(feature)
@@ -419,11 +405,7 @@ impl<
         if wp.requires_named_part_replay() {
             return Ok(());
         }
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let evaluated = self.part_scenes.current(session)?.datum_evaluation();
         wp.evaluate(&session.snapshot().parameters, &evaluated)
             .map(|_| ())

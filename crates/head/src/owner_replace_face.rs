@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, Existing/New face picking, highlighting, preview, and commits for Part Surface Replace Face (#3918).
-use super::*;
 use oblikovati_automation::{
     PreparedReplaceFace, ReplaceFaceFeatureInputs, build_replace_face_definition,
     prepare_replace_face_definition, replace_replace_face,
@@ -69,15 +68,7 @@ pub(in crate::owner) fn edit_seeds(
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_replace_face_preview(
         &self,
         document: u64,
@@ -118,11 +109,7 @@ impl<
         if !self.create_features.replace_face.active {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let allowed = oblikovati_session::selection::SelectionFilter::only([
             oblikovati_session::selection::SelectionKind::Face,
@@ -131,11 +118,7 @@ impl<
             self.part_scenes
                 .part_candidates(&self.files, document, ray, &allowed)?;
         if self.create_features.replace_face.pick_mode == GuiReplaceFacePickMode::ExistingFaces {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let eval = self.part_scenes.current(session)?;
             let solid_features: std::collections::BTreeSet<_> = eval
                 .ordered_body_outputs()
@@ -264,16 +247,7 @@ impl<
         &self,
         request: &GuiReplaceFaceRequest,
     ) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("replace face: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "replace face")
     }
 
     fn sync_replace_face_highlights(
@@ -328,12 +302,7 @@ impl<
         };
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_replace_face_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 ReplaceFaceCommit::Create(Box::new(prepared))
@@ -346,13 +315,7 @@ impl<
         };
         let scene = self.evaluate_replace_face_preview_scene(request.document, &commit)?;
         if !request.preview_hidden {
-            self.extrusion_preview = Some((
-                request.document,
-                request.generation,
-                scene,
-                super::super::owner_extrusion_preview::PreviewKind::Replacement,
-            ));
-            self.part_scenes.invalidate_presentation();
+            self.set_replacement_preview(request.document, request.generation, scene);
         }
         Ok(ReplaceFaceOutcome::Ready(commit))
     }
@@ -362,46 +325,15 @@ impl<
         document: u64,
         commit: &ReplaceFaceCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             ReplaceFaceCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(document, |candidate, ids| cloned.create(candidate, ids))
             }
             ReplaceFaceCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_replace_face(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(document, id, |candidate, _| replace_replace_face(candidate, id, edited.clone()))
             }
         }
     }
@@ -412,14 +344,7 @@ impl<
         face: &[u8],
         automatic_face_chain: bool,
     ) -> Result<ResolvedFacePick, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         for (feature, body) in evaluation.ordered_body_outputs() {
             let Ok(keys) = body.face_reference_keys(session.history(), guid) else {
@@ -447,24 +372,10 @@ impl<
     ) -> Result<(), String> {
         match commit {
             ReplaceFaceCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Replace Face",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Replace Face", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             ReplaceFaceCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Replace Face",
-                    |snapshot, _| replace_replace_face(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Replace Face", |snapshot, _| replace_replace_face(snapshot, id, *definition))?;
             }
         }
         Ok(())

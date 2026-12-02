@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use crate::placement_input::SketchPlacementState;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn refresh_point_role_preview(&mut self) -> Result<(), String> {
         let preview = match self.placement_state() {
             Some(tool) if tool.tool == crate::SketchPlacementTool::Point => {
@@ -33,11 +24,7 @@ impl<
         };
         let position = tool.cursor_vertex.map_or(position, |(at, _)| at);
         let placement = tool.point_placement(position, tool.cursor_vertex.map(|(_, id)| id));
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let preview = session
             .preview_sketch_point(tool.sketch, &placement)
             .map_err(|cause| format!("point preview {position:?}: {cause}"))?;

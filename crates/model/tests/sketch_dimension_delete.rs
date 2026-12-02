@@ -153,6 +153,7 @@ fn deleting_a_dimension_keeps_its_model_parameter_when_a_pattern_uses_it() {
         spacing: [1, 1],
         fitted: false,
         suppressed: BTreeSet::new(),
+        options: Default::default(),
     };
     let mut ids = RecipeIdAllocator::restore(Some(100), &[]).unwrap();
     geometry

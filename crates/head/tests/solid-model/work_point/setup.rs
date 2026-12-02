@@ -29,7 +29,7 @@ pub(super) fn open_work_point_fixture(world: &mut ApplicationWorld, relative: &s
     world.pump(Vec::new());
 }
 
-pub(super) fn open_point_dropdown(world: &mut ApplicationWorld) {
+pub(super) fn choose_point_menu_item(world: &mut ApplicationWorld, label: &str) {
     let point_run = find_ribbon_point_run(world).unwrap_or_else(|| {
         world.click_text("Work Features");
         world.pump(Vec::new());
@@ -44,15 +44,35 @@ pub(super) fn open_point_dropdown(world: &mut ApplicationWorld) {
         .frame
         .runs
         .iter()
+        .filter(|run| run.list == point_run.list && matches!(run.text.as_str(), "▼" | "v"))
         .filter(|run| {
-            run.text == "▼"
-                && (run.center()[1] - point_run.center()[1]).abs() < 28.0
+            (run.center()[1] - point_run.center()[1]).abs() < 28.0
                 && run.minimum[0] >= point_run.maximum[0] - 4.0
         })
         .min_by(|a, b| a.minimum[0].total_cmp(&b.minimum[0]))
         .map(|run| run.center())
         .unwrap_or([point_run.maximum[0] + 8.0, point_run.center()[1]]);
     world.click(super::super::super::diagnostics::pointer_pixels(trigger));
+    world.pump(Vec::new());
+    world.pump(Vec::new());
+    let squeezed = super::super::super::world::squeezed(label);
+    let center = world
+        .frame
+        .runs
+        .iter()
+        .rev()
+        .find(|run| {
+            run.list != point_run.list
+                && super::super::super::world::squeezed(&run.text) == squeezed
+        })
+        .unwrap_or_else(|| {
+            panic!(
+                "expected Point menu item {label:?} ({squeezed:?}), saw {}",
+                world.text()
+            )
+        })
+        .center();
+    world.click(super::super::super::diagnostics::pointer_pixels(center));
     world.pump(Vec::new());
     world.pump(Vec::new());
 }
@@ -64,29 +84,9 @@ fn find_ribbon_point_run(
         .frame
         .runs
         .iter()
-        .find(|run| run.text == "Point" && run.center()[1] < 160.0)
-        .cloned()
-}
-
-pub(super) fn choose_point_menu_item(world: &mut ApplicationWorld, label: &str) {
-    open_point_dropdown(world);
-    let squeezed = super::super::super::world::squeezed(label);
-    let center = world
-        .frame
-        .runs
-        .iter()
         .rev()
-        .find(|run| world.frame.is_popup_row(run) && run.text == squeezed)
-        .unwrap_or_else(|| {
-            panic!(
-                "expected Point menu item {label:?} ({squeezed:?}), saw {}",
-                world.text()
-            )
-        })
-        .center();
-    world.click(super::super::super::diagnostics::pointer_pixels(center));
-    world.pump(Vec::new());
-    world.pump(Vec::new());
+        .find(|run| run.text == "Point" && run.center()[1] < 320.0)
+        .cloned()
 }
 
 pub(super) fn ensure_origin_expanded(world: &mut ApplicationWorld) {

@@ -15,9 +15,9 @@ mod format_controls;
 #[path = "text_box_controls.rs"]
 mod text_box_controls;
 #[path = "text_content.rs"]
-mod text_content;
+pub(super) mod text_content;
 #[path = "text_number.rs"]
-mod text_number;
+pub(super) mod text_number;
 #[path = "text_presets.rs"]
 mod text_presets;
 #[path = "text_spacing.rs"]
@@ -119,6 +119,7 @@ pub(crate) struct SketchTextDialog {
     presets: RefCell<text_presets::TextPresets>,
     last_symbol: Cell<Option<(&'static str, &'static str)>>,
     escape_consumed: Cell<bool>,
+    geometry_text: super::geometry_text::SketchGeometryTextDialog,
 }
 impl DockableWindow for SketchTextDialog {}
 
@@ -127,7 +128,8 @@ impl SketchTextDialog {
         &self,
         registry: &mut crate::dockable_lifecycle::DockRegistry,
     ) -> Result<(), String> {
-        registry.register::<Self>(TITLE, &self.dock_state)
+        registry.register::<Self>(TITLE, &self.dock_state)?;
+        self.geometry_text.register_dockable(registry)
     }
 
     pub(crate) fn synchronize(&self, state: &GuiCommandState) {
@@ -142,6 +144,7 @@ impl SketchTextDialog {
             *self.content.borrow_mut() = Default::default();
             *self.box_controls.borrow_mut() = Default::default();
         }
+        self.geometry_text.synchronize(state);
     }
 
     pub(crate) fn panel(
@@ -150,6 +153,7 @@ impl SketchTextDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        self.geometry_text.panel(ui, state, actions);
         let Some(draft) = state.sketch_text.clone() else {
             return;
         };
@@ -168,7 +172,7 @@ impl SketchTextDialog {
     }
 
     pub(crate) fn escape_consumed(&self) -> bool {
-        self.escape_consumed.get()
+        self.escape_consumed.get() || self.geometry_text.escape_consumed()
     }
 
     fn text_editor(

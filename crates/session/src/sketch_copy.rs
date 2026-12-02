@@ -20,7 +20,9 @@ impl<O: TransactionObserver> DocumentSession<O> {
         request: oblikovati_model::history::SketchRectangularPatternRequest,
     ) -> Result<crate::SketchTransformPreview, CommandError<SketchCopyError>> {
         self.preview_projected(
-            |snapshot, ids| snapshot.edit_pattern_from_expressions(sketch, pattern, request, ids),
+            |snapshot, ids| {
+                snapshot.preview_edit_pattern_from_expressions(sketch, pattern, request, ids)
+            },
             |snapshot, edit| {
                 Ok(crate::SketchTransformPreview {
                     geometry: snapshot
@@ -63,7 +65,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ) -> Result<crate::SketchTransformPreview, CommandError<SketchCopyError>> {
         self.preview_projected(
             |snapshot, reservations| {
-                snapshot.create_pattern_from_expressions(sketch, request, reservations)
+                snapshot.preview_create_pattern_from_expressions(sketch, request, reservations)
             },
             |snapshot, pattern| {
                 Ok(crate::SketchTransformPreview {

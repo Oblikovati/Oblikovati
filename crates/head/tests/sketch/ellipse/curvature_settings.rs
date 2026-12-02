@@ -157,6 +157,57 @@ fn buttons_enabled(world: &mut ApplicationWorld) {
 #[when("the user click Cancel")]
 #[when("the user click Cancel without making changes")]
 fn cancel(world: &mut ApplicationWorld) {
+    if world.state().sketch_image.chooser.is_some() {
+        use crate::work_sketch::HeadSketchWork as _;
+        world
+            .app()
+            .owner
+            .sketch_image_from_gui(oblikovati_gui::GuiSketchImageAction::CancelChooser)
+            .expect("cancel sketch image chooser");
+        world.pump(Vec::new());
+        return;
+    }
+    if world.state().sketch_geometry_text.is_some() {
+        let pos = super::super::diagnostics::pointer_pixels(
+            world.run_in_window("Geometry-Text", "Cancel").center(),
+        );
+        world.click(pos);
+        world.pump(Vec::new());
+        return;
+    }
+    if super::super::diagnostics::window_geometry("Rectangular Pattern").is_some() {
+        let pos = super::super::diagnostics::pointer_pixels(
+            world
+                .run_in_window("Rectangular Pattern", "Cancel")
+                .center(),
+        );
+        world.click(pos);
+        world.pump(Vec::new());
+        world.pump(Vec::new());
+        return;
+    }
+    if world.state().sketch_cut_edges_diagnostic.is_some() {
+        use crate::work_sketch::HeadSketchWork as _;
+        world
+            .app()
+            .owner
+            .sketch_project_geometry_from_gui(
+                oblikovati_gui::GuiSketchProjectGeometryAction::DismissCutEdgesDiagnostic,
+            )
+            .expect("dismiss cut-edges diagnostic");
+        world.pump(Vec::new());
+        return;
+    }
+    if world.state().sketch_circular_pattern.is_some() {
+        let pos = super::super::diagnostics::pointer_pixels(
+            world
+                .run_in_window("Circular Pattern###sketch-circular-pattern", "Cancel")
+                .center(),
+        );
+        world.click(pos);
+        world.pump(Vec::new());
+        return;
+    }
     if world
         .state()
         .sketch_polygon
@@ -180,6 +231,27 @@ fn cancel(world: &mut ApplicationWorld) {
         world.click(pos);
         return;
     }
+    for title in [
+        "Create Block Failure",
+        "Create Block",
+        "Geometry Properties",
+        "Open Line Type File",
+        "Load Line Types",
+        "Select Line Type",
+        "Color",
+        "Constraint Settings",
+        "Dimension Properties",
+    ] {
+        if super::super::diagnostics::window_geometry(title).is_some() {
+            let pos = super::super::diagnostics::pointer_pixels(
+                world.run_in_window(title, "Cancel").center(),
+            );
+            world.click(pos);
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
+    }
     let curvature_open = world.state().curvature_settings.is_some();
     if curvature_open {
         native_click_text(world, "Cancel");
@@ -192,6 +264,29 @@ fn cancel(world: &mut ApplicationWorld) {
 
 #[when("the user click Apply")]
 fn apply_settings(world: &mut ApplicationWorld) {
+    for title in [
+        "Create Block",
+        "Geometry Properties",
+        "Dimension Properties",
+    ] {
+        if super::super::diagnostics::window_geometry(title).is_some() {
+            let pos = super::super::diagnostics::pointer_pixels(
+                world.run_in_window(title, "Apply").center(),
+            );
+            world.click(pos);
+            world.pump(Vec::new());
+            world.pump(Vec::new());
+            return;
+        }
+    }
+    if world.state().sketch_equation_curve.is_some() {
+        let _ = crate::work_sketch::HeadSketchWork::sketch_equation_curve_from_gui(
+            &mut world.app().owner,
+            oblikovati_gui::GuiSketchEquationCurveAction::Apply,
+        );
+        world.pump(Vec::new());
+        return;
+    }
     let candidate = world.state().curvature_settings;
     native_click_text(world, "Apply");
     let Some(candidate) = candidate else {

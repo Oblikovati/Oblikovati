@@ -159,3 +159,50 @@ fn single_entity_sampling_matches_the_full_display_and_reports_missing_ids() {
     invalid.deflection = f64::NAN;
     assert!(sample_sketch_entity(&sketch, Id(9), invalid).is_err());
 }
+
+#[test]
+fn mirrored_quarter_arc_samples_the_reflected_sweep_for_both_windings() {
+    use oblikovati_model::{identity::RecipeIdAllocator, sketch::SketchCopyOperation};
+    // #4202: mirroring a top-left 90° arc across x = 0 must sample the top-right 90° arc,
+    // never the 270° complementary sweep.
+    for (endpoints, ccw) in [
+        ([-10., 15.], [-15., 10.], true),
+        ([-15., 10.], [-10., 15.], false),
+    ]
+    .into_iter()
+    .map(|(s, e, ccw)| ([s, e], ccw))
+    {
+        let mut sketch = Sketch2D::default();
+        sketch.add_defining_point(Id(1), [0., 0.]).unwrap();
+        sketch.add_defining_point(Id(2), [0., 20.]).unwrap();
+        sketch.add_line(Id(3), [Id(1), Id(2)]).unwrap();
+        sketch.add_defining_point(Id(4), [-10., 10.]).unwrap();
+        sketch.add_defining_point(Id(5), endpoints[0]).unwrap();
+        sketch.add_defining_point(Id(6), endpoints[1]).unwrap();
+        sketch.add_arc(Id(7), Id(4), [Id(5), Id(6)], ccw).unwrap();
+
+        let mut ids = RecipeIdAllocator::restore(Some(10), &[]).unwrap();
+        let report = sketch
+            .copy_selected_entities(&[Id(7)], SketchCopyOperation::Mirror(Id(3)), &mut || {
+                ids.allocate().map(Id)
+            })
+            .unwrap();
+        let mirrored_id = report.copies[0];
+        let sampled = sample_sketch_entity(&sketch, mirrored_id, options()).unwrap();
+        let SketchDisplayPrimitive::Curve(points) = sampled.primitive else {
+            panic!("expected mirrored arc curve samples");
+        };
+        assert!(
+            points.len() >= 3,
+            "expected interior samples on mirrored arc"
+        );
+        for point in &points {
+            assert!(
+                point[0] >= 10. - 1e-9 && point[1] >= 10. - 1e-9,
+                "ccw={ccw}: sampled point {point:?} fell outside top-right quadrant (opposite 270° sweep)"
+            );
+            let radius = (point[0] - 10.).hypot(point[1] - 10.);
+            assert!((radius - 5.).abs() < 1e-9, "unexpected radius {radius}");
+        }
+    }
+}

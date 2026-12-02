@@ -349,6 +349,22 @@ impl NamedSolid {
         }
     }
 
+    /// Return the cached or analytic centroid of the current body.
+    pub fn centroid(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<[f64; 3], String> {
+        if let Self::Derived(body) = self
+            && let Some(cached) = body.cached_properties()
+        {
+            return Ok(cached.centroid);
+        }
+        let key = self.body_reference_key(history, document)?;
+        self.physical_properties(history, document, key)
+            .map(|properties| properties.geometry.centroid)
+    }
+
     fn names(
         &self,
         history: &DocumentEditHistory,
@@ -439,8 +455,11 @@ mod combine_evaluation;
 mod delete_face_evaluation;
 mod direct_edit_evaluation;
 mod draft_evaluation;
+pub(crate) mod eval_helpers;
 mod evaluator;
 mod extend_surface_evaluation;
+mod extrude_surface_offset;
+mod extrude_trim_helpers;
 mod extrusion_boolean;
 mod extrusion_pattern;
 mod extrusion_span;
@@ -463,6 +482,8 @@ mod sketch_driven_pattern_evaluation;
 mod slot_evaluation;
 mod split_evaluation;
 mod stitch_evaluation;
+mod surface_extrude;
 mod surface_trim_evaluation;
+mod symmetric_taper;
 mod thicken_offset_evaluation;
 mod thread_evaluation;

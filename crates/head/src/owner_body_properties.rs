@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Body Properties: physical values a user asks for, and a body's appearance override.
-use super::*;
 use oblikovati_api::{
     client::Client,
     contract::Appearance,
@@ -10,15 +9,7 @@ use oblikovati_gui::{GuiAppearanceChoice, GuiBodyPhysical, GuiBrowserBody};
 use oblikovati_model::assets::{AppearanceAsset, AssignmentReference};
 use oblikovati_session::selection::SelectionClickMode;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Each part body's browser row, grouped into the solid and surface folders.
     pub(super) fn gui_browser_bodies(
         &self,
@@ -92,11 +83,7 @@ impl<
                 ..Default::default()
             })
             .map_err(|cause| cause.to_string())?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let shown = GuiBodyPhysical {
             mass: format!("{:.3} g", properties.mass_g),
@@ -171,11 +158,7 @@ impl<
         document: u64,
         implied: Option<&str>,
     ) -> Result<Vec<GuiAppearanceChoice>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let project = self.files.active_project();
         let catalog = self.files.builtin_catalog()?;
         let assets = &session.snapshot().assets;

@@ -108,44 +108,19 @@ pub enum GuiFreeformAction {
     MatchEdge(crate::GuiFreeformMatchEdgeAction),
 }
 
-impl GuiFreeformBoxAction {
-    /// Whether this Freeform Box action is enabled in the current authoring context.
-    pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let ready = state.document.is_some()
-            && !state.transaction_open
-            && matches!(
-                state.authoring,
-                GuiAuthoringContext::Part | GuiAuthoringContext::Freeform
-            )
-            && state.certified_part_feature_available;
-        match self {
-            Self::Open | Self::SetPickTarget(_) | Self::PickOriginPlane(_) => ready,
-            Self::Clear => true,
-            Self::Preview(req) => {
-                ready
-                    && state.document == Some(req.document)
-                    && state.document_generation == Some(req.generation)
-                    && req.length_cm.is_finite()
-                    && req.length_cm > 0.0
-                    && req.width_cm.is_finite()
-                    && req.width_cm > 0.0
-                    && req.height_cm.is_finite()
-                    && req.height_cm > 0.0
-                    && req.length_faces >= 1
-                    && req.width_faces >= 1
-                    && req.height_faces >= 1
-            }
-            Self::Commit(req) => {
-                ready
-                    && state.document == Some(req.document)
-                    && state.document_generation == Some(req.generation)
-                    && state.freeform_box_preview.as_ref().is_some_and(|preview| {
-                        preview.request == **req
-                            && matches!(preview.result, GuiFreeformBoxPreview::Ready)
-                    })
-            }
-        }
-    }
+crate::feature_properties::freeform_macros::impl_freeform_primitive_action_enabled! {
+    GuiFreeformBoxAction,
+    preview_field: freeform_box_preview,
+    preview_ty: GuiFreeformBoxPreview,
+    valid_req: |req| req.length_cm.is_finite()
+        && req.length_cm > 0.0
+        && req.width_cm.is_finite()
+        && req.width_cm > 0.0
+        && req.height_cm.is_finite()
+        && req.height_cm > 0.0
+        && req.length_faces >= 1
+        && req.width_faces >= 1
+        && req.height_faces >= 1
 }
 
 impl GuiFreeformAction {

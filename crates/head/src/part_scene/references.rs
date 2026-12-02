@@ -289,19 +289,9 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         index: i64,
         key: &[u8],
     ) -> Result<f64, String> {
-        self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current(session)?;
-        let bodies: Vec<_> = evaluation.ordered_bodies().collect();
-        let body = super::physical::selected_body(&bodies, index)?;
-        body.face_area(session.history(), guid, key)
+        self.measure_selected_body(files, document, index, |body, history, guid| {
+            body.face_area(history, guid, key)
+        })
     }
     fn edge_length(
         &mut self,
@@ -310,19 +300,9 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         index: i64,
         key: &[u8],
     ) -> Result<f64, String> {
-        self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current(session)?;
-        let bodies: Vec<_> = evaluation.ordered_bodies().collect();
-        let body = super::physical::selected_body(&bodies, index)?;
-        body.edge_length(session.history(), guid, key)
+        self.measure_selected_body(files, document, index, |body, history, guid| {
+            body.edge_length(history, guid, key)
+        })
     }
     fn model_health(
         &mut self,
@@ -341,23 +321,33 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
     ) -> Result<(), String> {
         let envelope = ReferenceEnvelope::decode(key).map_err(|cause| cause.to_string())?;
         self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid, evaluation) = self.evaluated_document(files, document)?;
         let feature = FeatureId(envelope.context);
-        self.current(session)?
-            .inspect_body_reference(feature, key, |body| match kind {
-                TopologyEntityKind::Body => body
-                    .topology_summary(session.history(), guid, key)
-                    .map(|_| ()),
-                TopologyEntityKind::Face => {
-                    body.face_area(session.history(), guid, key).map(|_| ())
-                }
-            })
+        evaluation.inspect_body_reference(feature, key, |body| match kind {
+            TopologyEntityKind::Body => body
+                .topology_summary(session.history(), guid, key)
+                .map(|_| ()),
+            TopologyEntityKind::Face => body.face_area(session.history(), guid, key).map(|_| ()),
+        })
+    }
+}
+
+impl DesktopPartScenes {
+    fn measure_selected_body<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+        &mut self,
+        files: &mut FileWorkspace<O, W, F>,
+        document: u64,
+        index: i64,
+        measure: impl FnOnce(
+            &NamedSolid,
+            &oblikovati_model::history::DocumentEditHistory,
+            oblikovati_model::identity::DocumentGuid,
+        ) -> Result<f64, String>,
+    ) -> Result<f64, String> {
+        self.ensure_current(files, document)?;
+        let (session, guid, evaluation) = self.evaluated_document(files, document)?;
+        let bodies: Vec<_> = evaluation.ordered_bodies().collect();
+        let body = super::physical::selected_body(&bodies, index)?;
+        measure(body, session.history(), guid)
     }
 }

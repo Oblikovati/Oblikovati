@@ -92,6 +92,14 @@ fn hide_pattern(world: &mut ApplicationWorld) {
 
 #[when("the user finishes the sketch without changing geometry")]
 fn finish_without_editing(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_some() {
+        world
+            .app()
+            .owner
+            .dispatch_spatial_action_for_test(oblikovati_gui::GuiSpatialSketchAction::Finish);
+        world.pump(Vec::new());
+        return;
+    }
     sketch_unchanged(world);
     world.finish_sketch();
 }

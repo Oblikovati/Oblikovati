@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Topology queries for Fillet v2 selection modes (shared vertices, loops, solid edge groups, partial probe).
 use super::*;
-use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
+use martensite_tkbrep::{
+    brep::BRepTool,
+    topexp, topods,
+    toptools::{IndexedDataMapOfShapeListOfShape, IndexedMapOfShape},
+};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use oblikovati_model::identity::ReferenceEnvelope;
 use std::collections::{BTreeMap, BTreeSet};
@@ -88,6 +92,70 @@ impl NamedSolid {
         Ok(out)
     }
 
+    /// Return all named boundary edges of `face_key` (both outer and inner loops),
+    /// skipping degenerate edges and seam/internal edges that belong to the same face on both sides.
+    pub fn face_boundary_edges(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        face_key: &[u8],
+    ) -> Result<Vec<Vec<u8>>, String> {
+        let face_shape = self.native_face(history, document, face_key)?;
+        let native_face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
+        let solid_shape = self.native_shape(history, document)?;
+
+        let mut face_edges = IndexedMapOfShape::default();
+        topexp::map_shapes_of_type(face_shape, ShapeEnum::Edge, &mut face_edges)
+            .map_err(|cause| cause.to_string())?;
+        let mut edge_faces = IndexedDataMapOfShapeListOfShape::default();
+        topexp::map_shapes_and_ancestors(
+            solid_shape,
+            ShapeEnum::Edge,
+            ShapeEnum::Face,
+            &mut edge_faces,
+        )
+        .map_err(|cause| cause.to_string())?;
+
+        let mut valid_edges = Vec::new();
+        for i in 1..=face_edges.extent() {
+            let Ok(edge_shape) = face_edges.find_key(i) else {
+                continue;
+            };
+            let Ok(edge) = topods::edge(edge_shape) else {
+                continue;
+            };
+            if BRepTool::degenerated(&edge).unwrap_or(true)
+                || BRepTool::is_closed_on_face(&edge, &native_face).unwrap_or(false)
+            {
+                continue;
+            }
+            if let Ok(adjacent) = edge_faces.find_from_key(edge_shape) {
+                let mut distinct_faces: Vec<&Shape> = Vec::new();
+                for adj_face in adjacent {
+                    if !distinct_faces.iter().any(|seen| seen.is_same(adj_face)) {
+                        distinct_faces.push(adj_face);
+                    }
+                }
+                if distinct_faces.len() < 2 {
+                    continue;
+                }
+            }
+            valid_edges.push(edge_shape.clone());
+        }
+
+        let mut matched = Vec::new();
+        for edge_key in self.edge_reference_keys(history, document)? {
+            if let Ok(named_edge) = self.native_edge(history, document, &edge_key)
+                && valid_edges
+                    .iter()
+                    .any(|candidate| candidate.is_same(named_edge))
+            {
+                matched.push(edge_key);
+            }
+        }
+        Ok(matched)
+    }
+
     /// Return all named edges belonging to the face boundary loop(s) containing `seed_face` or `seed_edge`.
     pub fn face_loop_edges(
         &self,
@@ -95,27 +163,7 @@ impl NamedSolid {
         document: DocumentGuid,
         face_key: &[u8],
     ) -> Result<Vec<Vec<u8>>, String> {
-        let face = self.native_face(history, document, face_key)?;
-        let mut face_edges = IndexedMapOfShape::default();
-        topexp::map_shapes_of_type(face, ShapeEnum::Edge, &mut face_edges)
-            .map_err(|cause| cause.to_string())?;
-        let mut face_edge_reps = Vec::new();
-        for i in 1..=face_edges.extent() {
-            if let Ok(e) = face_edges.find_key(i)
-                && let Ok(rep) = super::super::super::provenance::representative(e, "loop edge")
-            {
-                face_edge_reps.push(rep);
-            }
-        }
-        let mut matched = Vec::new();
-        for edge_key in self.edge_reference_keys(history, document)? {
-            if let Ok(pt) = self.subentity_point(history, document, &edge_key)
-                && face_edge_reps.iter().any(|rep| dist3(*rep, pt) < 1e-3)
-            {
-                matched.push(edge_key);
-            }
-        }
-        Ok(matched)
+        self.face_boundary_edges(history, document, face_key)
     }
 
     /// Group a solid's fillettable edges for Solid Selection mode (planar/circular vs freeform/straight groups).
@@ -251,6 +299,57 @@ impl NamedSolid {
         }
         (kept, failed)
     }
+    /// Expand a seed named edge to all G1 tangent-continuous edges on this solid.
+    pub fn tangent_edge_chain(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        seed_edge: &[u8],
+    ) -> Result<Vec<Vec<u8>>, String> {
+        type EdgeEnds = (Vec<u8>, [([f64; 3], [f64; 3]); 2]);
+        let all_edges = self.edge_reference_keys(history, document)?;
+        let mut endpoints: Vec<EdgeEnds> = Vec::new();
+        for key in all_edges {
+            if let Ok(segs) = self.edge_display_segments(history, document, &key, 0.001)
+                && let (Some(first), Some(last)) = (segs.first(), segs.last())
+                && let Some(t_start) = unit_vec3(sub3(first[1], first[0]))
+                && let Some(t_end) = unit_vec3(sub3(last[0], last[1]))
+            {
+                endpoints.push((key, [(first[0], t_start), (last[1], t_end)]));
+            }
+        }
+        let Some(seed_idx) = endpoints
+            .iter()
+            .position(|(k, _)| k.as_slice() == seed_edge)
+        else {
+            return Ok(vec![seed_edge.to_vec()]);
+        };
+        let mut visited = vec![false; endpoints.len()];
+        let mut queue = std::collections::VecDeque::new();
+        let mut chain = Vec::new();
+        visited[seed_idx] = true;
+        queue.push_back(seed_idx);
+        while let Some(cur) = queue.pop_front() {
+            chain.push(endpoints[cur].0.clone());
+            let cur_ends = endpoints[cur].1;
+            for (next_idx, (_, next_ends)) in endpoints.iter().enumerate() {
+                if visited[next_idx] {
+                    continue;
+                }
+                let tangent_link = cur_ends.iter().any(|(cp, ct)| {
+                    next_ends
+                        .iter()
+                        .any(|(np, nt)| dist3(*cp, *np) < 1e-3 && dot3(*ct, *nt) < -0.985)
+                });
+                if tangent_link {
+                    visited[next_idx] = true;
+                    queue.push_back(next_idx);
+                }
+            }
+        }
+        Ok(chain)
+    }
+
     /// Expand a clicked rounded/curved face to its tangent face chain; planar clicks return only themselves.
     pub fn shell_tangent_face_chain(
         &self,
@@ -342,4 +441,13 @@ fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
     let dy = a[1] - b[1];
     let dz = a[2] - b[2];
     (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+use oblikovati_model::vec3::sub as sub3;
+
+use oblikovati_model::vec3::dot as dot3;
+
+fn unit_vec3(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    (len > 1e-9).then_some([v[0] / len, v[1] / len, v[2] / len])
 }

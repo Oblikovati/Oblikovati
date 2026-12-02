@@ -3,7 +3,6 @@
 #[path = "owner_chamfer_v2_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedChamfer, build_chamfer_v2_definition, prepare_chamfer_v2, replace_chamfer,
 };
@@ -50,15 +49,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot, generation)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_chamfer_v2_preview(
         &self,
         document: u64,
@@ -172,11 +163,7 @@ impl<
         if mode == GuiChamferPickMode::None {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         match mode {
             GuiChamferPickMode::Face => {
@@ -198,14 +185,7 @@ impl<
                 else {
                     return Ok(None);
                 };
-                let workspace = self.files.workspace();
-                let session = workspace
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
-                let guid = workspace
-                    .identity(document)
-                    .map_err(|cause| cause.to_string())?
-                    .internal_name;
+                let (session, guid) = self.workspace_session_and_guid(document)?;
                 let body = self
                     .part_scenes
                     .current(session)?
@@ -267,16 +247,7 @@ impl<
     }
 
     fn require_chamfer_v2_generation(&self, request: &GuiChamferV2Request) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("chamfer: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "chamfer")
     }
 
     fn measure_chamfer_edge(
@@ -322,23 +293,13 @@ impl<
         let inputs = seed::request_to_inputs(request, body)?;
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared =
                     prepare_chamfer_v2(snapshot, &inputs).map_err(|cause| cause.to_string())?;
                 ChamferV2Commit::Create(Box::new(prepared))
             }
             Some(id) => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let edited = build_chamfer_v2_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 ChamferV2Commit::Edit(id, Box::new(edited))
@@ -367,46 +328,15 @@ impl<
         request: &GuiChamferV2Request,
         commit: &ChamferV2Commit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             ChamferV2Commit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             ChamferV2Commit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_chamfer(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_chamfer(candidate, id, edited.clone()))
             }
         }
     }
@@ -414,24 +344,10 @@ impl<
     fn commit_chamfer_v2(&mut self, document: u64, commit: ChamferV2Commit) -> Result<(), String> {
         match commit {
             ChamferV2Commit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Chamfer",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Chamfer", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             ChamferV2Commit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Chamfer",
-                    |snapshot, _| replace_chamfer(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Chamfer", |snapshot, _| replace_chamfer(snapshot, id, *definition))?;
             }
         }
         Ok(())

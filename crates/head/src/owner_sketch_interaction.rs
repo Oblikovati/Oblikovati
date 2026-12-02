@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+#[path = "owner_sketch_acad_import.rs"]
+pub(crate) mod sketch_acad_import;
+#[path = "owner_sketch_circular_pattern.rs"]
+pub(crate) mod sketch_circular_pattern;
 #[path = "owner_sketch_copy.rs"]
 pub(crate) mod sketch_copy;
+#[path = "owner_sketch_doctor.rs"]
+pub(crate) mod sketch_doctor;
 #[path = "owner_sketch_extend.rs"]
 pub(crate) mod sketch_extend;
 #[path = "owner_sketch_mirror.rs"]
@@ -10,28 +16,26 @@ pub(crate) mod sketch_mirror;
 pub(crate) mod sketch_offset;
 #[path = "owner_sketch_offset_input.rs"]
 pub(crate) mod sketch_offset_input;
+#[path = "owner_sketch_project_geometry.rs"]
+pub(crate) mod sketch_project_geometry;
 #[path = "owner_sketch_rotate.rs"]
 pub(crate) mod sketch_rotate;
 #[path = "owner_sketch_scale.rs"]
 pub(crate) mod sketch_scale;
+#[path = "owner_sketch_shared.rs"]
+pub(crate) mod sketch_shared;
 #[path = "owner_sketch_split.rs"]
 pub(crate) mod sketch_split;
 #[path = "owner_sketch_stretch.rs"]
 pub(crate) mod sketch_stretch;
 #[path = "owner_sketch_trim.rs"]
 pub(crate) mod sketch_trim;
+#[path = "owner_sketch_window_select.rs"]
+pub(crate) mod sketch_window_select;
 use crate::{HeadWindow, placement_input::SketchPlacementState, sketch_tool::SketchToolState};
 use oblikovati_model::document_sketch::DocumentSketchId;
 use oblikovati_viewport::ViewportEvent;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_sketch_isolation(&mut self, isolated: bool) -> Result<bool, String> {
         let edit = self
             .active_sketch_edit()
@@ -59,11 +63,7 @@ impl<
             .active_sketch_edit()
             .ok_or_else(|| "sketch tool edit None: expected an active sketch".to_string())?;
         self.require_edit_document(edit.document)?;
-        let generation = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(edit.document)?
             .generation();
         Ok((edit, generation))
     }
@@ -84,6 +84,14 @@ impl<
             Some(SketchToolState::Split(tool)) => tool.edit,
             Some(SketchToolState::Offset(tool)) => tool.edit,
             Some(SketchToolState::Mirror(tool)) => tool.edit,
+            Some(SketchToolState::CircularPattern(tool)) => tool.edit,
+            Some(SketchToolState::ProjectGeometry(tool)) => tool.edit,
+            Some(SketchToolState::CloseLoop(tool)) => tool.edit,
+            Some(SketchToolState::SplineCloseLoop(tool)) => tool.edit,
+            Some(SketchToolState::Region(_)) => {
+                self.part_scenes.invalidate_presentation();
+                return Ok(());
+            }
             _ => return Ok(()),
         };
         if !self.files.workspace().documents().contains(&edit.document) {
@@ -95,6 +103,43 @@ impl<
         self.sketch_tool
             .as_ref()
             .and_then(SketchToolState::placement)
+    }
+    /// Fast-path flags `(allow_motion_coalesce, motion_keeps_gui_state)` for interactive drag (#4170).
+    pub(super) fn sketch_motion_fast_path_flags(&self) -> (bool, bool) {
+        let Some(document) = self.files.workspace().active_document() else {
+            return (false, false);
+        };
+        let Ok(session) = self.files.workspace().session(document) else {
+            return (false, false);
+        };
+        if session.in_transaction() {
+            return (false, false);
+        }
+        let active_sketch = self.active_sketch_edit().is_some();
+        let is_part = self
+            .files
+            .document_type(document)
+            .is_ok_and(|kind| kind == oblikovati_api::types::DOCUMENT_PART);
+        let allow_coalesce = active_sketch || is_part;
+        let preview_only_tool = match self.sketch_tool.as_ref() {
+            Some(SketchToolState::Placement(tool)) => {
+                tool.failure.is_none()
+                    && !matches!(
+                        tool.tool,
+                        crate::SketchPlacementTool::SplineControlVertex
+                            | crate::SketchPlacementTool::SplineInterpolation
+                    )
+            }
+            Some(SketchToolState::Move(_) | SketchToolState::Stretch(_)) => true,
+            _ => false,
+        };
+        let skip_post_gui = active_sketch
+            && preview_only_tool
+            && self.extrusion_profile_hover.is_none()
+            && self.sketch_memory.window_select.is_none()
+            && self.sketch_pick_cue.is_none()
+            && self.command_notice.is_none();
+        (allow_coalesce, skip_post_gui)
     }
     pub(super) fn sketch_context_valid(
         &self,
@@ -150,11 +195,20 @@ impl<
             Some(SketchToolState::Polygon(tool)) => {
                 self.process_sketch_polygon(tool, event, window)
             }
+            Some(SketchToolState::EquationCurve(tool)) => {
+                self.process_sketch_equation_curve(tool, event, window)
+            }
             Some(SketchToolState::BridgeCurve(tool)) => {
                 self.process_sketch_bridge_curve(tool, event, window)
             }
             Some(SketchToolState::Text(tool)) => self.process_sketch_text(tool, event, window),
+            Some(SketchToolState::GeometryText(tool)) => {
+                self.process_sketch_geometry_text(tool, event, window)
+            }
             Some(SketchToolState::Block(tool)) => self.process_block_placement(tool, event, window),
+            Some(SketchToolState::Image(tool)) => {
+                self.process_sketch_image_placement(tool, event, window)
+            }
             Some(SketchToolState::Move(tool)) => self.process_sketch_move(tool, event, window),
             Some(SketchToolState::Copy(tool)) => self.process_sketch_copy(tool, event, window),
             Some(SketchToolState::Rotate(tool)) => self.process_sketch_rotate(tool, event, window),
@@ -167,6 +221,12 @@ impl<
             Some(SketchToolState::Split(tool)) => self.process_sketch_split(tool, event, window),
             Some(SketchToolState::Offset(tool)) => self.process_sketch_offset(tool, event, window),
             Some(SketchToolState::Mirror(tool)) => self.process_sketch_mirror(tool, event, window),
+            Some(SketchToolState::CircularPattern(tool)) => {
+                self.process_sketch_circular_pattern(tool, event, window)
+            }
+            Some(SketchToolState::ProjectGeometry(tool)) => {
+                self.process_sketch_project_geometry(tool, event, window)
+            }
             Some(SketchToolState::Placement(tool)) => {
                 self.process_placement_event(tool, event, window)
             }
@@ -181,29 +241,60 @@ impl<
             }
             Some(SketchToolState::Measure(tool)) => self.process_measure_event(tool, event, window),
             Some(SketchToolState::Region(tool)) => self.process_region_event(tool, event, window),
+            Some(SketchToolState::SketchDoctor(tool)) => {
+                self.process_sketch_doctor_event(tool, event)
+            }
+            Some(SketchToolState::CloseLoop(tool)) => {
+                self.process_close_loop_event(tool, event, window)
+            }
+            Some(SketchToolState::AcadImport(tool)) => {
+                self.process_sketch_acad_import_event(tool, event)
+            }
             Some(SketchToolState::InsertSplinePoint(tool)) => {
                 self.process_insert_point_event(tool, event, window)
             }
-            None => match self
-                .note_sketch_context(event, window)
-                .and_then(|()| self.sketch_clipboard_event(event, window))
-                .and_then(|handled| {
-                    if handled {
-                        Ok(true)
-                    } else {
-                        self.sketch_ready_key(event)
+            Some(SketchToolState::SplineCloseLoop(tool)) => {
+                self.process_spline_close_loop_event(tool, event, window)
+            }
+            None => {
+                if self.process_sketch_pattern_pick(event, window) {
+                    return true;
+                }
+                match self
+                    .note_sketch_context(event, window)
+                    .and_then(|()| self.sketch_clipboard_event(event, window))
+                    .and_then(|handled| {
+                        if handled {
+                            Ok(true)
+                        } else {
+                            self.sketch_select_all_key(event)
+                        }
+                    })
+                    .and_then(|handled| {
+                        if handled {
+                            Ok(true)
+                        } else {
+                            self.sketch_ready_key(event)
+                        }
+                    })
+                    .and_then(|handled| {
+                        if handled {
+                            Ok(true)
+                        } else {
+                            self.process_sketch_window_select(event, window)
+                        }
+                    }) {
+                    Ok(true) => true,
+                    Ok(false) => {
+                        let changed = self.process_sketch_pick(event, window);
+                        self.update_sketch_pick_cue(event, changed, window) || changed
                     }
-                }) {
-                Ok(true) => true,
-                Ok(false) => {
-                    let changed = self.process_sketch_pick(event, window);
-                    self.update_sketch_pick_cue(event, changed, window) || changed
+                    Err(cause) => {
+                        self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
+                        true
+                    }
                 }
-                Err(cause) => {
-                    self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
-                    true
-                }
-            },
+            }
         }
     }
 }

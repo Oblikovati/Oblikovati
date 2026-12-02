@@ -12,6 +12,7 @@ pub enum GuiSketchTool {
     Fillet,
     Chamfer,
     Text,
+    GeometryText,
     CenterRectangle,
     ThreePointRectangle,
     ThreePointCenterRectangle,
@@ -20,11 +21,15 @@ pub enum GuiSketchTool {
     ThreePointArc,
     TangentArc,
     SplineInterpolation,
+    SplineControlVertex,
     BridgeCurve,
     Polygon,
+    EquationCurve,
     SlotCenterToCenter,
     SlotOverall,
     SlotCenterPoint,
+    SlotArc,
+    SlotCenterPointArc,
 }
 pub(crate) const SECONDARY_SKETCH_TOOLS: [GuiSketchTool; 6] = [
     GuiSketchTool::Circle,
@@ -44,9 +49,12 @@ impl GuiSketchTool {
             Self::ThreePointArc => "Three Point Arc",
             Self::TangentArc => "Tangent Arc",
             Self::SplineInterpolation => "Spline Interpolation",
+            Self::SplineControlVertex => "Spline Control Vertex",
             Self::SlotCenterToCenter => "Center to Center Slot",
             Self::SlotOverall => "Overall Slot",
             Self::SlotCenterPoint => "Center Point Slot",
+            Self::SlotArc => "Three Point Arc Slot",
+            Self::SlotCenterPointArc => "Center Point Arc Slot",
             other => other.label(),
         }
     }
@@ -63,6 +71,7 @@ impl GuiSketchTool {
             Self::Fillet => "Fillet",
             Self::Chamfer => "Chamfer",
             Self::Text => "Text",
+            Self::GeometryText => "Geometry Text",
             Self::CenterRectangle => "Center Rect.",
             Self::ThreePointRectangle => "3-Pt Rect.",
             Self::ThreePointCenterRectangle => "3-Pt Center Rect.",
@@ -71,11 +80,15 @@ impl GuiSketchTool {
             Self::ThreePointArc => "3-Point Arc",
             Self::TangentArc => "Tangent Arc",
             Self::SplineInterpolation => "Spline",
+            Self::SplineControlVertex => "Spline Control Vertex",
             Self::BridgeCurve => "Bridge Curve",
             Self::Polygon => "Polygon",
+            Self::EquationCurve => "Equation Curve",
             Self::SlotCenterToCenter => "Slot",
             Self::SlotOverall => "Overall Slot",
             Self::SlotCenterPoint => "Center Point Slot",
+            Self::SlotArc => "Three Point Arc Slot",
+            Self::SlotCenterPointArc => "Center Point Arc Slot",
         }
     }
 }

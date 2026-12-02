@@ -14,15 +14,7 @@ use oblikovati_model::{
 
 const ACQUIRE_ENDPOINT_PIXELS: f64 = 12.;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn tangent_arc_cursor(
         &mut self,
         tool: &mut SketchPlacementState,
@@ -121,11 +113,7 @@ impl<
         self.sketch_memory
             .recent_constraints
             .push((tool.sketch, report.constraint));
-        let generation = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(tool.document)?
             .generation();
         tool.restart(generation);
         Ok(())
@@ -138,11 +126,7 @@ impl<
         pixel: [i32; 2],
         source: TangentArcSource,
     ) -> Result<Option<([f64; 2], SketchEntityId)>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let geometry = session
             .snapshot()
             .sketches
@@ -174,11 +158,7 @@ impl<
         window: &dyn HeadWindow,
         pixel: [i32; 2],
     ) -> Result<Option<TangentArcSource>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let geometry = session
             .snapshot()
             .sketches

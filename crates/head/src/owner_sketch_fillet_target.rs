@@ -80,39 +80,7 @@ pub(super) fn matching_line_ends(
     geometry: &Sketch2D,
     lines: [SketchEntityId; 2],
 ) -> Result<Option<[SketchLineEnd; 2]>, String> {
-    if lines[0] == lines[1] {
-        return Err("Select two distinct lines".into());
-    }
-    let a = geometry
-        .line(lines[0])
-        .map_err(|cause| cause.to_string())?
-        .endpoints;
-    let b = geometry
-        .line(lines[1])
-        .map_err(|cause| cause.to_string())?
-        .endpoints;
-    for (i, pa) in a.into_iter().enumerate() {
-        for (j, pb) in b.into_iter().enumerate() {
-            if geometry
-                .points_coincident(pa, pb)
-                .map_err(|cause| cause.to_string())?
-            {
-                return Ok(Some([
-                    if i == 0 {
-                        SketchLineEnd::First
-                    } else {
-                        SketchLineEnd::Last
-                    },
-                    if j == 0 {
-                        SketchLineEnd::First
-                    } else {
-                        SketchLineEnd::Last
-                    },
-                ]));
-            }
-        }
-    }
-    Ok(None)
+    crate::owner::sketch_interaction::sketch_shared::matching_sketch_line_ends(geometry, lines)
 }
 
 fn line_endpoint_on_interior(

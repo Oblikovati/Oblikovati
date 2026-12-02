@@ -5,11 +5,7 @@ mod controls;
 mod modals;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
+use crate::{GuiCommandState, GuiShellAction};
 use catalog::{default_for_face, validate_fields};
 use imgui::Ui;
 use modals::{ThreadModalOutcome, ThreadModals};
@@ -78,16 +74,10 @@ impl Default for ThreadDialog {
     }
 }
 
-impl DockableWindow for ThreadDialog {}
+impl crate::dockable_window::DockableWindow for ThreadDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(ThreadDialog, "Thread");
 
 impl ThreadDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Thread", &self.dock)
-    }
-
     pub(crate) fn open(
         &mut self,
         state: &GuiCommandState,
@@ -141,41 +131,6 @@ impl ThreadDialog {
         actions.push(GuiShellAction::Thread(GuiThreadAction::Open));
     }
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Thread(GuiThreadAction::Clear));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.modals.reset();
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            if self.reopen_after_commit {
-                self.reopen_after_commit = false;
-                self.open(state, None, actions);
-            } else {
-                self.close(actions);
-            }
-        }
-    }
-
     pub(super) fn request(&self, state: &GuiCommandState) -> Option<GuiThreadRequest> {
         let document = self.document?;
         let generation = state.document_generation?;
@@ -220,59 +175,6 @@ impl ThreadDialog {
         }
     }
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
-            self.modals.draw(ui);
-            return;
-        }
-        self.consume_pick(state);
-        let height = ((area.bottom - area.top) - 24.0).clamp(340.0, 560.0);
-        widget_abi::fit_viewport_properties(ui, "Thread", area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut enter_commit = false;
-        let popup_active = widget_abi::any_popup_open(ui);
-        Self::dockable_window(ui, "Thread", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                "Thread",
-                "##thread-adv",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            ui.separator();
-            let footer_h = 44.0;
-            let body_h = (ui.content_region_avail()[1] - footer_h).max(120.0);
-            ui.child_window("##thread-body")
-                .size([0.0, body_h])
-                .build(|| {
-                    enter_commit = self.draw_body(ui, state);
-                });
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer_controls(ui, state, enter_commit, popup_active, actions);
-        });
-        if matches!(self.modals.draw(ui), ThreadModalOutcome::CloseThread) || !open {
-            self.close(actions);
-        }
-    }
-
     fn draw_body(&mut self, ui: &Ui, state: &GuiCommandState) -> bool {
         let local_error = validate_fields(self.full_depth, &self.depth, &self.offset);
         if let Some(error) = local_error {
@@ -286,20 +188,38 @@ impl ThreadDialog {
         self.draw_specification_section(ui);
         enter_commit
     }
+}
 
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::Thread(GuiThreadAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::Thread(GuiThreadAction::Preview(
-                    Box::new(req),
-                ))),
-                None => actions.push(GuiShellAction::Thread(GuiThreadAction::Clear)),
-            }
-        }
+crate::feature_properties::part_dialog_macros::impl_modal_part_panel! {
+    dialog: ThreadDialog,
+    title: "Thread",
+    adv_id: "##thread-adv",
+    body_id: "##thread-body",
+    size: (280.0, 560.0, 340.0),
+    close_outcome: ThreadModalOutcome::CloseThread,
+    consume_pick: |this, state| this.consume_pick(state),
+    draw_body: |this, ui, state, _actions| this.draw_body(ui, state),
+    draw_footer: |this, ui, state, enter_commit, popup_active, actions| {
+        this.draw_footer_controls(ui, state, enter_commit, popup_active, actions);
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_simple_sync_and_preview! {
+    ThreadDialog,
+    sync_fn: synchronize,
+    shell_variant: Thread,
+    action: GuiThreadAction,
+    reopen_with_actions: |this: &mut ThreadDialog, state, actions| this.open(state, None, actions)
+}
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    ThreadDialog,
+    GuiShellAction::Thread(GuiThreadAction::Clear),
+    |this| {
+        this.editing = None;
+        this.attempted = None;
+        this.submitted = None;
+        this.reopen_after_commit = false;
+        this.modals.reset();
+    }
+);

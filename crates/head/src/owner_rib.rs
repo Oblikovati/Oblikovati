@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview, edit seeds, open-sketch discovery, and commit for the desktop Rib Properties panel.
-use super::*;
 use oblikovati_automation::{
-    PartUpdateAccess, PreparedRib, RibInputs, build_rib_definition, open_profile_lines,
-    prepare_rib_definition, replace_rib, sweep_boolean_target,
+    PreparedRib, RibInputs, build_rib_definition, open_profile_lines, prepare_rib_definition,
+    replace_rib, sweep_boolean_target,
 };
 use oblikovati_gui::{
     GuiRibAction, GuiRibEditSeed, GuiRibPreview, GuiRibPreviewState, GuiRibRequest,
     GuiRibSketchCandidate,
 };
 use oblikovati_model::{
-    document_sketch::{DocumentSketchId, SketchPlacement},
+    document_sketch::DocumentSketchId,
     feature::{
         FeatureId,
         part::PartFeatureDefinition,
@@ -18,7 +17,6 @@ use oblikovati_model::{
         work_geometry::{DatumAngle, DatumLength, WorkGeometryEvaluation},
     },
     history::DocumentSnapshot,
-    quantity::{Dimension, Quantity},
 };
 use std::collections::BTreeMap;
 
@@ -105,15 +103,7 @@ pub(in crate::owner) fn visible_open_sketches(
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_rib_preview(
         &self,
         document: u64,
@@ -179,16 +169,7 @@ impl<
     }
 
     fn require_rib_generation(&self, request: &GuiRibRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("rib: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "rib")
     }
 
     fn clear_rib_scene(&mut self) {
@@ -213,31 +194,7 @@ impl<
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<WorkGeometryEvaluation, String> {
-        let placement = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .sketches
-            .get(sketch)
-            .map_err(|cause| cause.to_string())?
-            .placement();
-        if let SketchPlacement::Face(face) = placement {
-            let current =
-                self.part_scenes
-                    .current_part_datums_for_face(&mut self.files, document, &face)?;
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            return current
-                .current(session)
-                .cloned()
-                .map_err(|cause| cause.to_string());
-        }
-        self.part_scenes.datum_evaluation(&mut self.files, document)
+        self.sketch_datums_for_document(document, sketch)
     }
 
     fn preview_rib_create(&mut self, request: &GuiRibRequest) -> Result<RibOutcome, String> {
@@ -256,12 +213,7 @@ impl<
             },
         };
         let datums = self.rib_datums_for_sketch(document, sketch)?;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(document)?;
         let prepared = match prepare_rib_definition(
             snapshot,
             &datums,
@@ -291,12 +243,7 @@ impl<
         id: FeatureId,
     ) -> Result<RibOutcome, String> {
         let existing = {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(request.document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(request.document)?;
             let authored = snapshot
                 .work_geometry
                 .get(id)
@@ -312,12 +259,7 @@ impl<
             Some(hex) if !hex.is_empty() => decode_hex(hex)?,
             _ => existing.target_body().0.to_vec(),
         };
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let edited =
             match build_rib_definition(snapshot, &datums, rib_inputs(request, sketch, target_body))
             {
@@ -330,36 +272,13 @@ impl<
                     return Err(message);
                 }
             };
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let projection = session
-            .preview_projected(
-                |candidate, _| replace_rib(candidate, id, edited.clone()),
-                |candidate, ()| {
-                    Ok(self.part_scenes.project_feature_edit(
-                        &self.files,
-                        request.document,
-                        candidate,
-                        id,
-                    ))
-                },
-            )
-            .map_err(|cause| cause.to_string())?;
+        let projection = self.preview_edit_feature_projection(request.document, id, |candidate, _| replace_rib(candidate, id, edited.clone()))?;
         match projection {
             Ok(scene) => {
                 if request.preview_hidden {
                     self.clear_rib_scene();
                 } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                    ));
-                    self.part_scenes.invalidate_presentation();
+                    self.set_replacement_preview(request.document, request.generation, scene);
                 }
                 Ok(RibOutcome::Ready(RibCommit::Edit(id, Box::new(edited))))
             }
@@ -370,24 +289,10 @@ impl<
     fn commit_rib(&mut self, document: u64, commit: RibCommit) -> Result<(), String> {
         match commit {
             RibCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Rib",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Rib", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             RibCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Rib",
-                    |snapshot, _| replace_rib(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Rib", |snapshot, _| replace_rib(snapshot, id, *definition))?;
             }
         }
         Ok(())
@@ -417,16 +322,7 @@ fn rib_inputs<'a>(
 }
 
 fn length_field(snapshot: &DocumentSnapshot, length: DatumLength) -> Option<String> {
-    match length.parameter() {
-        Some(id) => Some(snapshot.parameters.get(id)?.name.clone()),
-        None => {
-            let value = length.resolve(&snapshot.parameters).ok()?;
-            let units = snapshot.parameters.units();
-            let preferred = units.to_preferred(Quantity::new(value, Dimension::Length));
-            let unit = units.preferred_name(Dimension::Length);
-            Some(format!("{} {unit}", format_number(preferred)))
-        }
-    }
+    crate::owner::owner_shared::length_field_preferred(snapshot, length, format_number)
 }
 
 fn angle_field(snapshot: &DocumentSnapshot, angle: DatumAngle) -> String {
@@ -453,26 +349,9 @@ fn format_number(value: f64) -> String {
 }
 
 fn hex_encode(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
+    crate::owner::owner_shared::encode_hex_key(bytes)
 }
 
 fn decode_hex(raw: &str) -> Result<Vec<u8>, String> {
-    let trimmed = raw.trim();
-    if !trimmed.len().is_multiple_of(2) {
-        return Err("rib target body: expected even-length hex key".into());
-    }
-    let mut bytes = Vec::with_capacity(trimmed.len() / 2);
-    for pair in trimmed.as_bytes().as_chunks::<2>().0 {
-        let text = std::str::from_utf8(pair)
-            .map_err(|_| "rib target body: expected ASCII hex".to_string())?;
-        let byte = u8::from_str_radix(text, 16)
-            .map_err(|_| "rib target body: expected hex digits".to_string())?;
-        bytes.push(byte);
-    }
-    Ok(bytes)
+    crate::owner::owner_shared::decode_hex_key(raw)
 }

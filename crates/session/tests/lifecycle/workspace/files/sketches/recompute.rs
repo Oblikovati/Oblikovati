@@ -106,6 +106,8 @@ fn edited_rectangular_pattern_survives_undo_redo_save_and_reopen() {
         spacing: ["10 mm".into(), "5 mm".into()],
         fitted: false,
         suppressed: BTreeSet::new(),
+        associative: true,
+        options: Default::default(),
     };
     let original = host
         .commands(document)

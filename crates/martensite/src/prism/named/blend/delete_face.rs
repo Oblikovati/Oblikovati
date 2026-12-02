@@ -27,19 +27,8 @@ impl NamedPrismSnapshot {
         document: DocumentGuid,
         request: &DeleteFaceRequest<'_>,
     ) -> Result<BlendCandidate, String> {
-        let source = self.blend_sources(history, document)?;
-        let body = self.body_reference_key(history, document)?.to_vec();
         build_delete_face_candidate(
-            BlendInputTopology {
-                body: &self.snapshot.shape,
-                source,
-                source_bodies: vec![body.clone()],
-                body_parent: body.clone(),
-                primary_body: body,
-                inherited_deleted: Vec::new(),
-                inherited_splits: Default::default(),
-                resolution: self.certification.as_ref().map(|value| value.resolution),
-            },
+            self.blend_input_topology(history, document)?,
             history,
             document,
             request,
@@ -48,17 +37,14 @@ impl NamedPrismSnapshot {
 }
 
 pub(super) fn build_delete_face_candidate(
-    input: BlendInputTopology<'_>,
+    mut input: BlendInputTopology<'_>,
     history: &DocumentEditHistory,
     document: DocumentGuid,
     request: &DeleteFaceRequest<'_>,
 ) -> Result<BlendCandidate, String> {
     let _ = request.select_lump_or_void;
     validate_delete_face_inputs(&input.source, request.faces)?;
-    let mut copier = crate::checked_shape::copy_shape(input.body, "delete face input")
-        .map_err(|cause| cause.to_string())?;
-    let sources = copy_named_sources(&mut copier, input.source)?;
-    let body = copier.shape().map_err(|cause| cause.to_string())?.clone();
+    let (body, sources) = input.copy_body_and_sources("delete face input")?;
     let targets = selected_face_shapes(&sources, request.faces)?;
 
     let (shape, records) = if request.heal_remaining_faces {
@@ -88,19 +74,7 @@ pub(super) fn build_delete_face_candidate(
         None
     };
 
-    Ok(BlendCandidate {
-        resolution: input.resolution,
-        achieved_tolerance: achieved,
-        shape,
-        history: records,
-        source_bodies: input.source_bodies,
-        body_parent: input.body_parent,
-        primary_body: input.primary_body,
-        inherited_deleted: input.inherited_deleted,
-        inherited_splits: input.inherited_splits,
-        document,
-        scope: history.evaluation_scope(),
-    })
+    Ok(input.into_candidate(history, document, shape, records, achieved))
 }
 
 fn delete_faces_to_open_shell(
@@ -290,11 +264,12 @@ fn named_face_source<'a>(sources: &'a [(Vec<u8>, Shape)], key: &[u8]) -> Result<
         .collect();
     let [shape] = matches.as_slice() else {
         return Err(format!(
-            "delete face {key:?}, matches {}: expected exactly one named face in the source body",
+            "delete {}, matches {}: expected exactly one named face in the source body",
+            diagnostics::format_key_summary(key),
             matches.len()
         ));
     };
-    topods::face(shape)
-        .map_err(|cause| format!("delete face {key:?}: expected a face: {cause}"))?;
+    let label = diagnostics::format_shape_label(None, key, shape);
+    topods::face(shape).map_err(|cause| format!("delete {label}: expected a face: {cause}"))?;
     Ok(shape)
 }

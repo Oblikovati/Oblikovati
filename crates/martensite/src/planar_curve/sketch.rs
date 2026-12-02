@@ -91,6 +91,8 @@ pub use preview::{
     sample_sketch_preview_members,
 };
 pub use sampling::SketchSamplingOptionsV1;
+mod geometry_text;
+pub use geometry_text::{pick_geometry_text, sample_geometry_text};
 mod presentation;
 pub(crate) mod sampling;
 mod text_outline;
@@ -108,6 +110,7 @@ pub use measure::{
 };
 mod picking;
 pub use picking::{SketchEntityPickWitness, SketchPickQuery, nearest_sketch_entity_candidate};
+mod edit_support;
 mod extend;
 pub use extend::{default_extend_options, plan_sketch_extend};
 mod split;

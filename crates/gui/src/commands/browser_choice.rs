@@ -114,9 +114,18 @@ pub enum GuiBrowserChoice {
         feature: oblikovati_model::feature::FeatureId,
         visible: bool,
     },
+    /// Track the hovered Work Plane / Work Axis / Work Point row for viewport highlighting (#4194).
+    HoverDatumFeature(Option<oblikovati_model::feature::FeatureId>),
     /// Change one built-in origin item's document-owned visibility.
     OriginVisible {
         item: oblikovati_model::origin_visibility::OriginItem,
         visible: bool,
+    },
+    /// Toggle a feature row in the browser's multi-selection without clearing sketches.
+    ToggleFeatureSelection(oblikovati_model::feature::FeatureId),
+    /// Delete one or more browser-selected sketches and/or features in one undoable step.
+    DeleteItems {
+        sketches: Vec<oblikovati_model::document_sketch::DocumentSketchId>,
+        features: Vec<oblikovati_model::feature::FeatureId>,
     },
 }

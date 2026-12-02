@@ -3,7 +3,6 @@
 #[path = "owner_surface_trim_pick.rs"]
 mod pick;
 
-use super::*;
 use oblikovati_automation::{
     PartUpdateAccess, PreparedSurfaceTrim, SurfaceTrimFeatureInputs, build_surface_trim_definition,
     prepare_surface_trim_definition, replace_surface_trim,
@@ -82,15 +81,7 @@ pub(in crate::owner) fn edit_seeds(
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_surface_trim_preview(
         &self,
         document: u64,
@@ -200,16 +191,7 @@ impl<
         &self,
         request: &GuiSurfaceTrimRequest,
     ) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("surface trim: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "surface trim")
     }
 
     fn preview_surface_trim(
@@ -231,12 +213,7 @@ impl<
         };
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_surface_trim_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 SurfaceTrimCommit::Create(Box::new(prepared))
@@ -258,13 +235,7 @@ impl<
             remove_side,
         ) {
             Ok(scene) => {
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
+                self.set_replacement_preview(request.document, request.generation, scene);
                 Ok(SurfaceTrimOutcome::Ready(commit))
             }
             Err(cause) => {
@@ -279,46 +250,15 @@ impl<
         document: u64,
         commit: &SurfaceTrimCommit,
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             SurfaceTrimCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map(|_| ()).map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(document, |candidate, ids| cloned.create(candidate, ids)).map(|_| ())
             }
             SurfaceTrimCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_surface_trim(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map(|_| ()).map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(document, id, |candidate, _| replace_surface_trim(candidate, id, edited.clone())).map(|_| ())
             }
         }
     }
@@ -354,14 +294,7 @@ impl<
         tool: &SurfaceTrimTool,
         target_body: &[u8],
     ) -> Result<(FeatureId, SurfaceTrimRegionPreview), String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         if let Some(edit_id) = editing {
             // Suppress the edited Trim feature in a private candidate so we obtain the full pre-trim surface.
             let mut candidate = session.snapshot().clone();
@@ -370,7 +303,9 @@ impl<
                 .set_suppressed(edit_id, true)
                 .map_err(|cause| cause.to_string())?;
             let policy = <crate::part_scene::DesktopPartScenes as PartUpdateAccess<O, W, F>>::resolution_policy(&self.part_scenes);
-            let preview = workspace
+            let preview = self
+                .files
+                .workspace()
                 .preview_owned_part(document, policy, &candidate)
                 .map_err(|cause| cause.to_string())?;
             let eval = &preview.evaluation;
@@ -406,24 +341,10 @@ impl<
     ) -> Result<(), String> {
         match commit {
             SurfaceTrimCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Trim Surface",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Trim Surface", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             SurfaceTrimCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Trim Surface",
-                    |snapshot, _| replace_surface_trim(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Trim Surface", |snapshot, _| replace_surface_trim(snapshot, id, *definition))?;
             }
         }
         Ok(())

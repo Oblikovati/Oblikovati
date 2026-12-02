@@ -3,7 +3,6 @@
 #[path = "owner_draft_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedDraft, build_draft_definition, prepare_draft_definition, replace_draft,
 };
@@ -50,15 +49,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_draft_preview(
         &self,
         document: u64,
@@ -99,26 +90,9 @@ impl<
         if !self.create_features.draft.active {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(key) = self.pick_part_face_hex(document, ray, tolerance)? else { return Ok(None); };
         let body = self.resolve_draft_body_for_face(document, &key)?;
         self.create_features.draft.pick_seq = self.create_features.draft.pick_seq.saturating_add(1);
         self.create_features.draft.pick = Some(GuiDraftPick {
@@ -184,34 +158,39 @@ impl<
     }
 
     fn require_draft_generation(&self, request: &GuiDraftRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("draft: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "draft")
     }
 
     fn preview_draft(&mut self, request: &GuiDraftRequest) -> Result<DraftOutcome, String> {
-        let Some(pull_direction) = request.pull_direction.clone() else {
-            self.clear_extrusion_preview();
-            return Ok(DraftOutcome::Incomplete);
+        let uses_fixed_plane_tool = request.pull_direction.is_none()
+            && request.mode == DraftMode::FixedPlane
+            && request.parting_tool.is_some();
+        let pull_direction = match request.pull_direction.clone() {
+            Some(face) => face,
+            None if uses_fixed_plane_tool => Vec::new(),
+            None => {
+                self.clear_extrusion_preview();
+                return Ok(DraftOutcome::Incomplete);
+            }
         };
         if request.mode == DraftMode::PartingTool && request.parting_tool.is_none() {
             self.clear_extrusion_preview();
             return Ok(DraftOutcome::Incomplete);
         }
-        if request.faces.is_empty() {
+        let Some(first_face) = request.faces.first() else {
             self.clear_extrusion_preview();
             return Ok(DraftOutcome::Incomplete);
-        }
+        };
         let body = match request.body.clone() {
             Some(body) => body,
-            None => self.resolve_draft_body_for_face(request.document, &pull_direction)?,
+            None => {
+                let reference_face = if pull_direction.is_empty() {
+                    first_face.as_slice()
+                } else {
+                    pull_direction.as_slice()
+                };
+                self.resolve_draft_body_for_face(request.document, reference_face)?
+            }
         };
         let inputs = match seed::request_to_inputs(request, body, pull_direction) {
             Ok(inputs) => inputs,
@@ -222,12 +201,7 @@ impl<
         };
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_draft_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 DraftCommit::Create(Box::new(prepared))
@@ -243,13 +217,7 @@ impl<
         }
         match self.evaluate_draft_preview_scene(request, &commit) {
             Ok(scene) => {
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
+                self.set_replacement_preview(request.document, request.generation, scene);
                 Ok(DraftOutcome::Ready(commit))
             }
             Err(cause) => {
@@ -264,59 +232,21 @@ impl<
         request: &GuiDraftRequest,
         commit: &DraftCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             DraftCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             DraftCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_draft(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_draft(candidate, id, edited.clone()))
             }
         }
     }
 
     fn resolve_draft_body_for_face(&self, document: u64, face: &[u8]) -> Result<Vec<u8>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         for body in evaluation.ordered_bodies() {
             let Ok(keys) = body.face_reference_keys(session.history(), guid) else {
@@ -332,24 +262,10 @@ impl<
     fn commit_draft(&mut self, document: u64, commit: DraftCommit) -> Result<(), String> {
         match commit {
             DraftCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Face Draft",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Face Draft", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             DraftCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Face Draft",
-                    |snapshot, _| replace_draft(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Face Draft", |snapshot, _| replace_draft(snapshot, id, *definition))?;
             }
         }
         Ok(())

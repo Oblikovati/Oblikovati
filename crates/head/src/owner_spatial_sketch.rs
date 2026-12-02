@@ -11,7 +11,7 @@ use oblikovati_model::{
     history::DocumentSnapshot,
     quantity::{Dimension, Quantity},
     sketch::SketchEntityId,
-    spatial_sketch::{SpatialSketch, SpatialSketchHelix},
+    spatial_sketch::SpatialSketchHelix,
 };
 use std::collections::BTreeMap;
 
@@ -35,6 +35,11 @@ pub(in crate::owner) mod fix;
 pub(in crate::owner) mod helix;
 #[path = "owner_spatial_sketch_input.rs"]
 pub(in crate::owner) mod input;
+#[path = "owner_spatial_sketch_lifecycle.rs"]
+pub(in crate::owner) mod lifecycle;
+#[cfg(all(test, target_os = "linux"))]
+#[path = "owner_spatial_sketch_lifecycle_test.rs"]
+mod lifecycle_test_helpers;
 #[path = "owner_spatial_sketch_line.rs"]
 pub(in crate::owner) mod line;
 #[path = "owner_spatial_sketch_mirror.rs"]
@@ -43,14 +48,20 @@ pub(in crate::owner) mod mirror;
 pub(in crate::owner) mod overlay;
 #[path = "owner_spatial_sketch_parallel.rs"]
 pub(in crate::owner) mod parallel;
+#[path = "owner_spatial_sketch_part_overlap.rs"]
+pub(in crate::owner) mod part_overlap;
 #[path = "owner_spatial_sketch_perpendicular.rs"]
 pub(in crate::owner) mod perpendicular;
 #[path = "owner_spatial_sketch_pick.rs"]
 pub(in crate::owner) mod pick;
+#[path = "owner_spatial_sketch_planar_pick.rs"]
+pub(in crate::owner) mod planar_pick;
 #[path = "owner_spatial_sketch_point.rs"]
 pub(in crate::owner) mod point;
 #[path = "owner_spatial_sketch_select.rs"]
 pub(in crate::owner) mod select;
+#[path = "owner_spatial_sketch_shared.rs"]
+pub(in crate::owner) mod shared;
 #[path = "owner_spatial_sketch_spline.rs"]
 pub(in crate::owner) mod spline;
 #[path = "owner_spatial_sketch_split.rs"]
@@ -68,6 +79,7 @@ use tangent::intersect_ray_with_xy_or_fallback;
 #[derive(Default)]
 pub(in crate::owner) struct SpatialSketchOwnerState {
     pub(in crate::owner) active: Option<(u64, DocumentSketchId)>,
+    pub(in crate::owner) last_finished: Option<(u64, DocumentSketchId)>,
     pub(in crate::owner) helix_dialog_open: bool,
     pub(in crate::owner) pick_seq: u64,
     pub(in crate::owner) last_pick: Option<GuiHelicalCurveViewportPick>,
@@ -76,17 +88,10 @@ pub(in crate::owner) struct SpatialSketchOwnerState {
     pub(in crate::owner) context_helix: Option<(u64, DocumentSketchId, SketchEntityId)>,
     pub(in crate::owner) planar_inspection_cache: model_browser::PlanarInspectionSlot,
     pub(in crate::owner) line: line::SpatialLineToolState,
+    pub(in crate::owner) part_overlap: part_overlap::PartOverlapChooserState,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn active_spatial_sketch_for(
         &self,
         document: u64,
@@ -174,11 +179,7 @@ impl<
             }
             GuiSpatialSketchAction::PreviewHelicalCurve(request) => {
                 self.require_browser_document(request.document)?;
-                let session = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?;
+                let session = self.workspace_session(request.document)?;
                 let result = helix::build_helix_from_request(session.snapshot(), &request);
                 self.create_features.spatial_sketch.preview = Some((*request, result));
                 Ok(true)
@@ -191,78 +192,6 @@ impl<
             }
             other => self.spatial_line_action(document, other),
         }
-    }
-
-    fn start_spatial_sketch(&mut self, document: u64) -> Result<bool, String> {
-        self.require_browser_document(document)?;
-        let sketch_id = self
-            .files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Start 3D Sketch", |snapshot, ids| {
-                let id = ids.allocate_sketch().map_err(|cause| cause.to_string())?;
-                let ordinal = snapshot.sketches.spatial_sketches().len() + 1;
-                let sketch = SpatialSketch::new(
-                    id,
-                    Some(format!("3D Sketch{ordinal}")),
-                    Vec::new(),
-                    Vec::new(),
-                )?;
-                snapshot
-                    .sketches
-                    .add_spatial(sketch)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(id)
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.create_features.spatial_sketch.active = Some((document, sketch_id));
-        self.create_features.spatial_sketch.helix_dialog_open = false;
-        self.create_features.spatial_sketch.preview = None;
-        self.create_features.spatial_sketch.context_helix = None;
-        self.create_features.spatial_sketch.line.reset_for_sketch();
-        Ok(true)
-    }
-
-    pub(in crate::owner) fn edit_spatial_sketch(
-        &mut self,
-        document: u64,
-        sketch: DocumentSketchId,
-    ) -> Result<bool, String> {
-        self.require_browser_document(document)?;
-        let exists = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .sketches
-            .spatial(sketch)
-            .is_some();
-        if !exists {
-            return Err(format!(
-                "3D sketch {sketch:?}: expected an existing spatial sketch"
-            ));
-        }
-        self.create_features.spatial_sketch.active = Some((document, sketch));
-        self.create_features.spatial_sketch.helix_dialog_open = false;
-        self.create_features.spatial_sketch.preview = None;
-        self.create_features.spatial_sketch.context_helix = None;
-        self.create_features.spatial_sketch.line.reset_for_sketch();
-        Ok(true)
-    }
-
-    fn finish_spatial_sketch(&mut self, document: u64) -> Result<bool, String> {
-        if self.active_spatial_sketch_for(document).is_none() {
-            return Ok(false);
-        }
-        self.create_features.spatial_sketch.active = None;
-        self.create_features.spatial_sketch.helix_dialog_open = false;
-        self.create_features.spatial_sketch.preview = None;
-        self.create_features.spatial_sketch.context_helix = None;
-        self.create_features.spatial_sketch.line.reset_for_sketch();
-        self.part_scenes.ensure_current(&mut self.files, document)?;
-        self.part_scenes.invalidate_presentation();
-        Ok(true)
     }
 
     pub(in crate::owner) fn pick_helical_curve_point(
@@ -328,11 +257,52 @@ pub(in crate::owner) fn spatial_helix_edit_seeds(
     seeds
 }
 
+pub(in crate::owner) fn push_axis_seg(
+    axes: &mut Vec<oblikovati_viewport::ViewportDatumAxis>,
+    a: [f64; 3],
+    b: [f64; 3],
+    color: oblikovati_api::types::Rgba,
+    width: f32,
+    selected: bool,
+) {
+    let item = oblikovati_viewport::ViewportDatumAxis {
+        endpoints: [a, b],
+        color,
+        width,
+        selected,
+    };
+    if item.validate().is_ok() {
+        axes.push(item);
+    }
+}
+
+pub(in crate::owner) fn push_point_cross(
+    axes: &mut Vec<oblikovati_viewport::ViewportDatumAxis>,
+    center: [f64; 3],
+    half: f64,
+    color: oblikovati_api::types::Rgba,
+    selected: bool,
+) {
+    for d in [[half, 0.0, 0.0], [0.0, half, 0.0], [0.0, 0.0, half]] {
+        let a = [center[0] - d[0], center[1] - d[1], center[2] - d[2]];
+        let b = [center[0] + d[0], center[1] + d[1], center[2] + d[2]];
+        push_axis_seg(axes, a, b, color.clone(), 1.8, selected);
+    }
+}
+
 fn format_clean(value: f64) -> String {
     let rounded = (value * 1_000_000.0).round() / 1_000_000.0;
     if (rounded - rounded.round()).abs() < 1e-9 {
         format!("{}", rounded.round() as i64)
     } else {
         format!("{rounded}")
+    }
+}
+
+impl_desktop_owner! {
+    pub(in crate::owner) fn reset_spatial_tool_state(&mut self) -> &mut line::SpatialLineToolState {
+        let st = &mut self.create_features.spatial_sketch.line;
+        shared::reset_spatial_line_tool_state(st);
+        st
     }
 }

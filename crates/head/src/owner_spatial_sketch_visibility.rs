@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 3D Sketch Constraint Visibility dialog actions, filter predicates, and glyph overlays.
-use super::super::*;
 use super::SpatialLineToolState;
 use oblikovati_gui::{
     GuiConstraintVisibilityFilters, GuiSpatialConstraintFilter, GuiSpatialSketchAction,
@@ -154,7 +153,9 @@ pub(in crate::owner) fn append_coincident_axis_and_on_face_glyphs(
             continue;
         }
         let sel = state.bend.selected_axis_constraint == Some((sketch.id(), axis.id));
-        let hov = !sel && state.spline.hovered_axis_constraint == Some((sketch.id(), axis.id));
+        let hov = !sel
+            && (state.hovered_axis_constraint == Some((sketch.id(), axis.id))
+                || state.spline.hovered_axis_constraint == Some((sketch.id(), axis.id)));
         let active_pick = state.fix.show_constraints_pick
             && state.selected_line == Some((sketch.id(), axis.line));
         let glyph_color = if sel {
@@ -236,24 +237,7 @@ pub(in crate::owner) fn append_coincident_axis_and_on_face_glyphs(
     }
 }
 
-fn push_seg(
-    axes: &mut Vec<ViewportDatumAxis>,
-    a: [f64; 3],
-    b: [f64; 3],
-    color: Rgba,
-    width: f32,
-    selected: bool,
-) {
-    let item = ViewportDatumAxis {
-        endpoints: [a, b],
-        color,
-        width,
-        selected,
-    };
-    if item.validate().is_ok() {
-        axes.push(item);
-    }
-}
+use crate::owner::owner_blend::owner_spatial_sketch::push_axis_seg as push_seg;
 
 fn push_cross(
     axes: &mut Vec<ViewportDatumAxis>,
@@ -290,15 +274,7 @@ fn push_cross(
     );
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn handle_spatial_visibility_action(
         &mut self,
         action: &GuiSpatialSketchAction,
@@ -406,72 +382,6 @@ impl<
             .map_err(|cause| cause.to_string())?;
         self.part_scenes.invalidate_presentation();
         Ok(created)
-    }
-
-    pub(in crate::owner) fn hide_selected_spatial_constraint(
-        &mut self,
-        document: u64,
-    ) -> Result<bool, String> {
-        let st = &self.create_features.spatial_sketch.line;
-        if let Some((sketch_id, axis_id)) = st.bend.selected_axis_constraint {
-            self.files
-                .commands(document)
-                .map_err(|cause| cause.to_string())?
-                .run("Hide Constraint", |snapshot, _| {
-                    let current = snapshot
-                        .sketches
-                        .spatial(sketch_id)
-                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                        .clone();
-                    let mut axis_constraints = current.axis_constraints().to_vec();
-                    if let Some(slot) = axis_constraints.iter_mut().find(|c| c.id == axis_id) {
-                        slot.hidden = true;
-                    }
-                    let updated = current.with_axis_constraints(axis_constraints)?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(|cause| cause.to_string())
-                })
-                .map_err(|cause| cause.to_string())?;
-            self.create_features
-                .spatial_sketch
-                .line
-                .bend
-                .selected_axis_constraint = None;
-            return Ok(true);
-        }
-        let Some((sketch_id, constraint_id)) =
-            self.create_features.spatial_sketch.line.selected_constraint
-        else {
-            return Ok(false);
-        };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Hide Constraint", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let points = current.points().to_vec();
-                let lines = current.lines().to_vec();
-                let mut constraints = current.constraints().to_vec();
-                let annotations = current.length_annotations().to_vec();
-                if let Some(slot) = constraints.iter_mut().find(|c| c.id == constraint_id) {
-                    slot.hidden = true;
-                }
-                let updated =
-                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.create_features.spatial_sketch.line.selected_constraint = None;
-        Ok(true)
     }
 }
 

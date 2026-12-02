@@ -18,15 +18,7 @@ use oblikovati_model::{
 };
 use oblikovati_session::selection::SketchPickTarget;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn try_preselected_spline_handle(
         &mut self,
         tool: &mut SketchGeometricState,
@@ -37,11 +29,7 @@ impl<
         ) {
             return Ok(false);
         }
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let picks = session.selected_sketch_picks(tool.edit.sketch);
         let [pick] = picks.as_slice() else {
             return Ok(false);
@@ -99,17 +87,7 @@ impl<
         tool: &mut SketchGeometricState,
         requests: &[AddConstraintArgs],
     ) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(tool.edit)?;
         if let Some(conflict) = detect_geometric_conflict(geometry, requests) {
             return Ok(self.handle_geometric_conflict(conflict));
         }
@@ -230,17 +208,7 @@ impl<
         edit: HeadSketchEdit,
         before_ids: &[SketchConstraintId],
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(edit)?;
         let added: Vec<SketchConstraintId> = geometry
             .constraints()
             .iter()
@@ -272,13 +240,7 @@ impl<
         &self,
     ) -> Option<(SketchPlane, [[f64; 2]; 2])> {
         let (edit, ellipse_id, major_axis) = self.previewed_ellipse_axis()?;
-        let session = self.files.workspace().session(edit.document).ok()?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .ok()?
-            .geometry();
+        let geometry = self.sketch_geometry_ok(edit)?;
         let ellipse = geometry.ellipse(ellipse_id).ok()?;
         let center = geometry.point(ellipse.center()).ok()?.position;
         let [u, v] = ellipse.major_axis();
@@ -311,13 +273,7 @@ impl<
         }
         let edit = self.active_sketch_edit()?;
         let glyph = self.sketch_memory.context.as_ref()?.glyph?;
-        let session = self.files.workspace().session(edit.document).ok()?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .ok()?
-            .geometry();
+        let geometry = self.sketch_geometry_ok(edit)?;
         let constraint = geometry.constraints().iter().find(|c| c.id == glyph)?;
         let (ellipse_id, major_axis) = ellipse_in_relation(&constraint.relation)?;
         Some((edit, ellipse_id, major_axis))

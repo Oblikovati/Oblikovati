@@ -54,15 +54,7 @@ pub(in crate::owner) fn browser_entries(snapshot: &DocumentSnapshot) -> BTreeMap
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_ucs_state(&self, document: u64, generation: u64) -> GuiUcsState {
         let active = self
             .create_features
@@ -263,11 +255,7 @@ impl<
         if state.document != document {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         if state.generation != generation {
             self.create_features.ucs.active = None;
@@ -340,11 +328,7 @@ impl<
     }
 
     fn start_ucs(&mut self, document: u64, redefining: Option<FeatureId>) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let generation = session.generation();
         let (origin, vertex_ref, x_dir, y_dir) = if let Some(feature_id) = redefining {
             let feature = session
@@ -454,14 +438,7 @@ impl<
     }
 
     fn solid_vertices(&self, document: u64) -> Result<Vec<SolidVertex>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let history = session.history();
         let mut vertices = Vec::new();

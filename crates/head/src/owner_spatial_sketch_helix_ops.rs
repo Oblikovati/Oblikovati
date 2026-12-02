@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Helical Curve request evaluation, commit, construction toggle, and delete operations.
-use super::super::super::*;
 use oblikovati_gui::{GuiHelicalCurveDefinition, GuiHelicalCurveRequest};
 use oblikovati_model::{
     history::DocumentSnapshot,
@@ -109,15 +108,7 @@ fn normalize_angle(raw: &str) -> String {
     trimmed.to_owned()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn commit_helical_curve_inner(
         &mut self,
         request: GuiHelicalCurveRequest,
@@ -141,68 +132,51 @@ impl<
         let edit_id = request.edit_helix;
         let (p_start, _) = validated.endpoint(false)?;
         let (p_end, _) = validated.endpoint(true)?;
-        self.files
-            .commands(request.document)
-            .map_err(|cause| cause.to_string())?
-            .run(label, |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut helices = current.helices().to_vec();
-                if let Some(target_id) = edit_id {
-                    let slot = helices
-                        .iter_mut()
-                        .find(|h| h.id == target_id)
-                        .ok_or_else(|| format!("helix {target_id:?}: not found"))?;
-                    let prev_endpoints = slot.endpoints;
-                    if let Some([e0, e1]) = prev_endpoints {
-                        if let Some(pt) = points.iter_mut().find(|p| p.id == e0) {
-                            pt.position = p_start;
-                        }
-                        if let Some(pt) = points.iter_mut().find(|p| p.id == e1) {
-                            pt.position = p_end;
-                        }
-                    }
-                    *slot = SpatialSketchHelix {
-                        id: target_id,
-                        construction: slot.construction,
-                        endpoints: prev_endpoints,
-                        ..validated
-                    };
-                } else {
-                    let e0 = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    let e1 = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    points.push(SpatialSketchPoint {
-                        id: e0,
-                        position: p_start,
-                    });
-                    points.push(SpatialSketchPoint {
-                        id: e1,
-                        position: p_end,
-                    });
-                    let entity_id = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    helices.push(SpatialSketchHelix {
-                        id: entity_id,
-                        endpoints: Some([e0, e1]),
-                        ..validated
-                    });
+        self.update_spatial_sketch_with(request.document, sketch_id, label, |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut helices = current.helices().to_vec();
+            if let Some(target_id) = edit_id {
+                let slot = helices
+                    .iter_mut()
+                    .find(|h| h.id == target_id)
+                    .ok_or_else(|| format!("helix {target_id:?}: not found"))?;
+                let prev_endpoints = slot.endpoints;
+                if let Some([e0, e1]) = prev_endpoints {
+                    super::super::shared::update_point_position(&mut points, e0, p_start);
+                    super::super::shared::update_point_position(&mut points, e1, p_end);
                 }
-                let updated = current.with_helices_and_points(points, helices)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+                *slot = SpatialSketchHelix {
+                    id: target_id,
+                    construction: slot.construction,
+                    endpoints: prev_endpoints,
+                    ..validated
+                };
+            } else {
+                let e0 = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                let e1 = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                points.push(SpatialSketchPoint {
+                    id: e0,
+                    position: p_start,
+                });
+                points.push(SpatialSketchPoint {
+                    id: e1,
+                    position: p_end,
+                });
+                let entity_id = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                helices.push(SpatialSketchHelix {
+                    id: entity_id,
+                    endpoints: Some([e0, e1]),
+                    ..validated
+                });
+            }
+            Ok((current.with_helices_and_points(points, helices)?, ()))
+        })?;
         self.create_features.spatial_sketch.preview = None;
         self.create_features.spatial_sketch.line.helix.pick_stage = 0;
         if !keep_open {
@@ -230,26 +204,14 @@ impl<
         else {
             return Ok(false);
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Toggle Helical Curve Construction", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut helices = current.helices().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "Toggle Helical Curve Construction", |current, _| {
+            let mut helices = current.helices().to_vec();
                 if let Some(slot) = helices.iter_mut().find(|h| h.id == helix_id) {
                     slot.construction = !slot.construction;
                 }
                 let updated = current.with_helices(helices)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         self.part_scenes.invalidate_presentation();
         Ok(true)
     }
@@ -273,16 +235,8 @@ impl<
         let Some((sketch_id, helix_id)) = target else {
             return Ok(false);
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Delete Helical Curve", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let removed_endpoints = current.helix(helix_id).and_then(|h| h.endpoints);
+        self.update_spatial_sketch(document, sketch_id, "Delete Helical Curve", |current, _| {
+            let removed_endpoints = current.helix(helix_id).and_then(|h| h.endpoints);
                 let helices: Vec<_> = current
                     .helices()
                     .iter()
@@ -294,12 +248,8 @@ impl<
                     points.retain(|p| p.id != e0 && p.id != e1);
                 }
                 let updated = current.with_helices_and_points(points, helices)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         self.create_features
             .spatial_sketch
             .line
@@ -318,41 +268,15 @@ pub(in crate::owner) fn append_helix_candidates_near(
     tol: f64,
     entries: &mut Vec<super::super::pick::SpatialCandidateEntry>,
 ) {
+    use super::super::pick::SpatialCandidateEntry;
     let name = active.name().unwrap_or("3D Sketch");
     for h in active.helices() {
         if super::point_distance_to_helix(target, h) <= tol {
-            entries.push(super::super::pick::SpatialCandidateEntry {
-                label: format!("Curve ({name})"),
-                kind: oblikovati_gui::GuiSpatialCandidateKind::Curve,
-                position: target,
-                sketch_id: active_id,
-                point_id: None,
-                line_id: None,
-                arc_id: None,
-                equation_curve_id: None,
-                spline_id: None,
-                spline_polygon_segment: None,
-                helix_id: Some(h.id),
-                helix_axis_id: None,
-                constraint_id: None,
-            });
+            entries.push(SpatialCandidateEntry::curve(name, target, active_id).with_helix(h.id));
         }
         if super::point_distance_to_helix_axis(target, h) <= tol {
-            entries.push(super::super::pick::SpatialCandidateEntry {
-                label: format!("Curve ({name})"),
-                kind: oblikovati_gui::GuiSpatialCandidateKind::Curve,
-                position: target,
-                sketch_id: active_id,
-                point_id: None,
-                line_id: None,
-                arc_id: None,
-                equation_curve_id: None,
-                spline_id: None,
-                spline_polygon_segment: None,
-                helix_id: None,
-                helix_axis_id: Some(h.id),
-                constraint_id: None,
-            });
+            entries
+                .push(SpatialCandidateEntry::curve(name, target, active_id).with_helix_axis(h.id));
         }
     }
 }
@@ -364,26 +288,13 @@ pub(in crate::owner) fn append_ray_helix_candidates(
     tol: f64,
     entries: &mut Vec<super::super::pick::SpatialCandidateEntry>,
 ) {
+    use super::super::pick::SpatialCandidateEntry;
     let name = active.name().unwrap_or("3D Sketch");
     for h in active.helices() {
         if !entries.iter().any(|e| e.helix_id == Some(h.id))
             && let Some(pos) = super::ray_hits_helix_body(ray, h, tol)
         {
-            let entry = super::super::pick::SpatialCandidateEntry {
-                label: format!("Curve ({name})"),
-                kind: oblikovati_gui::GuiSpatialCandidateKind::Curve,
-                position: pos,
-                sketch_id: active_id,
-                point_id: None,
-                line_id: None,
-                arc_id: None,
-                equation_curve_id: None,
-                spline_id: None,
-                spline_polygon_segment: None,
-                helix_id: Some(h.id),
-                helix_axis_id: None,
-                constraint_id: None,
-            };
+            let entry = SpatialCandidateEntry::curve(name, pos, active_id).with_helix(h.id);
             if let Some(axis_idx) = entries.iter().position(|e| e.helix_axis_id == Some(h.id)) {
                 entries.insert(axis_idx, entry);
             } else {
@@ -393,21 +304,7 @@ pub(in crate::owner) fn append_ray_helix_candidates(
         if !entries.iter().any(|e| e.helix_axis_id == Some(h.id))
             && let Some(pos) = super::ray_hits_helix_axis(ray, h, tol)
         {
-            entries.push(super::super::pick::SpatialCandidateEntry {
-                label: format!("Curve ({name})"),
-                kind: oblikovati_gui::GuiSpatialCandidateKind::Curve,
-                position: pos,
-                sketch_id: active_id,
-                point_id: None,
-                line_id: None,
-                arc_id: None,
-                equation_curve_id: None,
-                spline_id: None,
-                spline_polygon_segment: None,
-                helix_id: None,
-                helix_axis_id: Some(h.id),
-                constraint_id: None,
-            });
+            entries.push(SpatialCandidateEntry::curve(name, pos, active_id).with_helix_axis(h.id));
         }
     }
 }

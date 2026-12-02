@@ -71,16 +71,13 @@ impl Default for AssemblyBomDialog {
     }
 }
 
-impl DockableWindow for AssemblyBomDialog {}
+impl crate::dockable_window::DockableWindow for AssemblyBomDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    AssemblyBomDialog,
+    BOM_WINDOW_TITLE
+);
 
 impl AssemblyBomDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(BOM_WINDOW_TITLE, &self.dock)
-    }
-
     pub(crate) fn open(&mut self, state: &GuiCommandState) {
         let Some(document) = state.document else {
             return;

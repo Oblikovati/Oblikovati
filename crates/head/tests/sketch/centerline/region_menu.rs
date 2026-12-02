@@ -232,11 +232,23 @@ fn construction_circle_is_selected(world: &mut ApplicationWorld) {
 
 #[when("the user open its context menu")]
 fn open_circle_context_menu(world: &mut ApplicationWorld) {
-    let at = circle_circumference_pixel(world, -std::f64::consts::FRAC_PI_2);
+    let at = if world.edited_geometry().circles().is_empty()
+        && let Some(sp) = world.edited_geometry().splines().last().cloned()
+    {
+        let g = world.edited_geometry();
+        let a = g.point(sp.points()[0]).unwrap().position;
+        let b = g
+            .point(sp.points()[sp.points().len() - 1])
+            .unwrap()
+            .position;
+        world.sketch_pixel_of([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5])
+    } else {
+        circle_circumference_pixel(world, -std::f64::consts::FRAC_PI_2)
+    };
     synthetic_right_click(world, at);
     assert!(
         world.state().sketch_context.is_some(),
-        "expected context menu to open on circle"
+        "expected context menu to open"
     );
 }
 

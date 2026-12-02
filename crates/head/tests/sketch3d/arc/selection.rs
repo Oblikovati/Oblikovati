@@ -110,8 +110,29 @@ fn compact_pick_cue_point(world: &mut ApplicationWorld) {
 
 #[when("the user opens the selection chooser")]
 fn open_selection_chooser(world: &mut ApplicationWorld) {
-    let start = arc_start_point(world);
-    dispatch_spatial(world, GuiSpatialSketchAction::OpenCandidatesAt(start));
+    if world.app().owner.active_sketch_edit().is_some() {
+        crate::native::gui_loop_tests::application_bdd::sketch::viewport_entity_interaction::junctions_and_choosers::open_selection_chooser_2d(world);
+        return;
+    }
+    let sp = active_spatial_sketch(world);
+    let target = if !sp.arcs().is_empty() {
+        arc_start_point(world)
+    } else if let Some(l0) = sp.lines().first()
+        && let Some((_, b)) = sp.line_endpoints(l0)
+    {
+        if sp.constraints().is_empty() && sp.lines().len() >= 2 {
+            let doc = world.state().document.expect("expected active document");
+            let l1 = sp.lines()[1];
+            let _ = world
+                .app()
+                .owner
+                .add_spatial_coincident_for_test(doc, l0.endpoints[1], l1.id);
+        }
+        b
+    } else {
+        [0.0, 0.0, 0.0]
+    };
+    dispatch_spatial(world, GuiSpatialSketchAction::OpenCandidatesAt(target));
 }
 
 #[then("the chooser lists a Point followed by a Curve in the active 3D sketch")]
@@ -134,6 +155,10 @@ fn chooser_lists_point_then_curve(world: &mut ApplicationWorld) {
 
 #[when("the user chooses the Curve candidate")]
 fn choose_curve_candidate(world: &mut ApplicationWorld) {
+    if world.state().active_spatial_sketch.is_none() {
+        crate::native::gui_loop_tests::application_bdd::sketch::viewport_entity_interaction::dimensions::choose_curve_candidate_2d(world);
+        return;
+    }
     let idx = spatial_state(world)
         .candidates
         .iter()
@@ -331,6 +356,10 @@ fn set_constraint_glyphs_visibility(world: &mut ApplicationWorld, visibility: St
 #[then(expr = "the geometric constraint glyphs are {word}")]
 fn assert_constraint_glyphs_visibility(world: &mut ApplicationWorld, visibility: String) {
     let want = visibility == "shown";
+    if world.app().owner.active_sketch_edit().is_some() {
+        assert_eq!(world.state().sketch_constraints_shown, want);
+        return;
+    }
     assert_eq!(spatial_state(world).show_constraints, want);
 }
 

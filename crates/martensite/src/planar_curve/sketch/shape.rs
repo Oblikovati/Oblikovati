@@ -36,6 +36,7 @@ pub(crate) fn resolve(
         )),
         OwnedSketchGeometry::Spline(value) => super::spline::resolve(sketch, value, limit),
         OwnedSketchGeometry::OffsetSpline(value) => super::spline::offset(sketch, value, limit),
+        OwnedSketchGeometry::EquationCurve(value) => super::spline::resolve_equation_curve(value),
         OwnedSketchGeometry::Text(_) => Err(SketchCurveFailure::input(
             entity,
             "text geometry: expected a single analytic curve".into(),

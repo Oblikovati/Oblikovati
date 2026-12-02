@@ -105,21 +105,7 @@ pub(crate) fn build_freeform_plane_preview_triangles(
     triangles
 }
 
-fn local_to_world(plane: &SketchPlane, center_cm: [f64; 2], local: [f64; 3]) -> [f64; 3] {
-    let recipe = plane.recipe();
-    let o = recipe.origin;
-    let x = recipe.x_axis;
-    let y = recipe.y_axis;
-    let n = plane.normal();
-    let lx = local[0] + center_cm[0];
-    let ly = local[1] + center_cm[1];
-    let lz = local[2];
-    [
-        o[0] + x[0] * lx + y[0] * ly + n[0] * lz,
-        o[1] + x[1] * lx + y[1] * ly + n[1] * lz,
-        o[2] + x[2] * lx + y[2] * ly + n[2] * lz,
-    ]
-}
+use super::shared::local_to_world;
 
 fn push_plane_ribbon(
     out: &mut Vec<ViewportTriangle>,
@@ -143,18 +129,4 @@ fn push_plane_ribbon(
     );
 }
 
-fn push_world_quad(out: &mut Vec<ViewportTriangle>, pts: [[f64; 3]; 4], color: [f32; 4]) {
-    let p = pts.map(|v| [v[0] as f32, v[1] as f32, v[2] as f32]);
-    out.push(ViewportTriangle {
-        positions: [p[0], p[1], p[2]],
-        normals: None,
-        color,
-        face_index: None,
-    });
-    out.push(ViewportTriangle {
-        positions: [p[0], p[2], p[3]],
-        normals: None,
-        color,
-        face_index: None,
-    });
-}
+use super::shared::push_world_quad;

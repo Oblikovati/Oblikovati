@@ -86,16 +86,13 @@ impl Default for AssemblyInPlaceDialog {
     }
 }
 
-impl DockableWindow for AssemblyInPlaceDialog {}
+impl crate::dockable_window::DockableWindow for AssemblyInPlaceDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    AssemblyInPlaceDialog,
+    CREATE_IN_PLACE_TITLE
+);
 
 impl AssemblyInPlaceDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(CREATE_IN_PLACE_TITLE, &self.dock)
-    }
-
     pub(crate) fn open(&mut self, state: &GuiCommandState) {
         let Some(doc) = state.document else {
             return;

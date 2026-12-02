@@ -4,12 +4,7 @@ mod controls;
 mod modals;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use imgui::Ui;
+use crate::{GuiCommandState, GuiShellAction};
 use modals::{MarkModalOutcome, MarkModals};
 use oblikovati_model::feature::{
     FeatureId,
@@ -68,16 +63,10 @@ impl Default for MarkDialog {
     }
 }
 
-impl DockableWindow for MarkDialog {}
+impl crate::dockable_window::DockableWindow for MarkDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(MarkDialog, "Mark");
 
 impl MarkDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Mark", &self.dock)
-    }
-
     pub(crate) fn open(
         &mut self,
         state: &GuiCommandState,
@@ -145,41 +134,6 @@ impl MarkDialog {
         actions.push(GuiShellAction::Mark(GuiMarkAction::Open));
     }
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Mark(GuiMarkAction::Clear));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.modals.reset();
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            if self.reopen_after_commit {
-                self.reopen_after_commit = false;
-                self.open(state, None, actions);
-            } else {
-                self.close(actions);
-            }
-        }
-    }
-
     pub(super) fn has_any_geometry(&self) -> bool {
         self.geometry_sets
             .iter()
@@ -223,77 +177,46 @@ impl MarkDialog {
             }
         }
     }
+}
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
-            self.modals.draw(ui);
-            return;
+crate::feature_properties::part_dialog_macros::impl_modal_part_panel! {
+    dialog: MarkDialog,
+    title: "Mark",
+    adv_id: "##mark-adv",
+    body_id: "##mark-body",
+    size: (280.0, 560.0, 320.0),
+    close_outcome: MarkModalOutcome::CloseMark,
+    consume_pick: |this, state| this.consume_picks(state),
+    draw_body: |this, ui, state, actions| {
+        if let Some(preview) = &state.mark_preview
+            && let GuiMarkPreview::Failed(msg) = &preview.result
+        {
+            ui.text_colored([0.92, 0.34, 0.34, 1.0], format!("! {msg}"));
         }
-        self.consume_picks(state);
-        let height = ((area.bottom - area.top) - 24.0).clamp(320.0, 560.0);
-        widget_abi::fit_viewport_properties(ui, "Mark", area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let popup_active = widget_abi::any_popup_open(ui);
-        Self::dockable_window(ui, "Mark", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                "Mark",
-                "##mark-adv",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            ui.separator();
-            let footer_h = 44.0;
-            let body_h = (ui.content_region_avail()[1] - footer_h).max(120.0);
-            ui.child_window("##mark-body")
-                .size([0.0, body_h])
-                .build(|| {
-                    if let Some(preview) = &state.mark_preview
-                        && let GuiMarkPreview::Failed(msg) = &preview.result
-                    {
-                        ui.text_colored([0.92, 0.34, 0.34, 1.0], format!("! {msg}"));
-                    }
-                    self.draw_selection_sets_section(ui);
-                    self.draw_behavior_section(ui, state, actions);
-                });
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer_controls(ui, state, popup_active, actions);
-        });
-        if matches!(self.modals.draw(ui), MarkModalOutcome::CloseMark) || !open {
-            self.close(actions);
-        }
-    }
-
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::Mark(GuiMarkAction::Preview(Box::new(req.clone()))).dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => {
-                    actions.push(GuiShellAction::Mark(GuiMarkAction::Preview(Box::new(req))))
-                }
-                None => actions.push(GuiShellAction::Mark(GuiMarkAction::Clear)),
-            }
-        }
+        this.draw_selection_sets_section(ui);
+        this.draw_behavior_section(ui, state, actions);
+    },
+    draw_footer: |this, ui, state, _out, popup_active, actions| {
+        this.draw_footer_controls(ui, state, popup_active, actions);
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_simple_sync_and_preview! {
+    MarkDialog,
+    sync_fn: synchronize,
+    shell_variant: Mark,
+    action: GuiMarkAction,
+    reopen_with_actions: |this: &mut MarkDialog, state, actions| this.open(state, None, actions)
+}
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    MarkDialog,
+    GuiShellAction::Mark(GuiMarkAction::Clear),
+    |this| {
+        this.editing = None;
+        this.attempted = None;
+        this.submitted = None;
+        this.reopen_after_commit = false;
+        this.modals.reset();
+    }
+);

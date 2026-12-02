@@ -3,7 +3,6 @@
 #[path = "owner_mark_pick.rs"]
 mod pick;
 
-use super::*;
 use oblikovati_automation::{
     MarkFeatureInputs, PreparedMark, build_mark_definition, prepare_mark_definition, replace_mark,
 };
@@ -52,15 +51,7 @@ pub(in crate::owner) fn edit_seeds(
     pick::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn part_mark_eligibility(&mut self, document: u64) -> GuiMarkEligibility {
         let workspace = self.files.workspace();
         let Ok(session) = workspace.session(document) else {
@@ -203,16 +194,7 @@ impl<
     }
 
     fn require_mark_generation(&self, request: &GuiMarkRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("mark: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "mark")
     }
 
     fn preview_mark(&mut self, request: &GuiMarkRequest) -> Result<MarkOutcome, String> {
@@ -250,12 +232,7 @@ impl<
         };
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_mark_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 MarkCommit::Create(Box::new(prepared))
@@ -265,37 +242,13 @@ impl<
                 MarkCommit::Edit(id, Box::new(edited))
             }
         };
-        match self.evaluate_mark_preview_scene(request, &commit) {
-            Ok(scene) => {
-                if request.preview_hidden {
-                    self.clear_extrusion_preview();
-                } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                    ));
-                    self.part_scenes.invalidate_presentation();
-                }
-                Ok(MarkOutcome::Ready(commit))
-            }
-            Err(cause) => {
-                self.clear_extrusion_preview();
-                Err(cause)
-            }
-        }
+        let scene = self.evaluate_mark_preview_scene(request, &commit);
+        self.apply_replacement_preview(request.document, request.generation, request.preview_hidden, scene)?;
+        Ok(MarkOutcome::Ready(commit))
     }
 
     fn sole_mark_body_key(&self, document: u64) -> Result<Vec<u8>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let solids: Vec<_> = evaluation
             .ordered_bodies()
@@ -313,46 +266,15 @@ impl<
         request: &GuiMarkRequest,
         commit: &MarkCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             MarkCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             MarkCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_mark(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_mark(candidate, id, edited.clone()))
             }
         }
     }
@@ -360,24 +282,10 @@ impl<
     fn commit_mark(&mut self, document: u64, commit: MarkCommit) -> Result<(), String> {
         match commit {
             MarkCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Mark",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Mark", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             MarkCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Mark",
-                    |snapshot, _| replace_mark(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Mark", |snapshot, _| replace_mark(snapshot, id, *definition))?;
             }
         }
         Ok(())

@@ -80,80 +80,10 @@ impl Default for BendPartDialog {
     }
 }
 
-impl DockableWindow for BendPartDialog {}
+impl crate::dockable_window::DockableWindow for BendPartDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(BendPartDialog, "Bend Part");
 
 impl BendPartDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Bend Part", &self.dock)
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.preview_hidden = false;
-        self.advanced_open = false;
-        self.consumed_pick_seq = state.bend_part_pick.as_ref().map_or(0, |p| p.sequence);
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.bend_part_edits.get(&id))
-        {
-            self.sketch = Some(seed.sketch);
-            self.line_entity = Some(seed.line_entity);
-            self.body = Some(seed.body.clone());
-            self.method = seed.method;
-            self.radius_cm = seed.radius_cm;
-            self.angle_rad = seed.angle_rad;
-            self.arc_length_cm = seed.arc_length_cm;
-            self.radius_text = controls::format_mm(seed.radius_cm);
-            self.angle_text = controls::format_deg(seed.angle_rad);
-            self.arc_length_text = controls::format_mm(seed.arc_length_cm);
-            self.side = seed.side;
-            self.direction = seed.direction;
-            self.bend_minimum = seed.bend_minimum;
-            self.pick_mode = GuiBendPartPickMode::BendLine;
-            actions.push(GuiShellAction::BendPart(GuiBendPartAction::OpenEdit(id)));
-            return;
-        }
-        self.sketch = None;
-        self.line_entity = None;
-        self.body = None;
-        self.method = BendMethod::RadiusAndAngle;
-        self.radius_cm = DEFAULT_RADIUS_CM;
-        self.angle_rad = DEFAULT_ANGLE_RAD;
-        self.arc_length_cm = DEFAULT_RADIUS_CM * DEFAULT_ANGLE_RAD;
-        self.radius_text = controls::format_mm(DEFAULT_RADIUS_CM);
-        self.angle_text = controls::format_deg(DEFAULT_ANGLE_RAD);
-        self.arc_length_text = controls::format_mm(DEFAULT_RADIUS_CM * DEFAULT_ANGLE_RAD);
-        self.side = BendSide::First;
-        self.direction = BendDirection::Up;
-        self.bend_minimum = true;
-        self.pick_mode = GuiBendPartPickMode::BendLine;
-        actions.push(GuiShellAction::BendPart(GuiBendPartAction::Open));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::BendPart(GuiBendPartAction::Clear));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-    }
-
     pub(crate) fn synchronize(
         &mut self,
         state: &GuiCommandState,
@@ -372,3 +302,61 @@ impl BendPartDialog {
         }
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    BendPartDialog,
+    GuiShellAction::BendPart(GuiBendPartAction::Clear),
+    |this| {
+        this.editing = None;
+        this.attempted = None;
+        this.submitted = None;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    BendPartDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.preview_hidden = false;
+        this.advanced_open = false;
+        this.consumed_pick_seq = state.bend_part_pick.as_ref().map_or(0, |p| p.sequence);
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.bend_part_edits.get(&id))
+        {
+            this.sketch = Some(seed.sketch);
+            this.line_entity = Some(seed.line_entity);
+            this.body = Some(seed.body.clone());
+            this.method = seed.method;
+            this.radius_cm = seed.radius_cm;
+            this.angle_rad = seed.angle_rad;
+            this.arc_length_cm = seed.arc_length_cm;
+            this.radius_text = controls::format_mm(seed.radius_cm);
+            this.angle_text = controls::format_deg(seed.angle_rad);
+            this.arc_length_text = controls::format_mm(seed.arc_length_cm);
+            this.side = seed.side;
+            this.direction = seed.direction;
+            this.bend_minimum = seed.bend_minimum;
+            this.pick_mode = GuiBendPartPickMode::BendLine;
+            actions.push(GuiShellAction::BendPart(GuiBendPartAction::OpenEdit(id)));
+            return;
+        }
+        this.sketch = None;
+        this.line_entity = None;
+        this.body = None;
+        this.method = BendMethod::RadiusAndAngle;
+        this.radius_cm = DEFAULT_RADIUS_CM;
+        this.angle_rad = DEFAULT_ANGLE_RAD;
+        this.arc_length_cm = DEFAULT_RADIUS_CM * DEFAULT_ANGLE_RAD;
+        this.radius_text = controls::format_mm(DEFAULT_RADIUS_CM);
+        this.angle_text = controls::format_deg(DEFAULT_ANGLE_RAD);
+        this.arc_length_text = controls::format_mm(DEFAULT_RADIUS_CM * DEFAULT_ANGLE_RAD);
+        this.side = BendSide::First;
+        this.direction = BendDirection::Up;
+        this.bend_minimum = true;
+        this.pick_mode = GuiBendPartPickMode::BendLine;
+        actions.push(GuiShellAction::BendPart(GuiBendPartAction::Open));
+    }
+);

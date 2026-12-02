@@ -3,11 +3,8 @@
 mod controls;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
 use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
+use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_model::feature::{
     FeatureId,
@@ -70,60 +67,24 @@ impl Default for RuledSurfaceDialog {
     }
 }
 
-impl DockableWindow for RuledSurfaceDialog {}
+impl crate::dockable_window::DockableWindow for RuledSurfaceDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    RuledSurfaceDialog,
+    PANEL_WINDOW_TITLE
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_simple_sync_and_preview! {
+    RuledSurfaceDialog,
+    sync_fn: synchronize,
+    shell_variant: RuledSurface,
+    action: GuiRuledSurfaceAction,
+    reopen_field: apply_keep_open,
+    reopen_with_actions: |this: &mut RuledSurfaceDialog, state, actions| {
+        this.reset_after_apply(state, actions);
+    }
+}
 
 impl RuledSurfaceDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(PANEL_WINDOW_TITLE, &self.dock)
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.apply_keep_open = false;
-        self.preview_hidden = false;
-        self.consumed_pick = state.ruled_surface_pick.clone();
-        self.pick_target = GuiRuledSurfacePickTarget::Edges;
-
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.ruled_surface_edits.get(&id))
-        {
-            self.target_body = Some(seed.target_body.clone());
-            self.edges = seed.edges.clone();
-            self.ruled_type = seed.ruled_type;
-            self.distance_text = format_mm_distance(seed.distance);
-            self.angle_text = format_deg_angle(seed.angle_deg);
-            self.flip = seed.flip;
-            self.automatic_edge_chain = seed.automatic_edge_chain;
-            self.vector = seed.vector.clone();
-            self.sync_owner_flags(actions);
-            return;
-        }
-        self.target_body = None;
-        self.edges.clear();
-        self.ruled_type = RuledSurfaceType::Normal;
-        self.distance_text = "10 mm".to_string();
-        self.angle_text = "0 deg".to_string();
-        self.flip = false;
-        self.automatic_edge_chain = true;
-        self.vector = None;
-        self.sync_owner_flags(actions);
-    }
-
     fn reset_after_apply(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         self.editing = None;
         self.target_body = None;
@@ -145,40 +106,6 @@ impl RuledSurfaceDialog {
         actions.push(GuiShellAction::RuledSurface(
             GuiRuledSurfaceAction::SetPickTarget(self.pick_target),
         ));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::RuledSurface(GuiRuledSurfaceAction::Clear));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.apply_keep_open = false;
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            if self.apply_keep_open {
-                self.apply_keep_open = false;
-                self.reset_after_apply(state, actions);
-            } else {
-                self.close(actions);
-            }
-        }
     }
 
     pub(super) fn parsed_distance_cm(&self) -> Option<f64> {
@@ -273,36 +200,30 @@ impl RuledSurfaceDialog {
         {
             draw_direction_arrow(ui, arrow);
         }
-        let height = ((area.bottom - area.top) - 16.0).clamp(440.0, 580.0);
-        widget_abi::fit_viewport_properties(ui, PANEL_WINDOW_TITLE, area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        Self::dockable_window(ui, PANEL_WINDOW_TITLE, &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                PANEL_WINDOW_TITLE,
-                "##ruled-surface-adv",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            ui.separator();
-            let footer_h = 44.0;
-            let body_h = (ui.content_region_avail()[1] - footer_h).max(160.0);
-            ui.child_window("##ruled-surface-body")
-                .size([0.0, body_h])
-                .build(|| {
-                    self.draw_body(ui, state, actions);
-                });
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer_controls(ui, state, actions);
-        });
+        let (mut presets_shown, mut preview_hidden) = (self.presets_shown, self.preview_hidden);
+        let open = crate::feature_properties::part_dialog::draw_part_properties_window::<Self>(
+            ui,
+            (area, icons),
+            PANEL_WINDOW_TITLE,
+            PANEL_WINDOW_TITLE,
+            "##ruled-surface-adv",
+            (280.0, 580.0, 440.0),
+            &mut presets_shown,
+            &mut preview_hidden,
+            |ui| {
+                let body_h = (ui.content_region_avail()[1] - 44.0).max(160.0);
+                ui.child_window("##ruled-surface-body")
+                    .size([0.0, body_h])
+                    .build(|| {
+                        self.draw_body(ui, state, actions);
+                    });
+                self.refresh_preview(state, actions);
+                ui.separator();
+                self.draw_footer_controls(ui, state, actions);
+            },
+        );
+        self.presets_shown = presets_shown;
+        self.preview_hidden = preview_hidden;
         if !open {
             self.close(actions);
         }
@@ -323,22 +244,6 @@ impl RuledSurfaceDialog {
         {
             ui.spacing();
             ui.text_colored([0.92, 0.34, 0.34, 1.0], format!("! {msg}"));
-        }
-    }
-
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::RuledSurface(GuiRuledSurfaceAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::RuledSurface(
-                    GuiRuledSurfaceAction::Preview(Box::new(req)),
-                )),
-                None => actions.push(GuiShellAction::RuledSurface(GuiRuledSurfaceAction::Clear)),
-            }
         }
     }
 }
@@ -376,24 +281,7 @@ fn draw_direction_arrow(ui: &Ui, arrow: GuiRuledSurfaceArrow) {
     }
 }
 
-pub(super) fn parse_distance_cm(raw: &str) -> Option<f64> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    let lower = trimmed.to_ascii_lowercase();
-    let (num_str, scale_to_cm) = if let Some(prefix) = lower.strip_suffix("mm") {
-        (prefix.trim(), 0.1)
-    } else if let Some(prefix) = lower.strip_suffix("cm") {
-        (prefix.trim(), 1.0)
-    } else if let Some(prefix) = lower.strip_suffix("in") {
-        (prefix.trim(), 2.54)
-    } else {
-        (trimmed, 0.1)
-    };
-    let val = num_str.parse::<f64>().ok()?;
-    val.is_finite().then_some(val * scale_to_cm)
-}
+pub(super) use crate::feature_properties::part_dialog::{format_mm_distance, parse_distance_cm};
 
 pub(super) fn parse_angle_deg(raw: &str) -> Option<f64> {
     let trimmed = raw.trim();
@@ -412,17 +300,6 @@ pub(super) fn parse_angle_deg(raw: &str) -> Option<f64> {
     val.is_finite().then_some(val)
 }
 
-pub(super) fn format_mm_distance(cm: f64) -> String {
-    let mm = cm * 10.0;
-    if (mm - mm.round()).abs() < 1.0e-6 {
-        format!("{} mm", mm.round() as i64)
-    } else {
-        let formatted = format!("{mm:.3}");
-        let trimmed = formatted.trim_end_matches('0').trim_end_matches('.');
-        format!("{trimmed} mm")
-    }
-}
-
 pub(super) fn format_deg_angle(deg: f64) -> String {
     if (deg - deg.round()).abs() < 1.0e-6 {
         format!("{} deg", deg.round() as i64)
@@ -432,6 +309,55 @@ pub(super) fn format_deg_angle(deg: f64) -> String {
         format!("{trimmed} deg")
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    RuledSurfaceDialog,
+    GuiShellAction::RuledSurface(GuiRuledSurfaceAction::Clear),
+    |this| {
+        this.editing = None;
+        this.attempted = None;
+        this.submitted = None;
+        this.apply_keep_open = false;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    RuledSurfaceDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.apply_keep_open = false;
+        this.preview_hidden = false;
+        this.consumed_pick = state.ruled_surface_pick.clone();
+        this.pick_target = GuiRuledSurfacePickTarget::Edges;
+
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.ruled_surface_edits.get(&id))
+        {
+            this.target_body = Some(seed.target_body.clone());
+            this.edges = seed.edges.clone();
+            this.ruled_type = seed.ruled_type;
+            this.distance_text = format_mm_distance(seed.distance);
+            this.angle_text = format_deg_angle(seed.angle_deg);
+            this.flip = seed.flip;
+            this.automatic_edge_chain = seed.automatic_edge_chain;
+            this.vector = seed.vector.clone();
+            this.sync_owner_flags(actions);
+            return;
+        }
+        this.target_body = None;
+        this.edges.clear();
+        this.ruled_type = RuledSurfaceType::Normal;
+        this.distance_text = "10 mm".to_string();
+        this.angle_text = "0 deg".to_string();
+        this.flip = false;
+        this.automatic_edge_chain = true;
+        this.vector = None;
+        this.sync_owner_flags(actions);
+    }
+);
 
 #[cfg(test)]
 mod tests {

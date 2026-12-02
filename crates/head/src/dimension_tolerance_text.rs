@@ -26,6 +26,7 @@ pub(super) fn format_driving_annotation(
     state: &ParameterState<u64>,
     stored_expression: &str,
     has_drivers: bool,
+    decimal_comma: bool,
 ) -> FormattedAnnotation {
     let settings = snapshot.parameters.settings();
     let is_angle = quantity.dimension == Dimension::Angle;
@@ -42,12 +43,18 @@ pub(super) fn format_driving_annotation(
     .clamp(0, 8) as usize;
     let nominal_qty = state.current_value().unwrap_or(quantity);
     let display_val = to_display_value(snapshot, nominal_qty);
-    let base = format_scalar(display_val, precision, is_angle);
+    let base = format_scalar(display_val, precision, is_angle, decimal_comma);
+    let is_formula = is_formula_expression(stored_expression, has_drivers);
     if settings.dimension_display_type == DIMENSION_DISPLAY_NAME {
         return plain(state.name.clone());
     }
     if settings.dimension_display_type == DIMENSION_DISPLAY_EXPRESSION {
-        return plain(format!("{} = {stored_expression}", state.name));
+        let expr = format!("{} = {stored_expression}", state.name);
+        return plain(if is_formula {
+            format!("fx:{expr}")
+        } else {
+            expr
+        });
     }
     if settings.dimension_display_type == DIMENSION_DISPLAY_PRECISE_VALUE {
         let precise = snapshot
@@ -55,7 +62,7 @@ pub(super) fn format_driving_annotation(
             .units()
             .format_precise(quantity)
             .unwrap_or_else(|_| base.clone());
-        return plain(precise);
+        return plain(apply_decimal_sep(precise, decimal_comma));
     }
     let show_tol = settings.dimension_display_type == DIMENSION_DISPLAY_TOLERANCE;
     let tol = &state.tolerance;
@@ -68,16 +75,16 @@ pub(super) fn format_driving_annotation(
         TOLERANCE_MIN => plain(format!("{base} MIN")),
         TOLERANCE_SYMMETRIC if show_tol => {
             let band = to_display_delta(snapshot, quantity.dimension, tol.upper.abs());
-            let band_text = format_scalar(band, precision, is_angle);
+            let band_text = format_scalar(band, precision, is_angle, decimal_comma);
             plain(format!("{base} \u{00B1} {band_text}"))
         }
-        TOLERANCE_DEVIATION => {
+        TOLERANCE_DEVIATION if show_tol => {
             let up = to_display_delta(snapshot, quantity.dimension, tol.upper);
             let lo = to_display_delta(snapshot, quantity.dimension, tol.lower);
             plain(format!(
                 "{base} {} / {}",
-                format_signed(up, precision, is_angle),
-                format_signed(lo, precision, is_angle),
+                format_signed(up, precision, is_angle, decimal_comma),
+                format_signed(lo, precision, is_angle, decimal_comma),
             ))
         }
         TOLERANCE_LIMITS_STACKED => {
@@ -85,8 +92,8 @@ pub(super) fn format_driving_annotation(
             let lo = display_val + to_display_delta(snapshot, quantity.dimension, tol.lower);
             plain(format!(
                 "{} / {}",
-                format_scalar(up, precision, is_angle),
-                format_scalar(lo, precision, is_angle),
+                format_scalar(up, precision, is_angle, decimal_comma),
+                format_scalar(lo, precision, is_angle, decimal_comma),
             ))
         }
         TOLERANCE_LIMIT_LINEAR => {
@@ -94,8 +101,8 @@ pub(super) fn format_driving_annotation(
             let lo = display_val + to_display_delta(snapshot, quantity.dimension, tol.lower);
             plain(format!(
                 "{} - {}",
-                format_scalar(lo, precision, is_angle),
-                format_scalar(up, precision, is_angle),
+                format_scalar(lo, precision, is_angle, decimal_comma),
+                format_scalar(up, precision, is_angle, decimal_comma),
             ))
         }
         TOLERANCE_LIMITS_FITS_STACKED | TOLERANCE_LIMITS_FITS_LINEAR => {
@@ -107,8 +114,8 @@ pub(super) fn format_driving_annotation(
             plain(format!(
                 "{base} {} {} / {}",
                 fit_tag(tol),
-                format_signed(up, precision, is_angle),
-                format_signed(lo, precision, is_angle),
+                format_signed(up, precision, is_angle, decimal_comma),
+                format_signed(lo, precision, is_angle, decimal_comma),
             ))
         }
         TOLERANCE_LIMITS_FITS_SHOW_SIZE => {
@@ -117,8 +124,8 @@ pub(super) fn format_driving_annotation(
             plain(format!(
                 "{base} {} {} / {}",
                 fit_tag(tol),
-                format_scalar(up, precision, is_angle),
-                format_scalar(lo, precision, is_angle),
+                format_scalar(up, precision, is_angle, decimal_comma),
+                format_scalar(lo, precision, is_angle, decimal_comma),
             ))
         }
         kind if (kind == TOLERANCE_DEFAULT || kind.0 == 0)
@@ -133,8 +140,8 @@ pub(super) fn format_driving_annotation(
             if let Some(std_tol) = standard_tolerance_for_precision(raw, precision as i64) {
                 let mag = parse_magnitude(&std_tol);
                 let mag_text = match mag {
-                    Some(v) => format_scalar(v, precision, is_angle),
-                    None => std_tol,
+                    Some(v) => format_scalar(v, precision, is_angle, decimal_comma),
+                    None => apply_decimal_sep(std_tol, decimal_comma),
                 };
                 plain(format!("{base} \u{00B1} {mag_text}"))
             } else {
@@ -143,7 +150,7 @@ pub(super) fn format_driving_annotation(
         }
         _ => plain(base),
     };
-    if has_drivers && !formatted.basic_box && tol.type_.0 <= 1 {
+    if is_formula && !formatted.basic_box && tol.type_.0 <= 1 {
         return plain(format!("fx:{}", formatted.text));
     }
     formatted
@@ -185,18 +192,52 @@ fn to_display_delta(snapshot: &DocumentSnapshot, dimension: Dimension, working_d
         .to_preferred(Quantity::new(working_delta, dimension))
 }
 
-fn format_scalar(value: f64, precision: usize, keep_trailing_zeros: bool) -> String {
-    let cleaned = if value.abs() < 1e-12 { 0.0 } else { value };
-    let fixed = format!("{cleaned:.precision$}");
-    if keep_trailing_zeros || !fixed.contains('.') {
-        return fixed;
+pub(super) fn apply_decimal_sep(text: String, decimal_comma: bool) -> String {
+    if decimal_comma {
+        text.replace('.', ",")
+    } else {
+        text
     }
-    fixed.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
-fn format_signed(value: f64, precision: usize, keep_trailing_zeros: bool) -> String {
+fn is_formula_expression(stored: &str, has_drivers: bool) -> bool {
+    if has_drivers {
+        return true;
+    }
+    let trimmed = stored.trim();
+    let body = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
+    let bytes = body.as_bytes();
+    bytes.iter().enumerate().any(|(i, &b)| match b {
+        b'+' | b'*' | b'/' | b'^' | b'(' => true,
+        b'-' => i == 0 || !matches!(bytes[i - 1], b'e' | b'E'),
+        _ => false,
+    })
+}
+
+fn format_scalar(
+    value: f64,
+    precision: usize,
+    keep_trailing_zeros: bool,
+    decimal_comma: bool,
+) -> String {
+    let cleaned = if value.abs() < 1e-12 { 0.0 } else { value };
+    let fixed = format!("{cleaned:.precision$}");
+    let out = if keep_trailing_zeros || !fixed.contains('.') {
+        fixed
+    } else {
+        fixed.trim_end_matches('0').trim_end_matches('.').to_owned()
+    };
+    apply_decimal_sep(out, decimal_comma)
+}
+
+fn format_signed(
+    value: f64,
+    precision: usize,
+    keep_trailing_zeros: bool,
+    decimal_comma: bool,
+) -> String {
     let sign = if value < -1e-12 { "-" } else { "+" };
-    let mag = format_scalar(value.abs(), precision, keep_trailing_zeros);
+    let mag = format_scalar(value.abs(), precision, keep_trailing_zeros, decimal_comma);
     format!("{sign}{mag}")
 }
 

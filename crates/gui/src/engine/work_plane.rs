@@ -30,10 +30,8 @@ pub(super) fn parse_browser_picks(
         Some(WORK_REF_YZ_PLANE) => Some(crate::GuiOriginPlaneKind::Yz),
         _ => None,
     };
-    let work_plane = plane_ref
-        .and_then(|value| value.strip_prefix("datum/v1/"))
-        .and_then(|id| id.parse::<u64>().ok())
-        .map(oblikovati_model::feature::FeatureId);
+    let work_plane =
+        plane_ref.and_then(oblikovati_model::identity::DatumReference::parse_browser_feature_id);
     (origin, picked_axis, work_plane)
 }
 
@@ -56,6 +54,14 @@ pub(super) fn sync_offset_plane(
     });
     if let Some(target) = helix_open {
         create_dialogs.helical_curve.open(commands, target);
+    }
+    if selected.iter().any(|action| {
+        matches!(
+            action,
+            GuiShellAction::SketchPointsImport(crate::GuiSketchPointsImportAction::Open)
+        )
+    }) {
+        create_dialogs.sketch_points_import.open(commands);
     }
     if selected.iter().any(|action| {
         matches!(

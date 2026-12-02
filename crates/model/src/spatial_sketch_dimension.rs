@@ -333,35 +333,17 @@ pub(super) fn validate_dimensions(
 impl SpatialSketch {
     /// Replace points, lines, constraints, and length annotations while preserving arcs, splines, helices, bend data, and dimensions.
     pub fn with_lines_and_constraints(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         lines: Vec<SpatialSketchLine>,
         constraints: Vec<SpatialSketchCoincident>,
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
     ) -> Result<Self, String> {
-        let mut built = Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )?;
-        built.set_validated_dimensions(self.dimensions)?;
-        Ok(built)
+        self.points = points;
+        self.lines = lines;
+        self.constraints = constraints;
+        self.length_annotations = length_annotations;
+        self.rebuild_validated()
     }
 
     pub fn dimensions(&self) -> &[SpatialSketchDimension] {
@@ -386,34 +368,15 @@ impl SpatialSketch {
 
     /// Replace points, arcs, and dimensions while preserving all other sketch geometry.
     pub fn with_points_arcs_and_dimensions(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         arcs: Vec<SpatialSketchArc>,
         dimensions: Vec<SpatialSketchDimension>,
     ) -> Result<Self, String> {
-        let mut built = Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )?;
-        built.set_validated_dimensions(dimensions)?;
-        Ok(built)
+        self.points = points;
+        self.arcs = arcs;
+        self.dimensions = dimensions;
+        self.rebuild_validated()
     }
 
     pub(super) fn set_validated_dimensions(

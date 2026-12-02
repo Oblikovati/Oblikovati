@@ -246,26 +246,35 @@ fn set_participants<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                     )));
                 }
             }
-            let mut state = read_reps_state(snapshot)?;
-            let feat = state
-                .features
-                .iter_mut()
-                .find(|f| f.id == args.id)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "{METHOD_ASSEMBLY_FEATURES_SET_PARTICIPANTS}: no assembly feature with id {}",
-                        args.id
-                    ))
-                })?;
-            feat.participants = ids;
-            let out = feat.clone();
-            write_reps_state(snapshot, &state)?;
-            Ok::<StoredAssemblyFeature, Error>(out)
+            edit_feature_in_state(
+                snapshot,
+                METHOD_ASSEMBLY_FEATURES_SET_PARTICIPANTS,
+                args.id,
+                |feat| feat.participants = ids,
+            )
         })
         .map_err(|cause| Error(cause.to_string()))?;
     encode(&AssemblyFeatureResult {
         feature: updated.to_wire(),
     })
+}
+
+fn edit_feature_in_state(
+    snapshot: &mut oblikovati_model::history::DocumentSnapshot,
+    method: &str,
+    id: u64,
+    mutate: impl FnOnce(&mut StoredAssemblyFeature),
+) -> Result<StoredAssemblyFeature, Error> {
+    let mut state = read_reps_state(snapshot)?;
+    let feat = state
+        .features
+        .iter_mut()
+        .find(|f| f.id == id)
+        .ok_or_else(|| Error(format!("{method}: no assembly feature with id {id}")))?;
+    mutate(feat);
+    let out = feat.clone();
+    write_reps_state(snapshot, &state)?;
+    Ok(out)
 }
 
 fn set_participant_paths<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
@@ -296,21 +305,12 @@ fn set_participant_paths<O: TransactionObserver, W: WorkspaceObserver, F: Docume
                     )));
                 }
             }
-            let mut state = read_reps_state(snapshot)?;
-            let feat = state
-                .features
-                .iter_mut()
-                .find(|f| f.id == args.id)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "{METHOD_ASSEMBLY_FEATURES_SET_PARTICIPANT_PATHS}: no assembly feature with id {}",
-                        args.id
-                    ))
-                })?;
-            feat.participant_paths = raw_paths;
-            let out = feat.clone();
-            write_reps_state(snapshot, &state)?;
-            Ok::<StoredAssemblyFeature, Error>(out)
+            edit_feature_in_state(
+                snapshot,
+                METHOD_ASSEMBLY_FEATURES_SET_PARTICIPANT_PATHS,
+                args.id,
+                |feat| feat.participant_paths = raw_paths,
+            )
         })
         .map_err(|cause| Error(cause.to_string()))?;
     encode(&AssemblyFeatureResult {

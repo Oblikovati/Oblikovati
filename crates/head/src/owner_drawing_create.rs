@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One GUI action groups drawing model-reference, base-view, projected-view, and edit calls.
-use super::*;
 #[path = "owner_drawing_break.rs"]
 pub(super) mod drawing_break;
 #[path = "owner_drawing_break_out.rs"]
@@ -40,15 +39,7 @@ pub(super) mod auxiliary;
 #[path = "owner_drawing_projected.rs"]
 pub(super) mod projected;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn create_drawing_base_view(
         &mut self,
         request: &oblikovati_gui::GuiBaseViewRequest,
@@ -58,12 +49,7 @@ impl<
             return self.edit_drawing_base_view(request, existing);
         }
         let (source, reference, transient) = self.resolve_drawing_source(request)?;
-        let drawing_snapshot = self
-            .files
-            .workspace()
-            .session(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let drawing_snapshot = self.workspace_snapshot(request.drawing)?
             .drawing
             .clone()
             .ok_or("active drawing: expected drawing content")?;
@@ -76,34 +62,20 @@ impl<
                 view.source_model = Some(reference.clone());
             }
         }
-        self.with_drawing_part(source, |part, history, document| {
+        self.validate_drawing_views(source, &views)?;
+        self.run_active_drawing_command(request.drawing, "Add View", |drawing, sheet| {
+            if drawing.model_reference().is_empty() {
+                drawing
+                    .set_model_reference(&reference)
+                    .map_err(|cause| cause.to_string())?;
+            }
             for view in &views {
-                project_evaluated_part(history, document, view, part)?;
+                drawing
+                    .add_base_view_definition(sheet, view.clone())
+                    .map_err(|cause| cause.to_string())?;
             }
             Ok(())
         })?;
-        self.files
-            .commands(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .run("Add View", |snapshot, _| {
-                let drawing = snapshot
-                    .drawing
-                    .as_mut()
-                    .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                if drawing.model_reference().is_empty() {
-                    drawing
-                        .set_model_reference(&reference)
-                        .map_err(|cause| cause.to_string())?;
-                }
-                let sheet = drawing.active_sheet();
-                for view in &views {
-                    drawing
-                        .add_base_view_definition(sheet, view.clone())
-                        .map_err(|cause| cause.to_string())?;
-                }
-                Ok::<_, String>(())
-            })
-            .map_err(|cause| cause.to_string())?;
         if transient && !secondary_source {
             self.files
                 .attach_drawing_reference(request.drawing, reference, source, true)
@@ -156,11 +128,7 @@ impl<
     ) -> Result<(u64, String, bool), String> {
         self.require_editable_drawing(request.drawing)?;
         if let Some(editing_name) = request.editing_view.as_deref() {
-            let session = self
-                .files
-                .workspace()
-                .session(request.drawing)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(request.drawing)?;
             let drawing = session
                 .snapshot()
                 .drawing
@@ -250,6 +218,31 @@ impl<
         }
         self.check_drawing_reference_compatibility(request.drawing, &reference)?;
         Ok(reference)
+    }
+
+    pub(in crate::owner) fn editable_drawing_snapshot(
+        &self,
+        drawing: u64,
+        missing_msg: &str,
+    ) -> Result<DrawingDocument, String> {
+        self.require_editable_drawing(drawing)?;
+        self.workspace_snapshot(drawing)?
+            .drawing
+            .clone()
+            .ok_or_else(|| missing_msg.to_owned())
+    }
+
+    pub(in crate::owner) fn validate_drawing_views(
+        &mut self,
+        source: u64,
+        views: &[DrawingBaseViewDefinition],
+    ) -> Result<(), String> {
+        self.with_drawing_part(source, |part, history, document| {
+            for view in views {
+                project_evaluated_part(history, document, view, part)?;
+            }
+            Ok(())
+        })
     }
 
     pub(super) fn require_editable_drawing(&self, drawing: u64) -> Result<(), String> {
@@ -359,7 +352,22 @@ pub(super) fn build_requested_views(
     Ok(views)
 }
 
-fn next_projected_name(drawing: &DrawingDocument, start: usize) -> String {
+pub(in crate::owner) fn active_sheet_parent_view<'a>(
+    drawing: &'a DrawingDocument,
+    parent_view: &str,
+    label: &str,
+) -> Result<&'a DrawingBaseViewDefinition, String> {
+    let sheet = &drawing.sheets()[drawing.active_sheet()];
+    sheet
+        .views
+        .iter()
+        .find(|v| v.name == parent_view)
+        .ok_or_else(|| {
+            format!("{label} parent {parent_view:?}: expected an existing view on active sheet")
+        })
+}
+
+pub(in crate::owner) fn next_projected_name(drawing: &DrawingDocument, start: usize) -> String {
     let existing = &drawing.sheets()[drawing.active_sheet()].views;
     let mut index = existing.len() + start;
     while existing

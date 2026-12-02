@@ -2,8 +2,7 @@
 //! 3D Model > Work Features > Point split button and constructor dropdown menu (#3918).
 use crate::{
     GuiCommandState, GuiShellAction,
-    icons::{GuiRibbonIcons, IconGlyph, IconSize},
-    widget_abi::{self, IconButtonPresentation},
+    icons::{GuiRibbonIcons, IconGlyph},
     work_point::{GuiWorkPointAction, GuiWorkPointMode},
 };
 use imgui::{StyleColor, Ui};
@@ -76,21 +75,13 @@ fn menu_item(
     mode: GuiWorkPointMode,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let action = GuiShellAction::WorkPoint(GuiWorkPointAction::Start(mode));
-    let _disabled = ui.begin_disabled(!action.dispatchable(state));
-    let clicked = widget_abi::icon_button(
+    crate::ribbon_split::popup_menu_item(
         ui,
+        state,
+        icons,
+        (IconGlyph::WorkPoint, 265.),
         mode.label(),
-        IconButtonPresentation {
-            texture: icons.key(IconGlyph::WorkPoint, IconSize::Small),
-            size: icons.cell([265., 22.]),
-            icon: icons.logical[IconSize::Small.index()],
-            large: false,
-            show_caption: true,
-        },
+        GuiShellAction::WorkPoint(GuiWorkPointAction::Start(mode)),
+        actions,
     );
-    if clicked {
-        actions.push(action);
-        ui.close_current_popup();
-    }
 }

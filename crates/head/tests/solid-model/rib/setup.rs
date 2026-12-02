@@ -10,10 +10,18 @@ pub(super) const RANGE_WARNING_WINDOW: &str = "Rib Warning";
 
 pub(super) fn open_disposable_rib_fixture(world: &mut ApplicationWorld, relative: &str) {
     let source = super::super::super::scenario_root().join(relative);
-    let copy = world
-        .scratch_folder()
-        .join(source.file_name().unwrap().to_str().unwrap());
+    let file_name = source.file_name().unwrap().to_str().unwrap();
+    let staged_name = if file_name.len() > 28 {
+        "disposable-part.opd"
+    } else {
+        file_name
+    };
+    let copy = world.scratch_folder().join(staged_name);
     std::fs::copy(&source, &copy).unwrap_or_else(|error| panic!("rib fixture {source:?}: {error}"));
+    if relative.contains("spatial-section-bank") {
+        world.open_fixture(&copy);
+        return;
+    }
     let document = world
         .app()
         .owner

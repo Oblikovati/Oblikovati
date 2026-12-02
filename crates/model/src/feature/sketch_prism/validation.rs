@@ -13,7 +13,11 @@ pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(),
         definition.extent,
         Some(SketchPrismExtent::DistanceFromPlane { .. })
     );
-    let plane_bounds_only = definition.extent.is_some() && !from_plane;
+    let directional = matches!(
+        definition.extent,
+        Some(SketchPrismExtent::Directional { .. })
+    );
+    let plane_bounds_only = definition.extent.is_some() && !from_plane && !directional;
     if from_plane && definition.displacement[..2] != [DatumLength::Constant(0.); 2] {
         return Err(SketchPrismCause::Definition(
             "prism start plane: expected a sweep normal to the profile".into(),
@@ -23,7 +27,9 @@ pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(),
         if plane_bounds_only
             || !matches!(
                 definition.direction,
-                SketchPrismDirection::Positive | SketchPrismDirection::Negative
+                SketchPrismDirection::Positive
+                    | SketchPrismDirection::Negative
+                    | SketchPrismDirection::Symmetric
             )
             || definition.displacement[..2] != [DatumLength::Constant(0.); 2]
         {
@@ -43,6 +49,9 @@ pub(super) fn validate_sources(definition: &SketchPrismDefinition) -> Result<(),
             }
             DatumLength::Parameter(_) => {}
         }
+    }
+    if let Some(SketchPrismExtent::Directional { first, second }) = &definition.extent {
+        return validate_directional_extent(definition, first, second.as_ref());
     }
     if plane_bounds_only {
         return validate_plane_extent(definition);
@@ -80,6 +89,32 @@ pub(super) fn validate_plane_extent(
     Err(SketchPrismCause::Definition(
         "prism plane extent: expected plane bounds without authored distance or direction".into(),
     ))
+}
+pub(super) fn validate_directional_extent(
+    definition: &SketchPrismDefinition,
+    first: &ExtrudeEndCondition,
+    second: Option<&ExtrudeEndCondition>,
+) -> Result<(), SketchPrismCause> {
+    if !matches!(
+        definition.direction,
+        SketchPrismDirection::Positive | SketchPrismDirection::Negative
+    ) {
+        return Err(SketchPrismCause::Definition(
+            "directional prism extent: expected positive or negative primary direction".into(),
+        ));
+    }
+    if definition.displacement != [DatumLength::Constant(0.); 3]
+        || definition.second_depth.is_some()
+    {
+        return Err(SketchPrismCause::Definition(
+            "directional prism extent: expected bounds inside directional end conditions".into(),
+        ));
+    }
+    first.validate()?;
+    if let Some(cond) = second {
+        cond.validate()?;
+    }
+    Ok(())
 }
 pub(super) fn require_taper_angle(angle: f64) -> Result<(), SketchPrismCause> {
     if angle.abs() < std::f64::consts::FRAC_PI_2 {

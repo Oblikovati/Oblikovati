@@ -58,21 +58,21 @@ impl CapturedBlendTopology {
             mark_overlays: self.mark_overlays,
             finish_face_colors: self.finish_face_colors,
             cached_properties: self.cached_properties,
+            cached_face_volumes: None,
             cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+            cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
         }
     }
 
     pub(in crate::prism::named) fn restore(
-        self,
+        mut self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
     ) -> Result<BlendNamedTopology, String> {
-        let expected = self.entries.clone();
-        let bindings = ExactReferenceBindings::from_entries(
-            document,
-            history.evaluation_scope(),
-            self.entries,
-        )?;
+        let entries = std::mem::take(&mut self.entries);
+        let expected = entries.clone();
+        let bindings =
+            ExactReferenceBindings::from_entries(document, history.evaluation_scope(), entries)?;
         for (key, shape) in expected {
             let kind = ReferenceEnvelope::decode(&key)
                 .map_err(|error| error.to_string())?
@@ -81,25 +81,13 @@ impl CapturedBlendTopology {
                 .bind(history, document, &key, kind)?
                 .is_same(&shape)
             {
-                return Err(format!("blend name {key:?}: expected the captured entity"));
+                return Err(format!(
+                    "blend name {}: expected the captured entity",
+                    super::super::diagnostics::format_shape_label(None, &key, &shape)
+                ));
             }
         }
-        Ok(BlendNamedTopology {
-            resolution: self.resolution,
-            achieved_tolerance: self.achieved_tolerance,
-            live: self.live,
-            deleted: self.deleted,
-            splits: self.splits,
-            bindings,
-            active_body: self.active_body,
-            primary_body: self.primary_body,
-            shape: self.shape,
-            thread_overlays: self.thread_overlays,
-            mark_overlays: self.mark_overlays,
-            finish_face_colors: self.finish_face_colors,
-            cached_properties: self.cached_properties,
-            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-        })
+        Ok(self.assemble(bindings))
     }
 }
 

@@ -5,11 +5,7 @@ use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_api::{client::Client, wire::TransformSketchArgs};
 use oblikovati_gui::{GuiSketchCopyAction, GuiSketchCopyStage, GuiSketchCopyStatus};
 use oblikovati_model::sketch::SketchEntityId;
-use oblikovati_session::selection::SelectionClickMode;
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-    ViewportSketchPreview,
-};
+use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
 
 #[path = "owner_sketch_copy_extras.rs"]
 mod extras;
@@ -40,41 +36,14 @@ impl SketchCopyState {
 }
 
 pub(super) fn is_cancel(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::owner_shared::is_cancel_key(event)
 }
 
 pub(super) fn copy_pointer(event: ViewportEvent) -> Option<([i32; 2], bool)> {
-    match event {
-        ViewportEvent::Input(ViewportInput::Motion { position, .. }) => Some((position, false)),
-        ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            modifiers,
-        }) if !modifiers.alt && !modifiers.super_key => Some((position, true)),
-        _ => None,
-    }
+    crate::owner::owner_shared::sketch_pointer_event(event)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sketch_copy_command(
         &mut self,
         action: GuiSketchCopyAction,
@@ -249,32 +218,14 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let Some(hit) = self.resolve_sketch_hit(
-            tool.edit,
-            pixel,
-            window,
-            super::super::sketch_picking::SketchPickFilter::Any,
-        )?
-        else {
+        let Some(entity) = self.pick_sketch_entity_any(tool.edit, pixel, window)? else {
             return Ok(false);
         };
         let single = self.sketch_memory.copy_optimize_single;
-        let mode = if single {
-            SelectionClickMode::Replace
-        } else {
-            SelectionClickMode::Toggle
-        };
-        self.store_sketch_click(tool.edit, Some(hit.entity), mode)?;
-        if single {
-            tool.entities.clear();
-            tool.entities.push(hit.entity);
+        if self.apply_transform_entity_selection(tool.edit, &mut tool.entities, entity, single)? {
             self.sketch_memory.triad = self.copy_selection_center(tool.edit, &tool.entities);
             tool.stage = CopyStage::Base;
             self.placement_notice("Copy: Select base point".into());
-        } else if let Some(index) = tool.entities.iter().position(|id| *id == hit.entity) {
-            tool.entities.remove(index);
-        } else {
-            tool.entities.push(hit.entity);
         }
         Ok(true)
     }
@@ -386,21 +337,6 @@ impl<
         entities: &[SketchEntityId],
         vector: [f64; 2],
     ) -> Result<TransformSketchArgs, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?;
-        let snapshot = session.snapshot();
-        let sketch_index =
-            crate::sketch_geometric::wire_sketch_index(&snapshot.sketches, edit.sketch)?;
-        let scale = snapshot.parameters.units().working_scale();
-        Ok(TransformSketchArgs {
-            sketch_index,
-            op: "copy".into(),
-            entities: Some(entities.iter().map(|id| id.0).collect()),
-            vector: Some(vector.map(|v| v * scale).to_vec()),
-            ..Default::default()
-        })
+        self.sketch_vector_transform_request(edit, "copy", entities, vector)
     }
 }

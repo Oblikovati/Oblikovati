@@ -12,7 +12,7 @@ use oblikovati_model::{
             PrismBoolean, SketchPrismDefinition, SketchPrismDirection, SketchPrismExtent,
             SketchPrismOutput, SketchPrismSelection,
         },
-        work_geometry::{DatumLength, WorkGeometryEvaluation},
+        work_geometry::{DatumAngle, DatumLength, WorkGeometryEvaluation},
     },
     history::{DocumentSnapshot, RecipeReservations},
     identity::DocumentGuid,
@@ -36,9 +36,13 @@ pub use region_access::ExtrudeRegionAccess;
 mod replay;
 pub use replay::commit_prepared_extrusion;
 use replay::create;
+#[path = "extrusion/wire.rs"]
+mod wire_args;
+pub use wire_args::ExtrudeArgs;
 
 pub(super) const DISTANCE_ROLE: &str = "distance";
 pub(super) const SECOND_DISTANCE_ROLE: &str = "distance-b";
+pub(super) const TAPER_ROLE: &str = "taper";
 
 /// A current named result prefix for certified extrusion validation.
 pub type ExtrudeReplayPrefix = oblikovati_session::OwnedPartReplay;
@@ -58,12 +62,12 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     encoded: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let request: wire::AddFeatureArgs = crate::decode(wire::METHOD_FEATURES_ADD, encoded)?;
-    let input = parse_request(request)?;
+    let input = wire_args::parse_request(request)?;
     let document = crate::part_owner::active_part(files)?;
     let backend = backend.ok_or_else(|| {
         Error("extrude: expected an injected certified profile and validation service".into())
     })?;
-    let prepared = prepare_owned_extrusion(files, document, backend, &input, replay)?;
+    let prepared = prepare_owned_extrusion_args(files, document, backend, &input, &[], replay)?;
     create(files, document, backend, prepared, false)
 }
 
@@ -91,18 +95,40 @@ pub fn prepare_owned_extrusion_profiles<
     backend: &dyn ExtrudeRegionAccess,
     input: &Extrude,
     additional: &[i64],
+    replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+) -> Result<PreparedExtrusion, Error> {
+    let args = ExtrudeArgs::from(input);
+    prepare_owned_extrusion_args(files, document, backend, &args, additional, replay)
+}
+
+/// Resolve a full extended Extrude request (including Direction 2, flip-side, contour sets) (#4228).
+pub fn prepare_owned_extrusion_args<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
+    files: &mut FileWorkspace<O, W, F>,
+    document: u64,
+    backend: &dyn ExtrudeRegionAccess,
+    input: &ExtrudeArgs,
+    additional: &[i64],
     mut replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
 ) -> Result<PreparedExtrusion, Error> {
     let profile_datums = match replay.as_mut() {
         Some(owner) => current_profile_datums(files, document, input, &mut **owner)?,
         None => None,
     };
-    let geom = face_geom::resolve_geom_faces(files, document, &mut replay, input)?;
+    let geom = face_geom::resolve_geom_targets(files, document, &mut replay, input)?;
     let target = boolean::operation(input)
         .map(|operation| {
-            boolean::target(files, document, replay, operation).map(|key| (operation, key))
+            boolean::target(files, document, replay, operation, input).map(|key| (operation, key))
         })
         .transpose()?;
+    let guid = files
+        .workspace()
+        .identity(document)
+        .map_err(api_error)?
+        .internal_name;
     let session = files.workspace().session(document).map_err(api_error)?;
     let datums = profile_datums
         .as_ref()
@@ -110,6 +136,7 @@ pub fn prepare_owned_extrusion_profiles<
         .transpose()
         .map_err(api_error)?;
     prepare_extrusion_for_target(
+        Some(guid),
         session.snapshot(),
         backend,
         input,
@@ -123,7 +150,7 @@ pub fn prepare_owned_extrusion_profiles<
 fn current_profile_datums<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     document: u64,
-    input: &Extrude,
+    input: &ExtrudeArgs,
     owner: &mut dyn crate::PartUpdateAccess<O, W, F>,
 ) -> Result<Option<CurrentPartDatums>, Error> {
     let snapshot = files
@@ -153,6 +180,7 @@ pub struct PreparedExtrusion {
     definition: SketchPrismDefinition,
     owned_distance: Option<String>,
     owned_second_distance: Option<String>,
+    owned_taper: Option<String>,
 }
 impl PreparedExtrusion {
     /// Create the feature on a caller-owned candidate; example: `prepared.create(candidate, ids)?`.
@@ -165,27 +193,56 @@ impl PreparedExtrusion {
         let first = self
             .owned_distance
             .as_deref()
-            .map(|source| insert_owned_distance(candidate, ids, source))
+            .map(|source| insert_owned_scalar(candidate, ids, source, Dimension::Length))
             .transpose()?;
         let second = self
             .owned_second_distance
             .as_deref()
-            .map(|source| insert_owned_distance(candidate, ids, source))
+            .map(|source| insert_owned_scalar(candidate, ids, source, Dimension::Length))
             .transpose()?;
-        if let Some(parameter) = first {
-            definition = definition
-                .with_normal_source(DatumLength::Parameter(parameter))
-                .map_err(api_error)?;
+        let taper = self
+            .owned_taper
+            .as_deref()
+            .map(|source| insert_owned_scalar(candidate, ids, source, Dimension::Angle))
+            .transpose()?;
+        let is_directional = matches!(
+            definition.extent(),
+            Some(SketchPrismExtent::Directional { .. })
+        );
+        if is_directional {
+            if first.is_some() || second.is_some() {
+                definition = definition
+                    .with_directional_length_sources(
+                        first.map(DatumLength::Parameter),
+                        second.map(DatumLength::Parameter),
+                    )
+                    .map_err(api_error)?;
+            }
+        } else {
+            if let Some(parameter) = first {
+                definition = definition
+                    .with_normal_source(DatumLength::Parameter(parameter))
+                    .map_err(api_error)?;
+            }
+            if let Some(parameter) = second {
+                definition = definition
+                    .with_second_depth(DatumLength::Parameter(parameter))
+                    .map_err(api_error)?;
+            }
         }
-        if let Some(parameter) = second {
+        if let Some(parameter) = taper {
             definition = definition
-                .with_second_depth(DatumLength::Parameter(parameter))
+                .with_taper(Some(DatumAngle::parameter(parameter)))
                 .map_err(api_error)?;
         }
         let feature = candidate
             .create_sketch_prism(&self.name, definition, ids)
             .map_err(api_error)?;
-        for (role, parameter) in [(DISTANCE_ROLE, first), (SECOND_DISTANCE_ROLE, second)] {
+        for (role, parameter) in [
+            (DISTANCE_ROLE, first),
+            (SECOND_DISTANCE_ROLE, second),
+            (TAPER_ROLE, taper),
+        ] {
             if let Some(parameter) = parameter {
                 candidate
                     .work_geometry
@@ -197,15 +254,16 @@ impl PreparedExtrusion {
     }
 }
 
-fn insert_owned_distance(
+fn insert_owned_scalar(
     candidate: &mut DocumentSnapshot,
     ids: &mut RecipeReservations<'_>,
     source: &str,
+    dimension: Dimension,
 ) -> Result<u64, Error> {
     let parameter = ids.allocate().map_err(api_error)?;
     candidate
         .parameters
-        .insert_auto_model_scalar(parameter, source, Dimension::Length)
+        .insert_auto_model_scalar(parameter, source, dimension)
         .map_err(api_error)?;
     Ok(parameter)
 }
@@ -215,55 +273,56 @@ pub fn prepare_extrusion(
     backend: &dyn ExtrudeRegionAccess,
     input: &Extrude,
 ) -> Result<PreparedExtrusion, Error> {
-    let geom = face_geom::ResolvedGeomFaces::default();
-    prepare_extrusion_for_target(snapshot, backend, input, &[], None, None, &geom)
+    let args = ExtrudeArgs::from(input);
+    let geom = face_geom::ResolvedGeomTargets::default();
+    prepare_extrusion_for_target(None, snapshot, backend, &args, &[], None, None, &geom)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn prepare_extrusion_for_target(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     backend: &dyn ExtrudeRegionAccess,
-    input: &Extrude,
+    input: &ExtrudeArgs,
     additional: &[i64],
     target: Option<(PrismBoolean, Vec<u8>)>,
     datums: Option<&WorkGeometryEvaluation>,
-    geom: &face_geom::ResolvedGeomFaces,
+    geom: &face_geom::ResolvedGeomTargets,
 ) -> Result<PreparedExtrusion, Error> {
-    require_supported(input)?;
+    wire_args::require_supported(input)?;
     if let Some(operation) = boolean::operation(input).filter(|_| target.is_none()) {
         return Err(Error(format!(
             "extrude {operation}: expected a named target body"
         )));
     }
-    let mut prepared = prepare_prism(snapshot, backend, input, additional, datums, geom)?;
+    let mut prepared = prepare_prism(guid, snapshot, backend, input, additional, datums, geom)?;
     if let Some((operation, key)) = target {
         prepared.definition = prepared
             .definition
             .with_boolean_target(operation, key)
             .map_err(api_error)?;
     }
+    if input.flip_side_to_cut {
+        prepared.definition = prepared
+            .definition
+            .with_flip_side_to_cut(true)
+            .map_err(api_error)?;
+    }
     Ok(prepared)
 }
 
 fn prepare_prism(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     backend: &dyn ExtrudeRegionAccess,
-    input: &Extrude,
+    input: &ExtrudeArgs,
     additional: &[i64],
     datums: Option<&WorkGeometryEvaluation>,
-    geom: &face_geom::ResolvedGeomFaces,
+    geom: &face_geom::ResolvedGeomTargets,
 ) -> Result<PreparedExtrusion, Error> {
-    let extent = extent::reference_extent(snapshot, input, geom)?;
+    let parsed_extent = extent::reference_extent(guid, snapshot, input, geom)?;
     let sketch = sketch_index(snapshot, input.sketch_index)?;
-    let indices = std::iter::once(input.profile_index)
-        .chain(additional.iter().copied())
-        .map(|index| {
-            usize::try_from(index).map_err(|_| {
-                Error(format!(
-                    "profile index {index}: expected a nonnegative index"
-                ))
-            })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let indices = input.resolved_profile_indices(additional)?;
     let selections = backend
         .regions(snapshot, sketch, &indices, datums)
         .map_err(Error)?;
@@ -278,14 +337,38 @@ fn prepare_prism(
     let primary = selections
         .next()
         .ok_or_else(|| Error("extrude: expected a primary region".into()))?;
-    let mut prepared = match extent {
+    let mut prepared = match parsed_extent.extent {
         Some(SketchPrismExtent::DistanceFromPlane { from }) => {
-            let mut prepared = prepare_distance_prism(snapshot, input, sketch, primary)?;
+            let mut prepared = prepare_distance_prism(snapshot, input, sketch, primary, false)?;
             prepared.definition = prepared
                 .definition
                 .with_start_plane(from)
                 .map_err(api_error)?;
             prepared
+        }
+        Some(SketchPrismExtent::Directional { first, second }) => {
+            let direction = if input.direction.trim().eq_ignore_ascii_case("negative") {
+                SketchPrismDirection::Negative
+            } else {
+                SketchPrismDirection::Positive
+            };
+            let taper = (!input.taper.trim().is_empty())
+                .then(|| crate::move_body::angle(snapshot, &input.taper, "Extrude Taper A"))
+                .transpose()?;
+            let owned_taper = taper
+                .filter(|angle| angle.parameter_id().is_none())
+                .map(|_| input.taper.trim().to_owned());
+            let definition =
+                SketchPrismDefinition::directional(sketch, primary, direction, first, second)
+                    .and_then(|def| def.with_taper(taper))
+                    .map_err(api_error)?;
+            PreparedExtrusion {
+                name: next_name(snapshot)?,
+                definition,
+                owned_distance: parsed_extent.owned_first_scalar,
+                owned_second_distance: parsed_extent.owned_second_scalar,
+                owned_taper,
+            }
         }
         Some(extent) => {
             if !input.taper.trim().is_empty() {
@@ -297,13 +380,21 @@ fn prepare_prism(
                     .map_err(api_error)?,
                 owned_distance: None,
                 owned_second_distance: None,
+                owned_taper: None,
             }
         }
-        None => prepare_distance_prism(snapshot, input, sketch, primary)?,
+        None => prepare_distance_prism(
+            snapshot,
+            input,
+            sketch,
+            primary,
+            parsed_extent.force_symmetric,
+        )?,
     };
-    if !additional.is_empty() {
+    let extra_selections: Vec<_> = selections.collect();
+    if !extra_selections.is_empty() {
         let outputs = (1..)
-            .zip(selections)
+            .zip(extra_selections)
             .map(|(slot, selection)| SketchPrismOutput { slot, selection })
             .collect();
         prepared.definition = prepared
@@ -316,9 +407,10 @@ fn prepare_prism(
 
 fn prepare_distance_prism(
     snapshot: &DocumentSnapshot,
-    input: &Extrude,
+    input: &ExtrudeArgs,
     sketch: DocumentSketchId,
     selection: SketchPrismSelection,
+    force_symmetric: bool,
 ) -> Result<PreparedExtrusion, Error> {
     let depth = distance(snapshot, &input.distance)?;
     let owned_distance =
@@ -329,10 +421,14 @@ fn prepare_distance_prism(
         [DatumLength::Constant(0.), DatumLength::Constant(0.), depth],
     )
     .map_err(api_error)?;
-    let direction = match input.direction.trim().to_ascii_lowercase().as_str() {
-        "negative" => SketchPrismDirection::Negative,
-        "symmetric" => SketchPrismDirection::Symmetric,
-        _ => SketchPrismDirection::Positive,
+    let direction = if force_symmetric {
+        SketchPrismDirection::Symmetric
+    } else {
+        match input.direction.trim().to_ascii_lowercase().as_str() {
+            "negative" => SketchPrismDirection::Negative,
+            "symmetric" => SketchPrismDirection::Symmetric,
+            _ => SketchPrismDirection::Positive,
+        }
     };
     let second = (!input.second_distance.is_empty())
         .then(|| extrusion_length(snapshot, &input.second_distance, "extrude Distance B"))
@@ -342,6 +438,9 @@ fn prepare_distance_prism(
     let taper = (!input.taper.trim().is_empty())
         .then(|| crate::move_body::angle(snapshot, &input.taper, "Extrude Taper A"))
         .transpose()?;
+    let owned_taper = taper
+        .filter(|angle| angle.parameter_id().is_none())
+        .map(|_| input.taper.trim().to_owned());
     let definition = match second {
         Some(depth) => definition.with_second_depth(depth),
         None => definition.with_direction(direction),
@@ -354,61 +453,10 @@ fn prepare_distance_prism(
         definition,
         owned_distance,
         owned_second_distance,
+        owned_taper,
     })
 }
 
-fn parse_request(request: wire::AddFeatureArgs) -> Result<Extrude, Error> {
-    if request.kind != wire::featureargs::KIND_EXTRUDE {
-        return Err(Error(format!(
-            "feature kind {:?}: expected extrude",
-            request.kind
-        )));
-    }
-    crate::feature_args_schema::validate_feature_args(&request.kind, &request.args.0)?;
-    let mut value = request.args.0.unwrap_or_else(|| serde_json::json!({}));
-    face_geom::normalize_wire_selectors(&mut value)?;
-    let input: Extrude = serde_json::from_value(value).map_err(|cause| {
-        Error(format!(
-            "extrude arguments: expected the canonical Extrude object: {cause}"
-        ))
-    })?;
-    Ok(input)
-}
-fn require_supported(input: &Extrude) -> Result<(), Error> {
-    for (field, value, supported) in [
-        (
-            "operation",
-            input.operation.as_str(),
-            &["new", "newbody", "new-body", "cut", "join", "intersect"][..],
-        ),
-        (
-            "direction",
-            input.direction.as_str(),
-            &["positive", "negative", "symmetric"][..],
-        ),
-    ] {
-        let normalized = value.trim();
-        if !normalized.is_empty()
-            && !supported
-                .iter()
-                .any(|allowed| normalized.eq_ignore_ascii_case(allowed))
-        {
-            return Err(Error(format!(
-                "extrude {field} {value:?}: expected one of {supported:?}"
-            )));
-        }
-    }
-    if input
-        .profile_seeds
-        .as_ref()
-        .is_some_and(|seeds| !seeds.is_empty())
-    {
-        return Err(Error(
-            "extrude extent inputs: profileSeeds are not yet supported".into(),
-        ));
-    }
-    Ok(())
-}
 fn sketch_index(snapshot: &DocumentSnapshot, index: i64) -> Result<DocumentSketchId, Error> {
     usize::try_from(index)
         .ok()
@@ -422,20 +470,14 @@ fn sketch_index(snapshot: &DocumentSnapshot, index: i64) -> Result<DocumentSketc
         })
 }
 fn next_name(snapshot: &DocumentSnapshot) -> Result<String, Error> {
-    let limit = snapshot
-        .work_geometry
-        .features()
+    let features = snapshot.work_geometry.features();
+    let limit = features
         .len()
         .checked_add(1)
         .ok_or_else(|| Error("feature count: expected room for another feature name".into()))?;
     for index in 1..=limit {
         let candidate = format!("Extrusion{index}");
-        if snapshot
-            .work_geometry
-            .features()
-            .iter()
-            .all(|feature| feature.name() != candidate)
-        {
+        if features.iter().all(|feature| feature.name() != candidate) {
             return Ok(candidate);
         }
     }

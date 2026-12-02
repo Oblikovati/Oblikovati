@@ -404,30 +404,29 @@ fn merged_go_sketch_sections_cannot_bypass_the_import_guard() {
         "{<<: {sketches: [{id: 1}]}}",
         "{<<: {<<: {sketches3D: [{id: 7}]}}}",
         "{<<: [{sketches3D: [{id: 7}]}, {sketches3D: []}]}",
-        "{<<: 42}",
     ] {
         let source = format!("schemaVersion: 2\ndocumentType: 1\nmodel: {model}\n");
         let package = DocumentPackage::decode(source.as_bytes()).unwrap();
         assert!(package.restore_sketches().is_err(), "{model}");
         assert!(package.with_sketches(&sketches(), 3, 7).is_err(), "{model}");
     }
+    let invalid = b"schemaVersion: 2\ndocumentType: 1\nmodel: {<<: 42}\n";
+    assert!(DocumentPackage::decode(invalid).is_err());
+
     let native = b"schemaVersion: 3\ndocumentType: 1\nmodel: {<<: {planarSketches: {recipe: {version: 1, sketches: []}, sketchHighWater: 0, entityHighWater: 0}}}\n";
     let package = DocumentPackage::decode(native).unwrap();
+    let restored = package.restore_sketches().unwrap();
+    assert!(restored.sketches.sketches().is_empty());
+
+    let overridden = b"schemaVersion: 2\ndocumentType: 1\nmodel:\n  <<: &defaults {sketches3D: [{id: 7}]}\n  sketches3D: []\n";
+    let package = DocumentPackage::decode(overridden).unwrap();
     assert!(
         package
             .restore_sketches()
-            .unwrap_err()
-            .to_string()
-            .contains("model.<<")
-    );
-    let source = b"schemaVersion: 2\ndocumentType: 1\nmodel:\n  <<: &defaults {sketches3D: [{id: 7}]}\n  sketches3D: []\n";
-    let package = DocumentPackage::decode(source).unwrap();
-    assert!(
-        package
-            .restore_sketches()
-            .unwrap_err()
-            .to_string()
-            .contains("model.<<")
+            .unwrap()
+            .sketches
+            .sketches()
+            .is_empty()
     );
 }
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Commit, conflict recovery, diagnosis, and browser operations for Assembly Joints.
 use super::{ActiveJointConflictDraft, ActiveJointDiagnoseDraft};
-use crate::owner::*;
 use oblikovati_gui::{
     GuiAssemblyJointAction, GuiJointConflictChoice, GuiJointConflictKind, GuiJointMode,
 };
@@ -12,15 +11,7 @@ const IDENTITY: [f64; 16] = [
     1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
 ];
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn dispatch_joint_commit_or_aux(
         &mut self,
         document: u64,
@@ -62,42 +53,14 @@ impl<
         document: u64,
         id: u64,
     ) -> Result<Option<AssemblyRelationshipRecipe>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
-        Ok(session.snapshot().assembly.as_ref().and_then(|rows| {
-            rows.iter()
-                .flat_map(|o| o.relationships.iter())
-                .find(|r| r.id == id)
-                .cloned()
-        }))
+        self.find_relationship(document, id)
     }
 
     pub(super) fn collect_all_relationships(
         &self,
         document: u64,
     ) -> Result<Vec<AssemblyRelationshipRecipe>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
-        let mut out = Vec::new();
-        if let Some(rows) = session.snapshot().assembly.as_ref() {
-            for occ in rows {
-                for rel in &occ.relationships {
-                    if !out
-                        .iter()
-                        .any(|r: &AssemblyRelationshipRecipe| r.id == rel.id)
-                    {
-                        out.push(rel.clone());
-                    }
-                }
-            }
-        }
-        Ok(out)
+        self.all_relationships(document)
     }
 
     fn allocate_joint_id(&mut self, existing: &[AssemblyRelationshipRecipe]) -> u64 {

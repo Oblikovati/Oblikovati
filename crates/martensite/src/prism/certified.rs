@@ -100,7 +100,7 @@ pub(crate) fn retain_certified_tapered_prism(
 
 struct CertifiedPrismRegions<'a> {
     profile: &'a SketchProfile,
-    regions: std::rc::Rc<crate::sketch_prism::intersecting::ResolvedRegionList>,
+    regions: std::sync::Arc<crate::sketch_prism::intersecting::ResolvedRegionList>,
     placement: super::certified_placement::CertifiedPlanePlacement,
     resolution: Resolution,
     maximum: f64,
@@ -218,7 +218,7 @@ fn retain_result(
                 sources.as_slice(),
             ),
         };
-        let tapered = taper.apply(solid_ref, lineage_ref, sources_ref)?;
+        let tapered = taper.apply(solid_ref, lineage_ref, sources_ref, Some(&mut subentities))?;
         for (record, shape) in subentities
             .edges
             .iter_mut()

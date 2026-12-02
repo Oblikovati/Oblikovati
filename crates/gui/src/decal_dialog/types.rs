@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public state and action types for the dockable Decal Properties panel.
-use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_model::{
     document_sketch::DocumentSketchId, feature::FeatureId, sketch::SketchEntityId,
 };
@@ -81,34 +80,12 @@ pub enum GuiDecalAction {
     Commit(Box<GuiDecalRequest>),
 }
 
-impl GuiDecalAction {
-    pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let can_start = state.document.is_some()
-            && state.certified_part_feature_available
-            && state.authoring == GuiAuthoringContext::Part
-            && !state.transaction_open;
-        let current = |request: &GuiDecalRequest| {
-            can_start
-                && state.document == Some(request.document)
-                && state.document_generation == Some(request.generation)
-        };
-        match self {
-            Self::Open => can_start,
-            Self::OpenEdit(feature) => {
-                can_start
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|browser| browser.decal_edits.contains_key(feature))
-            }
-            Self::Preview(request) => current(request),
-            Self::Clear => true,
-            Self::Commit(request) => {
-                current(request)
-                    && state.decal_preview.as_ref().is_some_and(|preview| {
-                        preview.request == **request && preview.result == GuiDecalPreview::Ready
-                    })
-            }
-        }
-    }
+crate::feature_properties::part_dialog_macros::impl_part_action_enabled! {
+    GuiDecalAction,
+    check_commit_gen: true,
+    edits_field: decal_edits,
+    preview_field: decal_preview,
+    ready_pat: GuiDecalPreview::Ready,
+    avail_field: certified_part_feature_available,
+    passthrough: []
 }

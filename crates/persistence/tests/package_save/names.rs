@@ -39,19 +39,21 @@ fn assembly_occurrence_edits_are_saved_from_the_owned_snapshot() {
             .unwrap();
     let mut records = package.assembly_occurrences().unwrap().unwrap();
     records[1].transform[3] = 8.;
+    let expected = records.clone();
+    oblikovati_model::assembly::assign_open_occurrence_ids(&mut records).unwrap();
     let mut document = snapshot();
-    document.assembly = Some(records.clone());
+    document.assembly = Some(records);
     let mut guids = CountingGuidSource(0);
     let identity = FileIdentity::new("alpha", &mut guids).unwrap();
     let mut files = NativeAtomicFiles;
     let mut target = ParameterPackageTarget::new(&mut package, &path, &mut files);
     let digest = target
-        .prepare(&document, 0, 0, Default::default(), 0)
+        .prepare(&document, 0, 0, Default::default(), 0, 2)
         .unwrap();
     let identity = identity.prepare_save(digest, "alpha", &mut guids).unwrap();
     target.persist(&identity).unwrap();
     let saved = DocumentPackage::decode(&std::fs::read(path).unwrap()).unwrap();
-    assert_eq!(saved.assembly_occurrences().unwrap(), Some(records));
+    assert_eq!(saved.assembly_occurrences().unwrap(), Some(expected));
 }
 #[test]
 fn staged_title_changes_do_not_reach_the_retained_package_on_failed_storage() {
@@ -65,7 +67,7 @@ fn staged_title_changes_do_not_reach_the_retained_package_on_failed_storage() {
     let mut target = ParameterPackageTarget::new(&mut package, Path::new("part.opd"), &mut files)
         .with_display_name("Current title".into());
     let digest = target
-        .prepare(&document, 0, 0, Default::default(), 0)
+        .prepare(&document, 0, 0, Default::default(), 0, 0)
         .unwrap();
     let identity = identity.prepare_save(digest, "beta", &mut source).unwrap();
     let error = target.persist(&identity).unwrap_err();
@@ -85,7 +87,7 @@ fn a_title_change_after_preparation_invalidates_the_old_candidate() {
     document.part_design_views = Some(Default::default());
     let mut target = ParameterPackageTarget::new(&mut package, Path::new("part.opd"), &mut files);
     target
-        .prepare(&document, 0, 0, Default::default(), 0)
+        .prepare(&document, 0, 0, Default::default(), 0, 0)
         .unwrap();
     let mut target = target.with_display_name("New title".into());
     assert!(matches!(

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The persisted selection-lock preference and current exact selection pivot.
-use super::*;
 use oblikovati_model::orientation_preferences::OrientationPreferenceAccess;
 use oblikovati_model::sketch::SketchPlane;
 
@@ -16,15 +15,7 @@ pub(super) struct LookAtCache {
     plane: Option<SketchPlane>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn look_at_plane(&self) -> Result<Option<SketchPlane>, String> {
         let Some(key) = self.look_at_key()? else {
             return Ok(None);
@@ -47,11 +38,7 @@ impl<
         let Some(document) = self.files.workspace().active_document() else {
             return Ok(None);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let face = self
             .chosen_model_face(document)
             .map(|face| (face.feature, face.key));
@@ -70,11 +57,7 @@ impl<
         &self,
         key: &LookAtKey,
     ) -> Result<Option<Option<SketchPlane>>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(key.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(key.document)?;
         let Ok(current) = self.part_scenes.current(session) else {
             return Ok(None);
         };
@@ -97,19 +80,10 @@ impl<
         let Some((feature, face)) = &key.face else {
             return Ok(None);
         };
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let body = self
-            .part_scenes
-            .current(session)?
-            .body(*feature)
-            .ok_or_else(|| format!("face feature {feature:?}: expected a current body"))?;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
+        let Some(body) = self.part_scenes.current(session)?.body(*feature) else {
+            return Ok(None);
+        };
         if body.face_topology(session.history(), guid, face)?.surface
             != oblikovati_martensite::PrismSurfaceKind::Plane
         {
@@ -167,11 +141,7 @@ impl<
                 )
                 .map(Some);
         }
-        let body = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let body = self.workspace_session(document)?
             .selected_browser_body()
             .map(|(key, feature)| (key.to_owned(), feature));
         let Some((key, feature)) = body else {

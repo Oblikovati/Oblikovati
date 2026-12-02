@@ -2,6 +2,7 @@
 //! BDD steps for 3D Sketch Spline control-vertex, control-polygon, and endpoint chooser scenarios.
 use super::helpers::*;
 use super::*;
+use crate::native::gui_loop_tests::application_bdd::sketch::spline_control_vertex::shared_2d;
 use cucumber::{given, then, when};
 use oblikovati_gui::{GuiSpatialCandidateKind, GuiSpatialSketchAction};
 use oblikovati_viewport::ViewportPhysicalKey;
@@ -16,6 +17,9 @@ fn create_and_enter_empty_3d_sketch(world: &mut ApplicationWorld) {
 #[given("the user creates a Control Vertex Spline with four distinct control vertices and exits the command")]
 #[given("the user creates a Control Vertex Spline with four distinct vertices and exits the command")]
 fn create_cv_spline_four_vertices(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::create_cv_spline_four_2d(world);
+    }
     create_four_point_cv_spline(world);
     assert!(!spatial_state(world).spline.active);
 }
@@ -33,6 +37,9 @@ fn create_and_edit_3d_sketch_with_cv_spline(world: &mut ApplicationWorld) {
 #[given("the dotted control polygon is visible and no sketch command is active")]
 #[given("the spline's control polygon is visible and no sketch command is active")]
 fn polygon_visible_and_idle(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::polygon_visible_idle_2d(world);
+    }
     let sk = active_spatial_sketch(world);
     assert!(sk.splines()[0].polygon_visible);
     assert!(!spatial_state(world).spline.active);
@@ -84,6 +91,9 @@ fn chosen_vertex_in_selection_color(world: &mut ApplicationWorld) {
 
 #[then("the spline curve remains in its unselected color")]
 fn spline_curve_remains_unselected(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::spline_unselected_2d(world);
+    }
     assert!(spatial_state(world).selected_spline.is_none());
     let ov = world.app().owner.datum_overlay_for_test();
     assert!(ov.axes.iter().any(|a| !a.selected && is_purple(&a.color)));
@@ -92,6 +102,9 @@ fn spline_curve_remains_unselected(world: &mut ApplicationWorld) {
 #[then("the dotted control polygon remains visible")]
 #[then("the control polygon remains visible")]
 fn dotted_polygon_remains_visible(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::polygon_remains_visible_2d(world);
+    }
     assert!(active_spatial_sketch(world).splines()[0].polygon_visible);
     assert!(overlay_has_polygon_segments(world));
 }
@@ -152,6 +165,9 @@ fn no_vertex_or_spline_selected(world: &mut ApplicationWorld) {
 #[when("the user dismisses the menu and clicks the spline curve away from its control points")]
 #[when("the user dismisses the menu and selects the spline curve")]
 fn dismiss_menu_and_click_spline_curve(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::dismiss_and_select_curve_2d(world);
+    }
     press_key(world, ViewportPhysicalKey::Escape);
     let mid = spline_body_midpoint(world);
     click_model(world, mid);
@@ -174,6 +190,9 @@ fn curve_context_offers_three_actions(world: &mut ApplicationWorld) {
 #[then("Polygon Visibility is unchecked")]
 #[then("Polygon Visibility is unchecked in the curve context menu")]
 fn polygon_visibility_unchecked(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::polygon_visibility_unchecked_2d(world);
+    }
     assert!(!spatial_state(world).selected_spline_polygon_visible);
     world.expect_text("Polygon Visibility");
 }
@@ -186,6 +205,9 @@ fn choose_polygon_visibility(world: &mut ApplicationWorld) {
 #[then("the dotted polygon and interior vertices reappear")]
 #[then("the dotted polygon and interior control vertices reappear")]
 fn dotted_polygon_reappears(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::polygon_remains_visible_2d(world);
+    }
     assert!(active_spatial_sketch(world).splines()[0].polygon_visible);
     assert!(overlay_has_polygon_segments(world));
 }
@@ -207,6 +229,9 @@ fn interior_vertex_selected_spline_unselected(world: &mut ApplicationWorld) {
 #[when("the user clicks the same endpoint and reopens the selection chooser")]
 #[when("the user clicks the same endpoint and opens the selection chooser")]
 fn click_endpoint_and_open_chooser(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::click_endpoint_open_chooser_2d(world);
+    }
     click_model(world, CV_P0);
     dispatch_spatial(world, GuiSpatialSketchAction::OpenCandidatesAt(CV_P0));
 }
@@ -214,6 +239,9 @@ fn click_endpoint_and_open_chooser(world: &mut ApplicationWorld) {
 #[then("the chooser lists a Point followed by two Curve candidates for the active sketch")]
 #[then("the chooser lists a Point and two Curve candidates for the active sketch")]
 fn chooser_lists_point_and_two_curves(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::chooser_lists_point_two_curves_2d(world);
+    }
     let cands = spatial_state(world).candidates;
     assert_eq!(cands.len(), 3, "expected 3 candidates, saw {cands:?}");
     assert_eq!(cands[0].kind, GuiSpatialCandidateKind::Point);
@@ -223,15 +251,13 @@ fn chooser_lists_point_and_two_curves(world: &mut ApplicationWorld) {
 
 #[then("the chooser lists a Point and one Curve candidate for the active sketch")]
 fn chooser_lists_point_and_one_curve(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::chooser_lists_point_one_curve_2d(world);
+    }
     let cands = spatial_state(world).candidates;
     assert_eq!(cands.len(), 2, "expected 2 candidates, saw {cands:?}");
     assert_eq!(cands[0].kind, GuiSpatialCandidateKind::Point);
     assert_eq!(cands[1].kind, GuiSpatialCandidateKind::Curve);
-}
-
-#[when("the user chooses the Point candidate")]
-fn choose_point_candidate(world: &mut ApplicationWorld) {
-    dispatch_spatial(world, GuiSpatialSketchAction::SelectCandidate(0));
 }
 
 #[then("the chooser closes and the endpoint is selected in blue while the spline curve remains unselected")]
@@ -244,12 +270,18 @@ fn chooser_closed_endpoint_selected(world: &mut ApplicationWorld) {
 #[when("the user chooses the first Curve candidate")]
 #[when("the user chooses that Curve candidate")]
 fn choose_first_curve_candidate(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::choose_first_curve_2d(world);
+    }
     dispatch_spatial(world, GuiSpatialSketchAction::SelectCandidate(1));
 }
 
 #[then("the chooser closes and the entire spline curve is selected in blue")]
 #[then("the complete spline is selected in blue")]
 fn chooser_closed_spline_selected(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::complete_spline_selected_2d(world);
+    }
     let st = spatial_state(world);
     assert!(st.candidates.is_empty());
     assert!(st.selected_spline.is_some());
@@ -257,6 +289,9 @@ fn chooser_closed_spline_selected(world: &mut ApplicationWorld) {
 
 #[when("the user chooses the second Curve candidate")]
 fn choose_second_curve_candidate(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::choose_second_curve_2d(world);
+    }
     dispatch_spatial(world, GuiSpatialSketchAction::SelectCandidate(2));
 }
 
@@ -270,6 +305,9 @@ fn choose_second_curve_and_hide_polygon(world: &mut ApplicationWorld) {
 
 #[then("the context menu offers Insert Vertex and shows Polygon Visibility checked")]
 fn context_offers_insert_vertex_and_checked_poly(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::context_offers_insert_and_poly_2d(world);
+    }
     world.expect_text("Insert Vertex");
     world.expect_text("Polygon Visibility");
     assert!(active_spatial_sketch(world).splines()[0].polygon_visible);
@@ -277,6 +315,9 @@ fn context_offers_insert_vertex_and_checked_poly(world: &mut ApplicationWorld) {
 
 #[when("the user clicks that polygon segment away from its vertices and right-clicks empty viewport space")]
 fn click_polygon_segment_and_right_click(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::click_polygon_segment_and_right_click_2d(world);
+    }
     let seg_mid = interior_polygon_segment_midpoint(world);
     click_model(world, seg_mid);
     assert!(spatial_state(world).spline.selected_polygon_segment.is_some());
@@ -328,6 +369,9 @@ fn context_list_offers_curve_actions_checked(world: &mut ApplicationWorld) {
 
 #[when("the user right-clicks the spline curve away from its control vertices")]
 fn right_click_spline_curve_away_from_vertices(world: &mut ApplicationWorld) {
+    if world.app().owner.active_sketch_edit().is_some() {
+        return shared_2d::right_click_spline_curve_away_2d(world);
+    }
     let mid = spline_body_midpoint(world);
     right_click_model(world, mid);
 }

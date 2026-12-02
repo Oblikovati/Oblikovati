@@ -10,8 +10,15 @@ pub(crate) mod geom;
 mod wire;
 pub(crate) use certified::resolve_blend_body;
 pub use certified::{CertifiedFilletAccess, CertifiedFilletValidation};
-pub(crate) use geom::{merge_unique_keys, resolve_geom_edges};
-pub(crate) use wire::apply as apply_wire;
+pub(crate) use geom::{
+    expand_tangent_edges, extract_face_selectors, merge_unique_keys, resolve_face_boundary_edges,
+    resolve_geom_edges,
+};
+#[cfg(test)]
+pub(crate) use wire::parse_edge_refs;
+pub(crate) use wire::{
+    EdgeBlendRequest, apply as apply_wire, apply_edge_blend, extract_tangent_propagation,
+};
 pub(crate) type BlendTransaction = (
     (Vec<u8>, Option<crate::CertifiedPartCandidate>),
     oblikovati_model::history::EvaluationTransition,

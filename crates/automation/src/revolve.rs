@@ -266,54 +266,30 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
     request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
-    let input =
-        serde_json::from_value::<Revolve>(request.args.0.unwrap_or_default()).map_err(|cause| {
-            Error(format!(
-                "revolve arguments: expected the canonical Revolve object: {cause}"
-            ))
-        })?;
-    let document = crate::part_owner::active_part(files)?;
-    let owner =
-        replay.ok_or_else(|| Error("revolve: expected a certified part replay owner".into()))?;
-    let policy = owner
-        .resolution_policy()
-        .ok_or_else(|| Error("revolve: expected a certified resolution policy".into()))?;
-    owner.ensure_part(files, document).map_err(Error)?;
-    let datums = owner.datum_evaluation(files, document).map_err(Error)?;
-    let boolean_op = parse_operation(&input.operation)?;
+    let input: Revolve =
+        crate::part_feature_transaction::decode_feature_args(request, "revolve", "Revolve")?;
+    let (document, owner, policy, datums, guid) =
+        crate::part_feature_transaction::prepare_certified_part(files, replay, "revolve")?;
+    let boolean_op =
+        crate::part_feature_transaction::parse_prism_boolean(&input.operation, "revolve")?;
     let target = boolean_op
         .map(|op| {
             crate::sweep::sweep_boolean_target(files, owner, document, None).map(|key| (op, key))
         })
         .transpose()?;
-    let workspace = files.workspace();
-    let guid = workspace
-        .identity(document)
+    let snapshot = files
+        .workspace()
+        .session(document)
         .map_err(api_error)?
-        .internal_name;
-    let snapshot = workspace.session(document).map_err(api_error)?.snapshot();
-    let sketch = usize::try_from(input.sketch_index)
-        .ok()
-        .and_then(|index| snapshot.sketches.sketches().get(index))
-        .map(|sketch| sketch.id())
-        .ok_or_else(|| {
-            Error(format!(
-                "revolve sketch index {}: out of range",
-                input.sketch_index
-            ))
-        })?;
-    let regions = certified_sketch_regions_with_datums(snapshot, sketch, policy, &datums)
-        .map_err(api_error)?;
-    let profile = usize::try_from(input.profile_index)
-        .ok()
-        .and_then(|index| regions.get(index))
-        .ok_or_else(|| {
-            Error(format!(
-                "revolve profile index {}: expected one of {} closed regions",
-                input.profile_index,
-                regions.len()
-            ))
-        })?;
+        .snapshot();
+    let (sketch, selection) = crate::part_feature_transaction::resolve_sketch_profile(
+        snapshot,
+        &datums,
+        policy,
+        input.sketch_index,
+        input.profile_index,
+        "revolve",
+    )?;
     let axis = if input.about_centerline || input.axis_ref.trim().is_empty() {
         None
     } else {
@@ -329,7 +305,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         &datums,
         RevolveInputs {
             sketch,
-            selection: profile.selection(),
+            selection,
             axis,
             full,
             direction,
@@ -339,30 +315,15 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             boolean_target: target,
         },
     )?;
-    let prefix = owner.candidate_prefix(files, document).map_err(Error)?;
-    let ((reply, candidate), transition) = crate::part_feature_transaction::create(
+    crate::part_feature_transaction::commit_blend_feature(
         files,
+        owner,
         document,
         guid,
         policy,
-        prefix,
         "Revolution",
         |snapshot, ids| prepared.create(snapshot, ids),
-    )?;
-    crate::fillet::publish_blend_candidate(files, Some(owner), document, candidate, &transition)?;
-    Ok(reply)
-}
-
-fn parse_operation(operation: &str) -> Result<Option<PrismBoolean>, Error> {
-    match operation.trim() {
-        "" | "new" => Ok(None),
-        "join" => Ok(Some(PrismBoolean::Join)),
-        "cut" => Ok(Some(PrismBoolean::Cut)),
-        "intersect" => Ok(Some(PrismBoolean::Intersect)),
-        other => Err(Error(format!(
-            "revolve operation {other:?}: expected new, join, cut, or intersect"
-        ))),
-    }
+    )
 }
 
 fn parse_direction<'a>(

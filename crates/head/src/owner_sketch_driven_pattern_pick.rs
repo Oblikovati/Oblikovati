@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser and viewport picking for Part Pattern Sketch Driven Pattern (#3918).
 use super::seed;
-use crate::owner::*;
 use oblikovati_gui::{
     GuiSketchDrivenPatternBasePoint, GuiSketchDrivenPatternPick, GuiSketchDrivenPatternPickKind,
     GuiSketchDrivenPatternPickTarget,
 };
 use oblikovati_model::{feature::FeatureId, identity::ReferenceEnvelope};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn handle_sketch_driven_pattern_browser_feature(
         &mut self,
         document: u64,
@@ -114,11 +105,7 @@ impl<
         document: u64,
         kind: GuiSketchDrivenPatternPickKind,
     ) -> Result<(), String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         self.create_features.sketch_driven_pattern.pick_seq = self
             .create_features
@@ -134,25 +121,32 @@ impl<
         Ok(())
     }
 
+    fn pick_sdp_face_target(
+        &mut self,
+        document: u64,
+        ray: [[f64; 3]; 2],
+        tolerance: Option<f64>,
+    ) -> Result<Option<(FeatureId, Vec<u8>)>, String> {
+        let Some(picked) = self.pick_part_hit(document, ray, tolerance, [
+            oblikovati_session::selection::SelectionKind::Face,
+        ])? else {
+            return Ok(None);
+        };
+        let crate::part_scene::pick_candidates::PickTarget::Face(owner_feature, face_key) =
+            picked.target
+        else {
+            return Ok(None);
+        };
+        Ok(Some((owner_feature, face_key)))
+    }
+
     fn pick_sdp_feature_on_ray(
         &mut self,
         document: u64,
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<GuiSketchDrivenPatternPickKind>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Face(owner_feature, face_key) =
-            picked.target
+        let Some((owner_feature, face_key)) = self.pick_sdp_face_target(document, ray, tolerance)?
         else {
             return Ok(None);
         };
@@ -178,19 +172,7 @@ impl<
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<GuiSketchDrivenPatternPickKind>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, face_key) = picked.target
-        else {
+        let Some((_, face_key)) = self.pick_sdp_face_target(document, ray, tolerance)? else {
             return Ok(None);
         };
         Ok(Some(GuiSketchDrivenPatternPickKind::ReferenceFace {
@@ -205,14 +187,7 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<GuiSketchDrivenPatternPickKind>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let tolerance = depth_window.unwrap_or(0.25).max(0.25);
         let mut best: Option<(f64, f64, Vec<u8>)> = None;
@@ -256,20 +231,7 @@ impl<
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<GuiSketchDrivenPatternPickKind>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Body,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Body(_, hex_key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(hex_key) = self.pick_part_body_hex(document, ray, tolerance)? else { return Ok(None); };
         let body = seed::decode_hex(&hex_key)?;
         let label = self.sdp_solid_label(document, &hex_key);
         Ok(Some(GuiSketchDrivenPatternPickKind::Solid { body, label }))

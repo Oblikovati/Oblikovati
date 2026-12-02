@@ -86,7 +86,7 @@ fn malformed_tolerances_and_non_numeric_selections_refuse_restoration() {
     for fields in [
         "tolerance: {}",
         "tolerance: {type: future}",
-        "tolerance: {type: deviation, upper: -1, lower: 1}",
+        "tolerance: {type: limits-stacked, upper: -1, lower: 1}",
         "tolerance: {type: deviation, upper: .inf}",
         "tolerance: {type: deviation, lower: .nan}",
         "tolerance: {type: default, future: true}",

@@ -5,13 +5,11 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{
     GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiFreeformMatchEdgeAction,
     GuiFreeformMatchEdgePickTarget, GuiFreeformMatchEdgeState, GuiShellAction,
 };
-use imgui::Ui;
 
 const WINDOW_TITLE: &str = "Match Edge";
 
@@ -35,16 +33,13 @@ impl Default for FreeformMatchEdgeDialog {
     }
 }
 
-impl DockableWindow for FreeformMatchEdgeDialog {}
+impl crate::dockable_window::DockableWindow for FreeformMatchEdgeDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformMatchEdgeDialog,
+    WINDOW_TITLE
+);
 
 impl FreeformMatchEdgeDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(WINDOW_TITLE, &self.dock)
-    }
-
     pub(crate) fn status_prompt(&self, state: &GuiCommandState) -> Option<&'static str> {
         self.document?;
         let target = state
@@ -80,22 +75,14 @@ impl FreeformMatchEdgeDialog {
             )));
         }
     }
+}
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    FreeformMatchEdgeDialog,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        if this.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
+            this.close(actions);
             return;
         }
         let live = state
@@ -109,32 +96,32 @@ impl FreeformMatchEdgeDialog {
         widget_abi::fit_viewport_properties(ui, WINDOW_TITLE, area, [320.0, height]);
         let _border = crate::theme::property_window_border(ui);
         let mut open = true;
-        Self::dockable_window(ui, WINDOW_TITLE, &mut open).build(|| {
+        FreeformMatchEdgeDialog::dockable_window(ui, WINDOW_TITLE, &mut open).build(|| {
             crate::theme::floating_property_shadow(ui);
             draw_properties_header(
                 ui,
                 icons,
                 WINDOW_TITLE,
                 "##freeform-match-edge-adv",
-                &mut self.presets_shown,
+                &mut this.presets_shown,
                 None,
                 |_| {},
             );
             ui.separator();
-            self.draw_selectors(ui, &live, actions);
+            this.draw_selectors(ui, &live, actions);
             ui.separator();
-            self.draw_tolerance(ui, &live, actions);
+            this.draw_tolerance(ui, &live, actions);
             ui.separator();
-            self.draw_continuity(ui, &live, actions);
+            this.draw_continuity(ui, &live, actions);
             ui.separator();
-            self.draw_footer(ui, &live, actions);
-            self.draw_failure_modal(ui, &live, actions);
+            this.draw_footer(ui, &live, actions);
+            this.draw_failure_modal(ui, &live, actions);
         });
         if !open {
-            self.close(actions);
+            this.close(actions);
         }
     }
-}
+);
 
 #[cfg(test)]
 mod tests {

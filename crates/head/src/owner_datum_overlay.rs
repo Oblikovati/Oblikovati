@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Display only current evaluated work planes; this path never changes the model.
-use super::*;
 use oblikovati_model::{
     feature::{FeatureId, work_geometry::WorkGeometryEvaluation},
     history::DocumentSnapshot,
@@ -11,15 +10,13 @@ use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
 
 pub(super) type DatumBoundsCache = (u64, u64, Option<[[f64; 3]; 2]>);
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) fn datum_planes_for_view_test(
+        &mut self,
+    ) -> Result<crate::HeadDatumPlaneUpdate, String> {
+        self.datum_planes_for_view()
+    }
     pub(super) fn datum_planes_for_view(&mut self) -> Result<crate::HeadDatumPlaneUpdate, String> {
         if let Some(edit) = self.active_sketch_edit() {
             let mut update = crate::HeadDatumPlaneUpdate::default();
@@ -41,6 +38,7 @@ impl<
                     &self.create_features.spatial_sketch.line,
                 );
             }
+            self.append_project_to_3d_preview(&mut update.axes, &mut update.planes);
             return Ok(update);
         }
         let Some(document) = self.active_datum_part()? else {
@@ -61,10 +59,16 @@ impl<
             .session(document)
             .map_err(|error| error.to_string())?;
         let evaluated = self.part_scenes.current(session)?.datum_evaluation();
+        let hovered = self
+            .create_features
+            .work_plane
+            .hovered_browser_datum
+            .and_then(|(doc, id)| (doc == document).then_some(id));
         let mut update = planes_for_snapshot(
             session.snapshot(),
             &evaluated,
             session.selected_browser_feature(),
+            hovered,
             theme,
         )?;
         append_axes_for_snapshot(
@@ -72,6 +76,7 @@ impl<
             session.snapshot(),
             &evaluated,
             session.selected_browser_feature(),
+            hovered,
             bounds,
             theme,
         )?;
@@ -198,6 +203,7 @@ fn planes_for_snapshot(
     snapshot: &DocumentSnapshot,
     evaluated: &WorkGeometryEvaluation,
     selected: Option<FeatureId>,
+    hovered: Option<FeatureId>,
     theme: &ThemeDefinition,
 ) -> Result<crate::HeadDatumPlaneUpdate, String> {
     let mut update = crate::HeadDatumPlaneUpdate::default();
@@ -206,10 +212,17 @@ fn planes_for_snapshot(
             .work_geometry
             .get(id)
             .map_err(|error| error.to_string())?;
-        if !feature.is_visible() {
+        let is_hovered = hovered == Some(id);
+        if !feature.is_visible() && !is_hovered {
             continue;
         }
-        match plane_for_feature(snapshot, feature, frame, selected == Some(id), theme) {
+        match plane_for_feature(
+            snapshot,
+            feature,
+            frame,
+            selected == Some(id) || is_hovered,
+            theme,
+        ) {
             Ok(plane) => update.planes.push(plane),
             Err(cause) => update.declines.push((id, cause)),
         }
@@ -222,6 +235,7 @@ fn append_axes_for_snapshot(
     snapshot: &DocumentSnapshot,
     evaluated: &WorkGeometryEvaluation,
     selected: Option<FeatureId>,
+    hovered: Option<FeatureId>,
     bounds: Option<[[f64; 3]; 2]>,
     theme: &ThemeDefinition,
 ) -> Result<(), String> {
@@ -230,11 +244,12 @@ fn append_axes_for_snapshot(
             .work_geometry
             .get(id)
             .map_err(|error| error.to_string())?;
-        if !feature.is_visible() {
+        let is_hovered = hovered == Some(id);
+        if !feature.is_visible() && !is_hovered {
             continue;
         }
-        let is_selected = selected == Some(id);
-        let color = if is_selected {
+        let is_highlighted = selected == Some(id) || is_hovered;
+        let color = if is_highlighted {
             theme.color(&oblikovati_api::types::TOKEN_PLANE_SELECTED)
         } else {
             Rgba {
@@ -247,8 +262,8 @@ fn append_axes_for_snapshot(
         let axis = ViewportDatumAxis {
             endpoints: super::owner_blend::owner_work_axis::axis_display_endpoints(line, bounds),
             color,
-            width: if is_selected { 2.5 } else { 1.5 },
-            selected: is_selected,
+            width: if is_highlighted { 2.5 } else { 1.5 },
+            selected: is_highlighted,
         };
         match axis.validate() {
             Ok(()) => update.axes.push(axis),
@@ -407,6 +422,7 @@ mod tests {
             &snapshot,
             &evaluated,
             None,
+            None,
             &ThemeDefinition::dark().unwrap(),
         )
         .unwrap();
@@ -443,7 +459,7 @@ mod tests {
             .unwrap();
         let theme = ThemeDefinition::dark().unwrap();
         let overlays =
-            planes_for_snapshot(&snapshot, &evaluated, Some(FeatureId(1)), &theme).unwrap();
+            planes_for_snapshot(&snapshot, &evaluated, Some(FeatureId(1)), None, &theme).unwrap();
         assert!(overlays.declines.is_empty());
         let overlays = overlays.planes;
         assert_eq!(overlays.len(), 1);
@@ -454,6 +470,14 @@ mod tests {
         assert_eq!(
             overlays[0].fill,
             theme.color(&oblikovati_api::types::TOKEN_PLANE_FILL)
+        );
+        // Hovering a hidden work plane in the model browser highlights it in the viewport (#4194).
+        let hovered =
+            planes_for_snapshot(&snapshot, &evaluated, None, Some(FeatureId(2)), &theme).unwrap();
+        assert_eq!(hovered.planes.len(), 2);
+        assert_eq!(
+            hovered.planes[1].border,
+            theme.color(&oblikovati_api::types::TOKEN_PLANE_SELECTED)
         );
     }
 }

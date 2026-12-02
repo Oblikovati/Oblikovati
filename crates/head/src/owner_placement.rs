@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     history::{
@@ -67,15 +66,7 @@ impl PlacementFailure {
         }
     }
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn resolved_placement_preview(
         &mut self,
         tool: &crate::placement_input::SketchPlacementState,
@@ -137,7 +128,9 @@ impl<
         if self.needs_dimension_choice_preview(document, locks.iter().any(Option::is_some))? {
             self.preview_placement_candidate(document, sketch, recipe, locks)?;
         }
-        self.commit_placement_candidate(document, sketch, recipe, locks)
+        let report = self.commit_placement_candidate(document, sketch, recipe, locks)?;
+        self.apply_creation_format_to_members(document, sketch, &report.members);
+        Ok(report)
     }
     fn needs_dimension_choice_preview(
         &self,
@@ -227,11 +220,7 @@ impl<
         document: u64,
     ) -> Result<Option<oblikovati_session::part_evaluation::CurrentPartDatums>, String> {
         use oblikovati_automation::PartUpdateAccess;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if !oblikovati_automation::requires_part_replay(session.snapshot()) {
             return Ok(None);
         }
@@ -294,11 +283,19 @@ impl<
         if self.needs_dimension_choice_preview(document, input.locks.iter().any(Option::is_some))? {
             self.try_preview_sketch_line_chain(document, sketch, input)?;
         }
-        self.files
+        let report = self
+            .files
             .commands(document)
             .map_err(|e| PlacementFailure::Other(e.to_string()))?
             .create_inferred_sketch_line_chain(sketch, input)
-            .map_err(line_failure)
+            .map_err(line_failure)?;
+        let created: Vec<_> = report
+            .lines
+            .iter()
+            .map(|line| line.primitive.entity)
+            .collect();
+        self.apply_creation_format_to_members(document, sketch, &created);
+        Ok(report)
     }
 }
 pub(super) fn placement_preview_packet(

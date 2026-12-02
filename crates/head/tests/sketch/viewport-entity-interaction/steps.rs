@@ -337,3 +337,24 @@ mod ready_hover_perf;
 #[cfg(target_os = "linux")]
 #[path = "rectangle_menu.rs"]
 mod rectangle_menu;
+
+#[path = "arc_dimensions.rs"]
+mod arc_dimensions;
+#[path = "constraints.rs"]
+mod constraints;
+#[path = "crossing_curves.rs"]
+mod crossing_curves;
+#[path = "dimensions.rs"]
+pub(in crate::native::gui_loop_tests::application_bdd) mod dimensions;
+#[path = "ellipse_and_circle.rs"]
+mod ellipse_and_circle;
+#[path = "helpers.rs"]
+mod helpers;
+#[path = "hover_and_selection.rs"]
+pub(in crate::native::gui_loop_tests::application_bdd) mod hover_and_selection;
+#[path = "junctions_and_choosers.rs"]
+pub(in crate::native::gui_loop_tests::application_bdd) mod junctions_and_choosers;
+#[path = "relations_and_curves.rs"]
+mod relations_and_curves;
+#[path = "tools_and_cancel.rs"]
+pub(in crate::native::gui_loop_tests::application_bdd) mod tools_and_cancel;

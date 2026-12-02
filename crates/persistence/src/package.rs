@@ -58,6 +58,7 @@ mod snapshot;
 pub use sketches::RestoredDocumentSketches;
 pub use snapshot::{ParameterPackageTarget, SnapshotPackageError};
 mod validation;
+pub(crate) mod yaml_graph;
 pub(crate) mod yaml_write_guard;
 pub use oblikovati_model::resource::{DocumentResource as PackageResource, ResourceContents};
 pub use save::{PackageSaveError, PackageSaveTarget};
@@ -103,7 +104,7 @@ impl DocumentPackage {
                 "legacy ZIP input: expected schema-2 YAML".into(),
             ));
         }
-        let root: Mapping = serde_yaml_ng::from_slice(encoded).map_err(codec_error)?;
+        let root = yaml_graph::parse_package_root(encoded)?;
         validation::validate_root(&root)?;
         let manifest: PackageManifest =
             serde_yaml_ng::from_value(Value::Mapping(root.clone())).map_err(codec_error)?;

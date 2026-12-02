@@ -205,71 +205,33 @@ impl SplitDialog {
                 GuiShellAction::Split(GuiSplitAction::Commit(Box::new(req.clone())))
                     .dispatchable(state)
             });
-        let can_ok = ready_request.is_some();
-        if crate::theme::property_accept(ui, can_ok)
-            && let Some(req) = ready_request.clone()
-        {
-            self.submitted = Some(req.clone());
-            self.reopen_after_commit = false;
-            actions.push(GuiShellAction::Split(GuiSplitAction::Commit(Box::new(req))));
-        }
-        ui.same_line_with_spacing(0.0, 6.0);
-        if crate::theme::property_cancel(ui)
-            || (!popup_active
-                && ui.is_window_focused()
-                && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
-        {
+        if crate::feature_properties::feature_controls::handle_commit_footer(
+            ui,
+            ready_request,
+            None,
+            &mut self.submitted,
+            &mut self.reopen_after_commit,
+            |_| {},
+            (false, popup_active, "+"),
+            actions,
+            |req| GuiShellAction::Split(GuiSplitAction::Commit(Box::new(req))),
+        ) {
             self.close(actions);
-            return;
-        }
-        let plus_w = 28.0;
-        let right = ui.window_content_region_max()[0] - plus_w;
-        if right > ui.cursor_pos()[0] + 6.0 {
-            ui.same_line_with_spacing(0.0, 0.0);
-            ui.set_cursor_pos([right, ui.cursor_pos()[1]]);
-        } else {
-            ui.same_line_with_spacing(0.0, 6.0);
-        }
-        let _disabled = ui.begin_disabled(ready_request.is_none());
-        if widget_abi::button(ui, "+", [plus_w, 0.0])
-            && let Some(req) = ready_request
-        {
-            self.submitted = Some(req.clone());
-            self.reopen_after_commit = true;
-            actions.push(GuiShellAction::Split(GuiSplitAction::Commit(Box::new(req))));
         }
     }
 }
 
-fn selector_pill(ui: &Ui, label: &str, selected: bool, active: bool, size: [f32; 2]) -> bool {
-    let color = if active {
-        [0.24, 0.44, 0.78, 1.0]
-    } else if selected {
-        [0.20, 0.34, 0.56, 1.0]
-    } else {
-        [0.28, 0.28, 0.31, 1.0]
-    };
-    let _bg = widget_abi::push_style_color(ui, imgui::StyleColor::Button, color);
-    widget_abi::button(ui, label, size)
-}
+use crate::feature_properties::part_dialog::feature_selector_pill as selector_pill;
 
 fn side_toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
-    let color = selected.then(|| {
-        widget_abi::push_style_color(ui, imgui::StyleColor::Button, [0.26, 0.36, 0.68, 1.0])
-    });
-    let clicked = widget_abi::button(ui, label, size);
-    drop(color);
-    clicked
+    crate::feature_properties::feature_controls::toggle_button(ui, label, selected, false, size)
 }
 
 pub(super) fn parse_browser_plane_tool(reference: &str) -> Option<SplitTool> {
     let trimmed = reference.trim();
-    if let Some(raw_id) = trimmed.strip_prefix("datum/v1/")
-        && let Ok(id) = raw_id.parse::<u64>()
+    if let Some(id) = oblikovati_model::identity::DatumReference::parse_browser_feature_id(trimmed)
     {
-        return Some(SplitTool::WorkPlane(oblikovati_model::feature::FeatureId(
-            id,
-        )));
+        return Some(SplitTool::WorkPlane(id));
     }
     let lower = trimmed.to_ascii_lowercase();
     if lower.contains("xy") {

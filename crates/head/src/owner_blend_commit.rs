@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Commit helper for edited Fillet features.
-use super::*;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn commit_edited_fillet(
         &mut self,
         request: &oblikovati_gui::GuiFilletEditRequest,

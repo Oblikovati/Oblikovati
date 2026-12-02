@@ -2,11 +2,13 @@
 mod boundary;
 pub(crate) mod intersecting;
 mod intersecting_cells;
+mod prefetch;
 pub(crate) mod profile_decline;
 mod profile_offset;
 mod profile_pick;
 mod region_cache;
 pub(crate) mod regions;
+pub use prefetch::with_prewarmed_sketch_regions;
 pub use profile_offset::offset_sketch_profile;
 pub use profile_pick::{
     SketchProfilePickTarget, pick_sketch_profile, pick_sketch_profile_with_triangles,

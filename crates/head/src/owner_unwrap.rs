@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Face chaining, alignment vertex discovery, preview, edit seeds, and commit for Unwrap.
-use super::*;
 use oblikovati_automation::{
     PreparedUnwrap, UnwrapInputs, build_unwrap_definition, prepare_unwrap_definition,
     replace_unwrap, sweep_boolean_target,
@@ -67,15 +66,7 @@ pub(in crate::owner) fn edit_seeds(
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_unwrap_preview(
         &self,
         document: u64,
@@ -166,16 +157,7 @@ impl<
     }
 
     fn require_unwrap_generation(&self, request: &GuiUnwrapRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("unwrap: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "unwrap")
     }
 
     fn resolve_unwrap_face_pick(
@@ -257,12 +239,7 @@ impl<
         };
         match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_unwrap_definition(snapshot, inputs)
                     .map_err(|cause| cause.to_string())?;
                 if request.preview_hidden {
@@ -284,33 +261,10 @@ impl<
                 if request.preview_hidden {
                     self.clear_extrusion_preview();
                 } else {
-                    let session = self
-                        .files
-                        .workspace()
-                        .session(request.document)
-                        .map_err(|cause| cause.to_string())?;
-                    let projection = session
-                        .preview_projected(
-                            |candidate, _| replace_unwrap(candidate, id, edited.clone()),
-                            |candidate, ()| {
-                                Ok(self.part_scenes.project_feature_edit(
-                                    &self.files,
-                                    request.document,
-                                    candidate,
-                                    id,
-                                ))
-                            },
-                        )
-                        .map_err(|cause| cause.to_string())?;
+                    let projection = self.preview_edit_feature_projection(request.document, id, |candidate, _| replace_unwrap(candidate, id, edited.clone()))?;
                     match projection {
                         Ok(scene) => {
-                            self.extrusion_preview = Some((
-                                request.document,
-                                request.generation,
-                                scene,
-                                super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                            ));
-                            self.part_scenes.invalidate_presentation();
+                            self.set_replacement_preview(request.document, request.generation, scene);
                         }
                         Err(cause) => return Err(cause.to_string()),
                     }
@@ -326,24 +280,10 @@ impl<
     fn commit_unwrap(&mut self, document: u64, commit: UnwrapCommit) -> Result<(), String> {
         match commit {
             UnwrapCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Unwrap",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Unwrap", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             UnwrapCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Unwrap",
-                    |snapshot, _| replace_unwrap(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Unwrap", |snapshot, _| replace_unwrap(snapshot, id, *definition))?;
             }
         }
         Ok(())
@@ -351,26 +291,9 @@ impl<
 }
 
 fn hex_encode(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
+    crate::owner::owner_shared::encode_hex_key(bytes)
 }
 
 fn decode_hex(raw: &str) -> Result<Vec<u8>, String> {
-    let trimmed = raw.trim();
-    if !trimmed.len().is_multiple_of(2) {
-        return Err("unwrap target body: expected even-length hex key".into());
-    }
-    let mut bytes = Vec::with_capacity(trimmed.len() / 2);
-    for pair in trimmed.as_bytes().as_chunks::<2>().0 {
-        let text = std::str::from_utf8(pair)
-            .map_err(|_| "unwrap target body: expected ASCII hex".to_string())?;
-        let byte = u8::from_str_radix(text, 16)
-            .map_err(|_| "unwrap target body: expected hex digits".to_string())?;
-        bytes.push(byte);
-    }
-    Ok(bytes)
+    crate::owner::owner_shared::decode_hex_key(raw)
 }

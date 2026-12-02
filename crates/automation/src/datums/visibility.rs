@@ -6,10 +6,10 @@ pub(super) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     files: &mut FileWorkspace<O, W, F>,
     args: SetWorkFeatureVisibleArgs,
 ) -> Result<Vec<u8>, Error> {
-    let (document, snapshot) = datum_snapshot(files)?;
+    let (document, guid, snapshot) = datum_snapshot(files)?;
     let origin = origin_item(&args.ref_);
     let id = if origin.is_none() {
-        Some(reference::decode_reference(snapshot, &args.ref_)?)
+        Some(reference::decode_reference(guid, snapshot, &args.ref_)?)
     } else {
         None
     };

@@ -2,15 +2,7 @@
 //! Write the text recipe before updating the editor's session-only preset association.
 use super::*;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn commit_text_candidate(
         &mut self,
         tool: &mut SketchTextTool,

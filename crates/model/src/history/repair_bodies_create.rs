@@ -2,9 +2,7 @@
 //! Append and update Repair Bodies features on a Part candidate snapshot (#3918).
 use super::super::*;
 use crate::feature::{
-    AuthoredFeature, FeatureId,
-    part::{PartFeatureDefinition, PartFeatureProgramError},
-    repair_bodies::RepairBodiesDefinition,
+    FeatureId, part::PartFeatureDefinition, repair_bodies::RepairBodiesDefinition,
 };
 
 impl DocumentSnapshot {
@@ -16,20 +14,13 @@ impl DocumentSnapshot {
         definition: RepairBodiesDefinition,
         ids: &mut RecipeReservations<'_>,
     ) -> Result<FeatureId, HistoryError> {
-        let id = ids.allocate_feature().map_err(HistoryError::Identity)?;
         let reads = definition.reads();
-        self.work_geometry
-            .append(AuthoredFeature::new(
-                id,
-                name,
-                PartFeatureDefinition::RepairBodies(Box::new(definition)),
-                reads,
-            ))
-            .map_err(|cause| HistoryError::PartProgram(PartFeatureProgramError::Sequence(cause)))?;
-        if let Some(states) = &mut self.model_states {
-            states.register_feature(id.0);
-        }
-        Ok(id)
+        self.create_body_feature(
+            name,
+            PartFeatureDefinition::RepairBodies(Box::new(definition)),
+            reads,
+            ids,
+        )
     }
 
     /// Replace an existing Repair Bodies definition in place while preserving feature identity.
@@ -40,13 +31,10 @@ impl DocumentSnapshot {
         definition: RepairBodiesDefinition,
     ) -> Result<(), HistoryError> {
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::RepairBodies(Box::new(definition)),
-                reads,
-            )
-            .map(|_| ())
-            .map_err(|cause| HistoryError::PartProgram(PartFeatureProgramError::Sequence(cause)))
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::RepairBodies(Box::new(definition)),
+            reads,
+        )
     }
 }

@@ -3,18 +3,21 @@ use super::*;
 type DatumEntry = AuthoredFeature<WorkGeometryDefinition>;
 
 pub(super) fn axes(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     request: ListWorkAxesArgs,
 ) -> Result<Vec<u8>, Error> {
-    axes_evaluated(snapshot, request, &evaluate(snapshot)?)
+    axes_evaluated(guid, snapshot, request, &evaluate(snapshot)?)
 }
 pub(super) fn axes_evaluated(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     request: ListWorkAxesArgs,
     evaluation: &WorkGeometryEvaluation,
 ) -> Result<Vec<u8>, Error> {
     require_local_occurrence(request.occurrence.as_deref())?;
     let axes = rows_with_evaluation(
+        guid,
         snapshot,
         DatumCollection::Axes,
         request.include_construction,
@@ -25,18 +28,21 @@ pub(super) fn axes_evaluated(
     encode(&ListWorkAxesResult { axes: Some(axes) })
 }
 pub(super) fn points(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     request: ListWorkPointsArgs,
 ) -> Result<Vec<u8>, Error> {
-    points_evaluated(snapshot, request, &evaluate(snapshot)?)
+    points_evaluated(guid, snapshot, request, &evaluate(snapshot)?)
 }
 pub(super) fn points_evaluated(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     request: ListWorkPointsArgs,
     evaluation: &WorkGeometryEvaluation,
 ) -> Result<Vec<u8>, Error> {
     require_local_occurrence(request.occurrence.as_deref())?;
     let points = rows_with_evaluation(
+        guid,
         snapshot,
         DatumCollection::Points,
         request.include_construction,
@@ -48,9 +54,15 @@ pub(super) fn points_evaluated(
         points: Some(points),
     })
 }
-type DatumProjection<T> =
-    fn(&DocumentSnapshot, &DatumEntry, i64, &WorkGeometryEvaluation) -> Result<T, Error>;
+type DatumProjection<T> = fn(
+    DocumentGuid,
+    &DocumentSnapshot,
+    &DatumEntry,
+    i64,
+    &WorkGeometryEvaluation,
+) -> Result<T, Error>;
 pub(super) fn rows_with_evaluation<T>(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     collection: DatumCollection,
     include: bool,
@@ -64,7 +76,7 @@ pub(super) fn rows_with_evaluation<T>(
             continue;
         }
         let position = wire_index(index, prefix)?;
-        rows.push(project(snapshot, feature, position, evaluation)?);
+        rows.push(project(guid, snapshot, feature, position, evaluation)?);
     }
     Ok(rows)
 }
@@ -85,12 +97,13 @@ pub(super) fn evaluate(snapshot: &DocumentSnapshot) -> Result<WorkGeometryEvalua
         .map_err(api_error)
 }
 fn axis_info(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     feature: &DatumEntry,
     index: i64,
     evaluation: &WorkGeometryEvaluation,
 ) -> Result<WorkAxisInfo, Error> {
-    let mut info = axis_identity(snapshot, feature, index)?;
+    let mut info = axis_identity(guid, snapshot, feature, index)?;
     let geometry = evaluation.axis(feature.id());
     info.healthy = geometry.is_ok();
     info.reason = health::reason(evaluation, feature.id(), geometry.as_ref().err())?;
@@ -99,13 +112,14 @@ fn axis_info(
     Ok(info)
 }
 fn axis_identity(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     feature: &DatumEntry,
     index: i64,
 ) -> Result<WorkAxisInfo, Error> {
     Ok(WorkAxisInfo {
         index,
-        ref_: reference::encode_reference(snapshot, feature.id())?,
+        ref_: reference::encode_reference(guid, snapshot, feature.id())?,
         name: feature.name().into(),
         kind: constructor_kind(feature.definition().clone())?,
         construction: feature.is_construction_datum(),
@@ -113,12 +127,13 @@ fn axis_identity(
     })
 }
 fn point_info(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     feature: &DatumEntry,
     index: i64,
     evaluation: &WorkGeometryEvaluation,
 ) -> Result<WorkPointInfo, Error> {
-    let mut info = point_identity(snapshot, feature, index)?;
+    let mut info = point_identity(guid, snapshot, feature, index)?;
     let geometry = evaluation.point(feature.id());
     info.healthy = geometry.is_ok();
     info.reason = health::reason(evaluation, feature.id(), geometry.as_ref().err())?;
@@ -126,13 +141,14 @@ fn point_info(
     Ok(info)
 }
 fn point_identity(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     feature: &DatumEntry,
     index: i64,
 ) -> Result<WorkPointInfo, Error> {
     Ok(WorkPointInfo {
         index,
-        ref_: reference::encode_reference(snapshot, feature.id())?,
+        ref_: reference::encode_reference(guid, snapshot, feature.id())?,
         name: feature.name().into(),
         kind: constructor_kind(feature.definition().clone())?,
         visible: feature.is_visible(),
@@ -160,19 +176,21 @@ fn work_point_kind(
         Construction::OnVertex(_) => WORK_POINT_ON_POINT.0.into_owned(),
         Construction::LoopCenter(_) => "loop-center".into(),
         Construction::Grounded(_) => WORK_POINT_POSITION.0.into_owned(),
-        Construction::TwoLines { .. } => "two-lines".into(),
-        Construction::PlaneAndLine { .. } => "plane-and-line".into(),
-        Construction::ThreePlanes(_) => "three-planes".into(),
+        Construction::TwoLines { .. } => WORK_POINT_TWO_LINES.0.into_owned(),
+        Construction::PlaneAndLine { .. } => WORK_POINT_PLANE_AXIS_INTERSECTION.0.into_owned(),
+        Construction::ThreePlanes(_) => WORK_POINT_THREE_PLANES.0.into_owned(),
     }
 }
 pub(super) fn creation_reply(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     id: FeatureId,
     collection: DatumCollection,
 ) -> Result<Vec<u8>, Error> {
-    creation_reply_with_evaluation(snapshot, id, collection, &evaluate(snapshot)?)
+    creation_reply_with_evaluation(guid, snapshot, id, collection, &evaluate(snapshot)?)
 }
 pub(super) fn creation_reply_with_evaluation(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     id: FeatureId,
     collection: DatumCollection,
@@ -185,10 +203,12 @@ pub(super) fn creation_reply_with_evaluation(
     let index = wire_index(position, collection.origin_count())?;
     match collection {
         DatumCollection::Planes => {
-            super::planes::creation_reply(snapshot, feature, index, evaluation)
+            super::planes::creation_reply(guid, snapshot, feature, index, evaluation)
         }
-        DatumCollection::Axes => axis_reply(axis_info(snapshot, feature, index, evaluation)?),
-        DatumCollection::Points => point_reply(point_info(snapshot, feature, index, evaluation)?),
+        DatumCollection::Axes => axis_reply(axis_info(guid, snapshot, feature, index, evaluation)?),
+        DatumCollection::Points => {
+            point_reply(point_info(guid, snapshot, feature, index, evaluation)?)
+        }
     }
 }
 fn axis_reply(info: WorkAxisInfo) -> Result<Vec<u8>, Error> {

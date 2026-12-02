@@ -1,6 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::GuiExtrudeReferenceExtent;
+use crate::{GuiExtrudeEndCondition, GuiExtrudeReferenceExtent};
 use imgui::{StyleColor, Ui};
+#[path = "extrude_reference_widgets.rs"]
+mod widgets;
+use widgets::{draw_body_picker, extent_combo};
+
+const TERMINATIONS: [&str; 7] = [
+    "Distance",
+    "To Face",
+    "Through All",
+    "Up to Next",
+    "Offset from Surface",
+    "Up to Vertex",
+    "Up to Body",
+];
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum ExtentMode {
@@ -8,31 +21,84 @@ enum ExtentMode {
     Distance,
     DistanceFromPlane,
     ThroughAll,
+    UpToNext,
     ToFace,
+    OffsetFromSurface,
+    UpToVertex,
+    UpToBody,
     FromTo,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum SecondMode {
+    #[default]
+    Blind,
+    ThroughAll,
+    UpToNext,
+    UpToSurface,
+    OffsetFromSurface,
+    UpToVertex,
+    UpToBody,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Slot {
     From,
     To,
+    To2,
 }
 
-#[derive(Default)]
 pub(super) struct ReferenceDraft {
     mode: ExtentMode,
     from: Option<String>,
     to: Option<String>,
+    offset: String,
+    reverse_offset: bool,
+    vertex: String,
+    body: Option<String>,
+    second_enabled: bool,
+    second_mode: SecondMode,
+    second_distance: String,
+    second_to: Option<String>,
+    second_offset: String,
+    second_reverse_offset: bool,
+    second_vertex: String,
+    second_body: Option<String>,
     active: Option<Slot>,
     changed_by_pick: bool,
 }
 
+impl Default for ReferenceDraft {
+    fn default() -> Self {
+        Self {
+            mode: ExtentMode::Distance,
+            from: None,
+            to: None,
+            offset: "5 mm".into(),
+            reverse_offset: false,
+            vertex: "0, 0, 10".into(),
+            body: None,
+            second_enabled: false,
+            second_mode: SecondMode::Blind,
+            second_distance: "5 mm".into(),
+            second_to: None,
+            second_offset: "5 mm".into(),
+            second_reverse_offset: false,
+            second_vertex: "0, 0, -10".into(),
+            second_body: None,
+            active: None,
+            changed_by_pick: false,
+        }
+    }
+}
+
 impl ReferenceDraft {
     pub(super) fn numeric(&self) -> bool {
-        matches!(
-            self.mode,
-            ExtentMode::Distance | ExtentMode::DistanceFromPlane
-        )
+        !self.second_enabled
+            && matches!(
+                self.mode,
+                ExtentMode::Distance | ExtentMode::DistanceFromPlane
+            )
     }
 
     pub(super) fn needs_start_plane(&self) -> bool {
@@ -40,10 +106,27 @@ impl ReferenceDraft {
     }
 
     pub(super) fn through_all(&self) -> bool {
-        self.mode == ExtentMode::ThroughAll
+        !self.second_enabled && self.mode == ExtentMode::ThroughAll
     }
 
-    pub(super) fn request(&self) -> Option<GuiExtrudeReferenceExtent> {
+    pub(super) fn request(&self, distance: &str) -> Option<GuiExtrudeReferenceExtent> {
+        let wants_directional = self.second_enabled
+            || matches!(
+                self.mode,
+                ExtentMode::UpToNext
+                    | ExtentMode::OffsetFromSurface
+                    | ExtentMode::UpToVertex
+                    | ExtentMode::UpToBody
+            );
+        if wants_directional {
+            let first = self.first_condition(distance)?;
+            let second = if self.second_enabled {
+                Some(self.second_condition()?)
+            } else {
+                None
+            };
+            return Some(GuiExtrudeReferenceExtent::Directional { first, second });
+        }
         match self.mode {
             ExtentMode::Distance => None,
             ExtentMode::DistanceFromPlane => Some(GuiExtrudeReferenceExtent::DistanceFromPlane {
@@ -57,12 +140,47 @@ impl ReferenceDraft {
                 from: self.from.clone()?,
                 to: self.to.clone()?,
             }),
+            _ => None,
         }
+    }
+
+    fn first_condition(&self, distance: &str) -> Option<GuiExtrudeEndCondition> {
+        let mode = match self.mode {
+            ExtentMode::Distance | ExtentMode::DistanceFromPlane => SecondMode::Blind,
+            ExtentMode::ThroughAll => SecondMode::ThroughAll,
+            ExtentMode::UpToNext => SecondMode::UpToNext,
+            ExtentMode::ToFace | ExtentMode::FromTo => SecondMode::UpToSurface,
+            ExtentMode::OffsetFromSurface => SecondMode::OffsetFromSurface,
+            ExtentMode::UpToVertex => SecondMode::UpToVertex,
+            ExtentMode::UpToBody => SecondMode::UpToBody,
+        };
+        end_condition(
+            mode,
+            distance,
+            &self.to,
+            &self.offset,
+            self.reverse_offset,
+            &self.vertex,
+            &self.body,
+        )
+    }
+
+    fn second_condition(&self) -> Option<GuiExtrudeEndCondition> {
+        end_condition(
+            self.second_mode,
+            &self.second_distance,
+            &self.second_to,
+            &self.second_offset,
+            self.second_reverse_offset,
+            &self.second_vertex,
+            &self.second_body,
+        )
     }
 
     pub(super) fn clear_picks(&mut self) {
         self.from = None;
         self.to = None;
+        self.second_to = None;
         self.active = None;
         self.changed_by_pick = false;
     }
@@ -78,13 +196,20 @@ impl ReferenceDraft {
         let target = match slot {
             Slot::From => &mut self.from,
             Slot::To => &mut self.to,
+            Slot::To2 => &mut self.second_to,
         };
         self.changed_by_pick |= target.as_ref() != Some(&face);
         *target = Some(face);
     }
 
-    pub(super) fn draw(&mut self, ui: &Ui, through_all_available: bool) -> bool {
-        let before = self.mode;
+    pub(super) fn draw(
+        &mut self,
+        ui: &Ui,
+        through_all_available: bool,
+        bodies: &[crate::GuiBrowserBody],
+    ) -> bool {
+        let before = (self.mode, self.second_enabled, self.second_mode);
+        let mut edited = false;
         self.draw_extent_modes(ui, through_all_available);
         if matches!(
             self.mode,
@@ -92,10 +217,39 @@ impl ReferenceDraft {
         ) {
             self.draw_target(ui, Slot::From);
         }
-        if matches!(self.mode, ExtentMode::ToFace | ExtentMode::FromTo) {
+        if matches!(
+            self.mode,
+            ExtentMode::ToFace | ExtentMode::FromTo | ExtentMode::OffsetFromSurface
+        ) {
             self.draw_target(ui, Slot::To);
         }
-        std::mem::take(&mut self.changed_by_pick) || self.mode != before
+        if self.mode == ExtentMode::OffsetFromSurface {
+            crate::theme::property_label(ui, "Offset");
+            edited |= ui.input_text("##extrude-offset1", &mut self.offset).build();
+            edited |= ui.checkbox("Reverse offset", &mut self.reverse_offset);
+        }
+        if self.mode == ExtentMode::UpToVertex {
+            crate::theme::property_label(ui, "Vertex");
+            edited |= ui
+                .input_text("##extrude-vertex1", &mut self.vertex)
+                .hint("x, y, z")
+                .build();
+        }
+        if self.mode == ExtentMode::UpToBody {
+            edited |=
+                draw_body_picker(ui, "Target Body", "##extrude-body1", &mut self.body, bodies);
+        }
+        if self.mode != ExtentMode::FromTo {
+            edited |= ui.checkbox("Direction 2", &mut self.second_enabled);
+            if self.second_enabled {
+                edited |= self.draw_direction_two(ui, through_all_available, bodies);
+            }
+        } else {
+            self.second_enabled = false;
+        }
+        std::mem::take(&mut self.changed_by_pick)
+            || edited
+            || (self.mode, self.second_enabled, self.second_mode) != before
     }
 
     fn draw_extent_modes(&mut self, ui: &Ui, through_all_available: bool) {
@@ -121,16 +275,15 @@ impl ReferenceDraft {
         crate::theme::property_label(ui, "Termination");
         let to = match self.mode {
             ExtentMode::Distance | ExtentMode::DistanceFromPlane => 0,
+            ExtentMode::ToFace | ExtentMode::FromTo => 1,
             ExtentMode::ThroughAll => 2,
-            _ => 1,
+            ExtentMode::UpToNext => 3,
+            ExtentMode::OffsetFromSurface => 4,
+            ExtentMode::UpToVertex => 5,
+            ExtentMode::UpToBody => 6,
         };
-        match extent_combo(
-            ui,
-            "##extrude-termination",
-            to,
-            ["Distance", "To Face", "Through All"],
-            [true, true, through_all_available],
-        ) {
+        let enabled = [true, true, through_all_available, true, true, true, true];
+        match extent_combo(ui, "##extrude-termination", to, TERMINATIONS, enabled) {
             Some(0) if self.mode == ExtentMode::FromTo => {
                 self.set_mode(ExtentMode::DistanceFromPlane)
             }
@@ -140,8 +293,81 @@ impl ReferenceDraft {
             }
             Some(1) => self.set_mode(ExtentMode::ToFace),
             Some(2) => self.set_mode(ExtentMode::ThroughAll),
+            Some(3) => self.set_mode(ExtentMode::UpToNext),
+            Some(4) => self.set_mode(ExtentMode::OffsetFromSurface),
+            Some(5) => self.set_mode(ExtentMode::UpToVertex),
+            Some(6) => self.set_mode(ExtentMode::UpToBody),
             _ => {}
         }
+    }
+
+    fn draw_direction_two(
+        &mut self,
+        ui: &Ui,
+        through_all_available: bool,
+        bodies: &[crate::GuiBrowserBody],
+    ) -> bool {
+        let mut edited = false;
+        crate::theme::property_label(ui, "Termination 2");
+        let sel = match self.second_mode {
+            SecondMode::Blind => 0,
+            SecondMode::UpToSurface => 1,
+            SecondMode::ThroughAll => 2,
+            SecondMode::UpToNext => 3,
+            SecondMode::OffsetFromSurface => 4,
+            SecondMode::UpToVertex => 5,
+            SecondMode::UpToBody => 6,
+        };
+        let enabled = [true, true, through_all_available, true, true, true, true];
+        if let Some(next) = extent_combo(ui, "##extrude-termination-2", sel, TERMINATIONS, enabled)
+        {
+            self.second_mode = match next {
+                0 => SecondMode::Blind,
+                1 => SecondMode::UpToSurface,
+                2 => SecondMode::ThroughAll,
+                3 => SecondMode::UpToNext,
+                4 => SecondMode::OffsetFromSurface,
+                5 => SecondMode::UpToVertex,
+                _ => SecondMode::UpToBody,
+            };
+            self.active = None;
+            edited = true;
+        }
+        match self.second_mode {
+            SecondMode::Blind => {
+                crate::theme::property_label(ui, "Distance 2");
+                edited |= ui
+                    .input_text("##extrude-distance-2", &mut self.second_distance)
+                    .build();
+            }
+            SecondMode::UpToSurface => self.draw_target(ui, Slot::To2),
+            SecondMode::OffsetFromSurface => {
+                self.draw_target(ui, Slot::To2);
+                crate::theme::property_label(ui, "Offset 2");
+                edited |= ui
+                    .input_text("##extrude-offset2", &mut self.second_offset)
+                    .build();
+                edited |= ui.checkbox("Reverse offset 2", &mut self.second_reverse_offset);
+            }
+            SecondMode::UpToVertex => {
+                crate::theme::property_label(ui, "Vertex 2");
+                edited |= ui
+                    .input_text("##extrude-vertex2", &mut self.second_vertex)
+                    .hint("x, y, z")
+                    .build();
+            }
+            SecondMode::UpToBody => {
+                edited |= draw_body_picker(
+                    ui,
+                    "Target Body 2",
+                    "##extrude-body2",
+                    &mut self.second_body,
+                    bodies,
+                );
+            }
+            SecondMode::ThroughAll | SecondMode::UpToNext => {}
+        }
+        edited
     }
 
     pub(super) fn through_all_control(
@@ -177,11 +403,14 @@ impl ReferenceDraft {
         let (label, face, id) = match slot {
             Slot::From => ("From", &self.from, "extrude-from-face"),
             Slot::To => ("To", &self.to, "extrude-to-face"),
+            Slot::To2 => ("To 2", &self.second_to, "extrude-to-face-2"),
         };
         crate::theme::property_label(ui, label);
         let caption = match face.as_deref() {
             Some(reference)
-                if reference.starts_with("origin/plane/") || reference.starts_with("datum/v1/") =>
+                if reference.starts_with("origin/plane/")
+                    || reference.starts_with("datum/v2/")
+                    || reference.starts_with("datum/v1/") =>
             {
                 "Work Plane"
             }
@@ -208,21 +437,37 @@ impl super::ExtrudeDialog {
     }
 }
 
-// Selecting the already active row only dismisses the popup.
-fn extent_combo<const N: usize>(
-    ui: &Ui,
-    id: &str,
-    selected: usize,
-    labels: [&str; N],
-    enabled: [bool; N],
-) -> Option<usize> {
-    let _combo = ui.begin_combo(id, labels[selected])?;
-    labels.into_iter().enumerate().find_map(|(index, label)| {
-        (ui.selectable_config(label)
-            .selected(index == selected)
-            .disabled(!enabled[index])
-            .build()
-            && index != selected)
-            .then_some(index)
-    })
+fn end_condition(
+    mode: SecondMode,
+    distance: &str,
+    to: &Option<String>,
+    offset: &str,
+    reverse_offset: bool,
+    vertex: &str,
+    body: &Option<String>,
+) -> Option<GuiExtrudeEndCondition> {
+    use GuiExtrudeEndCondition as C;
+    match mode {
+        SecondMode::Blind => (!distance.trim().is_empty()).then(|| C::Blind {
+            distance: distance.to_owned(),
+        }),
+        SecondMode::ThroughAll => Some(C::ThroughAll),
+        SecondMode::UpToNext => Some(C::UpToNext),
+        SecondMode::UpToSurface => Some(C::UpToSurface {
+            target: to.clone()?,
+        }),
+        SecondMode::OffsetFromSurface => (!offset.trim().is_empty()).then(|| {
+            Some(C::OffsetFromSurface {
+                target: to.clone()?,
+                offset: offset.to_owned(),
+                reverse_offset,
+            })
+        })?,
+        SecondMode::UpToVertex => (!vertex.trim().is_empty()).then(|| C::UpToVertex {
+            point: vertex.to_owned(),
+        }),
+        SecondMode::UpToBody => Some(C::UpToBody {
+            target: body.clone(),
+        }),
+    }
 }

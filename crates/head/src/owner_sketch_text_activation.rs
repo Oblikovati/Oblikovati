@@ -2,15 +2,7 @@
 //! Enter the existing text editor from an unobstructed canvas activation.
 use super::*;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn activate_existing_text_at(
         &mut self,
         pixel: [i32; 2],
@@ -35,12 +27,7 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<Option<SketchEntityId>, String> {
-        let snapshot = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(edit.document)?;
         let sketch = snapshot
             .sketches
             .get(edit.sketch)

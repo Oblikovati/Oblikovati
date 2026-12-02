@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared dockable Feature Properties shell controls (`@inherits_common_feature_properties`).
+pub(crate) mod fastener_common;
+pub(crate) mod feature_controls;
+pub(crate) mod file_picker;
+pub(crate) mod freeform;
+pub(crate) mod freeform_macros;
+pub(crate) mod part_action_macros;
+pub(crate) mod part_dialog;
+pub(crate) mod part_dialog_macros;
 pub(crate) mod presets;
 pub(crate) mod selector;
 
@@ -9,6 +17,71 @@ use imgui::{StyleColor, Ui};
 use oblikovati_model::feature::sketch_prism::PrismBoolean;
 pub(crate) use presets::SessionPresets;
 pub(crate) use selector::SelectorStyle;
+
+/// Standard viewport workspace area + ribbon icons context passed to dockable property panels.
+pub(crate) type PanelCtx<'a> = (
+    crate::application::document_creation::workspaces::WorkspaceArea,
+    &'a GuiRibbonIcons,
+);
+
+/// Poll a pending sketch-creation wait (`waiting_for_sketch_doc`).
+/// Returns `Some(true)` if a visible sketch is now ready and the caller should open,
+/// `Some(false)` if still waiting (caller should return early), or `None` if not waiting.
+pub(crate) fn poll_waiting_for_sketch(
+    waiting: &mut Option<u64>,
+    state: &crate::GuiCommandState,
+) -> Option<bool> {
+    let doc = (*waiting)?;
+    if state.document != Some(doc) {
+        *waiting = None;
+        Some(false)
+    } else if state.authoring == crate::GuiAuthoringContext::Part
+        && state
+            .browser
+            .as_ref()
+            .is_some_and(|browser| browser.sketches.iter().any(|s| s.visible))
+    {
+        *waiting = None;
+        Some(true)
+    } else {
+        Some(false)
+    }
+}
+
+/// Shared Output section for Part Create dialogs (`Coil`, `Revolve`, etc.).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_part_output_section(
+    ui: &Ui,
+    icons: &GuiRibbonIcons,
+    state: &crate::GuiCommandState,
+    feature: Option<oblikovati_model::feature::FeatureId>,
+    saved_boolean: bool,
+    boolean_style: &mut SelectorStyle,
+    id_prefix: &str,
+    output: &mut FeatureOutputMode,
+) {
+    let Some(browser) = &state.browser else {
+        return;
+    };
+    let boolean_available = saved_boolean
+        || browser
+            .bodies
+            .iter()
+            .filter(|body| Some(body.feature) != feature)
+            .count()
+            == 1;
+    let solid_name = format!("Solid{}", browser.bodies.len() + 1);
+    let surface_name = format!("Srf{}", browser.surface_bodies.len() + 1);
+    draw_output_section(
+        ui,
+        icons,
+        boolean_style,
+        id_prefix,
+        output,
+        boolean_available,
+        (&solid_name, &surface_name),
+    );
+}
 
 /// Standard Boolean / Solid / Surface output choice shared by Part Create Properties panels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -330,4 +403,75 @@ pub(crate) fn draw_properties_footer(ui: &Ui, ok_enabled: bool) -> PropertiesFoo
     ui.same_line_with_spacing(0., 6.);
     let cancel = crate::theme::property_cancel(ui);
     PropertiesFooterOutcome { ok, cancel }
+}
+
+pub(crate) fn single_body_key(state: &crate::GuiCommandState) -> Option<String> {
+    state
+        .browser
+        .as_ref()
+        .filter(|b| b.bodies.len() == 1)
+        .map(|b| b.bodies[0].key.clone())
+}
+
+pub(crate) fn default_part_output(state: &crate::GuiCommandState) -> FeatureOutputMode {
+    if state.browser.as_ref().is_some_and(|b| !b.bodies.is_empty()) {
+        FeatureOutputMode::Join
+    } else {
+        FeatureOutputMode::NewSolid
+    }
+}
+
+pub(crate) fn has_no_visible_sketch(state: &crate::GuiCommandState) -> bool {
+    state
+        .browser
+        .as_ref()
+        .is_some_and(|b| b.sketches.iter().all(|s| !s.visible))
+}
+
+pub(crate) fn sync_snapshot_if_changed<T: Clone + PartialEq>(
+    last: &mut Option<T>,
+    next: Option<T>,
+    actions: &mut Vec<crate::GuiShellAction>,
+    build: impl FnOnce(T) -> crate::GuiShellAction,
+) {
+    if next != *last {
+        *last = next.clone();
+        if let Some(snapshot) = next {
+            actions.push(build(snapshot));
+        }
+    }
+}
+
+pub(crate) fn part_fillet_dialog_stale(
+    document: Option<u64>,
+    state: &crate::GuiCommandState,
+) -> bool {
+    document.is_some()
+        && (document != state.document
+            || !state.fillet_available
+            || state.authoring != crate::GuiAuthoringContext::Part)
+}
+
+pub(crate) fn fillet_generation_changed(state: &crate::GuiCommandState, generation: u64) -> bool {
+    state
+        .fillet_selection
+        .as_ref()
+        .is_none_or(|(gen_, _)| *gen_ != generation)
+}
+
+pub(crate) fn poll_selected_work_plane(
+    state: &crate::GuiCommandState,
+    last_feature: &mut Option<oblikovati_model::feature::FeatureId>,
+) -> Option<oblikovati_model::feature::FeatureId> {
+    let browser = state.browser.as_ref()?;
+    if browser.selected_feature == *last_feature {
+        return None;
+    }
+    *last_feature = browser.selected_feature;
+    browser.selected_feature.filter(|&id| {
+        browser
+            .features
+            .iter()
+            .any(|f| f.id == id && f.kind == "Work Plane")
+    })
 }

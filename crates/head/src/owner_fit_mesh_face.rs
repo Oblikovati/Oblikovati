@@ -5,7 +5,6 @@ mod pick;
 #[path = "owner_fit_mesh_face_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedFitMeshFace, build_fit_mesh_face_definition, prepare_fit_mesh_face_definition,
     replace_fit_mesh_face,
@@ -66,15 +65,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn part_has_mesh_bodies(&self, document: u64) -> bool {
         self.files
             .workspace()
@@ -194,16 +185,7 @@ impl<
         &self,
         request: &GuiFitMeshFaceRequest,
     ) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("fit mesh face: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "fit mesh face")
     }
 
     fn preview_fit_mesh_face(
@@ -217,12 +199,7 @@ impl<
         let inputs = seed::request_to_inputs(request);
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_fit_mesh_face_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 FitMeshFaceCommit::Create(Box::new(prepared))
@@ -253,46 +230,15 @@ impl<
         request: &GuiFitMeshFaceRequest,
         commit: &FitMeshFaceCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             FitMeshFaceCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             FitMeshFaceCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_fit_mesh_face(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_fit_mesh_face(candidate, id, edited.clone()))
             }
         }
     }
@@ -304,24 +250,10 @@ impl<
     ) -> Result<(), String> {
         match commit {
             FitMeshFaceCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Fit Mesh Face",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Fit Mesh Face", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             FitMeshFaceCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Fit Mesh Face",
-                    |snapshot, _| replace_fit_mesh_face(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Fit Mesh Face", |snapshot, _| replace_fit_mesh_face(snapshot, id, *definition))?;
             }
         }
         Ok(())

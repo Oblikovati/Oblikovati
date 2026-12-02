@@ -102,7 +102,10 @@ pub struct GuiExtrudePreview {
     pub second_distance: Option<String>,
     pub direction: crate::GuiExtrudeDirection,
     pub operation: Option<oblikovati_model::feature::sketch_prism::PrismBoolean>,
+    pub target_body: Option<String>,
     pub reference_extent: Option<GuiExtrudeReferenceExtent>,
+    pub flip_side_to_cut: bool,
+    pub taper: Option<String>,
 }
 /// A viewport selection scoped to the current sketch and document generation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,13 +132,47 @@ pub struct GuiExtrudeProfileHover {
     pub regions: Vec<i32>,
     pub is_loop: bool,
 }
-/// Bound a new extrusion by the target body's thickness or by selected face keys.
+/// Independent per-direction extrusion end condition exposed in the Extrude UI (#4228).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GuiExtrudeEndCondition {
+    Blind {
+        distance: String,
+    },
+    ThroughAll,
+    UpToNext,
+    UpToSurface {
+        target: String,
+    },
+    OffsetFromSurface {
+        target: String,
+        offset: String,
+        reverse_offset: bool,
+    },
+    UpToVertex {
+        point: String,
+    },
+    UpToBody {
+        target: Option<String>,
+    },
+}
+/// Bound a new extrusion by the target body's thickness, selected faces, or directional bounds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiExtrudeReferenceExtent {
     ThroughAll,
-    DistanceFromPlane { from: String },
-    ToFace { to: String },
-    FromTo { from: String, to: String },
+    DistanceFromPlane {
+        from: String,
+    },
+    ToFace {
+        to: String,
+    },
+    FromTo {
+        from: String,
+        to: String,
+    },
+    Directional {
+        first: GuiExtrudeEndCondition,
+        second: Option<GuiExtrudeEndCondition>,
+    },
 }
 /// Selected opening faces and wall thickness for a Shell draft.
 #[derive(Clone, Debug, PartialEq, Eq)]

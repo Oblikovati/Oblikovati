@@ -240,33 +240,17 @@ fn positive_angle(vec: [f64; 3], u: [f64; 3], v: [f64; 3]) -> f64 {
     ang
 }
 
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
+use crate::vec3::add;
 
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use crate::vec3::sub;
 
-fn scale(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
-}
+use crate::vec3::scale;
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot;
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross;
 
-fn norm(v: [f64; 3]) -> f64 {
-    dot(v, v).sqrt()
-}
+use crate::vec3::norm;
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = norm(v);
@@ -287,31 +271,14 @@ impl super::SpatialSketch {
 
     /// Replace points, arcs, and center-point flags while preserving lines, splines, helices, and constraints.
     pub fn with_arcs_and_points(
-        self,
+        mut self,
         points: Vec<super::SpatialSketchPoint>,
         arcs: Vec<SpatialSketchArc>,
         center_points: Vec<SketchEntityId>,
     ) -> Result<Self, String> {
-        Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            arcs,
-            self.splines,
-            center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
+        self.points = points;
+        self.arcs = arcs;
+        self.center_points = center_points;
+        self.rebuild_validated()
     }
 }

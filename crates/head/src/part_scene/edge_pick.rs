@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact edge picking for the current part.
 use super::*;
+pub(crate) type VisibleSolidVertex = (oblikovati_model::feature::FeatureId, Vec<u8>, [f64; 3]);
 
 impl DesktopPartScenes {
     /// Draw one exact selected edge; example: `scenes.edge_outline(session, document, feature, key)?`.
@@ -77,5 +78,46 @@ impl DesktopPartScenes {
             }
         }
         Ok(())
+    }
+
+    /// List all named vertices (kind 3) on currently visible solid bodies.
+    pub(crate) fn visible_solid_vertices<
+        O: TransactionObserver,
+        W: WorkspaceObserver,
+        F: DocumentFiles,
+    >(
+        &self,
+        files: &FileWorkspace<O, W, F>,
+        document: u64,
+    ) -> Result<Vec<VisibleSolidVertex>, String> {
+        let workspace = files.workspace();
+        let session = workspace
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let Ok(current) = self.current(session) else {
+            return Ok(Vec::new());
+        };
+        let guid = workspace
+            .identity(document)
+            .map_err(|cause| cause.to_string())?
+            .internal_name;
+        let mut vertices = Vec::new();
+        for (feature, body) in current.ordered_body_outputs() {
+            let body_key =
+                bodies::body_reference_text(body.body_reference_key(session.history(), guid)?);
+            if !session.body_visible(&body_key) {
+                continue;
+            }
+            for key in body.subentity_reference_keys(session.history(), guid)? {
+                let envelope = oblikovati_model::identity::ReferenceEnvelope::decode(&key)
+                    .map_err(|cause| cause.to_string())?;
+                if envelope.kind != 3 {
+                    continue;
+                }
+                let point = body.subentity_point(session.history(), guid, &key)?;
+                vertices.push((feature, key, point));
+            }
+        }
+        Ok(vertices)
     }
 }

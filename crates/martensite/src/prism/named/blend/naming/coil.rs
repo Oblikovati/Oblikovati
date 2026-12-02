@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{
-    result_names::require_unique,
-    section_body::{bind_section_body, incident_names},
-    *,
-};
+use super::{section_body::bind_named_faces_section_body, *};
 use crate::coil::{CoilCandidate, CoilFaceRole};
 use oblikovati_model::identity::SemanticReferenceName;
 
@@ -20,32 +16,15 @@ impl BlendNamedTopology {
             SemanticReferenceName::new(document, feature.0, 4, "coil", "body", &[sketch_id])?
                 .encode()?;
         let faces = name_coil_faces(document, feature, sketch_id, candidate.faces)?;
-        require_unique(&faces)?;
-        let edges = incident_names(
-            document,
-            feature,
-            &candidate.shape,
-            ShapeEnum::Edge,
-            2,
-            &faces,
-        )?;
-        let vertices = incident_names(
-            document,
-            feature,
-            &candidate.shape,
-            ShapeEnum::Vertex,
-            3,
-            &edges,
-        )?;
-        let subentities = faces.into_iter().chain(edges).chain(vertices).collect();
-        bind_section_body(
+        bind_named_faces_section_body(
             history,
             document,
+            feature,
             body,
             candidate.shape,
             candidate.resolution,
             achieved_tolerance,
-            subentities,
+            faces,
         )
     }
 }

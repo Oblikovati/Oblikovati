@@ -38,6 +38,10 @@ pub struct ViewportSketchBlock {
     pub text_declines: Vec<SketchTextDisplayDecline>,
     /// Definition color used when a member has no own override.
     pub definition_color: Option<oblikovati_api::types::Color>,
+    /// Definition line type used when neither instance nor member overrides it.
+    pub definition_line_type: Option<String>,
+    /// Definition line weight in mm used when neither instance nor member overrides it.
+    pub definition_line_weight: Option<f32>,
 }
 /// Display failure names the sketch as well as its entity within the current source packet.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,12 +56,22 @@ pub struct ViewportSketchDecline {
 pub struct ViewportSketchSelection {
     pub sketches: Vec<DocumentSketchId>,
     pub entities: Vec<(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)>,
+    /// Entities visually highlighted in selection color via a selected geometric constraint.
+    pub related_entities: Vec<(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)>,
     pub spline_handles: Vec<(
         DocumentSketchId,
         oblikovati_model::sketch::SketchEntityId,
         usize,
     )>,
     pub spline_handles_hidden: bool,
+    pub spline_polygon_segments: Vec<(
+        DocumentSketchId,
+        oblikovati_model::sketch::SketchEntityId,
+        usize,
+    )>,
+    pub hidden_spline_polygons: Vec<(DocumentSketchId, oblikovati_model::sketch::SketchEntityId)>,
+    /// When true, Show Format is toggled off so entity color/type/weight overrides render as default.
+    pub formats_hidden: bool,
 }
 /// Transient candidate entities; example: a hovered parallel-constraint glyph.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,9 +111,21 @@ impl ViewportSketchSelection {
             .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
         selection.entities.dedup();
         selection
+            .related_entities
+            .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
+        selection.related_entities.dedup();
+        selection
             .spline_handles
             .sort_by_key(|(sketch, parent, fit)| (sketch.0, parent.0, *fit));
         selection.spline_handles.dedup();
+        selection
+            .spline_polygon_segments
+            .sort_by_key(|(sketch, parent, seg)| (sketch.0, parent.0, *seg));
+        selection.spline_polygon_segments.dedup();
+        selection
+            .hidden_spline_polygons
+            .sort_by_key(|(sketch, entity)| (sketch.0, entity.0));
+        selection.hidden_spline_polygons.dedup();
         selection
     }
 }

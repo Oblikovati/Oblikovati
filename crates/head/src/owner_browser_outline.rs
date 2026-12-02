@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cache and compute the visible outline for the selected browser row.
 use super::*;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     #[cfg(all(test, target_os = "linux"))]
     pub(crate) fn face_mesh_builds(&self) -> usize {
         self.part_scenes.face_mesh_builds()
@@ -48,14 +40,7 @@ impl<
         document: u64,
         edges: &[(oblikovati_model::feature::FeatureId, Vec<u8>)],
     ) -> Result<Vec<Vec<[[f64; 3]; 2]>>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         edges
             .iter()
             .map(|(feature, key)| self.part_scenes.edge_outline(session, guid, *feature, key))
@@ -193,11 +178,7 @@ impl<
         &self,
         source: &BrowserOutlineSource,
     ) -> Result<Vec<[[f64; 3]; 2]>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(source.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(source.document)?;
         let document = self
             .files
             .workspace()

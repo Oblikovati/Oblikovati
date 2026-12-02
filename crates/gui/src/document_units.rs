@@ -10,6 +10,7 @@ pub(crate) struct GuiDocumentUnits {
     document: Option<u64>,
     dock_state: crate::dockable_lifecycle::DockableState,
     draft: Option<crate::document_units_draft::UnitDraft>,
+    sketch_draft: Option<crate::document_sketch_settings::SketchGridDraft>,
     select_standard: bool,
 }
 impl DockableWindow for GuiDocumentUnits {}
@@ -23,6 +24,7 @@ impl GuiDocumentUnits {
     fn set_document(&mut self, document: Option<u64>) {
         self.document = document;
         self.draft = None;
+        self.sketch_draft = None;
         self.select_standard = document.is_some();
         self.dock_state.set_open(document.is_some());
     }
@@ -52,7 +54,15 @@ impl GuiDocumentUnits {
             .draft
             .get_or_insert_with(|| crate::document_units_draft::UnitDraft::new(units));
         draft.sync(units);
-        Self::center_dockable(ui, "Document Settings", [640., 310.]);
+        if let Some(settings) = state.document_sketch_settings.as_ref() {
+            let sketch_draft = self.sketch_draft.get_or_insert_with(|| {
+                crate::document_sketch_settings::SketchGridDraft::new(settings, units)
+            });
+            sketch_draft.sync(settings, units);
+        } else {
+            self.sketch_draft = None;
+        }
+        Self::center_dockable(ui, "Document Settings", [640., 340.]);
         let mut open = true;
         let mut done = false;
         Self::dockable_window(ui, "Document Settings", &mut open)
@@ -67,41 +77,82 @@ impl GuiDocumentUnits {
                     imgui::WindowFlags::empty(),
                 );
                 if body.visible {
-                    settings_tabs(ui, state, draft, &mut self.select_standard);
-                    if draft.stale(units) {
+                    settings_tabs(
+                        ui,
+                        state,
+                        units,
+                        draft,
+                        self.sketch_draft.as_mut(),
+                        &mut self.select_standard,
+                    );
+                    let sketch_stale = self
+                        .sketch_draft
+                        .as_ref()
+                        .zip(state.document_sketch_settings.as_ref())
+                        .is_some_and(|(sd, current)| sd.stale(current));
+                    if draft.stale(units) || sketch_stale {
                         ui.text_colored(
                             crate::theme::error_accent(ui),
                             "Settings changed elsewhere. Cancel and reopen.",
                         );
                     }
-                    if let Some(error) = &draft.error {
+                    if let Some(error) = draft
+                        .error
+                        .as_deref()
+                        .or_else(|| self.sketch_draft.as_ref().and_then(|s| s.error.as_deref()))
+                    {
                         ui.text_colored(crate::theme::error_accent(ui), error);
                     }
                 }
                 drop(body);
                 ui.separator();
                 ui.dummy([0., 2.]);
-                done = unit_actions(ui, document, units, draft, actions, state.transaction_open);
-                done |= ui.is_window_focused_with_flags(
-                    imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS,
-                ) && ui.is_key_pressed_no_repeat(Key::Escape);
+                done = unit_actions(
+                    ui,
+                    document,
+                    units,
+                    state.document_sketch_settings.as_ref(),
+                    draft,
+                    self.sketch_draft.as_mut(),
+                    actions,
+                    state.transaction_open,
+                );
+                let has_warning = self
+                    .sketch_draft
+                    .as_ref()
+                    .is_some_and(|sketch| sketch.has_warning());
+                done |= !has_warning
+                    && ui.is_window_focused_with_flags(
+                        imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS,
+                    )
+                    && ui.is_key_pressed_no_repeat(Key::Escape);
             });
         if !open || done {
             self.set_document(None);
         }
     }
     pub(crate) fn acknowledge(&mut self, document: u64, result: Result<(), String>) {
-        if self.document == Some(document)
-            && let Some(draft) = &mut self.draft
+        if self.document != Some(document) {
+            return;
+        }
+        if let Some(draft) = &mut self.draft
+            && draft.pending()
         {
-            draft.acknowledge(result);
+            draft.acknowledge(result.clone());
+        }
+        if let Some(sketch) = &mut self.sketch_draft
+            && sketch.pending()
+        {
+            sketch.acknowledge(result);
         }
     }
 }
 fn settings_tabs(
     ui: &Ui,
     state: &GuiCommandState,
+    units: &DocumentUnitsInfo,
     draft: &mut crate::document_units_draft::UnitDraft,
+    sketch_draft: Option<&mut crate::document_sketch_settings::SketchGridDraft>,
     select_standard: &mut bool,
 ) {
     let Some(_tabs) = ui.tab_bar("##document-settings-pages") else {
@@ -118,17 +169,20 @@ fn settings_tabs(
     if let Some(_units) = ui.tab_item("Units") {
         unit_page(ui, draft, state.transaction_open);
     }
+    if let Some(sketch) = sketch_draft {
+        if let Some(_sketch_tab) = ui.tab_item("Sketch") {
+            sketch.draw_tab(ui, state, units);
+        }
+    } else {
+        let _disabled = ui.begin_disabled(true);
+        let _tab = ui.tab_item("Sketch");
+    }
     unavailable_settings_tabs(ui);
 }
 
 fn unavailable_settings_tabs(ui: &Ui) {
     let _disabled = ui.begin_disabled(true);
-    for label in [
-        "Sketch",
-        "Modeling",
-        "Bill of Materials",
-        "Default Tolerance",
-    ] {
+    for label in ["Modeling", "Bill of Materials", "Default Tolerance"] {
         let _tab = ui.tab_item(label);
     }
 }
@@ -189,28 +243,48 @@ fn precision_controls(ui: &Ui, units: &mut DocumentUnitsInfo) {
         }
     }
 }
+#[allow(clippy::too_many_arguments)]
 fn unit_actions(
     ui: &Ui,
     document: u64,
     units: &DocumentUnitsInfo,
+    sketch_current: Option<&oblikovati_api::types::SketchSettings>,
     draft: &mut crate::document_units_draft::UnitDraft,
+    sketch_draft: Option<&mut crate::document_sketch_settings::SketchGridDraft>,
     actions: &mut Vec<GuiShellAction>,
     transaction_open: bool,
 ) -> bool {
-    let apply_ready = !transaction_open && draft.ready(units);
+    let sketch_ready = sketch_draft
+        .as_deref()
+        .zip(sketch_current)
+        .is_some_and(|(sketch, current)| sketch.ready(current));
+    let sketch_dirty = sketch_draft.as_deref().is_some_and(|sketch| sketch.dirty());
+    let sketch_pending = sketch_draft
+        .as_deref()
+        .is_some_and(|sketch| sketch.pending());
+    let any_dirty = draft.dirty() || sketch_dirty;
+    let any_pending = draft.pending() || sketch_pending;
+    let apply_ready = !transaction_open && (draft.ready(units) || sketch_ready);
     let apply = {
         let _disabled = ui.begin_disabled(!apply_ready);
         crate::theme::primary_button(ui, "Apply", [72., 28.])
     };
-    if apply && let Some(request) = draft.submit(units) {
-        actions.push(GuiShellAction::SetDocumentUnits { document, request });
+    if apply {
+        if let Some(request) = draft.submit(units) {
+            actions.push(GuiShellAction::SetDocumentUnits { document, request });
+        }
+        if let (Some(sketch), Some(current)) = (sketch_draft, sketch_current)
+            && let Some(action) = sketch.submit(document, current, units)
+        {
+            actions.push(action);
+        }
     }
     ui.same_line_with_spacing(0., 6.);
-    let close_disabled = ui.begin_disabled(draft.dirty() || draft.pending());
+    let close_disabled = ui.begin_disabled(any_dirty || any_pending);
     let close = crate::theme::secondary_button(ui, "Close", [68., 28.]);
     drop(close_disabled);
     ui.same_line_with_spacing(0., 6.);
-    let cancel_disabled = ui.begin_disabled(!draft.dirty() || draft.pending());
+    let cancel_disabled = ui.begin_disabled(any_pending);
     let cancel = crate::theme::property_cancel(ui);
     drop(cancel_disabled);
     close || cancel

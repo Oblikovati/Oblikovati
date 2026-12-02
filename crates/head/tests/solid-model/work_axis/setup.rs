@@ -26,32 +26,41 @@ pub(super) fn open_work_axis_fixture(world: &mut ApplicationWorld, fixture: &str
     world.pump(Vec::new());
 }
 
-pub(super) fn open_axis_dropdown_and_choose(world: &mut ApplicationWorld, choice: &str) {
-    let axis_run = world
+fn find_ribbon_axis_run(
+    world: &ApplicationWorld,
+) -> Option<super::super::super::diagnostics::RenderedRun> {
+    world
         .frame
         .runs
         .iter()
-        .find(|run| run.text == "Axis" && run.center()[1] < 160.0)
-        .unwrap_or_else(|| panic!("expected Axis ribbon button, saw {}", world.text()))
-        .clone();
+        .rev()
+        .find(|run| run.text == "Axis" && run.center()[1] < 320.0)
+        .cloned()
+}
+
+pub(super) fn open_axis_dropdown_and_choose(world: &mut ApplicationWorld, choice: &str) {
+    let axis_run = find_ribbon_axis_run(world).unwrap_or_else(|| {
+        world.click_text("Work Features");
+        world.pump(Vec::new());
+        find_ribbon_axis_run(world).unwrap_or_else(|| {
+            panic!(
+                "expected Work Features Axis button in ribbon, saw {}",
+                world.text()
+            )
+        })
+    });
     let trigger = world
         .frame
         .runs
         .iter()
+        .filter(|run| run.list == axis_run.list && matches!(run.text.as_str(), "▼" | "v"))
         .filter(|run| {
-            run.text.contains('▼')
-                && run.center()[1] < 160.0
-                && run.center()[0] > axis_run.center()[0]
-                && (run.center()[1] - axis_run.center()[1]).abs() < 14.0
+            run.minimum[0] >= axis_run.maximum[0] - 4.0
+                && (run.center()[1] - axis_run.center()[1]).abs() < 28.0
         })
-        .min_by(|a, b| a.center()[0].total_cmp(&b.center()[0]))
-        .unwrap_or_else(|| {
-            panic!(
-                "expected Axis dropdown trigger beside Axis button, saw {}",
-                world.text()
-            )
-        })
-        .center();
+        .min_by(|a, b| a.minimum[0].total_cmp(&b.minimum[0]))
+        .map(|run| run.center())
+        .unwrap_or([axis_run.maximum[0] + 8.0, axis_run.center()[1]]);
     world.click(super::super::super::diagnostics::pointer_pixels(trigger));
     world.pump(Vec::new());
     world.pump(Vec::new());
@@ -61,7 +70,9 @@ pub(super) fn open_axis_dropdown_and_choose(world: &mut ApplicationWorld, choice
         .runs
         .iter()
         .rev()
-        .find(|run| run.text == squeezed && run.center()[1] > axis_run.maximum[1])
+        .find(|run| {
+            run.list != axis_run.list && super::super::super::world::squeezed(&run.text) == squeezed
+        })
         .unwrap_or_else(|| {
             panic!(
                 "expected Axis dropdown option {choice:?} ({squeezed:?}), saw {}",

@@ -3,7 +3,6 @@
 #[path = "owner_section_view_pick.rs"]
 mod pick;
 
-use super::*;
 use oblikovati_gui::{
     GuiOriginPlaneKind, GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction,
     GuiSectionViewMode, GuiSectionViewSession, GuiSectionViewState,
@@ -113,15 +112,7 @@ pub(super) fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn active_part_section(&self, document: u64) -> Option<PartDesignViewSection> {
         let session = self.files.workspace().session(document).ok()?;
         session
@@ -185,29 +176,12 @@ impl<
                 Ok(true)
             }
             GuiSectionViewAction::PickOriginPlane(kind) => {
-                let mut spec = origin_plane_spec(kind)?;
-                if let Some([lo, hi]) = self.section_body_bounds(document) {
-                    let corners = [lo, hi];
-                    let max_d = corners
-                        .iter()
-                        .map(|p| {
-                            (p[0] - spec.origin[0]) * spec.normal[0]
-                                + (p[1] - spec.origin[1]) * spec.normal[1]
-                                + (p[2] - spec.origin[2]) * spec.normal[2]
-                        })
-                        .fold(f64::NEG_INFINITY, f64::max);
-                    let min_d = corners
-                        .iter()
-                        .map(|p| {
-                            (p[0] - spec.origin[0]) * spec.normal[0]
-                                + (p[1] - spec.origin[1]) * spec.normal[1]
-                                + (p[2] - spec.origin[2]) * spec.normal[2]
-                        })
-                        .fold(f64::INFINITY, f64::min);
-                    if min_d >= -1e-4 && max_d > 1e-3 {
-                        spec = spec.flipped();
-                    }
-                }
+                let spec = self.orient_section_plane_to_body(document, origin_plane_spec(kind)?);
+                self.apply_picked_section_plane(document, spec, None)
+            }
+            GuiSectionViewAction::PickWorkPlane(plane_id) => {
+                let spec = self.resolve_section_work_plane(document, plane_id)?;
+                let spec = self.orient_section_plane_to_body(document, spec);
                 self.apply_picked_section_plane(document, spec, None)
             }
             GuiSectionViewAction::Flip => self.edit_active_section_plane(document, |p| {

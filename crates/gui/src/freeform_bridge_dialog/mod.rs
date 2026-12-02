@@ -2,11 +2,8 @@
 //! Dockable Properties dialog for Freeform Bridge (#3918).
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiShellAction};
+use crate::{GuiFreeformAction, GuiShellAction};
 use imgui::{StyleColor, Ui};
 pub use types::{
     GuiFreeformBridgeAction, GuiFreeformBridgeSide, GuiFreeformBridgeState, format_twists,
@@ -26,117 +23,55 @@ pub(crate) struct FreeformBridgeDialog {
     presets_shown: bool,
 }
 
-impl DockableWindow for FreeformBridgeDialog {}
+impl crate::dockable_window::DockableWindow for FreeformBridgeDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformBridgeDialog,
+    WINDOW_TITLE
+);
 
-impl FreeformBridgeDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(WINDOW_TITLE, &self.dock)
+crate::feature_properties::freeform_macros::impl_freeform_open!(
+    FreeformBridgeDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::Bridge(GuiFreeformBridgeAction::Begin)),
+    |this, _state| {
+        this.active_side = GuiFreeformBridgeSide::Side1;
+        this.faces = 2;
+        this.twists_text = format_twists(0.0);
+        this.flip_direction = false;
     }
+);
 
-    pub(crate) fn status_prompt(&self) -> Option<&'static str> {
-        self.document?;
-        Some(self.active_side.status_prompt())
-    }
-
-    pub(crate) fn open(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        if state.document.is_none() || state.authoring != GuiAuthoringContext::Freeform {
-            return;
-        }
-        self.document = state.document;
-        self.active_side = GuiFreeformBridgeSide::Side1;
-        self.faces = 2;
-        self.twists_text = format_twists(0.0);
-        self.flip_direction = false;
-        self.dock.set_open(true);
-        actions.push(GuiShellAction::Freeform(GuiFreeformAction::Bridge(
-            GuiFreeformBridgeAction::Begin,
-        )));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(GuiFreeformAction::Bridge(
-                GuiFreeformBridgeAction::Cancel,
-            )));
-        }
-    }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
-            return;
-        }
+crate::feature_properties::freeform_macros::impl_freeform_simple_panel! {
+    dialog: FreeformBridgeDialog,
+    adv_id: "##freeform-bridge-adv",
+    commit: GuiShellAction::Freeform(GuiFreeformAction::Bridge(GuiFreeformBridgeAction::Commit)),
+    cancel: GuiShellAction::Freeform(GuiFreeformAction::Bridge(GuiFreeformBridgeAction::Cancel)),
+    prepare: |this, state| {
         let bridge = state
             .freeform_bridge
             .as_ref()
             .filter(|b| b.active)
             .cloned()
             .unwrap_or_default();
-        self.active_side = bridge.active_side;
-
-        let height = if bridge.preview_valid {
-            286.0_f32
-        } else {
-            244.0_f32
+        this.active_side = bridge.active_side;
+        bridge
+    },
+    size: |bridge| (276.0, if bridge.preview_valid { 286.0 } else { 244.0 }, 210.0),
+    body: |this, ui, bridge, actions| {
+        this.draw_side_selectors(ui, bridge, actions);
+        ui.separator();
+        this.draw_parameters(ui, actions);
+        if bridge.preview_valid {
+            ui.separator();
+            this.draw_preview_controls(ui);
         }
-        .min((area.bottom - area.top) - 12.0)
-        .max(210.0);
-        widget_abi::fit_viewport_properties(ui, WINDOW_TITLE, area, [276.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut accepted = false;
-        let mut cancelled = false;
+        bridge.preview_valid
+    }
+}
 
-        Self::dockable_window(ui, WINDOW_TITLE, &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            draw_properties_header(
-                ui,
-                icons,
-                WINDOW_TITLE,
-                "##freeform-bridge-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            self.draw_side_selectors(ui, &bridge, actions);
-            ui.separator();
-            self.draw_parameters(ui, actions);
-            if bridge.preview_valid {
-                ui.separator();
-                self.draw_preview_controls(ui);
-            }
-            ui.separator();
-            let (ok_clicked, cancel_clicked) = draw_footer(ui, bridge.preview_valid);
-            accepted = ok_clicked;
-            cancelled = cancel_clicked;
-        });
-
-        if accepted {
-            self.document = None;
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(GuiFreeformAction::Bridge(
-                GuiFreeformBridgeAction::Commit,
-            )));
-        } else if cancelled || !open {
-            self.close(actions);
-        }
+impl FreeformBridgeDialog {
+    pub(crate) fn status_prompt(&self) -> Option<&'static str> {
+        self.document?;
+        Some(self.active_side.status_prompt())
     }
 
     fn draw_side_selectors(
@@ -234,21 +169,15 @@ fn draw_side_row(
     ui.text(summary);
 }
 
-fn draw_footer(ui: &Ui, ok_enabled: bool) -> (bool, bool) {
-    let avail = ui.content_region_avail()[0].max(120.0);
-    let btn_w = ((avail - 6.0) * 0.5).floor().max(56.0);
-    let ok = {
-        let _disabled = ui.begin_disabled(!ok_enabled);
-        widget_abi::button(ui, "OK", [btn_w, 24.0])
-    };
-    ui.same_line_with_spacing(0.0, 6.0);
-    let cancel = widget_abi::button(ui, "Cancel", [btn_w, 24.0]);
-    (ok && ok_enabled, cancel)
-}
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    FreeformBridgeDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::Bridge(GuiFreeformBridgeAction::Cancel,))
+);
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{GuiAuthoringContext, GuiCommandState};
 
     fn freeform_state() -> GuiCommandState {
         GuiCommandState {

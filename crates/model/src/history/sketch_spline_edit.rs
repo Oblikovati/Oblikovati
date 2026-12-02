@@ -2,6 +2,10 @@
 //! Atomic history edits for fit-spline closure, fit method, tension, insertion, and handle modes.
 #[path = "sketch_bridge_curve.rs"]
 mod sketch_bridge_curve;
+#[path = "sketch_project_geometry.rs"]
+mod sketch_project_geometry;
+#[path = "sketch_project_geometry_sync.rs"]
+mod sketch_project_geometry_sync;
 use super::{DocumentSnapshot, RecipeReservations, SketchSplineHandleEditError};
 use crate::{
     document_sketch::DocumentSketchId,
@@ -25,6 +29,9 @@ pub enum SketchSplinePropertyEdit {
         tension: u8,
     },
     ConvertToControl {
+        spline: SketchEntityId,
+    },
+    ConvertToInterpolation {
         spline: SketchEntityId,
     },
     InsertFitPoint {
@@ -85,6 +92,14 @@ fn apply_spline_edit(
             geometry
                 .spline_mut(spline)?
                 .set_kind(SketchSplineKind::Control)?;
+            Ok(None)
+        }
+        SketchSplinePropertyEdit::ConvertToInterpolation { spline } => {
+            geometry
+                .spline_mut(spline)?
+                .set_kind(SketchSplineKind::Fit {
+                    method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
+                })?;
             Ok(None)
         }
         SketchSplinePropertyEdit::InsertFitPoint {

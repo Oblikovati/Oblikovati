@@ -205,6 +205,14 @@ fn convert_upper_line_to_centerline(world: &mut ApplicationWorld) {
 
 #[when("the user undo and redo it")]
 fn undo_and_redo_conversion(world: &mut ApplicationWorld) {
+    if super::points_import::is_active_points_import() {
+        super::points_import::undo_and_redo_import(world);
+        return;
+    }
+    if !world.state().sketch_block_names.is_empty() {
+        super::create_block::undo_and_redo_block(world);
+        return;
+    }
     let upper = upper_line_id(world);
     world.undo();
     world.pump(Vec::new());

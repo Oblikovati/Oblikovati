@@ -8,7 +8,6 @@ pub(in crate::owner) use ops::{
 };
 
 use super::super::trim::pick_trim_line;
-use super::super::*;
 use oblikovati_gui::{
     GuiSpatialProjectOutputMode, GuiSpatialProjectPickMode, GuiSpatialProjectToSurfaceState,
     GuiSpatialSketchAction,
@@ -23,8 +22,7 @@ use oblikovati_model::{
     },
 };
 use ops::{
-    clear_other_tools_for_project, cross3, to_gui_output_mode, to_model_output_mode,
-    work_axis_to_direction,
+    clear_other_tools_for_project, to_gui_output_mode, to_model_output_mode, work_axis_to_direction,
 };
 
 pub(in crate::owner) const PROJECT_FACES_PROMPT: &str = "Select faces to project onto";
@@ -41,6 +39,7 @@ pub(in crate::owner) struct SpatialProjectToSurfaceToolState {
     pub target_face: Option<SpatialProjectFacePlane>,
     pub selected_curve: Option<(DocumentSketchId, SketchEntityId)>,
     pub direction: Option<SpatialProjectDirection>,
+    pub selected_projected_2d: Option<(DocumentSketchId, SketchEntityId)>,
 }
 
 impl SpatialProjectToSurfaceToolState {
@@ -100,15 +99,7 @@ impl SpatialProjectToSurfaceToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn dispatch_spatial_project_to_surface_action(
         &mut self,
         document: u64,
@@ -160,11 +151,7 @@ impl<
         feature_id: SketchEntityId,
     ) -> Result<bool, String> {
         let curve = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
                 return Ok(false);
             };
@@ -262,11 +249,7 @@ impl<
             }
             GuiSpatialProjectPickMode::Curves => {
                 let picked = {
-                    let session = self
-                        .files
-                        .workspace()
-                        .session(document)
-                        .map_err(|cause| cause.to_string())?;
+                    let session = self.workspace_session(document)?;
                     let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
                         return Ok(false);
                     };
@@ -316,56 +299,43 @@ impl<
         } else {
             "Project to Surface"
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run(label, |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let line = current
-                    .line(line_id)
-                    .ok_or_else(|| format!("source line {line_id:?}: not found"))?;
-                let (a, b) = current
-                    .line_endpoints(line)
-                    .ok_or_else(|| format!("source line {line_id:?}: missing endpoints"))?;
-                let projected_points =
-                    project_segment_onto_plane(a, b, &face, output_mode, direction)?;
-                let mut curves = current.projected_curves().to_vec();
-                if let Some((_, target_id)) = editing {
-                    let slot = curves
-                        .iter_mut()
-                        .find(|c| c.id == target_id)
-                        .ok_or_else(|| format!("projected curve {target_id:?}: not found"))?;
-                    slot.face = face;
-                    slot.source_line = line_id;
-                    slot.output_mode = output_mode;
-                    slot.direction = direction;
-                    slot.projected_points = projected_points;
-                } else {
-                    let ordinal = curves.iter().map(|c| c.ordinal).max().unwrap_or(0) + 1;
-                    let cid = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    curves.push(SpatialSketchProjectedCurve {
-                        id: cid,
-                        ordinal,
-                        face,
-                        source_line: line_id,
-                        output_mode,
-                        direction,
-                        projected_points,
-                    });
-                }
-                let updated = current.with_projected_curves(curves)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+        self.update_spatial_sketch_with(document, sketch_id, label, |current, ids| {
+            let line = current
+                .line(line_id)
+                .ok_or_else(|| format!("source line {line_id:?}: not found"))?;
+            let (a, b) = current
+                .line_endpoints(line)
+                .ok_or_else(|| format!("source line {line_id:?}: missing endpoints"))?;
+            let projected_points =
+                project_segment_onto_plane(a, b, &face, output_mode, direction)?;
+            let mut curves = current.projected_curves().to_vec();
+            if let Some((_, target_id)) = editing {
+                let slot = curves
+                    .iter_mut()
+                    .find(|c| c.id == target_id)
+                    .ok_or_else(|| format!("projected curve {target_id:?}: not found"))?;
+                slot.face = face;
+                slot.source_line = line_id;
+                slot.output_mode = output_mode;
+                slot.direction = direction;
+                slot.projected_points = projected_points;
+            } else {
+                let ordinal = curves.iter().map(|c| c.ordinal).max().unwrap_or(0) + 1;
+                let cid = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                curves.push(SpatialSketchProjectedCurve {
+                    id: cid,
+                    ordinal,
+                    face,
+                    source_line: line_id,
+                    output_mode,
+                    direction,
+                    projected_points,
+                });
+            }
+            Ok((current.with_projected_curves(curves)?, ()))
+        })?;
         let st = &mut self.create_features.spatial_sketch.line;
         if close_after {
             st.project_to_surface.reset_for_sketch();
@@ -376,7 +346,6 @@ impl<
             st.project_to_surface.pick_mode = GuiSpatialProjectPickMode::Faces;
         }
         st.pick_cue = None;
-        self.part_scenes.invalidate_presentation();
         Ok(true)
     }
 
@@ -385,48 +354,9 @@ impl<
         document: u64,
         ray: [[f64; 3]; 2],
     ) -> Result<Option<SpatialProjectFacePlane>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) = candidates.resolve_hit(&allowed, &self.ambient_selection, 0.0)
-        else {
+        let Some((face_index, origin, x_axis, y_axis, normal)) = self.pick_face_plane_frame(document, ray)? else {
             return Ok(None);
         };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = picked.target else {
-            return Ok(None);
-        };
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        for (body_idx, (_, body)) in self
-            .part_scenes
-            .current(session)?
-            .ordered_body_outputs()
-            .enumerate()
-        {
-            if let Ok(plane) = body.face_plane(session.history(), guid, &key) {
-                let recipe = plane.recipe();
-                let normal = cross3(recipe.x_axis, recipe.y_axis);
-                let face_index = key.iter().fold(body_idx, |acc, &b| {
-                    acc.wrapping_mul(31).wrapping_add(usize::from(b))
-                });
-                return Ok(Some(SpatialProjectFacePlane {
-                    face_index,
-                    origin: recipe.origin,
-                    x_axis: recipe.x_axis,
-                    y_axis: recipe.y_axis,
-                    normal,
-                }));
-            }
-        }
-        Ok(None)
+        Ok(Some(SpatialProjectFacePlane { face_index, origin, x_axis, y_axis, normal }))
     }
 }

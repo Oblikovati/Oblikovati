@@ -20,7 +20,7 @@ mod images;
 mod spatial;
 pub use block_definitions::{SketchBlockDefinition, SketchBlockDefinitionRecipe};
 pub use block_instances::SketchBlockInstance;
-pub use images::SketchImage;
+pub use images::{SketchImage, SketchImageOrientation};
 mod translation;
 mod version;
 mod visibility;
@@ -36,6 +36,8 @@ mod placement;
 pub use placement::SketchPlacement;
 mod point_projection;
 pub use point_projection::{SketchPointProjection, SketchProjectionInputs};
+mod geometry_projection;
+pub use geometry_projection::{CutEdgeCurve2D, SketchGeometryProjection, SketchProjectionSource};
 mod readiness;
 mod references;
 pub use references::{DocumentSketchReferenceIndex, SketchReferenceTarget};
@@ -84,6 +86,7 @@ pub struct PlacedSketch {
     orientation: Option<SketchOrientationDefinition>,
     frame_edit: Option<SketchFrameEditDefinition>,
     point_projections: Vec<SketchPointProjection>,
+    geometry_projections: Vec<SketchGeometryProjection>,
     block_instances: Vec<SketchBlockInstance>,
     images: Vec<SketchImage>,
     geometry: Sketch2D,
@@ -95,6 +98,7 @@ pub struct DocumentSketches {
     sketches: Vec<PlacedSketch>,
     block_definitions: Vec<SketchBlockDefinition>,
     spatial_sketches: Vec<crate::spatial_sketch::SpatialSketch>,
+    hide_format_display: bool,
 }
 /// One authored placed sketch, without solver or normal caches.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -133,6 +137,8 @@ pub struct PlacedSketchRecipe {
     pub frame_edit: Option<SketchFrameEditDefinition>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub point_projections: Vec<SketchPointProjection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub geometry_projections: Vec<SketchGeometryProjection>,
     /// Version 11 stores each instance number; version 10 assigns numbers in document order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub block_instances: Vec<SketchBlockInstance>,
@@ -171,6 +177,7 @@ impl PlacedSketch {
             orientation: None,
             frame_edit: None,
             point_projections: Vec::new(),
+            geometry_projections: Vec::new(),
             block_instances: Vec::new(),
             images: Vec::new(),
             geometry,
@@ -219,6 +226,7 @@ impl PlacedSketch {
             orientation: self.orientation,
             frame_edit: self.frame_edit.clone(),
             point_projections: self.point_projections.clone(),
+            geometry_projections: self.geometry_projections.clone(),
             block_instances: self.block_instances.clone(),
             images: self.images.clone(),
             geometry: self.geometry.recipe(),
@@ -228,7 +236,8 @@ impl PlacedSketch {
 impl DocumentSketches {
     /// Compare exact authored contents for dirty/history decisions; example: `baseline.same_recipe(&candidate)`.
     pub fn same_recipe(&self, other: &Self) -> bool {
-        self.spatial_sketches.len() == other.spatial_sketches.len()
+        self.hide_format_display == other.hide_format_display
+            && self.spatial_sketches.len() == other.spatial_sketches.len()
             && self
                 .spatial_sketches
                 .iter()
@@ -252,6 +261,7 @@ impl DocumentSketches {
                         && orientation::same_orientation(first.orientation, second.orientation)
                         && frame_edit::same(first.frame_edit.as_ref(), second.frame_edit.as_ref())
                         && first.point_projections == second.point_projections
+                        && first.geometry_projections == second.geometry_projections
                         && block_instances::same_instances(
                             &first.block_instances,
                             &second.block_instances,
@@ -366,9 +376,9 @@ impl DocumentSketches {
     }
     /// Restore a complete collection before replacing a document owner; example: `DocumentSketches::from_recipe(&recipe)?`.
     pub fn from_recipe(recipe: &DocumentSketchRecipe) -> Result<Self, SketchError> {
-        if !matches!(recipe.version, 1..=18) {
+        if !matches!(recipe.version, 1..=19) {
             return Err(SketchError::Definition(format!(
-                "document sketch recipe version {}: expected 1 through 18",
+                "document sketch recipe version {}: expected 1 through 19",
                 recipe.version
             )));
         }
@@ -387,6 +397,7 @@ impl DocumentSketches {
             orientation::restore_orientation(&mut restored, sketch, recipe.version)?;
             frame_edit::restore(&mut restored, sketch, recipe.version)?;
             point_projection::restore_bindings(&mut restored, sketch, recipe.version)?;
+            restored.restore_geometry_projections(sketch, recipe.version)?;
             visibility::restore_visibility(&mut restored, sketch, recipe.version)?;
             visibility::restore_constraints_shown(&mut restored, sketch, recipe.version)?;
             visibility::restore_hidden_glyphs(&mut restored, sketch, recipe.version)?;

@@ -8,8 +8,7 @@ mod taper;
 use crate::{
     EvaluationEntity as Entity, EvaluationFailure, EvaluationFailureKind as Kind,
     EvaluationPhase as Phase, PrismAchievedTolerance, PrismResolution, PrismResolutionPolicy,
-    ReleaseProbeProperties,
-    sketch_prism::regions::{region_boundary, resolved_regions},
+    ReleaseProbeProperties, sketch_prism::regions::resolved_regions,
 };
 use martensite_tkbo::profile_extrusion::{PlanarRegion, PlanarRegionSet};
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
@@ -149,31 +148,7 @@ fn selected_region<'a>(
 }
 
 fn matches_selection(region: &PlanarRegion, selection: &SketchPrismSelection) -> bool {
-    let boundary = region_boundary(region);
-    same_loop(&boundary.outer, &selection.outer)
-        && boundary.holes.len() == selection.holes.len()
-        && selection.holes.iter().all(|expected| {
-            boundary
-                .holes
-                .iter()
-                .any(|current| same_loop(current, expected))
-        })
-}
-
-fn same_loop(
-    current: &[crate::sketch_prism::SketchRegionCurveUse],
-    saved: &[crate::sketch_prism::SketchDirectedCurve],
-) -> bool {
-    current.len() == saved.len()
-        && current.first().is_some_and(|first| {
-            let Some(start) = saved.iter().position(|item| item.curve == first.curve) else {
-                return false;
-            };
-            current
-                .iter()
-                .zip(saved.iter().cycle().skip(start))
-                .all(|(left, right)| left.curve == right.curve && left.reversed == right.reversed)
-        })
+    crate::sketch_prism::regions::matches_region_selection(region, selection)
 }
 
 fn require_solid(shape: &Shape) -> Result<(), EvaluationFailure> {

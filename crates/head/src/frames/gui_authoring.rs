@@ -27,6 +27,8 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
         }
         GuiShellAction::SetKeymap(delta) => owner.set_keymap_from_gui(delta),
         GuiShellAction::PlaceSketchBlock(name) => owner.place_sketch_block_from_gui(name),
+        GuiShellAction::SketchBlock(action) => owner.sketch_block_from_gui(action),
+        GuiShellAction::SketchImage(action) => owner.sketch_image_from_gui(action.clone()),
         GuiShellAction::UpdatePart => owner.update_part_from_gui(),
         GuiShellAction::SelectInferenceGeometry(entities) => {
             owner.select_inference_geometry_from_gui(entities.as_deref())
@@ -143,6 +145,9 @@ pub(super) fn apply(owner: &mut dyn HeadWork, action: &GuiShellAction) -> Result
             owner.set_center_point_from_gui(*point, *center)
         }
         GuiShellAction::Inspect(action) => owner.inspect_from_gui(*action),
+        GuiShellAction::SketchDoctor(action) => {
+            owner.inspect_from_gui(oblikovati_gui::GuiInspectAction::SketchDoctor(*action))
+        }
         GuiShellAction::OpenFaceProperties { document, key } => {
             owner.open_face_properties_from_gui(*document, key)
         }
@@ -424,6 +429,39 @@ mod tests {
             .contains("Rectangle")
         );
     }
+}
+
+pub(super) fn dispatch_constraint_settings(
+    window: &mut dyn super::HeadWindow,
+    owner: &mut dyn HeadWork,
+    action: &GuiShellAction,
+    document: u64,
+    expected: &oblikovati_api::types::SketchSettings,
+    settings: &oblikovati_api::types::SketchSettings,
+) -> Result<bool, String> {
+    // #4172: the owner call and acknowledgement run in one dispatcher turn, without another GUI frame.
+    let active = match owner.gui_command_state() {
+        Ok(state) => state.document,
+        Err(error) => {
+            window.acknowledge_gui_constraint_settings(action, Some(document), Err(error))?;
+            return Ok(true);
+        }
+    };
+    if active != Some(document) {
+        window.acknowledge_gui_constraint_settings(
+            action,
+            active,
+            Err(format!(
+                "sketch settings document {document}: expected the active document"
+            )),
+        )?;
+        return Ok(true);
+    }
+    let result = window
+        .validate_gui_constraint_settings(action)
+        .and_then(|()| owner.set_document_sketch_settings_from_gui(document, expected, settings));
+    window.acknowledge_gui_constraint_settings(action, active, result.map(|_| ()))?;
+    Ok(true)
 }
 
 #[cfg(test)]

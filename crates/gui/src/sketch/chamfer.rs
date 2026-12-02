@@ -279,27 +279,11 @@ fn draw_scalar_input_with_active(
 }
 
 fn warning_dialog(ui: &Ui, message: Option<&str>, actions: &mut Vec<GuiShellAction>) {
-    if message.is_some() {
-        ui.open_popup(WARNING_POPUP);
-    }
-    let Some(_popup) = ui.begin_modal_popup(WARNING_POPUP) else {
-        return;
-    };
-    let Some(text) = message else {
-        ui.close_current_popup();
-        return;
-    };
-    ui.text(text);
-    ui.spacing();
-    if crate::widget_abi::button(ui, "OK", [76.0, 24.0])
-        || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-        || ui.is_key_pressed_no_repeat(imgui::Key::Enter)
-    {
-        ui.close_current_popup();
+    super::constraint_prompts::draw_dismiss_modal(ui, WARNING_POPUP, message, "OK", true, || {
         actions.push(GuiShellAction::SketchChamfer(
             GuiSketchChamferAction::DismissWarning,
         ));
-    }
+    });
 }
 
 fn draw_point_chooser(ui: &Ui) {

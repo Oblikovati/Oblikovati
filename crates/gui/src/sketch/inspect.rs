@@ -30,9 +30,12 @@ pub enum GuiInspectAction {
     FinishMeasure,
     OpenRegionProperties,
     CalculateRegions,
+    SetRegionDualUnits(crate::GuiRegionDualUnits),
+    ActivateRegionClickToAdd,
     FinishRegionProperties,
     SetDegreesOfFreedomShown(bool),
     SetConstraintsShown(bool),
+    SketchDoctor(crate::GuiSketchDoctorAction),
 }
 const CANVAS_MENU: &str = "##sketch-canvas-menu";
 const MEASURE_SIZE: [f32; 2] = [300., 380.];
@@ -95,6 +98,8 @@ pub enum GuiSketchSelectionContext {
     Curve,
     SplineCurve,
     SplineHandle,
+    SplineControlPolygon,
+    EquationCurve,
     Point,
     Dimension,
 }
@@ -139,6 +144,8 @@ pub struct GuiSketchContext {
     pub close_loop: bool,
     /// Interpolation-spline curve or fit-point/handle actions for this context.
     pub spline: crate::GuiSplineContext,
+    /// Projected geometry entity under the context pointer, when Break Link / Replace Reference apply.
+    pub projected_entity: Option<oblikovati_model::sketch::SketchEntityId>,
 }
 /// One identifiable selectable under the sketch context pointer.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -234,15 +241,22 @@ fn center_point_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
         None => GuiShellAction::ToggleCenterPointFormat,
     });
 }
-fn delete_selection_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    let action = GuiShellAction::DeleteSketchSelection;
+fn snap_to_grid_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    let Some(options) = state.sketch_options.as_ref() else {
+        return;
+    };
     if ui
-        .menu_item_config("Delete")
-        .enabled(action.enabled(state))
+        .menu_item_config("Snap to Grid")
+        .selected(options.snap_to_grid)
         .build()
     {
-        actions.push(action);
+        let mut updated = options.clone();
+        updated.snap_to_grid = !options.snap_to_grid;
+        actions.push(GuiShellAction::SetSketchOptions(updated));
     }
+}
+fn delete_selection_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    super::equation_curve::delete_and_copy_rows(ui, state, actions);
 }
 fn relation_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     let Some(context) = &state.sketch_context else {
@@ -286,7 +300,9 @@ fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
             }
         }
         for (index, candidate) in context.candidates.iter().enumerate() {
-            if ui.menu_item(format!("{}##candidate-{index}", candidate.label)) {
+            if candidate.label == "Point"
+                && ui.menu_item(format!("{}##candidate-{index}", candidate.label))
+            {
                 actions.push(GuiShellAction::SelectSketchContextCandidate {
                     token: context.token,
                     entity: candidate.entity,
@@ -301,16 +317,18 @@ fn select_other_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShell
                 });
             }
         }
+        for (index, candidate) in context.candidates.iter().enumerate() {
+            if candidate.label != "Point"
+                && ui.menu_item(format!("{}##candidate-{index}", candidate.label))
+            {
+                actions.push(GuiShellAction::SelectSketchContextCandidate {
+                    token: context.token,
+                    entity: candidate.entity,
+                });
+            }
+        }
+        super::spline::cv_select_other_rows(ui, context, actions);
     });
-}
-fn close_loop_row(ui: &Ui, state: &GuiCommandState) {
-    if state
-        .sketch_context
-        .as_ref()
-        .is_some_and(|context| context.close_loop)
-    {
-        let _ = ui.menu_item_config("Close Loop").enabled(false).build();
-    }
 }
 pub(crate) fn canvas_menu(
     ui: &Ui,
@@ -358,6 +376,7 @@ pub(crate) fn canvas_menu(
             && state.marking_menu_display.overflow
                 != oblikovati_model::marking_menu::MarkingMenuOverflow::Full
         {
+            super::project_geometry::context_menu_rows(ui, state, actions);
             return;
         }
     } else if let Some(menu) = &state.sketch_marking_menu {
@@ -375,7 +394,8 @@ pub(crate) fn canvas_menu(
     super::text::edit_menu_row(ui, state, actions);
     super::curvature::context_menu(ui, state, actions);
     super::spline::context_menu(ui, state, actions);
-    close_loop_row(ui, state);
+    super::project_geometry::context_menu_rows(ui, state, actions);
+    super::sketch_doctor::close_loop_context_row(ui, state, actions);
     repeat_row(ui, state, actions);
     center_point_row(ui, state, actions);
     explode_block_row(ui, state, actions);
@@ -383,13 +403,25 @@ pub(crate) fn canvas_menu(
     relation_rows(ui, state, actions);
     select_other_row(ui, state, actions);
     isolation_rows(ui, state, actions);
+    if ui.menu_item("Show All Constraints") {
+        actions.push(GuiShellAction::Inspect(
+            GuiInspectAction::SetConstraintsShown(true),
+        ));
+    }
     super::freedom_glyphs::context_menu_row(ui, state, actions);
+    snap_to_grid_row(ui, state, actions);
+    super::dimension_properties::dimension_display_menu(ui, state, actions);
     if ui.menu_item("Measure") {
         actions.push(GuiShellAction::Inspect(GuiInspectAction::StartMeasure));
     }
     if ui.menu_item("Region Properties") {
         actions.push(GuiShellAction::Inspect(
             GuiInspectAction::OpenRegionProperties,
+        ));
+    }
+    if ui.menu_item("Sketch Diagnostics") {
+        actions.push(GuiShellAction::SketchDoctor(
+            crate::GuiSketchDoctorAction::Open,
         ));
     }
 }
@@ -438,23 +470,7 @@ fn constraint_glyph_rows(
 }
 
 fn explode_block_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    let Some(context) = &state.sketch_context else {
-        return;
-    };
-    let Some(instance) = context.block else {
-        return;
-    };
-    let action = GuiShellAction::ExplodeSketchContext {
-        token: context.token,
-        instance,
-    };
-    if ui
-        .menu_item_config("Explode")
-        .enabled(action.enabled(state))
-        .build()
-    {
-        actions.push(action);
-    }
+    crate::browser::sketch_rows::sketch_blocks::context_block_rows(ui, state, actions);
 }
 
 fn isolation_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {

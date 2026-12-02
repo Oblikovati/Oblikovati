@@ -4,7 +4,6 @@ use super::crease_mesh::{
     FreeformEdgeId, FreeformEdgeSegment, compute_edge_loop, extract_box_control_edges,
     pick_nearest_edge, push_crease_overlay_triangles,
 };
-use crate::owner::*;
 use oblikovati_gui::{GuiFreeformCreaseMode, GuiFreeformCreaseState};
 use oblikovati_model::feature::{
     FeatureId, freeform::FreeformPrimitive, part::PartFeatureDefinition,
@@ -32,15 +31,9 @@ impl FreeformCreaseOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+type CreaseEdgePick = (Option<FreeformEdgeId>, BTreeMap<usize, Vec<[usize; 4]>>);
+
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_crease_state(
         &self,
         document: u64,
@@ -130,18 +123,14 @@ impl<
         Ok(was_active)
     }
 
-    pub(in crate::owner) fn pick_freeform_crease_geometry(
-        &mut self,
+    fn pick_eligible_crease_edge(
+        &self,
         document: u64,
+        form_id: FeatureId,
+        mode: GuiFreeformCreaseMode,
         line: [[f64; 3]; 2],
-    ) -> Result<Option<bool>, String> {
-        let Some(mode) = self.create_features.freeform.crease.mode else {
-            return Ok(None);
-        };
-        let Some(form_id) = self.active_freeform_for(document) else {
-            return Ok(None);
-        };
-        let (edges, _) = self.active_freeform_edges_and_quads(document, form_id)?;
+    ) -> Result<CreaseEdgePick, String> {
+        let (edges, quads_by_prim) = self.active_freeform_edges_and_quads(document, form_id)?;
         let eligible: Vec<FreeformEdgeSegment> = match mode {
             GuiFreeformCreaseMode::Crease => edges,
             GuiFreeformCreaseMode::Uncrease => {
@@ -157,7 +146,25 @@ impl<
                     .collect()
             }
         };
-        let Some(picked) = pick_nearest_edge(line, &eligible, EDGE_PICK_TOLERANCE_CM) else {
+        Ok((
+            pick_nearest_edge(line, &eligible, EDGE_PICK_TOLERANCE_CM),
+            quads_by_prim,
+        ))
+    }
+
+    pub(in crate::owner) fn pick_freeform_crease_geometry(
+        &mut self,
+        document: u64,
+        line: [[f64; 3]; 2],
+    ) -> Result<Option<bool>, String> {
+        let Some(mode) = self.create_features.freeform.crease.mode else {
+            return Ok(None);
+        };
+        let Some(form_id) = self.active_freeform_for(document) else {
+            return Ok(None);
+        };
+        let (Some(picked), _) = self.pick_eligible_crease_edge(document, form_id, mode, line)?
+        else {
             return Ok(Some(false));
         };
         let state = &mut self.create_features.freeform.crease;
@@ -179,23 +186,9 @@ impl<
             return Ok(false);
         };
         let line = window.view_line(pixel)?;
-        let (edges, quads_by_prim) = self.active_freeform_edges_and_quads(document, form_id)?;
-        let eligible: Vec<FreeformEdgeSegment> = match mode {
-            GuiFreeformCreaseMode::Crease => edges,
-            GuiFreeformCreaseMode::Uncrease => {
-                let creased = self
-                    .create_features
-                    .freeform
-                    .crease
-                    .creased_by_form
-                    .get(&(document, form_id));
-                edges
-                    .into_iter()
-                    .filter(|e| creased.is_some_and(|set| set.contains(&e.id)))
-                    .collect()
-            }
-        };
-        let Some(picked) = pick_nearest_edge(line, &eligible, EDGE_PICK_TOLERANCE_CM) else {
+        let (Some(picked), quads_by_prim) =
+            self.pick_eligible_crease_edge(document, form_id, mode, line)?
+        else {
             return Ok(false);
         };
         let Some(quads) = quads_by_prim.get(&picked.0) else {
@@ -253,11 +246,7 @@ impl<
         document: u64,
         form_id: FeatureId,
     ) -> Result<FreeformEdgeTopology, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
             return Ok((Vec::new(), BTreeMap::new()));
         };

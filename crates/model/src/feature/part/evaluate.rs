@@ -414,7 +414,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 self.evaluate_copy_object(backend, id, definition)
             }
             PartFeatureDefinition::Draft(definition) => {
-                self.evaluate_draft(backend, id, definition)
+                self.evaluate_draft(snapshot, backend, id, definition)
             }
             PartFeatureDefinition::Thread(definition) => {
                 self.evaluate_thread(snapshot, backend, id, definition)

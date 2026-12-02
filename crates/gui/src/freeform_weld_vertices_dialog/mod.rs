@@ -2,10 +2,6 @@
 //! Dockable Properties dialog for Freeform Weld Vertices (#3918).
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiShellAction};
 use imgui::Ui;
 pub use types::{GuiFreeformWeldMode, GuiFreeformWeldState};
@@ -34,16 +30,13 @@ impl Default for FreeformWeldVerticesDialog {
     }
 }
 
-impl DockableWindow for FreeformWeldVerticesDialog {}
+impl crate::dockable_window::DockableWindow for FreeformWeldVerticesDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformWeldVerticesDialog,
+    WINDOW_TITLE
+);
 
 impl FreeformWeldVerticesDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(WINDOW_TITLE, &self.dock)
-    }
-
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
         self.document?;
         Some(self.mode.status_prompt())
@@ -60,80 +53,6 @@ impl FreeformWeldVerticesDialog {
         actions.push(GuiShellAction::Freeform(
             GuiFreeformAction::BeginWeldVertices(self.mode, DEFAULT_TOLERANCE_MM),
         ));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(
-                GuiFreeformAction::CancelWeldVertices,
-            ));
-        }
-    }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
-            return;
-        }
-        let height = 276.0_f32.min((area.bottom - area.top) - 12.0).max(220.0);
-        widget_abi::fit_viewport_properties(ui, WINDOW_TITLE, area, [276.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut accepted = false;
-        let mut cancelled = false;
-        let selected_count = state
-            .freeform_weld
-            .as_ref()
-            .filter(|w| w.mode.is_some())
-            .map_or(0, |w| w.selected_vertex_count);
-        let parsed_tolerance = parse_tolerance_mm(&self.tolerance_text);
-        let ok_enabled =
-            selected_count >= 2 && (!self.mode.tolerance_editable() || parsed_tolerance.is_some());
-
-        Self::dockable_window(ui, WINDOW_TITLE, &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            draw_properties_header(
-                ui,
-                icons,
-                WINDOW_TITLE,
-                "##freeform-weld-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            self.draw_mode_section(ui, actions);
-            ui.separator();
-            draw_selection_collector(ui, selected_count);
-            self.draw_tolerance_section(ui, actions);
-            ui.separator();
-            let (ok_clicked, cancel_clicked) = draw_footer(ui, ok_enabled);
-            accepted = ok_clicked;
-            cancelled = cancel_clicked;
-        });
-
-        if accepted {
-            self.document = None;
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(
-                GuiFreeformAction::CommitWeldVertices,
-            ));
-        } else if cancelled || !open {
-            self.close(actions);
-        }
     }
 
     fn draw_mode_section(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
@@ -176,33 +95,70 @@ fn draw_selection_collector(ui: &Ui, selected_count: usize) {
     ui.text(status);
 }
 
-fn draw_footer(ui: &Ui, ok_enabled: bool) -> (bool, bool) {
-    let avail = ui.content_region_avail()[0].max(120.0);
-    let btn_w = ((avail - 6.0) * 0.5).floor().max(56.0);
-    let ok = {
-        let _disabled = ui.begin_disabled(!ok_enabled);
-        widget_abi::button(ui, "OK", [btn_w, 24.0])
-    };
-    ui.same_line_with_spacing(0.0, 6.0);
-    let cancel = widget_abi::button(ui, "Cancel", [btn_w, 24.0]);
-    (ok && ok_enabled, cancel)
-}
-
-fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
-    let color = if selected {
-        ui.style_color(imgui::StyleColor::ButtonActive)
-    } else {
-        ui.style_color(imgui::StyleColor::Button)
-    };
-    let _c = widget_abi::push_style_color(ui, imgui::StyleColor::Button, color);
-    widget_abi::button(ui, label, size)
-}
+use crate::feature_properties::freeform::toggle_button;
 
 pub(crate) fn parse_tolerance_mm(raw: &str) -> Option<f64> {
     let cleaned = raw.trim().trim_end_matches("mm").trim().replace(',', ".");
     let value: f64 = cleaned.parse().ok()?;
     (value.is_finite() && value > 0.0).then_some(value)
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    FreeformWeldVerticesDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::CancelWeldVertices,)
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    FreeformWeldVerticesDialog,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        if this.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
+            this.close(actions);
+            return;
+        }
+        let selected_count = state
+            .freeform_weld
+            .as_ref()
+            .filter(|w| w.mode.is_some())
+            .map_or(0, |w| w.selected_vertex_count);
+        let parsed_tolerance = parse_tolerance_mm(&this.tolerance_text);
+        let ok_enabled =
+            selected_count >= 2 && (!this.mode.tolerance_editable() || parsed_tolerance.is_some());
+        let mut accepted = false;
+        let mut cancelled = false;
+        let mut presets_shown = this.presets_shown;
+        let open =
+            crate::feature_properties::freeform::draw_freeform_panel::<FreeformWeldVerticesDialog>(
+                ui,
+                WINDOW_TITLE,
+                "##freeform-weld-adv",
+                (area, icons),
+                (276.0, 276.0, 220.0),
+                &mut presets_shown,
+                |ui| {
+                    this.draw_mode_section(ui, actions);
+                    ui.separator();
+                    draw_selection_collector(ui, selected_count);
+                    this.draw_tolerance_section(ui, actions);
+                    let (ok_clicked, cancel_clicked) =
+                        crate::feature_properties::freeform::draw_ok_cancel_footer(ui, ok_enabled);
+                    accepted = ok_clicked && ok_enabled;
+                    cancelled = cancel_clicked;
+                },
+            );
+        this.presets_shown = presets_shown;
+
+        if accepted {
+            this.document = None;
+            this.dock.set_open(false);
+            actions.push(GuiShellAction::Freeform(
+                GuiFreeformAction::CommitWeldVertices,
+            ));
+        } else if cancelled || !open {
+            this.close(actions);
+        }
+    }
+);
 
 #[cfg(test)]
 mod tests {

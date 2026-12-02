@@ -3,7 +3,6 @@
 #[path = "owner_thread_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedThread, build_thread_definition, prepare_thread_definition, replace_thread,
 };
@@ -40,6 +39,7 @@ pub(in crate::owner) struct ThreadOwnerState {
     pub(in crate::owner) active: bool,
     pub(in crate::owner) pick: Option<GuiThreadPick>,
     pub(in crate::owner) preview: Option<ThreadPreview>,
+    pub(in crate::owner) has_threadable_faces_cache: Option<(u64, u64, bool)>,
 }
 
 pub(in crate::owner) fn edit_seeds(
@@ -51,29 +51,32 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot, evaluation, history, guid)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
-    pub(in crate::owner) fn part_has_threadable_faces(&self, document: u64) -> bool {
+impl_desktop_owner! {
+    pub(in crate::owner) fn part_has_threadable_faces(&mut self, document: u64) -> bool {
         let workspace = self.files.workspace();
         let Ok(session) = workspace.session(document) else {
             return false;
         };
+        let generation = session.generation();
+        if let Some((cached_doc, cached_gen, cached)) =
+            self.create_features.thread.has_threadable_faces_cache
+            && cached_doc == document
+            && cached_gen == generation
+        {
+            return cached;
+        }
         let Ok(identity) = workspace.identity(document) else {
             return false;
         };
         let Ok(evaluation) = self.part_scenes.current(session) else {
             return false;
         };
-        evaluation
+        let result = evaluation
             .ordered_bodies()
-            .any(|body| body.has_threadable_faces(session.history(), identity.internal_name))
+            .any(|body| body.has_threadable_faces(session.history(), identity.internal_name));
+        self.create_features.thread.has_threadable_faces_cache =
+            Some((document, generation, result));
+        result
     }
 
     pub(in crate::owner) fn gui_thread_preview(
@@ -126,26 +129,9 @@ impl<
         if editing {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(key) = self.pick_part_face_hex(document, ray, tolerance)? else { return Ok(None); };
         let Some((body, info)) = self.resolve_thread_face(document, &key)? else {
             return Ok(Some(false));
         };
@@ -215,16 +201,7 @@ impl<
     }
 
     fn require_thread_generation(&self, request: &GuiThreadRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("thread: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "thread")
     }
 
     fn preview_thread(&mut self, request: &GuiThreadRequest) -> Result<ThreadOutcome, String> {
@@ -242,48 +219,21 @@ impl<
         let inputs = seed::request_to_inputs(request, body, face);
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_thread_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 ThreadCommit::Create(Box::new(prepared))
             }
             Some(id) => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let edited = build_thread_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 ThreadCommit::Edit(id, Box::new(edited))
             }
         };
-        match self.evaluate_thread_preview_scene(request, &commit) {
-            Ok(scene) => {
-                if request.preview_hidden {
-                    self.clear_extrusion_preview();
-                } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                    ));
-                    self.part_scenes.invalidate_presentation();
-                }
-                Ok(ThreadOutcome::Ready(commit))
-            }
-            Err(cause) => {
-                self.clear_extrusion_preview();
-                Err(cause)
-            }
-        }
+        let scene = self.evaluate_thread_preview_scene(request, &commit);
+        self.apply_replacement_preview(request.document, request.generation, request.preview_hidden, scene)?;
+        Ok(ThreadOutcome::Ready(commit))
     }
 
     fn evaluate_thread_preview_scene(
@@ -291,46 +241,15 @@ impl<
         request: &GuiThreadRequest,
         commit: &ThreadCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             ThreadCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             ThreadCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_thread(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_thread(candidate, id, edited.clone()))
             }
         }
     }
@@ -340,14 +259,7 @@ impl<
         document: u64,
         face: &[u8],
     ) -> Result<Option<(Vec<u8>, ThreadableFaceInfo)>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         for body in evaluation.ordered_bodies() {
             let Ok(keys) = body.face_reference_keys(session.history(), guid) else {
@@ -367,24 +279,10 @@ impl<
     fn commit_thread(&mut self, document: u64, commit: ThreadCommit) -> Result<(), String> {
         match commit {
             ThreadCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Thread",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Thread", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             ThreadCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Thread",
-                    |snapshot, _| replace_thread(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Thread", |snapshot, _| replace_thread(snapshot, id, *definition))?;
             }
         }
         Ok(())

@@ -28,6 +28,33 @@ impl<O: TransactionObserver> DocumentSession<O> {
             snapshot.edit_sketch_dimension_auto_scale(sketch, dimension, edit, auto_scale_initial)
         })
     }
+    /// Confirm a dimension value edit, recording an explicit history step even when unchanged.
+    pub fn edit_sketch_dimension_confirm(
+        &mut self,
+        sketch: DocumentSketchId,
+        dimension: SketchConstraintId,
+        edit: &SketchDimensionEdit,
+        auto_scale_initial: bool,
+    ) -> Result<(), CommandError<SketchError>> {
+        self.begin("Edit sketch dimension")
+            .map_err(CommandError::Session)?;
+        if let Some(group) = &mut self.group {
+            group.record_unchanged = true;
+        }
+        let outcome = self.edit(|snapshot, _| {
+            snapshot.edit_sketch_dimension_auto_scale(sketch, dimension, edit, auto_scale_initial)
+        });
+        match outcome {
+            Ok(()) => {
+                self.end().map_err(CommandError::Session)?;
+                Ok(())
+            }
+            Err(error) => {
+                let _ = self.abort();
+                Err(error)
+            }
+        }
+    }
     /// Prepare the response before candidate adoption; rejected replies preserve all dimension state.
     /// Example: `session.edit_sketch_dimension_projected(sketch, dimension, &edit, |reply| encode(reply?))?;`.
     pub fn edit_sketch_dimension_projected<R, E>(

@@ -8,9 +8,7 @@ pub(in crate::owner) use ops::{
     ray_hits_curve_on_face,
 };
 
-use super::super::parallel::reset_constraint_tools;
 use super::super::pick::{distance3, intersect_ray_with_plane};
-use super::super::*;
 use oblikovati_gui::GuiSpatialCurveOnFaceState;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -114,15 +112,7 @@ impl SpatialCurveOnFaceToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn dispatch_spatial_curve_on_face_action(
         &mut self,
         document: u64,
@@ -155,24 +145,7 @@ impl<
     }
 
     pub(in crate::owner) fn start_spatial_curve_on_face(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.point.active = false;
-        st.point.clear_coords();
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        reset_constraint_tools(st);
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.curve_on_face.active = true;
         st.curve_on_face.clear_placement();
         st.curve_on_face.duplicate_error = false;
@@ -305,49 +278,32 @@ impl<
         face_index: usize,
         positions: &[[f64; 3]],
     ) -> Result<SketchEntityId, String> {
-        let curve_id = self
-            .files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Curve On Face", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut fit_points = Vec::with_capacity(positions.len());
-                for &position in positions {
-                    let pid = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    points.push(SpatialSketchPoint { id: pid, position });
-                    fit_points.push(pid);
-                }
-                let mut curves = current.curves_on_face().to_vec();
-                let ordinal = curves.iter().map(|c| c.ordinal).max().unwrap_or(0) + 1;
-                let cid = ids
+        self.update_spatial_sketch_with(document, sketch_id, "Curve On Face", |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut fit_points = Vec::with_capacity(positions.len());
+            for &position in positions {
+                let pid = ids
                     .allocate_sketch_entity()
                     .map_err(|cause| cause.to_string())?;
-                curves.push(SpatialSketchCurveOnFace {
-                    id: cid,
-                    ordinal,
-                    face_index,
-                    fit_points,
-                    closed: false,
-                    link_broken: false,
-                    construction: false,
-                });
-                let updated = current.with_points_and_curves_on_face(points, curves)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(cid)
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(curve_id)
+                points.push(SpatialSketchPoint { id: pid, position });
+                fit_points.push(pid);
+            }
+            let mut curves = current.curves_on_face().to_vec();
+            let ordinal = curves.iter().map(|c| c.ordinal).max().unwrap_or(0) + 1;
+            let cid = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            curves.push(SpatialSketchCurveOnFace {
+                id: cid,
+                ordinal,
+                face_index,
+                fit_points,
+                closed: false,
+                link_broken: false,
+                construction: false,
+            });
+            Ok((current.with_points_and_curves_on_face(points, curves)?, cid))
+        })
     }
 
     fn pick_curve_on_face_target(
@@ -355,56 +311,17 @@ impl<
         document: u64,
         ray: [[f64; 3]; 2],
     ) -> Result<Option<CurveOnFaceTarget>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) = candidates.resolve_hit(&allowed, &self.ambient_selection, 0.0)
+        let Some((face_index, origin, x_axis, y_axis, normal)) =
+            self.pick_face_plane_frame(document, ray)?
         else {
             return Ok(None);
         };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = picked.target else {
-            return Ok(None);
-        };
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        for (body_idx, (_, body)) in self
-            .part_scenes
-            .current(session)?
-            .ordered_body_outputs()
-            .enumerate()
-        {
-            if let Ok(plane) = body.face_plane(session.history(), guid, &key) {
-                let recipe = plane.recipe();
-                let normal = cross3(recipe.x_axis, recipe.y_axis);
-                let face_index = key.iter().fold(body_idx, |acc, &b| {
-                    acc.wrapping_mul(31).wrapping_add(usize::from(b))
-                });
-                return Ok(Some(CurveOnFaceTarget {
-                    face_index,
-                    origin: recipe.origin,
-                    x_axis: recipe.x_axis,
-                    y_axis: recipe.y_axis,
-                    normal,
-                }));
-            }
-        }
-        Ok(None)
+        Ok(Some(CurveOnFaceTarget {
+            face_index,
+            origin,
+            x_axis,
+            y_axis,
+            normal,
+        }))
     }
-}
-
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
 }

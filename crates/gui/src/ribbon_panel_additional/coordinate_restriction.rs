@@ -17,7 +17,6 @@ pub(super) fn dialog(ui: &Ui) {
         return;
     };
     ui.text("Finish the sketch to edit its coordinate system from the browser context menu.");
-    ui.text("Editing a finished sketch's coordinate system is not available in this build.");
     if ui.button("OK") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         ui.close_current_popup();
     }

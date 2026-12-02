@@ -4,47 +4,17 @@ use super::super::super::*;
 use super::{SketchStretchState, StretchStage};
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_gui::GuiPrecisePoint;
-use oblikovati_session::selection::SelectionClickMode;
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-};
+use oblikovati_viewport::ViewportEvent;
 
 fn is_cancel(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::owner_shared::is_cancel_key(event)
 }
 
 fn stretch_pointer(event: ViewportEvent) -> Option<([i32; 2], bool)> {
-    match event {
-        ViewportEvent::Input(ViewportInput::Motion { position, .. }) => Some((position, false)),
-        ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            modifiers,
-        }) if !modifiers.alt && !modifiers.super_key => Some((position, true)),
-        _ => None,
-    }
+    crate::owner::owner_shared::sketch_pointer_event(event)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn process_sketch_stretch(
         &mut self,
         mut tool: Box<SketchStretchState>,
@@ -111,31 +81,13 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let Some(hit) = self.resolve_sketch_hit(
-            tool.edit,
-            pixel,
-            window,
-            crate::owner::sketch_picking::SketchPickFilter::Any,
-        )?
-        else {
+        let Some(entity) = self.pick_sketch_entity_any(tool.edit, pixel, window)? else {
             return Ok(false);
         };
         let single = self.sketch_memory.stretch_optimize_single;
-        let mode = if single {
-            SelectionClickMode::Replace
-        } else {
-            SelectionClickMode::Toggle
-        };
-        self.store_sketch_click(tool.edit, Some(hit.entity), mode)?;
-        if single {
-            tool.entities.clear();
-            tool.entities.push(hit.entity);
+        if self.apply_transform_entity_selection(tool.edit, &mut tool.entities, entity, single)? {
             tool.stage = StretchStage::BasePoint;
             self.placement_notice("Stretch: Select base point".into());
-        } else if let Some(index) = tool.entities.iter().position(|id| *id == hit.entity) {
-            tool.entities.remove(index);
-        } else {
-            tool.entities.push(hit.entity);
         }
         Ok(true)
     }
@@ -180,56 +132,27 @@ impl<
         exclude: Option<[f64; 2]>,
         window: &dyn HeadWindow,
     ) -> Result<Option<[f64; 2]>, String> {
-        let Some(raw) = window.sketch_point(pixel, edit.plane)? else {
+        if window.sketch_point(pixel, edit.plane)?.is_none() {
             return Ok(None);
-        };
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
-        let mut best: Option<(i64, [f64; 2])> = None;
-        for pos in geometry
-            .points()
-            .iter()
-            .map(|p| p.position)
-            .chain(std::iter::once([0.0, 0.0]))
-        {
-            if exclude.is_some_and(|ex| (pos[0] - ex[0]).hypot(pos[1] - ex[1]) < 1e-6) {
-                continue;
-            }
-            if let Ok(projected) = window.sketch_pixel(edit.plane, pos) {
-                let dx = i64::from(projected[0]) - i64::from(pixel[0]);
-                let dy = i64::from(projected[1]) - i64::from(pixel[1]);
-                let dist_sq = dx * dx + dy * dy;
-                if dist_sq <= 64 && best.is_none_or(|(bd, _)| dist_sq < bd) {
-                    best = Some((dist_sq, pos));
-                }
-            }
         }
-        Ok(Some(best.map_or(raw, |(_, pos)| pos)))
+        self.snap_sketch_point_px(edit, pixel, window, 64, exclude)
     }
 
     pub(in crate::owner) fn stretch_precise_target(
         &self,
     ) -> Option<(HeadSketchEdit, Option<[f64; 2]>)> {
-        let Some(SketchToolState::Stretch(tool)) = &self.sketch_tool else {
+        let SketchToolState::Stretch(tool) = self.sketch_tool.as_ref()? else {
             return None;
         };
-        if !matches!(
-            tool.stage,
-            StretchStage::BasePoint | StretchStage::Target(_)
-        ) || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-        {
-            return None;
-        }
-        Some((tool.edit, tool.pointer))
+        self.active_sketch_precise_target(
+            tool.edit,
+            tool.generation,
+            tool.pointer,
+            matches!(
+                tool.stage,
+                StretchStage::BasePoint | StretchStage::Target(_)
+            ),
+        )
     }
 
     pub(in crate::owner) fn precise_stretch_point(

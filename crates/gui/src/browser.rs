@@ -23,6 +23,8 @@ mod browser_part_view;
 pub(crate) mod browser_part_view_edit;
 #[path = "browser_part_view_scale.rs"]
 pub(crate) mod browser_part_view_scale;
+#[path = "browser_sketch_images.rs"]
+mod browser_sketch_images;
 #[path = "browser_drawing_tree.rs"]
 pub(crate) mod drawing_tree;
 use crate::application::workspace_layout::browser_view::BrowserView;
@@ -34,7 +36,7 @@ use oblikovati_model::document_sketch::DocumentSketchId;
 mod browser_types;
 pub use browser_types::*;
 #[path = "browser_sketch_row.rs"]
-mod sketch_rows;
+pub(crate) mod sketch_rows;
 use crate::application::workspace_layout::{
     browser_feature, browser_origin, browser_view::BrowserBranch,
 };
@@ -71,6 +73,7 @@ pub(crate) fn browser_contents(
     {
         view.focused_origin_row = None;
     }
+    view.begin_frame_hover();
     view.prune_origin_sizes(state);
     view.feature_rows.clear();
     view.feature_open.clear();
@@ -84,6 +87,7 @@ pub(crate) fn browser_contents(
             ui, state, browser, &query, view, actions,
         );
         view.feature_expansion = None;
+        view.flush_hover_actions(state, actions);
         return;
     }
     let tree = BrowserTree {
@@ -93,6 +97,7 @@ pub(crate) fn browser_contents(
         expansion: view.take_expansion(),
     };
     tree.draw(view, actions);
+    view.flush_hover_actions(state, actions);
     // A removed or hidden branch cannot receive a pending keyboard expansion.
     view.feature_expansion = None;
     crate::application::model_browser::feature_keys::follow(ui, state, browser, view, actions);
@@ -153,7 +158,7 @@ impl BrowserTree<'_> {
         self.origin(view, actions);
         browser_import::third_party_folder(self.ui, self.browser, self.expansion);
         self.parameters();
-        self.blocks(actions);
+        self.blocks(view, actions);
         self.sketches(view, actions);
         self.features(view, actions);
         if let Some(sg) = self.state.shape_generator.as_ref() {

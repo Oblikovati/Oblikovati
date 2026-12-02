@@ -2,9 +2,6 @@
 //! Dockable Properties dialog for Freeform Make Uniform (#3918).
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiShellAction};
 use imgui::{StyleColor, Ui};
@@ -20,16 +17,13 @@ pub(crate) struct FreeformMakeUniformDialog {
     presets_shown: bool,
 }
 
-impl DockableWindow for FreeformMakeUniformDialog {}
+impl crate::dockable_window::DockableWindow for FreeformMakeUniformDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformMakeUniformDialog,
+    WINDOW_TITLE
+);
 
 impl FreeformMakeUniformDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(WINDOW_TITLE, &self.dock)
-    }
-
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
         self.document.map(|_| STATUS_PROMPT)
     }
@@ -45,72 +39,40 @@ impl FreeformMakeUniformDialog {
         )));
     }
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(GuiFreeformAction::MakeUniform(
-                GuiFreeformMakeUniformAction::Cancel,
-            )));
-        }
-    }
-
     pub(crate) fn panel(
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
+        ctx: crate::feature_properties::PanelCtx<'_>,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
-            return;
-        }
-        let height = 180.0_f32.min((area.bottom - area.top) - 12.0).max(152.0);
-        widget_abi::fit_viewport_properties(ui, WINDOW_TITLE, area, [264.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut accepted = false;
-        let mut cancelled = false;
         let selected_count = state
             .freeform_make_uniform
             .as_ref()
             .filter(|m| m.active)
             .map_or(0, |m| m.selected_body_count);
-
-        Self::dockable_window(ui, WINDOW_TITLE, &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            draw_properties_header(
-                ui,
-                icons,
-                WINDOW_TITLE,
-                "##freeform-make-uniform-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            draw_bodies_selector(ui, selected_count);
-            ui.separator();
-            let (ok_clicked, cancel_clicked) = draw_footer(ui, selected_count > 0);
-            accepted = ok_clicked;
-            cancelled = cancel_clicked;
-        });
-
-        if accepted {
-            self.document = None;
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(GuiFreeformAction::MakeUniform(
+        crate::feature_properties::freeform::run_simple_freeform_panel::<Self>(
+            ui,
+            state,
+            ctx,
+            WINDOW_TITLE,
+            "##freeform-make-uniform-adv",
+            (264.0, 180.0, 152.0),
+            &mut self.dock,
+            &mut self.document,
+            &mut self.presets_shown,
+            actions,
+            GuiShellAction::Freeform(GuiFreeformAction::MakeUniform(
                 GuiFreeformMakeUniformAction::Commit,
-            )));
-        } else if cancelled || !open {
-            self.close(actions);
-        }
+            )),
+            GuiShellAction::Freeform(GuiFreeformAction::MakeUniform(
+                GuiFreeformMakeUniformAction::Cancel,
+            )),
+            |ui, _| {
+                draw_bodies_selector(ui, selected_count);
+                selected_count > 0
+            },
+        );
     }
 }
 
@@ -130,17 +92,12 @@ fn draw_bodies_selector(ui: &Ui, selected_count: usize) {
     ui.text(summary);
 }
 
-fn draw_footer(ui: &Ui, ok_enabled: bool) -> (bool, bool) {
-    let avail = ui.content_region_avail()[0].max(120.0);
-    let btn_w = ((avail - 6.0) * 0.5).floor().max(56.0);
-    let ok = {
-        let _disabled = ui.begin_disabled(!ok_enabled);
-        widget_abi::button(ui, "OK", [btn_w, 24.0])
-    };
-    ui.same_line_with_spacing(0.0, 6.0);
-    let cancel = widget_abi::button(ui, "Cancel", [btn_w, 24.0]);
-    (ok && ok_enabled, cancel)
-}
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    FreeformMakeUniformDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::MakeUniform(
+        GuiFreeformMakeUniformAction::Cancel,
+    ))
+);
 
 #[cfg(test)]
 mod tests {
