@@ -196,7 +196,8 @@ fn symmetric_direction_taper_supports_new_join_cut_intersect_and_flip_side_to_cu
 #[test]
 fn collapsing_symmetric_taper_reports_distance_and_angle() {
     let mut fx = Fixture::new();
-    let sk = fx.rect_sketch(None, &[([-5.0, -5.0], [5.0, 5.0])]);
+    // Non-square rectangle collapses to a ridge rather than a single pyramid apex.
+    let sk = fx.rect_sketch(None, &[([-5.0, -10.0], [5.0, 10.0])]);
     let err = fx
         .extrude(json!({
             "sketchIndex": sk,

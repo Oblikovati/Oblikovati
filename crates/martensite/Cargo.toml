@@ -204,3 +204,7 @@ path = "tests/connecting_rod_draft.rs"
 [[test]]
 name = "connecting_rod_fillet"
 path = "tests/connecting_rod_fillet.rs"
+
+[[test]]
+name = "taper_apex_extrude"
+path = "tests/taper_apex_extrude.rs"

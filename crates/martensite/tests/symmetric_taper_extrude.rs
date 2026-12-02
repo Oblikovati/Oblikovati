@@ -164,7 +164,8 @@ fn symmetric_tapered_prism_matches_two_single_direction_halves() {
 
 #[test]
 fn collapsing_symmetric_taper_reports_distance_and_angle() {
-    let (snapshot, selection) = rect_sketch(1.0, 1.0);
+    // Non-square rectangle collapses to a ridge rather than a single pyramid apex.
+    let (snapshot, selection) = rect_sketch(1.0, 2.0);
     let taper = DatumAngle::constant((-45.0_f64).to_radians()).unwrap();
     let def = SketchPrismDefinition::new(
         DocumentSketchId(1),

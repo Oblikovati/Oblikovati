@@ -41,6 +41,8 @@ mod sketch_edit_latency;
 mod tangent_arc_loop;
 #[cfg(target_os = "linux")]
 mod taper;
+#[cfg(target_os = "linux")]
+mod taper_apex;
 mod two_arc_two_line_profile;
 #[cfg(target_os = "linux")]
 mod viewport_chamfer;

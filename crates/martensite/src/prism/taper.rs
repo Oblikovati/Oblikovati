@@ -33,7 +33,17 @@ impl PrismTaper {
         shape: &Shape,
         faces: &[(PrismFaceRole, Shape)],
         subentities: &[Shape],
+        subentity_history: Option<&mut PrismSubentityHistory>,
     ) -> Result<TaperedPrism, EvaluationFailure> {
+        if let Some(clamped) = super::taper_apex::try_build_apex_clamped(
+            self.plane,
+            self.vector,
+            self.radians,
+            faces,
+            subentity_history,
+        )? {
+            return Ok(clamped);
+        }
         let distance_mm = self.vector.magnitude() * 10.0;
         let angle_deg = self.radians.to_degrees();
         let context = format!("distance {distance_mm:.4} mm, taper {angle_deg:.4} deg");

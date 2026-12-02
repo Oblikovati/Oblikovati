@@ -234,14 +234,11 @@ pub(super) fn representative(shape: &Shape, entity: &str) -> Result<[f64; 3], Ev
             cause,
         )
     })?;
-    let center = bounds.center().ok_or_else(|| {
-        Phase::Measurement.refused(
-            Kind::InvalidResult,
-            Entity::Body,
-            format!("extrusion {entity:?} bounds: expected a finite center"),
-        )
-    })?;
-    let point = [center.x(), center.y(), center.z()];
+    let center = match bounds.center() {
+        Some(center) => [center.x(), center.y(), center.z()],
+        None => degenerate_vertex_point(shape, entity)?,
+    };
+    let point = center;
     if point.iter().any(|value| !value.is_finite()) {
         return Err(Phase::Measurement.refused(
             Kind::InvalidResult,
@@ -250,6 +247,30 @@ pub(super) fn representative(shape: &Shape, entity: &str) -> Result<[f64; 3], Ev
         ));
     }
     Ok(point)
+}
+fn degenerate_vertex_point(shape: &Shape, entity: &str) -> Result<[f64; 3], EvaluationFailure> {
+    use martensite_tkbrep::{brep::BRepTool, topexp, toptools::IndexedMapOfShape};
+    use martensite_tkg3d::top_abs::ShapeEnum;
+    let mut vertices = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(shape, ShapeEnum::Vertex, &mut vertices).map_err(|cause| {
+        Phase::Measurement.native(
+            Entity::Body,
+            format!("extrusion {entity:?} vertices"),
+            cause,
+        )
+    })?;
+    if vertices.extent() >= 1
+        && let Ok(v_shape) = vertices.find_key(1)
+        && let Ok(vertex) = topods::vertex(v_shape)
+        && let Ok(pt) = BRepTool::pnt(&vertex)
+    {
+        return Ok([pt.x(), pt.y(), pt.z()]);
+    }
+    Err(Phase::Measurement.refused(
+        Kind::InvalidResult,
+        Entity::Body,
+        format!("extrusion {entity:?} bounds: expected a finite center"),
+    ))
 }
 fn ordered(
     mut records: Vec<PrismSubentityProvenance>,
