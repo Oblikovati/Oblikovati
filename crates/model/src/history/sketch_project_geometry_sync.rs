@@ -116,21 +116,7 @@ fn sync_one_projection(
                 .position,
         )?;
         let radius = src_circle.radius;
-        dst.set_position(proj.points[0], center)
-            .map_err(|e| e.to_string())?;
-        dst.set_radius(proj.entity, radius)
-            .map_err(|e| e.to_string())?;
-        let _ = dst.remove_geometric_constraint(cid);
-        dst.add_constraint(
-            cid,
-            PlanarConstraint::FixCircle {
-                circle: proj.entity,
-                center,
-                radius,
-            },
-        )
-        .map_err(|e| e.to_string())?;
-        return Ok(true);
+        return update_grounded_circle(dst, cid, proj.entity, proj.points[0], center, radius);
     }
     if let Ok(src_arc) = src.arc(src_entity)
         && proj.points.len() == 3
@@ -175,7 +161,31 @@ fn sync_one_projection(
     Ok(false)
 }
 
-fn update_grounded_points(
+pub(in crate::history) fn update_grounded_circle(
+    dst: &mut Sketch2D,
+    cid: crate::sketch::SketchConstraintId,
+    circle: crate::sketch::SketchEntityId,
+    center_id: crate::sketch::SketchEntityId,
+    center: [f64; 2],
+    radius: f64,
+) -> Result<bool, String> {
+    dst.set_position(center_id, center)
+        .map_err(|e| e.to_string())?;
+    dst.set_radius(circle, radius).map_err(|e| e.to_string())?;
+    let _ = dst.remove_geometric_constraint(cid);
+    dst.add_constraint(
+        cid,
+        PlanarConstraint::FixCircle {
+            circle,
+            center,
+            radius,
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+pub(in crate::history) fn update_grounded_points(
     dst: &mut Sketch2D,
     cid: crate::sketch::SketchConstraintId,
     points: &[SketchPoint2D],

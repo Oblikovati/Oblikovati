@@ -2,8 +2,8 @@
 //! Geometric trim planning for 2D sketch curves using Martensite planar intersections.
 use super::edit_support::{
     ANGLE_TOLERANCE, ArcFrame, LineFrame, PARAM_TOLERANCE, bracket_cyclic, bracket_interval,
-    circle_point_at, collect_intersection_points, dedup_cyclic_angles, dedup_sorted,
-    default_edit_options, normalized_angle,
+    circle_hit_angles, circle_point_at, dedup_cyclic_angles, dedup_sorted, default_edit_options,
+    normalized_angle,
 };
 use super::{SketchCurveFailure, SketchIntersectionOptionsV1};
 use oblikovati_model::sketch::{
@@ -45,14 +45,7 @@ fn plan_line_trim(
     let Some(frame) = LineFrame::resolve(sketch, line)? else {
         return Ok(None);
     };
-    let mut splits = Vec::new();
-    for hit in collect_intersection_points(sketch, line.id, options)? {
-        let t = frame.project(hit);
-        if t > PARAM_TOLERANCE && t < frame.length - PARAM_TOLERANCE {
-            splits.push(t);
-        }
-    }
-    dedup_sorted(&mut splits, PARAM_TOLERANCE);
+    let splits = frame.interior_splits(sketch, line.id, options)?;
     if splits.is_empty() {
         return Ok(None);
     }
@@ -84,14 +77,7 @@ fn plan_circle_trim(
     pick: [f64; 2],
     options: SketchIntersectionOptionsV1,
 ) -> Result<Option<SketchTrimEdit>, SketchCurveFailure> {
-    let center = sketch
-        .point(circle.center)
-        .map_err(|cause| SketchCurveFailure::model(circle.id, cause))?
-        .position;
-    let mut angles = Vec::new();
-    for hit in collect_intersection_points(sketch, circle.id, options)? {
-        angles.push(normalized_angle(center, hit));
-    }
+    let (center, mut angles) = circle_hit_angles(sketch, circle, options)?;
     dedup_cyclic_angles(&mut angles, ANGLE_TOLERANCE);
     if angles.len() < 2 {
         return Ok(None);
@@ -115,13 +101,7 @@ fn plan_arc_trim(
     let Some(frame) = ArcFrame::resolve(sketch, arc)? else {
         return Ok(None);
     };
-    let mut splits = Vec::new();
-    for hit in collect_intersection_points(sketch, arc.id, options)? {
-        let tau = frame.tau(hit);
-        if tau > ANGLE_TOLERANCE && tau < frame.span - ANGLE_TOLERANCE {
-            splits.push(tau);
-        }
-    }
+    let mut splits = frame.interior_hits(sketch, arc.id, options)?;
     dedup_sorted(&mut splits, ANGLE_TOLERANCE);
     if splits.is_empty() {
         return Ok(None);

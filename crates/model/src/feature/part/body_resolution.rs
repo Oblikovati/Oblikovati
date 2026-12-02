@@ -95,6 +95,20 @@ impl<Body, Failure> super::PartFeatureEvaluation<Body, Failure> {
             .map(|(_, value)| value)
     }
 
+    pub(super) fn commit_replaced_body(
+        &mut self,
+        slot: BodySlot,
+        feature: FeatureId,
+        result: Body,
+    ) -> Result<(), super::PartFeatureFailure<Failure>> {
+        self.body_lineage
+            .replace(slot, feature)
+            .map_err(super::PartFeatureFailure::BodyReference)?;
+        self.bodies.remove(&slot);
+        self.bodies.insert(feature.into(), result);
+        Ok(())
+    }
+
     pub(super) fn replace_resolved_body<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
         &mut self,
         backend: &mut B,
@@ -121,12 +135,7 @@ impl<Body, Failure> super::PartFeatureEvaluation<Body, Failure> {
         backend
             .verify_body_reference(&result, body_key)
             .map_err(super::PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(super::PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        self.commit_replaced_body(slot, feature, result)
     }
 }
 

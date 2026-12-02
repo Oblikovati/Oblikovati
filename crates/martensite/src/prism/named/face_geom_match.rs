@@ -115,7 +115,10 @@ fn update_best(best: &mut Option<FaceGeomMatch>, candidate: FaceGeomMatch) {
     }
 }
 
-fn project_point_to_face(point: [f64; 3], face: &Shape) -> Result<Option<(f64, [f64; 3])>, String> {
+pub(super) fn project_point_to_face(
+    point: [f64; 3],
+    face: &Shape,
+) -> Result<Option<(f64, [f64; 3])>, String> {
     let mut vertex_maker = BRepBuilderAPIMakeVertex::new(Point3::new(point[0], point[1], point[2]))
         .map_err(|cause| cause.to_string())?;
     let vertex = vertex_maker
@@ -219,21 +222,11 @@ fn clamp_param(v: f64) -> f64 {
     }
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use oblikovati_model::vec3::dot as dot3;
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use oblikovati_model::vec3::sub as sub3;
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use oblikovati_model::vec3::cross as cross3;
 
 fn dist2(a: [f64; 3], b: [f64; 3]) -> f64 {
     let d = sub3(a, b);

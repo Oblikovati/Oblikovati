@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Carry exact lineage into directional and override Shell operations (#4106).
 use super::*;
-use oblikovati_model::feature::shell::{ResolvedShell, ShellDirection, ShellOptions};
+use oblikovati_model::feature::shell::ResolvedShell;
 
 impl BlendNamedTopology {
     /// Build a validated uniform inward shell; example: `body.shell_candidate(&history, document, &faces, 0.1)?`.
@@ -16,12 +16,7 @@ impl BlendNamedTopology {
             history,
             document,
             openings,
-            &ResolvedShell {
-                thickness,
-                direction: ShellDirection::Inside,
-                face_thicknesses: Vec::new(),
-                options: ShellOptions::default(),
-            },
+            &super::super::shell::uniform_inside_shell(thickness),
         )
     }
 

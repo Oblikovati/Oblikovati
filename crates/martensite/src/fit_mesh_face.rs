@@ -4,8 +4,8 @@
 mod geom;
 
 use crate::{
-    BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure,
-    EvaluationFailureKind, EvaluationPhase, NamedSolid,
+    BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
+    NamedSolid,
 };
 use geom::{FacetGeometry, build_fitted_surface_shell};
 use martensite_tkbrep::{
@@ -32,12 +32,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedFitMeshFace,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind: EvaluationFailureKind, message: String| {
-            PartFeatureFailure::Kernel(
-                EvaluationPhase::Prism
-                    .refused(kind, EvaluationEntity::Body, message)
-                    .for_feature(feature),
-            )
+        let failure = |kind, msg| {
+            crate::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
         };
         let mut facets = Vec::with_capacity(input.facets.len());
         for key in &input.facets {
@@ -176,13 +172,9 @@ fn facet_diameter(verts: &[[f64; 3]]) -> f64 {
     max_d
 }
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use oblikovati_model::vec3::sub as sub3;
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use oblikovati_model::vec3::dot as dot3;
 
 fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
     let d = sub3(a, b);

@@ -7,6 +7,15 @@ use martensite_tkoffset::brep_offset::{BRepOffsetMakeOffset, MakeOffsetOptions};
 use oblikovati_model::feature::shell::{ResolvedShell, ShellDirection, ShellOptions, ShellType};
 use std::collections::BTreeSet;
 
+pub(super) fn uniform_inside_shell(thickness: f64) -> ResolvedShell {
+    ResolvedShell {
+        thickness,
+        direction: ShellDirection::Inside,
+        face_thicknesses: Vec::new(),
+        options: ShellOptions::default(),
+    }
+}
+
 impl NamedPrismSnapshot {
     /// Build a validated uniform inward shell; example: `body.shell_candidate(&history, document, &faces, 0.1)?`.
     pub fn shell_candidate(
@@ -20,12 +29,7 @@ impl NamedPrismSnapshot {
             history,
             document,
             openings,
-            &ResolvedShell {
-                thickness,
-                direction: ShellDirection::Inside,
-                face_thicknesses: Vec::new(),
-                options: ShellOptions::default(),
-            },
+            &uniform_inside_shell(thickness),
         )
     }
 

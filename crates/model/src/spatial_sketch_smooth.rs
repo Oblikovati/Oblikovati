@@ -20,25 +20,15 @@ pub struct SpatialSketchSmoothConstraint {
     pub hidden: bool,
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot as dot3;
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use crate::vec3::sub as sub3;
 
-fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
+use crate::vec3::add as add3;
 
-fn scale3(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
-}
+use crate::vec3::scale as scale3;
 
-fn norm3(v: [f64; 3]) -> f64 {
-    dot3(v, v).sqrt()
-}
+use crate::vec3::norm as norm3;
 
 fn normalize3(v: [f64; 3], label: &str) -> Result<[f64; 3], String> {
     if !v.iter().all(|c| c.is_finite()) {

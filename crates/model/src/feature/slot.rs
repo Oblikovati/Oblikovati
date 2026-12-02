@@ -336,19 +336,30 @@ impl SlotDefinition {
     }
 }
 
-fn validate_length_source(length: DatumLength, label: &str) -> Result<(), String> {
+pub(crate) fn validate_length_source_with_zero(
+    length: DatumLength,
+    label: &str,
+    allow_zero: bool,
+) -> Result<(), String> {
     length
         .validate_source()
         .map_err(|cause| format!("{label} {length:?}: expected finite length source: {cause}"))?;
     if length.parameter() == Some(0) {
         return Err(format!("{label}: expected nonzero parameter id"));
     }
-    if let DatumLength::Constant(v) = length
-        && (!v.is_finite() || v <= 0.0)
-    {
-        return Err(format!("{label} {v}: expected finite positive length"));
+    if let DatumLength::Constant(v) = length {
+        if allow_zero && (!v.is_finite() || v < 0.0) {
+            return Err(format!("{label} {v}: expected finite nonnegative length"));
+        }
+        if !allow_zero && (!v.is_finite() || v <= 0.0) {
+            return Err(format!("{label} {v}: expected finite positive length"));
+        }
     }
     Ok(())
+}
+
+fn validate_length_source(length: DatumLength, label: &str) -> Result<(), String> {
+    validate_length_source_with_zero(length, label, false)
 }
 
 fn positive(

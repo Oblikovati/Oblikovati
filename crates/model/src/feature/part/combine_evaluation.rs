@@ -57,11 +57,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         backend
             .verify_body_reference(&result, definition.base_body())
             .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(base_slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&base_slot);
-        self.bodies.insert(feature.into(), result);
+        self.commit_replaced_body(base_slot, feature, result)?;
         if !definition.keep_toolbodies() {
             for slot in tool_slots {
                 self.bodies.remove(&slot);

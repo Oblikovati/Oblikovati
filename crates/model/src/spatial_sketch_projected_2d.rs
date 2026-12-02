@@ -315,22 +315,14 @@ impl SpatialSketch {
     }
 }
 
-fn norm3(v: [f64; 3]) -> f64 {
-    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
-}
+use crate::vec3::norm as norm3;
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = norm3(v);
     (len.is_finite() && len > 1.0e-9).then_some([v[0] / len, v[1] / len, v[2] / len])
 }
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross as cross3;
 
 fn orthogonal_axis(normal: [f64; 3]) -> [f64; 3] {
     let ref_axis = if normal[0].abs() < 0.9 {

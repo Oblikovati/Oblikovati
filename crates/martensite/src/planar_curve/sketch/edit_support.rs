@@ -142,6 +142,39 @@ impl LineFrame {
             self.start[1] + self.dir[1] * t,
         ]
     }
+
+    pub(super) fn interior_splits(
+        &self,
+        sketch: &Sketch2D,
+        line_id: SketchEntityId,
+        options: SketchIntersectionOptionsV1,
+    ) -> Result<Vec<f64>, SketchCurveFailure> {
+        let mut splits = Vec::new();
+        for hit in collect_intersection_points(sketch, line_id, options)? {
+            let t = self.project(hit);
+            if t > PARAM_TOLERANCE && t < self.length - PARAM_TOLERANCE {
+                splits.push(t);
+            }
+        }
+        dedup_sorted(&mut splits, PARAM_TOLERANCE);
+        Ok(splits)
+    }
+}
+
+pub(super) fn circle_hit_angles(
+    sketch: &Sketch2D,
+    circle: oblikovati_model::sketch::SketchCircle2D,
+    options: SketchIntersectionOptionsV1,
+) -> Result<([f64; 2], Vec<f64>), SketchCurveFailure> {
+    let center = sketch
+        .point(circle.center)
+        .map_err(|cause| SketchCurveFailure::model(circle.id, cause))?
+        .position;
+    let mut angles = Vec::new();
+    for hit in collect_intersection_points(sketch, circle.id, options)? {
+        angles.push(normalized_angle(center, hit));
+    }
+    Ok((center, angles))
 }
 
 pub(super) struct ArcFrame {
@@ -196,6 +229,22 @@ impl ArcFrame {
             normalized_angle(self.center, point),
             self.counter_clockwise,
         )
+    }
+
+    pub(super) fn interior_hits(
+        &self,
+        sketch: &Sketch2D,
+        arc_id: SketchEntityId,
+        options: SketchIntersectionOptionsV1,
+    ) -> Result<Vec<f64>, SketchCurveFailure> {
+        let mut splits = Vec::new();
+        for hit in collect_intersection_points(sketch, arc_id, options)? {
+            let tau = self.tau(hit);
+            if tau > ANGLE_TOLERANCE && tau < self.span - ANGLE_TOLERANCE {
+                splits.push(tau);
+            }
+        }
+        Ok(splits)
     }
 
     pub(super) fn sign(&self) -> f64 {

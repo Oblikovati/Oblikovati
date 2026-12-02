@@ -413,13 +413,7 @@ fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     Some([v[0] / len, v[1] / len, v[2] / len])
 }
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use oblikovati_model::vec3::cross as cross3;
 
 fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
     let dx = a[0] - b[0];

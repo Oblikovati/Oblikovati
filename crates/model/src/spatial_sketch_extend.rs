@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 3D spatial sketch curve extension to intersecting sketch curves.
-use super::edit_helpers::{
-    PARALLEL_DENOM_EPS, dist3, dot3, find_or_insert_point, lerp3, project_param_on_segment, sub3,
-};
+use super::edit_helpers::{find_or_insert_point, project_param_on_segment};
 use super::{SpatialSketch, SpatialSketchCoincident};
 use crate::sketch::SketchEntityId;
-
-const PARAM_EPS: f64 = 1e-5;
 
 /// Planned geometric edit when extending one 3D sketch line segment from a pick point.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,38 +32,7 @@ pub fn ray_segment_intersection_3d(
     b1: [f64; 3],
     tol: f64,
 ) -> Option<(f64, f64, [f64; 3])> {
-    let d1 = sub3(ray_end, ray_origin);
-    let d2 = sub3(b1, b0);
-    let r = sub3(ray_origin, b0);
-    let a = dot3(d1, d1);
-    let e = dot3(d2, d2);
-    if a <= PARALLEL_DENOM_EPS || e <= PARALLEL_DENOM_EPS {
-        return None;
-    }
-    let b = dot3(d1, d2);
-    let c = dot3(d1, r);
-    let f = dot3(d2, r);
-    let denom = a * e - b * b;
-    if denom <= PARALLEL_DENOM_EPS {
-        return None;
-    }
-    let s = (b * f - c * e) / denom;
-    let u = (a * f - b * c) / denom;
-    if s <= 1.0 + PARAM_EPS || !(-1e-6..=1.0 + 1e-6).contains(&u) {
-        return None;
-    }
-    let u = u.clamp(0.0, 1.0);
-    let p = lerp3(ray_origin, ray_end, s);
-    let q = lerp3(b0, b1, u);
-    if dist3(p, q) > tol {
-        return None;
-    }
-    let mid = [
-        (p[0] + q[0]) * 0.5,
-        (p[1] + q[1]) * 0.5,
-        (p[2] + q[2]) * 0.5,
-    ];
-    Some((s, u, mid))
+    super::edit_helpers::line_segment_intersection_3d(ray_origin, ray_end, b0, b1, tol, true)
 }
 
 /// Compute how `line_id` should extend from the endpoint nearest `pick_point`.

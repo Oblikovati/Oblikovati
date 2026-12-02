@@ -94,10 +94,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if !body.thread_overlay_triangles().is_empty() {
             named.set_thread_overlays(body.thread_overlay_triangles().to_vec());
         }
-        let result = NamedSolid::Derived(Box::new(named));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
 }
 

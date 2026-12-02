@@ -240,33 +240,17 @@ fn positive_angle(vec: [f64; 3], u: [f64; 3], v: [f64; 3]) -> f64 {
     ang
 }
 
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
+use crate::vec3::add;
 
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use crate::vec3::sub;
 
-fn scale(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
-}
+use crate::vec3::scale;
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot;
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross;
 
-fn norm(v: [f64; 3]) -> f64 {
-    dot(v, v).sqrt()
-}
+use crate::vec3::norm;
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = norm(v);

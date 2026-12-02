@@ -53,12 +53,51 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         backend
             .verify_body_reference(&result, definition.body())
             .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        self.commit_replaced_body(slot, feature, result)
+    }
+
+    pub(super) fn resolve_converged_sketch_with_face<
+        'a,
+        B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
+    >(
+        &mut self,
+        snapshot: &'a DocumentSnapshot,
+        backend: &B,
+        sketch_id: crate::document_sketch::DocumentSketchId,
+        label: &str,
+    ) -> Result<crate::history::ResolvedDocumentSketch<'a>, String> {
+        let placed = snapshot
+            .sketches
+            .get(sketch_id)
+            .map_err(|cause| format!("{label} sketch {sketch_id:?}: {cause}"))?;
+        if let SketchPlacement::Face(face_ref) = placed.placement() {
+            let plane = resolve_body_face(&self.bodies, &self.body_lineage, backend, &face_ref)
+                .map_err(|cause| cause.to_string())?;
+            self.datums.insert_sketch_face(&face_ref, plane);
+        }
+        snapshot
+            .require_converged_sketch_with_datums(sketch_id, &self.datums)
+            .map_err(|cause| format!("{label} sketch {sketch_id:?}: {cause}"))
+    }
+
+    pub(super) fn resolve_sketch_line_3d(
+        geometry: &crate::sketch::Sketch2D,
+        plane: crate::sketch::SketchPlane,
+        line: &crate::sketch::SketchLine2D,
+    ) -> Result<BendLineGeometry, String> {
+        let p0 = geometry
+            .point(line.endpoints[0])
+            .map_err(|cause| cause.to_string())?;
+        let p1 = geometry
+            .point(line.endpoints[1])
+            .map_err(|cause| cause.to_string())?;
+        let start = plane
+            .to_model(p0.position)
+            .map_err(|cause| cause.to_string())?;
+        let end = plane
+            .to_model(p1.position)
+            .map_err(|cause| cause.to_string())?;
+        Ok((start, end, plane.normal()))
     }
 
     fn resolve_bend_line<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
@@ -67,38 +106,17 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         backend: &B,
         definition: &BendPartDefinition,
     ) -> Result<BendLineGeometry, String> {
-        let sketch_id = definition.sketch();
         let entity = definition.line_entity();
-        let placed = snapshot
-            .sketches
-            .get(sketch_id)
-            .map_err(|cause| format!("bend part sketch {sketch_id:?}: {cause}"))?;
-        if let SketchPlacement::Face(face_ref) = placed.placement() {
-            let plane = resolve_body_face(&self.bodies, &self.body_lineage, backend, &face_ref)
-                .map_err(|cause| cause.to_string())?;
-            self.datums.insert_sketch_face(&face_ref, plane);
-        }
-        let resolved = snapshot
-            .require_converged_sketch_with_datums(sketch_id, &self.datums)
-            .map_err(|cause| format!("bend part sketch {sketch_id:?}: {cause}"))?;
+        let resolved = self.resolve_converged_sketch_with_face(
+            snapshot,
+            backend,
+            definition.sketch(),
+            "bend part",
+        )?;
         let geometry = resolved.sketch.geometry();
         let line = geometry
             .line(entity)
             .map_err(|cause| format!("bend part line {entity:?}: {cause}"))?;
-        let p0 = geometry
-            .point(line.endpoints[0])
-            .map_err(|cause| cause.to_string())?;
-        let p1 = geometry
-            .point(line.endpoints[1])
-            .map_err(|cause| cause.to_string())?;
-        let start = resolved
-            .plane
-            .to_model(p0.position)
-            .map_err(|cause| cause.to_string())?;
-        let end = resolved
-            .plane
-            .to_model(p1.position)
-            .map_err(|cause| cause.to_string())?;
-        Ok((start, end, resolved.plane.normal()))
+        Self::resolve_sketch_line_3d(geometry, resolved.plane, line)
     }
 }

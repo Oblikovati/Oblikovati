@@ -54,60 +54,18 @@ impl SketchProfilePickTarget {
 pub fn pick_sketch_profile(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::PrismResolutionPolicy,
-    [origin, direction]: [[f64; 3]; 2],
+    ray: [[f64; 3]; 2],
     perimeter_tolerance: f64,
 ) -> Result<Option<SketchProfilePickTarget>, EvaluationFailure> {
-    let failed = |cause| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause);
-    let Some(point_2d) = crate::sketch_projection(
-        sketch.plane,
-        origin,
-        direction,
-        crate::SKETCH_PROJECTION_MIN_NORMAL_COSINE,
-    )
-    .map_err(failed)?
-    else {
-        return Ok(None);
-    };
-    let [x, y, z] = sketch
-        .plane
-        .to_model(point_2d)
-        .map_err(|cause| failed(cause.to_string()))?;
-    let resolution = policy.for_sketch(&sketch)?;
-    let geometry = sketch.sketch.geometry();
-    let plane = sketch.plane;
-    let Some(all_regions) = resolved_region_list(sketch, policy)? else {
-        return Ok(None);
-    };
-    if perimeter_tolerance.is_finite()
-        && perimeter_tolerance > 0.
-        && let Some(loop_hit) = pick_perimeter_loop(
-            geometry,
-            plane,
-            point_2d,
-            perimeter_tolerance,
-            resolution,
-            &all_regions,
-        )?
-    {
-        return Ok(Some(loop_hit));
-    }
-    classify_region_list(
-        &all_regions,
-        Point3::new(x, y, z),
-        resolution.weld,
-        |index, _| SketchProfilePickTarget::Region { index },
-    )
+    Ok(pick_profile_with_regions(sketch, policy, ray, perimeter_tolerance)?.map(|(t, _)| t))
 }
 
-/// Pick a profile target and triangulate its regions in a single arrangement pass.
-/// Example: `pick_sketch_profile_with_triangles(sketch, policy, ray, 0.04, options)?`.
-pub fn pick_sketch_profile_with_triangles(
+fn pick_profile_with_regions(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::PrismResolutionPolicy,
     [origin, direction]: [[f64; 3]; 2],
     perimeter_tolerance: f64,
-    options: crate::PrismMeshOptions,
-) -> Result<Option<(SketchProfilePickTarget, Vec<crate::prism::DisplayTriangle>)>, EvaluationFailure>
+) -> Result<Option<(SketchProfilePickTarget, std::sync::Arc<ResolvedRegionList>)>, EvaluationFailure>
 {
     let failed = |cause| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause);
     let Some(point_2d) = crate::sketch_projection(
@@ -151,7 +109,22 @@ pub fn pick_sketch_profile_with_triangles(
             |index, _| SketchProfilePickTarget::Region { index },
         )?,
     };
-    let Some(target) = target else {
+    Ok(target.map(|hit| (hit, all_regions)))
+}
+
+/// Pick a profile target and triangulate its regions in a single arrangement pass.
+/// Example: `pick_sketch_profile_with_triangles(sketch, policy, ray, 0.04, options)?`.
+pub fn pick_sketch_profile_with_triangles(
+    sketch: ResolvedDocumentSketch<'_>,
+    policy: crate::PrismResolutionPolicy,
+    ray: [[f64; 3]; 2],
+    perimeter_tolerance: f64,
+    options: crate::PrismMeshOptions,
+) -> Result<Option<(SketchProfilePickTarget, Vec<crate::prism::DisplayTriangle>)>, EvaluationFailure>
+{
+    let Some((target, all_regions)) =
+        pick_profile_with_regions(sketch, policy, ray, perimeter_tolerance)?
+    else {
         return Ok(None);
     };
     let triangles = triangulate_region_list(&all_regions, &target.region_indices(), options)?;

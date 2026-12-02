@@ -5,9 +5,7 @@ use oblikovati_api::{
     Error,
     types::DOCUMENT_PART,
     wire::{
-        self, AddAuxiliaryViewArgs, AddBreakViewArgs, AddBreakoutViewArgs, AddDetailViewArgs,
-        AddDraftViewArgs, AddProjectedViewArgs, AddSectionViewArgs, AddSliceViewArgs,
-        AddViewCropArgs, AlignViewArgs, DrawingCurveSegment, ListDrawingViewsResult,
+        self, AddViewCropArgs, AlignViewArgs, DrawingCurveSegment, ListDrawingViewsResult,
         RemoveViewCropArgs, SetViewDisplayArgs, ViewCurvesArgs, ViewCurvesResult, ViewResult,
     },
 };
@@ -30,44 +28,38 @@ pub(super) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     }
     require_not_deferred(files, owner, "views")?;
     match method {
-        wire::METHOD_DRAWING_VIEWS_ADD_PROJECTED => {
-            let args: AddProjectedViewArgs = crate::decode(method, request)?;
-            let view = views_ops::build_projected(&drawing, &args)?;
-            commit_new_view(files, backend, replay, owner, drawing, view)
-        }
-        wire::METHOD_DRAWING_VIEWS_ADD_AUXILIARY => {
-            let args: AddAuxiliaryViewArgs = crate::decode(method, request)?;
-            let view = views_ops::build_auxiliary(&drawing, &args)?;
-            commit_new_view(files, backend, replay, owner, drawing, view)
-        }
-        wire::METHOD_DRAWING_VIEWS_ADD_SECTION => {
-            let args: AddSectionViewArgs = crate::decode(method, request)?;
-            let view = views_ops::build_section(&drawing, &args)?;
-            commit_new_view(files, backend, replay, owner, drawing, view)
-        }
-        wire::METHOD_DRAWING_VIEWS_ADD_DETAIL => {
-            let args: AddDetailViewArgs = crate::decode(method, request)?;
-            let view = views_ops::build_detail(&drawing, &args)?;
-            commit_new_view(files, backend, replay, owner, drawing, view)
-        }
-        wire::METHOD_DRAWING_VIEWS_ADD_BREAK => {
-            let args: AddBreakViewArgs = crate::decode(method, request)?;
-            let view = views_ops::build_break(&drawing, &args)?;
-            commit_new_view(files, backend, replay, owner, drawing, view)
-        }
-        wire::METHOD_DRAWING_VIEWS_ADD_SLICE => {
-            let args: AddSliceViewArgs = crate::decode(method, request)?;
-            let view = views_ops::build_slice(&drawing, &args)?;
-            commit_new_view(files, backend, replay, owner, drawing, view)
-        }
-        wire::METHOD_DRAWING_VIEWS_ADD_BREAKOUT => {
-            let args: AddBreakoutViewArgs = crate::decode(method, request)?;
-            let view = views_ops::build_breakout(&drawing, &args)?;
-            commit_new_view(files, backend, replay, owner, drawing, view)
-        }
-        wire::METHOD_DRAWING_VIEWS_ADD_DRAFT => {
-            let args: AddDraftViewArgs = crate::decode(method, request)?;
-            let view = views_ops::build_draft(&drawing, &args)?;
+        wire::METHOD_DRAWING_VIEWS_ADD_PROJECTED
+        | wire::METHOD_DRAWING_VIEWS_ADD_AUXILIARY
+        | wire::METHOD_DRAWING_VIEWS_ADD_SECTION
+        | wire::METHOD_DRAWING_VIEWS_ADD_DETAIL
+        | wire::METHOD_DRAWING_VIEWS_ADD_BREAK
+        | wire::METHOD_DRAWING_VIEWS_ADD_SLICE
+        | wire::METHOD_DRAWING_VIEWS_ADD_BREAKOUT
+        | wire::METHOD_DRAWING_VIEWS_ADD_DRAFT => {
+            let view = match method {
+                wire::METHOD_DRAWING_VIEWS_ADD_PROJECTED => {
+                    views_ops::build_projected(&drawing, &crate::decode(method, request)?)?
+                }
+                wire::METHOD_DRAWING_VIEWS_ADD_AUXILIARY => {
+                    views_ops::build_auxiliary(&drawing, &crate::decode(method, request)?)?
+                }
+                wire::METHOD_DRAWING_VIEWS_ADD_SECTION => {
+                    views_ops::build_section(&drawing, &crate::decode(method, request)?)?
+                }
+                wire::METHOD_DRAWING_VIEWS_ADD_DETAIL => {
+                    views_ops::build_detail(&drawing, &crate::decode(method, request)?)?
+                }
+                wire::METHOD_DRAWING_VIEWS_ADD_BREAK => {
+                    views_ops::build_break(&drawing, &crate::decode(method, request)?)?
+                }
+                wire::METHOD_DRAWING_VIEWS_ADD_SLICE => {
+                    views_ops::build_slice(&drawing, &crate::decode(method, request)?)?
+                }
+                wire::METHOD_DRAWING_VIEWS_ADD_BREAKOUT => {
+                    views_ops::build_breakout(&drawing, &crate::decode(method, request)?)?
+                }
+                _ => views_ops::build_draft(&drawing, &crate::decode(method, request)?)?,
+            };
             commit_new_view(files, backend, replay, owner, drawing, view)
         }
         wire::METHOD_DRAWING_VIEWS_SET_DISPLAY => {

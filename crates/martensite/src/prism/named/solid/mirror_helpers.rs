@@ -322,6 +322,4 @@ pub(super) fn build_reflected_draft(
     }))
 }
 
-fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-}
+use oblikovati_model::vec3::dist as dist3;

@@ -24,11 +24,13 @@ impl NamedPrismSnapshot {
     }
 }
 
+type CopiedBodySources = (Shape, Vec<(Vec<u8>, Shape)>);
+
 impl BlendInputTopology<'_> {
     pub(super) fn copy_body_and_sources(
         &mut self,
         label: &str,
-    ) -> Result<(Shape, Vec<(Vec<u8>, Shape)>), String> {
+    ) -> Result<CopiedBodySources, String> {
         let mut copier = crate::checked_shape::copy_shape(self.body, label)
             .map_err(|cause| cause.to_string())?;
         let sources = copy_named_sources(&mut copier, std::mem::take(&mut self.source))?;

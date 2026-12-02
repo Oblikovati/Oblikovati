@@ -77,7 +77,7 @@ mod entity_geometry;
 mod entity_order;
 mod equation_curve;
 mod equation_curve_solve;
-mod equation_expr;
+pub(crate) mod equation_expr;
 pub use equation_curve::{
     EQUATION_CURVE_RECIPE_VERSION, SKETCH_ENTITY_EQUATION_CURVE, SketchEquationCoordinateSystem,
     SketchEquationCurve2D, SketchEquationCurveEvaluation, SketchEquationCurveInput,

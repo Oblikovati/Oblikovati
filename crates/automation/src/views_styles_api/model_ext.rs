@@ -2,6 +2,7 @@
 //! Wire handlers for `model.select`, `model.deselect`, `model.clearSelection`,
 //! and `model.highlightSets.*`.
 
+use super::DocAccess;
 use crate::{decode, encode};
 use oblikovati_api::{
     Error,
@@ -11,11 +12,7 @@ use oblikovati_api::{
         SetHighlightSetColorArgs,
     },
 };
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{
-    TransactionObserver, files::FileWorkspace, selection::SelectionKind,
-    workspace::WorkspaceObserver,
-};
+use oblikovati_session::selection::SelectionKind;
 use std::collections::{BTreeMap, BTreeSet};
 
 struct HighlightSetRecord {
@@ -77,15 +74,11 @@ fn highlight_info(name: &str, record: &HighlightSetRecord) -> HighlightSetInfo {
 }
 
 impl ModelExtState {
-    pub(crate) fn active_selection_override<
-        O: TransactionObserver,
-        W: WorkspaceObserver,
-        F: DocumentFiles,
-    >(
+    pub(crate) fn active_selection_override(
         &self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
     ) -> Option<Result<Vec<u8>, Error>> {
-        let doc_id = files.workspace().active_document()?;
+        let doc_id = docs.active_document()?;
         let refs = self.selected_refs.get(&doc_id)?;
         if refs.is_empty() {
             return None;
@@ -93,14 +86,13 @@ impl ModelExtState {
         Some(encode(&selection_result(refs)))
     }
 
-    pub(crate) fn select<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn select(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        let doc_id = files
-            .workspace()
+        let doc_id = docs
             .active_document()
             .ok_or_else(|| Error(format!("{method}: no active document")))?;
         let args: SelectArgs = decode(method, request)?;
@@ -122,14 +114,13 @@ impl ModelExtState {
         encode(&selection_result(entry))
     }
 
-    pub(crate) fn deselect<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn deselect(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        let doc_id = files
-            .workspace()
+        let doc_id = docs
             .active_document()
             .ok_or_else(|| Error(format!("{method}: no active document")))?;
         let args: DeselectArgs = decode(method, request)?;
@@ -144,15 +135,8 @@ impl ModelExtState {
         encode(&selection_result(entry))
     }
 
-    pub(crate) fn clear_selection<
-        O: TransactionObserver,
-        W: WorkspaceObserver,
-        F: DocumentFiles,
-    >(
-        &mut self,
-        files: &FileWorkspace<O, W, F>,
-    ) -> Result<Vec<u8>, Error> {
-        if let Some(doc_id) = files.workspace().active_document() {
+    pub(crate) fn clear_selection(&mut self, docs: &dyn DocAccess) -> Result<Vec<u8>, Error> {
+        if let Some(doc_id) = docs.active_document() {
             self.selected_refs.remove(&doc_id);
         }
         encode(&selection_result(&[]))

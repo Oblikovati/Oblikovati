@@ -34,18 +34,8 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     })?;
     input::require_supported(&input)?;
     let face = crate::reference_bytes::hex_bytes(&input.face_ref)?;
-    let document = crate::part_owner::active_part(files)?;
-    let owner =
-        replay.ok_or_else(|| Error("hole: expected a certified part replay owner".into()))?;
-    let policy = owner
-        .resolution_policy()
-        .ok_or_else(|| Error("hole: expected a certified part resolution policy".into()))?;
-    owner.ensure_part(files, document).map_err(Error)?;
-    let guid = files
-        .workspace()
-        .identity(document)
-        .map_err(api_error)?
-        .internal_name;
+    let (document, owner, policy, guid) =
+        crate::part_feature_transaction::prepare_certified_part_base(files, replay, "hole")?;
     let body = current_face_body(owner, files, document, guid, &face)?;
     let snapshot = files
         .workspace()
@@ -53,18 +43,15 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .map_err(api_error)?
         .snapshot();
     let prepared = prepare_hole(snapshot, body, face, &input)?;
-    let prefix = owner.candidate_prefix(files, document).map_err(Error)?;
-    let ((reply, candidate), transition) = crate::part_feature_transaction::create(
+    crate::part_feature_transaction::commit_blend_feature(
         files,
+        owner,
         document,
         guid,
         policy,
-        prefix,
         "hole",
         |candidate, ids| prepared.create(candidate, ids),
-    )?;
-    crate::fillet::publish_blend_candidate(files, Some(owner), document, candidate, &transition)?;
-    Ok(reply)
+    )
 }
 
 pub(crate) fn current_face_body<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(

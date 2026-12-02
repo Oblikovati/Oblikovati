@@ -2,7 +2,7 @@
 //! Recursive-descent AST and parser for 2D Sketch Equation Curve expressions.
 
 #[derive(Clone, Debug)]
-pub(super) enum ExprNode {
+pub(crate) enum ExprNode {
     Number {
         raw: String,
         value: f64,
@@ -25,7 +25,7 @@ pub(super) enum ExprNode {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ExplicitUnit {
+pub(crate) enum ExplicitUnit {
     Mm,
     Cm,
     M,
@@ -76,7 +76,7 @@ impl ExplicitUnit {
     }
 }
 
-pub(super) fn parse_expr(src: &str) -> Result<ExprNode, String> {
+pub(crate) fn parse_expr(src: &str) -> Result<ExprNode, String> {
     let mut parser = Parser {
         bytes: src.as_bytes(),
         pos: 0,
@@ -219,6 +219,20 @@ impl<'a> Parser<'a> {
             && (self.bytes[self.pos].is_ascii_digit() || self.bytes[self.pos] == b'.')
         {
             self.pos += 1;
+        }
+        if self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b'e' | b'E') {
+            let exp_start = self.pos;
+            self.pos += 1;
+            if self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b'+' | b'-') {
+                self.pos += 1;
+            }
+            let digits_start = self.pos;
+            while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_digit() {
+                self.pos += 1;
+            }
+            if self.pos == digits_start {
+                self.pos = exp_start;
+            }
         }
         let raw = std::str::from_utf8(&self.bytes[start..self.pos])
             .map_err(|_| "invalid utf-8 number".to_owned())?

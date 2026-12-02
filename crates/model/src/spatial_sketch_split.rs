@@ -3,7 +3,7 @@
 use super::edit_helpers::{
     PARALLEL_DENOM_EPS, dot3, find_or_insert_point, lerp3, project_param_on_segment, sub3,
 };
-use super::{SpatialSketch, SpatialSketchLine, segment_segment_intersection_3d};
+use super::{SpatialSketch, SpatialSketchLine};
 use crate::sketch::SketchEntityId;
 
 const PARAM_EPS: f64 = 1e-5;
@@ -157,36 +157,12 @@ fn interior_intersections(
     planes: &[SpatialSplitPlane],
     tol: f64,
 ) -> Vec<(f64, [f64; 3])> {
-    let mut hits = Vec::new();
-    for other in sketch.lines() {
-        if other.id == line_id {
-            continue;
-        }
-        let Some((c, d)) = sketch.line_endpoints(other) else {
-            continue;
-        };
-        if let Some((s, _, pt)) = segment_segment_intersection_3d(a, b, c, d, tol)
-            && s > PARAM_EPS
-            && s < 1.0 - PARAM_EPS
-        {
-            hits.push((s, pt));
-        }
-    }
+    use super::edit_helpers::{dedup_param_hits, interior_line_hits};
+    let mut hits = interior_line_hits(sketch, line_id, a, b, tol);
     for plane in planes {
         if let Some((t, pt)) = segment_plane_intersection_3d(a, b, plane.origin, plane.normal) {
             hits.push((t, pt));
         }
     }
-    hits.sort_by(|x, y| x.0.total_cmp(&y.0));
-    let mut merged: Vec<(f64, [f64; 3])> = Vec::new();
-    for hit in hits {
-        if merged
-            .last()
-            .is_some_and(|prev| (prev.0 - hit.0).abs() <= PARAM_EPS)
-        {
-            continue;
-        }
-        merged.push(hit);
-    }
-    merged
+    dedup_param_hits(hits)
 }

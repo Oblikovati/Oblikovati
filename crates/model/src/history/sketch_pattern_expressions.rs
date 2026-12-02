@@ -389,14 +389,16 @@ impl DocumentSnapshot {
             })?;
         Ok(id)
     }
-    /// Create a circular sketch pattern atomically.
-    pub fn create_circular_pattern_from_expressions(
+    fn mutate_circular_pattern<T>(
         &mut self,
         sketch: DocumentSketchId,
-        request: SketchCircularPatternRequest,
-        reservations: &mut RecipeReservations<'_>,
-    ) -> Result<SketchCircularPattern, SketchCopyError> {
-        let definition = self.resolve_circular_pattern_definition(sketch, &request)?;
+        request: &SketchCircularPatternRequest,
+        apply: impl FnOnce(
+            &mut crate::sketch::Sketch2D,
+            crate::sketch::SketchCircularPatternDefinition,
+        ) -> Result<T, SketchCopyError>,
+    ) -> Result<T, SketchCopyError> {
+        let definition = self.resolve_circular_pattern_definition(sketch, request)?;
         let mut candidate = self.clone();
         let mut geometry = candidate
             .sketches
@@ -404,29 +406,43 @@ impl DocumentSnapshot {
             .map_err(SketchCopyError::Sketch)?
             .geometry()
             .clone();
-        let pattern_id = reservations
-            .allocate_sketch_entity()
-            .map_err(SketchCopyError::Identity)?;
-        let pattern = if request.associative {
-            geometry.add_circular_pattern(pattern_id, definition, &mut || {
-                reservations.allocate_sketch_entity()
-            })?
-        } else {
-            let members = geometry.add_circular_pattern_nonassociative(&definition, &mut || {
-                reservations.allocate_sketch_entity()
-            })?;
-            SketchCircularPattern {
-                id: pattern_id,
-                definition,
-                members,
-            }
-        };
+        let output = apply(&mut geometry, definition)?;
         candidate
             .sketches
             .replace_geometry(sketch, geometry)
             .map_err(SketchCopyError::Sketch)?;
         *self = candidate;
-        Ok(pattern)
+        Ok(output)
+    }
+
+    /// Create a circular sketch pattern atomically.
+    pub fn create_circular_pattern_from_expressions(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: SketchCircularPatternRequest,
+        reservations: &mut RecipeReservations<'_>,
+    ) -> Result<SketchCircularPattern, SketchCopyError> {
+        let associative = request.associative;
+        self.mutate_circular_pattern(sketch, &request, |geometry, definition| {
+            let pattern_id = reservations
+                .allocate_sketch_entity()
+                .map_err(SketchCopyError::Identity)?;
+            if associative {
+                geometry.add_circular_pattern(pattern_id, definition, &mut || {
+                    reservations.allocate_sketch_entity()
+                })
+            } else {
+                let members = geometry
+                    .add_circular_pattern_nonassociative(&definition, &mut || {
+                        reservations.allocate_sketch_entity()
+                    })?;
+                Ok(SketchCircularPattern {
+                    id: pattern_id,
+                    definition,
+                    members,
+                })
+            }
+        })
     }
 
     /// Edit a recorded circular sketch pattern atomically (or convert to nonassociative copies).
@@ -437,26 +453,12 @@ impl DocumentSnapshot {
         request: SketchCircularPatternRequest,
         reservations: &mut RecipeReservations<'_>,
     ) -> Result<Option<SketchCircularPattern>, SketchCopyError> {
-        let definition = self.resolve_circular_pattern_definition(sketch, &request)?;
-        let mut candidate = self.clone();
-        let mut geometry = candidate
-            .sketches
-            .get(sketch)
-            .map_err(SketchCopyError::Sketch)?
-            .geometry()
-            .clone();
-        let updated = geometry.edit_circular_pattern(
-            pattern,
-            definition,
-            request.associative,
-            &mut || reservations.allocate_sketch_entity(),
-        )?;
-        candidate
-            .sketches
-            .replace_geometry(sketch, geometry)
-            .map_err(SketchCopyError::Sketch)?;
-        *self = candidate;
-        Ok(updated)
+        let associative = request.associative;
+        self.mutate_circular_pattern(sketch, &request, |geometry, definition| {
+            geometry.edit_circular_pattern(pattern, definition, associative, &mut || {
+                reservations.allocate_sketch_entity()
+            })
+        })
     }
 
     fn resolve_circular_pattern_definition(

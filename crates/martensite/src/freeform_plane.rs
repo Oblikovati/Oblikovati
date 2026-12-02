@@ -11,7 +11,10 @@ use martensite_tktopalgo::{
 };
 use oblikovati_model::feature::freeform::ResolvedFreeformPlane;
 
-pub(super) fn build_freeform_plane_shell(spec: &ResolvedFreeformPlane) -> Result<Shape, String> {
+pub(super) fn build_freeform_plane_face(
+    spec: &ResolvedFreeformPlane,
+    label: &str,
+) -> Result<martensite_tkbrep::topods::Face, String> {
     let hx = spec.length_cm * 0.5;
     let hy = spec.width_cm * 0.5;
     let recipe = spec.plane.recipe();
@@ -35,17 +38,21 @@ pub(super) fn build_freeform_plane_shell(spec: &ResolvedFreeformPlane) -> Result
         corner(-hx, hy),
     ] {
         poly.add_point(pt)
-            .map_err(|cause| format!("freeform plane corner: {cause}"))?;
+            .map_err(|cause| format!("{label} corner: {cause}"))?;
     }
     poly.close()
-        .map_err(|cause| format!("freeform plane wire close: {cause}"))?;
+        .map_err(|cause| format!("{label} wire close: {cause}"))?;
     let wire = poly
         .wire()
-        .map_err(|cause| format!("freeform plane wire: {cause}"))?;
-    let face = BRepBuilderAPIMakeFace::from_wire(&wire, true)
-        .map_err(|cause| format!("freeform plane face: {cause}"))?
+        .map_err(|cause| format!("{label} wire: {cause}"))?;
+    BRepBuilderAPIMakeFace::from_wire(&wire, true)
+        .map_err(|cause| format!("{label} face: {cause}"))?
         .face()
-        .map_err(|cause| format!("freeform plane face extract: {cause}"))?;
+        .map_err(|cause| format!("{label} face extract: {cause}"))
+}
+
+pub(super) fn build_freeform_plane_shell(spec: &ResolvedFreeformPlane) -> Result<Shape, String> {
+    let face = build_freeform_plane_face(spec, "freeform plane")?;
     let mut shell = Shell::default();
     let builder = BRepBuilder::default();
     builder.make_shell(&mut shell);

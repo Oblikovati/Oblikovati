@@ -56,6 +56,26 @@ impl PartReplayService {
             .ok()?
             .owned_part_slot(self.resolution)
     }
+
+    fn with_current_slot<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles, T>(
+        &mut self,
+        files: &mut FileWorkspace<O, W, F>,
+        document: u64,
+        apply: impl FnOnce(
+            &PartEvaluationSlot<NamedSolid, EvaluationFailure>,
+            &oblikovati_session::DocumentSession<O>,
+        ) -> Result<T, String>,
+    ) -> Result<T, String> {
+        self.ensure_current(files, document)?;
+        let slot = self
+            .slot(files, document)
+            .ok_or("expected document-owned replay")?;
+        let session = files
+            .workspace()
+            .session(document)
+            .map_err(|error| error.to_string())?;
+        apply(slot, session)
+    }
 }
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartUpdateAccess<O, W, F>
     for PartReplayService
@@ -198,18 +218,12 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartUpdateA
         files: &mut FileWorkspace<O, W, F>,
         document: u64,
     ) -> Result<oblikovati_model::feature::work_geometry::WorkGeometryEvaluation, String> {
-        self.ensure_current(files, document)?;
-        let slot = self
-            .slot(files, document)
-            .ok_or("expected document-owned replay")?;
-        let session = files
-            .workspace()
-            .session(document)
-            .map_err(|error| error.to_string())?;
-        Ok(slot
-            .current(session)
-            .map_err(|error| error.to_string())?
-            .datum_evaluation())
+        self.with_current_slot(files, document, |slot, session| {
+            Ok(slot
+                .current(session)
+                .map_err(|error| error.to_string())?
+                .datum_evaluation())
+        })
     }
     fn preview_datums(
         &mut self,
@@ -224,16 +238,10 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartUpdateA
         files: &mut FileWorkspace<O, W, F>,
         document: u64,
     ) -> Result<oblikovati_session::part_evaluation::CurrentPartDatums, String> {
-        self.ensure_current(files, document)?;
-        let slot = self
-            .slot(files, document)
-            .ok_or("expected document-owned replay")?;
-        let session = files
-            .workspace()
-            .session(document)
-            .map_err(|error| error.to_string())?;
-        slot.current_datums(session)
-            .map_err(|error| error.to_string())
+        self.with_current_slot(files, document, |slot, session| {
+            slot.current_datums(session)
+                .map_err(|error| error.to_string())
+        })
     }
     fn current_part_datums_for_face(
         &mut self,
@@ -307,13 +315,14 @@ pub fn preview_part_datums<O: TransactionObserver, W: WorkspaceObserver, F: Docu
         .map_err(|error| error.to_string())
 }
 
-/// Bind a named face through an adopted result; example: `resolve_slot_face(files, id, slot, &face)?`.
-pub fn resolve_slot_face<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+fn with_session_evaluator<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles, T>(
     files: &FileWorkspace<O, W, F>,
     document: u64,
-    slot: &PartEvaluationSlot<NamedSolid, EvaluationFailure>,
-    face: &oblikovati_model::feature::work_plane::WorkPlaneFaceReference,
-) -> Result<oblikovati_model::sketch::SketchPlane, String> {
+    apply: impl FnOnce(
+        &oblikovati_session::DocumentSession<O>,
+        &CertifiedNamedSolidEvaluator,
+    ) -> Result<T, String>,
+) -> Result<T, String> {
     let workspace = files.workspace();
     let session = workspace
         .session(document)
@@ -322,11 +331,21 @@ pub fn resolve_slot_face<O: TransactionObserver, W: WorkspaceObserver, F: Docume
         .identity(document)
         .map_err(|error| error.to_string())?
         .internal_name;
-    slot.resolve_planar_face(
-        session,
-        &CertifiedNamedSolidEvaluator::with_optional_policy(session.history(), guid, None),
-        face,
-    )
+    let evaluator =
+        CertifiedNamedSolidEvaluator::with_optional_policy(session.history(), guid, None);
+    apply(session, &evaluator)
+}
+
+/// Bind a named face through an adopted result; example: `resolve_slot_face(files, id, slot, &face)?`.
+pub fn resolve_slot_face<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    document: u64,
+    slot: &PartEvaluationSlot<NamedSolid, EvaluationFailure>,
+    face: &oblikovati_model::feature::work_plane::WorkPlaneFaceReference,
+) -> Result<oblikovati_model::sketch::SketchPlane, String> {
+    with_session_evaluator(files, document, |session, evaluator| {
+        slot.resolve_planar_face(session, evaluator, face)
+    })
 }
 
 /// Seal a prospective support from the same adopted replay.
@@ -337,19 +356,9 @@ pub fn slot_datums_for_face<O: TransactionObserver, W: WorkspaceObserver, F: Doc
     slot: &PartEvaluationSlot<NamedSolid, EvaluationFailure>,
     face: &oblikovati_model::feature::work_plane::WorkPlaneFaceReference,
 ) -> Result<oblikovati_session::part_evaluation::CurrentPartDatums, String> {
-    let workspace = files.workspace();
-    let session = workspace
-        .session(document)
-        .map_err(|error| error.to_string())?;
-    let guid = workspace
-        .identity(document)
-        .map_err(|error| error.to_string())?
-        .internal_name;
-    slot.current_datums_for_face(
-        session,
-        &CertifiedNamedSolidEvaluator::with_optional_policy(session.history(), guid, None),
-        face,
-    )
+    with_session_evaluator(files, document, |session, evaluator| {
+        slot.current_datums_for_face(session, evaluator, face)
+    })
 }
 
 /// Check whether a session's authored part needs a current replay.

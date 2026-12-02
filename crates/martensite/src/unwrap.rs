@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Unwrap evaluation: unfold selected solid faces into an oriented planar surface shell.
 use crate::{
-    BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure,
-    EvaluationFailureKind, EvaluationPhase, NamedSolid,
+    BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
+    NamedSolid,
 };
 use martensite_tkbrep::topods::{Builder, Shape, Shell};
 use martensite_tkmath::{bnd::BoundingBox3, gp::Point3};
@@ -24,12 +24,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedUnwrap<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind: EvaluationFailureKind, message: String| {
-            PartFeatureFailure::Kernel(
-                EvaluationPhase::Prism
-                    .refused(kind, EvaluationEntity::Body, message)
-                    .for_feature(feature),
-            )
+        let failure = |kind, msg| {
+            crate::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
         };
         if input.faces.is_empty() {
             return Err(failure(

@@ -189,13 +189,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     ) -> Result<(), PartFeatureFailure<Failure>> {
         let recipe = definition.recipe();
         let ordered = order_mirror_sources(snapshot, &recipe.sources);
-        let occurrence = crate::feature::extrusion_pattern::ExtrusionPatternOccurrence {
-            offset: [1, 0],
-            motion: crate::feature::move_body::ResolvedBodyMotion::Reflection {
-                origin: plane.origin,
-                normal: plane.normal,
-            },
-        };
+        let occurrence = reflection_occurrence(plane);
         let mut slot: Option<BodySlot> = None;
         let mut target_keys: Vec<Vec<u8>> = Vec::new();
         let mut working: Option<Body> = None;
@@ -271,12 +265,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 .verify_body_reference(&result, key)
                 .map_err(PartFeatureFailure::BodyReference)?;
         }
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        self.commit_replaced_body(slot, feature, result)
     }
 
     fn mirror_source_slot<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
@@ -459,13 +448,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         let slot = slot.ok_or_else(|| {
             PartFeatureFailure::BodyReference("mirror: expected a source body".into())
         })?;
-        let occurrence = crate::feature::extrusion_pattern::ExtrusionPatternOccurrence {
-            offset: [1, 0],
-            motion: crate::feature::move_body::ResolvedBodyMotion::Reflection {
-                origin: plane.origin,
-                normal: plane.normal,
-            },
-        };
+        let occurrence = reflection_occurrence(plane);
         let result = backend.evaluate_extrusion_pattern(
             feature,
             &self.bodies[&slot],
@@ -491,4 +474,16 @@ fn order_mirror_sources(snapshot: &DocumentSnapshot, sources: &[FeatureId]) -> V
         .collect();
     ordered.sort_by_key(|(pos, _)| *pos);
     ordered.into_iter().map(|(_, id)| id).collect()
+}
+
+fn reflection_occurrence(
+    plane: ResolvedMirrorPlane,
+) -> crate::feature::extrusion_pattern::ExtrusionPatternOccurrence {
+    crate::feature::extrusion_pattern::ExtrusionPatternOccurrence {
+        offset: [1, 0],
+        motion: crate::feature::move_body::ResolvedBodyMotion::Reflection {
+            origin: plane.origin,
+            normal: plane.normal,
+        },
+    }
 }

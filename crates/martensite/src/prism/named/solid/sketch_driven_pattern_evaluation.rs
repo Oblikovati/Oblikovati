@@ -75,8 +75,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
 
     fn append_translated_pattern_tools(
         &self,
-        feature: FeatureId,
-        source: FeatureId,
+        (feature, source): (FeatureId, FeatureId),
         seed: &NamedPrismSnapshot,
         sketch_plane: SketchPlane,
         points: &[[f64; 3]],
@@ -135,8 +134,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             self.evaluate_emboss_seed(feature, body, source, emboss, OPTIMIZED_FAILURE_MSG)?;
         let mut tools = Vec::with_capacity(points.len());
         self.append_translated_pattern_tools(
-            feature,
-            source,
+            (feature, source),
             &seed,
             sketch_plane,
             points,
@@ -193,8 +191,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 )
                 .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;
             self.append_translated_pattern_tools(
-                feature,
-                src.source,
+                (feature, src.source),
                 &seed,
                 sketch_plane,
                 points,

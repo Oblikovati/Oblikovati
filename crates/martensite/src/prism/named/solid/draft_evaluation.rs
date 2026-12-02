@@ -68,10 +68,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let named = candidate
             .name_topology(self.history, self.document, feature)
             .map_err(|message| draft_failure(feature, message))?;
-        let result = NamedSolid::Derived(Box::new(named));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
 }
 

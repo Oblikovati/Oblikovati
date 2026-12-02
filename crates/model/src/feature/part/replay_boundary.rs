@@ -78,70 +78,61 @@ fn safe_appended_parameters(
     parameter_reader_start(source, previous, &added) == Some(old_end)
 }
 
+fn changed_reader_start(
+    source: &DocumentSnapshot,
+    candidate: &DocumentSnapshot,
+    changed: &std::collections::BTreeSet<u64>,
+    key_for: fn(u64) -> FeatureReadKey,
+) -> Option<usize> {
+    let old = source.effective_work_geometry();
+    let new = candidate.effective_work_geometry();
+    let old_start = reader_start(source, &old, changed, key_for)?;
+    let new_start = reader_start(candidate, &new, changed, key_for)?;
+    Some(old_start.min(new_start).min(new.effective_end()))
+}
+
+fn reader_start(
+    snapshot: &DocumentSnapshot,
+    sequence: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
+    changed: &std::collections::BTreeSet<u64>,
+    key_for: fn(u64) -> FeatureReadKey,
+) -> Option<usize> {
+    for (index, feature) in sequence.features()[..sequence.effective_end()]
+        .iter()
+        .enumerate()
+    {
+        let keys = feature_read_keys(snapshot, feature)?;
+        if changed.iter().any(|id| keys.contains(&key_for(*id))) {
+            return Some(index);
+        }
+    }
+    Some(sequence.effective_end())
+}
+
 fn changed_parameter_start(
     source: &DocumentSnapshot,
     candidate: &DocumentSnapshot,
     changed: &std::collections::BTreeSet<u64>,
 ) -> Option<usize> {
-    let old = source.effective_work_geometry();
-    let new = candidate.effective_work_geometry();
-    let old_start = parameter_reader_start(source, &old, changed)?;
-    let new_start = parameter_reader_start(candidate, &new, changed)?;
-    Some(old_start.min(new_start).min(new.effective_end()))
+    changed_reader_start(source, candidate, changed, FeatureReadKey::Parameter)
 }
+
 fn parameter_reader_start(
     snapshot: &DocumentSnapshot,
     sequence: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
     changed: &std::collections::BTreeSet<u64>,
 ) -> Option<usize> {
-    for (index, feature) in sequence.features()[..sequence.effective_end()]
-        .iter()
-        .enumerate()
-    {
-        if feature_reads_changed(snapshot, feature, changed)? {
-            return Some(index);
-        }
-    }
-    Some(sequence.effective_end())
+    reader_start(snapshot, sequence, changed, FeatureReadKey::Parameter)
 }
+
 fn changed_sketch_start(
     source: &DocumentSnapshot,
     candidate: &DocumentSnapshot,
     changed: &std::collections::BTreeSet<u64>,
 ) -> Option<usize> {
-    let old = source.effective_work_geometry();
-    let new = candidate.effective_work_geometry();
-    let old_start = sketch_reader_start(source, &old, changed)?;
-    let new_start = sketch_reader_start(candidate, &new, changed)?;
-    Some(old_start.min(new_start).min(new.effective_end()))
+    changed_reader_start(source, candidate, changed, FeatureReadKey::Sketch)
 }
-fn sketch_reader_start(
-    snapshot: &DocumentSnapshot,
-    sequence: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
-    changed: &std::collections::BTreeSet<u64>,
-) -> Option<usize> {
-    for (index, feature) in sequence.features()[..sequence.effective_end()]
-        .iter()
-        .enumerate()
-    {
-        if feature_reads_changed_sketch(snapshot, feature, changed)? {
-            return Some(index);
-        }
-    }
-    Some(sequence.effective_end())
-}
-fn feature_reads_changed_sketch(
-    snapshot: &DocumentSnapshot,
-    feature: &crate::feature::AuthoredFeature<super::PartFeatureDefinition>,
-    changed: &std::collections::BTreeSet<u64>,
-) -> Option<bool> {
-    let keys = feature_read_keys(snapshot, feature)?;
-    Some(
-        changed
-            .iter()
-            .any(|id| keys.contains(&FeatureReadKey::Sketch(*id))),
-    )
-}
+
 pub(super) fn feature_read_keys(
     snapshot: &DocumentSnapshot,
     feature: &crate::feature::AuthoredFeature<super::PartFeatureDefinition>,
@@ -171,16 +162,4 @@ pub(super) fn feature_read_keys(
         feature.reads().keys().iter().copied().collect();
     keys.extend(reads.keys().iter().copied());
     Some(keys)
-}
-fn feature_reads_changed(
-    snapshot: &DocumentSnapshot,
-    feature: &crate::feature::AuthoredFeature<super::PartFeatureDefinition>,
-    changed: &std::collections::BTreeSet<u64>,
-) -> Option<bool> {
-    let keys = feature_read_keys(snapshot, feature)?;
-    Some(
-        changed
-            .iter()
-            .any(|id| keys.contains(&FeatureReadKey::Parameter(*id))),
-    )
 }

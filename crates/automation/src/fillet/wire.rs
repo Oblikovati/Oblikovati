@@ -5,35 +5,60 @@ use oblikovati_api::wire::{AddFeatureArgs, featureargs::Fillet};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 
-pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+pub(crate) struct EdgeBlendRequest<'a> {
+    pub label: &'a str,
+    pub command_name: &'a str,
+    pub blend_kind: oblikovati_model::feature::part::PartBlendKind,
+    pub edge_refs: Option<&'a [String]>,
+    pub edges_geom: Option<&'a [oblikovati_api::wire::featureargs::GeomEdgeSel]>,
+}
+
+pub(crate) fn parse_edge_refs(edge_refs: Option<&[String]>) -> Result<Vec<Vec<u8>>, Error> {
+    match edge_refs {
+        Some(refs) => refs
+            .iter()
+            .map(|key| crate::reference_bytes::hex_bytes(key))
+            .collect(),
+        None => Ok(Vec::new()),
+    }
+}
+
+pub(crate) type EdgeBlendCreator = Box<
+    dyn FnOnce(
+        &mut oblikovati_model::history::DocumentSnapshot,
+        &mut oblikovati_model::history::RecipeReservations<'_>,
+    ) -> Result<oblikovati_model::feature::FeatureId, Error>,
+>;
+
+pub(crate) fn apply_edge_blend<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     backend: Option<&dyn FilletAccess>,
     mut replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
-    request: AddFeatureArgs,
+    spec: EdgeBlendRequest<'_>,
+    prepare: impl FnOnce(
+        &oblikovati_model::history::DocumentSnapshot,
+        Vec<u8>,
+        Vec<Vec<u8>>,
+    ) -> Result<(String, EdgeBlendCreator), Error>,
 ) -> Result<Vec<u8>, Error> {
-    let input: Fillet = serde_json::from_value(
-        request.args.0.unwrap_or_else(|| serde_json::json!({})),
-    )
-    .map_err(|cause| {
-        Error(format!(
-            "fillet arguments: expected the canonical Fillet object: {cause}"
-        ))
-    })?;
-    require_supported(&input)?;
-    let explicit_edges = parse_edge_refs(&input)?;
-    let geom_selectors = input.edges_geom.as_deref().unwrap_or_default();
+    let explicit_edges = parse_edge_refs(spec.edge_refs)?;
+    let geom_selectors = spec.edges_geom.unwrap_or_default();
     if explicit_edges.is_empty() && geom_selectors.is_empty() {
         return Err(Error(format!(
-            "fillet edgeRefs {:?}: expected one or more exact edge keys or edgesGeom selectors",
-            input.edge_refs
+            "{} edgeRefs {:?}: expected one or more exact edge keys or edgesGeom selectors",
+            spec.label, spec.edge_refs
         )));
     }
     let document = crate::part_owner::active_part(files)?;
     let geom_edges =
-        super::resolve_geom_edges(files, &mut replay, document, geom_selectors, "fillet")?;
+        super::resolve_geom_edges(files, &mut replay, document, geom_selectors, spec.label)?;
     let edges = super::merge_unique_keys(explicit_edges, geom_edges);
-    let backend = backend
-        .ok_or_else(|| Error("fillet: expected an injected certified geometry service".into()))?;
+    let backend = backend.ok_or_else(|| {
+        Error(format!(
+            "{}: expected an injected certified geometry service",
+            spec.label
+        ))
+    })?;
     let body = match &mut replay {
         Some(owner) => {
             super::blend_input_body(files, backend, Some(&mut **owner), document, &edges)?
@@ -46,20 +71,72 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .identity(document)
         .map_err(api_error)?
         .internal_name;
-    let prepared = prepare_fillet(session.snapshot(), body, edges, &input.radius)?;
+    let (name, create_fn) = prepare(session.snapshot(), body, edges)?;
     let prefix = super::matching_blend_prefix(files, backend, replay.as_deref(), document)?;
-    let ((reply, candidate), transition) =
-        create(files, document, guid, backend, prepared, prefix)?;
+    let ((reply, candidate), transition) = files
+        .commands(document)
+        .map_err(api_error)?
+        .run_private_candidate(spec.command_name, create_fn, |candidate, id, history| {
+            let (bodies, captured) = if let Some(prefix) = prefix {
+                backend
+                    .capture_with_prefix(spec.blend_kind, history, guid, candidate, id, &prefix)
+                    .map_err(Error)?
+            } else {
+                let count = match spec.blend_kind {
+                    oblikovati_model::feature::part::PartBlendKind::Fillet => {
+                        backend.validate(guid, candidate, id)
+                    }
+                    oblikovati_model::feature::part::PartBlendKind::Chamfer => {
+                        backend.validate_chamfer(guid, candidate, id)
+                    }
+                }
+                .map_err(Error)?;
+                (count, None)
+            };
+            let feature = candidate.work_geometry.get(id).map_err(api_error)?;
+            let reply = crate::encode(&serde_json::json!({
+                "id": id.0,
+                "name": feature.name(),
+                "kind": feature.definition().kind(),
+                "suppressed": candidate.feature_suppressed(id).map_err(api_error)?,
+                "health": "",
+                "feature": name,
+                "bodies": bodies,
+                "healthy": true,
+            }))?;
+            Ok((reply, captured))
+        })
+        .map_err(api_error)?;
     super::publish_blend_candidate(files, replay, document, candidate, &transition)?;
     Ok(reply)
 }
-fn parse_edge_refs(input: &Fillet) -> Result<Vec<Vec<u8>>, Error> {
-    let Some(refs) = input.edge_refs.as_ref() else {
-        return Ok(Vec::new());
-    };
-    refs.iter()
-        .map(|key| crate::reference_bytes::hex_bytes(key))
-        .collect()
+
+pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    backend: Option<&dyn FilletAccess>,
+    replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    request: AddFeatureArgs,
+) -> Result<Vec<u8>, Error> {
+    let input: Fillet =
+        crate::part_feature_transaction::decode_feature_args(request, "fillet", "Fillet")?;
+    require_supported(&input)?;
+    apply_edge_blend(
+        files,
+        backend,
+        replay,
+        EdgeBlendRequest {
+            label: "fillet",
+            command_name: "Create fillet",
+            blend_kind: oblikovati_model::feature::part::PartBlendKind::Fillet,
+            edge_refs: input.edge_refs.as_deref(),
+            edges_geom: input.edges_geom.as_deref(),
+        },
+        |snapshot, body, edges| {
+            let prepared = prepare_fillet(snapshot, body, edges, &input.radius)?;
+            let name = prepared.name.clone();
+            Ok((name, Box::new(move |c, ids| prepared.create(c, ids))))
+        },
+    )
 }
 fn require_supported(input: &Fillet) -> Result<(), Error> {
     let unsupported = input
@@ -93,28 +170,6 @@ fn require_supported(input: &Fillet) -> Result<(), Error> {
         }
     }
     Ok(())
-}
-fn create<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &mut FileWorkspace<O, W, F>,
-    document: u64,
-    guid: oblikovati_model::identity::DocumentGuid,
-    backend: &dyn FilletAccess,
-    prepared: PreparedFillet,
-    prefix: Option<crate::CertifiedPartPrefix>,
-) -> Result<super::BlendTransaction, Error> {
-    let name = prepared.name.clone();
-    files.commands(document).map_err(api_error)?.run_private_candidate(
-        "Create fillet",
-        |candidate, ids| prepared.create(candidate, ids),
-        |candidate, id, history| {
-            let (bodies, captured) = if let Some(prefix) = prefix {
-                backend.capture_with_prefix(oblikovati_model::feature::part::PartBlendKind::Fillet, history, guid, candidate, id, &prefix).map_err(Error)?
-            } else { (backend.validate(guid, candidate, id).map_err(Error)?, None) };
-            let feature = candidate.work_geometry.get(id).map_err(api_error)?;
-            let reply = crate::encode(&serde_json::json!({"id": id.0, "name": feature.name(), "kind": feature.definition().kind(), "suppressed": candidate.feature_suppressed(id).map_err(api_error)?, "health": "", "feature": name, "bodies": bodies, "healthy": true}))?;
-            Ok((reply, captured))
-        },
-    ).map_err(api_error)
 }
 fn api_error(error: impl std::fmt::Display) -> Error {
     Error(error.to_string())

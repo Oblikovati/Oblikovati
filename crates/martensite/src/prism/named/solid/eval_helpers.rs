@@ -12,6 +12,18 @@ use oblikovati_model::{
     history::ResolvedDocumentSketch,
 };
 
+pub(crate) fn prism_failure_kind(
+    feature: FeatureId,
+    kind: Kind,
+    cause: String,
+) -> PartFeatureFailure<EvaluationFailure> {
+    PartFeatureFailure::Kernel(
+        Phase::Prism
+            .refused(kind, Entity::Body, cause)
+            .for_feature(feature),
+    )
+}
+
 pub(super) fn kernel_refusal(
     phase: Phase,
     feature: FeatureId,

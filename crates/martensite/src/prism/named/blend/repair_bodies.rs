@@ -236,27 +236,7 @@ fn stitch_shell_to_solid(shape: &Shape, tolerance_cm: f64) -> Result<Shape, Stri
 }
 
 fn orient_positive_solid(shape: Shape, label: &str) -> Result<Shape, String> {
-    let solids = collect_shapes(&shape, ShapeEnum::Solid)?;
-    let Some(solid) = solids.into_iter().next() else {
-        return Err(format!("{label}: expected a closed solid result"));
-    };
-    let props = crate::checked_shape::analytic_properties(&solid, label)
-        .map_err(|cause| cause.to_string())?;
-    let solid = if props.volume < 0.0 {
-        let mut rebuilt = Solid::default();
-        let builder = Builder;
-        builder.make_solid(&mut rebuilt);
-        let mut rebuilt_shape = rebuilt.into_shape();
-        for mut shell in collect_shapes(&solid, ShapeEnum::Shell)? {
-            shell.reverse();
-            builder
-                .add(&mut rebuilt_shape, &shell)
-                .map_err(|cause| cause.to_string())?;
-        }
-        rebuilt_shape
-    } else {
-        solid
-    };
+    let solid = super::thicken_offset_chain::ensure_positive_solid(shape, label)?;
     let final_props = crate::checked_shape::analytic_properties(&solid, label)
         .map_err(|cause| cause.to_string())?;
     if !final_props.volume.is_finite() || final_props.volume <= 0.0 {

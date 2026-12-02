@@ -77,6 +77,34 @@ pub struct SpatialSketchColinearConstraint {
     pub hidden: bool,
 }
 
+pub(super) type SegmentReferenceFrame = ([f64; 3], [f64; 3], f64, [f64; 3]);
+
+pub(super) fn segment_reference_frame(
+    seg_a: [f64; 3],
+    seg_b: [f64; 3],
+    ref_a: [f64; 3],
+    ref_b: [f64; 3],
+    label: &str,
+) -> Result<SegmentReferenceFrame, String> {
+    let ref_dir = crate::vec3::sub(ref_b, ref_a);
+    let ref_len = crate::vec3::norm(ref_dir);
+    if !ref_len.is_finite() || ref_len < 1e-9 {
+        return Err(format!("{label}: reference line has degenerate length"));
+    }
+    let u = crate::vec3::scale(ref_dir, 1.0 / ref_len);
+    let seg_dir = crate::vec3::sub(seg_b, seg_a);
+    let seg_len = crate::vec3::norm(seg_dir);
+    if !seg_len.is_finite() || seg_len < 1e-9 {
+        return Err(format!("{label}: moved line has degenerate length"));
+    }
+    let mid = [
+        (seg_a[0] + seg_b[0]) * 0.5,
+        (seg_a[1] + seg_b[1]) * 0.5,
+        (seg_a[2] + seg_b[2]) * 0.5,
+    ];
+    Ok((u, seg_dir, seg_len, mid))
+}
+
 /// Align segment `seg_a..seg_b` onto the infinite supporting line through `ref_a..ref_b`,
 /// preserving the moved segment's length and projected orientation.
 /// Example: `align_segment_colinear_to_line(a, b, ref_a, ref_b)?`.
@@ -86,38 +114,10 @@ pub fn align_segment_colinear_to_line(
     ref_a: [f64; 3],
     ref_b: [f64; 3],
 ) -> Result<([f64; 3], [f64; 3]), String> {
-    let ref_dir = [
-        ref_b[0] - ref_a[0],
-        ref_b[1] - ref_a[1],
-        ref_b[2] - ref_a[2],
-    ];
-    let ref_len =
-        (ref_dir[0] * ref_dir[0] + ref_dir[1] * ref_dir[1] + ref_dir[2] * ref_dir[2]).sqrt();
-    if !ref_len.is_finite() || ref_len < 1e-9 {
-        return Err("3D colinear: reference line has degenerate length".into());
-    }
-    let u = [
-        ref_dir[0] / ref_len,
-        ref_dir[1] / ref_len,
-        ref_dir[2] / ref_len,
-    ];
-    let seg_dir = [
-        seg_b[0] - seg_a[0],
-        seg_b[1] - seg_a[1],
-        seg_b[2] - seg_a[2],
-    ];
-    let seg_len =
-        (seg_dir[0] * seg_dir[0] + seg_dir[1] * seg_dir[1] + seg_dir[2] * seg_dir[2]).sqrt();
-    if !seg_len.is_finite() || seg_len < 1e-9 {
-        return Err("3D colinear: moved line has degenerate length".into());
-    }
-    let mid = [
-        (seg_a[0] + seg_b[0]) * 0.5,
-        (seg_a[1] + seg_b[1]) * 0.5,
-        (seg_a[2] + seg_b[2]) * 0.5,
-    ];
-    let rel_mid = [mid[0] - ref_a[0], mid[1] - ref_a[1], mid[2] - ref_a[2]];
-    let t_mid = rel_mid[0] * u[0] + rel_mid[1] * u[1] + rel_mid[2] * u[2];
+    let (u, seg_dir, seg_len, mid) =
+        segment_reference_frame(seg_a, seg_b, ref_a, ref_b, "3D colinear")?;
+    let rel_mid = crate::vec3::sub(mid, ref_a);
+    let t_mid = crate::vec3::dot(rel_mid, u);
     if !t_mid.is_finite() {
         return Err("3D colinear: non-finite midpoint projection".into());
     }

@@ -355,14 +355,8 @@ fn vertex_xyz(shape: &Shape) -> Result<[f64; 3], String> {
     Ok([p.x(), p.y(), p.z()])
 }
 
-fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-}
+use oblikovati_model::vec3::dist as dist3;
 
-fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
+use oblikovati_model::vec3::add as add3;
 
-fn scale3(a: [f64; 3], s: f64) -> [f64; 3] {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
+use oblikovati_model::vec3::scale as scale3;

@@ -55,36 +55,8 @@ pub fn align_segment_parallel_to_line(
     ref_a: [f64; 3],
     ref_b: [f64; 3],
 ) -> Result<([f64; 3], [f64; 3]), String> {
-    let ref_dir = [
-        ref_b[0] - ref_a[0],
-        ref_b[1] - ref_a[1],
-        ref_b[2] - ref_a[2],
-    ];
-    let ref_len =
-        (ref_dir[0] * ref_dir[0] + ref_dir[1] * ref_dir[1] + ref_dir[2] * ref_dir[2]).sqrt();
-    if !ref_len.is_finite() || ref_len < 1e-9 {
-        return Err("3D parallel: reference line has degenerate length".into());
-    }
-    let u = [
-        ref_dir[0] / ref_len,
-        ref_dir[1] / ref_len,
-        ref_dir[2] / ref_len,
-    ];
-    let seg_dir = [
-        seg_b[0] - seg_a[0],
-        seg_b[1] - seg_a[1],
-        seg_b[2] - seg_a[2],
-    ];
-    let seg_len =
-        (seg_dir[0] * seg_dir[0] + seg_dir[1] * seg_dir[1] + seg_dir[2] * seg_dir[2]).sqrt();
-    if !seg_len.is_finite() || seg_len < 1e-9 {
-        return Err("3D parallel: moved line has degenerate length".into());
-    }
-    let mid = [
-        (seg_a[0] + seg_b[0]) * 0.5,
-        (seg_a[1] + seg_b[1]) * 0.5,
-        (seg_a[2] + seg_b[2]) * 0.5,
-    ];
+    let (u, seg_dir, seg_len, mid) =
+        super::constraints::segment_reference_frame(seg_a, seg_b, ref_a, ref_b, "3D parallel")?;
     if !mid.iter().all(|v| v.is_finite()) {
         return Err("3D parallel: non-finite segment midpoint".into());
     }

@@ -20,6 +20,8 @@ use crate::{
     history::DocumentSnapshot,
 };
 
+type PatternPrismSources<'a> = (BodySlot, Vec<&'a [u8]>, Vec<PatternPrismSource<'a>>);
+
 impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     pub(super) fn evaluate_circular_pattern<
         B: PartFeatureEvaluator<Body = Body, Failure = Failure>,
@@ -147,12 +149,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         backend
             .verify_body_reference(&result, target_key)
             .map_err(PartFeatureFailure::BodyReference)?;
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        self.commit_replaced_body(slot, feature, result)
     }
 
     fn resolve_circular_axis(
@@ -228,12 +225,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 .verify_body_reference(&result, key)
                 .map_err(PartFeatureFailure::BodyReference)?;
         }
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        self.commit_replaced_body(slot, feature, result)
     }
 
     pub(super) fn resolve_pattern_prism_sources<
@@ -246,8 +238,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         source_ids: &[FeatureId],
         source_label: &str,
         pattern_label: &str,
-    ) -> Result<(BodySlot, Vec<&'a [u8]>, Vec<PatternPrismSource<'a>>), PartFeatureFailure<Failure>>
-    {
+    ) -> Result<PatternPrismSources<'a>, PartFeatureFailure<Failure>> {
         let mut slot: Option<BodySlot> = None;
         let mut target_keys = Vec::with_capacity(source_ids.len());
         let mut sources = Vec::with_capacity(source_ids.len());

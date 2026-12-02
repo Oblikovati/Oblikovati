@@ -343,33 +343,17 @@ fn tangent_torus_point(
     tangent_sphere_point(tube_center, minor, point)
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use oblikovati_model::vec3::dot as dot3;
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use oblikovati_model::vec3::sub as sub3;
 
-fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
+use oblikovati_model::vec3::add as add3;
 
-fn scale3(a: [f64; 3], s: f64) -> [f64; 3] {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
+use oblikovati_model::vec3::scale as scale3;
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use oblikovati_model::vec3::cross as cross3;
 
-fn len3(v: [f64; 3]) -> f64 {
-    dot3(v, v).sqrt()
-}
+use oblikovati_model::vec3::norm as len3;
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let length = len3(v);

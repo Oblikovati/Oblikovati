@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 3D spatial sketch curve trimming against intersecting sketch curves.
-use super::edit_helpers::{
-    PARALLEL_DENOM_EPS, dist3, dot3, find_or_insert_point, lerp3, project_param_on_segment, sub3,
-};
+use super::edit_helpers::{find_or_insert_point, project_param_on_segment};
 use super::{SpatialSketch, SpatialSketchLine};
 use crate::sketch::SketchEntityId;
-
-const PARAM_EPS: f64 = 1e-5;
 
 /// Planned geometric edit when trimming one 3D sketch line segment at a pick point.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,39 +31,7 @@ pub fn segment_segment_intersection_3d(
     b1: [f64; 3],
     tol: f64,
 ) -> Option<(f64, f64, [f64; 3])> {
-    let d1 = sub3(a1, a0);
-    let d2 = sub3(b1, b0);
-    let r = sub3(a0, b0);
-    let a = dot3(d1, d1);
-    let e = dot3(d2, d2);
-    if a <= PARALLEL_DENOM_EPS || e <= PARALLEL_DENOM_EPS {
-        return None;
-    }
-    let b = dot3(d1, d2);
-    let c = dot3(d1, r);
-    let f = dot3(d2, r);
-    let denom = a * e - b * b;
-    if denom <= PARALLEL_DENOM_EPS {
-        return None;
-    }
-    let s = (b * f - c * e) / denom;
-    let u = (a * f - b * c) / denom;
-    if !(-1e-6..=1.0 + 1e-6).contains(&s) || !(-1e-6..=1.0 + 1e-6).contains(&u) {
-        return None;
-    }
-    let s = s.clamp(0.0, 1.0);
-    let u = u.clamp(0.0, 1.0);
-    let p = lerp3(a0, a1, s);
-    let q = lerp3(b0, b1, u);
-    if dist3(p, q) > tol {
-        return None;
-    }
-    let mid = [
-        (p[0] + q[0]) * 0.5,
-        (p[1] + q[1]) * 0.5,
-        (p[2] + q[2]) * 0.5,
-    ];
-    Some((s, u, mid))
+    super::edit_helpers::line_segment_intersection_3d(a0, a1, b0, b1, tol, false)
 }
 
 /// Compute how `line_id` should be trimmed at `pick_point` against other curves in `sketch`.
@@ -190,30 +154,6 @@ fn interior_boundaries(
     b: [f64; 3],
     tol: f64,
 ) -> Vec<(f64, [f64; 3])> {
-    let mut hits = Vec::new();
-    for other in sketch.lines() {
-        if other.id == line_id {
-            continue;
-        }
-        let Some((c, d)) = sketch.line_endpoints(other) else {
-            continue;
-        };
-        if let Some((s, _, pt)) = segment_segment_intersection_3d(a, b, c, d, tol)
-            && s > PARAM_EPS
-            && s < 1.0 - PARAM_EPS
-        {
-            hits.push((s, pt));
-        }
-    }
-    hits.sort_by(|lhs, rhs| lhs.0.total_cmp(&rhs.0));
-    let mut deduped: Vec<(f64, [f64; 3])> = Vec::with_capacity(hits.len());
-    for hit in hits {
-        if deduped
-            .last()
-            .is_none_or(|prev| (hit.0 - prev.0).abs() > PARAM_EPS)
-        {
-            deduped.push(hit);
-        }
-    }
-    deduped
+    use super::edit_helpers::{dedup_param_hits, interior_line_hits};
+    dedup_param_hits(interior_line_hits(sketch, line_id, a, b, tol))
 }

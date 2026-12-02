@@ -54,13 +54,9 @@ pub(super) fn validate_tangent_constraints(
     Ok(())
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot as dot3;
 
-fn norm3(v: [f64; 3]) -> f64 {
-    dot3(v, v).sqrt()
-}
+use crate::vec3::norm as norm3;
 
 fn normalize3(v: [f64; 3], label: &str) -> Result<[f64; 3], String> {
     let len = norm3(v);

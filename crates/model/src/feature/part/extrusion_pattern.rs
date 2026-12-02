@@ -77,12 +77,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
                 .verify_body_reference(&result, key)
                 .map_err(PartFeatureFailure::BodyReference)?;
         }
-        self.body_lineage
-            .replace(slot, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        self.commit_replaced_body(slot, feature, result)
     }
 
     fn resolve_pattern_sources<'a, B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
@@ -316,24 +311,7 @@ fn evaluate_pattern_backend<B: PartFeatureEvaluator>(
         let prisms: Vec<_> = sources
             .iter()
             .filter_map(|source| match source {
-                PatternFeatureSource::Prism(prism) => Some(PatternPrismSource {
-                    source: prism.source,
-                    prism: ResolvedSketchPrism {
-                        sketch: ResolvedDocumentSketch {
-                            sketch: prism.prism.sketch.sketch,
-                            plane: prism.prism.sketch.plane,
-                            verification: prism.prism.sketch.verification,
-                        },
-                        sweep_start: prism.prism.sweep_start,
-                        selection: prism.prism.selection,
-                        additional_outputs: prism.prism.additional_outputs,
-                        displacement: prism.prism.displacement,
-                        taper_radians: prism.prism.taper_radians,
-                        symmetric: prism.prism.symmetric,
-                        flip_side_to_cut: prism.prism.flip_side_to_cut,
-                    },
-                    operation: prism.operation,
-                }),
+                PatternFeatureSource::Prism(prism) => Some(clone_pattern_prism_source(prism)),
                 _ => None,
             })
             .collect();
@@ -362,24 +340,28 @@ pub(super) fn fallback_feature_pattern<B: PartFeatureEvaluator + ?Sized>(
                 "rectangular pattern: expected a generalized pattern evaluator".into(),
             ));
         };
-        prisms.push(PatternPrismSource {
-            source: prism.source,
-            prism: ResolvedSketchPrism {
-                sketch: ResolvedDocumentSketch {
-                    sketch: prism.prism.sketch.sketch,
-                    plane: prism.prism.sketch.plane,
-                    verification: prism.prism.sketch.verification,
-                },
-                sweep_start: prism.prism.sweep_start,
-                selection: prism.prism.selection,
-                additional_outputs: prism.prism.additional_outputs,
-                displacement: prism.prism.displacement,
-                taper_radians: prism.prism.taper_radians,
-                symmetric: prism.prism.symmetric,
-                flip_side_to_cut: prism.prism.flip_side_to_cut,
-            },
-            operation: prism.operation,
-        });
+        prisms.push(clone_pattern_prism_source(prism));
     }
     backend.evaluate_extrusion_pattern(feature, body, &prisms, occurrences)
+}
+
+fn clone_pattern_prism_source<'a>(prism: &PatternPrismSource<'a>) -> PatternPrismSource<'a> {
+    PatternPrismSource {
+        source: prism.source,
+        prism: ResolvedSketchPrism {
+            sketch: ResolvedDocumentSketch {
+                sketch: prism.prism.sketch.sketch,
+                plane: prism.prism.sketch.plane,
+                verification: prism.prism.sketch.verification,
+            },
+            sweep_start: prism.prism.sweep_start,
+            selection: prism.prism.selection,
+            additional_outputs: prism.prism.additional_outputs,
+            displacement: prism.prism.displacement,
+            taper_radians: prism.prism.taper_radians,
+            symmetric: prism.prism.symmetric,
+            flip_side_to_cut: prism.prism.flip_side_to_cut,
+        },
+        operation: prism.operation,
+    }
 }

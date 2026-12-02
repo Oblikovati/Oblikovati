@@ -149,17 +149,9 @@ impl PartDesignViewSection {
     }
 }
 
-fn vec_len(v: [f64; 3]) -> f64 {
-    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
-}
+use crate::vec3::norm as vec_len;
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross;
 
 fn normalize(v: [f64; 3]) -> [f64; 3] {
     let len = vec_len(v);

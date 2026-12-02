@@ -180,6 +180,32 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         Ok(())
     }
 
+    fn register_new_body(
+        &mut self,
+        feature: FeatureId,
+        body: Body,
+    ) -> Result<(), PartFeatureFailure<Failure>> {
+        self.body_lineage
+            .register(feature)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        self.bodies.insert(feature.into(), body);
+        Ok(())
+    }
+
+    fn apply_boolean_replacement<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+        &mut self,
+        backend: &mut B,
+        feature: FeatureId,
+        source: FeatureId,
+        key: &[u8],
+        evaluate: impl FnOnce(&mut B, &Body) -> Result<Body, PartFeatureFailure<Failure>>,
+    ) -> Result<(), PartFeatureFailure<Failure>> {
+        let slot = resolve_body_slot(&self.bodies, &self.body_lineage, backend, source, key)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        let result = evaluate(backend, &self.bodies[&slot])?;
+        self.accept_body_replacement(backend, feature, slot, key, result)
+    }
+
     pub(super) fn evaluate_revolve<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
         &mut self,
         snapshot: &DocumentSnapshot,
@@ -191,18 +217,18 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             .resolve_for_replay(snapshot, &self.datums)
             .map_err(|cause| PartFeatureFailure::RevolveInput(Box::new(cause)))?;
         if let Some((operation, key, source)) = definition.boolean_target() {
-            let slot = resolve_body_slot(&self.bodies, &self.body_lineage, backend, source, key)
-                .map_err(PartFeatureFailure::BodyReference)?;
-            let result =
-                backend.evaluate_revolve_boolean(feature, &self.bodies[&slot], input, operation)?;
-            return self.accept_body_replacement(backend, feature, slot, key, result);
+            return self.apply_boolean_replacement(
+                backend,
+                feature,
+                source,
+                key,
+                |backend, target| {
+                    backend.evaluate_revolve_boolean(feature, target, input, operation)
+                },
+            );
         }
         let body = backend.evaluate_revolve(feature, input)?;
-        self.body_lineage
-            .register(feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.insert(feature.into(), body);
-        Ok(())
+        self.register_new_body(feature, body)
     }
 
     pub(super) fn evaluate_coil<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
@@ -216,18 +242,16 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             .resolve_for_replay(snapshot, &self.datums)
             .map_err(PartFeatureFailure::CoilInput)?;
         if let Some((operation, key, source)) = definition.boolean_target() {
-            let slot = resolve_body_slot(&self.bodies, &self.body_lineage, backend, source, key)
-                .map_err(PartFeatureFailure::BodyReference)?;
-            let result =
-                backend.evaluate_coil_boolean(feature, &self.bodies[&slot], input, operation)?;
-            return self.accept_body_replacement(backend, feature, slot, key, result);
+            return self.apply_boolean_replacement(
+                backend,
+                feature,
+                source,
+                key,
+                |backend, target| backend.evaluate_coil_boolean(feature, target, input, operation),
+            );
         }
         let body = backend.evaluate_coil(feature, input)?;
-        self.body_lineage
-            .register(feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.insert(feature.into(), body);
-        Ok(())
+        self.register_new_body(feature, body)
     }
 
     pub(super) fn evaluate_derived_part<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
@@ -241,11 +265,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             return Ok(());
         }
         let body = backend.evaluate_derived_part(feature, input)?;
-        self.body_lineage
-            .register(feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.insert(feature.into(), body);
-        Ok(())
+        self.register_new_body(feature, body)
     }
 
     pub(super) fn evaluate_imported_model<
@@ -258,11 +278,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     ) -> Result<(), PartFeatureFailure<Failure>> {
         let input = definition.resolve();
         let body = backend.evaluate_imported_model(feature, input)?;
-        self.body_lineage
-            .register(feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.insert(feature.into(), body);
-        Ok(())
+        self.register_new_body(feature, body)
     }
 
     pub(super) fn evaluate_unwrap<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(

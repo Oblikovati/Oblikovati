@@ -229,25 +229,11 @@ fn build_curve_tool(curve: &ResolvedSplitCurve, extent: f64) -> Result<BuiltSpli
     })
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-fn scale(a: [f64; 3], s: f64) -> [f64; 3] {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
+use oblikovati_model::vec3::add;
+use oblikovati_model::vec3::cross;
+use oblikovati_model::vec3::dot;
+use oblikovati_model::vec3::scale;
+use oblikovati_model::vec3::sub;
 fn length(a: [f64; 3]) -> f64 {
     dot(a, a).sqrt()
 }

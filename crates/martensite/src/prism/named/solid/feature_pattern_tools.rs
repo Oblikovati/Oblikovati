@@ -188,9 +188,7 @@ pub(super) fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 pub(super) fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
-fn scale3(a: [f64; 3], s: f64) -> [f64; 3] {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
+use oblikovati_model::vec3::scale as scale3;
 
 pub(super) fn policy_resolution(policy: PrismResolutionPolicy) -> PrismResolution {
     match policy {

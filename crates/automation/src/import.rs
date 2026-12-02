@@ -144,19 +144,13 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
 ) -> Result<Vec<u8>, Error> {
     let input = serde_json::from_value::<WireImportArgs>(request.args.0.unwrap_or_default())
         .map_err(|cause| Error(format!("import arguments: {cause}")))?;
-    let document = crate::part_owner::active_part(files)?;
-    let owner =
-        replay.ok_or_else(|| Error("import: expected a certified part replay owner".into()))?;
-    let policy = owner
-        .resolution_policy()
-        .ok_or_else(|| Error("import: expected a certified resolution policy".into()))?;
-    owner.ensure_part(files, document).map_err(Error)?;
-    let workspace = files.workspace();
-    let guid = workspace
-        .identity(document)
+    let (document, owner, policy, guid) =
+        crate::part_feature_transaction::prepare_certified_part_base(files, replay, "import")?;
+    let snapshot = files
+        .workspace()
+        .session(document)
         .map_err(api_error)?
-        .internal_name;
-    let snapshot = workspace.session(document).map_err(api_error)?.snapshot();
+        .snapshot();
     let file_kind = input
         .file_kind
         .unwrap_or_else(|| infer_file_kind(&input.source_path));
@@ -183,18 +177,15 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             step_options: (file_kind == ImportedFileKind::Step).then(StepImportOptions::default),
         },
     )?;
-    let prefix = owner.candidate_prefix(files, document).map_err(Error)?;
-    let ((reply, candidate), transition) = crate::part_feature_transaction::create(
+    crate::part_feature_transaction::commit_blend_feature(
         files,
+        owner,
         document,
         guid,
         policy,
-        prefix,
         "Import",
         |snapshot, ids| prepared.create(snapshot, ids),
-    )?;
-    crate::fillet::publish_blend_candidate(files, Some(owner), document, candidate, &transition)?;
-    Ok(reply)
+    )
 }
 
 fn infer_file_kind(path: &str) -> ImportedFileKind {
