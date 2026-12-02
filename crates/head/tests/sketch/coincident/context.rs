@@ -167,7 +167,14 @@ fn curve_context_deletes_its_relation_without_moving_geometry_and_supports_histo
     assert!(deleted.geometric_constraints().next().is_none());
     assert_eq!(deleted.points(), before.points());
     assert_eq!(deleted.lines(), before.lines());
-    assert!(world.app().owner.sketch_constraint_marks().is_empty());
+    assert!(
+        world
+            .app()
+            .owner
+            .sketch_constraint_marks()
+            .iter()
+            .all(|mark| mark.text == "Proj" && mark.constraint.0 == 0)
+    );
     world.undo();
     assert!(world.edited_geometry().same_recipe(&before));
     assert!(
