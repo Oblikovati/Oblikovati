@@ -17,6 +17,7 @@ fn native_cancelled_text_uses_the_blank_formatting_default_on_restart() {
 }
 
 #[given("the earlier new text containing a was canceled")]
+#[given("the user started Text, entered lowercase a, and canceled it")]
 fn cancel_recorded_tahoma_draft(world: &mut ApplicationWorld) {
     cancel_draft_with_font_default(world, TAHOMA);
 }

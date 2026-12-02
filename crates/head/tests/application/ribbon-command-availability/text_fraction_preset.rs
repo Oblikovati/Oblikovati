@@ -15,6 +15,7 @@ use text_presets::{
 const SECOND_PLACEMENT: [i32; 2] = [970, 650];
 
 #[given("the existing stacked fraction is open in Format Text")]
+#[given("the user reopens the stacked fraction in Format Text")]
 fn open_styled_fraction(world: &mut ApplicationWorld) {
     existing_blue_text(world);
     replace_with_fraction(world);

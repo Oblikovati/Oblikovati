@@ -6,6 +6,7 @@ use oblikovati_viewport::ViewportCapture;
 use text_format_choices::{GLYPH_CROP_WIDTH, choose_font, choose_format, glyph_region};
 
 #[given("existing bold italic characters are selected in Format Text")]
+#[given("the user created bold italic lowercase ab text and selected it in Format Text")]
 fn select_existing_bold_italic_text(world: &mut ApplicationWorld) {
     create_bold_italic_text(world);
     text_edit::open_existing(world);

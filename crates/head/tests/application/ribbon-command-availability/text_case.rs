@@ -19,6 +19,9 @@ fn native_uppercase_only_changes_selected_sketch_text() {
 }
 
 #[given("existing lowercase ab is unselected")]
+#[given(
+    "the user has created and accepted lowercase ab text and reopened its editor with the content unselected"
+)]
 fn open_unselected_lowercase(world: &mut ApplicationWorld) {
     create_lowercase_label(world);
     world.text_creation_baseline = Some(world.edited_geometry());

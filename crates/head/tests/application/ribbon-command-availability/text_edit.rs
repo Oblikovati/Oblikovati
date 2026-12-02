@@ -29,6 +29,7 @@ fn sketch_text_context_replaces_the_same_entity_and_restores_history() {
 }
 
 #[given("committed b text and Ready sketch state")]
+#[given("the user has created and accepted lowercase b text, then exited Text to Ready")]
 pub(super) fn committed_b(world: &mut ApplicationWorld) {
     start_text_from_part(world);
     open_editor(world, INSERT);
@@ -40,8 +41,13 @@ pub(super) fn committed_b(world: &mut ApplicationWorld) {
 }
 
 #[given("the b text remains after a canceled c replacement")]
+#[given(
+    "the user created and accepted lowercase b text, then opened its editor, previewed c and canceled the replacement"
+)]
 fn cancel_replacement(world: &mut ApplicationWorld) {
-    if world.state().authoring != oblikovati_gui::GuiAuthoringContext::Sketch {
+    if world.state().authoring != oblikovati_gui::GuiAuthoringContext::Sketch
+        || world.edited_geometry().texts().is_empty()
+    {
         committed_b(world);
     }
     open_existing(world);

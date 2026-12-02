@@ -22,6 +22,9 @@ const SKETCH_TWO_INDEX: usize = 1;
 #[given(
     "Sketch2 contains both stacked fractions, numbered paragraphs, and mixed property/model Text"
 )]
+#[given(
+    "the user edits the paragraph Text, replaces its content with a and b on separate lines, applies numeric numbering to both paragraphs and accepts the edit"
+)]
 fn build_expanded_text_part(world: &mut ApplicationWorld) {
     world.add_part();
     world.add_finished_sketch();
@@ -117,6 +120,7 @@ fn model_field(at: u32, precision: Option<u8>) -> SketchTextField {
 }
 
 #[when("the user finishes the sketch and save Part6")]
+#[when("the user finishes the sketch and saves the disposable document")]
 fn save_expanded_part6(world: &mut ApplicationWorld) {
     world.finish_sketch();
     let folder = world.scratch_folder();
@@ -157,6 +161,7 @@ fn enter_part6_name(world: &mut ApplicationWorld, proposal: &str) {
 }
 
 #[when("the user closes and reopen the saved document in the same application session")]
+#[when("the user closes and reopens that document in the same application session")]
 fn reopen_expanded_part(world: &mut ApplicationWorld) {
     let document = world.active_id();
     world.close_active_tab();

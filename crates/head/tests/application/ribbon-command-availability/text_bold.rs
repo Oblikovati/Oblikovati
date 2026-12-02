@@ -3,6 +3,7 @@
 use super::*;
 
 #[given("unbolded c text and Ready sketch state")]
+#[given("the user created and accepted unbolded lowercase c text and exited Text to Ready")]
 fn prepare_unbolded_text(world: &mut ApplicationWorld) {
     start_text_from_part(world);
     open_editor(world, [900, 580]);

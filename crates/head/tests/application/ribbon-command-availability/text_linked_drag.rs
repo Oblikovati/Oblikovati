@@ -13,6 +13,7 @@ const WINDOW_PX: [u32; 2] = [1440, 1000];
 const BEFORE_TEXT_FREEDOMS: usize = 36;
 
 #[given("Text is active in Part6 Sketch2")]
+#[given("the user has created and accepted bold lowercase ab text and started Text again")]
 fn activate_text_in_part6_sketch_two(world: &mut ApplicationWorld) {
     x11_input::resize_application_window(WINDOW_PX);
     world.pump(Vec::new());
@@ -31,6 +32,7 @@ fn activate_text_in_part6_sketch_two(world: &mut ApplicationWorld) {
 }
 
 #[when("the user drags from 1050,800 to 1250,900 and release")]
+#[when("the user drags a visible text box and releases")]
 fn drag_on_sketch_canvas(world: &mut ApplicationWorld) {
     world.sketch_point_of(DRAG_TO);
     text_drag_placement::drag_text_to(world, DRAG_FROM, DRAG_TO);

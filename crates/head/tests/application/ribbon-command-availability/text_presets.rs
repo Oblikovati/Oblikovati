@@ -3,6 +3,7 @@
 use super::*;
 
 #[given("Format Text shows No Preset")]
+#[given("the user creates and accepts lowercase ab Text, then reopens its Format Text editor")]
 fn start_text_without_a_preset(world: &mut ApplicationWorld) {
     start_text_from_part(world);
     open_editor(world, [900, 580]);
@@ -103,6 +104,7 @@ fn defaults_are_checked(world: &mut ApplicationWorld) {
 }
 
 #[given("reopened preset-derived Text shows *f")]
+#[given("the reopened preset-derived Text shows *f")]
 fn reopen_modified_preset_text(world: &mut ApplicationWorld) {
     start_text_without_a_preset(world);
     open_preset_name(world);

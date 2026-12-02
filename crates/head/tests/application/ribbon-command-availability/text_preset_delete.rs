@@ -12,6 +12,9 @@ const FIRST_TEXT_FREEDOMS: usize = 43;
 const FINAL_FREEDOMS: usize = 47;
 
 #[given("preset g exists and is selected")]
+#[given(
+    "the user opens the second stacked fraction, creates preset g from it, and accepts the editor"
+)]
 fn create_and_apply_preset(world: &mut ApplicationWorld) {
     open_blue_text_with_freedoms(world, FIRST_TEXT_FREEDOMS);
     replace_with_fraction(world);
@@ -53,6 +56,7 @@ fn leave_repeated_placement(world: &mut ApplicationWorld) {
 }
 
 #[given("the reopened second fraction shows g")]
+#[given("the user reopens the second fraction with preset g selected")]
 fn reopen_second_fraction_with_preset(world: &mut ApplicationWorld) {
     assert_accepted_text(world);
     let saved = world.edited_geometry();
@@ -119,7 +123,7 @@ fn accepted_geometry_is_unchanged(world: &mut ApplicationWorld) {
     assert!(world.app().owner.sketch_preview().is_none());
 }
 
-#[then("Ready shows 47 dimensions needed")]
+// (`Ready shows 47 dimensions needed` is handled by `spline-control-vertex/move_steps.rs`)
 fn restored_sketch_remains_ready(world: &mut ApplicationWorld) {
     world.expect_ready();
     world.expect_dimensions_needed(FINAL_FREEDOMS);

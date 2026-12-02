@@ -19,6 +19,7 @@ fn native_mixed_text_fields_follow_dimension_history_and_file_reopen() {
 }
 
 #[given("Text displays the inserted d0 value 10.000")]
+#[given("the user has created and accepted text containing the inserted d0 parameter")]
 fn place_linked_dimension_text(world: &mut ApplicationWorld) {
     create_midpoint_dimensions(world, "10", 1.);
     add_default_numeric_text(world);

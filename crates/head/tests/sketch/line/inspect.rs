@@ -61,6 +61,7 @@ fn identifies_four(world: &mut ApplicationWorld) {
 fn click_done(world: &mut ApplicationWorld) {
     let at = done_center(world);
     world.click(at);
+    world.pump(Vec::new());
 }
 fn done_center(world: &ApplicationWorld) -> [i32; 2] {
     diagnostics::pointer_pixels(world.run("Done").center())

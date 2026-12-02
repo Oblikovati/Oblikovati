@@ -31,6 +31,9 @@ fn native_fraction_history_restores_diameter_without_changing_linked_text() {
 }
 
 #[given("an accepted stacked fraction")]
+#[given(
+    "the user reopens that Text, replaces its content with 1/2, stacks the selected fraction and accepts it in this session"
+)]
 fn accepted_fraction_after_diameter(world: &mut ApplicationWorld) {
     create_midpoint_dimensions(world, "10", 1.);
     add_default_numeric_text(world);
