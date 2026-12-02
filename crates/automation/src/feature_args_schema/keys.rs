@@ -192,9 +192,44 @@ pub(super) const CHAMFER_KEYS: &[&str] = &[
     "concaveStrategy",
     "edgesGeom",
     "referenceFace",
+    "referenceFaceGeom",
     "partialStart",
     "partialLength",
     "tangentPropagation",
+];
+
+pub(super) const CHAMFER_FIELDS: &[FieldSpec] = &[
+    field("edgeRefs", "array"),
+    field("distance", "string"),
+    enum_field(
+        "chamferType",
+        "string",
+        &[
+            "equal",
+            "equal-distance",
+            "equalDistance",
+            "distance",
+            "two-distance",
+            "two-distances",
+            "distance-distance",
+            "twoDistance",
+            "twoDistances",
+            "distanceDistance",
+            "distance-angle",
+            "distance-and-angle",
+            "distanceAngle",
+            "distanceAndAngle",
+        ],
+    ),
+    field("distance2", "string"),
+    field("angle", "string"),
+    enum_field("concaveStrategy", "string", &["outward"]),
+    field("edgesGeom", "array"),
+    field("referenceFace", "string"),
+    field("referenceFaceGeom", "object"),
+    field("partialStart", "string"),
+    field("partialLength", "string"),
+    field("tangentPropagation", "boolean"),
 ];
 
 pub(super) const MOVE_BODY_KEYS: &[&str] = &["bodyIndex", "translation", "operations"];
