@@ -56,15 +56,7 @@ impl PartOverlapChooserState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_part_overlap_at_point(
         &mut self,
         document: u64,
@@ -74,11 +66,7 @@ impl<
         select_other_face_first: bool,
     ) -> Result<Vec<String>, String> {
         let active_spatial = self.active_spatial_sketch_for(document);
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let guid = self
             .files
             .workspace()

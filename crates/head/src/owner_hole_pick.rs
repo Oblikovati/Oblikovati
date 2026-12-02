@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport planar-face and visible-sketch-center picking for Part Modify Hole (#4093).
-use super::*;
 use oblikovati_automation::PartUpdateAccess;
 use oblikovati_gui::GuiHolePick;
 use oblikovati_model::sketch::OwnedSketchGeometry;
 
 type SketchHoleHit = (Vec<u8>, Vec<u8>, [f64; 3]);
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Resolve a viewport click while the Hole Properties panel is open.
     /// Prefers visible unconsumed sketch circle centers near the click ray (e.g. hole-11),
     /// and otherwise falls back to planar face selection on the current solid.
@@ -38,11 +29,7 @@ impl<
         if editing {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         if let Some((body, face, center)) = self.hit_sketch_hole_center(document, ray, tolerance)? {
             self.create_features.hole.pick = Some(GuiHolePick {
@@ -54,20 +41,7 @@ impl<
             });
             return Ok(Some(true));
         }
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(key) = self.pick_part_face_hex(document, ray, tolerance)? else { return Ok(None); };
         let body = self.resolve_hole_body_for_face(document, &key)?;
         self.create_features.hole.pick = Some(GuiHolePick {
             document,
@@ -88,14 +62,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let snapshot = session.snapshot();
         let mut best: Option<(f64, [f64; 3])> = None;
         for sketch in snapshot.sketches.sketches() {

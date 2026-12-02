@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Enter a newly created Part's startup sketch, or discard the failed creation.
-use super::*;
 use oblikovati_model::document_sketch::SketchPlacement;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn enter_new_part_startup(
         &mut self,
         document: u64,

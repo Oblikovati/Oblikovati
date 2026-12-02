@@ -1,29 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Symmetric constraint conflict detection and early point-pair duplicate feedback.
-use super::super::*;
 use super::checks::GeometricConflict;
 use crate::sketch_geometric::SketchGeometricState;
 use oblikovati_api::{types::GEO_CONSTRAINT_SYMMETRY, wire::AddConstraintArgs};
 use oblikovati_model::sketch::{PlanarConstraint, Sketch2D, SketchEntityId};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn check_early_symmetric_duplicate(
         &mut self,
         tool: &SketchGeometricState,
     ) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let geometry = session
             .snapshot()
             .sketches

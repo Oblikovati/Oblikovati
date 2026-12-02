@@ -1,26 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands and projection post-processing for drawing crop views and view sketches.
-use super::*;
-use oblikovati_drawing::{ShadedDrawingTriangle, apply_view_crop};
+use oblikovati_drawing::apply_view_crop;
 use oblikovati_gui::{
     GuiDrawingCropAction, GuiDrawingCropBoundary, GuiDrawingCropCreateRequest,
-    GuiDrawingCropCutLinesRequest, GuiDrawingCropDeleteRequest, GuiDrawingLine,
-    GuiDrawingProjection, GuiDrawingShadedTriangle, GuiDrawingViewSketchSaveRequest,
+    GuiDrawingCropCutLinesRequest, GuiDrawingCropDeleteRequest, GuiDrawingProjection,
+    GuiDrawingViewSketchSaveRequest,
 };
 use oblikovati_model::drawing::{
     DrawingBaseViewDefinition, DrawingCropSpec, DrawingViewSketchSpec,
 };
-use oblikovati_persistence::package::SavedDrawingLine;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn drawing_crop_action(
         &mut self,
         action: &GuiDrawingCropAction,
@@ -157,44 +147,20 @@ pub(crate) fn apply_crop_to_view_output(
     let Some(crop) = definition.crop.as_ref() else {
         return;
     };
-    let mut lines: Vec<SavedDrawingLine> = output
-        .lines
-        .drain(first_line..)
-        .map(|line| SavedDrawingLine {
-            points: line.points,
-            hidden: line.hidden,
-        })
-        .collect();
-    let mut shaded: Vec<ShadedDrawingTriangle> = output
-        .shaded_triangles
-        .drain(first_shaded..)
-        .map(|tri| ShadedDrawingTriangle {
-            points: tri.points,
-            shade: tri.shade,
-        })
-        .collect();
-    let boundary = apply_view_crop(
-        [definition.center_x_mm, definition.center_y_mm],
-        crop,
-        &mut lines,
-        &mut shaded,
+    let boundary = super::drawing_break::transform_view_output(
+        output,
+        &definition.name,
+        first_line,
+        first_shaded,
+        |lines, shaded| {
+            apply_view_crop(
+                [definition.center_x_mm, definition.center_y_mm],
+                crop,
+                lines,
+                shaded,
+            )
+        },
     );
-    output
-        .lines
-        .extend(lines.into_iter().map(|line| GuiDrawingLine {
-            points: line.points,
-            hidden: line.hidden,
-            preview: false,
-            view_name: Some(definition.name.clone()),
-        }));
-    output
-        .shaded_triangles
-        .extend(shaded.into_iter().map(|tri| GuiDrawingShadedTriangle {
-            points: tri.points,
-            shade: tri.shade,
-            preview: false,
-            view_name: Some(definition.name.clone()),
-        }));
     output.crop_boundaries.push(GuiDrawingCropBoundary {
         view_name: definition.name.clone(),
         crop_name: boundary.crop_name,

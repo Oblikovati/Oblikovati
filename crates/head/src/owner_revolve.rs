@@ -4,7 +4,6 @@
 mod eval;
 use eval::revolve_definition;
 
-use super::*;
 use crate::owner::owner_blend::owner_sweep::ray_hits_segment;
 use oblikovati_automation::{PartUpdateAccess, PreparedRevolve, automatic_revolve_profile};
 use oblikovati_gui::{
@@ -114,15 +113,7 @@ fn angle_field(
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_revolve_preview(
         &self,
         document: u64,
@@ -238,12 +229,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(document)?;
         let resolved = snapshot
             .require_converged_resolved_sketch_with_datums(sketch_id, &datums)
             .map_err(|cause| cause.to_string())?;
@@ -278,12 +264,7 @@ impl<
     ) -> Result<Option<DocumentSketchId>, String> {
         let document = request.document;
         if let Some(feature) = request.feature {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(document)?;
             return Ok(Some(revolve_definition(snapshot, feature)?.sketch()));
         }
         let policy =
@@ -294,26 +275,12 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(document)?;
         Ok(automatic_revolve_profile(snapshot, &datums, policy).map(|(sketch, _)| sketch))
     }
 
     fn require_revolve_generation(&self, request: &GuiRevolveRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("revolve: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "revolve")
     }
 
     fn preview_revolve(
@@ -332,13 +299,7 @@ impl<
                     feature,
                 )
             {
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
+                self.set_replacement_preview(request.document, request.generation, scene);
             } else if request.feature.is_none() {
                 self.clear_preview_mesh();
             }

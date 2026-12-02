@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands and projection for creating, previewing, and editing drawing section views.
-use super::*;
 use oblikovati_api::types::{
     FROM_BASE_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
 };
@@ -14,15 +13,7 @@ use oblikovati_model::drawing::{
     DrawingViewLabelEdit, drawing_view_bounds,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn drawing_section_action(
         &mut self,
         action: &GuiDrawingSectionAction,
@@ -43,16 +34,10 @@ impl<
         request: &GuiDrawingSectionViewRequest,
     ) -> Result<bool, String> {
         self.drawing_view_preview = None;
-        self.require_editable_drawing(request.drawing)?;
-        let drawing_snapshot = self
-            .files
-            .workspace()
-            .session(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .drawing
-            .clone()
-            .ok_or("active drawing: expected drawing content")?;
+        let drawing_snapshot = self.editable_drawing_snapshot(
+            request.drawing,
+            "active drawing: expected drawing content",
+        )?;
         let (section, parent_scale, reference) = build_section_view(&drawing_snapshot, request)?;
         let source = self.resolve_attached_drawing_source(request.drawing, &reference)?;
         let spec = section
@@ -66,21 +51,11 @@ impl<
             project_section_view(&section, parent_scale, spec, style, part)?;
             Ok(())
         })?;
-        self.files
-            .commands(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .run("Add Section View", |snapshot, _| {
-                let drawing = snapshot
-                    .drawing
-                    .as_mut()
-                    .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                let active = drawing.active_sheet();
-                drawing
-                    .add_base_view_definition(active, section.clone())
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        Ok(true)
+        self.run_active_drawing_command(request.drawing, "Add Section View", |drawing, active| {
+            drawing
+                .add_base_view_definition(active, section.clone())
+                .map_err(|cause| cause.to_string())
+        })
     }
 
     fn set_drawing_section_preview(
@@ -91,16 +66,10 @@ impl<
         let Some(request) = request else {
             return Ok(changed);
         };
-        self.require_editable_drawing(request.drawing)?;
-        let content = self
-            .files
-            .workspace()
-            .session(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .drawing
-            .clone()
-            .ok_or("section preview: expected drawing content")?;
+        let content = self.editable_drawing_snapshot(
+            request.drawing,
+            "section preview: expected drawing content",
+        )?;
         let (section, parent_scale, reference) = build_section_view(&content, request)?;
         let source = self.resolve_attached_drawing_source(request.drawing, &reference)?;
         let spec = section
@@ -138,7 +107,6 @@ impl<
         &mut self,
         request: &GuiDrawingSectionPropertiesEditRequest,
     ) -> Result<bool, String> {
-        self.require_editable_drawing(request.drawing)?;
         let edit = DrawingSectionPropertiesEdit {
             reversed: request.reversed,
             show_entire_line: request.show_entire_line,
@@ -153,21 +121,15 @@ impl<
             second_arrowhead: request.second_arrowhead,
             line_points_mm: request.line_points_mm.clone(),
         };
-        self.files
-            .commands(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .run("Edit Section Properties", |snapshot, _| {
-                let drawing = snapshot
-                    .drawing
-                    .as_mut()
-                    .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                let active = drawing.active_sheet();
+        self.run_active_drawing_command(
+            request.drawing,
+            "Edit Section Properties",
+            |drawing, active| {
                 drawing
                     .edit_section_properties(active, &request.view_name, edit.clone())
                     .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        Ok(true)
+            },
+        )
     }
 }
 
@@ -176,16 +138,7 @@ fn build_section_view(
     request: &GuiDrawingSectionViewRequest,
 ) -> Result<(DrawingBaseViewDefinition, f64, String), String> {
     let sheet = &drawing.sheets()[drawing.active_sheet()];
-    let parent = sheet
-        .views
-        .iter()
-        .find(|v| v.name == request.parent_view)
-        .ok_or_else(|| {
-            format!(
-                "section parent {:?}: expected an existing view on active sheet",
-                request.parent_view
-            )
-        })?;
+    let parent = super::active_sheet_parent_view(drawing, &request.parent_view, "section")?;
     let style = if request.style.is_empty() || request.style == "fromBase" {
         FROM_BASE_VIEW_STYLE
     } else {

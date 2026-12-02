@@ -7,29 +7,9 @@ use oblikovati_model::{
 };
 use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
 
-const LINE_PURPLE: Rgba = Rgba {
-    r: 0.68,
-    g: 0.32,
-    b: 0.92,
-    a: 1.0,
-};
-const LINE_SELECTED_BLUE: Rgba = Rgba {
-    r: 0.20,
-    g: 0.55,
-    b: 1.0,
-    a: 1.0,
-};
-const LINE_PREVIEW_WHITE: Rgba = Rgba {
-    r: 0.92,
-    g: 0.94,
-    b: 0.98,
-    a: 0.95,
-};
-const MARKER_GREEN: Rgba = Rgba {
-    r: 0.15,
-    g: 0.85,
-    b: 0.25,
-    a: 1.0,
+use super::shared::{
+    COLOR_HOVER_GREEN as MARKER_GREEN, COLOR_PREVIEW_WHITE as LINE_PREVIEW_WHITE,
+    COLOR_PURPLE as LINE_PURPLE, COLOR_SELECTED_BLUE as LINE_SELECTED_BLUE,
 };
 const PLANAR_GRAY: Rgba = Rgba {
     r: 0.55,
@@ -418,24 +398,7 @@ pub(in crate::owner) fn plane_normal(plane_index: u8) -> [f64; 3] {
     }
 }
 
-fn push_segment(
-    axes: &mut Vec<ViewportDatumAxis>,
-    a: [f64; 3],
-    b: [f64; 3],
-    color: Rgba,
-    width: f32,
-    selected: bool,
-) {
-    let item = ViewportDatumAxis {
-        endpoints: [a, b],
-        color,
-        width,
-        selected,
-    };
-    if item.validate().is_ok() {
-        axes.push(item);
-    }
-}
+use crate::owner::owner_blend::owner_spatial_sketch::push_axis_seg as push_segment;
 
 fn push_dashed_segment(
     axes: &mut Vec<ViewportDatumAxis>,
@@ -446,21 +409,7 @@ fn push_dashed_segment(
     dashes: usize,
 ) {
     let steps = dashes.max(1) * 2;
-    for idx in (0..steps).step_by(2) {
-        let t0 = idx as f64 / steps as f64;
-        let t1 = (idx + 1) as f64 / steps as f64;
-        let p0 = [
-            a[0] + (b[0] - a[0]) * t0,
-            a[1] + (b[1] - a[1]) * t0,
-            a[2] + (b[2] - a[2]) * t0,
-        ];
-        let p1 = [
-            a[0] + (b[0] - a[0]) * t1,
-            a[1] + (b[1] - a[1]) * t1,
-            a[2] + (b[2] - a[2]) * t1,
-        ];
-        push_segment(axes, p0, p1, color.clone(), width, false);
-    }
+    super::shared::append_dashed_datum_segment(axes, a, b, color, width, false, steps);
 }
 
 fn push_cross_marker(axes: &mut Vec<ViewportDatumAxis>, center: [f64; 3], half: f64, color: Rgba) {
@@ -486,10 +435,4 @@ fn push_cross_marker_selected(
     }
 }
 
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
-}
+use super::shared::{add3 as add, scale3 as scale};

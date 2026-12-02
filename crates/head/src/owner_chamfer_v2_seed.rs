@@ -92,24 +92,9 @@ pub(super) fn request_to_inputs(
     })
 }
 
+use crate::owner::owner_shared::part_shared::format_mm;
 fn length_text(snapshot: &DocumentSnapshot, length: DatumLength) -> String {
-    match length {
-        DatumLength::Constant(cm) => format_mm(cm * 10.0),
-        DatumLength::Parameter(id) => snapshot
-            .parameters
-            .get(id)
-            .map(|p| p.name.clone())
-            .unwrap_or_else(|| "1 mm".into()),
-    }
-}
-
-fn format_mm(mm: f64) -> String {
-    let rounded = (mm * 100.0).round() / 100.0;
-    if (rounded - rounded.round()).abs() < 1e-6 {
-        format!("{} mm", rounded.round() as i64)
-    } else {
-        format!("{rounded:.2} mm")
-    }
+    crate::owner::owner_shared::part_shared::length_text(snapshot, length)
 }
 
 fn format_deg(deg: f64) -> String {

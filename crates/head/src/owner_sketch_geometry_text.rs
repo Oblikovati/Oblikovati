@@ -8,7 +8,7 @@ use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::{SketchEntityId, SketchGeometryTextLayout},
 };
-use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportKey};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
 use std::sync::{Arc, OnceLock};
 
 #[path = "owner_sketch_geometry_text_codec.rs"]
@@ -42,33 +42,15 @@ impl SketchGeometryTextTool {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Activate Geometry Text for the selected planar sketch.
     pub(in crate::owner) fn start_sketch_geometry_text(
         &mut self,
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<(), String> {
-        self.select_placement_sketch(document, sketch)?;
-        self.retire_sketch_tool()?;
-        let (edit, generation) = self.capture_sketch_tool_context()?;
-        let working_scale = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?
-            .snapshot()
-            .parameters
-            .units()
-            .working_scale();
+        let (edit, generation, working_scale) =
+            self.prepare_sketch_tool_with_scale(document, sketch)?;
         self.sketch_tool = Some(SketchToolState::GeometryText(Box::new(
             SketchGeometryTextTool {
                 edit,
@@ -88,17 +70,7 @@ impl<
         generation: u64,
         entity: SketchEntityId,
     ) -> Result<bool, String> {
-        let snapshot = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?
-            .snapshot();
-        let geometry = snapshot
-            .sketches
-            .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(edit)?;
         let text = geometry.text(entity).map_err(|e| e.to_string())?.clone();
         let Some(layout) = text.geometry_path.clone() else {
             return Ok(false);
@@ -106,7 +78,7 @@ impl<
         let path_is_arc = geometry.arc(layout.path).is_ok();
         let fields = draft_from_model(&text.style, &layout, path_is_arc);
         let path = layout.path;
-        let working_scale = snapshot.parameters.units().working_scale();
+        let working_scale = self.sketch_working_scale(edit.document)?;
         self.sketch_tool = Some(SketchToolState::GeometryText(Box::new(
             SketchGeometryTextTool {
                 edit,
@@ -132,14 +104,7 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if matches!(
-            event,
-            ViewportEvent::Input(ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true
-            })
-        ) {
-            self.command_notice = Some(DesktopCommandNotice::Ready);
+        if self.handle_cancel_ready(event) {
             return true;
         }
         let wants_path = tool
@@ -296,17 +261,7 @@ impl<
         }
         let (style, layout) = build_model_payload(active)?;
         let edit = tool.edit;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?
-            .snapshot();
-        let geometry = snapshot
-            .sketches
-            .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(edit)?;
         let options = oblikovati_martensite::planar_curve::sketch::SketchSamplingOptionsV1 {
             working_scale: tool.working_scale,
             deflection: (style.height / tool.working_scale / 64.0).max(1e-4),
@@ -316,7 +271,6 @@ impl<
         oblikovati_martensite::planar_curve::sketch::sample_geometry_text(
             &index, &style, &layout, options,
         )?;
-        let _ = snapshot;
 
         if let Some(entity) = active.entity {
             let style_c = style.clone();
@@ -357,17 +311,7 @@ impl<
         else {
             return Ok(None);
         };
-        let snapshot = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?
-            .snapshot();
-        let geometry = snapshot
-            .sketches
-            .get(edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(edit)?;
         if geometry.line(entity).is_ok() {
             Ok(Some((entity, false)))
         } else if geometry.arc(entity).is_ok() {

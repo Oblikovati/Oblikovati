@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transient, generation-checked identification of a canvas selection (#4042).
-use super::*;
 use crate::{DesktopCommandNotice, HeadSketchEdit, HeadWindow};
 use oblikovati_session::selection::SketchPickTarget;
 use oblikovati_viewport::{
@@ -22,15 +21,7 @@ enum CueSource {
     Hover,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn update_sketch_pick_cue(
         &mut self,
         event: ViewportEvent,

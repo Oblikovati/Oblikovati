@@ -1,16 +1,42 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Construction, curvature, and polygon-visibility toggle commands for 3D Sketch splines and curves.
-use super::super::*;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
+    fn run_spatial_construction_toggle(
+        &mut self,
+        document: u64,
+        sketch_id: oblikovati_model::document_sketch::DocumentSketchId,
+        update: impl FnOnce(
+            oblikovati_model::spatial_sketch::SpatialSketch,
+        ) -> Result<(oblikovati_model::spatial_sketch::SpatialSketch, bool), String>,
+    ) -> Result<bool, String> {
+        let now_construction = self
+            .files
+            .commands(document)
+            .map_err(|cause| cause.to_string())?
+            .run("Construction", |snapshot, _| {
+                let current = snapshot
+                    .sketches
+                    .spatial(sketch_id)
+                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
+                    .clone();
+                let (updated, flag) = update(current)?;
+                snapshot
+                    .sketches
+                    .replace_spatial(updated)
+                    .map_err(|cause| cause.to_string())?;
+                Ok::<_, String>(flag)
+            })
+            .map_err(|cause| cause.to_string())?;
+        self.create_features
+            .spatial_sketch
+            .line
+            .spline
+            .construction_just_enabled = now_construction;
+        self.part_scenes.invalidate_presentation();
+        Ok(true)
+    }
+
     pub(in crate::owner) fn toggle_spatial_construction(
         &mut self,
         document: u64,
@@ -20,114 +46,47 @@ impl<
             return self.toggle_equation_curve_construction(document, sketch_id, curve_id);
         }
         if let Some((sketch_id, line_id)) = st.selected_line {
-            let now_construction = self
-                .files
-                .commands(document)
-                .map_err(|cause| cause.to_string())?
-                .run("Construction", |snapshot, _| {
-                    let current = snapshot
-                        .sketches
-                        .spatial(sketch_id)
-                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                        .clone();
-                    let points = current.points().to_vec();
-                    let mut lines = current.lines().to_vec();
-                    let constraints = current.constraints().to_vec();
-                    let annotations = current.length_annotations().to_vec();
-                    let mut flag = false;
-                    if let Some(slot) = lines.iter_mut().find(|l| l.id == line_id) {
-                        slot.construction = !slot.construction;
-                        flag = slot.construction;
-                    }
-                    let updated = current.with_lines_and_constraints(
-                        points,
-                        lines,
-                        constraints,
-                        annotations,
-                    )?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(|cause| cause.to_string())?;
-                    Ok::<_, String>(flag)
-                })
-                .map_err(|cause| cause.to_string())?;
-            self.create_features
-                .spatial_sketch
-                .line
-                .spline
-                .construction_just_enabled = now_construction;
-            self.part_scenes.invalidate_presentation();
-            return Ok(true);
+            return self.run_spatial_construction_toggle(document, sketch_id, |current| {
+                let points = current.points().to_vec();
+                let mut lines = current.lines().to_vec();
+                let constraints = current.constraints().to_vec();
+                let annotations = current.length_annotations().to_vec();
+                let mut flag = false;
+                if let Some(slot) = lines.iter_mut().find(|l| l.id == line_id) {
+                    slot.construction = !slot.construction;
+                    flag = slot.construction;
+                }
+                let updated =
+                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
+                Ok((updated, flag))
+            });
         }
         if let Some((sketch_id, arc_id)) = st.arc.selected_arc {
-            let now_construction = self
-                .files
-                .commands(document)
-                .map_err(|cause| cause.to_string())?
-                .run("Construction", |snapshot, _| {
-                    let current = snapshot
-                        .sketches
-                        .spatial(sketch_id)
-                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                        .clone();
-                    let points = current.points().to_vec();
-                    let mut arcs = current.arcs().to_vec();
-                    let center_points = current.center_points().to_vec();
-                    let mut flag = false;
-                    if let Some(slot) = arcs.iter_mut().find(|a| a.id == arc_id) {
-                        slot.construction = !slot.construction;
-                        flag = slot.construction;
-                    }
-                    let updated = current.with_arcs_and_points(points, arcs, center_points)?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(|cause| cause.to_string())?;
-                    Ok::<_, String>(flag)
-                })
-                .map_err(|cause| cause.to_string())?;
-            self.create_features
-                .spatial_sketch
-                .line
-                .spline
-                .construction_just_enabled = now_construction;
-            self.part_scenes.invalidate_presentation();
-            return Ok(true);
+            return self.run_spatial_construction_toggle(document, sketch_id, |current| {
+                let points = current.points().to_vec();
+                let mut arcs = current.arcs().to_vec();
+                let center_points = current.center_points().to_vec();
+                let mut flag = false;
+                if let Some(slot) = arcs.iter_mut().find(|a| a.id == arc_id) {
+                    slot.construction = !slot.construction;
+                    flag = slot.construction;
+                }
+                let updated = current.with_arcs_and_points(points, arcs, center_points)?;
+                Ok((updated, flag))
+            });
         }
         if let Some((sketch_id, spline_id)) = st.spline.selected_spline {
-            let now_construction = self
-                .files
-                .commands(document)
-                .map_err(|cause| cause.to_string())?
-                .run("Construction", |snapshot, _| {
-                    let current = snapshot
-                        .sketches
-                        .spatial(sketch_id)
-                        .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                        .clone();
-                    let points = current.points().to_vec();
-                    let mut splines = current.splines().to_vec();
-                    let mut flag = false;
-                    if let Some(slot) = splines.iter_mut().find(|s| s.id == spline_id) {
-                        slot.construction = !slot.construction;
-                        flag = slot.construction;
-                    }
-                    let updated = current.with_splines_and_points(points, splines)?;
-                    snapshot
-                        .sketches
-                        .replace_spatial(updated)
-                        .map_err(|cause| cause.to_string())?;
-                    Ok::<_, String>(flag)
-                })
-                .map_err(|cause| cause.to_string())?;
-            self.create_features
-                .spatial_sketch
-                .line
-                .spline
-                .construction_just_enabled = now_construction;
-            self.part_scenes.invalidate_presentation();
-            return Ok(true);
+            return self.run_spatial_construction_toggle(document, sketch_id, |current| {
+                let points = current.points().to_vec();
+                let mut splines = current.splines().to_vec();
+                let mut flag = false;
+                if let Some(slot) = splines.iter_mut().find(|s| s.id == spline_id) {
+                    slot.construction = !slot.construction;
+                    flag = slot.construction;
+                }
+                let updated = current.with_splines_and_points(points, splines)?;
+                Ok((updated, flag))
+            });
         }
         Ok(false)
     }
@@ -232,11 +191,7 @@ impl<
         let Some(active_id) = self.active_spatial_sketch_for(document) else {
             return Ok(false);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let eval = self.part_scenes.current(session).ok();
         let planes =
             eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);

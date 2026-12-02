@@ -112,6 +112,8 @@ mod work_extrusion;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod work_forwarding;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+mod work_forwarding_core;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[path = "work_idle.rs"]
 mod work_idle;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
@@ -134,6 +136,9 @@ pub use work::HeadWork;
 pub use work_sketch::HeadSketchWork;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use work_status::{HeadInvalidation, HeadWorkStatus};
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+#[macro_use]
+mod owner_helpers;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 mod owner;
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]

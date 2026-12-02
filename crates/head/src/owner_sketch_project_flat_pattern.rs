@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 2D Sketch Project Flat Pattern tool and planar face unfolding.
-use super::super::super::*;
 use super::SketchProjectGeometryState;
 use crate::{HeadWindow, part_scene::DISPLAY_MESH, sketch_tool::SketchToolState};
 use oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART;
@@ -16,15 +15,7 @@ pub(super) const PROJECT_FLAT_PATTERN_PROMPT: &str = "Select face to project";
 type Segment3D = [[f64; 3]; 2];
 type FaceGeometry = (Vec<Segment3D>, Option<[f64; 3]>);
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn start_sketch_project_flat_pattern(&mut self) -> Result<bool, String> {
         let (edit, generation) = self.capture_sketch_tool_context()?;
         self.require_project_transaction_clear(edit.document)?;
@@ -109,14 +100,7 @@ impl<
         feature: FeatureId,
         face_key: &[u8],
     ) -> Result<FaceGeometry, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let current = self.part_scenes.current(session)?;
         let segments = current.inspect_body_reference(feature, face_key, |body| {
             body.face_outlines(session.history(), guid, Some(face_key), DISPLAY_MESH)

@@ -2,13 +2,10 @@
 //! Interactive 3D Sketch Colinear constraint tool.
 use super::line::{LINE_STATUS_HINT, REPOSITION_STATUS_HINT, SpatialLineToolState};
 use super::parallel::reset_constraint_tools;
-use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
-    spatial_sketch::{
-        SpatialSketch, SpatialSketchColinearConstraint, align_segment_colinear_to_line,
-    },
+    spatial_sketch::{SpatialSketchColinearConstraint, align_segment_colinear_to_line},
 };
 
 pub(in crate::owner) const COLINEAR_FIRST_PROMPT: &str = "Select line";
@@ -224,37 +221,9 @@ pub(in crate::owner) fn active_spatial_status_prompt(st: &SpatialLineToolState) 
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_colinear(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        st.coincident.reset_for_sketch();
-        st.equal.reset_for_sketch();
-        st.parallel.reset_for_sketch();
-        st.perpendicular.reset_for_sketch();
-        st.tangent.reset_for_sketch();
-        st.fix.reset_tool();
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.colinear.active = true;
         st.colinear.first_line = None;
         true
@@ -267,18 +236,10 @@ impl<
         ray: [[f64; 3]; 2],
         tol: f64,
     ) -> Result<bool, String> {
-        let picked = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
-                return Ok(false);
-            };
-            pick_colinear_line(spatial, ray, tol)
-        };
-        let Some(line_id) = picked else {
+        let Some(line_id) = self.query_spatial_sketch(document, sketch_id, |s| {
+            super::shared::pick_spatial_line_by_ray(s, ray, tol)
+        })?
+        else {
             return Ok(false);
         };
         let Some((first_sketch, first_id)) =
@@ -303,70 +264,31 @@ impl<
         first_id: SketchEntityId,
         second_id: SketchEntityId,
     ) -> Result<(), String> {
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Colinear", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let first_fixed = current
-                    .fix_constraints()
-                    .iter()
-                    .any(|f| f.entity == first_id);
-                let second_fixed = current
-                    .fix_constraints()
-                    .iter()
-                    .any(|f| f.entity == second_id);
-                let (ref_id, mov_id) = if second_fixed && !first_fixed {
-                    (second_id, first_id)
-                } else {
-                    (first_id, second_id)
-                };
-                let ref_line = current
-                    .line(ref_id)
-                    .ok_or_else(|| format!("line {ref_id:?}: not found"))?;
-                let (ref_a, ref_b) = current
-                    .line_endpoints(ref_line)
-                    .ok_or_else(|| format!("line {ref_id:?}: missing endpoints"))?;
-                let mov_line = current
-                    .line(mov_id)
-                    .ok_or_else(|| format!("line {mov_id:?}: not found"))?;
-                let (mov_a, mov_b) = current
-                    .line_endpoints(mov_line)
-                    .ok_or_else(|| format!("line {mov_id:?}: missing endpoints"))?;
-                let (new_a, new_b) = align_segment_colinear_to_line(mov_a, mov_b, ref_a, ref_b)?;
-                let mut points = current.points().to_vec();
-                if let Some(slot) = points.iter_mut().find(|p| p.id == mov_line.endpoints[0]) {
-                    slot.position = new_a;
-                }
-                if let Some(slot) = points.iter_mut().find(|p| p.id == mov_line.endpoints[1]) {
-                    slot.position = new_b;
-                }
-                let mut colinear = current.colinear_constraints().to_vec();
-                if !colinear.iter().any(|c| {
-                    (c.first_line == first_id && c.second_line == second_id)
-                        || (c.first_line == second_id && c.second_line == first_id)
-                }) {
-                    let cid = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    colinear.push(SpatialSketchColinearConstraint {
-                        id: cid,
-                        first_line: first_id,
-                        second_line: second_id,
-                        hidden: false,
-                    });
-                }
-                let updated = current.with_points_and_colinear_constraints(points, colinear)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+        self.update_spatial_sketch(document, sketch_id, "3D Colinear", |current, ids| {
+            let (ref_id, mov_id) =
+                super::shared::order_by_fix_priority(&current, first_id, second_id);
+            let pair = super::shared::resolve_line_pair_endpoints(&current, ref_id, mov_id)?;
+            let (new_a, new_b) =
+                align_segment_colinear_to_line(pair.mov_a, pair.mov_b, pair.ref_a, pair.ref_b)?;
+            let points =
+                super::shared::updated_points_for_segment(&current, pair.mov_endpoints, new_a, new_b);
+            let mut colinear = current.colinear_constraints().to_vec();
+            if !colinear.iter().any(|c| {
+                (c.first_line == first_id && c.second_line == second_id)
+                    || (c.first_line == second_id && c.second_line == first_id)
+            }) {
+                let cid = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                colinear.push(SpatialSketchColinearConstraint {
+                    id: cid,
+                    first_line: first_id,
+                    second_line: second_id,
+                    hidden: false,
+                });
+            }
+            current.with_points_and_colinear_constraints(points, colinear)
+        })?;
         self.part_scenes.invalidate_presentation();
         Ok(())
     }
@@ -410,11 +332,7 @@ impl<
             st.triad_origin,
         );
         let resolved = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let eval = self.part_scenes.current(session).ok();
             let planes =
                 eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
@@ -454,15 +372,4 @@ impl<
         )
         .map(Some)
     }
-}
-
-fn pick_colinear_line(
-    spatial: &SpatialSketch,
-    ray: [[f64; 3]; 2],
-    tol: f64,
-) -> Option<SketchEntityId> {
-    spatial.lines().iter().find_map(|line| {
-        let (a, b) = spatial.line_endpoints(line)?;
-        super::owner_sweep::ray_hits_segment(ray, [a, b], tol).then_some(line.id)
-    })
 }

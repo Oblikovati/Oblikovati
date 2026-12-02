@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Constraint policy evaluation, relaxed preview, and atomic commit for sketch Move.
-use super::super::*;
 use super::{MoveStage, SketchMoveState};
 use crate::HeadSketchEdit;
 use oblikovati_api::{client::Client, wire::TransformSketchArgs};
@@ -60,45 +59,22 @@ fn has_affected_driving_dimensions(geometry: &Sketch2D, entities: &[SketchEntity
     let points = selected_points(geometry, entities);
     geometry.constraints().iter().any(|c| {
         !geometry.dimension_is_reference(c.id).unwrap_or(false)
-            && match &c.relation {
-                PlanarConstraint::Distance { points: [a, b], .. } => {
-                    points.contains(a) ^ points.contains(b)
-                }
-                PlanarConstraint::Offset { point, line, .. } => {
-                    let Ok(seg) = geometry.line(*line) else {
-                        return false;
-                    };
-                    let line_moving =
-                        points.contains(&seg.endpoints[0]) && points.contains(&seg.endpoints[1]);
-                    points.contains(point) ^ line_moving
-                }
-                _ => false,
-            }
+            && crate::owner::sketch_interaction::sketch_shared::constraint_affected_by_translation(
+                &c.relation,
+                geometry,
+                &points,
+            )
     })
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn snap_move_sketch_point(
         &self,
         edit: HeadSketchEdit,
         pixel: [i32; 2],
         window: &dyn crate::HeadWindow,
     ) -> Option<[f64; 2]> {
-        let session = self.files.workspace().session(edit.document).ok()?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .ok()?
-            .geometry();
+        let geometry = self.sketch_geometry_ok(edit)?;
         let target = [pixel[0] as f64, pixel[1] as f64];
         let mut best: Option<(f64, [f64; 2])> = None;
         for pt in geometry.points() {
@@ -268,17 +244,7 @@ impl<
         &self,
         tool: &SketchMoveState,
     ) -> Result<(bool, Vec<SketchConstraintId>), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|e| e.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(tool.edit)?;
         let has_dims = has_affected_driving_dimensions(geometry, &tool.entities);
         let blocking = blocking_fix_constraints(geometry, &tool.entities);
         Ok((has_dims, blocking))
@@ -361,27 +327,12 @@ impl<
         entities: &[SketchEntityId],
         vector: [f64; 2],
     ) -> Result<TransformSketchArgs, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?;
-        let snapshot = session.snapshot();
-        let sketch_index =
-            crate::sketch_geometric::wire_sketch_index(&snapshot.sketches, edit.sketch)?;
-        let scale = snapshot.parameters.units().working_scale();
-        Ok(TransformSketchArgs {
-            sketch_index,
-            op: if self.sketch_memory.move_copy {
-                "copy"
-            } else {
-                "move"
-            }
-            .into(),
-            entities: Some(entities.iter().map(|id| id.0).collect()),
-            vector: Some(vector.map(|v| v * scale).to_vec()),
-            ..Default::default()
-        })
+        let op = if self.sketch_memory.move_copy {
+            "copy"
+        } else {
+            "move"
+        };
+        self.sketch_vector_transform_request(edit, op, entities, vector)
     }
 
     pub(super) fn commit_sketch_move(

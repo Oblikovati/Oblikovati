@@ -64,15 +64,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_simplify_preview(
         &self,
         document: u64,
@@ -113,26 +105,9 @@ impl<
         if !self.create_features.simplify.active {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Body,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Body(_, hex_key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(hex_key) = self.pick_part_body_hex(document, ray, tolerance)? else { return Ok(None); };
         let body = seed::decode_hex_key(&hex_key)?;
         self.create_features.simplify.pick_seq =
             self.create_features.simplify.pick_seq.saturating_add(1);
@@ -208,16 +183,7 @@ impl<
     }
 
     fn require_simplify_generation(&self, request: &GuiSimplifyRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("simplify: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "simplify")
     }
 
     fn compute_simplify_body_summary(
@@ -225,19 +191,14 @@ impl<
         document: u64,
         editing: Option<FeatureId>,
     ) -> Result<GuiSimplifyBodySummary, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         if let Some(feature_id) = editing {
             let mut candidate = session.snapshot().clone();
             let _ = candidate.work_geometry.set_suppressed(feature_id, true);
             let policy = PartUpdateAccess::<O, W, F>::resolution_policy(&self.part_scenes);
-            let preview = workspace
+            let preview = self
+                .files
+                .workspace()
                 .preview_owned_part(document, policy, &candidate)
                 .map_err(|cause| cause.to_string())?;
             return collect_body_summary(&preview.evaluation, session.history(), guid);
@@ -250,12 +211,7 @@ impl<
         let inputs = seed::request_to_inputs(request);
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_simplify_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 SimplifyCommit::Create(Box::new(prepared))
@@ -266,26 +222,9 @@ impl<
                 SimplifyCommit::Edit(id, Box::new(edited))
             }
         };
-        match self.evaluate_simplify_preview_scene(request, &commit) {
-            Ok(scene) => {
-                if request.preview_hidden {
-                    self.clear_extrusion_preview();
-                } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                    ));
-                    self.part_scenes.invalidate_presentation();
-                }
-                Ok(commit)
-            }
-            Err(cause) => {
-                self.clear_extrusion_preview();
-                Err(cause)
-            }
-        }
+        let scene = self.evaluate_simplify_preview_scene(request, &commit);
+        self.apply_replacement_preview(request.document, request.generation, request.preview_hidden, scene)?;
+        Ok(commit)
     }
 
     fn evaluate_simplify_preview_scene(
@@ -293,46 +232,15 @@ impl<
         request: &GuiSimplifyRequest,
         commit: &SimplifyCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             SimplifyCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             SimplifyCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_simplify(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_simplify(candidate, id, edited.clone()))
             }
             SimplifyCommit::Assembly => {
                 Err("simplify: assembly preview uses assembly pipeline".into())
@@ -343,24 +251,10 @@ impl<
     fn commit_simplify(&mut self, document: u64, commit: SimplifyCommit) -> Result<(), String> {
         match commit {
             SimplifyCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Simplify",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Simplify", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             SimplifyCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Simplify",
-                    |snapshot, _| replace_simplify(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Simplify", |snapshot, _| replace_simplify(snapshot, id, *definition))?;
             }
             SimplifyCommit::Assembly => {}
         }

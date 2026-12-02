@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Test helpers for 3D Sketch Shared Tool Lifecycle canonical BDD scenarios.
 use super::part_overlap::PartOverlapChooserState;
-use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::{DistanceMeasure, PlanarConstraint, SketchEllipse2D, SketchEntityId, SketchPlane},
@@ -11,15 +10,7 @@ use oblikovati_model::{
     },
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn part_overlap_state_for_test(&self) -> PartOverlapChooserState {
         self.create_features.spatial_sketch.part_overlap.clone()
     }
@@ -137,42 +128,23 @@ impl<
         point_id: SketchEntityId,
         curve_id: SketchEntityId,
     ) -> Result<SketchEntityId, String> {
-        let sketch_id = self
-            .active_spatial_sketch_for(document)
-            .ok_or("expected active 3D sketch")?;
-        let cid = self
-            .files
-            .commands(document)
-            .map_err(|e| e.to_string())?
-            .run("3D Coincident", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or("3D sketch not found")?
-                    .clone();
-                let points = current.points().to_vec();
-                let lines = current.lines().to_vec();
-                let mut constraints = current.constraints().to_vec();
-                let annotations = current.length_annotations().to_vec();
-                let id = ids.allocate_sketch_entity().map_err(|e| e.to_string())?;
-                constraints.push(SpatialSketchCoincident {
-                    id,
-                    point: point_id,
-                    curve: curve_id,
-                    hidden: false,
-                    external_sketch: None,
-                });
-                let updated =
-                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|e| e.to_string())?;
-                Ok::<_, String>(id)
-            })
-            .map_err(|e| e.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(cid)
+        self.mutate_active_spatial_for_test(document, "3D Coincident", |current, ids| {
+            let mut constraints = current.constraints().to_vec();
+            let id = ids.allocate_sketch_entity().map_err(|e| e.to_string())?;
+            constraints.push(SpatialSketchCoincident {
+                id,
+                point: point_id,
+                curve: curve_id,
+                hidden: false,
+                external_sketch: None,
+            });
+            let points = current.points().to_vec();
+            let lines = current.lines().to_vec();
+            let annotations = current.length_annotations().to_vec();
+            let updated =
+                current.with_lines_and_constraints(points, lines, constraints, annotations)?;
+            Ok((updated, id))
+        })
     }
 
     pub(crate) fn add_spatial_line_direct_for_test(
@@ -181,50 +153,31 @@ impl<
         a: [f64; 3],
         b: [f64; 3],
     ) -> Result<SketchEntityId, String> {
-        let sketch_id = self
-            .active_spatial_sketch_for(document)
-            .ok_or("expected active 3D sketch")?;
-        let lid = self
-            .files
-            .commands(document)
-            .map_err(|e| e.to_string())?
-            .run("3D Line", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or("3D sketch not found")?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut lines = current.lines().to_vec();
-                let p0 = ids.allocate_sketch_entity().map_err(|e| e.to_string())?;
-                let p1 = ids.allocate_sketch_entity().map_err(|e| e.to_string())?;
-                let l = ids.allocate_sketch_entity().map_err(|e| e.to_string())?;
-                points.push(SpatialSketchPoint {
-                    id: p0,
-                    position: a,
-                });
-                points.push(SpatialSketchPoint {
-                    id: p1,
-                    position: b,
-                });
-                lines.push(SpatialSketchLine {
-                    id: l,
-                    endpoints: [p0, p1],
-                    construction: false,
-                });
-                let constraints = current.constraints().to_vec();
-                let annotations = current.length_annotations().to_vec();
-                let updated =
-                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|e| e.to_string())?;
-                Ok::<_, String>(l)
-            })
-            .map_err(|e| e.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(lid)
+        self.mutate_active_spatial_for_test(document, "3D Line", |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut lines = current.lines().to_vec();
+            let p0 = ids.allocate_sketch_entity().map_err(|e| e.to_string())?;
+            let p1 = ids.allocate_sketch_entity().map_err(|e| e.to_string())?;
+            let l = ids.allocate_sketch_entity().map_err(|e| e.to_string())?;
+            points.push(SpatialSketchPoint {
+                id: p0,
+                position: a,
+            });
+            points.push(SpatialSketchPoint {
+                id: p1,
+                position: b,
+            });
+            lines.push(SpatialSketchLine {
+                id: l,
+                endpoints: [p0, p1],
+                construction: false,
+            });
+            let constraints = current.constraints().to_vec();
+            let annotations = current.length_annotations().to_vec();
+            let updated =
+                current.with_lines_and_constraints(points, lines, constraints, annotations)?;
+            Ok((updated, l))
+        })
     }
 
     pub(crate) fn create_planar_sketch_with_shape_for_test(

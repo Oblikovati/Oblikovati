@@ -21,6 +21,8 @@ mod loading;
 mod loft;
 #[path = "owner_offset_plane.rs"]
 mod offset_plane;
+#[path = "owner_shared.rs"]
+mod owner_shared;
 #[path = "owner_sketch_text.rs"]
 pub(crate) mod sketch_text;
 #[path = "owner_sketch_tools.rs"]

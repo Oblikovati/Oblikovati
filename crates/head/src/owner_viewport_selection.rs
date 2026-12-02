@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport selection dispatch for parts and assemblies.
 use super::*;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Select an eligible viewport hit, or clear the selection on an empty hit.
     /// Example: `owner.click_model(document, view_line)?`.
     pub(in crate::owner) fn click_model(
@@ -186,12 +178,7 @@ impl<
         if let Some(changed) = self.pick_sweep_path(document, line, depth_window)? {
             return Ok(changed);
         }
-        if self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        if self.workspace_snapshot(document)?
             .assembly
             .is_some()
         {
@@ -224,12 +211,7 @@ impl<
         if self.context_click_spatial_sketch(document, line, depth_window)? {
             return Ok(true);
         }
-        if self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        if self.workspace_snapshot(document)?
             .assembly
             .is_some()
         {
@@ -377,11 +359,7 @@ impl<
             return Ok(false);
         }
         self.selected_occurrence = None;
-        let bodies_selected = !self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let bodies_selected = !self.workspace_session(document)?
             .selected_browser_bodies()
             .is_empty();
         if !toggle || !bodies_selected {
@@ -433,11 +411,7 @@ impl<
         key: Vec<u8>,
         toggle: bool,
     ) -> Result<bool, String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         if !toggle || self.chosen_model_edges(document).len() != self.model_edges.len() {
             self.model_edges.clear();

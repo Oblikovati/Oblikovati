@@ -1,34 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner picking, live preview, and commit workflow for Part Freeform Cylinder (#3918).
-use super::super::*;
 use super::cylinder_mesh::build_freeform_cylinder_preview_triangles;
-use super::mesh::intersect_ray_with_plane;
-use oblikovati_automation::{append_freeform_primitive, prepare_freeform_cylinder};
+use oblikovati_automation::prepare_freeform_cylinder;
 use oblikovati_gui::{
     GuiFreeformCylinderAction, GuiFreeformCylinderPick, GuiFreeformCylinderPickTarget,
     GuiFreeformCylinderPreview, GuiFreeformCylinderPreviewState, GuiFreeformCylinderRequest,
     GuiOriginPlaneKind,
 };
-use oblikovati_model::feature::{
-    freeform::{FreeformCylinderSpec, FreeformPrimitive},
-    work_plane::{WorkPlaneOrigin, WorkPlaneReference},
-};
-use oblikovati_viewport::ViewportScene;
+use oblikovati_model::feature::freeform::{FreeformCylinderSpec, FreeformPrimitive};
 
 pub(in crate::owner) struct FreeformCylinderPreview {
     pub(super) request: GuiFreeformCylinderRequest,
     result: Result<(), String>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_cylinder_preview(
         &self,
         document: u64,
@@ -99,19 +85,12 @@ impl<
         if !self.create_features.freeform.cylinder_active {
             return Ok(None);
         }
-        let Some(plane_ref) = self.create_features.freeform.cylinder_picked_plane.clone() else {
+        let plane_ref = self.create_features.freeform.cylinder_picked_plane.clone();
+        let Some((center_cm, generation)) =
+            self.pick_center_on_freeform_plane(document, line, plane_ref.as_ref())?
+        else {
             return Ok(Some(false));
         };
-        let plane = self.resolve_freeform_plane_ref(document, &plane_ref)?;
-        let Some(center_cm) = intersect_ray_with_plane(line, &plane) else {
-            return Ok(Some(false));
-        };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
         self.create_features.freeform.cylinder_pick_seq += 1;
         self.create_features.freeform.cylinder_pick = Some(GuiFreeformCylinderPick {
             document,
@@ -127,22 +106,11 @@ impl<
         &mut self,
         kind: GuiOriginPlaneKind,
     ) -> Result<bool, String> {
-        if !self.create_features.freeform.cylinder_active {
+        let Some((document, generation, plane_ref)) =
+            self.resolve_origin_plane_pick(self.create_features.freeform.cylinder_active, kind)?
+        else {
             return Ok(false);
-        }
-        let document = self.active_document_id()?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
-        let origin = match kind {
-            GuiOriginPlaneKind::Xy => WorkPlaneOrigin::XY,
-            GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ,
-            GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ,
         };
-        let plane_ref = WorkPlaneReference::Origin(origin);
         self.create_features.freeform.cylinder_picked_plane = Some(plane_ref.clone());
         self.create_features.freeform.cylinder_pick_target = GuiFreeformCylinderPickTarget::Center;
         self.create_features.freeform.cylinder_pick_seq += 1;
@@ -161,22 +129,13 @@ impl<
         request: &GuiFreeformCylinderRequest,
     ) -> Result<bool, String> {
         let spec = request_to_cylinder_spec(request);
-        let result = spec.validate().and_then(|()| {
-            let plane = self.resolve_freeform_plane_ref(request.document, &spec.plane)?;
-            let mut triangles = self.active_form_overlay_triangles(request.document)?;
-            triangles.extend(build_freeform_cylinder_preview_triangles(&plane, &spec));
-            let scene = ViewportScene {
-                background: self.part_background(),
-                triangles,
-            };
-            let kind = super::super::super::owner_extrusion_preview::PreviewKind::Additive;
-            self.extrusion_preview = Some((request.document, request.generation, scene, kind));
-            self.part_scenes.invalidate_presentation();
-            Ok(())
-        });
-        if result.is_err() {
-            self.clear_extrusion_preview();
-        }
+        let result = self.apply_additive_freeform_preview(
+            request.document,
+            request.generation,
+            spec.validate(),
+            &spec.plane,
+            |plane| build_freeform_cylinder_preview_triangles(plane, &spec),
+        );
         self.create_features.freeform.cylinder_preview = Some(FreeformCylinderPreview {
             request: request.clone(),
             result,
@@ -191,49 +150,12 @@ impl<
         let spec = request_to_cylinder_spec(request);
         spec.validate()?;
         let document = request.document;
-        let active_form = self.active_freeform_for(document);
-        let form_id = match active_form {
-            None => {
-                let prepared = {
-                    let session = self
-                        .files
-                        .workspace()
-                        .session(document)
-                        .map_err(|cause| cause.to_string())?;
-                    prepare_freeform_cylinder(session.snapshot(), spec, false)
-                        .map_err(|cause| cause.to_string())?
-                };
-                let label = format!("Create {}", prepared.name());
-                let (id, _) = oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    &label,
-                    |snapshot, ids| prepared.clone().create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
-                self.create_features.freeform.active_form = Some((document, id));
-                id
-            }
-            Some(existing_id) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Add Freeform Cylinder",
-                    |snapshot, _| {
-                        append_freeform_primitive(
-                            snapshot,
-                            existing_id,
-                            FreeformPrimitive::Cylinder(spec.clone()),
-                        )
-                        .map(|_| ())
-                    },
-                )
-                .map_err(|cause| cause.to_string())?;
-                existing_id
-            }
-        };
+        let form_id = self.commit_freeform_primitive_or_create(
+            document,
+            "Add Freeform Cylinder",
+            FreeformPrimitive::Cylinder(spec.clone()),
+            |snapshot| prepare_freeform_cylinder(snapshot, spec, false).map_err(|cause| cause.to_string()),
+        )?;
         self.create_features.freeform.cylinder_active = false;
         self.create_features.freeform.cylinder_picked_plane = None;
         self.create_features.freeform.cylinder_preview = None;

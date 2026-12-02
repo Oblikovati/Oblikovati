@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop owner commands and projection post-processing for drawing Slice operations.
-use super::*;
 use oblikovati_drawing::build_slice_lines;
 use oblikovati_gui::{
     GuiDrawingProjection, GuiDrawingSliceAction, GuiDrawingSliceCreateRequest,
@@ -8,15 +7,7 @@ use oblikovati_gui::{
 };
 use oblikovati_model::drawing::{DrawingBaseViewDefinition, DrawingSliceEdit, DrawingSliceSpec};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn drawing_slice_action(
         &mut self,
         action: &GuiDrawingSliceAction,
@@ -40,22 +31,12 @@ impl<
             slice_line_mm: request.slice_line_mm,
             slice_whole_part: request.slice_whole_part,
         };
-        self.files
-            .commands(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .run("Slice", |snapshot, _| {
-                let drawing = snapshot
-                    .drawing
-                    .as_mut()
-                    .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                let active = drawing.active_sheet();
-                drawing
-                    .add_view_slice(active, &request.view_name, spec.clone())
-                    .map(|_| ())
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        Ok(true)
+        self.run_active_drawing_command(request.drawing, "Slice", |drawing, active| {
+            drawing
+                .add_view_slice(active, &request.view_name, spec.clone())
+                .map(|_| ())
+                .map_err(|cause| cause.to_string())
+        })
     }
 
     fn edit_drawing_slice(&mut self, request: &GuiDrawingSliceEditRequest) -> Result<bool, String> {

@@ -5,7 +5,6 @@ mod pick;
 #[path = "owner_boundary_patch_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedBoundaryPatch, build_boundary_patch_definition, prepare_boundary_patch_definition,
     replace_boundary_patch,
@@ -65,15 +64,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_boundary_patch_preview(
         &self,
         document: u64,
@@ -170,16 +161,7 @@ impl<
         &self,
         request: &GuiBoundaryPatchRequest,
     ) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("boundary patch: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "boundary patch")
     }
 
     fn preview_boundary_patch(
@@ -194,12 +176,7 @@ impl<
         let inputs = seed::request_to_inputs(request);
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_boundary_patch_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 BoundaryPatchCommit::Create(Box::new(prepared))
@@ -212,17 +189,13 @@ impl<
         };
         match self.evaluate_boundary_patch_preview_scene(request, &commit) {
             Ok(scene) => {
-                if request.preview_hidden {
-                    self.clear_extrusion_preview();
-                } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Additive,
-                    ));
-                    self.part_scenes.invalidate_presentation();
-                }
+                self.apply_optional_preview_scene(
+                    request.document,
+                    request.generation,
+                    request.preview_hidden,
+                    super::super::owner_extrusion_preview::PreviewKind::Additive,
+                    scene,
+                );
                 Ok(BoundaryPatchOutcome::Ready(commit))
             }
             Err(cause) => {
@@ -240,46 +213,15 @@ impl<
         request: &GuiBoundaryPatchRequest,
         commit: &BoundaryPatchCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             BoundaryPatchCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             BoundaryPatchCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_boundary_patch(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_boundary_patch(candidate, id, edited.clone()))
             }
         }
     }
@@ -291,24 +233,10 @@ impl<
     ) -> Result<(), String> {
         match commit {
             BoundaryPatchCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Boundary Patch",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Boundary Patch", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             BoundaryPatchCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Boundary Patch",
-                    |snapshot, _| replace_boundary_patch(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Boundary Patch", |snapshot, _| replace_boundary_patch(snapshot, id, *definition))?;
             }
         }
         Ok(())

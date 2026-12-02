@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use crate::{HeadDimensionAnnotation, HeadDimensionAnnotations};
 use oblikovati_gui::GuiDimensionLabelRole;
 use oblikovati_model::{document_sketch::PlacedSketch, history::DocumentSnapshot};
@@ -8,25 +7,13 @@ pub(in crate::owner) mod dimension_line;
 #[path = "dimension_tolerance_text.rs"]
 mod dimension_tolerance_text;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn dimension_annotations(&self) -> Result<HeadDimensionAnnotations, String> {
         let mut output = HeadDimensionAnnotations::default();
         let Some(document) = self.files.workspace().active_document() else {
             return Ok(output);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let visible = self.sketch_scenes.overlays_visible();
         let called_up = if visible {

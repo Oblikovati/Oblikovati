@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_model::theme::{ThemeDefinition, ThemeLibrary, ThemeSelectionStore};
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Share one library with API queries and the GUI; example: `owner.with_themes(library)`.
     pub fn with_themes(mut self, library: oblikovati_model::theme::ThemeLibrary) -> Self {
         self.themes = Some(library);

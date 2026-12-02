@@ -1,24 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use crate::{sketch_dimension::SketchDimensionState, sketch_tool::SketchToolState};
 use oblikovati_gui::GuiDimensionDraft;
 type PreviewSegment = [[f64; 2]; 2];
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn dimension_state(&self) -> Option<&SketchDimensionState> {
         match self.sketch_tool.as_ref()? {
             SketchToolState::Dimension(tool) => Some(tool),
             _ => None,
         }
     }
-    pub(super) fn gui_dimension_orientation(&self) -> Option<String> {
+    fn query_unplaced_dimension<T>(
+        &self,
+        f: impl FnOnce(
+            &SketchDimensionState,
+            &oblikovati_model::sketch::Sketch2D,
+            &[oblikovati_session::selection::SketchPick],
+        ) -> Result<Option<T>, String>,
+    ) -> Option<T> {
         let tool = self.dimension_state()?;
         if tool.placed.is_some()
             || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
@@ -32,27 +30,19 @@ impl<
             .get(tool.edit.sketch)
             .ok()?
             .geometry();
-        tool.linear_orientation(geometry, &session.selected_sketch_picks(tool.edit.sketch))
+        f(tool, geometry, &session.selected_sketch_picks(tool.edit.sketch))
             .ok()
             .flatten()
     }
+    pub(super) fn gui_dimension_orientation(&self) -> Option<String> {
+        self.query_unplaced_dimension(|tool, geometry, picks| {
+            tool.linear_orientation(geometry, picks)
+        })
+    }
     pub(super) fn gui_dimension_type(&self) -> Option<oblikovati_gui::GuiDimensionTypeMenu> {
-        let tool = self.dimension_state()?;
-        if tool.placed.is_some()
-            || !self.sketch_context_valid(tool.edit.document, tool.edit.sketch, tool.generation)
-        {
-            return None;
-        }
-        let session = self.files.workspace().session(tool.edit.document).ok()?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .ok()?
-            .geometry();
-        tool.circular_type_menu(geometry, &session.selected_sketch_picks(tool.edit.sketch))
-            .ok()
-            .flatten()
+        self.query_unplaced_dimension(|tool, geometry, picks| {
+            tool.circular_type_menu(geometry, picks)
+        })
     }
     pub(super) fn gui_dimension_draft(&self) -> Result<Option<GuiDimensionDraft>, String> {
         if let Some(draft) = self.pending_placement_dimension()? {
@@ -163,11 +153,7 @@ impl<
                 format!("{} = {}", request.kind, request.expression),
             ));
         }
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let snapshot = session.snapshot();
         let geometry = snapshot
             .sketches
@@ -279,11 +265,7 @@ impl<
         tool: &SketchDimensionState,
         position: [f64; 2],
     ) -> Result<oblikovati_api::wire::AddDimensionArgs, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         let snapshot = session.snapshot();
         let geometry = snapshot
             .sketches
@@ -326,12 +308,7 @@ impl<
             &request.orientation,
             request.linear_diameter,
         )?;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(edit.document)?;
         snapshot
             .require_converged_sketch(edit.sketch)
             .map_err(|cause| cause.to_string())?;
@@ -391,17 +368,10 @@ impl<
         )
     }
     pub(super) fn dimension_ready(&self, tool: &SketchDimensionState) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
-        tool.ready(geometry, &session.selected_sketch_picks(tool.edit.sketch))
+        let geometry = self.sketch_geometry(tool.edit)?;
+        let picks = self
+            .workspace_session(tool.edit.document)?
+            .selected_sketch_picks(tool.edit.sketch);
+        tool.ready(geometry, &picks)
     }
 }

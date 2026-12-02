@@ -6,15 +6,7 @@ use super::*;
 pub(super) use edit::BlockDialogState;
 use oblikovati_session::selection::{SelectionClickMode, SketchPickTarget};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn select_inference_geometry(
         &mut self,
         entities: Option<&[u64]>,
@@ -161,11 +153,7 @@ impl<
     ) -> Result<bool, String> {
         let edit = self.active_sketch_edit().filter(|edit| edit.document == document && edit.sketch == sketch)
             .ok_or_else(|| format!("block instance {instance:?} in sketch {sketch:?}: expected the active edited sketch"))?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let sketch_index =
             crate::sketch_geometric::wire_sketch_index(&session.snapshot().sketches, sketch)?;
         let request = oblikovati_api::wire::ExplodeSketchBlockArgs {
@@ -206,11 +194,7 @@ impl<
             .active_sketch_edit()
             .filter(|edit| Some(*edit) == self.block_selection)
             .ok_or("create block: expected the active block selection")?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let index =
             crate::sketch_geometric::wire_sketch_index(&session.snapshot().sketches, edit.sketch)?;
         let entities: Vec<_> = session

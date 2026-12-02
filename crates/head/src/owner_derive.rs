@@ -198,15 +198,7 @@ fn summarize_source(path: &str, snapshot: &DocumentSnapshot) -> GuiDeriveSourceS
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_derive_preview(
         &self,
         document: u64,
@@ -287,16 +279,7 @@ impl<
     }
 
     fn require_derive_generation(&self, request: &GuiDeriveRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("derive: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "derive")
     }
 
     fn clear_derive_scene(&mut self) {
@@ -324,12 +307,7 @@ impl<
     ) -> Result<DeriveCommit, String> {
         let document = request.document;
         let prepared = {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(document)?;
             prepare_derived_part_definition(snapshot, derive_inputs(request))
                 .map_err(|cause| cause.to_string())?
         };
@@ -349,36 +327,13 @@ impl<
     ) -> Result<DeriveCommit, String> {
         let edited = build_derived_part_definition(derive_inputs(request))
             .map_err(|cause| cause.to_string())?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let projection = session
-            .preview_projected(
-                |candidate, _| replace_derived_part(candidate, id, edited.clone()),
-                |candidate, ()| {
-                    Ok(self.part_scenes.project_feature_edit(
-                        &self.files,
-                        request.document,
-                        candidate,
-                        id,
-                    ))
-                },
-            )
-            .map_err(|cause| cause.to_string())?;
+        let projection = self.preview_edit_feature_projection(request.document, id, |candidate, _| replace_derived_part(candidate, id, edited.clone()))?;
         match projection {
             Ok(scene) => {
                 if request.preview_hidden {
                     self.clear_derive_scene();
                 } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                    ));
-                    self.part_scenes.invalidate_presentation();
+                    self.set_replacement_preview(request.document, request.generation, scene);
                 }
                 Ok(DeriveCommit::Edit(id, Box::new(edited)))
             }
@@ -395,24 +350,10 @@ impl<
         self.files.sync_derived_sources(document, &[source_path])?;
         match commit {
             DeriveCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Derive",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Derive", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             DeriveCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Derived Part",
-                    |snapshot, _| replace_derived_part(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Derived Part", |snapshot, _| replace_derived_part(snapshot, id, *definition))?;
             }
         }
         Ok(())
@@ -425,12 +366,7 @@ impl<
             .active_document()
             .ok_or("derive open source: expected an active document")?;
         let source_path = {
-            let snapshot = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot();
+            let snapshot = self.workspace_snapshot(document)?;
             let feature = snapshot
                 .work_geometry
                 .get(feature_id)

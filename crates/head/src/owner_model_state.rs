@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Group creation and activation into a single document edit.
-use super::*;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn toggle_model_state_scope(
         &mut self,
         document: u64,

@@ -17,17 +17,9 @@ impl DesktopPartScenes {
         expected_body: Option<&str>,
     ) -> Result<[f64; 3], String> {
         self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid, evaluation) = self.evaluated_document(files, document)?;
         let history = session.history();
-        let body = self
-            .current(session)?
+        let body = evaluation
             .body(feature)
             .ok_or_else(|| format!("selected feature {feature:?}: expected a current body"))?;
         if let Some(key) = face {

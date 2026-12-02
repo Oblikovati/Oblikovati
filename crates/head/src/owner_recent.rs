@@ -4,15 +4,7 @@ use super::*;
 use oblikovati_gui::{GuiRecentAction, GuiRecentDocument};
 use oblikovati_model::application_recent::{RecentDocumentAccess, note_recent_document};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Attach the stored list; example: `owner.with_recent_documents(Box::new(file))`.
     pub fn with_recent_documents(mut self, store: Box<dyn RecentDocumentAccess>) -> Self {
         self.recent_documents = store.recent_documents();

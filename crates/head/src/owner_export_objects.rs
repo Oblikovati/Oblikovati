@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Part Author Export Objects state, viewport highlighting, and transactional commits (#3918).
-use super::*;
 use oblikovati_gui::{
     GuiBrowserChoice, GuiExportObjectCategory, GuiExportObjectItem, GuiExportObjectsAction,
     GuiExportObjectsState,
@@ -18,15 +17,7 @@ pub(in crate::owner) struct ExportObjectsOwnerState {
     pub(in crate::owner) draft_overrides: BTreeMap<String, bool>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_export_objects_state(
         &self,
         document: u64,
@@ -252,11 +243,7 @@ impl<
     }
 
     fn commit_export_objects(&mut self, document: u64, generation: u64) -> Result<bool, String> {
-        let current_generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let current_generation = self.workspace_session(document)?
             .generation();
         if current_generation != generation {
             return Err(format!(

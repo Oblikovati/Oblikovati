@@ -12,7 +12,7 @@ use oblikovati_model::{
     identity::DocumentGuid,
     sketch::{Sketch2D, SketchEntityId, SketchPlane, SketchText2D},
 };
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportSketchPreview};
+use oblikovati_viewport::{ViewportEvent, ViewportSketchPreview};
 use std::sync::{Arc, OnceLock};
 
 #[path = "owner_sketch_text_activation.rs"]
@@ -47,33 +47,15 @@ struct TextPlacementDraft {
     editor_fields: OnceLock<Option<Arc<GuiSketchTextEditorFields>>>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Activate Text for the selected planar sketch, for example from the Part ribbon.
     pub(super) fn start_sketch_text(
         &mut self,
         document: u64,
         sketch: DocumentSketchId,
     ) -> Result<(), String> {
-        self.select_placement_sketch(document, sketch)?;
-        self.retire_sketch_tool()?;
-        let (edit, generation) = self.capture_sketch_tool_context()?;
-        let working_scale = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?
-            .snapshot()
-            .parameters
-            .units()
-            .working_scale();
+        let (edit, generation, working_scale) =
+            self.prepare_sketch_tool_with_scale(document, sketch)?;
         self.sketch_tool = Some(SketchToolState::Text(Box::new(SketchTextTool {
             edit,
             generation,
@@ -93,13 +75,7 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if matches!(
-            event,
-            ViewportEvent::Input(ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true
-            })
-        ) {
+        if crate::owner::sketch_interaction::sketch_shared::is_cancel_key(event) {
             if tool
                 .placement
                 .take()

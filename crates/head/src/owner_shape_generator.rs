@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner state, picking, overlay rendering, solver, report, and STL promotion for Shape Generator (#3918).
-use super::*;
 #[path = "owner_shape_generator_mesh.rs"]
 pub(super) mod mesh;
 #[path = "owner_shape_generator_pick.rs"]
@@ -39,15 +38,7 @@ pub(in crate::owner) struct ShapeGeneratorOwnerState {
     pub(in crate::owner) load_preview: Option<GuiLoadDraft>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn active_shape_generator_for(&self, document: u64) -> bool {
         self.create_features.shape_generator.active_document == Some(document)
     }
@@ -369,11 +360,7 @@ impl<
     }
 
     fn refresh_shape_generator_overlay(&mut self, document: u64) -> Result<(), String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let (_, center, extent) = self.shape_generator_geometry_info(document);
         let sg = &self.create_features.shape_generator;

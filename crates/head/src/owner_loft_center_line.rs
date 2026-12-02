@@ -8,15 +8,7 @@ pub(super) struct CenterLinePick {
     name: String,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_loft_sections(
         &self,
         document: u64,
@@ -54,11 +46,7 @@ impl<
     }
 
     pub(super) fn arm_center_line(&mut self, document: u64) -> Result<bool, String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let Some(draft) = &mut self.loft_selection else {
             return Ok(false);
@@ -111,11 +99,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let mut hits = snapshot
             .sketches

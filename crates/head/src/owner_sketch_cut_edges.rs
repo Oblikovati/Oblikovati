@@ -11,15 +11,7 @@ use oblikovati_model::{
     sketch::SketchPlane,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn invoke_project_cut_edges(&mut self) -> Result<bool, String> {
         let (edit, _) = self.capture_sketch_tool_context()?;
         self.require_project_transaction_clear(edit.document)?;
@@ -30,24 +22,19 @@ impl<
 
         let (sketch_name, curves) =
             self.collect_visible_cut_edges(edit.document, edit.sketch, edit.plane)?;
-        if curves.is_empty() {
-            self.sketch_memory.cut_edges_diagnostic = Some(GuiCutEdgesDiagnostic {
-                title: "Failed to project cut edges".into(),
-                summary: format!("Problems while building {sketch_name}"),
-                detail: "Project Cut Edges did not produce any output geometry.".into(),
-                expanded: false,
-            });
-            return Ok(true);
-        }
-        let created = self
-            .files
-            .commands(edit.document)
-            .map_err(|cause| cause.to_string())?
-            .run("Project Cut Edges", |snapshot, ids| {
-                snapshot.project_cut_edges_into_sketch(edit.sketch, &curves, ids)
-            })
-            .map_err(|cause| cause.to_string())?;
-        if created.is_empty() {
+        let empty = if curves.is_empty() {
+            true
+        } else {
+            self.files
+                .commands(edit.document)
+                .map_err(|cause| cause.to_string())?
+                .run("Project Cut Edges", |snapshot, ids| {
+                    snapshot.project_cut_edges_into_sketch(edit.sketch, &curves, ids)
+                })
+                .map_err(|cause| cause.to_string())?
+                .is_empty()
+        };
+        if empty {
             self.sketch_memory.cut_edges_diagnostic = Some(GuiCutEdgesDiagnostic {
                 title: "Failed to project cut edges".into(),
                 summary: format!("Problems while building {sketch_name}"),
@@ -190,12 +177,7 @@ impl<
         edit: &oblikovati_api::wire::EditFeatureArgs,
         taper: Option<&str>,
     ) -> Result<(), String> {
-        let has_cut_edges = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let has_cut_edges = self.workspace_snapshot(document)?
             .has_cut_edge_projections();
         if taper.is_none() && !has_cut_edges {
             oblikovati_api::client::Client::new(self.document_host())

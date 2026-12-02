@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport face/edge picking and glyph summary helpers for Shape Generator (#3918).
-use super::super::*;
 use super::ShapeGeneratorOwnerState;
 use oblikovati_gui::{
     GuiShapeGeneratorEdgePick, GuiShapeGeneratorFacePick, GuiShapeGeneratorGlyphs,
@@ -8,15 +7,7 @@ use oblikovati_gui::{
 };
 use oblikovati_model::shape_generator::{ShapeGeneratorStudy, StudyLoadKind};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_shape_generator_geometry(
         &mut self,
         document: u64,

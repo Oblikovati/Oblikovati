@@ -13,15 +13,7 @@ mod dimension_properties;
 #[path = "owner_sketch_dimension_placement.rs"]
 mod placement_choice;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn apply_dimension_intent(
         &mut self,
         action: &GuiDimensionAction,
@@ -409,11 +401,7 @@ impl<
     ) -> Result<oblikovati_gui::GuiDimensionEdit, String> {
         let index = usize::try_from(index)
             .map_err(|_| format!("dimension index {index}: expected a nonnegative index"))?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let snapshot = session.snapshot();
         let sketch = snapshot
             .sketches
@@ -446,11 +434,7 @@ impl<
             return Ok(false);
         };
         let (wants, mode, is_point, midpoint) = {
-            let session = self
-                .files
-                .workspace()
-                .session(tool.edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(tool.edit.document)?;
             let geometry = session
                 .snapshot()
                 .sketches

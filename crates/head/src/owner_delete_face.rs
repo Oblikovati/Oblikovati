@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit seeds, multi-face picking, face highlighting, preview, and commits for Part Modify Delete Face (#3918).
-use super::*;
 use oblikovati_automation::{
     DeleteFaceFeatureInputs, PreparedDeleteFace, build_delete_face_definition,
     prepare_delete_face_definition, replace_delete_face,
@@ -65,15 +64,7 @@ pub(in crate::owner) fn edit_seeds(
         .collect()
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_delete_face_preview(
         &self,
         document: u64,
@@ -114,21 +105,11 @@ impl<
         if !self.create_features.delete_face.active {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
+        let Some(picked) = self.pick_part_hit(document, ray, tolerance, [
             oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
+        ])? else {
             return Ok(None);
         };
         let crate::part_scene::pick_candidates::PickTarget::Face(feature, key) = picked.target
@@ -228,16 +209,7 @@ impl<
     }
 
     fn require_delete_face_generation(&self, request: &GuiDeleteFaceRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("delete face: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "delete face")
     }
 
     fn sync_delete_face_highlights(
@@ -281,12 +253,7 @@ impl<
         };
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_delete_face_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 DeleteFaceCommit::Create(Box::new(prepared))
@@ -308,46 +275,15 @@ impl<
         document: u64,
         commit: &DeleteFaceCommit,
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             DeleteFaceCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map(|_| ()).map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(document, |candidate, ids| cloned.create(candidate, ids)).map(|_| ())
             }
             DeleteFaceCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_delete_face(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map(|_| ()).map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(document, id, |candidate, _| replace_delete_face(candidate, id, edited.clone())).map(|_| ())
             }
         }
     }
@@ -357,27 +293,7 @@ impl<
         document: u64,
         face: &[u8],
     ) -> Result<(FeatureId, Vec<u8>), String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.part_scenes.current(session)?;
-        for (feature, body) in evaluation.ordered_body_outputs() {
-            let Ok(keys) = body.face_reference_keys(session.history(), guid) else {
-                continue;
-            };
-            if keys.iter().any(|k| k.as_slice() == face) {
-                return Ok((
-                    feature,
-                    body.body_reference_key(session.history(), guid)?.to_vec(),
-                ));
-            }
-        }
-        Err("delete face: expected a current body face".into())
+        self.resolve_face_owner_body(document, face, "delete face")
     }
 
     fn commit_delete_face(
@@ -387,24 +303,10 @@ impl<
     ) -> Result<(), String> {
         match commit {
             DeleteFaceCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Delete Face",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Delete Face", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             DeleteFaceCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Delete Face",
-                    |snapshot, _| replace_delete_face(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Delete Face", |snapshot, _| replace_delete_face(snapshot, id, *definition))?;
             }
         }
         Ok(())

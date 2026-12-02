@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Point placement, XYZ coordinate entry, Center Point mode, and markers.
-use super::parallel::reset_constraint_tools;
 use super::pick::{
     numeric_key_char, parse_leading_number, ray_distance_to_point, resolve_line_pick,
 };
-use super::*;
 use oblikovati_gui::{GuiSpatialLastCommand, GuiSpatialPointState};
 use oblikovati_model::{
     document_sketch::DocumentSketchId, sketch::SketchEntityId, spatial_sketch::SpatialSketchPoint,
@@ -71,32 +69,9 @@ impl SpatialPointToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_point(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        st.spline.clear_selection();
-        reset_constraint_tools(st);
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.point.active = true;
         st.point.clear_coords();
         st.last_command_was_line = false;
@@ -143,11 +118,7 @@ impl<
             st.triad_origin,
         );
         let (position, pick_cue) = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let eval = self.part_scenes.current(session).ok();
             let planes =
                 eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
@@ -192,36 +163,19 @@ impl<
             .line
             .point
             .center_point_mode;
-        let point_id = self
-            .files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Point", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let arcs = current.arcs().to_vec();
-                let mut center_points = current.center_points().to_vec();
-                let id = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                points.push(SpatialSketchPoint { id, position });
-                if is_center {
-                    center_points.push(id);
-                }
-                let updated = current.with_arcs_and_points(points, arcs, center_points)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(id)
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(point_id)
+        self.update_spatial_sketch_with(document, sketch_id, "3D Point", |current, ids| {
+            let mut points = current.points().to_vec();
+            let arcs = current.arcs().to_vec();
+            let mut center_points = current.center_points().to_vec();
+            let id = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            points.push(SpatialSketchPoint { id, position });
+            if is_center {
+                center_points.push(id);
+            }
+            Ok((current.with_arcs_and_points(points, arcs, center_points)?, id))
+        })
     }
 
     pub(in crate::owner) fn handle_spatial_point_key(

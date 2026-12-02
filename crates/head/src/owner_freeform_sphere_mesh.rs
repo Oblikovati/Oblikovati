@@ -3,6 +3,7 @@
 use super::mesh::{
     FREEFORM_PURPLE, SUBDIVISION_LINE_COLOR, local_to_world, push_ribbon_segment, push_world_quad,
 };
+use super::shared::push_axis_symmetry_plane;
 use oblikovati_model::{feature::freeform::FreeformSphereSpec, sketch::SketchPlane};
 use oblikovati_viewport::ViewportTriangle;
 use std::f64::consts::{PI, TAU};
@@ -97,39 +98,12 @@ fn push_sphere_symmetry_planes<F: Fn([f64; 3]) -> [f64; 3]>(
 ) {
     let ext = spec.radius_cm * 1.25;
     if spec.symmetry_x {
-        push_world_quad(
-            out,
-            [
-                to_world([0.0, -ext, -ext]),
-                to_world([0.0, ext, -ext]),
-                to_world([0.0, ext, ext]),
-                to_world([0.0, -ext, ext]),
-            ],
-            SPHERE_SYMMETRY_BLUE,
-        );
+        push_axis_symmetry_plane(out, 0, ext, SPHERE_SYMMETRY_BLUE, &to_world);
     }
     if spec.symmetry_y {
-        push_world_quad(
-            out,
-            [
-                to_world([-ext, 0.0, -ext]),
-                to_world([ext, 0.0, -ext]),
-                to_world([ext, 0.0, ext]),
-                to_world([-ext, 0.0, ext]),
-            ],
-            SPHERE_SYMMETRY_BLUE,
-        );
+        push_axis_symmetry_plane(out, 1, ext, SPHERE_SYMMETRY_BLUE, &to_world);
     }
     if spec.symmetry_z {
-        push_world_quad(
-            out,
-            [
-                to_world([-ext, -ext, 0.0]),
-                to_world([ext, -ext, 0.0]),
-                to_world([ext, ext, 0.0]),
-                to_world([-ext, ext, 0.0]),
-            ],
-            SPHERE_SYMMETRY_BLUE,
-        );
+        push_axis_symmetry_plane(out, 2, ext, SPHERE_SYMMETRY_BLUE, &to_world);
     }
 }

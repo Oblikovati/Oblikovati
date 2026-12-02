@@ -11,16 +11,8 @@ impl DesktopPartScenes {
         files: &FileWorkspace<O, W, F>,
         document: u64,
     ) -> Result<ReferenceKeysResult, String> {
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let bodies = self
-            .current(session)?
+        let (session, guid, evaluated) = self.evaluated_document(files, document)?;
+        let bodies = evaluated
             .ordered_bodies()
             .map(|body| body_topology(session, guid, body))
             .collect::<Result<Vec<_>, _>>()?;

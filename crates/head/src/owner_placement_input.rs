@@ -25,27 +25,14 @@ impl PlacementWindow<'_> {
         }
     }
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn point_vertex_under_pointer(
         &self,
         tool: &SketchPlacementState,
         window: &dyn HeadWindow,
         pixel: [i32; 2],
     ) -> Result<Option<([f64; 2], SketchEntityId)>, String> {
-        let settings = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let settings = self.workspace_snapshot(tool.document)?
             .effective_sketch_settings();
         if !settings.infer_constraints || !settings.auto_apply_constraints {
             return Ok(None);
@@ -77,11 +64,7 @@ impl<
         let plane = self.resolve_edit(document, sketch)?.plane;
         self.retire_sketch_tool()?;
         self.require_edit_document(document)?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let mut tool = SketchPlacementState::new(document, sketch, generation, plane, kind)?;
         tool.formats = self.sketch_formats.clone();
@@ -268,11 +251,7 @@ impl<
             return Ok(false);
         }
         if tool.typed_size_is_zero() {
-            let generation = self
-                .files
-                .workspace()
-                .session(tool.document)
-                .map_err(|cause| cause.to_string())?
+            let generation = self.workspace_session(tool.document)?
                 .generation();
             tool.restart(generation);
             self.placement_notice(tool.prompt());
@@ -289,11 +268,7 @@ impl<
     }
     /// Evaluate each typed field against the document's parameters; example: after a key.
     fn evaluate_placement_fields(&self, tool: &mut SketchPlacementState) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.document)?;
         let parameters = &session.snapshot().parameters;
         let least_radius = tool.least_typed_radius();
         let kind = tool.tool;

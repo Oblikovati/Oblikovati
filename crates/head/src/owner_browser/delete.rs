@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser multi-feature toggle and undoable sketch/feature deletion.
-use crate::owner::{
-    DesktopOwner, DispatchWakeup, DocumentFiles, DocumentObserverFactory, GuidSource,
-    HeadInvalidation, TransactionObserver, WorkspaceObserver,
-};
 use oblikovati_api::Error;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -12,15 +8,7 @@ use oblikovati_model::{
 };
 use oblikovati_session::selection::SelectionClickMode;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn toggle_browser_feature(
         &mut self,
         document: u64,

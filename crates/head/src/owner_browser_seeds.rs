@@ -5,15 +5,7 @@ use oblikovati_gui::GuiModelBrowser;
 use oblikovati_model::history::DocumentSnapshot;
 use oblikovati_session::DocumentSession;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn populate_browser_edit_seeds(
         &self,
         document: u64,

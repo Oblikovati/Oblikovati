@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! State and GUI command routing for 2D Sketch Rotate.
-use super::super::*;
 use crate::{HeadSketchEdit, sketch_tool::SketchToolState};
 use oblikovati_gui::{
     GuiSketchRotateAction, GuiSketchRotateDimPolicy, GuiSketchRotateGeomPolicy,
@@ -47,15 +46,7 @@ impl SketchRotateState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sketch_rotate_command(
         &mut self,
         action: GuiSketchRotateAction,

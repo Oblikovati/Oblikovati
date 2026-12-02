@@ -3,7 +3,6 @@
 mod overlay;
 #[path = "owner_sketch_pattern_pick.rs"]
 mod pick;
-use super::*;
 use oblikovati_model::history::SketchRectangularPatternRequest;
 use oblikovati_viewport::ViewportSketchPreview;
 pub(in crate::owner) use pick::SketchPatternOwnerUi;
@@ -13,33 +12,13 @@ pub(in crate::owner) type PatternPreview = (
     oblikovati_viewport::ViewportSketchPreview,
 );
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
-    pub(super) fn preview_gui_pattern(
+impl_desktop_owner! {
+    fn store_pattern_preview(
         &mut self,
-        request: Option<SketchRectangularPatternRequest>,
+        edit: crate::HeadSketchEdit,
+        generation: u64,
+        preview: oblikovati_session::SketchTransformPreview,
     ) -> Result<bool, String> {
-        let cleared = self.pattern_preview.take().is_some();
-        self.pattern_ui.preview_request = request.clone();
-        let Some(request) = request else {
-            return Ok(cleared);
-        };
-        let (edit, generation) = self.pattern_context()?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let preview = session
-            .preview_pattern_from_expressions(edit.sketch, request)
-            .map_err(|cause| cause.to_string())?;
         self.pattern_preview = Some((
             edit,
             generation,
@@ -50,6 +29,22 @@ impl<
             },
         ));
         Ok(true)
+    }
+    pub(super) fn preview_gui_pattern(
+        &mut self,
+        request: Option<SketchRectangularPatternRequest>,
+    ) -> Result<bool, String> {
+        let cleared = self.pattern_preview.take().is_some();
+        self.pattern_ui.preview_request = request.clone();
+        let Some(request) = request else {
+            return Ok(cleared);
+        };
+        let (edit, generation) = self.pattern_context()?;
+        let session = self.workspace_session(edit.document)?;
+        let preview = session
+            .preview_pattern_from_expressions(edit.sketch, request)
+            .map_err(|cause| cause.to_string())?;
+        self.store_pattern_preview(edit, generation, preview)
     }
     pub(super) fn create_gui_pattern(
         &mut self,
@@ -68,24 +63,11 @@ impl<
         self.pattern_preview = None;
         self.pattern_ui.preview_request = Some(request.clone());
         let (edit, generation) = self.pattern_context()?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let preview = session
             .preview_pattern_edit_from_expressions(edit.sketch, pattern, request)
             .map_err(|cause| cause.to_string())?;
-        self.pattern_preview = Some((
-            edit,
-            generation,
-            ViewportSketchPreview::Resolved {
-                plane: edit.plane,
-                geometry: Box::new(preview.geometry),
-                members: preview.members,
-            },
-        ));
-        Ok(true)
+        self.store_pattern_preview(edit, generation, preview)
     }
     pub(super) fn edit_gui_pattern(
         &mut self,
@@ -141,11 +123,7 @@ impl<
     }
     fn pattern_context(&self) -> Result<(crate::HeadSketchEdit, u64), String> {
         let (edit, generation) = self.capture_sketch_tool_context()?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         if self.sketch_tool.is_some() || session.in_transaction() {
             return Err(format!(
                 "pattern in sketch {:?}: expected a ready sketch without an open transaction",

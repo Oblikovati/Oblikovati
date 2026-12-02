@@ -1,14 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn gui_parameter_rows(
         &self,
     ) -> Result<Vec<oblikovati_api::wire::ParameterInfo>, String> {
@@ -390,15 +381,7 @@ fn formatted_tolerance_band(
     Ok(format!("{upper} / {lower}"))
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn apply_parameter_group_management(
         &mut self,
         edit: &oblikovati_gui::GuiParameterGroupAction,

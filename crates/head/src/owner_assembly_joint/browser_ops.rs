@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser context-menu toggles and auxiliary GUI snapshots for Assembly Joints.
 use super::{ActiveJointConflictDraft, ActiveJointDriveDraft, ActiveJointModifyDraft};
-use crate::owner::*;
 use oblikovati_gui::{GuiJointConflictKind, GuiJointDriveSnapshot, GuiJointModifySnapshot};
 use oblikovati_model::assembly_constraint::AssemblyConstraintUnit;
 use oblikovati_model::assembly_joint::{
     AssemblyJointType, format_joint_deg, format_joint_mm, solver,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn toggle_joint_lock(&mut self, document: u64, id: u64) -> Result<bool, String> {
         self.mutate_joint_recipe(document, id, "Toggle Joint Lock", |rel| {
             let j = rel.joint.get_or_insert_with(Default::default);
@@ -99,44 +90,7 @@ impl<
         id: u64,
         from_occurrence: Option<&str>,
     ) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
-        let Some(rows) = session.snapshot().assembly.as_ref() else {
-            return Ok(false);
-        };
-        let occs: Vec<String> = rows
-            .iter()
-            .filter(|o| o.relationships.iter().any(|r| r.id == id))
-            .map(|o| o.name.clone())
-            .collect();
-        for name in &occs {
-            if !self
-                .create_features
-                .assembly_constraint
-                .expanded_occurrences
-                .contains(name)
-            {
-                self.create_features
-                    .assembly_constraint
-                    .expanded_occurrences
-                    .push(name.clone());
-            }
-        }
-        let target = match from_occurrence {
-            Some(curr) => occs
-                .iter()
-                .find(|n| n.as_str() != curr)
-                .or_else(|| occs.first())
-                .cloned(),
-            None => occs.last().cloned(),
-        };
-        self.create_features
-            .assembly_constraint
-            .selected_relationship = Some((id, target));
-        Ok(true)
+        self.navigate_other_half(document, id, from_occurrence)
     }
 }
 

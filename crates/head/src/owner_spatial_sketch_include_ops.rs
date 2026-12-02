@@ -50,16 +50,7 @@ pub(in crate::owner) fn ray_hits_included_curve(
     tol: f64,
 ) -> Option<[f64; 3]> {
     let samples = sketch.included_curve_samples(curve)?;
-    for seg in samples.windows(2) {
-        if super::super::super::owner_sweep::ray_hits_segment(ray, [seg[0], seg[1]], tol) {
-            return Some([
-                (seg[0][0] + seg[1][0]) * 0.5,
-                (seg[0][1] + seg[1][1]) * 0.5,
-                (seg[0][2] + seg[1][2]) * 0.5,
-            ]);
-        }
-    }
-    None
+    super::super::super::shared::ray_hits_polyline(ray, &samples, tol)
 }
 
 pub(in crate::owner) fn append_include_geometry_preview(

@@ -21,15 +21,7 @@ use sketch_context::context_target;
 pub use sketch_memory::HeadConstraintMark;
 pub(super) use sketch_memory::{SketchCommandMemory, TriadPick};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Place the running command's next point at typed coordinates, in the document's units.
     /// Example: `owner.precise_point_from_gui(&point)` with X "5" and Y "6".
     pub fn precise_point_from_gui(&mut self, point: &GuiPrecisePoint) -> Result<bool, String> {
@@ -100,11 +92,7 @@ impl<
         Ok([origin[0] + offset[0], origin[1] + offset[1]])
     }
     fn typed_value(&self, document: u64, text: &str, dimension: Dimension) -> Result<f64, String> {
-        self.files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        self.workspace_snapshot(document)?
             .parameters
             .evaluate_scalar_expression(text, dimension)
             .map(|quantity| quantity.value)
@@ -123,11 +111,7 @@ impl<
             .map_err(|cause| cause.to_string())?
             .create_sketch_point(tool.sketch, &placement)
             .map_err(|cause| format!("point {position:?}: {cause}"))?;
-        let generation = self
-            .files
-            .workspace()
-            .session(tool.document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(tool.document)?
             .generation();
         tool.restart(generation);
         self.placement_notice(tool.prompt());
@@ -311,11 +295,7 @@ impl<
         let Some(edit) = self.active_sketch_edit() else {
             return Ok(());
         };
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         let snapshot = session.snapshot();
         let sketch = snapshot
             .sketches

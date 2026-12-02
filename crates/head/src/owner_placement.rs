@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     history::{
@@ -67,15 +66,7 @@ impl PlacementFailure {
         }
     }
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn resolved_placement_preview(
         &mut self,
         tool: &crate::placement_input::SketchPlacementState,
@@ -229,11 +220,7 @@ impl<
         document: u64,
     ) -> Result<Option<oblikovati_session::part_evaluation::CurrentPartDatums>, String> {
         use oblikovati_automation::PartUpdateAccess;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if !oblikovati_automation::requires_part_replay(session.snapshot()) {
             return Ok(None);
         }

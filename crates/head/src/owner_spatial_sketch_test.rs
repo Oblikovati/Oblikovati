@@ -4,15 +4,7 @@ use super::*;
 use oblikovati_automation::PartUpdateAccess;
 use oblikovati_gui::GuiHelicalCurveViewportPick;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn pick_helical_curve_point_for_test(&mut self, document: u64, point: [f64; 3]) {
         let sp = &mut self.create_features.spatial_sketch;
         sp.pick_seq += 1;
@@ -159,10 +151,11 @@ impl<
             .unwrap();
     }
 
-    pub(crate) fn bend_annotation_points_for_test(
+    pub(super) fn query_active_spatial_for_test<T>(
         &self,
         document: u64,
-    ) -> Vec<(SketchEntityId, [f64; 3], [f64; 3], String)> {
+        f: impl FnOnce(&oblikovati_model::spatial_sketch::SpatialSketch) -> Vec<T>,
+    ) -> Vec<T> {
         let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
             return Vec::new();
         };
@@ -172,43 +165,57 @@ impl<
         let Some(sketch) = session.snapshot().sketches.spatial(sketch_id) else {
             return Vec::new();
         };
-        sketch
-            .radius_annotations()
-            .iter()
-            .filter_map(|ann| {
-                let (mid, text) = super::bend::bend_leader_segment(sketch, ann)?;
-                let leader_mid = [
-                    mid[0] + (text[0] - mid[0]) * 0.6,
-                    mid[1] + (text[1] - mid[1]) * 0.6,
-                    mid[2] + (text[2] - mid[2]) * 0.6,
-                ];
-                Some((ann.id, leader_mid, text, ann.display_label()))
-            })
-            .collect()
+        f(sketch)
+    }
+
+    pub(super) fn mutate_active_spatial_for_test<T>(
+        &mut self,
+        document: u64,
+        label: &str,
+        f: impl FnOnce(
+            oblikovati_model::spatial_sketch::SpatialSketch,
+            &mut oblikovati_model::history::RecipeReservations<'_>,
+        ) -> Result<(oblikovati_model::spatial_sketch::SpatialSketch, T), String>,
+    ) -> Result<T, String> {
+        let sketch_id = self
+            .active_spatial_sketch_for(document)
+            .ok_or("expected active 3D sketch")?;
+        self.update_spatial_sketch_with(document, sketch_id, label, f)
+    }
+
+    pub(crate) fn bend_annotation_points_for_test(
+        &self,
+        document: u64,
+    ) -> Vec<(SketchEntityId, [f64; 3], [f64; 3], String)> {
+        self.query_active_spatial_for_test(document, |sketch| {
+            sketch
+                .radius_annotations()
+                .iter()
+                .filter_map(|ann| {
+                    let (mid, text) = super::bend::bend_leader_segment(sketch, ann)?;
+                    let leader_mid = [
+                        mid[0] + (text[0] - mid[0]) * 0.6,
+                        mid[1] + (text[1] - mid[1]) * 0.6,
+                        mid[2] + (text[2] - mid[2]) * 0.6,
+                    ];
+                    Some((ann.id, leader_mid, text, ann.display_label()))
+                })
+                .collect()
+        })
     }
 
     pub(crate) fn axis_constraint_glyph_points_for_test(
         &self,
         document: u64,
     ) -> Vec<(SketchEntityId, SketchEntityId, [f64; 3])> {
-        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
-            return Vec::new();
-        };
-        let Ok(session) = self.files.workspace().session(document) else {
-            return Vec::new();
-        };
-        let Some(sketch) = session.snapshot().sketches.spatial(sketch_id) else {
-            return Vec::new();
-        };
-        sketch
-            .axis_constraints()
-            .iter()
-            .filter(|c| !c.hidden)
-            .filter_map(|c| {
-                let pos = super::bend::axis_glyph_position(sketch, c)?;
-                Some((c.id, c.line, pos))
-            })
-            .collect()
+        self.query_active_spatial_for_test(document, |sketch| {
+            sketch
+                .axis_constraints()
+                .iter()
+                .filter(|c| !c.hidden)
+                .filter_map(|c| Some((c.id, c.line, super::bend::axis_glyph_position(sketch, c)?)))
+                .collect()
+        })
     }
 
     pub(crate) fn add_spatial_control_vertex_spline_for_test(
@@ -217,54 +224,35 @@ impl<
         positions: &[[f64; 3]],
         construction: bool,
     ) -> SketchEntityId {
-        let sketch_id = self
-            .active_spatial_sketch_for(document)
-            .expect("expected active 3D sketch");
-        let spline_id = self
-            .files
-            .commands(document)
-            .unwrap()
-            .run("Control Vertex Spline", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut splines = current.splines().to_vec();
-                let mut control_vertices = Vec::with_capacity(positions.len());
-                for &pos in positions {
-                    let pt_id = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
-                        id: pt_id,
-                        position: pos,
-                    });
-                    control_vertices.push(pt_id);
-                }
-                let spline_id = ids
+        self.mutate_active_spatial_for_test(document, "Control Vertex Spline", |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut splines = current.splines().to_vec();
+            let mut control_vertices = Vec::with_capacity(positions.len());
+            for &pos in positions {
+                let pt_id = ids
                     .allocate_sketch_entity()
                     .map_err(|cause| cause.to_string())?;
-                splines.push(
-                    oblikovati_model::spatial_sketch::SpatialSketchControlVertexSpline {
-                        id: spline_id,
-                        control_vertices,
-                        construction,
-                        polygon_visible: true,
-                        kind: Default::default(),
-                    },
-                );
-                let updated = current.with_splines_and_points(points, splines)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(spline_id)
-            })
-            .unwrap();
-        self.part_scenes.invalidate_presentation();
-        spline_id
+                points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
+                    id: pt_id,
+                    position: pos,
+                });
+                control_vertices.push(pt_id);
+            }
+            let spline_id = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            splines.push(
+                oblikovati_model::spatial_sketch::SpatialSketchControlVertexSpline {
+                    id: spline_id,
+                    control_vertices,
+                    construction,
+                    polygon_visible: true,
+                    kind: Default::default(),
+                },
+            );
+            Ok((current.with_splines_and_points(points, splines)?, spline_id))
+        })
+        .unwrap()
     }
 
     pub(crate) fn add_spatial_axis_constraint_for_test(
@@ -273,41 +261,22 @@ impl<
         line_id: SketchEntityId,
         axis: oblikovati_model::spatial_sketch::SpatialAxis,
     ) -> SketchEntityId {
-        let sketch_id = self
-            .active_spatial_sketch_for(document)
-            .expect("expected active 3D sketch");
-        let constraint_id = self
-            .files
-            .commands(document)
-            .unwrap()
-            .run("Parallel to Axis", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut axes = current.axis_constraints().to_vec();
-                let cid = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                axes.push(
-                    oblikovati_model::spatial_sketch::SpatialSketchAxisConstraint {
-                        id: cid,
-                        line: line_id,
-                        axis,
-                        hidden: false,
-                    },
-                );
-                let updated = current.with_axis_constraints(axes)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(cid)
-            })
-            .unwrap();
-        self.part_scenes.invalidate_presentation();
-        constraint_id
+        self.mutate_active_spatial_for_test(document, "Parallel to Axis", |current, ids| {
+            let mut axes = current.axis_constraints().to_vec();
+            let cid = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            axes.push(
+                oblikovati_model::spatial_sketch::SpatialSketchAxisConstraint {
+                    id: cid,
+                    line: line_id,
+                    axis,
+                    hidden: false,
+                },
+            );
+            Ok((current.with_axis_constraints(axes)?, cid))
+        })
+        .unwrap()
     }
 
     pub(crate) fn add_spatial_free_point_for_test(
@@ -316,42 +285,23 @@ impl<
         position: [f64; 3],
         center_point: bool,
     ) -> SketchEntityId {
-        let sketch_id = self
-            .active_spatial_sketch_for(document)
-            .expect("expected active 3D sketch");
-        let point_id = self
-            .files
-            .commands(document)
-            .unwrap()
-            .run("3D Point", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut centers = current.center_points().to_vec();
-                let pid = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
-                    id: pid,
-                    position,
-                });
-                if center_point {
-                    centers.push(pid);
-                }
-                let arcs = current.arcs().to_vec();
-                let updated = current.with_arcs_and_points(points, arcs, centers)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(pid)
-            })
-            .unwrap();
-        self.part_scenes.invalidate_presentation();
-        point_id
+        self.mutate_active_spatial_for_test(document, "3D Point", |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut centers = current.center_points().to_vec();
+            let pid = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
+                id: pid,
+                position,
+            });
+            if center_point {
+                centers.push(pid);
+            }
+            let arcs = current.arcs().to_vec();
+            Ok((current.with_arcs_and_points(points, arcs, centers)?, pid))
+        })
+        .unwrap()
     }
 
     pub(crate) fn add_spatial_line_for_test(
@@ -360,56 +310,8 @@ impl<
         start: [f64; 3],
         end: [f64; 3],
     ) -> SketchEntityId {
-        let sketch_id = self
-            .active_spatial_sketch_for(document)
-            .expect("expected active 3D sketch");
-        let line_id = self
-            .files
-            .commands(document)
+        self.add_spatial_line_direct_for_test(document, start, end)
             .unwrap()
-            .run("3D Line", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut lines = current.lines().to_vec();
-                let a = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                let b = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                let lid = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
-                    id: a,
-                    position: start,
-                });
-                points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
-                    id: b,
-                    position: end,
-                });
-                lines.push(oblikovati_model::spatial_sketch::SpatialSketchLine {
-                    id: lid,
-                    endpoints: [a, b],
-                    construction: false,
-                });
-                let constraints = current.constraints().to_vec();
-                let annotations = current.length_annotations().to_vec();
-                let updated =
-                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(lid)
-            })
-            .unwrap();
-        self.part_scenes.invalidate_presentation();
-        line_id
     }
 
     pub(crate) fn add_spatial_connected_line_for_test(
@@ -418,72 +320,47 @@ impl<
         start_point: SketchEntityId,
         end: [f64; 3],
     ) -> SketchEntityId {
-        let sketch_id = self
-            .active_spatial_sketch_for(document)
-            .expect("expected active 3D sketch");
-        let line_id = self
-            .files
-            .commands(document)
-            .unwrap()
-            .run("3D Line", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut lines = current.lines().to_vec();
-                let b = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                let lid = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
-                    id: b,
-                    position: end,
-                });
-                lines.push(oblikovati_model::spatial_sketch::SpatialSketchLine {
-                    id: lid,
-                    endpoints: [start_point, b],
-                    construction: false,
-                });
-                let constraints = current.constraints().to_vec();
-                let annotations = current.length_annotations().to_vec();
-                let updated =
-                    current.with_lines_and_constraints(points, lines, constraints, annotations)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(lid)
-            })
-            .unwrap();
-        self.part_scenes.invalidate_presentation();
-        line_id
+        self.mutate_active_spatial_for_test(document, "3D Line", |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut lines = current.lines().to_vec();
+            let b = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            let lid = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            points.push(oblikovati_model::spatial_sketch::SpatialSketchPoint {
+                id: b,
+                position: end,
+            });
+            lines.push(oblikovati_model::spatial_sketch::SpatialSketchLine {
+                id: lid,
+                endpoints: [start_point, b],
+                construction: false,
+            });
+            let constraints = current.constraints().to_vec();
+            let annotations = current.length_annotations().to_vec();
+            let updated =
+                current.with_lines_and_constraints(points, lines, constraints, annotations)?;
+            Ok((updated, lid))
+        })
+        .unwrap()
     }
 
     pub(crate) fn fix_constraint_glyph_points_for_test(
         &self,
         document: u64,
     ) -> Vec<(SketchEntityId, SketchEntityId, [f64; 3])> {
-        let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
-            return Vec::new();
-        };
-        let Ok(session) = self.files.workspace().session(document) else {
-            return Vec::new();
-        };
-        let Some(sketch) = session.snapshot().sketches.spatial(sketch_id) else {
-            return Vec::new();
-        };
-        sketch
-            .fix_constraints()
-            .iter()
-            .filter(|c| !c.hidden)
-            .filter_map(|c| {
-                let pos = super::coincident::fix_glyph_position(sketch, c)?;
-                Some((c.id, c.entity, pos))
-            })
-            .collect()
+        self.query_active_spatial_for_test(document, |sketch| {
+            sketch
+                .fix_constraints()
+                .iter()
+                .filter(|c| !c.hidden)
+                .filter_map(|c| {
+                    let pos = super::coincident::fix_glyph_position(sketch, c)?;
+                    Some((c.id, c.entity, pos))
+                })
+                .collect()
+        })
     }
 }

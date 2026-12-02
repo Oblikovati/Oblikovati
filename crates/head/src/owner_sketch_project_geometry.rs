@@ -16,7 +16,7 @@ use super::super::*;
 use crate::{HeadSketchEdit, HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_gui::{GuiSketchProjectGeometryAction, GuiSketchProjectGeometryMode};
 use oblikovati_model::{feature::work_axis::WorkAxisReference, sketch::SketchEntityId};
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey};
+use oblikovati_viewport::ViewportEvent;
 
 pub(in crate::owner) const PROJECT_GEOMETRY_PROMPT: &str = "Select geometry to project";
 pub(in crate::owner) const REPLACE_REFERENCE_PROMPT: &str =
@@ -30,15 +30,7 @@ pub(crate) struct SketchProjectGeometryState {
     pub project_to_3d: project_to_3d::SketchProjectTo3dState,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sketch_project_geometry_command(
         &mut self,
         action: GuiSketchProjectGeometryAction,
@@ -146,9 +138,13 @@ impl<
         Ok(true)
     }
 
-    fn project_origin_axis_from_browser(
+    fn run_project_origin_from_browser<T, E: std::fmt::Display>(
         &mut self,
-        axis: WorkAxisReference,
+        op: impl FnOnce(
+            &mut oblikovati_model::history::DocumentSnapshot,
+            &mut oblikovati_model::history::RecipeReservations<'_>,
+            HeadSketchEdit,
+        ) -> Result<Option<T>, E>,
     ) -> Result<bool, String> {
         let Some(SketchToolState::ProjectGeometry(tool)) = &self.sketch_tool else {
             return Ok(false);
@@ -161,9 +157,7 @@ impl<
             .files
             .commands(edit.document)
             .map_err(|e| e.to_string())?
-            .run("Project Geometry", |snapshot, ids| {
-                snapshot.project_origin_axis_into_sketch(axis, edit.sketch, edit.plane, ids)
-            })
+            .run("Project Geometry", |snapshot, ids| op(snapshot, ids, edit))
             .map_err(|e| e.to_string())?;
         if created.is_some() {
             let generation = self.capture_sketch_tool_context()?.1;
@@ -176,31 +170,19 @@ impl<
         Ok(false)
     }
 
+    fn project_origin_axis_from_browser(
+        &mut self,
+        axis: WorkAxisReference,
+    ) -> Result<bool, String> {
+        self.run_project_origin_from_browser(|snapshot, ids, edit| {
+            snapshot.project_origin_axis_into_sketch(axis, edit.sketch, edit.plane, ids)
+        })
+    }
+
     fn project_origin_center_from_browser(&mut self) -> Result<bool, String> {
-        let Some(SketchToolState::ProjectGeometry(tool)) = &self.sketch_tool else {
-            return Ok(false);
-        };
-        if tool.mode != GuiSketchProjectGeometryMode::Project {
-            return Ok(false);
-        }
-        let edit = tool.edit;
-        let created = self
-            .files
-            .commands(edit.document)
-            .map_err(|e| e.to_string())?
-            .run("Project Geometry", |snapshot, ids| {
-                snapshot.project_origin_center_point_into_sketch(edit.sketch, edit.plane, ids)
-            })
-            .map_err(|e| e.to_string())?;
-        if created.is_some() {
-            let generation = self.capture_sketch_tool_context()?.1;
-            if let Some(SketchToolState::ProjectGeometry(tool)) = self.sketch_tool.as_mut() {
-                tool.generation = generation;
-            }
-            self.placement_notice(PROJECT_GEOMETRY_PROMPT.into());
-            return Ok(true);
-        }
-        Ok(false)
+        self.run_project_origin_from_browser(|snapshot, ids, edit| {
+            snapshot.project_origin_center_point_into_sketch(edit.sketch, edit.plane, ids)
+        })
     }
 
     fn break_sketch_projection_link_context(
@@ -260,17 +242,7 @@ impl<
     }
 
     fn require_project_transaction_clear(&self, document: u64) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|e| e.to_string())?;
-        if !session.in_transaction() {
-            return Ok(());
-        }
-        Err(format!(
-            "sketch project geometry in document {document}: expected no open transaction"
-        ))
+        self.require_sketch_transaction_clear(document, "sketch project geometry")
     }
 
     pub(in crate::owner) fn process_sketch_project_geometry(
@@ -279,14 +251,7 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if matches!(
-            event,
-            ViewportEvent::Input(ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true,
-            })
-        ) {
-            self.command_notice = Some(DesktopCommandNotice::Ready);
+        if self.handle_cancel_ready(event) {
             return true;
         }
         let Some((pixel, _)) = ordinary_click(event).filter(|_| !window.navigation_active()) else {
@@ -297,10 +262,7 @@ impl<
             GuiSketchProjectGeometryMode::Project => {
                 let outcome = self.project_geometry_at_pixel(&mut tool, pixel, window);
                 self.sketch_tool = Some(SketchToolState::ProjectGeometry(tool));
-                outcome.unwrap_or_else(|cause| {
-                    self.command_notice = Some(DesktopCommandNotice::AuthoringFailed { cause });
-                    true
-                })
+                self.finish_sketch_tool_outcome(outcome)
             }
             GuiSketchProjectGeometryMode::ReplaceReference => {
                 match self.replace_reference_at_pixel(&tool, pixel, window) {

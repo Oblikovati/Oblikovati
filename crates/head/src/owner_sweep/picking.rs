@@ -2,15 +2,7 @@
 //! Resolve profile and path picks against the current Sweep draft and sketch source.
 use super::*;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn sweep_profile_pick_sketch(&self) -> Option<DocumentSketchId> {
         self.sweep_profile_target(self.files.workspace().active_document()?)
             .map(|(_, sketch)| sketch)
@@ -102,11 +94,7 @@ impl<
     ) -> Result<Option<DocumentSketchId>, String> {
         let document = request.document;
         if let Some(feature) = request.feature {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let recipe = sweep_definition(session.snapshot(), feature)?.recipe();
             return Ok(Some(if path {
                 recipe.path_sketch
@@ -122,11 +110,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         Ok(
             automatic_sweep(snapshot, &datums, policy).and_then(|source| {
@@ -158,11 +142,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let source = session
             .snapshot()
             .require_converged_resolved_sketch_with_datums(sketch, &datums)
@@ -184,11 +164,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let source = session
             .snapshot()
             .require_converged_resolved_sketch_with_datums(sketch, &datums)

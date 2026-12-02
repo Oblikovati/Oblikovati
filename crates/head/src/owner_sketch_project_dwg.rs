@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 2D Sketch Project DWG Geometry (drawing-underlay projection) tool state and prompts.
-use super::super::super::*;
 use super::SketchProjectGeometryState;
 use crate::sketch_tool::SketchToolState;
 use oblikovati_gui::{
@@ -22,15 +21,7 @@ pub(super) fn dwg_selection_prompt(mode: GuiProjectDwgSelectionMode) -> &'static
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn start_sketch_project_dwg_geometry(&mut self) -> Result<bool, String> {
         let (edit, generation) = self.capture_sketch_tool_context()?;
         self.require_project_transaction_clear(edit.document)?;

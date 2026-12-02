@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Preview and accept the exact Sweep draft for the current document generation.
-use super::*;
 use oblikovati_api::{Error, client::Client, wire::featureargs::Sweep};
 use oblikovati_automation::{
     PartUpdateAccess, PreparedSweep, automatic_sweep, prepare_surface_sweep,
@@ -100,15 +99,7 @@ fn angle_field(snapshot: &DocumentSnapshot, angle: Option<DatumAngle>) -> Option
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_sweep_preview(
         &self,
         document: u64,
@@ -175,16 +166,7 @@ impl<
     }
 
     fn require_sweep_generation(&self, request: &GuiSweepRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("sweep: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "sweep")
     }
 
     fn preview_sweep(&mut self, request: &GuiSweepRequest) -> Result<Option<SweepOutcome>, String> {
@@ -195,13 +177,7 @@ impl<
                     request.document,
                     feature,
                 )?;
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
+                self.set_replacement_preview(request.document, request.generation, scene);
             }
             return Ok(None);
         }
@@ -220,12 +196,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let snapshot = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(document)?;
         let Some(mut input) = automatic_sweep(snapshot, &datums, policy) else {
             return Ok(None);
         };
@@ -276,12 +247,7 @@ impl<
         request: &GuiSweepRequest,
         id: FeatureId,
     ) -> Result<SweepOutcome, String> {
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let definition = sweep_definition(snapshot, id)?.clone();
         let definition = match &request.profile {
             GuiSweepProfile::Picked(profile) => definition
@@ -321,33 +287,10 @@ impl<
         edited: SketchSweepDefinition,
     ) -> Result<SweepOutcome, String> {
         use crate::part_scene::FeatureEditPreviewError;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let projection = session
-            .preview_projected(
-                |candidate, _| replace_sweep(candidate, id, edited.clone()),
-                |candidate, ()| {
-                    Ok(self.part_scenes.project_feature_edit(
-                        &self.files,
-                        request.document,
-                        candidate,
-                        id,
-                    ))
-                },
-            )
-            .map_err(|cause| cause.to_string())?;
+        let projection = self.preview_edit_feature_projection(request.document, id, |candidate, _| replace_sweep(candidate, id, edited.clone()))?;
         match projection {
             Ok(scene) => {
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
+                self.set_replacement_preview(request.document, request.generation, scene);
                 Ok(SweepOutcome::Ready(SweepCommit::Edit(id, edited)))
             }
             Err(FeatureEditPreviewError::UnchangedCut(cause)) => {
@@ -366,24 +309,10 @@ impl<
                     .map_err(|cause| cause.to_string())?;
             }
             SweepCommit::CreateSurface(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Surface Sweep",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Surface Sweep", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             SweepCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Sweep",
-                    |snapshot, _| replace_sweep(snapshot, id, definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Sweep", |snapshot, _| replace_sweep(snapshot, id, definition))?;
             }
         }
         Ok(())

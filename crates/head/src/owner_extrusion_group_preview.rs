@@ -2,15 +2,7 @@
 //! Render all the New Solid draft outputs against the current document prefix.
 use super::*;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn set_grouped_extrusion_preview(
         &mut self,
         draft: &oblikovati_gui::GuiExtrudePreview,

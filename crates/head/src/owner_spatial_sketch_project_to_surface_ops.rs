@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport overlays, browser rows, and conversion helpers for 3D Sketch Project to Surface.
-use super::super::super::parallel::reset_constraint_tools;
 use super::super::SpatialLineToolState;
 use oblikovati_gui::{GuiBrowserProjectedCurve, GuiSpatialProjectOutputMode};
 use oblikovati_model::{
@@ -134,23 +133,7 @@ pub(in crate::owner) fn browser_projected_curves(
 }
 
 pub(super) fn clear_other_tools_for_project(st: &mut SpatialLineToolState) {
-    st.active = false;
-    st.point.active = false;
-    st.point.clear_coords();
-    st.arc.mode = None;
-    st.arc.points.clear();
-    st.arc.clear_selection();
-    st.bend.active = false;
-    st.bend.clear_selection();
-    reset_constraint_tools(st);
-    st.spline.clear_selection();
-    st.clear_pending_input();
-    st.selected_line = None;
-    st.reposition_preview = false;
-    st.selected_constraint = None;
-    st.coincident_error = false;
-    st.candidates.clear();
-    st.pick_cue = None;
+    super::super::super::shared::reset_spatial_line_tool_state(st);
 }
 
 pub(super) fn work_axis_to_direction(axis: WorkAxisReference) -> Option<SpatialProjectDirection> {
@@ -178,32 +161,7 @@ pub(super) fn to_gui_output_mode(mode: SpatialProjectOutputMode) -> GuiSpatialPr
     }
 }
 
-pub(super) fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn push_axis(
-    axes: &mut Vec<ViewportDatumAxis>,
-    a: [f64; 3],
-    b: [f64; 3],
-    color: Rgba,
-    width: f32,
-    selected: bool,
-) {
-    let item = ViewportDatumAxis {
-        endpoints: [a, b],
-        color,
-        width,
-        selected,
-    };
-    if item.validate().is_ok() {
-        axes.push(item);
-    }
-}
+pub(super) use super::super::super::shared::{add3, push_datum_axis as push_axis, scale3, sub3};
 
 fn push_marker(axes: &mut Vec<ViewportDatumAxis>, center: [f64; 3], half: f64, color: Rgba) {
     for axis in [[half, 0.0, 0.0], [0.0, half, 0.0], [0.0, 0.0, half]] {
@@ -224,16 +182,4 @@ fn perpendicular_unit(u: [f64; 3]) -> [f64; 3] {
     } else {
         [1.0, 0.0, 0.0]
     }
-}
-
-fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn scale3(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
 }

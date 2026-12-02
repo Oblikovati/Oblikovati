@@ -29,7 +29,7 @@ use super::coincident::SpatialCoincidentToolState;
 use super::colinear::{SpatialColinearToolState, active_spatial_status_prompt};
 use super::equal::SpatialEqualToolState;
 use super::fix::{SpatialFixToolState, fix_gui_fields};
-use super::parallel::{SpatialParallelToolState, reset_constraint_tools, visible_parallel_glyphs};
+use super::parallel::{SpatialParallelToolState, visible_parallel_glyphs};
 use super::perpendicular::{SpatialPerpendicularToolState, visible_perpendicular_glyphs};
 use super::spline::{SpatialSplineToolState, spline_gui_fields};
 use super::tangent::{SpatialTangentToolState, visible_tangent_glyphs};
@@ -113,15 +113,7 @@ pub(in crate::owner) struct SpatialLineToolState {
     pub hud_pixel: [i32; 2],
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_spatial_line_state(
         &self,
         document: u64,
@@ -320,21 +312,8 @@ impl<
         let st = &mut self.create_features.spatial_sketch.line;
         match action {
             GuiSpatialSketchAction::StartLine | GuiSpatialSketchAction::RepeatLine => {
+                super::shared::reset_spatial_line_tool_state(st);
                 st.active = true;
-                st.point.active = false;
-                st.point.clear_coords();
-                st.arc.mode = None;
-                st.arc.points.clear();
-                st.arc.clear_selection();
-                st.bend.active = false;
-                st.bend.clear_selection();
-                reset_constraint_tools(st);
-                st.clear_pending_input();
-                st.selected_line = None;
-                st.reposition_preview = false;
-                st.selected_constraint = None;
-                st.coincident_error = false;
-                st.candidates.clear();
                 st.last_command_was_line = true;
                 st.arc.last_command = GuiSpatialLastCommand::Line;
                 Ok(true)

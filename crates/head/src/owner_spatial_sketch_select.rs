@@ -3,12 +3,19 @@
 use super::bend::{ray_hits_axis_constraint, ray_hits_bend_annotation};
 use super::pick::{point_distance_to_segment, ray_distance_to_point};
 use super::spline::ray_hits_spline;
-use super::*;
 use oblikovati_gui::GuiSpatialPlanarSelectionKind;
 use oblikovati_model::{
     document_sketch::DocumentSketchId, feature::work_plane::WorkPlaneResolver,
     history::DocumentSnapshot, sketch::SketchEntityId, spatial_sketch::SpatialSketch,
 };
+
+type OtherSketchHit = (DocumentSketchId, SketchEntityId, bool, [f64; 3], String);
+type ReadyHitProbe = (
+    ReadyRayHits,
+    String,
+    Option<OtherSketchHit>,
+    Option<[f64; 3]>,
+);
 
 struct ReadyRayHits {
     rad: Option<(SketchEntityId, bool)>,
@@ -118,15 +125,7 @@ fn collect_ready_hits(
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn apply_spatial_candidate(
         &mut self,
         document: u64,
@@ -211,17 +210,59 @@ impl<
         ray: [[f64; 3]; 2],
         tol: f64,
     ) -> Result<Option<bool>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let Some((hits, sketch_name, hit_other_3d, _)) =
+            self.probe_spatial_ready_hits(document, sketch_id, ray, tol, true, false)?
+        else {
+            return Ok(Some(false));
+        };
+        let st = &mut self.create_features.spatial_sketch.line;
+        st.last_pick_ray = Some(ray);
+        st.clear_all_selections();
+        st.pick_cue = None;
+        if let Some(hid) = hits.helix.diameter {
+            st.helix.selected_helix_diameter = Some((sketch_id, hid));
+        } else if let Some((ann_id, _)) = hits.rad {
+            st.bend.selected_annotation = Some((sketch_id, ann_id));
+        } else if apply_ready_hit_selection(
+            &mut self.create_features.spatial_sketch,
+            document,
+            sketch_id,
+            &hits,
+            Some(&sketch_name),
+        ) {
+        } else if let Some((sid, eid, is_pt, pos, cue)) = hit_other_3d {
+            let st = &mut self.create_features.spatial_sketch.line;
+            if is_pt {
+                st.arc.selected_point = Some((sid, eid));
+                st.arc.last_pick_pos = Some(pos);
+            } else {
+                st.selected_line = Some((sid, eid));
+            }
+            st.pick_cue = Some(cue);
+        } else if let Some((sid, eid, kind, cue)) = hits.planar {
+            let st = &mut self.create_features.spatial_sketch.line;
+            st.planar_selection = Some((sid, eid, kind));
+            st.pick_cue = Some(cue);
+        }
+        Ok(Some(true))
+    }
+
+    fn probe_spatial_ready_hits(
+        &self,
+        document: u64,
+        sketch_id: DocumentSketchId,
+        ray: [[f64; 3]; 2],
+        tol: f64,
+        check_other_3d: bool,
+        check_overlap: bool,
+    ) -> Result<Option<ReadyHitProbe>, String> {
+        let session = self.workspace_session(document)?;
         let eval = self.part_scenes.current(session).ok();
         let planes =
             eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
         let snapshot = session.snapshot();
         let Some(spatial) = snapshot.sketches.spatial(sketch_id) else {
-            return Ok(Some(false));
+            return Ok(None);
         };
         let sketch_name = spatial.name().unwrap_or("3D Sketch").to_owned();
         let show_constraints = self.create_features.spatial_sketch.line.show_constraints;
@@ -240,68 +281,31 @@ impl<
             ray,
             tol,
         );
-        let hit_other_3d =
-            super::lifecycle::pick_other_spatial_sketch_entity(snapshot, sketch_id, ray, tol);
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.last_pick_ray = Some(ray);
-        st.clear_all_selections();
-        st.pick_cue = None;
-        if let Some(hid) = hits.helix.diameter {
-            st.helix.selected_helix_diameter = Some((sketch_id, hid));
-        } else if let Some((ann_id, _)) = hits.rad {
-            st.bend.selected_annotation = Some((sketch_id, ann_id));
-        } else if let Some(dim_id) = hits.dim {
-            st.dimension.selected_dimension = Some((sketch_id, dim_id));
-        } else if let Some(axis_id) = hits.axis {
-            st.bend.selected_axis_constraint = Some((sketch_id, axis_id));
-        } else if let Some(handle_key) = hits.handle_constraint {
-            st.spline.selected_handle_constraint = Some(handle_key);
-        } else if let Some((pid, pos)) = hits.point {
-            st.arc.selected_point = Some((sketch_id, pid));
-            st.arc.last_pick_pos = Some(pos);
-            st.pick_cue = Some(format!("1. Point ({sketch_name})"));
-        } else if let Some(handle_key) = hits.handle {
-            st.spline.selected_handle = Some(handle_key);
-        } else if let Some((aid, pos)) = hits.arc {
-            st.arc.selected_arc = Some((sketch_id, aid));
-            st.arc.last_pick_pos = Some(pos);
-        } else if let Some((spid, _)) = hits.spline {
-            st.spline.selected_spline = Some((sketch_id, spid));
-        } else if let Some((spid, seg_idx)) = hits.polygon_seg {
-            st.spline.selected_polygon_segment = Some((sketch_id, spid, seg_idx));
-        } else if let Some((cid, _)) = hits.curve_on_face {
-            st.curve_on_face.selected_curve = Some((sketch_id, cid));
-            st.pick_cue = Some(format!("1. Curve ({sketch_name})"));
-        } else if let Some((cid, _)) = hits.included_curve {
-            st.include_geometry.selected_curve = Some((sketch_id, cid));
-            st.pick_cue = Some(format!("1. Curve ({sketch_name})"));
-        } else if let Some((eid, pos)) = hits.equation_curve {
-            st.equation_curve.selected_curve = Some((sketch_id, eid));
-            st.arc.last_pick_pos = Some(pos);
-        } else if let Some((hid, pos)) = hits.helix.body {
-            st.helix.selected_helix = Some((sketch_id, hid));
-            st.arc.last_pick_pos = Some(pos);
-            self.create_features.spatial_sketch.context_helix = Some((document, sketch_id, hid));
-        } else if let Some((hid, pos)) = hits.helix.axis {
-            st.helix.selected_helix_axis = Some((sketch_id, hid));
-            st.arc.last_pick_pos = Some(pos);
-            self.create_features.spatial_sketch.context_helix = None;
-        } else if let Some((lid, fixed)) = hits.line {
-            st.selected_line = Some((sketch_id, lid));
-            st.reposition_preview = !fixed;
-        } else if let Some((sid, eid, is_pt, pos, cue)) = hit_other_3d {
-            if is_pt {
-                st.arc.selected_point = Some((sid, eid));
-                st.arc.last_pick_pos = Some(pos);
-            } else {
-                st.selected_line = Some((sid, eid));
-            }
-            st.pick_cue = Some(cue);
-        } else if let Some((sid, eid, kind, cue)) = hits.planar {
-            st.planar_selection = Some((sid, eid, kind));
-            st.pick_cue = Some(cue);
-        }
-        Ok(Some(true))
+        let hit_other_3d = check_other_3d
+            .then(|| {
+                super::lifecycle::pick_other_spatial_sketch_entity(snapshot, sketch_id, ray, tol)
+            })
+            .flatten();
+        let overlap_pos = check_overlap
+            .then(|| {
+                hits.point.and_then(|(_, pt_pos)| {
+                    let on_arc = spatial
+                        .arcs()
+                        .iter()
+                        .any(|arc| point_distance_to_arc(pt_pos, spatial, arc) <= tol);
+                    let on_spline = spatial.splines().iter().any(|sp| {
+                        super::spline::ops::point_distance_to_spline(pt_pos, spatial, sp) <= tol
+                    });
+                    let on_line = spatial.lines().iter().any(|line| {
+                        spatial
+                            .line_endpoints(line)
+                            .is_some_and(|(a, b)| point_distance_to_segment(pt_pos, a, b) <= tol)
+                    });
+                    (on_arc || on_spline || on_line).then_some(pt_pos)
+                })
+            })
+            .flatten();
+        Ok(Some((hits, sketch_name, hit_other_3d, overlap_pos)))
     }
 
     pub(in crate::owner) fn context_click_spatial_sketch(
@@ -316,51 +320,12 @@ impl<
         if self.create_features.spatial_sketch.line.tool_active() {
             return Ok(false);
         }
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let eval = self.part_scenes.current(session).ok();
-        let planes =
-            eval.map(|e| e as &dyn oblikovati_model::feature::work_plane::WorkPlaneResolver);
-        let snapshot = session.snapshot();
-        let Some(spatial) = snapshot.sketches.spatial(sketch_id) else {
+        let tol = tolerance.unwrap_or(0.35).max(0.25);
+        let Some((hits, _, _, overlap_pos)) =
+            self.probe_spatial_ready_hits(document, sketch_id, ray, tol, false, true)?
+        else {
             return Ok(false);
         };
-        let tol = tolerance.unwrap_or(0.35).max(0.25);
-        let show_constraints = self.create_features.spatial_sketch.line.show_constraints;
-        let handles = &self
-            .create_features
-            .spatial_sketch
-            .line
-            .spline
-            .active_handles;
-        let hits = collect_ready_hits(
-            snapshot,
-            planes,
-            spatial,
-            handles,
-            show_constraints,
-            ray,
-            tol,
-        );
-        let overlap_pos = hits.point.and_then(|(_, pt_pos)| {
-            let on_arc = spatial
-                .arcs()
-                .iter()
-                .any(|arc| point_distance_to_arc(pt_pos, spatial, arc) <= tol);
-            let on_spline = spatial
-                .splines()
-                .iter()
-                .any(|sp| super::spline::ops::point_distance_to_spline(pt_pos, spatial, sp) <= tol);
-            let on_line = spatial.lines().iter().any(|line| {
-                spatial
-                    .line_endpoints(line)
-                    .is_some_and(|(a, b)| point_distance_to_segment(pt_pos, a, b) <= tol)
-            });
-            (on_arc || on_spline || on_line).then_some(pt_pos)
-        });
         let st = &mut self.create_features.spatial_sketch.line;
         st.arc.context_overlap_pos = overlap_pos;
         if let Some(hid) = hits.helix.diameter {
@@ -420,44 +385,79 @@ impl<
             }
             return Ok(true);
         }
-        if let Some(dim_id) = hits.dim {
-            st.dimension.selected_dimension = Some((sketch_id, dim_id));
-        } else if let Some(axis_id) = hits.axis {
-            st.bend.selected_axis_constraint = Some((sketch_id, axis_id));
-        } else if let Some(hkey) = hits.handle_constraint {
-            st.spline.selected_handle_constraint = Some(hkey);
-        } else if let Some((pid, pos)) = hits.point {
-            st.arc.selected_point = Some((sketch_id, pid));
-            st.arc.last_pick_pos = Some(pos);
-        } else if let Some(hkey) = hits.handle {
-            st.spline.selected_handle = Some(hkey);
-        } else if let Some((aid, pos)) = hits.arc {
-            st.arc.selected_arc = Some((sketch_id, aid));
-            st.arc.last_pick_pos = Some(pos);
-        } else if let Some((spid, _)) = hits.spline {
-            st.spline.selected_spline = Some((sketch_id, spid));
-        } else if let Some((spid, seg_idx)) = hits.polygon_seg {
-            st.spline.selected_polygon_segment = Some((sketch_id, spid, seg_idx));
-        } else if let Some((cid, _)) = hits.included_curve {
-            st.include_geometry.selected_curve = Some((sketch_id, cid));
-        } else if let Some((eid, pos)) = hits.equation_curve {
-            st.equation_curve.selected_curve = Some((sketch_id, eid));
-            st.arc.last_pick_pos = Some(pos);
-        } else if let Some((hid, pos)) = hits.helix.body {
-            st.helix.selected_helix = Some((sketch_id, hid));
-            st.arc.last_pick_pos = Some(pos);
-            self.create_features.spatial_sketch.context_helix = Some((document, sketch_id, hid));
-        } else if let Some((hid, pos)) = hits.helix.axis {
-            st.helix.selected_helix_axis = Some((sketch_id, hid));
-            st.arc.last_pick_pos = Some(pos);
-            self.create_features.spatial_sketch.context_helix = None;
-        } else if let Some((lid, _)) = hits.line {
-            st.selected_line = Some((sketch_id, lid));
-        } else if let Some((sid, eid, kind, _)) = hits.planar {
-            st.planar_selection = Some((sid, eid, kind));
+        if !apply_ready_hit_selection(
+            &mut self.create_features.spatial_sketch,
+            document,
+            sketch_id,
+            &hits,
+            None,
+        ) && let Some((sid, eid, kind, _)) = hits.planar
+        {
+            self.create_features.spatial_sketch.line.planar_selection = Some((sid, eid, kind));
         }
         Ok(true)
     }
+}
+
+fn apply_ready_hit_selection(
+    state: &mut super::SpatialSketchOwnerState,
+    document: u64,
+    sketch_id: DocumentSketchId,
+    hits: &ReadyRayHits,
+    cue_sketch_name: Option<&str>,
+) -> bool {
+    let st = &mut state.line;
+    if let Some(dim_id) = hits.dim {
+        st.dimension.selected_dimension = Some((sketch_id, dim_id));
+    } else if let Some(axis_id) = hits.axis {
+        st.bend.selected_axis_constraint = Some((sketch_id, axis_id));
+    } else if let Some(hkey) = hits.handle_constraint {
+        st.spline.selected_handle_constraint = Some(hkey);
+    } else if let Some((pid, pos)) = hits.point {
+        st.arc.selected_point = Some((sketch_id, pid));
+        st.arc.last_pick_pos = Some(pos);
+        if let Some(name) = cue_sketch_name {
+            st.pick_cue = Some(format!("1. Point ({name})"));
+        }
+    } else if let Some(hkey) = hits.handle {
+        st.spline.selected_handle = Some(hkey);
+    } else if let Some((aid, pos)) = hits.arc {
+        st.arc.selected_arc = Some((sketch_id, aid));
+        st.arc.last_pick_pos = Some(pos);
+    } else if let Some((spid, _)) = hits.spline {
+        st.spline.selected_spline = Some((sketch_id, spid));
+    } else if let Some((spid, seg_idx)) = hits.polygon_seg {
+        st.spline.selected_polygon_segment = Some((sketch_id, spid, seg_idx));
+    } else if let Some((cid, _)) = hits.curve_on_face.filter(|_| cue_sketch_name.is_some()) {
+        st.curve_on_face.selected_curve = Some((sketch_id, cid));
+        if let Some(name) = cue_sketch_name {
+            st.pick_cue = Some(format!("1. Curve ({name})"));
+        }
+    } else if let Some((cid, _)) = hits.included_curve {
+        st.include_geometry.selected_curve = Some((sketch_id, cid));
+        if let Some(name) = cue_sketch_name {
+            st.pick_cue = Some(format!("1. Curve ({name})"));
+        }
+    } else if let Some((eid, pos)) = hits.equation_curve {
+        st.equation_curve.selected_curve = Some((sketch_id, eid));
+        st.arc.last_pick_pos = Some(pos);
+    } else if let Some((hid, pos)) = hits.helix.body {
+        st.helix.selected_helix = Some((sketch_id, hid));
+        st.arc.last_pick_pos = Some(pos);
+        state.context_helix = Some((document, sketch_id, hid));
+    } else if let Some((hid, pos)) = hits.helix.axis {
+        st.helix.selected_helix_axis = Some((sketch_id, hid));
+        st.arc.last_pick_pos = Some(pos);
+        state.context_helix = None;
+    } else if let Some((lid, fixed)) = hits.line {
+        st.selected_line = Some((sketch_id, lid));
+        if cue_sketch_name.is_some() {
+            st.reposition_preview = !fixed;
+        }
+    } else {
+        return false;
+    }
+    true
 }
 
 pub(in crate::owner) use super::pick::{point_distance_to_arc, ray_hits_arc};

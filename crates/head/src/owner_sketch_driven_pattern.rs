@@ -5,7 +5,6 @@ mod pick;
 #[path = "owner_sketch_driven_pattern_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedSketchDrivenPattern, build_sketch_driven_pattern_definition,
     prepare_sketch_driven_pattern_definition, replace_sketch_driven_pattern,
@@ -67,15 +66,7 @@ pub(in crate::owner) fn auto_point_sketch(
     seed::auto_point_sketch(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_sketch_driven_pattern_preview(
         &self,
         document: u64,
@@ -191,28 +182,14 @@ impl<
         &self,
         request: &GuiSketchDrivenPatternRequest,
     ) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("sketch driven pattern: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "sketch driven pattern")
     }
 
     fn preview_sketch_driven_pattern(
         &mut self,
         request: &GuiSketchDrivenPatternRequest,
     ) -> Result<PatternOutcome, String> {
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let Some(inputs) = seed::request_to_inputs(request) else {
             self.clear_extrusion_preview();
             return Ok(PatternOutcome::Incomplete);
@@ -253,46 +230,15 @@ impl<
         request: &GuiSketchDrivenPatternRequest,
         commit: &PatternCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             PatternCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             PatternCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_sketch_driven_pattern(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_sketch_driven_pattern(candidate, id, edited.clone()))
             }
         }
     }
@@ -304,24 +250,10 @@ impl<
     ) -> Result<(), String> {
         match commit {
             PatternCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Sketch Driven Pattern",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Sketch Driven Pattern", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             PatternCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Sketch Driven Pattern",
-                    |snapshot, _| replace_sketch_driven_pattern(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Sketch Driven Pattern", |snapshot, _| replace_sketch_driven_pattern(snapshot, id, *definition))?;
             }
         }
         Ok(())

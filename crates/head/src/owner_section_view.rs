@@ -3,7 +3,6 @@
 #[path = "owner_section_view_pick.rs"]
 mod pick;
 
-use super::*;
 use oblikovati_gui::{
     GuiOriginPlaneKind, GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction,
     GuiSectionViewMode, GuiSectionViewSession, GuiSectionViewState,
@@ -113,15 +112,7 @@ pub(super) fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn active_part_section(&self, document: u64) -> Option<PartDesignViewSection> {
         let session = self.files.workspace().session(document).ok()?;
         session

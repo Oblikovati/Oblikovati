@@ -3,7 +3,6 @@
 #[path = "owner_copy_object_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedCopyObject, build_copy_object_definition, prepare_copy_object_definition,
     replace_copy_object,
@@ -52,15 +51,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_copy_object_preview(
         &self,
         document: u64,
@@ -101,26 +92,9 @@ impl<
         if !self.create_features.copy_object.active {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Body,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Body(_, hex_key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(hex_key) = self.pick_part_body_hex(document, ray, tolerance)? else { return Ok(None); };
         let body = seed::decode_hex_key(&hex_key)?;
         self.create_features.copy_object.pick_seq =
             self.create_features.copy_object.pick_seq.saturating_add(1);
@@ -190,16 +164,7 @@ impl<
     }
 
     fn require_copy_object_generation(&self, request: &GuiCopyObjectRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("copy object: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "copy object")
     }
 
     fn preview_copy_object(
@@ -216,12 +181,7 @@ impl<
         let inputs = seed::request_to_inputs(request);
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_copy_object_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 CopyObjectCommit::Create(Box::new(prepared))
@@ -252,46 +212,15 @@ impl<
         request: &GuiCopyObjectRequest,
         commit: &CopyObjectCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             CopyObjectCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             CopyObjectCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_copy_object(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_copy_object(candidate, id, edited.clone()))
             }
         }
     }
@@ -303,24 +232,10 @@ impl<
     ) -> Result<(), String> {
         match commit {
             CopyObjectCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Copy Object",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Copy Object", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             CopyObjectCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Redefine Copy Object",
-                    |snapshot, _| replace_copy_object(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Redefine Copy Object", |snapshot, _| replace_copy_object(snapshot, id, *definition))?;
             }
         }
         Ok(())
@@ -336,14 +251,7 @@ impl<
             ThickenDirection, ThickenOutputMode,
         };
         let (body_key, face_keys) = {
-            let workspace = self.files.workspace();
-            let session = workspace
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let guid = workspace
-                .identity(document)
-                .map_err(|cause| cause.to_string())?
-                .internal_name;
+            let (session, guid) = self.workspace_session_and_guid(document)?;
             let eval = self.part_scenes.current(session)?;
             let block = eval
                 .ordered_bodies()
@@ -369,25 +277,14 @@ impl<
                 approximation_percent: None,
             };
             let prepared = {
-                let session = self
-                    .files
-                    .workspace()
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
+                let session = self.workspace_session(document)?;
                 oblikovati_automation::prepare_thicken_offset_definition(
                     session.snapshot(),
                     &inputs,
                 )
                 .map_err(|cause| cause.to_string())?
             };
-            oblikovati_automation::edit_part_with_checkpoints(
-                &mut self.files,
-                &mut self.part_scenes,
-                document,
-                "Offset Surface",
-                |snapshot, ids| prepared.create(snapshot, ids),
-            )
-            .map_err(|cause| cause.to_string())?;
+            self.commit_part_feature_edit(document, "Offset Surface", |snapshot, ids| prepared.create(snapshot, ids))?;
         }
         Ok(())
     }

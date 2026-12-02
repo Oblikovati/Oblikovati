@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Auxiliary drawing view creation and live sheet preview with alignment guide.
-use super::super::*;
 use super::parse_view_style;
 use oblikovati_api::types::{
     FROM_BASE_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
@@ -15,55 +14,28 @@ use oblikovati_model::drawing::{
     auxiliary_frame_from_parent_edge, drawing_view_bounds,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(crate) fn create_drawing_auxiliary_view(
         &mut self,
         request: &GuiAuxiliaryViewRequest,
     ) -> Result<bool, String> {
         self.drawing_view_preview = None;
-        self.require_editable_drawing(request.drawing)?;
-        let drawing_snapshot = self
-            .files
-            .workspace()
-            .session(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .drawing
-            .clone()
-            .ok_or("active drawing: expected drawing content")?;
+        let drawing_snapshot = self.editable_drawing_snapshot(
+            request.drawing,
+            "active drawing: expected drawing content",
+        )?;
         let view = build_auxiliary_view(&drawing_snapshot, request)?;
         let sheet_views = &drawing_snapshot.sheets()[drawing_snapshot.active_sheet()].views;
         let reference = view
             .resolved_model_reference(sheet_views, drawing_snapshot.model_reference())
             .to_owned();
         let source = self.resolve_attached_drawing_source(request.drawing, &reference)?;
-        self.with_drawing_part(source, |part, history, document| {
-            project_evaluated_part(history, document, &view, part)?;
-            Ok(())
-        })?;
-        self.files
-            .commands(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .run("Add Auxiliary View", |snapshot, _| {
-                let drawing = snapshot
-                    .drawing
-                    .as_mut()
-                    .ok_or_else(|| "active drawing: expected drawing content".to_owned())?;
-                let sheet = drawing.active_sheet();
-                drawing
-                    .add_base_view_definition(sheet, view.clone())
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
-        Ok(true)
+        self.validate_drawing_views(source, std::slice::from_ref(&view))?;
+        self.run_active_drawing_command(request.drawing, "Add Auxiliary View", |drawing, sheet| {
+            drawing
+                .add_base_view_definition(sheet, view.clone())
+                .map_err(|cause| cause.to_string())
+        })
     }
 
     pub(crate) fn set_drawing_auxiliary_preview(
@@ -74,16 +46,10 @@ impl<
         let Some(request) = request else {
             return Ok(changed);
         };
-        self.require_editable_drawing(request.drawing)?;
-        let content = self
-            .files
-            .workspace()
-            .session(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
-            .drawing
-            .clone()
-            .ok_or("auxiliary preview: expected drawing content")?;
+        let content = self.editable_drawing_snapshot(
+            request.drawing,
+            "auxiliary preview: expected drawing content",
+        )?;
         let view = build_auxiliary_view(&content, request)?;
         let sheet_views = &content.sheets()[content.active_sheet()].views;
         let reference = view
@@ -100,20 +66,7 @@ impl<
                 history,
                 document,
             )?;
-            output
-                .lines
-                .extend(lines.into_iter().map(|line| GuiDrawingLine {
-                    points: line.points,
-                    hidden: line.hidden,
-                    preview: true,
-                    view_name: None,
-                }));
-            if matches!(
-                effective_style,
-                SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE
-            ) {
-                append_shaded(&mut output, &view, part, true)?;
-            }
+            append_preview_lines_and_shade(&mut output, &view, effective_style, lines, part)?;
             let points = output
                 .lines
                 .iter()
@@ -151,21 +104,43 @@ impl<
     }
 }
 
+pub(super) fn append_preview_lines_and_shade(
+    output: &mut GuiDrawingProjection,
+    view: &DrawingBaseViewDefinition,
+    effective_style: oblikovati_api::types::DrawingViewStyle,
+    lines: Vec<oblikovati_persistence::package::SavedDrawingLine>,
+    part: &oblikovati_model::feature::part::PartFeatureEvaluation<
+        oblikovati_martensite::NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+) -> Result<(), String> {
+    output
+        .lines
+        .extend(lines.into_iter().map(|line| GuiDrawingLine {
+            points: line.points,
+            hidden: line.hidden,
+            preview: true,
+            view_name: None,
+        }));
+    if matches!(
+        effective_style,
+        SHADED_VIEW_STYLE | SHADED_HIDDEN_LINE_VIEW_STYLE
+    ) {
+        append_shaded(output, view, part, true)?;
+    }
+    Ok(())
+}
+
 fn build_auxiliary_view(
     drawing: &DrawingDocument,
     request: &GuiAuxiliaryViewRequest,
 ) -> Result<DrawingBaseViewDefinition, String> {
     let sheet = &drawing.sheets()[drawing.active_sheet()];
-    let parent = sheet
-        .views
-        .iter()
-        .find(|v| v.name == request.parent_view)
-        .ok_or_else(|| {
-            format!(
-                "auxiliary parent {:?}: expected an existing view on the active sheet",
-                request.parent_view
-            )
-        })?;
+    let parent = crate::owner::drawing_create::active_sheet_parent_view(
+        drawing,
+        &request.parent_view,
+        "auxiliary",
+    )?;
     let normal_2d = [-request.edge_dir[1], request.edge_dir[0]];
     let offset = [
         request.center[0] - request.edge_midpoint[0],

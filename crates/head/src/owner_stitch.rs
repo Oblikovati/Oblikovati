@@ -3,7 +3,6 @@
 #[path = "owner_stitch_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedStitch, build_stitch_definition, prepare_stitch_definition, replace_stitch,
 };
@@ -53,15 +52,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_stitch_preview(
         &self,
         document: u64,
@@ -117,11 +108,7 @@ impl<
         let Some(surface_key) = seed::decode_hex_key(hex_key) else {
             return Ok(false);
         };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         self.record_stitch_pick(document, generation, surface_key, row.name.clone());
         Ok(true)
@@ -136,16 +123,10 @@ impl<
         if !self.create_features.stitch.active {
             return Ok(None);
         }
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
+        let Some(picked) = self.pick_part_hit(document, ray, tolerance, [
             oblikovati_session::selection::SelectionKind::Face,
             oblikovati_session::selection::SelectionKind::Body,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
+        ])? else {
             return Ok(None);
         };
         let feature_id = match picked.target {
@@ -265,16 +246,7 @@ impl<
     }
 
     fn require_stitch_generation(&self, request: &GuiStitchRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("stitch: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "stitch")
     }
 
     fn preview_stitch(&mut self, request: &GuiStitchRequest) -> Result<StitchOutcome, String> {
@@ -289,12 +261,7 @@ impl<
         let inputs = seed::request_to_inputs(request, tolerance_mm);
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_stitch_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 StitchCommit::Create(Box::new(prepared))
@@ -333,14 +300,7 @@ impl<
         request: &GuiStitchRequest,
         tolerance_cm: f64,
     ) -> Result<oblikovati_martensite::StitchAnalysisReport, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(request.document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(request.document)?;
         let evaluation = self.part_scenes.current(session)?;
         let mut selected = Vec::with_capacity(request.surfaces.len());
         for key in &request.surfaces {
@@ -366,46 +326,15 @@ impl<
         request: &GuiStitchRequest,
         commit: &StitchCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             StitchCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             StitchCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_stitch(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_stitch(candidate, id, edited.clone()))
             }
         }
     }
@@ -413,24 +342,10 @@ impl<
     fn commit_stitch(&mut self, document: u64, commit: StitchCommit) -> Result<(), String> {
         match commit {
             StitchCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Stitch Surface",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Stitch Surface", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             StitchCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Stitch Surface",
-                    |snapshot, _| replace_stitch(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Stitch Surface", |snapshot, _| replace_stitch(snapshot, id, *definition))?;
             }
         }
         Ok(())

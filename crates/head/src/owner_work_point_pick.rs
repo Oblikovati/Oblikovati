@@ -17,15 +17,7 @@ pub(in crate::owner) struct PickedSolidVertex {
     pub(super) position: [f64; 3],
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_work_point_geometry(
         &mut self,
         document: u64,
@@ -115,11 +107,7 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<(WorkPointReference, [f64; 3])>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let datums = self.part_scenes.current(session)?.datum_evaluation();
         let tolerance = depth_window.unwrap_or(0.25).max(0.25);
@@ -177,14 +165,7 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<PickedSolidVertex>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let tolerance = depth_window.unwrap_or(0.25).max(0.25);
         let mut best: Option<(f64, f64, PickedSolidVertex)> = None;
@@ -223,14 +204,7 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<Vec<u8>>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         let tolerance = depth_window.unwrap_or(0.25).max(0.25);
         let mut best: Option<(f64, Vec<u8>)> = None;
@@ -287,19 +261,6 @@ pub(super) fn ready_construction(
     active: &super::WorkPointSession,
 ) -> Option<WorkPointConstruction> {
     match active.mode {
-        GuiWorkPointMode::ThreePlanes if active.planes.len() == 3 => {
-            Some(WorkPointConstruction::ThreePlanes([
-                active.planes[0].clone(),
-                active.planes[1].clone(),
-                active.planes[2].clone(),
-            ]))
-        }
-        GuiWorkPointMode::TwoLines if active.axes.len() == 2 => {
-            Some(WorkPointConstruction::TwoLines {
-                first: active.axes[0],
-                second: active.axes[1],
-            })
-        }
         GuiWorkPointMode::PlaneAndLine | GuiWorkPointMode::General
             if !active.planes.is_empty() && !active.axes.is_empty() =>
         {
@@ -308,14 +269,14 @@ pub(super) fn ready_construction(
                 line: active.axes[0],
             })
         }
-        GuiWorkPointMode::General if active.planes.len() == 3 => {
+        GuiWorkPointMode::ThreePlanes | GuiWorkPointMode::General if active.planes.len() == 3 => {
             Some(WorkPointConstruction::ThreePlanes([
                 active.planes[0].clone(),
                 active.planes[1].clone(),
                 active.planes[2].clone(),
             ]))
         }
-        GuiWorkPointMode::General if active.axes.len() == 2 => {
+        GuiWorkPointMode::TwoLines | GuiWorkPointMode::General if active.axes.len() == 2 => {
             Some(WorkPointConstruction::TwoLines {
                 first: active.axes[0],
                 second: active.axes[1],

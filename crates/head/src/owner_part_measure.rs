@@ -3,7 +3,6 @@
 #[path = "owner_part_measure_spatial.rs"]
 mod spatial;
 
-use super::*;
 use oblikovati_gui::GuiMeasurePanel;
 use oblikovati_model::feature::FeatureId;
 
@@ -23,15 +22,7 @@ impl PartMeasure {
         vec![SELECT_GEOMETRY.into()]
     }
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn start_part_measure(&mut self) -> Result<(), String> {
         let document = self
             .files
@@ -52,11 +43,7 @@ impl<
         Ok(true)
     }
     fn preselected_measure_rows(&self, document: u64) -> Result<Vec<String>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if !session.selected_browser_bodies().is_empty() {
             return Ok(vec![SELECT_GEOMETRY.into()]);
         }
@@ -83,11 +70,7 @@ impl<
                 "document {document} type {kind:?}: expected a part for inspection"
             ));
         }
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         if session.in_transaction() {
             return Err(format!(
                 "document {document}: expected no active transaction for inspection"
@@ -140,11 +123,7 @@ impl<
         depth_window: Option<f64>,
     ) -> Result<bool, String> {
         let spatial_pick = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             spatial::pick_visible_spatial_circle_on_ray(session.snapshot(), ray, depth_window)
         };
         if let Some(picked) = spatial_pick {
@@ -199,11 +178,7 @@ impl<
         ray: [[f64; 3]; 2],
         depth_window: Option<f64>,
     ) -> Result<Option<([f64; 3], f64)>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let datums = self
             .part_scenes
@@ -326,11 +301,7 @@ impl<
         if !self.measuring_part(document) {
             return Ok(false);
         }
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let mut best: Option<(f64, f64, f64)> = None;
         for sketch in snapshot.sketches.sketches() {

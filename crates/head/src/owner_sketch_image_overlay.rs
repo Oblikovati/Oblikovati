@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Screen-space overlay and placement preview projection for 2D Sketch Images.
-use super::super::super::*;
 use super::props::project_sketch_point;
 use crate::{HeadWindow, sketch_tool::SketchToolState};
 use oblikovati_gui::{
     GuiSketchImageOverlayItem, GuiSketchImagePlacementPreview, GuiSketchImageState,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Build the `GuiSketchImageState` snapshot for the current frame.
     pub(in crate::owner) fn gui_sketch_image_state(
         &self,

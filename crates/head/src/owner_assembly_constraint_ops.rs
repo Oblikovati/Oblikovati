@@ -12,15 +12,7 @@ use oblikovati_model::assembly_constraint::{
     parse_constraint_expression,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_assembly_constraint_state(
         &self,
         document: u64,
@@ -356,7 +348,7 @@ impl<
         Ok(true)
     }
 
-    fn navigate_other_half(
+    pub(in crate::owner) fn navigate_other_half(
         &mut self,
         document: u64,
         id: u64,

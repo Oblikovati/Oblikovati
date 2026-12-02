@@ -2,6 +2,83 @@
 // Keep sketch commands on the same owner through service wrappers.
 macro_rules! forward_owner_sketch_work {
     ($owner:ident) => {
+        fn set_part_options_from_gui(
+            &mut self,
+            options: oblikovati_model::application_options::PartApplicationOptions,
+        ) -> Result<bool, String> {
+            self.$owner.set_part_options_from_gui(options)
+        }
+        fn accept_sketch_alias(
+            &mut self,
+            event: oblikovati_viewport::ViewportEvent,
+        ) -> (bool, Option<oblikovati_gui::GuiShellAction>) {
+            self.$owner.accept_sketch_alias(event)
+        }
+        fn set_document_sketch_settings_from_gui(
+            &mut self,
+            document: u64,
+            expected: &oblikovati_api::types::SketchSettings,
+            settings: &oblikovati_api::types::SketchSettings,
+        ) -> Result<bool, String> {
+            self.$owner
+                .set_document_sketch_settings_from_gui(document, expected, settings)
+        }
+        fn set_sketch_options_from_gui(
+            &mut self,
+            options: oblikovati_model::application_options::SketchApplicationOptions,
+        ) -> Result<bool, String> {
+            self.$owner.set_sketch_options_from_gui(options)
+        }
+        fn edit_dimension_value_from_gui(
+            &mut self,
+            value: &oblikovati_gui::GuiDimensionValue,
+        ) -> Result<bool, String> {
+            self.$owner.edit_dimension_value_from_gui(value)
+        }
+        fn start_sketch_on_plane_from_gui(
+            &mut self,
+            plane: oblikovati_gui::GuiOriginPlaneKind,
+        ) -> Result<bool, String> {
+            self.$owner.start_sketch_on_plane_from_gui(plane)
+        }
+        fn start_sketch_on_work_plane_from_gui(
+            &mut self,
+            plane: oblikovati_model::feature::FeatureId,
+        ) -> Result<bool, String> {
+            self.$owner.start_sketch_on_work_plane_from_gui(plane)
+        }
+        fn precise_point_from_gui(
+            &mut self,
+            point: &oblikovati_gui::GuiPrecisePoint,
+        ) -> Result<bool, String> {
+            self.$owner.precise_point_from_gui(point)
+        }
+        fn sketch_constraint_marks(&self) -> Vec<$crate::HeadConstraintMark> {
+            self.$owner.sketch_constraint_marks()
+        }
+        fn precise_triad_from_gui(
+            &mut self,
+            command: oblikovati_gui::GuiTriadCommand,
+        ) -> Result<bool, String> {
+            self.$owner.precise_triad_from_gui(command)
+        }
+        fn precise_triad_position(
+            &self,
+        ) -> Option<(oblikovati_model::sketch::SketchPlane, [f64; 2])> {
+            self.$owner.precise_triad_position()
+        }
+        fn toggle_center_point_format_from_gui(&mut self) -> Result<bool, String> {
+            self.$owner.toggle_center_point_format_from_gui()
+        }
+        fn set_center_point_from_gui(&mut self, point: u64, center: bool) -> Result<bool, String> {
+            self.$owner.set_center_point_from_gui(point, center)
+        }
+        fn line_command_from_gui(
+            &mut self,
+            command: oblikovati_gui::GuiLineCommand,
+        ) -> Result<bool, String> {
+            self.$owner.line_command_from_gui(command)
+        }
         fn set_sketch_isolation_from_gui(&mut self, isolated: bool) -> Result<bool, String> {
             self.$owner.set_sketch_isolation_from_gui(isolated)
         }

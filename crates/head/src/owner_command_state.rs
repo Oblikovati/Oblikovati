@@ -4,15 +4,7 @@ mod bom;
 #[path = "owner_command_state_helpers.rs"]
 mod helpers;
 use super::*;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn gui_command_snapshot(
         &mut self,
     ) -> Result<oblikovati_gui::GuiCommandState, String> {

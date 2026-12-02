@@ -20,15 +20,7 @@ pub(in crate::owner) fn is_spline_tool(tool: crate::SketchPlacementTool) -> bool
     )
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn process_spline_placement_event(
         &mut self,
         tool: &mut SketchPlacementState,
@@ -366,15 +358,5 @@ fn build_open_spline_preview(
 }
 
 fn is_escape(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::owner_shared::is_cancel_key(event)
 }

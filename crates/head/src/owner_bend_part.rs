@@ -5,7 +5,6 @@ mod pick;
 #[path = "owner_bend_part_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedBendPart, build_bend_part_definition, prepare_bend_part_definition, replace_bend_part,
 };
@@ -51,15 +50,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_bend_part_preview(
         &self,
         document: u64,
@@ -157,16 +148,7 @@ impl<
     }
 
     fn require_bend_part_generation(&self, request: &GuiBendPartRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("bend part: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "bend part")
     }
 
     fn preview_bend_part(
@@ -179,12 +161,7 @@ impl<
         };
         let commit = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_bend_part_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 BendPartCommit::Create(Box::new(prepared))
@@ -195,26 +172,9 @@ impl<
                 BendPartCommit::Edit(id, Box::new(edited))
             }
         };
-        match self.evaluate_bend_part_preview_scene(request, &commit) {
-            Ok(scene) => {
-                if request.preview_hidden {
-                    self.clear_extrusion_preview();
-                } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                    ));
-                    self.part_scenes.invalidate_presentation();
-                }
-                Ok(BendPartOutcome::Ready(commit))
-            }
-            Err(cause) => {
-                self.clear_extrusion_preview();
-                Err(cause)
-            }
-        }
+        let scene = self.evaluate_bend_part_preview_scene(request, &commit);
+        self.apply_replacement_preview(request.document, request.generation, request.preview_hidden, scene)?;
+        Ok(BendPartOutcome::Ready(commit))
     }
 
     fn evaluate_bend_part_preview_scene(
@@ -222,46 +182,15 @@ impl<
         request: &GuiBendPartRequest,
         commit: &BendPartCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             BendPartCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             BendPartCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_bend_part(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_bend_part(candidate, id, edited.clone()))
             }
         }
     }
@@ -269,24 +198,10 @@ impl<
     fn commit_bend_part(&mut self, document: u64, commit: BendPartCommit) -> Result<(), String> {
         match commit {
             BendPartCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Bend Part",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Bend Part", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             BendPartCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Bend Part",
-                    |snapshot, _| replace_bend_part(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Bend Part", |snapshot, _| replace_bend_part(snapshot, id, *definition))?;
             }
         }
         Ok(())

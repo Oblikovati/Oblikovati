@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Fit-point handle editing commands (Activate, Curvature, Flat, Reset, Delete Constraints).
-use super::super::super::*;
 use super::helpers::{handle_constraint_ids, natural_handle_endpoint};
 use crate::work_sketch::HeadSketchWork;
 use oblikovati_model::{
@@ -9,31 +8,13 @@ use oblikovati_model::{
 };
 use oblikovati_session::selection::{SelectionClickMode, SketchPickTarget};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn spline_toggle_handle(&mut self, token: u64) -> Result<bool, String> {
         let Some((edit, parent, fit_index)) = self.checked_point_context(token) else {
             return Ok(false);
         };
         let endpoint = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|e| e.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(edit.sketch)
-                .map_err(|e| e.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(edit)?;
             if geometry.spline_handle(parent, fit_index).is_ok() {
                 None
             } else {
@@ -65,17 +46,7 @@ impl<
             return Ok(false);
         };
         let needs_activate = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|e| e.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(edit.sketch)
-                .map_err(|e| e.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(edit)?;
             geometry
                 .spline_handle(parent, fit_index)
                 .is_err()
@@ -112,17 +83,7 @@ impl<
             return Ok(false);
         };
         let endpoint = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|e| e.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(edit.sketch)
-                .map_err(|e| e.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(edit)?;
             natural_handle_endpoint(geometry, parent, fit_index)?
         };
         self.apply_spline_edit(
@@ -142,17 +103,7 @@ impl<
             return Ok(false);
         };
         let ids: Vec<_> = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|e| e.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(edit.sketch)
-                .map_err(|e| e.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(edit)?;
             handle_constraint_ids(geometry, parent, fit_index)
         };
         for id in ids {

@@ -6,8 +6,6 @@ use std::collections::BTreeMap;
 mod ops;
 pub(in crate::owner) use ops::append_dimension_overlays;
 
-use super::parallel::reset_constraint_tools;
-use super::*;
 use oblikovati_gui::{
     GuiSpatialDimensionAnnotation, GuiSpatialDimensionEditorState, GuiSpatialDimensionState,
 };
@@ -148,33 +146,9 @@ impl SpatialDimensionToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_dimension(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.point.active = false;
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        reset_constraint_tools(st);
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.dimension.active = true;
         st.dimension.selection = None;
         st.dimension.editor = None;
@@ -212,11 +186,7 @@ impl<
         let Some(sketch_id) = self.active_spatial_sketch_for(document) else {
             return Ok(false);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let Some(dim) = session
             .snapshot()
             .sketches

@@ -174,15 +174,7 @@ fn template_kind(kind: DocumentType, subtype: &str) -> Result<GuiTemplateKind, S
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in super::super) fn create_project_template(
         &mut self,
         selected: &GuiProjectTemplate,

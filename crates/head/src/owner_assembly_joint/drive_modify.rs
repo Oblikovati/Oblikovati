@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drive and in-place Modify mini-toolbar operations for Assembly Joints.
 use super::{ActiveJointConflictDraft, ActiveJointDriveDraft, ActiveJointModifyDraft};
-use crate::owner::*;
 use oblikovati_gui::{GuiAssemblyJointAction, GuiJointConflictKind};
 use oblikovati_model::assembly_constraint::{
     AssemblyConstraintUnit, DriveIncrementMode, DriveRepetitionMode,
@@ -11,15 +10,7 @@ use oblikovati_model::assembly_joint::{
     parse_joint_expression,
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn dispatch_joint_drive_or_modify(
         &mut self,
         document: u64,

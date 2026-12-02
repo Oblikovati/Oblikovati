@@ -12,9 +12,7 @@ pub(in crate::owner) use cv_helpers::{
 use oblikovati_gui::{GuiSplineAction, GuiSplineCvState};
 use oblikovati_model::{history::SketchSplinePropertyEdit, sketch::SketchEntityId};
 use oblikovati_session::selection::{SelectionClickMode, SketchPickTarget};
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-};
+use oblikovati_viewport::ViewportEvent;
 
 /// Active Close Loop selection tool after acknowledging the Close Loop instruction dialog.
 pub(crate) struct SketchCloseLoopState {
@@ -24,15 +22,7 @@ pub(crate) struct SketchCloseLoopState {
     pub spline: SketchEntityId,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn cv_spline_command(&mut self, action: GuiSplineAction) -> Result<bool, String> {
         match action {
             GuiSplineAction::ConvertToInterpolation { context } => {
@@ -132,27 +122,13 @@ impl<
     }
 
     fn checked_cv_spline_context(&self, token: u64) -> Option<(HeadSketchEdit, SketchEntityId)> {
-        let target = self
-            .sketch_memory
-            .context
-            .as_ref()
-            .filter(|target| target.token == token)?;
-        if !self.sketch_context_valid(target.document, target.sketch, target.generation) {
-            return None;
-        }
-        let edit = self.active_sketch_edit()?;
+        let (edit, target) = self.checked_context_target(token)?;
         let spline = target
             .curve
             .or_else(|| target.cv_polygon.map(|(parent, _)| parent))
             .or_else(|| {
                 let pt = target.point?;
-                let session = self.files.workspace().session(edit.document).ok()?;
-                let geom = session
-                    .snapshot()
-                    .sketches
-                    .get(edit.sketch)
-                    .ok()?
-                    .geometry();
+                let geom = self.sketch_geometry_ok(edit)?;
                 cv_point_owner(geom, pt).map(|(parent, _)| parent)
             })?;
         Some((edit, spline))
@@ -180,24 +156,12 @@ impl<
         let Some((edit, spline)) = self.checked_cv_spline_context(token) else {
             return Ok(false);
         };
-        let generation = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|e| e.to_string())?
-            .generation();
-        self.sketch_memory.context = None;
-        self.sketch_tool = Some(SketchToolState::InsertSplinePoint(Box::new(
-            SketchInsertPointState {
-                edit,
-                generation,
-                spline,
-                is_control_vertex: true,
-                chooser_visible: false,
-            },
-        )));
-        self.placement_notice("Select position on spline for more control".to_owned());
-        Ok(true)
+        self.start_spline_insert_mode(
+            edit,
+            spline,
+            true,
+            "Select position on spline for more control",
+        )
     }
 
     fn spline_toggle_polygon_visibility(&mut self, token: u64) -> Result<bool, String> {
@@ -259,17 +223,7 @@ impl<
         event: ViewportEvent,
         _window: &dyn HeadWindow,
     ) -> bool {
-        if matches!(
-            event,
-            ViewportEvent::Input(ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true,
-            }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-                key: ViewportPhysicalKey::Escape,
-                pressed: true,
-                ..
-            })
-        ) {
+        if crate::owner::sketch_interaction::sketch_shared::is_cancel_or_escape(event) {
             self.command_notice = Some(DesktopCommandNotice::Ready);
             return true;
         }
@@ -284,17 +238,7 @@ impl<
         event: ViewportEvent,
         window: &dyn HeadWindow,
     ) -> bool {
-        if matches!(
-            event,
-            ViewportEvent::Input(ViewportInput::Key {
-                key: ViewportKey::Cancel,
-                pressed: true,
-            }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-                key: ViewportPhysicalKey::Escape,
-                pressed: true,
-                ..
-            })
-        ) {
+        if crate::owner::sketch_interaction::sketch_shared::is_cancel_or_escape(event) {
             if tool.chooser_visible {
                 tool.chooser_visible = false;
                 self.sketch_tool = Some(SketchToolState::InsertSplinePoint(tool));
@@ -304,33 +248,16 @@ impl<
             self.command_notice = Some(DesktopCommandNotice::Ready);
             return true;
         }
-        if let ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
-            pressed: true,
-            position,
-            modifiers,
-        }) = event
-            && !modifiers.alt
-            && !modifiers.super_key
-            && let Ok(Some(pt)) = window.sketch_point(position, tool.edit.plane)
+        if let Some((position, pt)) =
+            crate::owner::sketch_interaction::sketch_shared::sketch_left_click_point(
+                event,
+                tool.edit.plane,
+                window,
+            )
         {
             if self.click_hits_spline(tool.edit, tool.spline, position, window)
-                && let Ok(index) = self.best_insert_index(tool.edit, tool.spline, pt)
-                && let Ok(mut cmds) = self.files.commands(tool.edit.document)
-                && cmds
-                    .edit_sketch_spline(
-                        tool.edit.sketch,
-                        "Insert Control Vertex",
-                        SketchSplinePropertyEdit::InsertFitPoint {
-                            spline: tool.spline,
-                            index,
-                            position: pt,
-                        },
-                    )
-                    .is_ok()
-                && let Ok(session) = self.files.workspace().session(tool.edit.document)
+                && self.try_insert_spline_point(&mut tool, "Insert Control Vertex", pt)
             {
-                tool.generation = session.generation();
                 tool.chooser_visible = true;
             }
             self.placement_notice("Select position on spline for more control".to_owned());

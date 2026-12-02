@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Feature selection, parameter inspection, and `.oif` saving for Part Author Extract iFeature (#3918).
-use super::*;
 use oblikovati_automation::{
     ExtractedFeatureNode, ExtractedPositionGeometry, ExtractedSizeParameter, IFeaturePackage,
     IFeatureType, inspect_extractable_feature, write_ifeature_file,
@@ -21,15 +20,7 @@ pub(in crate::owner) struct ExtractIFeatureOwnerState {
     pub(in crate::owner) state: Option<GuiExtractIFeatureState>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_extract_ifeature_state(
         &self,
         document: u64,
@@ -108,20 +99,7 @@ impl<
         if !self.create_features.extract_ifeature.active {
             return Ok(None);
         }
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(key) = self.pick_part_face_hex(document, ray, tolerance)? else { return Ok(None); };
         let feature = self.resolve_extract_face_feature(document, &key)?;
         self.push_extract_ifeature_pick(document, feature)?;
         Ok(Some(true))
@@ -132,11 +110,7 @@ impl<
         document: u64,
         feature: FeatureId,
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let generation = session.generation();
         let node = inspect_extractable_feature(session.snapshot(), feature)?;
         let state = &mut self.create_features.extract_ifeature;
@@ -155,14 +129,7 @@ impl<
         document: u64,
         face: &[u8],
     ) -> Result<FeatureId, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         for (feature, body) in evaluation.ordered_body_outputs() {
             let Ok(keys) = body.face_reference_keys(session.history(), guid) else {

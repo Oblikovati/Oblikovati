@@ -4,7 +4,6 @@
 mod geometry;
 
 use super::mesh::{SUBDIVISION_LINE_COLOR, build_box_control_cage, local_to_world};
-use crate::owner::*;
 use geometry::{
     EdgeSegment, INSERT_EDGE_PREVIEW_COLOR, InsertedEdgeLoop, build_insert_edge_triangles,
     closest_edge_to_ray, compute_inserted_edge_loop, extract_cage_edges,
@@ -13,10 +12,8 @@ use oblikovati_gui::{
     GuiFreeformInsertEdgeAction, GuiFreeformInsertEdgePick, GuiFreeformInsertEdgePreview,
     GuiFreeformInsertEdgePreviewState, GuiFreeformInsertEdgeRequest,
 };
-use oblikovati_model::feature::{
-    FeatureId, freeform::FreeformPrimitive, part::PartFeatureDefinition,
-};
-use oblikovati_viewport::{ViewportScene, ViewportTriangle};
+use oblikovati_model::feature::FeatureId;
+use oblikovati_viewport::ViewportTriangle;
 use std::collections::BTreeMap;
 
 type FreeformBoxCage = (
@@ -47,15 +44,7 @@ impl FreeformInsertEdgeOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_insert_edge_preview(
         &self,
         document: u64,
@@ -156,11 +145,7 @@ impl<
         let Some(edge) = closest_edge_to_ray(&edges, line) else {
             return Ok(Some(false));
         };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let state = &mut self.create_features.freeform.insert_edge;
         state.pick_seq += 1;
@@ -186,13 +171,7 @@ impl<
                     0.042,
                     INSERT_EDGE_PREVIEW_COLOR,
                 ));
-                let scene = ViewportScene {
-                    background: self.part_background(),
-                    triangles,
-                };
-                let kind = super::super::owner_extrusion_preview::PreviewKind::Additive;
-                self.extrusion_preview = Some((request.document, request.generation, scene, kind));
-                self.part_scenes.invalidate_presentation();
+                self.set_additive_freeform_preview(request.document, request.generation, triangles);
             }
             Err(_) => {
                 self.refresh_active_freeform_overlay()?;
@@ -245,27 +224,11 @@ impl<
     }
 
     fn active_freeform_box_cage(&self, document: u64) -> Result<Option<FreeformBoxCage>, String> {
-        let Some(form_id) = self.active_freeform_for(document) else {
+        let Some((_, spec)) = self.active_freeform_box_spec(document)? else {
             return Ok(None);
         };
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let Ok(feature) = session.snapshot().work_geometry.get(form_id) else {
-            return Ok(None);
-        };
-        let PartFeatureDefinition::Freeform(def) = feature.definition() else {
-            return Ok(None);
-        };
-        for primitive in def.primitives() {
-            if let FreeformPrimitive::Box(spec) = primitive {
-                let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
-                let (verts, quads) = build_box_control_cage(spec);
-                return Ok(Some((verts, quads, plane, spec.center_cm)));
-            }
-        }
-        Ok(None)
+        let plane = self.resolve_freeform_plane_ref(document, &spec.plane)?;
+        let (verts, quads) = build_box_control_cage(&spec);
+        Ok(Some((verts, quads, plane, spec.center_cm)))
     }
 }

@@ -3,7 +3,6 @@
 #[path = "owner_slot_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedSlot, build_slot_definition, prepare_slot_definition, replace_slot,
 };
@@ -49,15 +48,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_slot_preview(
         &self,
         document: u64,
@@ -111,26 +102,9 @@ impl<
         if editing {
             return Ok(None);
         }
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Face(_, key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(key) = self.pick_part_face_hex(document, ray, tolerance)? else { return Ok(None); };
         let body = self.resolve_slot_body_for_face(document, &key)?;
         self.create_features.slot.pick = Some(GuiSlotPick {
             document,
@@ -192,16 +166,7 @@ impl<
     }
 
     fn require_slot_generation(&self, request: &GuiSlotRequest) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("slot: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "slot")
     }
 
     fn preview_slot(&mut self, request: &GuiSlotRequest) -> Result<SlotOutcome, String> {
@@ -222,24 +187,14 @@ impl<
         let inputs = seed::request_to_inputs(request, body.clone(), face.clone())?;
         let (definition, commit) = match request.feature {
             None => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let prepared = prepare_slot_definition(snapshot, &inputs)
                     .map_err(|cause| cause.to_string())?;
                 let def = prepared.definition().clone();
                 (def, SlotCommit::Create(Box::new(prepared)))
             }
             Some(id) => {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(request.document)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(request.document)?;
                 let edited =
                     build_slot_definition(snapshot, &inputs).map_err(|cause| cause.to_string())?;
                 (edited.clone(), SlotCommit::Edit(id, Box::new(edited)))
@@ -252,39 +207,16 @@ impl<
             self.clear_extrusion_preview();
             return Ok(SlotOutcome::Ready(commit));
         }
-        match self.evaluate_slot_preview_scene(request, &commit) {
-            Ok(mut scene) => {
-                scene.triangles.extend(red_triangles);
-                self.extrusion_preview = Some((
-                    request.document,
-                    request.generation,
-                    scene,
-                    super::super::owner_extrusion_preview::PreviewKind::Replacement,
-                ));
-                self.part_scenes.invalidate_presentation();
-                Ok(SlotOutcome::Ready(commit))
-            }
-            Err(cause) => {
-                if !red_triangles.is_empty() {
-                    let scene = oblikovati_viewport::ViewportScene {
-                        background: [0.0, 0.0, 0.0],
-                        triangles: red_triangles,
-                    };
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Additive,
-                    ));
-                    self.part_scenes.invalidate_presentation();
-                    if request.direction_flipped {
-                        return Ok(SlotOutcome::UnchangedCut(cause));
-                    }
-                } else {
-                    self.clear_extrusion_preview();
-                }
-                Err(cause)
-            }
+        let eval_result = self.evaluate_slot_preview_scene(request, &commit);
+        match self.apply_cut_preview_result(
+            request.document,
+            request.generation,
+            request.direction_flipped,
+            red_triangles,
+            eval_result,
+        )? {
+            None => Ok(SlotOutcome::Ready(commit)),
+            Some(cause) => Ok(SlotOutcome::UnchangedCut(cause)),
         }
     }
 
@@ -293,46 +225,15 @@ impl<
         request: &GuiSlotRequest,
         commit: &SlotCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             SlotCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             SlotCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_slot(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_slot(candidate, id, edited.clone()))
             }
         }
     }
@@ -344,97 +245,42 @@ impl<
         face_key: &[u8],
         definition: &SlotDefinition,
     ) -> Result<Vec<oblikovati_viewport::ViewportTriangle>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let session = self.workspace_session(document)?;
         let mut resolved = definition
             .resolve(&session.snapshot().parameters)
             .map_err(|cause| cause.to_string())?;
-        let evaluation = self.part_scenes.current(session)?;
-        if let Some(oblikovati_model::feature::hole::HoleTerminationSurface::WorkPlane(plane_id)) =
-            resolved.termination_surface
-        {
-            use oblikovati_model::feature::work_plane::WorkPlaneResolver;
-            let frame = evaluation
-                .datum_evaluation()
-                .plane(plane_id)
-                .map_err(|cause| cause.to_string())?;
-            resolved.termination_work_plane = Some((frame.recipe().origin, frame.normal()));
-        }
-        for body in evaluation.ordered_bodies() {
-            let Ok(key) = body.body_reference_key(session.history(), guid) else {
-                continue;
-            };
-            if key != body_key {
-                continue;
-            }
-            let tris = body.slot_preview_triangles(
-                session.history(),
-                guid,
-                face_key,
-                &resolved,
-                crate::part_scene::DISPLAY_MESH,
-            )?;
-            return Ok(tris
-                .into_iter()
-                .map(|tri| oblikovati_viewport::ViewportTriangle {
-                    positions: tri.positions.map(|p| p.map(|c| c as f32)),
-                    normals: tri.normals.map(|ns| ns.map(|n| n.map(|c| c as f32))),
-                    color: CUT_PREVIEW_RED,
-                    face_index: None,
-                })
-                .collect());
-        }
-        Err("slot preview: source body not found".into())
+        self.body_cut_preview_triangles(
+            document,
+            body_key,
+            CUT_PREVIEW_RED,
+            "slot preview: source body not found",
+            |evaluation, body, history, guid| {
+                resolved.termination_work_plane = Self::resolve_termination_work_plane(
+                    evaluation,
+                    resolved.termination_surface.as_ref(),
+                )?;
+                body.slot_preview_triangles(
+                    history,
+                    guid,
+                    face_key,
+                    &resolved,
+                    crate::part_scene::DISPLAY_MESH,
+                )
+            },
+        )
     }
 
     fn resolve_slot_body_for_face(&self, document: u64, face: &[u8]) -> Result<Vec<u8>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.part_scenes.current(session)?;
-        for body in evaluation.ordered_bodies() {
-            let Ok(keys) = body.face_reference_keys(session.history(), guid) else {
-                continue;
-            };
-            if keys.iter().any(|k| k.as_slice() == face) {
-                return Ok(body.body_reference_key(session.history(), guid)?.to_vec());
-            }
-        }
-        Err("slot: expected a current solid face".into())
+        self.resolve_face_body_key(document, face, "slot: expected a current solid face")
     }
 
     fn commit_slot(&mut self, document: u64, commit: SlotCommit) -> Result<(), String> {
         match commit {
             SlotCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Slot",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Slot", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             SlotCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Slot",
-                    |snapshot, _| replace_slot(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Slot", |snapshot, _| replace_slot(snapshot, id, *definition))?;
             }
         }
         Ok(())

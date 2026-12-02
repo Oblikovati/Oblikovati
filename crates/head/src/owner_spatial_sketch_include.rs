@@ -8,8 +8,6 @@ pub(in crate::owner) use ops::{
     append_include_geometry_preview, append_spatial_included_curves, ray_hits_included_curve,
 };
 
-use super::super::parallel::reset_constraint_tools;
-use super::super::*;
 use crate::part_scene::pick_candidates::{PickCandidates, PickCoverage, PickTarget};
 use oblikovati_gui::{GuiSpatialIncludeGeometryState, GuiSpatialLastCommand};
 use oblikovati_model::{
@@ -83,15 +81,7 @@ impl SpatialIncludeGeometryToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn dispatch_spatial_include_geometry_action(
         &mut self,
         document: u64,
@@ -165,24 +155,7 @@ impl<
     }
 
     pub(in crate::owner) fn start_spatial_include_geometry(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.point.active = false;
-        st.point.clear_coords();
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        reset_constraint_tools(st);
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.include_geometry.active = true;
         st.include_geometry.hovered_edge_segments.clear();
         st.include_geometry.highlighted_edge_segments.clear();
@@ -280,53 +253,36 @@ impl<
         samples: Vec<[f64; 3]>,
         source_edge_key: Vec<u8>,
     ) -> Result<SketchEntityId, String> {
-        let curve_id = self
-            .files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Include Geometry", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let p0 = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                let p1 = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                let cid = ids
-                    .allocate_sketch_entity()
-                    .map_err(|cause| cause.to_string())?;
-                points.push(SpatialSketchPoint {
-                    id: p0,
-                    position: start,
-                });
-                points.push(SpatialSketchPoint {
-                    id: p1,
-                    position: end,
-                });
-                let mut included = current.included_curves().to_vec();
-                included.push(SpatialSketchIncludedCurve {
-                    id: cid,
-                    endpoints: [p0, p1],
-                    samples,
-                    source_edge_key,
-                    link_broken: false,
-                    construction: false,
-                });
-                let updated = current.with_points_and_included_curves(points, included)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(cid)
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(curve_id)
+        self.update_spatial_sketch_with(document, sketch_id, "Include Geometry", |current, ids| {
+            let mut points = current.points().to_vec();
+            let p0 = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            let p1 = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            let cid = ids
+                .allocate_sketch_entity()
+                .map_err(|cause| cause.to_string())?;
+            points.push(SpatialSketchPoint {
+                id: p0,
+                position: start,
+            });
+            points.push(SpatialSketchPoint {
+                id: p1,
+                position: end,
+            });
+            let mut included = current.included_curves().to_vec();
+            included.push(SpatialSketchIncludedCurve {
+                id: cid,
+                endpoints: [p0, p1],
+                samples,
+                source_edge_key,
+                link_broken: false,
+                construction: false,
+            });
+            Ok((current.with_points_and_included_curves(points, included)?, cid))
+        })
     }
 
     fn pick_solid_edge_target(
@@ -346,14 +302,7 @@ impl<
         let Some(PickTarget::Edge(feature, key)) = candidates.nearest()? else {
             return Ok(None);
         };
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let segments = self
             .part_scenes
             .edge_outline(session, guid, feature, &key)?;

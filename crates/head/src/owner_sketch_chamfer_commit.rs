@@ -3,7 +3,6 @@
 #[path = "owner_sketch_chamfer_dims.rs"]
 mod dims;
 
-use super::super::super::*;
 use super::{SketchChamferSession, SketchChamferState};
 use crate::HeadSketchEdit;
 use oblikovati_gui::GuiSketchChamferMethod;
@@ -23,15 +22,7 @@ pub(super) struct ValidatedChamfer {
     pub(super) history_entry: String,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn commit_sketch_chamfer(
         &mut self,
         tool: &mut SketchChamferState,
@@ -40,11 +31,7 @@ impl<
         let session_cfg = self.sketch_memory.chamfer.clone();
         let edit = tool.edit;
         let (ends, bound, validated) = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(edit.document)?;
             let snapshot = session.snapshot();
             let geometry = snapshot
                 .sketches
@@ -123,41 +110,12 @@ impl<
         edit: HeadSketchEdit,
         point_id: SketchEntityId,
     ) -> Result<Option<[SketchEntityId; 2]>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
-        let mut incident = Vec::new();
-        for line in geometry.lines() {
-            if line
-                .endpoints
-                .iter()
-                .any(|&ep| geometry.points_coincident(ep, point_id).unwrap_or(false))
-            {
-                incident.push(line.id);
-            }
-        }
-        if incident.len() == 2 {
-            Ok(Some([incident[0], incident[1]]))
-        } else {
-            Ok(None)
-        }
+        self.sketch_corner_at_point(edit, point_id)
     }
 }
 
 pub(super) fn evaluate_length_positive(snapshot: &DocumentSnapshot, expr: &str) -> Option<f64> {
-    let q = snapshot
-        .parameters
-        .evaluate_scalar_expression(expr.trim(), Dimension::Length)
-        .ok()?;
-    (q.value.is_finite() && q.value > 0.0).then_some(q.value)
+    crate::owner::sketch_interaction::sketch_shared::evaluate_length_positive(snapshot, expr)
 }
 
 pub(super) fn evaluate_angle_valid(snapshot: &DocumentSnapshot, expr: &str) -> Option<f64> {
@@ -221,16 +179,7 @@ fn validate_chamfer_inputs(
 }
 
 fn normalize_length_expr(snapshot: &DocumentSnapshot, raw: &str) -> String {
-    let trimmed = raw.trim();
-    if trimmed.parse::<f64>().is_ok() {
-        let unit = snapshot
-            .parameters
-            .units()
-            .preferred_name(Dimension::Length);
-        format!("{trimmed} {unit}")
-    } else {
-        trimmed.to_string()
-    }
+    crate::owner::sketch_interaction::sketch_shared::normalize_length_expr(snapshot, raw)
 }
 
 fn normalize_angle_expr(raw: &str) -> String {
@@ -260,39 +209,8 @@ fn matching_corner_ends(
     geometry: &Sketch2D,
     lines: [SketchEntityId; 2],
 ) -> Result<[SketchLineEnd; 2], String> {
-    if lines[0] == lines[1] {
-        return Err("Select two distinct lines".into());
-    }
-    let a = geometry
-        .line(lines[0])
-        .map_err(|cause| cause.to_string())?
-        .endpoints;
-    let b = geometry
-        .line(lines[1])
-        .map_err(|cause| cause.to_string())?
-        .endpoints;
-    for (i, pa) in a.into_iter().enumerate() {
-        for (j, pb) in b.into_iter().enumerate() {
-            if geometry
-                .points_coincident(pa, pb)
-                .map_err(|cause| cause.to_string())?
-            {
-                return Ok([
-                    if i == 0 {
-                        SketchLineEnd::First
-                    } else {
-                        SketchLineEnd::Last
-                    },
-                    if j == 0 {
-                        SketchLineEnd::First
-                    } else {
-                        SketchLineEnd::Last
-                    },
-                ]);
-            }
-        }
-    }
-    Err("Selected lines must meet at a corner".into())
+    crate::owner::sketch_interaction::sketch_shared::matching_sketch_line_ends(geometry, lines)?
+        .ok_or_else(|| "Selected lines must meet at a corner".into())
 }
 
 fn interior_corner_angle(

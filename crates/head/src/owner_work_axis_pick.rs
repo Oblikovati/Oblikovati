@@ -5,15 +5,7 @@ use oblikovati_gui::GuiWorkAxisMode;
 use oblikovati_martensite::AnalyticEdgeAxisKind;
 use oblikovati_model::{feature::work_axis::WorkAxisLine, sketch::SketchPlane};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_work_axis_geometry(
         &mut self,
         document: u64,
@@ -88,6 +80,18 @@ impl<
         Ok(Some(changed))
     }
 
+    fn pick_vertex_or_keep_prompt(
+        &mut self,
+        document: u64,
+        line: [[f64; 3]; 2],
+        vertex_tol: f64,
+    ) -> Result<bool, String> {
+        if let Some(point) = self.nearest_vertex_on_ray(document, line, vertex_tol)? {
+            return self.feed_work_axis_point(document, point);
+        }
+        self.keep_work_axis_prompt()
+    }
+
     fn pick_normal_plane_or_point(
         &mut self,
         document: u64,
@@ -96,16 +100,13 @@ impl<
         active: &ActiveWorkAxis,
     ) -> Result<bool, String> {
         if active.first_plane.is_some() {
-            if let Some(point) = self.nearest_vertex_on_ray(document, line, vertex_tol)? {
-                return self.feed_work_axis_point(document, point);
-            }
-            return self.keep_work_axis_prompt();
+            return self.pick_vertex_or_keep_prompt(document, line, vertex_tol);
         }
         if active.first_point.is_some() {
-            if let Some(plane) = self.nearest_plane_on_ray(document, line)? {
-                return self.feed_work_axis_plane(document, plane);
-            }
-            return self.keep_work_axis_prompt();
+            return match self.nearest_plane_on_ray(document, line)? {
+                Some(plane) => self.feed_work_axis_plane(document, plane),
+                None => self.keep_work_axis_prompt(),
+            };
         }
         if let Some(point) = self.nearest_vertex_on_ray(document, line, vertex_tol)? {
             return self.feed_work_axis_point(document, point);
@@ -125,21 +126,18 @@ impl<
         active: &ActiveWorkAxis,
     ) -> Result<bool, String> {
         if active.first_line.is_some() {
-            if let Some(point) = self.nearest_vertex_on_ray(document, line, vertex_tol)? {
-                return self.feed_work_axis_point(document, point);
-            }
-            return self.keep_work_axis_prompt();
+            return self.pick_vertex_or_keep_prompt(document, line, vertex_tol);
         }
         if active.first_point.is_some() {
-            if let Some(axis) = self.nearest_edge_axis_on_ray(
+            return match self.nearest_edge_axis_on_ray(
                 document,
                 line,
                 edge_tol,
                 Some(AnalyticEdgeAxisKind::Straight),
             )? {
-                return self.feed_work_axis_line(document, axis);
-            }
-            return self.keep_work_axis_prompt();
+                Some(axis) => self.feed_work_axis_line(document, axis),
+                None => self.keep_work_axis_prompt(),
+            };
         }
         if let Some(point) = self.nearest_vertex_on_ray(document, line, vertex_tol)? {
             return self.feed_work_axis_point(document, point);
@@ -177,29 +175,36 @@ impl<
         self.keep_work_axis_prompt()
     }
 
+    fn for_each_visible_body(
+        &self,
+        document: u64,
+        mut visit: impl FnMut(
+            &oblikovati_martensite::NamedSolid,
+            &oblikovati_model::history::DocumentEditHistory,
+            oblikovati_model::identity::DocumentGuid,
+        ) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let (session, guid) = self.workspace_session_and_guid(document)?;
+        let evaluation = self.part_scenes.current(session)?;
+        for (_, body) in evaluation.ordered_body_outputs() {
+            let key = body.body_reference_key(session.history(), guid)?;
+            let key_text: String = key.iter().map(|b| format!("{b:02x}")).collect();
+            if session.body_visible(&key_text) {
+                visit(body, session.history(), guid)?;
+            }
+        }
+        Ok(())
+    }
+
     fn nearest_vertex_on_ray(
         &self,
         document: u64,
         line: [[f64; 3]; 2],
         tolerance: f64,
     ) -> Result<Option<[f64; 3]>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.part_scenes.current(session)?;
         let mut best: Option<(f64, f64, [f64; 3])> = None;
-        for (_, body) in evaluation.ordered_body_outputs() {
-            let key = body.body_reference_key(session.history(), guid)?;
-            let key_text: String = key.iter().map(|b| format!("{b:02x}")).collect();
-            if !session.body_visible(&key_text) {
-                continue;
-            }
-            for hit in body.vertex_hits_on_ray(session.history(), guid, line, tolerance)? {
+        self.for_each_visible_body(document, |body, history, guid| {
+            for hit in body.vertex_hits_on_ray(history, guid, line, tolerance)? {
                 let better = best.is_none_or(|(dist, reach, _)| {
                     hit.distance < dist || (hit.distance == dist && hit.reach < reach)
                 });
@@ -207,7 +212,8 @@ impl<
                     best = Some((hit.distance, hit.reach, hit.position));
                 }
             }
-        }
+            Ok(())
+        })?;
         Ok(best.map(|(_, _, pos)| pos))
     }
 
@@ -218,27 +224,13 @@ impl<
         tolerance: f64,
         required_kind: Option<AnalyticEdgeAxisKind>,
     ) -> Result<Option<WorkAxisLine>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.part_scenes.current(session)?;
         let mut best: Option<(f64, f64, WorkAxisLine)> = None;
-        for (_, body) in evaluation.ordered_body_outputs() {
-            let key = body.body_reference_key(session.history(), guid)?;
-            let key_text: String = key.iter().map(|b| format!("{b:02x}")).collect();
-            if !session.body_visible(&key_text) {
-                continue;
-            }
-            for hit in body.edge_hits_on_ray(session.history(), guid, line, tolerance)? {
+        self.for_each_visible_body(document, |body, history, guid| {
+            for hit in body.edge_hits_on_ray(history, guid, line, tolerance)? {
                 if hit.distance > tolerance {
                     continue;
                 }
-                let Some(edge_axis) = body.edge_axis(session.history(), guid, &hit.key)? else {
+                let Some(edge_axis) = body.edge_axis(history, guid, &hit.key)? else {
                     continue;
                 };
                 if required_kind.is_some_and(|kind| edge_axis.kind != kind) {
@@ -251,7 +243,8 @@ impl<
                     best = Some((hit.distance, hit.reach, edge_axis.line));
                 }
             }
-        }
+            Ok(())
+        })?;
         Ok(best.map(|(_, _, axis)| axis))
     }
 
@@ -260,27 +253,14 @@ impl<
         document: u64,
         line: [[f64; 3]; 2],
     ) -> Result<Option<WorkAxisLine>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.part_scenes.current(session)?;
         let mut hits: Vec<(f64, Option<WorkAxisLine>)> = Vec::new();
-        for (_, body) in evaluation.ordered_body_outputs() {
-            let key = body.body_reference_key(session.history(), guid)?;
-            let key_text: String = key.iter().map(|b| format!("{b:02x}")).collect();
-            if !session.body_visible(&key_text) {
-                continue;
-            }
-            for (face_key, reach) in body.face_hits_on_line(session.history(), guid, line)? {
-                let axis = body.revolved_face_axis(session.history(), guid, &face_key)?;
+        self.for_each_visible_body(document, |body, history, guid| {
+            for (face_key, reach) in body.face_hits_on_line(history, guid, line)? {
+                let axis = body.revolved_face_axis(history, guid, &face_key)?;
                 hits.push((reach, axis));
             }
-        }
+            Ok(())
+        })?;
         hits.sort_by(|a, b| a.0.total_cmp(&b.0));
         Ok(hits.into_iter().next().and_then(|(_, axis)| axis))
     }
@@ -290,30 +270,17 @@ impl<
         document: u64,
         line: [[f64; 3]; 2],
     ) -> Result<Option<SketchPlane>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.part_scenes.current(session)?;
         let mut best: Option<(f64, SketchPlane)> = None;
-        for (_, body) in evaluation.ordered_body_outputs() {
-            let key = body.body_reference_key(session.history(), guid)?;
-            let key_text: String = key.iter().map(|b| format!("{b:02x}")).collect();
-            if !session.body_visible(&key_text) {
-                continue;
-            }
-            for (face_key, reach) in body.face_hits_on_line(session.history(), guid, line)? {
-                if let Ok(plane) = body.face_plane(session.history(), guid, &face_key)
+        self.for_each_visible_body(document, |body, history, guid| {
+            for (face_key, reach) in body.face_hits_on_line(history, guid, line)? {
+                if let Ok(plane) = body.face_plane(history, guid, &face_key)
                     && best.is_none_or(|(dist, _)| reach < dist)
                 {
                     best = Some((reach, plane));
                 }
             }
-        }
+            Ok(())
+        })?;
         Ok(best.map(|(_, plane)| plane))
     }
 }

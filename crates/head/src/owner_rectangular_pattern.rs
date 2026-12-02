@@ -5,7 +5,6 @@ mod pick;
 #[path = "owner_rectangular_pattern_seed.rs"]
 mod seed;
 
-use super::*;
 use oblikovati_automation::{
     PreparedRectangularPattern, build_rectangular_pattern_definition,
     prepare_rectangular_pattern_definition, replace_rectangular_pattern,
@@ -63,15 +62,7 @@ pub(in crate::owner) fn edit_seeds(
     seed::edit_seeds(snapshot)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_rectangular_pattern_preview(
         &self,
         document: u64,
@@ -219,16 +210,7 @@ impl<
         &self,
         request: &GuiRectangularPatternRequest,
     ) -> Result<(), String> {
-        self.require_browser_document(request.document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
-        if session.generation() != request.generation {
-            return Err("rectangular pattern: expected the current document generation".into());
-        }
-        Ok(())
+        self.require_document_generation(request.document, request.generation, "rectangular pattern")
     }
 
     fn preview_rectangular_pattern(
@@ -243,12 +225,7 @@ impl<
                 .clear();
             return Ok(PatternOutcome::Incomplete);
         }
-        let snapshot = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot();
+        let snapshot = self.workspace_snapshot(request.document)?;
         let inputs = seed::request_to_inputs(snapshot, request)?;
         let (commit, definition) = match request.feature {
             None => {
@@ -298,17 +275,13 @@ impl<
         });
         match self.evaluate_rectangular_pattern_preview_scene(request, &commit) {
             Ok(scene) => {
-                if request.preview_hidden {
-                    self.clear_extrusion_preview();
-                } else {
-                    self.extrusion_preview = Some((
-                        request.document,
-                        request.generation,
-                        scene,
-                        super::super::owner_extrusion_preview::PreviewKind::Additive,
-                    ));
-                    self.part_scenes.invalidate_presentation();
-                }
+                self.apply_optional_preview_scene(
+                    request.document,
+                    request.generation,
+                    request.preview_hidden,
+                    super::super::owner_extrusion_preview::PreviewKind::Additive,
+                    scene,
+                );
                 Ok(PatternOutcome::Ready {
                     commit,
                     occurrence_count,
@@ -376,46 +349,15 @@ impl<
         request: &GuiRectangularPatternRequest,
         commit: &PatternCommit,
     ) -> Result<oblikovati_viewport::ViewportScene, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(request.document)
-            .map_err(|cause| cause.to_string())?;
         match commit {
             PatternCommit::Create(prepared) => {
                 let cloned = (**prepared).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, ids| cloned.create(candidate, ids),
-                        |candidate, id| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_create_feature_scene(request.document, |candidate, ids| cloned.create(candidate, ids))
             }
             PatternCommit::Edit(id, definition) => {
                 let id = *id;
                 let edited = (**definition).clone();
-                let projection = session
-                    .preview_projected(
-                        |candidate, _| replace_rectangular_pattern(candidate, id, edited.clone()),
-                        |candidate, ()| {
-                            Ok(self.part_scenes.project_feature_edit(
-                                &self.files,
-                                request.document,
-                                candidate,
-                                id,
-                            ))
-                        },
-                    )
-                    .map_err(|cause| cause.to_string())?;
-                projection.map_err(|cause| cause.to_string())
+                self.preview_edit_feature_scene(request.document, id, |candidate, _| replace_rectangular_pattern(candidate, id, edited.clone()))
             }
         }
     }
@@ -427,24 +369,10 @@ impl<
     ) -> Result<(), String> {
         match commit {
             PatternCommit::Create(prepared) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Rectangular Pattern",
-                    |snapshot, ids| prepared.create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Rectangular Pattern", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             PatternCommit::Edit(id, definition) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Edit Rectangular Pattern",
-                    |snapshot, _| replace_rectangular_pattern(snapshot, id, *definition),
-                )
-                .map_err(|cause| cause.to_string())?;
+                self.commit_part_feature_edit(document, "Edit Rectangular Pattern", |snapshot, _| replace_rectangular_pattern(snapshot, id, *definition))?;
             }
         }
         Ok(())

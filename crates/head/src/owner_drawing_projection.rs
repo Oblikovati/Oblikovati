@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing display state follows the current drawing and referenced part generations.
-use super::*;
 use oblikovati_api::types::{
     DRAWING_VIEW_DETAIL, DRAWING_VIEW_SECTION, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
 };
@@ -23,15 +22,7 @@ pub(super) struct DrawingViewPreview {
     focus: oblikovati_session::workspace::WorkspaceFocusIdentity,
     projection: GuiDrawingProjection,
 }
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn gui_drawing_projections(
         &mut self,
     ) -> Result<BTreeMap<u64, GuiDrawingProjection>, String> {
@@ -39,11 +30,7 @@ impl<
         let mut outputs = BTreeMap::new();
         let ids = self.files.workspace().documents().to_vec();
         for id in ids {
-            let session = self
-                .files
-                .workspace()
-                .session(id)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(id)?;
             let generation = session.generation();
             let Some(drawing) = session.snapshot().drawing.clone() else {
                 continue;
@@ -111,12 +98,7 @@ impl<
             return Ok(changed);
         };
         let (source, _reference, _transient) = self.resolve_drawing_source(request)?;
-        let content = self
-            .files
-            .workspace()
-            .session(request.drawing)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let content = self.workspace_snapshot(request.drawing)?
             .drawing
             .clone()
             .ok_or("drawing preview: expected drawing content")?;
@@ -337,11 +319,7 @@ impl<
     }
 
     fn source_generation(&self, source: u64) -> Result<u64, String> {
-        Ok(self
-            .files
-            .workspace()
-            .session(source)
-            .map_err(|cause| cause.to_string())?
+        Ok(self.workspace_session(source)?
             .generation())
     }
 

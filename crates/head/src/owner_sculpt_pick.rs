@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport picking and red intersection-curve ribbon rendering for Sculpt (#3918).
-use super::*;
 use oblikovati_gui::{GuiSculptPick, GuiSculptPickKind};
 use oblikovati_martensite::{EvaluationFailure, NamedSolid};
 use oblikovati_model::{
@@ -10,15 +9,7 @@ use oblikovati_model::{
 };
 use oblikovati_viewport::ViewportTriangle;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_sculpt_geometry(
         &mut self,
         document: u64,
@@ -28,16 +19,10 @@ impl<
         if !self.create_features.sculpt.active {
             return Ok(None);
         }
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
+        let Some(picked) = self.pick_part_hit(document, ray, tolerance, [
             oblikovati_session::selection::SelectionKind::Face,
             oblikovati_session::selection::SelectionKind::Body,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
+        ])? else {
             return Ok(None);
         };
         let feature_id = match picked.target {
@@ -45,14 +30,7 @@ impl<
             | crate::part_scene::pick_candidates::PickTarget::Body(feature, _) => feature,
             _ => return Ok(None),
         };
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let eval = self.part_scenes.current(session)?;
         let Some(body) = eval.body(feature_id) else {
             return Ok(Some(false));

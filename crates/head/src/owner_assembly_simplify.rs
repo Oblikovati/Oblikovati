@@ -39,15 +39,7 @@ struct EvaluatedOccurrence {
     diagonal_cm: f64,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn assembly_simplify_command(
         &mut self,
         action: GuiSimplifyAction,
@@ -117,11 +109,7 @@ impl<
         let Some((occ_idx, _)) = best else {
             return Ok(Some(false));
         };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         self.create_features
             .simplify
@@ -172,12 +160,7 @@ impl<
         &mut self,
         document: u64,
     ) -> Result<Vec<EvaluatedOccurrence>, String> {
-        let rows = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let rows = self.workspace_snapshot(document)?
             .assembly
             .clone()
             .ok_or_else(|| format!("document {document}: expected an assembly"))?;
@@ -286,40 +269,31 @@ impl<
             self.part_scenes.invalidate_presentation();
             return;
         }
-        if request.envelope_mode != SimplifyEnvelopeMode::None {
-            let triangles = build_envelope_triangles(
+        let triangles = if request.envelope_mode != SimplifyEnvelopeMode::None {
+            Some(build_envelope_triangles(
                 request.envelope_mode,
                 request.envelope_type,
                 included,
                 combined_bounds,
-            );
-            self.extrusion_preview = Some((
-                request.document,
-                request.generation,
-                ViewportScene {
-                    background,
-                    triangles,
-                },
-                super::super::owner_extrusion_preview::PreviewKind::Replacement,
-            ));
-            self.part_scenes.invalidate_presentation();
-            return;
-        }
-        if excluded_any {
+            ))
+        } else if excluded_any {
             let mut triangles = Vec::new();
             for occ in included {
                 triangles.extend_from_slice(&occ.scene.triangles);
             }
-            self.extrusion_preview = Some((
+            Some(triangles)
+        } else {
+            None
+        };
+        if let Some(triangles) = triangles {
+            self.set_replacement_preview(
                 request.document,
                 request.generation,
                 ViewportScene {
                     background,
                     triangles,
                 },
-                super::super::owner_extrusion_preview::PreviewKind::Replacement,
-            ));
-            self.part_scenes.invalidate_presentation();
+            );
             return;
         }
         self.clear_extrusion_preview();
@@ -394,24 +368,12 @@ impl<
                 design_view: &request.design_view,
             };
             let prepared = {
-                let snapshot = self
-                    .files
-                    .workspace()
-                    .session(created)
-                    .map_err(|cause| cause.to_string())?
-                    .snapshot();
+                let snapshot = self.workspace_snapshot(created)?;
                 prepare_derived_part_definition(snapshot, inputs)
                     .map_err(|cause| cause.to_string())?
             };
             self.files.sync_derived_sources(created, &[&stored_path])?;
-            oblikovati_automation::edit_part_with_checkpoints(
-                &mut self.files,
-                &mut self.part_scenes,
-                created,
-                "Simplify",
-                |snapshot, ids| prepared.create(snapshot, ids),
-            )
-            .map_err(|cause| cause.to_string())?;
+            self.commit_part_feature_edit(created, "Simplify", |snapshot, ids| prepared.create(snapshot, ids))?;
         }
         let asm = &mut self.create_features.simplify.assembly;
         asm.active = false;

@@ -32,15 +32,7 @@ pub(in crate::owner) struct BlockDialogState {
     pub(in crate::owner) last_circle_tool: Option<GuiSketchTool>,
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn handle_sketch_block_action(
         &mut self,
         action: &GuiSketchBlockAction,
@@ -92,11 +84,7 @@ impl<
             .filter(|edit| Some(*edit) == self.block_selection)
             .ok_or("create block: expected the active block selection")?;
         let (entities, duplicate) = {
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(edit.document)?;
             let duplicate = session
                 .snapshot()
                 .sketches
@@ -179,17 +167,7 @@ impl<
         cursor: [f64; 2],
         window: &dyn HeadWindow,
     ) -> Result<[f64; 2], String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(edit)?;
         let positions: Vec<[f64; 2]> = geometry.points().iter().map(|pt| pt.position).collect();
         let pixels = window.sketch_pixels(edit.plane, &positions)?;
         let mut best: Option<(f64, [f64; 2])> = None;
@@ -212,11 +190,7 @@ impl<
         let edit = self
             .active_sketch_edit()
             .ok_or("Edit Block: expected an active sketch")?;
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         if !session
             .snapshot()
             .sketches

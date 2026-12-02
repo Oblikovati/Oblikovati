@@ -14,7 +14,7 @@ use oblikovati_session::{
         can_append_to_offset_chain, offset_chain_for_seed, pointer_offset_distance,
     },
 };
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey};
+use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportPhysicalKey};
 
 const SNAP_REACH_PX: f64 = 12.0;
 
@@ -43,15 +43,7 @@ pub(super) fn parse_offset_distance_cm(raw: &str) -> Option<f64> {
     Some(value * scale_to_cm)
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn process_sketch_offset(
         &mut self,
         mut tool: Box<SketchOffsetState>,
@@ -104,17 +96,7 @@ impl<
         };
         let loop_select = self.sketch_memory.offset_loop_select;
         let next_selection = {
-            let session = self
-                .files
-                .workspace()
-                .session(tool.edit.document)
-                .map_err(|cause| cause.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(tool.edit.sketch)
-                .map_err(|cause| cause.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(tool.edit)?;
             if loop_select {
                 let chain = offset_chain_for_seed(geometry, hit.entity, true);
                 if chain.is_empty() {
@@ -235,17 +217,7 @@ impl<
             tool.typed_invalid = false;
             parsed
         } else {
-            let session = self
-                .files
-                .workspace()
-                .session(tool.edit.document)
-                .map_err(|cause| cause.to_string())?;
-            let geometry = session
-                .snapshot()
-                .sketches
-                .get(tool.edit.sketch)
-                .map_err(|cause| cause.to_string())?
-                .geometry();
+            let geometry = self.sketch_geometry(tool.edit)?;
             match pointer_offset_distance(geometry, &tool.selected_curves, side_point) {
                 Some(d) if d > 1e-6 => d,
                 _ => return Ok(true),
@@ -291,17 +263,7 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<Option<[f64; 2]>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(tool.edit)?;
         let mut best: Option<(f64, [f64; 2])> = None;
         for pt in geometry.points() {
             if let Ok(px) = window.sketch_pixel(tool.edit.plane, pt.position) {
@@ -336,15 +298,5 @@ impl<
 }
 
 fn is_cancel_event(event: &ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::sketch_interaction::sketch_shared::is_cancel_or_escape(*event)
 }

@@ -2,17 +2,8 @@
 //! Apply model browser selections and representation commands.
 #[path = "owner_browser/delete.rs"]
 mod delete;
-use super::*;
 use oblikovati_session::selection::SelectionClickMode;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn browser_choice(
         &mut self,
         document: u64,
@@ -259,12 +250,7 @@ impl<
         }
         if let BodyVisible { key, visible } = choice {
             use oblikovati_api::contract::PartDesignView as _;
-            let active = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?
-                .snapshot()
+            let active = self.workspace_snapshot(document)?
                 .part_design_views
                 .as_ref()
                 .and_then(|views| views.active())

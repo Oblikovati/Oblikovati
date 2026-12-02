@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
 use crate::sketch_geometric::SketchGeometricState;
 use oblikovati_api::{
     client::Client,
@@ -7,15 +6,7 @@ use oblikovati_api::{
 };
 use oblikovati_model::document_sketch::DocumentSketches;
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn apply_geometric_requests(
         &mut self,
         tool: &mut SketchGeometricState,
@@ -25,12 +16,7 @@ impl<
             return self.add_geometric_requests(requests);
         }
         self.require_edit_document(tool.edit.document)?;
-        let before = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?
-            .snapshot()
+        let before = self.workspace_snapshot(tool.edit.document)?
             .sketches
             .clone();
         Client::new(self.document_host())
@@ -75,11 +61,7 @@ impl<
         tool: &mut SketchGeometricState,
         before: &DocumentSketches,
     ) -> Result<(), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         // #3828: a commit veto already aborts the group; a constructor refusal does not.
         if session.in_transaction() {
             Client::new(self.document_host())
@@ -87,11 +69,7 @@ impl<
                 .abort()
                 .map_err(|cause| cause.to_string())?;
         }
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(tool.edit.document)?;
         if !session.snapshot().sketches.same_recipe(before) {
             return Err(format!(
                 "Fix rollback document {}: expected the original sketch recipes",

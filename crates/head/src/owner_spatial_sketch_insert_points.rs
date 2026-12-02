@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner actions for 3D Sketch Insert -> Points (`OpenInsertPoints` / `ImportPoints`).
-use super::*;
 use oblikovati_gui::GuiSpatialSketchAction;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -10,15 +9,7 @@ use oblikovati_model::{
     },
 };
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn spatial_insert_points_action(
         &mut self,
         document: u64,
@@ -71,75 +62,60 @@ impl<
             .point
             .center_point_mode;
         let construction = false;
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Import Points", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut points = current.points().to_vec();
-                let mut lines = current.lines().to_vec();
-                let mut center_points = current.center_points().to_vec();
-                let mut added_ids = Vec::with_capacity(coords.len());
-                for position in coords {
-                    let id = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    points.push(SpatialSketchPoint { id, position });
-                    if mode == SpatialPointImportMode::CreatePoints && is_center {
-                        center_points.push(id);
-                    }
-                    added_ids.push(id);
-                }
-                let updated = match mode {
-                    SpatialPointImportMode::CreatePoints => {
-                        let arcs = current.arcs().to_vec();
-                        current.with_arcs_and_points(points, arcs, center_points)?
-                    }
-                    SpatialPointImportMode::CreateLines => {
-                        for pair in added_ids.windows(2) {
-                            let id = ids
-                                .allocate_sketch_entity()
-                                .map_err(|cause| cause.to_string())?;
-                            lines.push(SpatialSketchLine {
-                                id,
-                                endpoints: [pair[0], pair[1]],
-                                construction,
-                            });
-                        }
-                        let constraints = current.constraints().to_vec();
-                        let lengths = current.length_annotations().to_vec();
-                        current.with_lines_and_constraints(points, lines, constraints, lengths)?
-                    }
-                    SpatialPointImportMode::CreateSpline => {
-                        let mut splines = current.splines().to_vec();
-                        if added_ids.len() >= 3 {
-                            let id = ids
-                                .allocate_sketch_entity()
-                                .map_err(|cause| cause.to_string())?;
-                            splines.push(SpatialSketchControlVertexSpline {
-                                id,
-                                control_vertices: added_ids,
-                                kind: oblikovati_model::spatial_sketch::SpatialSplineKind::ControlVertex,
-                                construction,
-                                polygon_visible: true,
-                            });
-                        }
-                        current.with_splines_and_points(points, splines)?
-                    }
-                };
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
+        self.update_spatial_sketch_with(document, sketch_id, "Import Points", |current, ids| {
+            let mut points = current.points().to_vec();
+            let mut lines = current.lines().to_vec();
+            let mut center_points = current.center_points().to_vec();
+            let mut added_ids = Vec::with_capacity(coords.len());
+            for position in coords {
+                let id = ids
+                    .allocate_sketch_entity()
                     .map_err(|cause| cause.to_string())?;
-                Ok::<_, String>(())
-            })
-            .map_err(|cause| cause.to_string())?;
-        self.part_scenes.invalidate_presentation();
-        Ok(true)
+                points.push(SpatialSketchPoint { id, position });
+                if mode == SpatialPointImportMode::CreatePoints && is_center {
+                    center_points.push(id);
+                }
+                added_ids.push(id);
+            }
+            let updated = match mode {
+                SpatialPointImportMode::CreatePoints => {
+                    let arcs = current.arcs().to_vec();
+                    current.with_arcs_and_points(points, arcs, center_points)?
+                }
+                SpatialPointImportMode::CreateLines => {
+                    for pair in added_ids.windows(2) {
+                        let id = ids
+                            .allocate_sketch_entity()
+                            .map_err(|cause| cause.to_string())?;
+                        lines.push(SpatialSketchLine {
+                            id,
+                            endpoints: [pair[0], pair[1]],
+                            construction,
+                        });
+                    }
+                    let constraints = current.constraints().to_vec();
+                    let lengths = current.length_annotations().to_vec();
+                    current.with_lines_and_constraints(points, lines, constraints, lengths)?
+                }
+                SpatialPointImportMode::CreateSpline => {
+                    let mut splines = current.splines().to_vec();
+                    if added_ids.len() >= 3 {
+                        let id = ids
+                            .allocate_sketch_entity()
+                            .map_err(|cause| cause.to_string())?;
+                        splines.push(SpatialSketchControlVertexSpline {
+                            id,
+                            control_vertices: added_ids,
+                            kind: oblikovati_model::spatial_sketch::SpatialSplineKind::ControlVertex,
+                            construction,
+                            polygon_visible: true,
+                        });
+                    }
+                    current.with_splines_and_points(points, splines)?
+                }
+            };
+            Ok((updated, true))
+        })
     }
 }
 

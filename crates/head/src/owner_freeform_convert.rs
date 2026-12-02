@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DesktopOwner state, planar face picking, live subdivided preview, and commit for Freeform Convert (#3918).
-use super::super::*;
 use super::plane_mesh::build_freeform_plane_preview_triangles;
-use oblikovati_automation::{append_freeform_primitive, prepare_freeform_plane};
+use oblikovati_automation::prepare_freeform_plane;
 use oblikovati_gui::{
     GuiFreeformConvertAction, GuiFreeformConvertPick, GuiFreeformConvertPreview,
     GuiFreeformConvertPreviewState, GuiFreeformConvertRequest, GuiFreeformConvertSpacing,
@@ -11,7 +10,7 @@ use oblikovati_model::feature::{
     freeform::{FreeformPlaneSpec, FreeformPrimitive},
     work_plane::{WorkPlaneFaceReference, WorkPlaneReference},
 };
-use oblikovati_viewport::{ViewportScene, ViewportTriangle};
+use oblikovati_viewport::ViewportTriangle;
 
 pub(in crate::owner) struct FreeformConvertPreview {
     pub(super) request: GuiFreeformConvertRequest,
@@ -33,15 +32,7 @@ impl FreeformConvertOwnerState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn gui_freeform_convert_preview(
         &self,
         document: u64,
@@ -124,11 +115,7 @@ impl<
         else {
             return Ok(Some(false));
         };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         let face_ref = WorkPlaneReference::Face(WorkPlaneFaceReference::new(key)?);
         let state = &mut self.create_features.freeform.convert;
@@ -151,14 +138,7 @@ impl<
         document: u64,
         face_key: &[u8],
     ) -> Result<Option<([f64; 2], f64, f64)>, String> {
-        let workspace = self.files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
+        let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
         for body in evaluation.ordered_bodies() {
             let Ok(plane) = body.face_plane(session.history(), guid, face_key) else {
@@ -210,13 +190,7 @@ impl<
             let mut sheet = build_freeform_plane_preview_triangles(&plane, &spec);
             lift_triangles(&mut sheet, plane.normal(), 0.008);
             triangles.extend(sheet);
-            let scene = ViewportScene {
-                background: self.part_background(),
-                triangles,
-            };
-            let kind = super::super::super::owner_extrusion_preview::PreviewKind::Additive;
-            self.extrusion_preview = Some((request.document, request.generation, scene, kind));
-            self.part_scenes.invalidate_presentation();
+            self.set_additive_freeform_preview(request.document, request.generation, triangles);
             Ok(())
         });
         if result.is_err() {
@@ -236,49 +210,12 @@ impl<
         let spec = request_to_plane_spec(request);
         spec.validate()?;
         let document = request.document;
-        let active_form = self.active_freeform_for(document);
-        let form_id = match active_form {
-            None => {
-                let prepared = {
-                    let session = self
-                        .files
-                        .workspace()
-                        .session(document)
-                        .map_err(|cause| cause.to_string())?;
-                    prepare_freeform_plane(session.snapshot(), spec, false)
-                        .map_err(|cause| cause.to_string())?
-                };
-                let label = format!("Create {}", prepared.name());
-                let (id, _) = oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    &label,
-                    |snapshot, ids| prepared.clone().create(snapshot, ids),
-                )
-                .map_err(|cause| cause.to_string())?;
-                self.create_features.freeform.active_form = Some((document, id));
-                id
-            }
-            Some(existing_id) => {
-                oblikovati_automation::edit_part_with_checkpoints(
-                    &mut self.files,
-                    &mut self.part_scenes,
-                    document,
-                    "Convert to Freeform",
-                    |snapshot, _| {
-                        append_freeform_primitive(
-                            snapshot,
-                            existing_id,
-                            FreeformPrimitive::Plane(spec.clone()),
-                        )
-                        .map(|_| ())
-                    },
-                )
-                .map_err(|cause| cause.to_string())?;
-                existing_id
-            }
-        };
+        let form_id = self.commit_freeform_primitive_or_create(
+            document,
+            "Convert to Freeform",
+            FreeformPrimitive::Plane(spec.clone()),
+            |snapshot| prepare_freeform_plane(snapshot, spec, false).map_err(|cause| cause.to_string()),
+        )?;
         self.create_features.freeform.convert.clear_draft();
         self.create_features.freeform.active_form = Some((document, form_id));
         self.refresh_active_freeform_overlay()?;
@@ -332,6 +269,4 @@ pub(super) fn lift_triangles(tris: &mut [ViewportTriangle], normal: [f64; 3], li
     }
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use super::shared::dot3;

@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Apply desktop extrusion requests through the public typed feature command.
-use super::*;
 #[path = "owner_extrusion_profile_hover.rs"]
 pub(crate) mod owner_extrusion_profile_hover;
 pub(super) use owner_extrusion_profile_hover::ExtrusionProfileHover as ProfileHover;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Configure one policy for preview, feature creation and replay.
     /// Example: `owner.with_extrusion_policy(policy)?`.
     pub fn with_extrusion_policy(
@@ -37,11 +28,7 @@ impl<
                 "extrude document {document}: expected the active document"
             ));
         }
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let evaluated = oblikovati_automation::evaluated_extrude_distance(snapshot, distance);
         let engineering = evaluated.as_ref().ok().map(|&length| {
@@ -224,11 +211,7 @@ impl<
         body_name: Option<&str>,
         keep_sketch: bool,
     ) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(draft.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(draft.document)?;
         if self.extrusion_draft_preview.as_ref() != Some(draft)
             || draft.generation != Some(session.generation())
         {
@@ -288,11 +271,7 @@ impl<
         draft: &oblikovati_gui::GuiExtrudePreview,
         _request: &oblikovati_api::wire::featureargs::Extrude,
     ) -> Result<oblikovati_automation::PreparedExtrusion, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(draft.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(draft.document)?;
         if draft.generation != Some(session.generation())
             || session.in_transaction()
             || draft.operation.is_some()

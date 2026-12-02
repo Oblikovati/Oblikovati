@@ -46,15 +46,7 @@ impl LoftPlacement {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn commit_loft(&mut self, document: u64) -> Result<bool, String> {
         if let Some(draft) = self.loft_selection.as_ref().filter(|draft| {
             draft.document == document
@@ -245,11 +237,7 @@ impl<
         let datums = self
             .part_scenes
             .datum_evaluation(&mut self.files, document)?;
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         loft_definition(snapshot, feature)
             .map_err(|cause| cause.to_string())?
@@ -292,11 +280,7 @@ impl<
         ) -> Result<FeatureId, oblikovati_api::Error>,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
-        let current = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let current = self.workspace_session(document)?
             .generation();
         if generation != current {
             return Err("Loft edit belongs to an earlier document generation.".into());
@@ -354,11 +338,7 @@ impl<
     }
 
     fn placed_draft(&mut self, document: u64) -> Result<Option<&mut LoftSelection>, String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         Ok(self
             .loft_selection

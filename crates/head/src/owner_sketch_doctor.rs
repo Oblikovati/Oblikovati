@@ -11,19 +11,9 @@ use oblikovati_gui::{
 };
 use oblikovati_model::sketch::SketchEntityId;
 use oblikovati_session::selection::{SelectionClickMode, SketchPickTarget};
-use oblikovati_viewport::{
-    ViewportButton, ViewportEvent, ViewportInput, ViewportKey, ViewportPhysicalKey,
-};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     /// Dispatch a Sketch Diagnostics or Close Loop action from the GUI.
     pub fn sketch_doctor_from_gui(
         &mut self,
@@ -156,17 +146,7 @@ impl<
             return Ok(());
         };
         let (edit, checks) = (tool.edit, tool.checks);
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(edit)?;
         let findings = diagnose_sketch(geometry, checks);
         if let Some(SketchToolState::SketchDoctor(tool)) = self.sketch_tool.as_mut() {
             tool.findings = findings;
@@ -338,17 +318,7 @@ impl<
         pixel: [i32; 2],
         window: &dyn HeadWindow,
     ) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|cause| cause.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|cause| cause.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(tool.edit)?;
         let curves = super::sketch_picking::curve_context_candidates(
             geometry,
             tool.edit.plane,
@@ -372,17 +342,7 @@ impl<
 }
 
 fn is_cancel_event(event: ViewportEvent) -> bool {
-    matches!(
-        event,
-        ViewportEvent::Input(ViewportInput::Key {
-            key: ViewportKey::Cancel,
-            pressed: true,
-        }) | ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key: ViewportPhysicalKey::Escape,
-            pressed: true,
-            ..
-        })
-    )
+    crate::owner::owner_shared::is_cancel_key(event)
 }
 
 fn left_press_pixel(event: ViewportEvent) -> Option<[i32; 2]> {

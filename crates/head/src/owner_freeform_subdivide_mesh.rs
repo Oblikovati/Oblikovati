@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Freeform control-cage face subdivision (Simple & Exact), ray picking, and display mesh (#3918).
 use super::mesh::{
-    FREEFORM_PURPLE, FREEFORM_PURPLE_TRANSLUCENT, SUBDIVISION_LINE_COLOR,
-    TRANSLUCENT_MESH_LINE_COLOR, build_box_control_cage, catmull_clark_step, local_to_world,
-    ordered, push_quad_triangles, push_subdivision_grid_lines, push_symmetry_planes,
+    FREEFORM_PURPLE, FREEFORM_PURPLE_TRANSLUCENT, SUBDIVISION_LINE_COLOR, build_box_control_cage,
+    local_to_world, ordered, push_catmull_clark_surface, push_quad_triangles,
+    push_subdivision_grid_lines, push_symmetry_planes,
 };
+use super::shared::ray_triangle_hit;
 use oblikovati_gui::GuiFreeformSubdivideMode;
 use oblikovati_model::{feature::freeform::FreeformBoxSpec, sketch::SketchPlane};
 use oblikovati_viewport::ViewportTriangle;
@@ -201,30 +202,13 @@ pub(super) fn build_cage_display_triangles(
     };
     let mut triangles = Vec::new();
     if smooth {
-        let (v1, q1) = catmull_clark_step(&cage.verts, &cage.quads);
-        let (v2, q2) = catmull_clark_step(&v1, &q1);
-        let world_verts: Vec<[f64; 3]> = v2.iter().copied().map(to_world).collect();
-        for quad in &q2 {
-            push_quad_triangles(&mut triangles, &world_verts, *quad, surface_color);
-        }
-        push_subdivision_grid_lines(
+        let (v1, q1) = push_catmull_clark_surface(
             &mut triangles,
-            &v1,
-            &q1,
-            0.025,
-            SUBDIVISION_LINE_COLOR,
-            to_world,
+            &cage.verts,
+            &cage.quads,
+            translucent,
+            &to_world,
         );
-        if translucent {
-            push_subdivision_grid_lines(
-                &mut triangles,
-                &v2,
-                &q2,
-                0.015,
-                TRANSLUCENT_MESH_LINE_COLOR,
-                to_world,
-            );
-        }
         if !preview_highlight_quads.is_empty() {
             let mut hi_q1 = Vec::with_capacity(preview_highlight_quads.len() * 4);
             for &fi in preview_highlight_quads {
@@ -302,42 +286,7 @@ pub(super) fn pick_cage_face(
 }
 
 fn intersect_ray_triangle(orig: [f64; 3], dir: [f64; 3], tri: [[f64; 3]; 3]) -> Option<f64> {
-    let e1 = sub3(tri[1], tri[0]);
-    let e2 = sub3(tri[2], tri[0]);
-    let h = cross3(dir, e2);
-    let a = dot3(e1, h);
-    if a.abs() <= 1e-9 {
-        return None;
-    }
-    let f = 1.0 / a;
-    let s = sub3(orig, tri[0]);
-    let u = f * dot3(s, h);
-    if !(0.0..=1.0).contains(&u) {
-        return None;
-    }
-    let q = cross3(s, e1);
-    let v = f * dot3(dir, q);
-    if v < 0.0 || u + v > 1.0 {
-        return None;
-    }
-    let t = f * dot3(e2, q);
-    (t > 1e-6 && t.is_finite()).then_some(t)
-}
-
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
+    ray_triangle_hit(orig, dir, tri)
 }
 
 #[cfg(test)]

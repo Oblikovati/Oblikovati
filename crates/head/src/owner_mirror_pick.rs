@@ -1,19 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser and viewport picking for Part Pattern Mirror (features, solids, surfaces, planes, #3918).
 use super::seed;
-use crate::owner::*;
 use oblikovati_gui::{GuiMirrorPick, GuiMirrorPickKind, GuiMirrorPickTarget, GuiMirrorPlaneRef};
 use oblikovati_model::feature::{FeatureId, work_plane::WorkPlaneResolver};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn handle_mirror_browser_feature(
         &mut self,
         document: u64,
@@ -119,11 +110,7 @@ impl<
     }
 
     fn record_mirror_pick(&mut self, document: u64, kind: GuiMirrorPickKind) -> Result<(), String> {
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
+        let generation = self.workspace_session(document)?
             .generation();
         self.create_features.mirror.pick_seq =
             self.create_features.mirror.pick_seq.saturating_add(1);
@@ -142,20 +129,7 @@ impl<
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<GuiMirrorPickKind>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Body,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Body(_, hex_key) = picked.target else {
-            return Ok(None);
-        };
+        let Some(hex_key) = self.pick_part_body_hex(document, ray, tolerance)? else { return Ok(None); };
         let body = seed::decode_hex(&hex_key)?;
         let label = self.solid_label_for_key(document, &hex_key);
         Ok(Some(GuiMirrorPickKind::Solid { body, label }))
@@ -167,15 +141,9 @@ impl<
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<GuiMirrorPickKind>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
+        let Some(picked) = self.pick_part_hit(document, ray, tolerance, [
             oblikovati_session::selection::SelectionKind::Body,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
+        ])? else {
             return Ok(None);
         };
         let crate::part_scene::pick_candidates::PickTarget::Body(feature, _) = picked.target else {
@@ -211,14 +179,7 @@ impl<
                 self.work_plane_pick_for_feature(document, feature)
             }
             crate::part_scene::pick_candidates::PickTarget::Face(feature, face_key) => {
-                let workspace = self.files.workspace();
-                let session = workspace
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
-                let guid = workspace
-                    .identity(document)
-                    .map_err(|cause| cause.to_string())?
-                    .internal_name;
+                let (session, guid) = self.workspace_session_and_guid(document)?;
                 let evaluation = self.part_scenes.current(session)?;
                 let Some(body) = evaluation.body(feature) else {
                     return Ok(None);
@@ -245,19 +206,8 @@ impl<
         ray: [[f64; 3]; 2],
         tolerance: Option<f64>,
     ) -> Result<Option<GuiMirrorPickKind>, String> {
-        let allowed = oblikovati_session::selection::SelectionFilter::only([
-            oblikovati_session::selection::SelectionKind::Face,
-        ]);
-        let candidates = self
-            .part_scenes
-            .part_candidates(&self.files, document, ray, &allowed)?;
-        let Ok(Some(picked)) =
-            candidates.resolve_hit(&allowed, &self.ambient_selection, tolerance.unwrap_or(0.0))
-        else {
-            return Ok(None);
-        };
-        let crate::part_scene::pick_candidates::PickTarget::Face(owner_feature, face_key) =
-            picked.target
+        let Some((owner_feature, face_key)) =
+            self.pick_part_face_with_owner(document, ray, tolerance)?
         else {
             return Ok(None);
         };
@@ -273,11 +223,7 @@ impl<
     }
 
     fn feature_produces_surface(&self, document: u64, feature: FeatureId) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let evaluation = self.part_scenes.current(session)?;
         Ok(evaluation
             .bodies_for_feature(feature)
@@ -310,21 +256,12 @@ impl<
         document: u64,
         feature: FeatureId,
     ) -> Result<Option<GuiMirrorPickKind>, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let evaluated = self.part_scenes.current(session)?.datum_evaluation();
         let Ok(plane) = evaluated.plane(feature) else {
             return Ok(None);
         };
-        let label = session
-            .snapshot()
-            .work_geometry
-            .get(feature)
-            .map(|f| f.name().to_string())
-            .unwrap_or_else(|_| format!("Work Plane{}", feature.0));
+        let label = self.work_geometry_feature_label(document, feature, "Work Plane")?;
         Ok(Some(GuiMirrorPickKind::Plane {
             plane_ref: GuiMirrorPlaneRef::WorkPlane(feature),
             origin: plane.recipe().origin,

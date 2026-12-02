@@ -5,15 +5,7 @@ pub(super) mod geometry_format;
 pub(super) mod points_import;
 use super::*;
 use oblikovati_model::sketch::SketchCurveFormat;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn toggle_gui_sketch_format(
         &mut self,
         format: SketchCurveFormat,
@@ -52,11 +44,7 @@ impl<
         Ok(true)
     }
     fn has_live_format_picks(&self, edit: crate::HeadSketchEdit) -> Result<bool, String> {
-        let session = self
-            .files
-            .workspace()
-            .session(edit.document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(edit.document)?;
         Ok(!session.selected_sketch_picks(edit.sketch).is_empty())
     }
     pub(super) fn gui_sketch_format_available(&self) -> bool {
@@ -121,11 +109,7 @@ impl<
         };
         let target = self.sketch_memory.context.as_ref().and_then(|c| c.point);
         let Some((point, is_center)) = ({
-            let session = self
-                .files
-                .workspace()
-                .session(edit.document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(edit.document)?;
             let geometry = session
                 .snapshot()
                 .sketches

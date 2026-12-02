@@ -1,88 +1,39 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Constraint policy evaluation, angle parsing, preview, and commit for 2D Sketch Rotate.
-use super::super::super::*;
 use super::{RotateStage, SketchRotateState};
 use oblikovati_gui::{GuiSketchRotateDimPolicy, GuiSketchRotateGeomPolicy};
 use oblikovati_model::{
     parameter::ParameterCollection,
     quantity::Dimension,
     sketch::{
-        PlanarConstraint, Sketch2D, SketchConstraintId, SketchCopyOperation, SketchEntityId,
-        SketchSelectionTransform,
+        Sketch2D, SketchConstraintId, SketchCopyOperation, SketchEntityId, SketchSelectionTransform,
     },
 };
 use oblikovati_viewport::ViewportSketchPreview;
-use std::collections::BTreeSet;
 
 /// Return geometric constraints that block rotating the selected entities rigidly.
 pub(super) fn blocking_rotate_constraints(
     geometry: &Sketch2D,
     entities: &[SketchEntityId],
 ) -> (Vec<SketchConstraintId>, bool) {
-    let entity_set: BTreeSet<SketchEntityId> = entities.iter().copied().collect();
-    let mut points = BTreeSet::new();
-    let index = geometry.read_index();
-    for &entity in entities {
-        if geometry.point(entity).is_ok() {
-            points.insert(entity);
-        }
-        if let Ok(entry) = index.entity(entity) {
-            points.extend(entry.points());
-        }
-    }
+    let (entity_set, points) =
+        crate::owner::owner_shared::collect_selected_sketch_points(geometry, entities);
     let blocking = geometry
         .constraints()
         .iter()
-        .filter(|c| constraint_blocks_rotation(&c.relation, geometry, &entity_set, &points))
+        .filter(|c| {
+            crate::owner::owner_shared::constraint_blocks_sketch_transform(
+                &c.relation,
+                geometry,
+                &entity_set,
+                &points,
+                true,
+            )
+        })
         .map(|c| c.id)
         .collect();
     let has_shared = geometry.has_shared_points_with_unselected(entities);
     (blocking, has_shared)
-}
-
-fn constraint_blocks_rotation(
-    relation: &PlanarConstraint,
-    geometry: &Sketch2D,
-    entities: &BTreeSet<SketchEntityId>,
-    points: &BTreeSet<SketchEntityId>,
-) -> bool {
-    match relation {
-        PlanarConstraint::Fix { point, .. } => points.contains(point),
-        PlanarConstraint::Ground { points: grounded } => {
-            grounded.iter().any(|p| points.contains(&p.id))
-        }
-        PlanarConstraint::FixCircle { circle, .. } => {
-            entities.contains(circle)
-                || geometry
-                    .circle(*circle)
-                    .is_ok_and(|shape| points.contains(&shape.center))
-        }
-        PlanarConstraint::LineHorizontal { line } | PlanarConstraint::LineVertical { line } => {
-            entities.contains(line)
-        }
-        PlanarConstraint::EllipseAxisAlignment { ellipse, .. } => entities.contains(ellipse),
-        PlanarConstraint::Coincident { points: [a, b] } => points.contains(a) ^ points.contains(b),
-        PlanarConstraint::Horizontal { points: [a, b] }
-        | PlanarConstraint::Vertical { points: [a, b] } => points.contains(a) || points.contains(b),
-        PlanarConstraint::Lines { lines: [a, b], .. } => {
-            entities.contains(a) ^ entities.contains(b)
-        }
-        PlanarConstraint::PointOnLine { point, line }
-        | PlanarConstraint::Midpoint { point, line } => {
-            points.contains(point) ^ entities.contains(line)
-        }
-        PlanarConstraint::PointOnCircularCurve { point, curve } => {
-            points.contains(point) ^ entities.contains(curve)
-        }
-        PlanarConstraint::Concentric { curves: [a, b] }
-        | PlanarConstraint::EqualRadius { curves: [a, b] } => {
-            entities.contains(a) ^ entities.contains(b)
-        }
-        PlanarConstraint::LineTangent { line, curve, .. } => {
-            entities.contains(line) ^ entities.contains(curve)
-        }
-        _ => false,
-    }
 }
 
 pub(super) fn evaluate_rotate_angle(
@@ -121,15 +72,7 @@ fn parse_angle_radians(parameters: &ParameterCollection<u64>, source: &str) -> O
     None
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn enter_rotate_center(
         &mut self,
         tool: &mut SketchRotateState,
@@ -214,17 +157,7 @@ impl<
         &self,
         tool: &SketchRotateState,
     ) -> Result<(Vec<SketchConstraintId>, bool), String> {
-        let session = self
-            .files
-            .workspace()
-            .session(tool.edit.document)
-            .map_err(|e| e.to_string())?;
-        let geometry = session
-            .snapshot()
-            .sketches
-            .get(tool.edit.sketch)
-            .map_err(|e| e.to_string())?
-            .geometry();
+        let geometry = self.sketch_geometry(tool.edit)?;
         Ok(blocking_rotate_constraints(geometry, &tool.entities))
     }
 

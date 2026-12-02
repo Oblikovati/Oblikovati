@@ -274,22 +274,15 @@ pub(in crate::owner) fn append_visible_planar_extras(
             }
             prev = Some(p3);
         }
-        if let Ok(c3) = plane.to_model(center.position) {
-            let c_sel = state.planar_selection
-                == Some((
-                    sid,
-                    circle.center.0,
-                    GuiSpatialPlanarSelectionKind::CircleCenter,
-                ));
-            let c_hov = !c_sel
-                && state.hovered_planar
-                    == Some((
-                        sid,
-                        circle.center.0,
-                        GuiSpatialPlanarSelectionKind::CircleCenter,
-                    ));
-            push_cross(axes, c3, 0.14, planar_color(c_sel, c_hov), c_sel);
-        }
+        push_planar_center_cross(
+            axes,
+            plane,
+            center.position,
+            sid,
+            circle.center.0,
+            GuiSpatialPlanarSelectionKind::CircleCenter,
+            state,
+        );
     }
     for ellipse in geom.ellipses() {
         let Ok(center) = geom.point(ellipse.center()) else {
@@ -317,22 +310,32 @@ pub(in crate::owner) fn append_visible_planar_extras(
             }
             prev = Some(p3);
         }
-        if let Ok(c3) = plane.to_model(center.position) {
-            let c_sel = state.planar_selection
-                == Some((
-                    sid,
-                    ellipse.center().0,
-                    GuiSpatialPlanarSelectionKind::EllipseCenter,
-                ));
-            let c_hov = !c_sel
-                && state.hovered_planar
-                    == Some((
-                        sid,
-                        ellipse.center().0,
-                        GuiSpatialPlanarSelectionKind::EllipseCenter,
-                    ));
-            push_cross(axes, c3, 0.14, planar_color(c_sel, c_hov), c_sel);
-        }
+        push_planar_center_cross(
+            axes,
+            plane,
+            center.position,
+            sid,
+            ellipse.center().0,
+            GuiSpatialPlanarSelectionKind::EllipseCenter,
+            state,
+        );
+    }
+}
+
+fn push_planar_center_cross(
+    axes: &mut Vec<ViewportDatumAxis>,
+    plane: &oblikovati_model::sketch::SketchPlane,
+    center_pos: [f64; 2],
+    sid: DocumentSketchId,
+    center_id: u64,
+    kind: GuiSpatialPlanarSelectionKind,
+    state: &SpatialLineToolState,
+) {
+    if let Ok(c3) = plane.to_model(center_pos) {
+        let key = Some((sid, center_id, kind));
+        let c_sel = state.planar_selection == key;
+        let c_hov = !c_sel && state.hovered_planar == key;
+        push_cross(axes, c3, 0.14, planar_color(c_sel, c_hov), c_sel);
     }
 }
 
@@ -354,15 +357,7 @@ fn push_axis(
     width: f32,
     selected: bool,
 ) {
-    let item = ViewportDatumAxis {
-        endpoints: [a, b],
-        color,
-        width,
-        selected,
-    };
-    if item.validate().is_ok() {
-        axes.push(item);
-    }
+    super::shared::push_datum_axis(axes, a, b, color, width, selected);
 }
 
 fn push_cross(

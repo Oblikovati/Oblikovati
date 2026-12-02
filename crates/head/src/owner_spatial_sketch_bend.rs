@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Bend tool state, corner filleting, and radius/axis hit helpers.
 use super::pick::{parse_leading_number, ray_distance_to_point};
-use super::*;
 use oblikovati_gui::GuiSpatialLastCommand;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -55,29 +54,9 @@ impl SpatialBendToolState {
     }
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_bend(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
-        st.bend.clear_selection();
+        let st = self.reset_spatial_tool_state();
         st.bend.active = true;
         st.bend.radius_text = "5.000 mm".into();
         st.bend.placed_in_session = 0;
@@ -102,11 +81,7 @@ impl<
         tol: f64,
     ) -> Result<bool, String> {
         let corner_match = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
                 return Ok(false);
             };
@@ -126,16 +101,8 @@ impl<
                 .placed_in_session
                 > 0;
 
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Bend", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let corner_pos = current
+        self.update_spatial_sketch(document, sketch_id, "3D Bend", |current, ids| {
+            let corner_pos = current
                     .point(corner_id)
                     .ok_or("bend corner point not found")?
                     .position;
@@ -240,12 +207,8 @@ impl<
                     radius_annotations,
                     current.visible(),
                 )?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
 
         self.create_features
             .spatial_sketch
@@ -278,16 +241,8 @@ impl<
         else {
             return Ok(false);
         };
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("Delete", |snapshot, _| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let mut lines = current.lines().to_vec();
+        self.update_spatial_sketch(document, sketch_id, "Delete", |current, _| {
+            let mut lines = current.lines().to_vec();
                 let mut arcs = current.arcs().to_vec();
                 let mut constraints = current.constraints().to_vec();
                 let mut axis_constraints = current.axis_constraints().to_vec();
@@ -322,12 +277,8 @@ impl<
                     radius_annotations,
                     current.visible(),
                 )?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+            Ok(updated)
+        })?;
         let st = &mut self.create_features.spatial_sketch.line;
         st.selected_line = None;
         st.selected_constraint = None;

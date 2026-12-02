@@ -168,14 +168,14 @@ fn plane_label(
     }
 }
 
-fn body_label(
+pub(in crate::owner) fn body_label(
     snapshot: &DocumentSnapshot,
     evaluation: Option<&PartFeatureEvaluation<NamedSolid, EvaluationFailure>>,
     history: &DocumentEditHistory,
     guid: DocumentGuid,
     key: &[u8],
 ) -> String {
-    let hex = encode_hex(key);
+    let hex = crate::owner::owner_shared::encode_hex_key(key);
     if let Some(name) = snapshot.body_names.get(&hex) {
         return name.clone();
     }
@@ -198,18 +198,5 @@ fn body_label(
 }
 
 pub(super) fn decode_hex(hex: &str) -> Result<Vec<u8>, String> {
-    if !hex.len().is_multiple_of(2) {
-        return Err(format!("mirror body key {hex:?}: expected even hex length"));
-    }
-    (0..hex.len())
-        .step_by(2)
-        .map(|i| {
-            u8::from_str_radix(&hex[i..i + 2], 16)
-                .map_err(|cause| format!("mirror body key {hex:?}: {cause}"))
-        })
-        .collect()
-}
-
-pub(super) fn encode_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    crate::owner::owner_shared::decode_hex_key(hex)
 }

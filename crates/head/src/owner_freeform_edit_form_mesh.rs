@@ -2,6 +2,7 @@
 //! 3D manipulator geometry and coordinate-frame helpers for Freeform Edit Form (#3918).
 use super::bridge_mesh::FreeformQuadFace;
 use super::mesh::push_ribbon_segment;
+use super::shared::{add3, cross3, dot3, normalize3, push_tri, scale3, sub3};
 use oblikovati_gui::GuiFreeformEditFormTransformMode;
 use oblikovati_viewport::ViewportTriangle;
 use std::f64::consts::FRAC_PI_2;
@@ -208,60 +209,6 @@ fn push_oriented_cube(
     for q in faces {
         push_tri(out, q[0], q[1], q[2], color);
         push_tri(out, q[0], q[2], q[3], color);
-    }
-}
-
-fn push_tri(
-    out: &mut Vec<ViewportTriangle>,
-    a: [f64; 3],
-    b: [f64; 3],
-    c: [f64; 3],
-    color: [f32; 4],
-) {
-    let n = normalize3(cross3(sub3(b, a), sub3(c, a)));
-    let nf = [n[0] as f32, n[1] as f32, n[2] as f32];
-    out.push(ViewportTriangle {
-        positions: [
-            [a[0] as f32, a[1] as f32, a[2] as f32],
-            [b[0] as f32, b[1] as f32, b[2] as f32],
-            [c[0] as f32, c[1] as f32, c[2] as f32],
-        ],
-        normals: Some([nf, nf, nf]),
-        color,
-        face_index: None,
-    });
-}
-
-fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn scale3(a: [f64; 3], s: f64) -> [f64; 3] {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
-
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn normalize3(a: [f64; 3]) -> [f64; 3] {
-    let len = dot3(a, a).sqrt();
-    if len > 1e-12 {
-        scale3(a, 1.0 / len)
-    } else {
-        [0.0, 0.0, 1.0]
     }
 }
 

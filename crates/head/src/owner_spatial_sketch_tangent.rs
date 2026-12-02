@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive 3D Sketch Tangent constraint tool, highlight helpers, and glyph overlay.
 use super::line::SpatialLineToolState;
-use super::parallel::reset_constraint_tools;
-use super::*;
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
     spatial_sketch::{
-        SpatialSketch, SpatialSketchControlVertexSpline, SpatialSketchLine,
-        SpatialSketchTangentConstraint, align_line_tangent_to_spline_endpoint,
+        SpatialSketch, SpatialSketchTangentConstraint, align_line_tangent_to_spline_endpoint,
         align_spline_cv_tangent_to_line, spline_endpoint_tangent,
     },
     theme::Rgba,
@@ -82,32 +79,9 @@ pub(in crate::owner) fn intersect_ray_with_xy_or_fallback(
     [origin[0], origin[1], origin[2]]
 }
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn start_spatial_tangent(&mut self) -> bool {
-        let st = &mut self.create_features.spatial_sketch.line;
-        st.active = false;
-        st.arc.mode = None;
-        st.arc.points.clear();
-        st.arc.clear_selection();
-        st.bend.active = false;
-        st.bend.clear_selection();
-        reset_constraint_tools(st);
-        st.spline.clear_selection();
-        st.clear_pending_input();
-        st.selected_line = None;
-        st.reposition_preview = false;
-        st.selected_constraint = None;
-        st.coincident_error = false;
-        st.candidates.clear();
-        st.pick_cue = None;
+        let st = self.reset_spatial_tool_state();
         st.tangent.active = true;
         st.tangent.first_spline = None;
         st.tangent.canceled_spline = None;
@@ -128,18 +102,10 @@ impl<
             .tangent
             .first_spline;
         let Some((first_sketch, spline_id)) = first_spline else {
-            let picked = {
-                let session = self
-                    .files
-                    .workspace()
-                    .session(document)
-                    .map_err(|cause| cause.to_string())?;
-                let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
-                    return Ok(false);
-                };
-                pick_tangent_spline(spatial, ray, tol)
-            };
-            let Some(sid) = picked else {
+            let Some(sid) = self.query_spatial_sketch(document, sketch_id, |s| {
+                super::shared::pick_spatial_spline_by_ray(s, ray, tol)
+            })?
+            else {
                 return Ok(false);
             };
             let tangent = &mut self.create_features.spatial_sketch.line.tangent;
@@ -150,18 +116,10 @@ impl<
         if first_sketch != sketch_id {
             return Ok(true);
         }
-        let picked_line = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
-            let Some(spatial) = session.snapshot().sketches.spatial(sketch_id) else {
-                return Ok(false);
-            };
-            pick_connected_line(spatial, spline_id, ray, tol)
-        };
-        let Some(line_id) = picked_line else {
+        let Some(line_id) = self.query_spatial_sketch(document, sketch_id, |s| {
+            super::shared::pick_connected_line_for_spline(s, spline_id, ray, tol)
+        })?
+        else {
             return Ok(false);
         };
         self.apply_spatial_tangent_spline_line(document, sketch_id, spline_id, line_id)?;
@@ -178,168 +136,68 @@ impl<
         spline_id: SketchEntityId,
         line_id: SketchEntityId,
     ) -> Result<(), String> {
-        self.files
-            .commands(document)
-            .map_err(|cause| cause.to_string())?
-            .run("3D Tangent", |snapshot, ids| {
-                let current = snapshot
-                    .sketches
-                    .spatial(sketch_id)
-                    .ok_or_else(|| format!("3D sketch {sketch_id:?}: not found"))?
-                    .clone();
-                let spline = current
-                    .spline(spline_id)
-                    .ok_or_else(|| format!("spline {spline_id:?}: not found"))?;
-                let line = current
-                    .line(line_id)
-                    .ok_or_else(|| format!("line {line_id:?}: not found"))?;
-                let conn =
-                    resolve_spline_line_connection(&current, spline, line).ok_or_else(|| {
-                        format!("line {line_id:?}: not connected to spline {spline_id:?}")
-                    })?;
-                let positions = current
-                    .spline_control_positions(spline)
-                    .ok_or_else(|| format!("spline {spline_id:?}: missing control vertices"))?;
-                let mut points = current.points().to_vec();
-                if current.is_entity_fixed(line_id) && !current.is_entity_fixed(spline_id) {
-                    let line_dir = [
-                        conn.free_pos[0] - conn.shared_pos[0],
-                        conn.free_pos[1] - conn.shared_pos[1],
-                        conn.free_pos[2] - conn.shared_pos[2],
-                    ];
-                    let adj_id = if conn.at_spline_end {
-                        spline.control_vertices[spline.control_vertices.len() - 2]
-                    } else {
-                        spline.control_vertices[1]
-                    };
-                    let adj_pos = current
-                        .point(adj_id)
-                        .ok_or_else(|| format!("point {adj_id:?}: not found"))?
-                        .position;
-                    let new_cv =
-                        align_spline_cv_tangent_to_line(conn.shared_pos, adj_pos, line_dir)?;
-                    if let Some(slot) = points.iter_mut().find(|p| p.id == adj_id) {
-                        slot.position = new_cv;
-                    }
+        self.update_spatial_sketch(document, sketch_id, "3D Tangent", |current, ids| {
+            let spline = current
+                .spline(spline_id)
+                .ok_or_else(|| format!("spline {spline_id:?}: not found"))?;
+            let line = current
+                .line(line_id)
+                .ok_or_else(|| format!("line {line_id:?}: not found"))?;
+            let conn = super::shared::resolve_spline_line_connection(&current, spline, line)
+                .ok_or_else(|| {
+                    format!("line {line_id:?}: not connected to spline {spline_id:?}")
+                })?;
+            let positions = current
+                .spline_control_positions(spline)
+                .ok_or_else(|| format!("spline {spline_id:?}: missing control vertices"))?;
+            let mut points = current.points().to_vec();
+            if current.is_entity_fixed(line_id) && !current.is_entity_fixed(spline_id) {
+                let line_dir = [
+                    conn.free_pos[0] - conn.shared_pos[0],
+                    conn.free_pos[1] - conn.shared_pos[1],
+                    conn.free_pos[2] - conn.shared_pos[2],
+                ];
+                let adj_id = if conn.at_spline_end {
+                    spline.control_vertices[spline.control_vertices.len() - 2]
                 } else {
-                    let tan_dir = spline_endpoint_tangent(&positions, conn.at_spline_end)?;
-                    let new_free = align_line_tangent_to_spline_endpoint(
-                        conn.shared_pos,
-                        conn.free_pos,
-                        tan_dir,
-                    )?;
-                    if let Some(slot) = points.iter_mut().find(|p| p.id == conn.free_point_id) {
-                        slot.position = new_free;
-                    }
-                }
-                let mut tangent = current.tangent_constraints().to_vec();
-                if !tangent
-                    .iter()
-                    .any(|c| c.spline == spline_id && c.connected_curve == line_id)
-                {
-                    let cid = ids
-                        .allocate_sketch_entity()
-                        .map_err(|cause| cause.to_string())?;
-                    tangent.push(SpatialSketchTangentConstraint {
-                        id: cid,
-                        spline: spline_id,
-                        connected_curve: line_id,
-                        hidden: false,
-                    });
-                }
-                let updated = current.with_points_and_tangent_constraints(points, tangent)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(|cause| cause.to_string())
-            })
-            .map_err(|cause| cause.to_string())?;
+                    spline.control_vertices[1]
+                };
+                let adj_pos = current
+                    .point(adj_id)
+                    .ok_or_else(|| format!("point {adj_id:?}: not found"))?
+                    .position;
+                let new_cv =
+                    align_spline_cv_tangent_to_line(conn.shared_pos, adj_pos, line_dir)?;
+                super::shared::update_point_position(&mut points, adj_id, new_cv);
+            } else {
+                let tan_dir = spline_endpoint_tangent(&positions, conn.at_spline_end)?;
+                let new_free = align_line_tangent_to_spline_endpoint(
+                    conn.shared_pos,
+                    conn.free_pos,
+                    tan_dir,
+                )?;
+                super::shared::update_point_position(&mut points, conn.free_point_id, new_free);
+            }
+            let mut tangent = current.tangent_constraints().to_vec();
+            if !tangent
+                .iter()
+                .any(|c| c.spline == spline_id && c.connected_curve == line_id)
+            {
+                let cid = ids
+                    .allocate_sketch_entity()
+                    .map_err(|cause| cause.to_string())?;
+                tangent.push(SpatialSketchTangentConstraint {
+                    id: cid,
+                    spline: spline_id,
+                    connected_curve: line_id,
+                    hidden: false,
+                });
+            }
+            current.with_points_and_tangent_constraints(points, tangent)
+        })?;
         self.part_scenes.invalidate_presentation();
         Ok(())
     }
-}
-
-struct SplineLineConnection {
-    at_spline_end: bool,
-    shared_pos: [f64; 3],
-    free_point_id: SketchEntityId,
-    free_pos: [f64; 3],
-}
-
-fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-}
-
-fn resolve_spline_line_connection(
-    spatial: &SpatialSketch,
-    spline: &SpatialSketchControlVertexSpline,
-    line: &SpatialSketchLine,
-) -> Option<SplineLineConnection> {
-    let start_id = *spline.control_vertices.first()?;
-    let end_id = *spline.control_vertices.last()?;
-    let start_pos = spatial.point(start_id)?.position;
-    let end_pos = spatial.point(end_id)?.position;
-    let [la, lb] = line.endpoints;
-    let pa = spatial.point(la)?.position;
-    let pb = spatial.point(lb)?.position;
-    const TOL: f64 = 1e-4;
-    if la == end_id || dist3(pa, end_pos) <= TOL {
-        return Some(SplineLineConnection {
-            at_spline_end: true,
-            shared_pos: end_pos,
-            free_point_id: lb,
-            free_pos: pb,
-        });
-    }
-    if lb == end_id || dist3(pb, end_pos) <= TOL {
-        return Some(SplineLineConnection {
-            at_spline_end: true,
-            shared_pos: end_pos,
-            free_point_id: la,
-            free_pos: pa,
-        });
-    }
-    if la == start_id || dist3(pa, start_pos) <= TOL {
-        return Some(SplineLineConnection {
-            at_spline_end: false,
-            shared_pos: start_pos,
-            free_point_id: lb,
-            free_pos: pb,
-        });
-    }
-    if lb == start_id || dist3(pb, start_pos) <= TOL {
-        return Some(SplineLineConnection {
-            at_spline_end: false,
-            shared_pos: start_pos,
-            free_point_id: la,
-            free_pos: pa,
-        });
-    }
-    None
-}
-
-fn pick_tangent_spline(
-    spatial: &SpatialSketch,
-    ray: [[f64; 3]; 2],
-    tol: f64,
-) -> Option<SketchEntityId> {
-    spatial.splines().iter().find_map(|spline| {
-        super::spline::ray_hits_spline(ray, spatial, spline, tol).map(|_| spline.id)
-    })
-}
-
-fn pick_connected_line(
-    spatial: &SpatialSketch,
-    spline_id: SketchEntityId,
-    ray: [[f64; 3]; 2],
-    tol: f64,
-) -> Option<SketchEntityId> {
-    let spline = spatial.spline(spline_id)?;
-    spatial.lines().iter().find_map(|line| {
-        resolve_spline_line_connection(spatial, spline, line)?;
-        let (a, b) = spatial.line_endpoints(line)?;
-        super::owner_sweep::ray_hits_segment(ray, [a, b], tol).then_some(line.id)
-    })
 }
 
 pub(in crate::owner) fn is_spline_highlighted_blue_by_tangent(
@@ -363,15 +221,13 @@ pub(in crate::owner) fn visible_tangent_glyphs(
     st: &SpatialLineToolState,
     spatial_snap: Option<&SpatialSketch>,
 ) -> Vec<(DocumentSketchId, SketchEntityId)> {
-    let Some(sketch) = spatial_snap else {
-        return Vec::new();
-    };
-    sketch
-        .tangent_constraints()
-        .iter()
-        .filter(|c| is_tangent_glyph_shown(sketch_id, c, st))
-        .map(|c| (sketch_id, c.id))
-        .collect()
+    super::shared::visible_constraint_glyphs(
+        sketch_id,
+        spatial_snap,
+        SpatialSketch::tangent_constraints,
+        |c| is_tangent_glyph_shown(sketch_id, c, st),
+        |c| c.id,
+    )
 }
 
 pub(in crate::owner) fn append_tangent_glyphs(
@@ -387,7 +243,7 @@ pub(in crate::owner) fn append_tangent_glyphs(
         if !is_tangent_glyph_shown(sketch.id(), rel, state) {
             continue;
         }
-        let Some(pos) = tangent_glyph_position(sketch, rel) else {
+        let Some([x, y, z]) = tangent_glyph_position(sketch, rel) else {
             continue;
         };
         let is_active_pick = state.fix.show_constraints_pick
@@ -398,7 +254,15 @@ pub(in crate::owner) fn append_tangent_glyphs(
         } else {
             TANGENT_NEUTRAL
         };
-        push_tangent_glyph(axes, pos, color);
+        super::shared::push_datum_glyph_segments(
+            axes,
+            &[
+                ([x - 0.14, y - 0.08, z], [x + 0.14, y + 0.08, z]),
+                ([x - 0.10, y + 0.06, z], [x + 0.06, y + 0.14, z]),
+            ],
+            color,
+            2.2,
+        );
     }
 }
 
@@ -423,29 +287,10 @@ fn tangent_glyph_position(
 ) -> Option<[f64; 3]> {
     let spline = sketch.spline(rel.spline)?;
     let line = sketch.line(rel.connected_curve)?;
-    let conn = resolve_spline_line_connection(sketch, spline, line)?;
+    let conn = super::shared::resolve_spline_line_connection(sketch, spline, line)?;
     Some([
         conn.shared_pos[0],
         conn.shared_pos[1] + 0.30,
         conn.shared_pos[2],
     ])
-}
-
-fn push_tangent_glyph(axes: &mut Vec<ViewportDatumAxis>, center: [f64; 3], color: Rgba) {
-    let [x, y, z] = center;
-    let segments = [
-        ([x - 0.14, y - 0.08, z], [x + 0.14, y + 0.08, z]),
-        ([x - 0.10, y + 0.06, z], [x + 0.06, y + 0.14, z]),
-    ];
-    for (a, b) in segments {
-        let item = ViewportDatumAxis {
-            endpoints: [a, b],
-            color: color.clone(),
-            width: 2.2,
-            selected: false,
-        };
-        if item.validate().is_ok() {
-            axes.push(item);
-        }
-    }
 }

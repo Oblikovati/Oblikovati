@@ -1,31 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Freeform Box picking, preview, commit, and Finish Freeform helpers (#3918).
 use super::{
-    FreeformBoxPreview,
-    mesh::{build_freeform_box_display_triangles, intersect_ray_with_plane},
-    overlay::request_to_box_spec,
+    FreeformBoxPreview, mesh::build_freeform_box_display_triangles, overlay::request_to_box_spec,
 };
-use crate::owner::*;
 use oblikovati_automation::{append_freeform_primitive, prepare_freeform_box, replace_freeform};
 use oblikovati_gui::{
     GuiFreeformBoxPick, GuiFreeformBoxPickTarget, GuiFreeformBoxRequest, GuiOriginPlaneKind,
 };
-use oblikovati_model::feature::{
-    freeform::FreeformPrimitive,
-    part::PartFeatureDefinition,
-    work_plane::{WorkPlaneOrigin, WorkPlaneReference},
-};
-use oblikovati_viewport::ViewportScene;
+use oblikovati_model::feature::{freeform::FreeformPrimitive, part::PartFeatureDefinition};
 
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(in crate::owner) fn pick_freeform_box_geometry(
         &mut self,
         document: u64,
@@ -34,19 +18,12 @@ impl<
         if !self.create_features.freeform.box_active {
             return Ok(None);
         }
-        let Some(plane_ref) = self.create_features.freeform.picked_plane.clone() else {
+        let plane_ref = self.create_features.freeform.picked_plane.clone();
+        let Some((center_cm, generation)) =
+            self.pick_center_on_freeform_plane(document, line, plane_ref.as_ref())?
+        else {
             return Ok(Some(false));
         };
-        let plane = self.resolve_freeform_plane_ref(document, &plane_ref)?;
-        let Some(center_cm) = intersect_ray_with_plane(line, &plane) else {
-            return Ok(Some(false));
-        };
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
         self.create_features.freeform.pick_seq += 1;
         self.create_features.freeform.pick = Some(GuiFreeformBoxPick {
             document,
@@ -62,22 +39,11 @@ impl<
         &mut self,
         kind: GuiOriginPlaneKind,
     ) -> Result<bool, String> {
-        if !self.create_features.freeform.box_active {
+        let Some((document, generation, plane_ref)) =
+            self.resolve_origin_plane_pick(self.create_features.freeform.box_active, kind)?
+        else {
             return Ok(false);
-        }
-        let document = self.active_document_id()?;
-        let generation = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?
-            .generation();
-        let origin = match kind {
-            GuiOriginPlaneKind::Xy => WorkPlaneOrigin::XY,
-            GuiOriginPlaneKind::Xz => WorkPlaneOrigin::XZ,
-            GuiOriginPlaneKind::Yz => WorkPlaneOrigin::YZ,
         };
-        let plane_ref = WorkPlaneReference::Origin(origin);
         self.create_features.freeform.picked_plane = Some(plane_ref.clone());
         self.create_features.freeform.pick_target = GuiFreeformBoxPickTarget::Center;
         self.create_features.freeform.pick_seq += 1;
@@ -107,13 +73,7 @@ impl<
                 smooth,
                 translucent,
             ));
-            let scene = ViewportScene {
-                background: self.part_background(),
-                triangles,
-            };
-            let kind = super::super::owner_extrusion_preview::PreviewKind::Additive;
-            self.extrusion_preview = Some((request.document, request.generation, scene, kind));
-            self.part_scenes.invalidate_presentation();
+            self.set_additive_freeform_preview(request.document, request.generation, triangles);
             Ok(())
         });
         if result.is_err() {
@@ -137,11 +97,7 @@ impl<
         let form_id = match active_form {
             None => {
                 let prepared = {
-                    let session = self
-                        .files
-                        .workspace()
-                        .session(document)
-                        .map_err(|cause| cause.to_string())?;
+                    let session = self.workspace_session(document)?;
                     prepare_freeform_box(session.snapshot(), spec, false)
                         .map_err(|cause| cause.to_string())?
                 };
@@ -192,11 +148,7 @@ impl<
         self.create_features.freeform.select_through.0 = true;
         self.create_features.freeform.clear_all_drafts();
         let needs_finish = {
-            let session = self
-                .files
-                .workspace()
-                .session(document)
-                .map_err(|cause| cause.to_string())?;
+            let session = self.workspace_session(document)?;
             session
                 .snapshot()
                 .work_geometry

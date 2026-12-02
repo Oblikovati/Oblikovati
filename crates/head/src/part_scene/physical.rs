@@ -14,15 +14,7 @@ impl DesktopPartScenes {
         index: Option<i64>,
         density: f64,
     ) -> Result<MassPropertiesResult, String> {
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current(session)?;
+        let (session, guid, evaluation) = self.evaluated_document(files, document)?;
         let bodies: Vec<_> = evaluation
             .ordered_bodies()
             .filter(|body| !body.is_surface())

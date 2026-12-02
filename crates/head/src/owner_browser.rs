@@ -16,15 +16,7 @@ mod inspection_cache;
 #[path = "owner_browser/occurrences.rs"]
 pub(super) mod occurrences;
 pub(super) use inspection_cache::PlanarInspectionSlot;
-impl<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
-    G: GuidSource,
-    R: DocumentObserverFactory<Observer = O> + HeadInvalidation,
-    S: DispatchWakeup,
-> DesktopOwner<O, W, F, G, R, S>
-{
+impl_desktop_owner! {
     pub(super) fn gui_browser_snapshot(&self, document: u64) -> Result<GuiModelBrowser, String> {
         self.browser_snapshot(document, None)
     }
@@ -38,11 +30,7 @@ impl<
         if !browser.has_origin {
             return Ok(browser);
         }
-        let session = self
-            .files
-            .workspace()
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
+        let session = self.workspace_session(document)?;
         let snapshot = session.snapshot();
         let all_cached = retained.is_some_and(|cache| {
             snapshot
