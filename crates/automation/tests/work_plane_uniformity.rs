@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Integration tests enforcing origin-plane and custom-work-plane uniformity across Hole, Slot, and origin immutability (#4222).
-#[path = "draft/harness.rs"]
-mod harness;
+use crate::draft_harness as harness;
 
 use harness::{
     TestFiles, add_extruded_block_40x20x30_mm, current_volume_and_normals, part_workspace_mm,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Regression tests for connecting rod 60° flank+cone draft and failure diagnostics (#4232).
 #[path = "connecting_rod_draft/fixture.rs"]
-mod fixture;
+pub(crate) mod fixture;
 
 use fixture::{DOC, arc, build_rod_3_features, build_sketch, empty_snapshot, ln, resolution};
 use oblikovati_martensite::CertifiedNamedSolidEvaluator;

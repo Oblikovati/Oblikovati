@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Martensite helical Sweep kernel verification (#3918).
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 
 use oblikovati_martensite::{
     BodyPresentationSource, CertifiedNamedSolidEvaluator, PrismMeshOptions, PrismResolution,

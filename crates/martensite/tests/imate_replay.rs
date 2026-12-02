@@ -2,8 +2,7 @@
 //! Certified Martensite Part Author iMate verification: creation on a real planar side face,
 //! offset/limits/matching-list edit, suppression/unsuppression preserving exact B-rep face count,
 //! missing face rejection, and v88/v78 persistence round-trip (#3918).
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 
 use oblikovati_martensite::{CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy};
 use oblikovati_model::{

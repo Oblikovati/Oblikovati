@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Martensite regression tests for tapered extrusions clamping at a cone/pyramid apex (#4236).
-#[path = "../../model/tests/common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 
 use oblikovati_martensite::{
     CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy, PrismSurfaceKind,

@@ -156,7 +156,7 @@ fn verify_delete_noops(
 fn veto_selection_owner() -> (Workspace, SelectionDelete, SketchPick) {
     let (original, click) = workspace_click_owner();
     let snapshot = original.session(click.document).unwrap().snapshot().clone();
-    let (mut workspace, document) = crate::sketch_updates::veto_workspace(snapshot);
+    let (mut workspace, document) = crate::queries::sketch_updates::veto_workspace(snapshot);
     let picked = workspace
         .commands(document)
         .unwrap()

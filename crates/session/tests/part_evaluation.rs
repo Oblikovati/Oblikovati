@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#[allow(dead_code)]
-#[path = "../../../test-utilities/rust/selected_sketch_prism.rs"]
-mod fixture;
+use crate::selected_sketch_prism as fixture;
 use oblikovati_api::wire::TransactionEventPayload;
 use oblikovati_model::{
     feature::{FeatureId, part::PartFeatureEvaluator, sketch_prism::ResolvedSketchPrism},
