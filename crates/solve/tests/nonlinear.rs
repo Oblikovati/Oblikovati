@@ -6,7 +6,6 @@ use oblikovati_solve::{
     residual::{ResidualBlock, ResidualError, ResidualSource, evaluate_residuals},
 };
 use std::cell::Cell;
-#[path = "nonlinear/preference.rs"]
 mod preference;
 
 struct Target {
@@ -398,7 +397,6 @@ fn structurally_unused_variables_remain_bit_identical_during_other_updates() {
     }
 }
 
-#[path = "nonlinear/tolerance.rs"]
 mod tolerance;
 
 #[path = "nonlinear/constants.rs"]
