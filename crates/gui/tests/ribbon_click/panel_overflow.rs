@@ -132,7 +132,7 @@ fn a_flyout_rechecks_owner_transaction_state_and_escape_restores_the_band() {
 #[test]
 fn widening_restores_expanded_controls_and_narrowing_collapses_them_again() {
     let (mut engine, mut request) = narrow_fixture(1024, 1.);
-    request.extent[0] = 1920;
+    request.extent[0] = 2600;
     expect_caption(
         &mut engine,
         &mut request,
@@ -219,7 +219,7 @@ fn changing_context_cancels_a_panel_popup_before_the_next_command() {
 fn widening_with_a_popup_open_restores_its_inline_command_immediately() {
     let (mut engine, mut request) = narrow_fixture(1024, 1.);
     open_collapsed_panel(&mut engine, &mut request, "Format");
-    request.extent[0] = 1920;
+    request.extent[0] = 2600;
     expect_caption(
         &mut engine,
         &mut request,

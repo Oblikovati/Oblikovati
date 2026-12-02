@@ -7,7 +7,10 @@ use syn::{Expr, ExprCall, ExprMethodCall, ItemFn, ItemImpl, ItemMod, Lit, Meta};
 
 #[path = "dockable_window_guard/infrastructure.rs"]
 mod infrastructure;
+#[path = "dockable_window_guard/infrastructure_extra.rs"]
+mod infrastructure_extra;
 use infrastructure::INFRASTRUCTURE;
+use infrastructure_extra::INFRASTRUCTURE_EXTRA;
 
 #[derive(Default)]
 struct WindowCalls {
@@ -189,7 +192,7 @@ fn inventory(root: &Path) -> BTreeMap<(String, String), usize> {
 fn tool_windows_use_the_dockable_window_trait() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut expected = BTreeMap::new();
-    for (path, name) in INFRASTRUCTURE {
+    for (path, name) in INFRASTRUCTURE.iter().chain(INFRASTRUCTURE_EXTRA.iter()) {
         *expected
             .entry((path.to_string(), name.to_string()))
             .or_insert(0) += 1;

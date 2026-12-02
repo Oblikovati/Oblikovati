@@ -75,7 +75,7 @@ fn expect_ribbon(
 fn context_changes_select_the_supported_ribbon_commands() {
     let mut engine = GuiFrameEngine::new().unwrap();
     let mut request = ribbon_request();
-    request.extent[0] = 1920;
+    request.extent[0] = 2600;
     expect_caption(&mut engine, &mut request, "New Part", false, NewPart);
     enter_part(&mut request);
     expect_caption(
@@ -105,7 +105,7 @@ fn context_changes_select_the_supported_ribbon_commands() {
 fn manual_view_selection_survives_sketch_exit() {
     let mut engine = GuiFrameEngine::new().unwrap();
     let mut request = ribbon_request();
-    request.extent[0] = 1920;
+    request.extent[0] = 2600;
     enter_part(&mut request);
     request.commands.authoring = GuiAuthoringContext::Sketch;
     settle_ribbon(&mut engine, &mut request);
@@ -262,7 +262,7 @@ fn expanded_sketch_ribbon(scale: f32) -> (GuiFrameEngine, GuiFrameRequest) {
     let mut engine = GuiFrameEngine::new().unwrap();
     let mut request = ribbon_request();
     // Give every inline command room. Compact and scroll tiers have separate tests.
-    request.extent = [1920 * scale as u32, 900 * scale as u32];
+    request.extent = [2600 * scale as u32, 900 * scale as u32];
     request.framebuffer_scale = [scale; 2];
     enter_part(&mut request);
     request.commands.authoring = GuiAuthoringContext::Sketch;

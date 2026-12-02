@@ -205,6 +205,7 @@ fn validate_size(engine: &mut GuiFrameEngine, request: &mut GuiFrameRequest) {
     assert!(actions.iter().any(|action| matches!(action,
         GuiShellAction::PreviewExtrude(Some(preview)) if preview.distance == "size" && preview.generation == Some(1)
     )));
+    request.commands.extrude_preview_active = true;
 }
 
 fn valid_distance(distance: &str) -> oblikovati_gui::GuiExtrudeDistanceValidation {
