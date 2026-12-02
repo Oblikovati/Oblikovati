@@ -112,7 +112,7 @@ fn flipped_owned_offset_survives_reopen_and_copy() {
     let copied = super::history::open_copied_datum(&mut files, &mut source, path);
     edit_driver(&mut files, copied, "8 cm");
     let row = &plane_rows(&files, true)[3];
-    assert_eq!(row.ref_, created.ref_);
+    super::history::assert_copied_datum_ref(&row.ref_, &created.ref_);
     assert_eq!(row.origin, Some(vec![0.0, 0.0, 40.0]));
     assert_eq!(row.normal, Some(vec![0.0, 0.0, -1.0]));
 }

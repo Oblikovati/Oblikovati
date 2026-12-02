@@ -29,16 +29,16 @@ pub(super) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     files: &mut FileWorkspace<O, W, F>,
     args: RedefineWorkPlaneArgs,
 ) -> Result<Vec<u8>, Error> {
-    let (document, snapshot) = datum_snapshot(files)?;
-    let revision = request::prepare(snapshot, args)?;
+    let (document, guid, snapshot) = datum_snapshot(files)?;
+    let revision = request::prepare(guid, snapshot, args)?;
     if revision_unchanged(snapshot, &revision)? {
-        return current_reply(snapshot, revision.owner, revision.index);
+        return current_reply(guid, snapshot, revision.owner, revision.index);
     }
     files
         .commands(document)
         .map_err(api_error)?
         .run("Redefine WorkPlane", |snapshot, ids| {
-            install(snapshot, ids, revision)
+            install(guid, snapshot, ids, revision)
         })
         .map_err(api_error)
 }
@@ -62,6 +62,7 @@ fn revision_unchanged(
 }
 
 fn install(
+    guid: DocumentGuid,
     snapshot: &mut DocumentSnapshot,
     ids: &mut RecipeReservations<'_>,
     revision: PlaneRevision,
@@ -73,7 +74,7 @@ fn install(
         .work_geometry
         .set_plane_display(revision.owner, revision.display)
         .map_err(api_error)?;
-    current_reply(snapshot, revision.owner, revision.index)
+    current_reply(guid, snapshot, revision.owner, revision.index)
 }
 fn install_offset(
     snapshot: &mut DocumentSnapshot,
@@ -125,11 +126,12 @@ fn revise_distance(
 }
 
 fn current_reply(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     owner: FeatureId,
     index: i64,
 ) -> Result<Vec<u8>, Error> {
-    let plane = planes::current_info(snapshot, owner, index)?;
+    let plane = planes::current_info(guid, snapshot, owner, index)?;
     encode(&RedefineWorkPlaneResult { plane })
 }
 

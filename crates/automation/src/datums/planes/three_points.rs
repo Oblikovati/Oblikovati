@@ -4,26 +4,28 @@ use oblikovati_model::feature::work_geometry::WorkPointReference;
 
 pub(in crate::datums) fn create(
     request: &CreateWorkPlaneArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedGeometry, Error> {
     let [first, second, third] = reference_only::references(request)?;
     let points = [
-        input::point_reference(snapshot, first)?,
-        input::point_reference(snapshot, second)?,
-        input::point_reference(snapshot, third)?,
+        input::point_reference(guid, snapshot, first)?,
+        input::point_reference(guid, snapshot, second)?,
+        input::point_reference(guid, snapshot, third)?,
     ];
     Ok(PreparedGeometry::Definition(
         WorkGeometryDefinition::ThroughThreePoints(points),
     ))
 }
 pub(in crate::datums) fn revise(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     mut points: [WorkPointReference; 3],
     args: &RedefineWorkPlaneArgs,
 ) -> Result<WorkGeometryDefinition, Error> {
     reference_only::validate(args, "three-point", 3)?;
     for edit in args.repick.as_deref().unwrap_or_default() {
-        points[edit.slot as usize] = input::point_reference(snapshot, &edit.ref_)?;
+        points[edit.slot as usize] = input::point_reference(guid, snapshot, &edit.ref_)?;
     }
     Ok(WorkGeometryDefinition::ThroughThreePoints(points))
 }

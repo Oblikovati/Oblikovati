@@ -9,12 +9,15 @@ use oblikovati_model::feature::{
 pub(super) fn definition(
     method: &str,
     request: &[u8],
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedDatum, Error> {
     match method {
-        METHOD_WORK_POINTS_CREATE => point(decode(method, request)?, snapshot),
-        METHOD_WORK_AXES_CREATE => axis(decode(method, request)?, snapshot),
-        METHOD_WORK_PLANES_CREATE => super::planes::prepare(decode(method, request)?, snapshot),
+        METHOD_WORK_POINTS_CREATE => point(decode(method, request)?, guid, snapshot),
+        METHOD_WORK_AXES_CREATE => axis(decode(method, request)?, guid, snapshot),
+        METHOD_WORK_PLANES_CREATE => {
+            super::planes::prepare(decode(method, request)?, guid, snapshot)
+        }
         _ => Err(Error(format!(
             "datum command {method:?}: expected {DATUM_COMMAND_METHODS:?}"
         ))),
@@ -22,15 +25,18 @@ pub(super) fn definition(
 }
 fn point(
     request: CreateWorkPointArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedDatum, Error> {
     match request.kind.as_str() {
         "" => position_point(request),
         kind if kind == WORK_POINT_POSITION.0 => position_point(request),
-        kind if kind == WORK_POINT_ON_POINT.0 => associated_point(request, snapshot),
-        kind if kind == WORK_POINT_TWO_LINES.0 => two_lines_point(request, snapshot),
-        kind if kind == WORK_POINT_PLANE_AXIS_INTERSECTION.0 => plane_line_point(request, snapshot),
-        kind if kind == WORK_POINT_THREE_PLANES.0 => three_planes_point(request, snapshot),
+        kind if kind == WORK_POINT_ON_POINT.0 => associated_point(request, guid, snapshot),
+        kind if kind == WORK_POINT_TWO_LINES.0 => two_lines_point(request, guid, snapshot),
+        kind if kind == WORK_POINT_PLANE_AXIS_INTERSECTION.0 => {
+            plane_line_point(request, guid, snapshot)
+        }
+        kind if kind == WORK_POINT_THREE_PLANES.0 => three_planes_point(request, guid, snapshot),
         _ => Err(Error(format!(
             "point constructor {:?}: expected supported {:?}, {:?}, {:?}, {:?}, or {:?}",
             request.kind,
@@ -58,6 +64,7 @@ fn work_point_datum(
 }
 fn two_lines_point(
     request: CreateWorkPointArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedDatum, Error> {
     let refs = request.refs.as_deref().unwrap_or_default();
@@ -68,14 +75,15 @@ fn two_lines_point(
     };
     work_point_datum(
         WorkPointConstruction::TwoLines {
-            first: axis_reference(snapshot, first)?,
-            second: axis_reference(snapshot, second)?,
+            first: axis_reference(guid, snapshot, first)?,
+            second: axis_reference(guid, snapshot, second)?,
         },
         request.construction,
     )
 }
 fn plane_line_point(
     request: CreateWorkPointArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedDatum, Error> {
     let refs = request.refs.as_deref().unwrap_or_default();
@@ -86,14 +94,15 @@ fn plane_line_point(
     };
     work_point_datum(
         WorkPointConstruction::PlaneAndLine {
-            plane: super::planes::plane_reference(snapshot, plane)?,
-            line: axis_reference(snapshot, line)?,
+            plane: super::planes::plane_reference(guid, snapshot, plane)?,
+            line: axis_reference(guid, snapshot, line)?,
         },
         request.construction,
     )
 }
 fn three_planes_point(
     request: CreateWorkPointArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedDatum, Error> {
     let refs = request.refs.as_deref().unwrap_or_default();
@@ -104,9 +113,9 @@ fn three_planes_point(
     };
     work_point_datum(
         WorkPointConstruction::ThreePlanes([
-            super::planes::plane_reference(snapshot, p0)?,
-            super::planes::plane_reference(snapshot, p1)?,
-            super::planes::plane_reference(snapshot, p2)?,
+            super::planes::plane_reference(guid, snapshot, p0)?,
+            super::planes::plane_reference(guid, snapshot, p1)?,
+            super::planes::plane_reference(guid, snapshot, p2)?,
         ]),
         request.construction,
     )
@@ -122,10 +131,16 @@ fn position_point(request: CreateWorkPointArgs) -> Result<PreparedDatum, Error> 
         collection: DatumCollection::Points,
     })
 }
-fn axis(request: CreateWorkAxisArgs, snapshot: &DocumentSnapshot) -> Result<PreparedDatum, Error> {
+fn axis(
+    request: CreateWorkAxisArgs,
+    guid: DocumentGuid,
+    snapshot: &DocumentSnapshot,
+) -> Result<PreparedDatum, Error> {
     let definition = match request.kind.as_str() {
         kind if kind == WORK_AXIS_LINE.0 => line(&request)?,
-        kind if kind == WORK_AXIS_TWO_POINTS.0 => two_points(request.refs.as_deref(), snapshot)?,
+        kind if kind == WORK_AXIS_TWO_POINTS.0 => {
+            two_points(request.refs.as_deref(), guid, snapshot)?
+        }
         _ => {
             return Err(Error(format!(
                 "axis constructor {:?}: expected supported {:?} or {:?}",
@@ -179,6 +194,7 @@ fn coordinate_error(label: &str, values: &[f64]) -> Error {
 }
 fn two_points(
     refs: Option<&[String]>,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<WorkGeometryDefinition, Error> {
     let refs = refs.unwrap_or_default();
@@ -188,18 +204,19 @@ fn two_points(
         )));
     };
     Ok(WorkGeometryDefinition::AxisThroughPoints(WorkAxisPoints {
-        first: point_reference(snapshot, first)?,
-        second: point_reference(snapshot, second)?,
+        first: point_reference(guid, snapshot, first)?,
+        second: point_reference(guid, snapshot, second)?,
     }))
 }
 pub(in crate::datums) fn point_reference(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     reference: &str,
 ) -> Result<WorkPointReference, Error> {
     if reference == WORK_REF_CENTER {
         return Ok(WorkPointReference::Origin);
     }
-    let id = reference::decode_reference(snapshot, reference)?;
+    let id = reference::decode_reference(guid, snapshot, reference)?;
     let feature = snapshot.work_geometry.get(id).map_err(api_error)?;
     if !DatumCollection::Points.contains(feature.definition()) {
         return Err(Error(format!(
@@ -215,6 +232,7 @@ mod tests;
 
 fn associated_point(
     request: CreateWorkPointArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedDatum, Error> {
     let refs = request.refs.as_deref().unwrap_or_default();
@@ -225,7 +243,7 @@ fn associated_point(
     };
     Ok(PreparedDatum {
         definition: PreparedGeometry::Definition(WorkGeometryDefinition::PointAtReference(
-            point_reference(snapshot, reference)?,
+            point_reference(guid, snapshot, reference)?,
         )),
         construction: request.construction,
         visible: true,
@@ -234,6 +252,7 @@ fn associated_point(
 }
 
 pub(crate) fn axis_reference(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     reference: &str,
 ) -> Result<oblikovati_model::feature::work_axis::WorkAxisReference, Error> {
@@ -244,7 +263,7 @@ pub(crate) fn axis_reference(
         WORK_REF_Z_AXIS => return Ok(WorkAxisReference::OriginZ),
         _ => {}
     }
-    let id = reference::decode_reference(snapshot, reference)?;
+    let id = reference::decode_reference(guid, snapshot, reference)?;
     let feature = snapshot.work_geometry.get(id).map_err(api_error)?;
     if !DatumCollection::Axes.contains(feature.definition()) {
         return Err(Error(format!(

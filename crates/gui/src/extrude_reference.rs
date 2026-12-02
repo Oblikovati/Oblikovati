@@ -408,7 +408,9 @@ impl ReferenceDraft {
         crate::theme::property_label(ui, label);
         let caption = match face.as_deref() {
             Some(reference)
-                if reference.starts_with("origin/plane/") || reference.starts_with("datum/v1/") =>
+                if reference.starts_with("origin/plane/")
+                    || reference.starts_with("datum/v2/")
+                    || reference.starts_with("datum/v1/") =>
             {
                 "Work Plane"
             }

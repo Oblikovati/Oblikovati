@@ -98,7 +98,17 @@ pub(super) fn record_work_feature_pick(
         return;
     }
     if feature.kind == "Work Plane" {
-        view.picked_plane_reference = Some(format!("datum/v1/{}", feature.id.0));
+        let reference = state
+            .browser
+            .as_ref()
+            .and_then(|browser| browser.document_guid)
+            .and_then(|guid| {
+                oblikovati_model::identity::DatumReference::new(guid, feature.id)
+                    .ok()
+                    .map(|datum| datum.to_string())
+            })
+            .unwrap_or_else(|| format!("datum/v1/{}", feature.id.0));
+        view.picked_plane_reference = Some(reference);
         forward_work_plane_picks(state, feature.id, actions);
     } else if feature.kind == "Work Axis" {
         view.picked_axis_reference =

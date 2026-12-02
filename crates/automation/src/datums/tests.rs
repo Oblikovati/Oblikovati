@@ -41,36 +41,55 @@ fn add_point(snapshot: &mut DocumentSnapshot, id: u64) {
         .append(AuthoredFeature::datum(FeatureId(id), "Point", definition))
         .unwrap();
 }
+fn sample_guid() -> DocumentGuid {
+    "11111111-2222-3333-4444-555555555555".parse().unwrap()
+}
+fn other_guid() -> DocumentGuid {
+    "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".parse().unwrap()
+}
 #[test]
 fn references_are_canonical_live_and_verified_against_the_intended_feature() {
     let mut snapshot = snapshot();
+    let guid = sample_guid();
     add_point(&mut snapshot, 1);
     add_point(&mut snapshot, 2);
-    let key = reference::encode_reference(&snapshot, FeatureId(1)).unwrap();
+    let key = reference::encode_reference(guid, &snapshot, FeatureId(1)).unwrap();
+    assert_eq!(key, format!("datum/v2/{guid}/1"));
     assert_eq!(
-        reference::decode_reference(&snapshot, &key).unwrap(),
+        reference::decode_reference(guid, &snapshot, &key).unwrap(),
         FeatureId(1)
     );
     assert!(
-        reference::verify_reference(&snapshot, FeatureId(2), &key)
+        reference::decode_reference(other_guid(), &snapshot, &key)
+            .unwrap_err()
+            .to_string()
+            .contains("belongs to document")
+    );
+    assert!(
+        reference::verify_reference(guid, &snapshot, FeatureId(2), &key)
             .unwrap_err()
             .to_string()
             .contains("expected FeatureId(2)")
     );
-    assert_malformed_references(&snapshot);
+    assert_malformed_references(guid, &snapshot);
 }
-fn assert_malformed_references(snapshot: &DocumentSnapshot) {
+fn assert_malformed_references(guid: DocumentGuid, snapshot: &DocumentSnapshot) {
     for key in [
         "",
         "point/1",
+        "datum/v1/1",
         "datum/v2/1",
-        "datum/v1/0",
-        "datum/v1/01",
-        "datum/v1/+1",
-        "datum/v1/18446744073709551616",
-        "datum/v1/99",
+        "datum/v2/not-a-guid/1",
+        &format!("datum/v2/{guid}/0"),
+        &format!("datum/v2/{guid}/01"),
+        &format!("datum/v2/{guid}/+1"),
+        &format!("datum/v2/{guid}/18446744073709551616"),
+        &format!("datum/v2/{guid}/99"),
     ] {
-        assert!(reference::decode_reference(snapshot, key).is_err());
+        assert!(
+            reference::decode_reference(guid, snapshot, key).is_err(),
+            "{key}"
+        );
     }
 }
 #[test]
@@ -79,7 +98,7 @@ fn indices_refuse_overflow_and_other_dispatchers_are_not_datum_commands() {
     assert!(rows::wire_index(usize::MAX, 1).is_err());
     assert!(rows::wire_index(usize::MAX, 0).is_err());
     assert!(
-        input::definition(METHOD_WORK_AXES_LIST, b"{}", &snapshot())
+        input::definition(METHOD_WORK_AXES_LIST, b"{}", sample_guid(), &snapshot())
             .unwrap_err()
             .to_string()
             .contains("expected")
@@ -214,8 +233,9 @@ fn work_plane_reference_uses_identity_and_rejects_other_kinds() {
         .work_geometry
         .rename(FeatureId(3), "Shared")
         .unwrap();
-    let first = work_plane_reference(&snapshot, FeatureId(1)).unwrap();
-    let second = work_plane_reference(&snapshot, FeatureId(2)).unwrap();
+    let guid = sample_guid();
+    let first = work_plane_reference(guid, &snapshot, FeatureId(1)).unwrap();
+    let second = work_plane_reference(guid, &snapshot, FeatureId(2)).unwrap();
     assert_ne!(first, second);
     snapshot
         .work_geometry
@@ -223,14 +243,16 @@ fn work_plane_reference_uses_identity_and_rejects_other_kinds() {
         .unwrap();
     assert_eq!(
         second,
-        work_plane_reference(&snapshot, FeatureId(2)).unwrap()
+        work_plane_reference(guid, &snapshot, FeatureId(2)).unwrap()
     );
     assert_eq!(
-        resolve_work_plane_reference(&snapshot, &second).unwrap(),
+        resolve_work_plane_reference(guid, &snapshot, &second).unwrap(),
         FeatureId(2)
     );
-    assert!(resolve_work_plane_reference(&snapshot, "datum/v1/3").is_err());
-    assert!(resolve_work_plane_reference(&snapshot, "datum/v1/02").is_err());
-    assert!(work_plane_reference(&snapshot, FeatureId(3)).is_err());
-    assert!(work_plane_reference(&snapshot, FeatureId(99)).is_err());
+    assert!(resolve_work_plane_reference(other_guid(), &snapshot, &second).is_err());
+    assert!(resolve_work_plane_reference(guid, &snapshot, "datum/v1/2").is_err());
+    assert!(resolve_work_plane_reference(guid, &snapshot, &format!("datum/v2/{guid}/3")).is_err());
+    assert!(resolve_work_plane_reference(guid, &snapshot, &format!("datum/v2/{guid}/02")).is_err());
+    assert!(work_plane_reference(guid, &snapshot, FeatureId(3)).is_err());
+    assert!(work_plane_reference(guid, &snapshot, FeatureId(99)).is_err());
 }

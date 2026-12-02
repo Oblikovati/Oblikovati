@@ -184,7 +184,7 @@ fn reopen_copy_and_normal_flip_preserve_current_sources() {
     let document = save_and_reopen(&mut files, document, &mut source);
     assert_normal(&files, [0.0, 0.0, -1.0]);
     copy_and_open(&mut files, document, &mut source);
-    assert_eq!(plane_rows(&files, true)[3].ref_, created.ref_);
+    super::history::assert_copied_datum_ref(&plane_rows(&files, true)[3].ref_, &created.ref_);
     assert_eq!(
         plane_rows(&files, true)[3].origin,
         Some(vec![50.0, 60.0, 70.0])

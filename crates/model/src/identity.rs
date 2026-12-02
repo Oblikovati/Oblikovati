@@ -7,10 +7,12 @@ use uuid::Uuid;
 
 mod allocation;
 mod bindings;
+mod datum_ref;
 mod derived;
 mod prism_name;
 mod semantic;
 pub use bindings::{ExactReferenceBindings, PreparedExactReferenceBindings};
+pub use datum_ref::{DATUM_REF_V2_PREFIX, DatumReference};
 pub use derived::{DerivedReferenceName, topology_reference_document};
 pub use prism_name::{
     SketchPrismReferenceRole, sketch_prism_output_reference_name, sketch_prism_reference_name,

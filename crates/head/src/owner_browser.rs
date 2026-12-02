@@ -129,9 +129,16 @@ impl_desktop_owner! {
             .files
             .document_type(document)
             .map_err(|cause| cause.to_string())?;
+        let guid = self
+            .files
+            .workspace()
+            .identity(document)
+            .ok()
+            .map(|id| id.internal_name);
         Ok(GuiModelBrowser {
             kind: browser_kind(kind, &info.sub_type),
             name: info.name,
+            document_guid: guid,
             has_origin: matches!(kind, DOCUMENT_PART | DOCUMENT_ASSEMBLY),
             ..Default::default()
         })

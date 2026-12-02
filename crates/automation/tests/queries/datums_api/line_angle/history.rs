@@ -14,7 +14,10 @@ fn save_reopen_copy_and_normal_flip_keep_formula_identity_and_driver_dependencie
         .save_copy(document, copy, None, "test", &mut guids)
         .unwrap();
     let copied = super::super::history::open_copied_datum(&mut files, &mut guids, copy);
-    assert_eq!(plane_rows(&files, true)[3].ref_, created.ref_);
+    super::super::history::assert_copied_datum_ref(
+        &plane_rows(&files, true)[3].ref_,
+        &created.ref_,
+    );
     assert_source(&files, copied, id, "width / 1 cm * 90 deg");
     edit_driver(&mut files, copied, "2 cm");
     assert_normal(&files, [0.0, 0.0, 1.0]);

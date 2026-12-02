@@ -4,25 +4,27 @@ use oblikovati_model::feature::work_axis::WorkAxisReference;
 
 pub(in crate::datums) fn create(
     request: &CreateWorkPlaneArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<PreparedGeometry, Error> {
     let [first, second] = reference_only::references(request)?;
     let axes = [
-        input::axis_reference(snapshot, first)?,
-        input::axis_reference(snapshot, second)?,
+        input::axis_reference(guid, snapshot, first)?,
+        input::axis_reference(guid, snapshot, second)?,
     ];
     Ok(PreparedGeometry::Definition(
         WorkGeometryDefinition::ThroughTwoAxes(axes),
     ))
 }
 pub(in crate::datums) fn revise(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     mut axes: [WorkAxisReference; 2],
     args: &RedefineWorkPlaneArgs,
 ) -> Result<WorkGeometryDefinition, Error> {
     reference_only::validate(args, WORK_PLANE_TWO_LINES.0.as_ref(), 2)?;
     for edit in args.repick.as_deref().unwrap_or_default() {
-        axes[edit.slot as usize] = input::axis_reference(snapshot, &edit.ref_)?;
+        axes[edit.slot as usize] = input::axis_reference(guid, snapshot, &edit.ref_)?;
     }
     Ok(WorkGeometryDefinition::ThroughTwoAxes(axes))
 }

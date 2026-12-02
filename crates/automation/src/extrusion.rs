@@ -124,6 +124,11 @@ pub fn prepare_owned_extrusion_args<
             boolean::target(files, document, replay, operation, input).map(|key| (operation, key))
         })
         .transpose()?;
+    let guid = files
+        .workspace()
+        .identity(document)
+        .map_err(api_error)?
+        .internal_name;
     let session = files.workspace().session(document).map_err(api_error)?;
     let datums = profile_datums
         .as_ref()
@@ -131,6 +136,7 @@ pub fn prepare_owned_extrusion_args<
         .transpose()
         .map_err(api_error)?;
     prepare_extrusion_for_target(
+        Some(guid),
         session.snapshot(),
         backend,
         input,
@@ -269,10 +275,12 @@ pub fn prepare_extrusion(
 ) -> Result<PreparedExtrusion, Error> {
     let args = ExtrudeArgs::from(input);
     let geom = face_geom::ResolvedGeomTargets::default();
-    prepare_extrusion_for_target(snapshot, backend, &args, &[], None, None, &geom)
+    prepare_extrusion_for_target(None, snapshot, backend, &args, &[], None, None, &geom)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn prepare_extrusion_for_target(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     backend: &dyn ExtrudeRegionAccess,
     input: &ExtrudeArgs,
@@ -287,7 +295,7 @@ fn prepare_extrusion_for_target(
             "extrude {operation}: expected a named target body"
         )));
     }
-    let mut prepared = prepare_prism(snapshot, backend, input, additional, datums, geom)?;
+    let mut prepared = prepare_prism(guid, snapshot, backend, input, additional, datums, geom)?;
     if let Some((operation, key)) = target {
         prepared.definition = prepared
             .definition
@@ -304,6 +312,7 @@ fn prepare_extrusion_for_target(
 }
 
 fn prepare_prism(
+    guid: Option<DocumentGuid>,
     snapshot: &DocumentSnapshot,
     backend: &dyn ExtrudeRegionAccess,
     input: &ExtrudeArgs,
@@ -311,7 +320,7 @@ fn prepare_prism(
     datums: Option<&WorkGeometryEvaluation>,
     geom: &face_geom::ResolvedGeomTargets,
 ) -> Result<PreparedExtrusion, Error> {
-    let parsed_extent = extent::reference_extent(snapshot, input, geom)?;
+    let parsed_extent = extent::reference_extent(guid, snapshot, input, geom)?;
     let sketch = sketch_index(snapshot, input.sketch_index)?;
     let indices = input.resolved_profile_indices(additional)?;
     let selections = backend
@@ -461,20 +470,14 @@ fn sketch_index(snapshot: &DocumentSnapshot, index: i64) -> Result<DocumentSketc
         })
 }
 fn next_name(snapshot: &DocumentSnapshot) -> Result<String, Error> {
-    let limit = snapshot
-        .work_geometry
-        .features()
+    let features = snapshot.work_geometry.features();
+    let limit = features
         .len()
         .checked_add(1)
         .ok_or_else(|| Error("feature count: expected room for another feature name".into()))?;
     for index in 1..=limit {
         let candidate = format!("Extrusion{index}");
-        if snapshot
-            .work_geometry
-            .features()
-            .iter()
-            .all(|feature| feature.name() != candidate)
-        {
+        if features.iter().all(|feature| feature.name() != candidate) {
             return Ok(candidate);
         }
     }

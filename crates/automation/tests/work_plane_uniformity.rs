@@ -52,10 +52,9 @@ fn top_body_and_face(
 }
 
 fn work_plane_id_from_ref(reference: &str) -> FeatureId {
-    let raw = reference
-        .strip_prefix("datum/v1/")
-        .expect("custom work plane ref must have datum/v1/ prefix");
-    FeatureId(raw.parse::<u64>().expect("numeric feature id"))
+    oblikovati_model::identity::DatumReference::parse(reference)
+        .expect("custom work plane ref must be a canonical datum/v2 reference")
+        .feature()
 }
 
 #[test]

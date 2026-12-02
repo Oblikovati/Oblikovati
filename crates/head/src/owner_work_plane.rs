@@ -265,11 +265,26 @@ impl_desktop_owner! {
             GuiWorkPlanePick::OriginAxis(WorkAxisReference::OriginZ) => Ok(WORK_REF_Z_AXIS.into()),
             GuiWorkPlanePick::OriginAxis(WorkAxisReference::Feature(id))
             | GuiWorkPlanePick::WorkAxis(id)
-            | GuiWorkPlanePick::WorkPoint(id) => Ok(format!("datum/v1/{}", id.0)),
+            | GuiWorkPlanePick::WorkPoint(id) => {
+                let guid = self
+                    .files
+                    .workspace()
+                    .identity(document)
+                    .map_err(|cause| cause.to_string())?
+                    .internal_name;
+                oblikovati_model::identity::DatumReference::new(guid, *id)
+                    .map(|reference| reference.to_string())
+            }
             GuiWorkPlanePick::OriginPoint => Ok(WORK_REF_CENTER.into()),
             GuiWorkPlanePick::WorkPlane(id) => {
+                let guid = self
+                    .files
+                    .workspace()
+                    .identity(document)
+                    .map_err(|cause| cause.to_string())?
+                    .internal_name;
                 let session = self.workspace_session(document)?;
-                oblikovati_automation::work_plane_reference(session.snapshot(), *id)
+                oblikovati_automation::work_plane_reference(guid, session.snapshot(), *id)
                     .map_err(|cause| cause.to_string())
             }
             GuiWorkPlanePick::TopologyFace(key)

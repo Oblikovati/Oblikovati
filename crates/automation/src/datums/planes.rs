@@ -20,17 +20,22 @@ type PlaneEntry = AuthoredFeature<WorkGeometryDefinition>;
 pub fn requires_part_replay(snapshot: &DocumentSnapshot) -> bool {
     snapshot.requires_named_part_replay()
 }
-/// Resolve a selected plane by identity, independent of its display label.
-/// Example: `work_plane_reference(&snapshot, selected_id)?`.
-pub fn work_plane_reference(snapshot: &DocumentSnapshot, id: FeatureId) -> Result<String, Error> {
+/// Resolve a selected plane by document-qualified identity, independent of its display label.
+/// Example: `work_plane_reference(document_guid, &snapshot, selected_id)?`.
+pub fn work_plane_reference(
+    document: DocumentGuid,
+    snapshot: &DocumentSnapshot,
+    id: FeatureId,
+) -> Result<String, Error> {
     require_plane(snapshot, id)?;
-    reference::encode_reference(snapshot, id)
+    reference::encode_reference(document, snapshot, id)
 }
 pub(crate) fn resolve_work_plane_reference(
+    document: DocumentGuid,
     snapshot: &DocumentSnapshot,
     value: &str,
 ) -> Result<FeatureId, Error> {
-    let id = reference::decode_reference(snapshot, value)?;
+    let id = reference::decode_reference(document, snapshot, value)?;
     require_plane(snapshot, id)?;
     Ok(id)
 }
@@ -42,28 +47,32 @@ fn require_plane(snapshot: &DocumentSnapshot, id: FeatureId) -> Result<(), Error
     Ok(())
 }
 pub(super) fn current_info(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     id: FeatureId,
     index: i64,
 ) -> Result<WorkPlaneInfo, Error> {
     let evaluation = rows::evaluate(snapshot)?;
     let feature = snapshot.work_geometry.get(id).map_err(api_error)?;
-    plane_info(snapshot, feature, index, &evaluation)
+    plane_info(guid, snapshot, feature, index, &evaluation)
 }
 
 pub(super) fn list(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     request: ListWorkPlanesArgs,
 ) -> Result<Vec<u8>, Error> {
-    list_evaluated(snapshot, request, &rows::evaluate(snapshot)?)
+    list_evaluated(guid, snapshot, request, &rows::evaluate(snapshot)?)
 }
 pub(super) fn list_evaluated(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     request: ListWorkPlanesArgs,
     evaluation: &WorkGeometryEvaluation,
 ) -> Result<Vec<u8>, Error> {
     rows::require_local_occurrence(request.occurrence.as_deref())?;
     let planes = rows::rows_with_evaluation(
+        guid,
         snapshot,
         DatumCollection::Planes,
         request.include_construction,
@@ -76,12 +85,13 @@ pub(super) fn list_evaluated(
     })
 }
 pub(super) fn plane_info(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     feature: &PlaneEntry,
     index: i64,
     evaluation: &WorkGeometryEvaluation,
 ) -> Result<WorkPlaneInfo, Error> {
-    let mut info = identity(snapshot, feature, index)?;
+    let mut info = identity(guid, snapshot, feature, index)?;
     let geometry = evaluation.plane(feature.id());
     info.healthy = geometry.is_ok();
     info.reason = health::reason(evaluation, feature.id(), geometry.as_ref().err())?;
@@ -120,13 +130,14 @@ pub(super) fn plane_info(
     Ok(info)
 }
 fn identity(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     feature: &PlaneEntry,
     index: i64,
 ) -> Result<WorkPlaneInfo, Error> {
     Ok(WorkPlaneInfo {
         index,
-        ref_: reference::encode_reference(snapshot, feature.id())?,
+        ref_: reference::encode_reference(guid, snapshot, feature.id())?,
         name: feature.name().into(),
         kind: metadata::constructor(feature.definition().clone())?,
         visible: feature.is_visible(),
@@ -137,12 +148,13 @@ fn identity(
     })
 }
 pub(super) fn creation_reply(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     feature: &PlaneEntry,
     index: i64,
     evaluation: &WorkGeometryEvaluation,
 ) -> Result<Vec<u8>, Error> {
-    let info = plane_info(snapshot, feature, index, evaluation)?;
+    let info = plane_info(guid, snapshot, feature, index, evaluation)?;
     encode(&CreateWorkPlaneResult {
         index: info.index,
         ref_: info.ref_,

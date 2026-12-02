@@ -3,6 +3,7 @@ use super::planes::axis_point::{self, AxisPointPlaneConstructor as Constructor};
 use super::*;
 
 pub(super) fn prepare(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     args: RedefineWorkPlaneArgs,
 ) -> Result<PlaneRevision, Error> {
@@ -10,7 +11,7 @@ pub(super) fn prepare(
     Ok(PlaneRevision {
         owner: feature.id(),
         index: args.index,
-        geometry: geometry_revision(snapshot, feature, &args)?,
+        geometry: geometry_revision(guid, snapshot, feature, &args)?,
         display: display::prepare(feature.plane_display_settings(), &args)?,
     })
 }
@@ -26,6 +27,7 @@ fn offset_definition(
 }
 
 fn geometry_revision(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     feature: &AuthoredFeature<WorkGeometryDefinition>,
     args: &RedefineWorkPlaneArgs,
@@ -35,9 +37,10 @@ fn geometry_revision(
     if scalars.is_empty() && repicks.is_empty() {
         return Ok(None);
     }
-    revise_geometry(snapshot, feature.definition().clone(), args).map(Some)
+    revise_geometry(guid, snapshot, feature.definition().clone(), args).map(Some)
 }
 fn revise_geometry(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     definition: WorkGeometryDefinition,
     args: &RedefineWorkPlaneArgs,
@@ -45,23 +48,24 @@ fn revise_geometry(
     use WorkGeometryDefinition::*;
     let revised = match definition {
         NormalToAxis(source) => {
-            axis_point::revise(snapshot, source, args, Constructor::NormalToAxis)
+            axis_point::revise(guid, snapshot, source, args, Constructor::NormalToAxis)
         }
         LineThroughPoint(source) => {
-            axis_point::revise(snapshot, source, args, Constructor::ContainsLine)
+            axis_point::revise(guid, snapshot, source, args, Constructor::ContainsLine)
         }
-        AtAngleAboutAxis(source) => return line_angle::prepare(snapshot, source, args),
-        ThroughTwoAxes(axes) => planes::two_axes::revise(snapshot, axes, args),
-        ThroughThreePoints(points) => planes::three_points::revise(snapshot, points, args),
-        ParallelThroughPoint(source) => planes::parallel::revise(snapshot, source, args),
+        AtAngleAboutAxis(source) => return line_angle::prepare(guid, snapshot, source, args),
+        ThroughTwoAxes(axes) => planes::two_axes::revise(guid, snapshot, axes, args),
+        ThroughThreePoints(points) => planes::three_points::revise(guid, snapshot, points, args),
+        ParallelThroughPoint(source) => planes::parallel::revise(guid, snapshot, source, args),
         _ => {
-            return prepare_offset(snapshot, definition, args);
+            return prepare_offset(guid, snapshot, definition, args);
         }
     }?;
     Ok(PlaneGeometryRevision::Definition(revised))
 }
 
 fn prepare_offset(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     definition: WorkGeometryDefinition,
     args: &RedefineWorkPlaneArgs,
@@ -70,7 +74,7 @@ fn prepare_offset(
     let repicks = args.repick.as_deref().unwrap_or_default();
     let (base, distance) = offset_definition(definition)?;
     let expression = scalar_source(snapshot, scalars, OwnedDatumScalar::Offset)?;
-    let base = revised_base(snapshot, base, repicks)?;
+    let base = revised_base(guid, snapshot, base, repicks)?;
     Ok(PlaneGeometryRevision::Offset(OffsetRevision {
         base,
         distance,
@@ -109,6 +113,7 @@ pub(super) fn scalar_source(
 }
 
 fn revised_base(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     original: WorkPlaneReference,
     edits: &[SlotRepick],
@@ -122,7 +127,7 @@ fn revised_base(
             edit.slot
         )));
     }
-    planes::plane_reference(snapshot, &edit.ref_)
+    planes::plane_reference(guid, snapshot, &edit.ref_)
 }
 fn single_slot_edit<'a, T: std::fmt::Debug>(
     edits: &'a [T],

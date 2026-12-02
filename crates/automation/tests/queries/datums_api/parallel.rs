@@ -207,7 +207,7 @@ fn assert_slots(plane: &WorkPlaneInfo) {
 }
 fn assert_copied_plane(files: &DiscoveryWorkspace, reference: &str) {
     let plane = &plane_rows(files, true)[3];
-    assert_eq!(plane.ref_, reference);
+    super::history::assert_copied_datum_ref(&plane.ref_, reference);
     assert_eq!(plane.origin, Some(vec![50.0, 60.0, 70.0]));
     assert_eq!(plane.normal, Some(vec![0.0, 1.0, 0.0]));
 }

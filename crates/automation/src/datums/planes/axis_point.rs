@@ -5,15 +5,17 @@ use oblikovati_model::feature::work_geometry::WorkPlaneLinePoint;
 
 fn source(
     request: &CreateWorkPlaneArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
 ) -> Result<WorkPlaneLinePoint, Error> {
     let [line, point] = reference_only::references(request)?;
     Ok(WorkPlaneLinePoint {
-        line: input::axis_reference(snapshot, line)?,
-        point: input::point_reference(snapshot, point)?,
+        line: input::axis_reference(guid, snapshot, line)?,
+        point: input::point_reference(guid, snapshot, point)?,
     })
 }
 pub(in crate::datums) fn revise(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     mut source: WorkPlaneLinePoint,
     args: &RedefineWorkPlaneArgs,
@@ -21,8 +23,20 @@ pub(in crate::datums) fn revise(
 ) -> Result<WorkGeometryDefinition, Error> {
     let kind = constructor.api_kind();
     reference_only::validate(args, kind.0.as_ref(), 2)?;
-    source.line = repick(snapshot, args, (0, source.line), input::axis_reference)?;
-    source.point = repick(snapshot, args, (1, source.point), input::point_reference)?;
+    source.line = repick(
+        guid,
+        snapshot,
+        args,
+        (0, source.line),
+        input::axis_reference,
+    )?;
+    source.point = repick(
+        guid,
+        snapshot,
+        args,
+        (1, source.point),
+        input::point_reference,
+    )?;
     Ok(constructor.definition(source))
 }
 
@@ -54,10 +68,11 @@ impl AxisPointPlaneConstructor {
 }
 pub(in crate::datums) fn create(
     request: &CreateWorkPlaneArgs,
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     constructor: AxisPointPlaneConstructor,
 ) -> Result<PreparedGeometry, Error> {
     Ok(PreparedGeometry::Definition(
-        constructor.definition(source(request, snapshot)?),
+        constructor.definition(source(request, guid, snapshot)?),
     ))
 }

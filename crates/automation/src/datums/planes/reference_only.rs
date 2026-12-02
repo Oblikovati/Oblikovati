@@ -54,17 +54,18 @@ pub(super) fn references<const COUNT: usize>(
     )))
 }
 
-/// Resolve one slot after the caller validates unique repicks; example: `repick(snapshot, args, (0, source.line), input::axis_reference)?`.
+/// Resolve one slot after the caller validates unique repicks; example: `repick(guid, snapshot, args, (0, source.line), input::axis_reference)?`.
 pub(in crate::datums) fn repick<Reference>(
+    guid: DocumentGuid,
     snapshot: &DocumentSnapshot,
     args: &RedefineWorkPlaneArgs,
     slot: (i64, Reference),
-    parse: fn(&DocumentSnapshot, &str) -> Result<Reference, Error>,
+    parse: fn(DocumentGuid, &DocumentSnapshot, &str) -> Result<Reference, Error>,
 ) -> Result<Reference, Error> {
     args.repick
         .as_deref()
         .unwrap_or_default()
         .iter()
         .find(|edit| edit.slot == slot.0)
-        .map_or(Ok(slot.1), |edit| parse(snapshot, &edit.ref_))
+        .map_or(Ok(slot.1), |edit| parse(guid, snapshot, &edit.ref_))
 }
