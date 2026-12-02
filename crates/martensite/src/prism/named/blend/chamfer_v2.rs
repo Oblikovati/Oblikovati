@@ -95,11 +95,15 @@ fn construct_chamfer_v2(
     resolved: &ResolvedChamfer,
 ) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
     let mut maker = BRepFilletAPIMakeChamfer::new(body).map_err(|cause| cause.to_string())?;
-    let explicit_face = resolved
-        .reference_face
-        .as_deref()
-        .and_then(|key| named_edge_source(sources, key).ok())
-        .and_then(|shape| martensite_tkbrep::topods::face(shape).ok());
+    let explicit_face = match resolved.reference_face.as_deref() {
+        Some(key) => {
+            let shape = named_edge_source(sources, key)?;
+            let face = martensite_tkbrep::topods::face(shape)
+                .map_err(|cause| format!("chamfer referenceFace: expected a face: {cause}"))?;
+            Some(face)
+        }
+        None => None,
+    };
 
     for key in edges {
         let shape = named_edge_source(sources, key)?;
@@ -133,7 +137,8 @@ fn construct_chamfer_v2(
                 let d2 = resolved
                     .distance2
                     .ok_or("chamfer two-distance: expected Distance2")?;
-                let face = resolve_incident_face(body, &edge, explicit_face.as_ref(), false)?;
+                let face =
+                    resolve_incident_face(body, &edge, explicit_face.as_ref(), resolved.reversed)?;
                 maker
                     .add_with_dists(resolved.distance, d2, &edge, &face)
                     .map_err(|cause| format!("chamfer two-distances {label}: {cause}"))?;
@@ -310,6 +315,7 @@ fn resolve_incident_face(
             }
             return Ok(exp.clone());
         }
+        return Err("chamfer referenceFace: expected a face incident to the selected edge".into());
     }
     let idx = usize::from(reversed && faces.len() > 1);
     faces

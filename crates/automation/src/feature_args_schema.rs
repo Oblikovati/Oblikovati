@@ -90,8 +90,10 @@ fn schema_object(entry: &KindSchema) -> Value {
                 "enum": field.allowed,
             }),
             Some(field)
-                if matches!(key, "toFaceGeom" | "fromFaceGeom" | "toFaceGeom2")
-                    && field.ty == "object" =>
+                if matches!(
+                    key,
+                    "toFaceGeom" | "fromFaceGeom" | "toFaceGeom2" | "referenceFaceGeom"
+                ) && field.ty == "object" =>
             {
                 geom::face_selector_schema()
             }
