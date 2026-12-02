@@ -226,7 +226,7 @@ fn build_part_with_cylinder(
     let area = measures[0].area;
     assert!(
         (area - 23.15).abs() < 0.05,
-        "unexpected profile area {area}"
+        "unexpected profile area outside 23.15 +/- 0.05"
     );
 
     let mut evaluator =
@@ -349,7 +349,7 @@ fn issue_4212_cut_positive_and_negative_on_cylinder_succeeds_with_exact_volume()
         let rel_error = ((actual_removed - expected_removed) / expected_removed).abs();
         assert!(
             rel_error < 1e-4,
-            "{label} cut volume reduction mismatch: expected {expected_removed:.6}, got {actual_removed:.6} (rel {rel_error:.6})"
+            "{label} cut volume reduction outside 1e-4 relative tolerance"
         );
     }
 }
@@ -417,7 +417,7 @@ fn issue_4212_exact_repro_cylinder_accepts_cut_join_and_new_solid() {
         let expected = profile_area * 1.88;
         assert!(
             ((added - expected) / expected).abs() < 1e-4,
-            "new solid volume mismatch: expected {expected:.6}, got {added:.6}"
+            "new solid volume outside 1e-4 relative tolerance"
         );
     }
 }
