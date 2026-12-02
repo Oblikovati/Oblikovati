@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Desktop Wayland BDD bindings for Part Modify Chamfer scenarios (chamfer-01..05, 08..09).
+mod bridge_steps;
 mod partial_and_layout;
 pub(super) mod setup;
 

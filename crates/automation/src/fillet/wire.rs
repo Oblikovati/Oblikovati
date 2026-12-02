@@ -12,6 +12,8 @@ pub(crate) struct EdgeBlendRequest<'a> {
     pub edge_refs: Option<&'a [String]>,
     pub edges_geom: Option<&'a [oblikovati_api::wire::featureargs::GeomEdgeSel]>,
     pub tangent_propagation: bool,
+    pub face_refs: Option<&'a [String]>,
+    pub faces_geom: Option<&'a [crate::draft::geom::GeomFaceSelector]>,
 }
 
 pub(crate) fn extract_tangent_propagation(
@@ -62,16 +64,33 @@ pub(crate) fn apply_edge_blend<O: TransactionObserver, W: WorkspaceObserver, F: 
 ) -> Result<Vec<u8>, Error> {
     let explicit_edges = parse_edge_refs(spec.edge_refs)?;
     let geom_selectors = spec.edges_geom.unwrap_or_default();
-    if explicit_edges.is_empty() && geom_selectors.is_empty() {
+    let face_refs = spec.face_refs.unwrap_or_default();
+    let faces_geom = spec.faces_geom.unwrap_or_default();
+    if explicit_edges.is_empty()
+        && geom_selectors.is_empty()
+        && face_refs.is_empty()
+        && faces_geom.is_empty()
+    {
         return Err(Error(format!(
-            "{} edgeRefs {:?}: expected one or more exact edge keys or edgesGeom selectors",
+            "{} edgeRefs {:?}: expected one or more edgeRefs, edgesGeom, faceRefs, or facesGeom selectors",
             spec.label, spec.edge_refs
         )));
     }
     let document = crate::part_owner::active_part(files)?;
     let geom_edges =
         super::resolve_geom_edges(files, &mut replay, document, geom_selectors, spec.label)?;
-    let edges = super::merge_unique_keys(explicit_edges, geom_edges);
+    let face_edges = super::resolve_face_boundary_edges(
+        files,
+        &mut replay,
+        document,
+        face_refs,
+        faces_geom,
+        spec.label,
+    )?;
+    let edges = super::merge_unique_keys(
+        super::merge_unique_keys(explicit_edges, geom_edges),
+        face_edges,
+    );
     let backend = backend.ok_or_else(|| {
         Error(format!(
             "{}: expected an injected certified geometry service",
@@ -142,8 +161,13 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     mut request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
     let tangent_propagation = extract_tangent_propagation(&mut request, "fillet", true)?;
-    let input: Fillet =
-        crate::part_feature_transaction::decode_feature_args(request, "fillet", "Fillet")?;
+    let mut raw = request.args.0.unwrap_or_else(|| serde_json::json!({}));
+    let face_selectors = super::extract_face_selectors(&mut raw, "fillet")?;
+    let input: Fillet = serde_json::from_value(raw).map_err(|cause| {
+        Error(format!(
+            "fillet arguments: expected the canonical Fillet object: {cause}"
+        ))
+    })?;
     require_supported(&input)?;
     apply_edge_blend(
         files,
@@ -156,6 +180,8 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             edge_refs: input.edge_refs.as_deref(),
             edges_geom: input.edges_geom.as_deref(),
             tangent_propagation,
+            face_refs: face_selectors.face_refs.as_deref(),
+            faces_geom: face_selectors.faces_geom.as_deref(),
         },
         |snapshot, body, edges| {
             let prepared = prepare_fillet(snapshot, body, edges, &input.radius)?;
