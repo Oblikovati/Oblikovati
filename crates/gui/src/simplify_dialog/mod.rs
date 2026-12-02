@@ -6,7 +6,6 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 pub use assembly::{
@@ -100,16 +99,10 @@ impl Default for SimplifyDialog {
     }
 }
 
-impl DockableWindow for SimplifyDialog {}
+impl crate::dockable_window::DockableWindow for SimplifyDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(SimplifyDialog, "Simplify");
 
 impl SimplifyDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Simplify", &self.dock)
-    }
-
     pub(crate) fn apply_preset(&mut self, preset: SimplifyPreset) {
         self.preset = preset;
         if preset == SimplifyPreset::Custom {
@@ -330,10 +323,7 @@ impl SimplifyDialog {
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
+        (area, icons): crate::feature_properties::PanelCtx<'_>,
         actions: &mut Vec<GuiShellAction>,
     ) {
         if self.assembly.is_open() {

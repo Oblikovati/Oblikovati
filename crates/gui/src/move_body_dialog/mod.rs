@@ -29,16 +29,10 @@ pub(crate) struct MoveBodyDialog {
     pub(super) submitted: Option<(GuiMoveBodyRequest, bool)>,
 }
 
-impl DockableWindow for MoveBodyDialog {}
+impl crate::dockable_window::DockableWindow for MoveBodyDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(MoveBodyDialog, "Move Bodies");
 
 impl MoveBodyDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Move Bodies", &self.dock)
-    }
-
     pub(crate) fn open(
         &mut self,
         state: &GuiCommandState,
@@ -94,35 +88,17 @@ impl MoveBodyDialog {
         self.set_pick_target(target, actions);
     }
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::PreviewMoveBody(None));
-        }
-        self.editing = None;
-        self.applied_once = false;
-        self.attempted = None;
-        self.submitted = None;
-    }
-
     pub(crate) fn sync_before_docking(
         &mut self,
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if self.document.is_some()
-            && (self.document != state.document
-                || !state.fillet_available
-                || state.authoring != crate::GuiAuthoringContext::Part)
-        {
+        if crate::feature_properties::part_fillet_dialog_stale(self.document, state) {
             self.close(actions);
             return;
         }
         if let Some((request, keep_open)) = self.submitted.as_ref()
-            && state
-                .fillet_selection
-                .as_ref()
-                .is_none_or(|(generation, _)| *generation != request.generation)
+            && crate::feature_properties::fillet_generation_changed(state, request.generation)
         {
             if *keep_open {
                 self.body = None;
@@ -315,6 +291,17 @@ pub(crate) fn key_bytes(hex: &str) -> Option<Vec<u8>> {
         })
         .collect()
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    MoveBodyDialog,
+    GuiShellAction::PreviewMoveBody(None),
+    |this| {
+        this.editing = None;
+        this.applied_once = false;
+        this.attempted = None;
+        this.submitted = None;
+    }
+);
 
 #[cfg(test)]
 mod tests {

@@ -88,27 +88,13 @@ impl ExtendSurfaceDialog {
     }
 
     fn draw_distance_field(&mut self, ui: &Ui) {
-        crate::theme::property_label(ui, "Distance");
-        let dist_valid = self.parsed_distance_cm().is_some();
-        let field_w =
-            (ui.content_region_avail()[0] - if dist_valid { 0.0 } else { 20.0 }).max(80.0);
-        let border_color = (!dist_valid).then(|| {
-            widget_abi::push_style_color(
-                ui,
-                imgui::StyleColor::Border,
-                crate::theme::error_accent(ui),
-            )
-        });
-        let border_w =
-            (!dist_valid).then(|| ui.push_style_var(imgui::StyleVar::FrameBorderSize(1.5)));
-        ui.set_next_item_width(field_w);
-        ui.input_text("##extend-distance", &mut self.distance_text)
-            .build();
-        drop(border_w);
-        drop(border_color);
-        if !dist_valid {
-            crate::feature_properties::draw_error_badge(ui, "Invalid distance");
-        }
+        let valid = self.parsed_distance_cm().is_some();
+        crate::feature_properties::feature_controls::draw_validated_distance_input(
+            ui,
+            "##extend-distance",
+            &mut self.distance_text,
+            valid,
+        );
     }
 
     fn draw_termination_selector(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
@@ -218,17 +204,7 @@ fn origin_label(origin: ExtendSurfaceOriginPlane) -> &'static str {
     }
 }
 
-fn selector_pill(ui: &Ui, label: &str, selected: bool, active: bool, size: [f32; 2]) -> bool {
-    let color = if active {
-        [0.24, 0.44, 0.78, 1.0]
-    } else if selected {
-        [0.20, 0.34, 0.56, 1.0]
-    } else {
-        [0.28, 0.28, 0.31, 1.0]
-    };
-    let _bg = widget_abi::push_style_color(ui, imgui::StyleColor::Button, color);
-    widget_abi::button(ui, label, size)
-}
+use crate::feature_properties::part_dialog::feature_selector_pill as selector_pill;
 
 fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
     let color = selected.then(|| {

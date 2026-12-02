@@ -42,16 +42,13 @@ pub(crate) struct SpatialSketchToolbar {
     dock: crate::dockable_lifecycle::DockableState,
 }
 
-impl DockableWindow for SpatialSketchToolbar {}
+impl crate::dockable_window::DockableWindow for SpatialSketchToolbar {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    SpatialSketchToolbar,
+    SPATIAL_BAR_TITLE
+);
 
 impl SpatialSketchToolbar {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(SPATIAL_BAR_TITLE, &self.dock)
-    }
-
     pub(crate) fn panel(
         &mut self,
         ui: &Ui,

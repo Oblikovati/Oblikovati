@@ -10,6 +10,39 @@ mod split_tooltip;
 
 pub(super) use constrain::constrain_controls;
 
+#[allow(clippy::too_many_arguments)]
+fn sketch3d_cell_cmd(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    cell: usize,
+    label: &str,
+    action: GuiSpatialSketchAction,
+    tooltip: Option<(&str, &str)>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pos, size) = icons.appearance.cell(cell);
+    icons.cursor(ui, origin, pos);
+    icons.command_button(
+        ui,
+        label,
+        GuiShellAction::SpatialSketch(action),
+        state,
+        size,
+        actions,
+    );
+    if let Some((title, desc)) = tooltip
+        && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
+    {
+        ui.tooltip(|| {
+            ui.text(title);
+            ui.separator();
+            ui.text(desc);
+        });
+    }
+}
+
 pub(super) fn draw_controls(
     ui: &Ui,
     origin: [f32; 2],
@@ -17,14 +50,15 @@ pub(super) fn draw_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let (pos0, size0) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, pos0);
-    icons.command_button(
+    sketch3d_cell_cmd(
         ui,
-        "Line",
-        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartLine),
+        origin,
         state,
-        size0,
+        icons,
+        0,
+        "Line",
+        GuiSpatialSketchAction::StartLine,
+        None,
         actions,
     );
     let (pos1, size1) = icons.appearance.cell(1);
@@ -216,23 +250,20 @@ pub(super) fn modify_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let (pos0, size0) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, pos0);
-    icons.command_button(
+    sketch3d_cell_cmd(
         ui,
-        "Trim",
-        GuiShellAction::SpatialSketch(GuiSpatialSketchAction::StartTrim),
+        origin,
         state,
-        size0,
+        icons,
+        0,
+        "Trim",
+        GuiSpatialSketchAction::StartTrim,
+        Some((
+            "Trim (X)",
+            "Trims a 3D sketch curve to the nearest intersecting curve.",
+        )),
         actions,
     );
-    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip(|| {
-            ui.text("Trim (X)");
-            ui.separator();
-            ui.text("Trims a 3D sketch curve to the nearest intersecting curve.");
-        });
-    }
     let (pos1, size1) = icons.appearance.cell(1);
     icons.cursor(ui, origin, pos1);
     icons.command_button(

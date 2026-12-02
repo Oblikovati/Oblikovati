@@ -155,40 +155,70 @@ fn side_groups(
         imgui::WindowFlags::empty(),
     );
     if region.visible {
-        crate::ribbon_panels::draw_side_groups(
-            ui,
-            ribbon.active,
-            &request.commands,
-            crate::ribbon_panels::RibbonPanelOwners {
-                home_active: owners.home_active,
-                icons: &icons,
-                parameters: owners.parameters,
-                preferences: owners.preferences,
-                editor: owners.theme_editor,
-                workspace: owners.workspace,
-                workspaces: owners.workspaces,
-                quick_access: owners.quick_access,
-                precise_input: owners.precise_input,
-                sketch_pattern: owners.sketch_pattern,
-                create_block: owners.create_block,
-                customization: &mut ribbon.customization,
-                team_web: &mut ribbon.team_web,
-                active_tab: ribbon.active,
-                plane_selection_active: owners.plane_selection_active,
-                hole_tip: ribbon.tips.model_commands() && ribbon.tips.matching("HO"),
-                modify_group_tip: ribbon.tips.model_commands() && ribbon.tips.matching("Y"),
-                sketch_group_tip: ribbon.tips.model_commands() && ribbon.tips.matching("K"),
-                create_group_tip: ribbon.tips.model_commands() && ribbon.tips.matching("C"),
-                key_tips_active: ribbon.tips.active(),
-                sketch_tip: ribbon.tips.model_commands() && ribbon.tips.matching("SK"),
-                extrude_tip: ribbon.tips.model_commands() && ribbon.tips.matching("EX"),
-                tools_application_tip: ribbon.tips.tools_face_tip("OA"),
-                tools_document_tip: ribbon.tips.tools_face_tip("OD"),
+        let create_group_tip = ribbon.tips.model_commands() && ribbon.tips.matching("C");
+        with_ribbon_panel_owners(
+            owners,
+            &icons,
+            create_group_tip,
+            |active, panel_owners, panels, display| {
+                crate::ribbon_panels::draw_side_groups(
+                    ui,
+                    active,
+                    &request.commands,
+                    panel_owners,
+                    panels,
+                    display,
+                    panel_x,
+                    actions,
+                );
             },
-            &mut ribbon.panels,
-            &mut ribbon.display,
-            panel_x,
-            actions,
         );
     }
+}
+
+pub(super) fn with_ribbon_panel_owners(
+    owners: &mut RibbonDrawOwners<'_>,
+    icons: &crate::icons::GuiRibbonIcons,
+    create_group_tip: bool,
+    draw: impl FnOnce(
+        crate::ribbon::RibbonTab,
+        crate::ribbon_panels::RibbonPanelOwners<'_>,
+        &mut crate::ribbon_panels::RibbonPanelLayout,
+        &mut RibbonDisplayState,
+    ),
+) {
+    let ribbon = &mut *owners.ribbon;
+    let active = ribbon.active;
+    let panel_owners = crate::ribbon_panels::RibbonPanelOwners {
+        home_active: owners.home_active,
+        icons,
+        parameters: owners.parameters,
+        preferences: owners.preferences,
+        editor: owners.theme_editor,
+        workspace: owners.workspace,
+        workspaces: owners.workspaces,
+        quick_access: owners.quick_access,
+        precise_input: owners.precise_input,
+        sketch_pattern: owners.sketch_pattern,
+        create_block: owners.create_block,
+        customization: &mut ribbon.customization,
+        team_web: &mut ribbon.team_web,
+        active_tab: active,
+        plane_selection_active: owners.plane_selection_active,
+        hole_tip: ribbon.tips.model_commands() && ribbon.tips.matching("HO"),
+        modify_group_tip: ribbon.tips.model_commands() && ribbon.tips.matching("Y"),
+        sketch_group_tip: ribbon.tips.model_commands() && ribbon.tips.matching("K"),
+        create_group_tip,
+        key_tips_active: ribbon.tips.active(),
+        sketch_tip: ribbon.tips.model_commands() && ribbon.tips.matching("SK"),
+        extrude_tip: ribbon.tips.model_commands() && ribbon.tips.matching("EX"),
+        tools_application_tip: ribbon.tips.tools_face_tip("OA"),
+        tools_document_tip: ribbon.tips.tools_face_tip("OD"),
+    };
+    draw(
+        active,
+        panel_owners,
+        &mut ribbon.panels,
+        &mut ribbon.display,
+    );
 }

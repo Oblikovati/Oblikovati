@@ -5,10 +5,8 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use imgui::Ui;
 use oblikovati_model::feature::FeatureId;
 pub use types::{
     GuiIMateAction, GuiIMateAssemblyType, GuiIMateCategory, GuiIMateEditSeed, GuiIMateMotionType,
@@ -87,67 +85,10 @@ impl Default for IMateDialog {
     }
 }
 
-impl DockableWindow for IMateDialog {}
+impl crate::dockable_window::DockableWindow for IMateDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(IMateDialog, "Create iMate");
 
 impl IMateDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Create iMate", &self.dock)
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.keep_open_after_apply = false;
-        self.expanded = false;
-        self.matching_list_open = false;
-        self.selected_match = None;
-        self.adding_match = false;
-        self.focus_match_input = false;
-        self.pending_match_name.clear();
-        self.consumed_pick_seq = state.imate_pick.as_ref().map_or(0, |p| p.sequence);
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.imate_edits.get(&id))
-        {
-            self.body = seed.body.clone();
-            self.entity = seed.entity.clone();
-            self.selection_requested = self.entity.is_none();
-            self.category = seed.category;
-            self.assembly_type = seed.assembly_type;
-            self.motion_type = seed.motion_type;
-            self.solution = seed.solution;
-            self.offset = seed.offset.clone();
-            self.angle = seed.angle.clone();
-            self.ratio = seed.ratio.clone();
-            self.suppressed = seed.suppressed;
-            self.name = seed.name.clone();
-            self.max_limit_enabled = seed.max_limit_enabled;
-            self.max_limit = seed.max_limit.clone();
-            self.min_limit_enabled = seed.min_limit_enabled;
-            self.min_limit = seed.min_limit.clone();
-            self.matching_list = seed.matching_list.clone();
-            actions.push(GuiShellAction::IMate(GuiIMateAction::OpenEdit(id)));
-            return;
-        }
-        self.reset_create_fields();
-        if self.document.is_some() {
-            actions.push(GuiShellAction::IMate(GuiIMateAction::Open));
-        }
-    }
-
     fn reset_create_fields(&mut self) {
         self.body = None;
         self.entity = None;
@@ -166,19 +107,6 @@ impl IMateDialog {
         self.min_limit_enabled = false;
         self.min_limit.clear();
         self.matching_list.clear();
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::IMate(GuiIMateAction::Clear));
-        }
-        self.editing = None;
-        self.body = None;
-        self.entity = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.keep_open_after_apply = false;
     }
 
     pub(crate) fn synchronize(
@@ -245,58 +173,6 @@ impl IMateDialog {
         self.selection_requested = false;
     }
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
-            return;
-        }
-        self.consume_picks(state);
-        let height = 660.0_f32.min((area.bottom - area.top) - 16.0).max(320.0);
-        widget_abi::fit_viewport_properties(ui, "Create iMate", area, [360.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        Self::dockable_window(ui, "Create iMate", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let title = if self.editing.is_some() {
-                "Edit iMate"
-            } else {
-                "Create iMate"
-            };
-            let _ = draw_properties_header(
-                ui,
-                icons,
-                title,
-                "##imate-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            self.draw_category_tabs(ui);
-            ui.separator();
-            self.draw_type_and_selection(ui);
-            ui.separator();
-            self.draw_value_and_solution(ui);
-            ui.separator();
-            self.draw_extended_options(ui);
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer(ui, state, actions);
-        });
-        if !open {
-            self.close(actions);
-        }
-    }
-
     fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         let request = self.request(state).filter(|req| {
             GuiShellAction::IMate(GuiIMateAction::Preview(Box::new(req.clone())))
@@ -313,3 +189,105 @@ impl IMateDialog {
         }
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    IMateDialog,
+    GuiShellAction::IMate(GuiIMateAction::Clear),
+    |this| {
+        this.editing = None;
+        this.body = None;
+        this.entity = None;
+        this.attempted = None;
+        this.submitted = None;
+        this.keep_open_after_apply = false;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    IMateDialog,
+    sync: synchronize,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        this.consume_picks(state);
+        let height = 660.0_f32.min((area.bottom - area.top) - 16.0).max(320.0);
+        widget_abi::fit_viewport_properties(ui, "Create iMate", area, [360.0, height]);
+        let _border = crate::theme::property_window_border(ui);
+        let mut open = true;
+        IMateDialog::dockable_window(ui, "Create iMate", &mut open).build(|| {
+            crate::theme::floating_property_shadow(ui);
+            let title = if this.editing.is_some() {
+                "Edit iMate"
+            } else {
+                "Create iMate"
+            };
+            let _ = draw_properties_header(
+                ui,
+                icons,
+                title,
+                "##imate-adv",
+                &mut this.presets_shown,
+                None,
+                |_| {},
+            );
+            ui.separator();
+            this.draw_category_tabs(ui);
+            ui.separator();
+            this.draw_type_and_selection(ui);
+            ui.separator();
+            this.draw_value_and_solution(ui);
+            ui.separator();
+            this.draw_extended_options(ui);
+            this.refresh_preview(state, actions);
+            ui.separator();
+            this.draw_footer(ui, state, actions);
+        });
+        if !open {
+            this.close(actions);
+        }
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    IMateDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.keep_open_after_apply = false;
+        this.expanded = false;
+        this.matching_list_open = false;
+        this.selected_match = None;
+        this.adding_match = false;
+        this.focus_match_input = false;
+        this.pending_match_name.clear();
+        this.consumed_pick_seq = state.imate_pick.as_ref().map_or(0, |p| p.sequence);
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.imate_edits.get(&id))
+        {
+            this.body = seed.body.clone();
+            this.entity = seed.entity.clone();
+            this.selection_requested = this.entity.is_none();
+            this.category = seed.category;
+            this.assembly_type = seed.assembly_type;
+            this.motion_type = seed.motion_type;
+            this.solution = seed.solution;
+            this.offset = seed.offset.clone();
+            this.angle = seed.angle.clone();
+            this.ratio = seed.ratio.clone();
+            this.suppressed = seed.suppressed;
+            this.name = seed.name.clone();
+            this.max_limit_enabled = seed.max_limit_enabled;
+            this.max_limit = seed.max_limit.clone();
+            this.min_limit_enabled = seed.min_limit_enabled;
+            this.min_limit = seed.min_limit.clone();
+            this.matching_list = seed.matching_list.clone();
+            actions.push(GuiShellAction::IMate(GuiIMateAction::OpenEdit(id)));
+            return;
+        }
+        this.reset_create_fields();
+        if this.document.is_some() {
+            actions.push(GuiShellAction::IMate(GuiIMateAction::Open));
+        }
+    }
+);

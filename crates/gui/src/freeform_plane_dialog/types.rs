@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform Plane (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
+use crate::GuiOriginPlaneKind;
 use oblikovati_model::feature::{FeatureId, work_plane::WorkPlaneReference};
 
 /// Active picking target inside the Freeform Plane dialog.
@@ -63,42 +63,14 @@ pub enum GuiFreeformPlaneAction {
     Clear,
 }
 
-impl GuiFreeformPlaneAction {
-    /// Whether this Freeform Plane action is enabled in the current authoring context.
-    pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let ready = state.document.is_some()
-            && !state.transaction_open
-            && matches!(
-                state.authoring,
-                GuiAuthoringContext::Part | GuiAuthoringContext::Freeform
-            )
-            && state.certified_part_feature_available;
-        match self {
-            Self::Open | Self::SetPickTarget(_) | Self::PickOriginPlane(_) => ready,
-            Self::Clear => true,
-            Self::Preview(req) => {
-                ready
-                    && state.document == Some(req.document)
-                    && state.document_generation == Some(req.generation)
-                    && req.length_cm.is_finite()
-                    && req.length_cm > 0.0
-                    && req.width_cm.is_finite()
-                    && req.width_cm > 0.0
-                    && req.length_faces >= 1
-                    && req.width_faces >= 1
-            }
-            Self::Commit(req) => {
-                ready
-                    && state.document == Some(req.document)
-                    && state.document_generation == Some(req.generation)
-                    && state
-                        .freeform_plane_preview
-                        .as_ref()
-                        .is_some_and(|preview| {
-                            preview.request == **req
-                                && matches!(preview.result, GuiFreeformPlanePreview::Ready)
-                        })
-            }
-        }
-    }
+crate::feature_properties::freeform_macros::impl_freeform_primitive_action_enabled! {
+    GuiFreeformPlaneAction,
+    preview_field: freeform_plane_preview,
+    preview_ty: GuiFreeformPlanePreview,
+    valid_req: |req| req.length_cm.is_finite()
+        && req.length_cm > 0.0
+        && req.width_cm.is_finite()
+        && req.width_cm > 0.0
+        && req.length_faces >= 1
+        && req.width_faces >= 1
 }

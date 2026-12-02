@@ -5,10 +5,8 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use imgui::Ui;
+use crate::{GuiCommandState, GuiShellAction};
 use oblikovati_model::feature::FeatureId;
 pub use types::{
     GuiBoundaryCondition, GuiBoundaryCurveRef, GuiBoundaryEdgeSet, GuiBoundaryPatchAction,
@@ -114,101 +112,6 @@ impl BoundaryPatchDialog {
         ));
     }
 
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.preview_hidden = false;
-        self.boundary_open = true;
-        self.guide_rails_open = true;
-        self.selection_mode = GuiBoundaryPatchSelectionMode::Boundary;
-        self.consumed_pick_seq = state.boundary_patch_pick.as_ref().map_or(0, |p| p.sequence);
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.boundary_patch_edits.get(&id))
-        {
-            self.automatic_edge_chain = seed.automatic_edge_chain;
-            self.edge_sets = seed
-                .edge_sets
-                .iter()
-                .map(|set| DraftEdgeSet {
-                    edges: set.edges.clone(),
-                    condition: set.condition,
-                    weight_text: format_weight(set.weight),
-                })
-                .collect();
-            self.guide_rails = seed.guide_rails.clone();
-            actions.push(GuiShellAction::BoundaryPatch(
-                GuiBoundaryPatchAction::OpenEdit(id),
-            ));
-            actions.push(GuiShellAction::BoundaryPatch(
-                GuiBoundaryPatchAction::SetAutomaticEdgeChain(self.automatic_edge_chain),
-            ));
-            actions.push(GuiShellAction::BoundaryPatch(
-                GuiBoundaryPatchAction::SetSelectionMode(self.selection_mode),
-            ));
-            return;
-        }
-        self.automatic_edge_chain = true;
-        self.edge_sets.clear();
-        self.guide_rails.clear();
-        if self.document.is_some() {
-            actions.push(GuiShellAction::BoundaryPatch(GuiBoundaryPatchAction::Open));
-            actions.push(GuiShellAction::BoundaryPatch(
-                GuiBoundaryPatchAction::SetAutomaticEdgeChain(true),
-            ));
-            actions.push(GuiShellAction::BoundaryPatch(
-                GuiBoundaryPatchAction::SetSelectionMode(GuiBoundaryPatchSelectionMode::Boundary),
-            ));
-        }
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::BoundaryPatch(GuiBoundaryPatchAction::Clear));
-        }
-        self.editing = None;
-        self.edge_sets.clear();
-        self.guide_rails.clear();
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            if self.reopen_after_commit {
-                self.reopen_after_commit = false;
-                self.open(state, None, actions);
-            } else {
-                self.close(actions);
-            }
-        }
-    }
-
     pub(super) fn request(&self, state: &GuiCommandState) -> Option<GuiBoundaryPatchRequest> {
         let document = self.document?;
         let generation = state.document_generation?;
@@ -268,29 +171,44 @@ impl BoundaryPatchDialog {
             }
         }
     }
+}
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
-            return;
-        }
-        self.consume_picks(state);
+crate::feature_properties::part_dialog_macros::impl_part_simple_sync_and_preview! {
+    BoundaryPatchDialog,
+    sync_fn: synchronize,
+    shell_variant: BoundaryPatch,
+    action: GuiBoundaryPatchAction,
+    reopen_with_actions: |this: &mut BoundaryPatchDialog, state, actions| {
+        this.open(state, None, actions);
+    }
+}
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    BoundaryPatchDialog,
+    GuiShellAction::BoundaryPatch(GuiBoundaryPatchAction::Clear),
+    |this| {
+        this.editing = None;
+        this.edge_sets.clear();
+        this.guide_rails.clear();
+        this.attempted = None;
+        this.submitted = None;
+        this.reopen_after_commit = false;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    BoundaryPatchDialog,
+    sync: synchronize,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        this.consume_picks(state);
         let height = 460.0_f32.min((area.bottom - area.top) - 24.0).max(280.0);
         widget_abi::fit_viewport_properties(ui, "Boundary Patch", area, [296.0, height]);
         let _border = crate::theme::property_window_border(ui);
         let mut open = true;
-        Self::dockable_window(ui, "Boundary Patch", &mut open).build(|| {
+        BoundaryPatchDialog::dockable_window(ui, "Boundary Patch", &mut open).build(|| {
             crate::theme::floating_property_shadow(ui);
-            let title = self
+            let title = this
                 .editing
                 .and_then(|id| {
                     state.browser.as_ref().and_then(|b| {
@@ -306,41 +224,78 @@ impl BoundaryPatchDialog {
                 icons,
                 title,
                 "##boundary-patch-adv",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, true)),
+                &mut this.presets_shown,
+                Some((this.preview_hidden, true)),
                 |_| {},
             );
             if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
+                this.preview_hidden = !this.preview_hidden;
             }
             ui.separator();
-            self.draw_boundary_section(ui, actions);
+            this.draw_boundary_section(ui, actions);
             ui.separator();
-            self.draw_guide_rails_section(ui, actions);
+            this.draw_guide_rails_section(ui, actions);
             ui.separator();
-            self.draw_output_and_status(ui, state);
-            self.refresh_preview(state, actions);
+            this.draw_output_and_status(ui, state);
+            this.refresh_preview(state, actions);
             ui.separator();
-            self.draw_footer(ui, state, actions);
+            this.draw_footer(ui, state, actions);
         });
         if !open {
-            self.close(actions);
+            this.close(actions);
         }
     }
+);
 
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::BoundaryPatch(GuiBoundaryPatchAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::BoundaryPatch(
-                    GuiBoundaryPatchAction::Preview(Box::new(req)),
-                )),
-                None => actions.push(GuiShellAction::BoundaryPatch(GuiBoundaryPatchAction::Clear)),
-            }
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    BoundaryPatchDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.reopen_after_commit = false;
+        this.preview_hidden = false;
+        this.boundary_open = true;
+        this.guide_rails_open = true;
+        this.selection_mode = GuiBoundaryPatchSelectionMode::Boundary;
+        this.consumed_pick_seq = state.boundary_patch_pick.as_ref().map_or(0, |p| p.sequence);
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.boundary_patch_edits.get(&id))
+        {
+            this.automatic_edge_chain = seed.automatic_edge_chain;
+            this.edge_sets = seed
+                .edge_sets
+                .iter()
+                .map(|set| DraftEdgeSet {
+                    edges: set.edges.clone(),
+                    condition: set.condition,
+                    weight_text: format_weight(set.weight),
+                })
+                .collect();
+            this.guide_rails = seed.guide_rails.clone();
+            actions.push(GuiShellAction::BoundaryPatch(
+                GuiBoundaryPatchAction::OpenEdit(id),
+            ));
+            actions.push(GuiShellAction::BoundaryPatch(
+                GuiBoundaryPatchAction::SetAutomaticEdgeChain(this.automatic_edge_chain),
+            ));
+            actions.push(GuiShellAction::BoundaryPatch(
+                GuiBoundaryPatchAction::SetSelectionMode(this.selection_mode),
+            ));
+            return;
+        }
+        this.automatic_edge_chain = true;
+        this.edge_sets.clear();
+        this.guide_rails.clear();
+        if this.document.is_some() {
+            actions.push(GuiShellAction::BoundaryPatch(GuiBoundaryPatchAction::Open));
+            actions.push(GuiShellAction::BoundaryPatch(
+                GuiBoundaryPatchAction::SetAutomaticEdgeChain(true),
+            ));
+            actions.push(GuiShellAction::BoundaryPatch(
+                GuiBoundaryPatchAction::SetSelectionMode(GuiBoundaryPatchSelectionMode::Boundary),
+            ));
         }
     }
-}
+);

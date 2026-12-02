@@ -7,10 +7,6 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     ),
     // 3D Sketch transient pickers, toolbars, and error modals.
     (
-        "helical_curve_dialog/acad_picker.rs",
-        "modal:ACAD_PICKER_TITLE",
-    ),
-    (
         "helical_curve_dialog/curve_on_face_ui.rs",
         "modal:CURVE_ON_FACE_ERROR_TITLE",
     ),
@@ -21,14 +17,6 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     (
         "helical_curve_dialog/include_geometry_ui.rs",
         "##spatial-include-plus",
-    ),
-    (
-        "helical_curve_dialog/insert_points_ui.rs",
-        "modal:OPTIONS_TITLE",
-    ),
-    (
-        "helical_curve_dialog/insert_points_ui.rs",
-        "modal:PICKER_TITLE",
     ),
     (
         "helical_curve_dialog/intersection_curve_ui.rs",
@@ -63,7 +51,6 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     ("loading_modal.rs", "##document_loading_backdrop"),
     ("loading_modal.rs", "<unknown>"),
     // 2D Sketch transient modals, pickers, diagnostics, and mini-toolbars.
-    ("sketch/acad_import/dialog.rs", "modal:FILE_PICKER_TITLE"),
     ("sketch/acad_import/dialog.rs", "modal:OPTIONS_DIALOG_TITLE"),
     (
         "sketch/circular_pattern_tool.rs",
@@ -78,7 +65,6 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     ("sketch/image_dialog.rs", "Resolve Link"),
     ("sketch/image_properties.rs", "Color"),
     ("sketch/image_properties.rs", "Image Properties"),
-    ("sketch/line/mod.rs", "modal:<unknown>"),
     ("sketch/move_tool.rs", "modal:DIM_RELAX_POPUP"),
     ("sketch/points_import_dialog.rs", "modal:OPTIONS_TITLE"),
     ("sketch/points_import_dialog.rs", "modal:PICKER_TITLE"),
@@ -114,4 +100,17 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "sketch_geometry_format/line_type_dialogs.rs",
         "SELECT_TITLE",
     ),
+    // Consolidated shared transient modal helpers.
+    (
+        "application/document-creation/drawing-sheets/mod.rs",
+        "modal:title",
+    ),
+    ("feature_properties/feature_controls.rs", "modal:title"),
+    ("feature_properties/feature_controls.rs", "modal:title"),
+    ("feature_properties/feature_controls.rs", "modal:title"),
+    ("feature_properties/file_picker.rs", "modal:title"),
+    ("feature_properties/part_dialog.rs", "modal:title"),
+    ("sketch/constraint_prompts.rs", "modal:popup_title"),
+    ("sketch/constraint_prompts.rs", "modal:popup_title"),
+    ("sketch/constraint_prompts.rs", "modal:popup_title"),
 ];

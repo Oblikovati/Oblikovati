@@ -4,7 +4,6 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
@@ -19,16 +18,10 @@ pub(crate) struct FreeformFaceDialog {
     presets_shown: bool,
 }
 
-impl DockableWindow for FreeformFaceDialog {}
+impl crate::dockable_window::DockableWindow for FreeformFaceDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(FreeformFaceDialog, "Face");
 
 impl FreeformFaceDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Face", &self.dock)
-    }
-
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
         self.document?;
         Some(self.mode.status_prompt())
@@ -49,104 +42,27 @@ impl FreeformFaceDialog {
         self.dock.set_open(true);
     }
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::FreeformFace(GuiFreeformFaceAction::Clear));
-        }
-    }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document
-            || !matches!(
-                state.authoring,
-                GuiAuthoringContext::Part | GuiAuthoringContext::Freeform
-            )
-        {
-            self.close(actions);
-            return;
-        }
-        let height = 224.0_f32.min((area.bottom - area.top) - 12.0).max(180.0);
-        widget_abi::fit_viewport_properties(ui, "Face", area, [264.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        Self::dockable_window(ui, "Face", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            draw_properties_header(
-                ui,
-                icons,
-                "Face",
-                "##freeform-face-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            self.draw_mode_section(ui);
-            self.draw_sides_section(ui);
-            self.draw_footer(ui, actions);
-        });
-        if !open {
-            self.close(actions);
-        }
-    }
-
     fn draw_mode_section(&mut self, ui: &Ui) {
         ui.text(format!("Mode: {}", self.mode.label()));
-        let avail = ui.content_region_avail()[0].max(120.0);
-        let btn_w = ((avail - 4.0) * 0.5).floor().max(56.0);
-        if toggle_button(
+        crate::feature_properties::feature_controls::draw_two_way_toggle(
             ui,
-            "Simple##ff-face-mode-simple",
-            self.mode == GuiFreeformFaceMode::Simple,
-            [btn_w, 22.0],
-        ) {
-            self.mode = GuiFreeformFaceMode::Simple;
-        }
-        ui.same_line_with_spacing(0.0, 4.0);
-        if toggle_button(
-            ui,
-            "Edge##ff-face-mode-edge",
-            self.mode == GuiFreeformFaceMode::Edge,
-            [btn_w, 22.0],
-        ) {
-            self.mode = GuiFreeformFaceMode::Edge;
-        }
+            &mut self.mode,
+            ("Simple##ff-face-mode-simple", GuiFreeformFaceMode::Simple),
+            ("Edge##ff-face-mode-edge", GuiFreeformFaceMode::Edge),
+        );
     }
 
     fn draw_sides_section(&mut self, ui: &Ui) {
         ui.text(format!("Sides: {}", self.sides.label()));
-        let avail = ui.content_region_avail()[0].max(120.0);
-        let btn_w = ((avail - 4.0) * 0.5).floor().max(56.0);
-        if toggle_button(
+        crate::feature_properties::feature_controls::draw_two_way_toggle(
             ui,
-            "Four##ff-face-sides-four",
-            self.sides == GuiFreeformFaceSides::Four,
-            [btn_w, 22.0],
-        ) {
-            self.sides = GuiFreeformFaceSides::Four;
-        }
-        ui.same_line_with_spacing(0.0, 4.0);
-        if toggle_button(
-            ui,
-            "Multiple##ff-face-sides-multiple",
-            self.sides == GuiFreeformFaceSides::Multiple,
-            [btn_w, 22.0],
-        ) {
-            self.sides = GuiFreeformFaceSides::Multiple;
-        }
+            &mut self.sides,
+            ("Four##ff-face-sides-four", GuiFreeformFaceSides::Four),
+            (
+                "Multiple##ff-face-sides-multiple",
+                GuiFreeformFaceSides::Multiple,
+            ),
+        );
     }
 
     fn draw_footer(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
@@ -158,15 +74,49 @@ impl FreeformFaceDialog {
     }
 }
 
-fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
-    let color = if selected {
-        ui.style_color(imgui::StyleColor::ButtonActive)
-    } else {
-        ui.style_color(imgui::StyleColor::Button)
-    };
-    let _c = widget_abi::push_style_color(ui, imgui::StyleColor::Button, color);
-    widget_abi::button(ui, label, size)
-}
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    FreeformFaceDialog,
+    GuiShellAction::FreeformFace(GuiFreeformFaceAction::Clear)
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    FreeformFaceDialog,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        if this.document != state.document
+            || !matches!(
+                state.authoring,
+                GuiAuthoringContext::Part | GuiAuthoringContext::Freeform
+            )
+        {
+            this.close(actions);
+            return;
+        }
+        let height = 224.0_f32.min((area.bottom - area.top) - 12.0).max(180.0);
+        widget_abi::fit_viewport_properties(ui, "Face", area, [264.0, height]);
+        let _border = crate::theme::property_window_border(ui);
+        let mut open = true;
+        FreeformFaceDialog::dockable_window(ui, "Face", &mut open).build(|| {
+            crate::theme::floating_property_shadow(ui);
+            draw_properties_header(
+                ui,
+                icons,
+                "Face",
+                "##freeform-face-adv",
+                &mut this.presets_shown,
+                None,
+                |_| {},
+            );
+            ui.separator();
+            this.draw_mode_section(ui);
+            this.draw_sides_section(ui);
+            this.draw_footer(ui, actions);
+        });
+        if !open {
+            this.close(actions);
+        }
+    }
+);
 
 #[cfg(test)]
 mod tests {

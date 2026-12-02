@@ -67,16 +67,13 @@ impl Default for DirectEditDialog {
     }
 }
 
-impl DockableWindow for DirectEditDialog {}
+impl crate::dockable_window::DockableWindow for DirectEditDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    DirectEditDialog,
+    DIRECT_EDIT_WINDOW
+);
 
 impl DirectEditDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(DIRECT_EDIT_WINDOW, &self.dock)
-    }
-
     pub(crate) fn active(&self) -> bool {
         self.document.is_some()
     }
@@ -187,21 +184,6 @@ impl DirectEditDialog {
                 self.faces = faces.clone();
             }
         }
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::DirectEdit(GuiDirectEditAction::Clear));
-        }
-        self.editing = None;
-        self.editing_op_index = None;
-        self.body = None;
-        self.faces.clear();
-        self.snap_parallel = false;
-        self.coupled_from_uniform = false;
-        self.attempted = None;
-        self.submitted_generation = None;
     }
 
     pub(super) fn has_geometry_selection(&self) -> bool {
@@ -413,6 +395,21 @@ fn format_factor(value: f64) -> String {
     let text = format!("{value:.4}");
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    DirectEditDialog,
+    GuiShellAction::DirectEdit(GuiDirectEditAction::Clear),
+    |this| {
+        this.editing = None;
+        this.editing_op_index = None;
+        this.body = None;
+        this.faces.clear();
+        this.snap_parallel = false;
+        this.coupled_from_uniform = false;
+        this.attempted = None;
+        this.submitted_generation = None;
+    }
+);
 
 #[cfg(test)]
 mod tests {

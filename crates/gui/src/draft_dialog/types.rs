@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Draft Properties panel (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_model::feature::{
     FeatureId,
     draft::{DraftAngleMode, DraftMode, DraftPartingTool},
@@ -84,35 +83,12 @@ pub enum GuiDraftAction {
     Commit(Box<GuiDraftRequest>),
 }
 
-impl GuiDraftAction {
-    /// Whether this Draft action is enabled in the current desktop command state.
-    pub fn enabled(&self, state: &GuiCommandState) -> bool {
-        let part_open = state.document.is_some()
-            && state.authoring == GuiAuthoringContext::Part
-            && !state.transaction_open;
-        match self {
-            Self::Open => part_open && state.fillet_available,
-            Self::OpenEdit(feature) => {
-                part_open
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|browser| browser.draft_edits.contains_key(feature))
-            }
-            Self::Clear => true,
-            Self::Preview(request) => {
-                part_open
-                    && state.document == Some(request.document)
-                    && state.document_generation == Some(request.generation)
-            }
-            Self::Commit(request) => {
-                part_open
-                    && state.fillet_available
-                    && state.document == Some(request.document)
-                    && state.draft_preview.as_ref().is_some_and(|preview| {
-                        preview.request == **request && preview.result == GuiDraftPreview::Ready
-                    })
-            }
-        }
-    }
+crate::feature_properties::part_dialog_macros::impl_part_action_enabled_commit_gated! {
+    GuiDraftAction,
+    open_gated: true,
+    edits_field: draft_edits,
+    preview_field: draft_preview,
+    ready_pat: GuiDraftPreview::Ready,
+    avail_field: fillet_available,
+    passthrough: []
 }

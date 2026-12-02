@@ -3,12 +3,7 @@
 mod controls;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use imgui::Ui;
+use crate::{GuiCommandState, GuiShellAction};
 use oblikovati_model::feature::{FeatureId, replace_face::ReplaceFaceTarget};
 pub use types::{
     GuiReplaceFaceAction, GuiReplaceFaceEditSeed, GuiReplaceFacePick, GuiReplaceFacePickMode,
@@ -57,93 +52,20 @@ impl Default for ReplaceFaceDialog {
     }
 }
 
-impl DockableWindow for ReplaceFaceDialog {}
+impl crate::dockable_window::DockableWindow for ReplaceFaceDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    ReplaceFaceDialog,
+    "Replace Face"
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_simple_sync_and_preview! {
+    ReplaceFaceDialog,
+    sync_fn: synchronize,
+    shell_variant: ReplaceFace,
+    action: GuiReplaceFaceAction
+}
 
 impl ReplaceFaceDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Replace Face", &self.dock)
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.preview_hidden = false;
-        self.failure_modal = None;
-        self.failure_modal_open = false;
-        self.input_geometry_open = true;
-        self.pick_mode = GuiReplaceFacePickMode::ExistingFaces;
-        self.consumed_pick_seq = state.replace_face_pick.as_ref().map_or(0, |p| p.sequence);
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.replace_face_edits.get(&id))
-        {
-            self.body = Some(seed.body.clone());
-            self.existing_faces = seed.existing_faces.clone();
-            self.new_faces = seed.new_faces.clone();
-            self.automatic_face_chain = seed.automatic_face_chain;
-        } else {
-            self.body = None;
-            self.existing_faces.clear();
-            self.new_faces.clear();
-            self.automatic_face_chain = false;
-        }
-        actions.push(GuiShellAction::ReplaceFace(GuiReplaceFaceAction::Open));
-        actions.push(GuiShellAction::ReplaceFace(
-            GuiReplaceFaceAction::SetPickMode(self.pick_mode),
-        ));
-        actions.push(GuiShellAction::ReplaceFace(
-            GuiReplaceFaceAction::SetAutomaticFaceChain(self.automatic_face_chain),
-        ));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::ReplaceFace(GuiReplaceFaceAction::Clear));
-        }
-        self.editing = None;
-        self.body = None;
-        self.existing_faces.clear();
-        self.new_faces.clear();
-        self.automatic_face_chain = false;
-        self.pick_mode = GuiReplaceFacePickMode::ExistingFaces;
-        self.attempted = None;
-        self.submitted = None;
-        self.failure_modal = None;
-        self.failure_modal_open = false;
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            self.close(actions);
-        }
-    }
-
     pub(super) fn request(&self, state: &GuiCommandState) -> Option<GuiReplaceFaceRequest> {
         let document = self.document?;
         let generation = state.document_generation?;
@@ -199,65 +121,89 @@ impl ReplaceFaceDialog {
             }
         }
     }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
-            return;
-        }
-        self.consume_picks(state, actions);
-        let height = 310.0_f32.min((area.bottom - area.top) - 24.0).max(240.0);
-        widget_abi::fit_viewport_properties(ui, "Replace Face", area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        Self::dockable_window(ui, "Replace Face", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                "Replace Face",
-                "##replace-face-adv",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            ui.separator();
-            self.draw_input_geometry(ui, actions);
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer(ui, state, actions);
-        });
-        self.draw_failure_modal(ui, actions);
-        if !open {
-            self.close(actions);
-        }
-    }
-
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::ReplaceFace(GuiReplaceFaceAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::ReplaceFace(
-                    GuiReplaceFaceAction::Preview(Box::new(req)),
-                )),
-                None => actions.push(GuiShellAction::ReplaceFace(GuiReplaceFaceAction::Clear)),
-            }
-        }
-    }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    ReplaceFaceDialog,
+    GuiShellAction::ReplaceFace(GuiReplaceFaceAction::Clear),
+    |this| {
+        this.editing = None;
+        this.body = None;
+        this.existing_faces.clear();
+        this.new_faces.clear();
+        this.automatic_face_chain = false;
+        this.pick_mode = GuiReplaceFacePickMode::ExistingFaces;
+        this.attempted = None;
+        this.submitted = None;
+        this.failure_modal = None;
+        this.failure_modal_open = false;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    ReplaceFaceDialog,
+    sync: synchronize,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        this.consume_picks(state, actions);
+        let (mut presets_shown, mut preview_hidden) = (this.presets_shown, this.preview_hidden);
+        let open = crate::feature_properties::part_dialog::draw_part_properties_window::<ReplaceFaceDialog>(
+            ui,
+            (area, icons),
+            "Replace Face",
+            "Replace Face",
+            "##replace-face-adv",
+            (280.0, 310.0, 240.0),
+            &mut presets_shown,
+            &mut preview_hidden,
+            |ui| {
+                this.draw_input_geometry(ui, actions);
+                this.refresh_preview(state, actions);
+                ui.separator();
+                this.draw_footer(ui, state, actions);
+            },
+        );
+        this.presets_shown = presets_shown;
+        this.preview_hidden = preview_hidden;
+        this.draw_failure_modal(ui, actions);
+        if !open {
+            this.close(actions);
+        }
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    ReplaceFaceDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.preview_hidden = false;
+        this.failure_modal = None;
+        this.failure_modal_open = false;
+        this.input_geometry_open = true;
+        this.pick_mode = GuiReplaceFacePickMode::ExistingFaces;
+        this.consumed_pick_seq = state.replace_face_pick.as_ref().map_or(0, |p| p.sequence);
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.replace_face_edits.get(&id))
+        {
+            this.body = Some(seed.body.clone());
+            this.existing_faces = seed.existing_faces.clone();
+            this.new_faces = seed.new_faces.clone();
+            this.automatic_face_chain = seed.automatic_face_chain;
+        } else {
+            this.body = None;
+            this.existing_faces.clear();
+            this.new_faces.clear();
+            this.automatic_face_chain = false;
+        }
+        actions.push(GuiShellAction::ReplaceFace(GuiReplaceFaceAction::Open));
+        actions.push(GuiShellAction::ReplaceFace(
+            GuiReplaceFaceAction::SetPickMode(this.pick_mode),
+        ));
+        actions.push(GuiShellAction::ReplaceFace(
+            GuiReplaceFaceAction::SetAutomaticFaceChain(this.automatic_face_chain),
+        ));
+    }
+);

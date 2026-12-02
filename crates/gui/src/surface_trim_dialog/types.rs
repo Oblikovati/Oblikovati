@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Trim Surface dialog (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_model::feature::{
     FeatureId,
     surface_trim::{SurfaceTrimSide, SurfaceTrimTool},
@@ -78,36 +77,11 @@ pub enum GuiSurfaceTrimAction {
     Commit(Box<GuiSurfaceTrimRequest>),
 }
 
-impl GuiSurfaceTrimAction {
-    /// Whether this Surface Trim action is enabled in the current desktop command state.
-    pub fn enabled(&self, state: &GuiCommandState) -> bool {
-        let part_open = state.document.is_some()
-            && state.authoring == GuiAuthoringContext::Part
-            && !state.transaction_open;
-        match self {
-            Self::Open => part_open,
-            Self::OpenEdit(feature) => {
-                part_open
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|browser| browser.surface_trim_edits.contains_key(feature))
-            }
-            Self::Clear | Self::SetPickMode(_) => true,
-            Self::Preview(request) => {
-                part_open
-                    && state.document == Some(request.document)
-                    && state.document_generation == Some(request.generation)
-            }
-            Self::Commit(request) => {
-                part_open
-                    && state.fillet_available
-                    && state.document == Some(request.document)
-                    && state.surface_trim_preview.as_ref().is_some_and(|preview| {
-                        preview.request == **request
-                            && preview.result == GuiSurfaceTrimPreview::Ready
-                    })
-            }
-        }
-    }
+crate::feature_properties::part_dialog_macros::impl_part_action_enabled_commit_gated! {
+    GuiSurfaceTrimAction,
+    edits_field: surface_trim_edits,
+    preview_field: surface_trim_preview,
+    ready_pat: GuiSurfaceTrimPreview::Ready,
+    avail_field: fillet_available,
+    passthrough: [Self::SetPickMode(_)]
 }

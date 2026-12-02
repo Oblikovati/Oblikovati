@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Sort Table, Export Table, and Export Options dialogs for drawing general tables.
-use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
 use oblikovati_model::drawing::{DrawingGeneralTableDefinition, TableSortKey};
@@ -65,17 +65,10 @@ pub(crate) struct GeneralTableSortDialog {
     pub(crate) then2_asc: bool,
 }
 
-impl DockableWindow for GeneralTableSortDialog {}
+impl crate::dockable_window::DockableWindow for GeneralTableSortDialog {}
+super::impl_table_subdialog!(GeneralTableSortDialog, SORT_TABLE_WINDOW);
 
 impl GeneralTableSortDialog {
-    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(SORT_TABLE_WINDOW, &self.dock_state)
-    }
-
-    pub(crate) fn is_open(&self) -> bool {
-        self.open
-    }
-
     pub(crate) fn open_for(&mut self, table: &DrawingGeneralTableDefinition) {
         self.columns = table
             .columns
@@ -96,14 +89,6 @@ impl GeneralTableSortDialog {
         self.then2 = None;
         self.then2_asc = true;
         self.open = true;
-    }
-
-    pub(crate) fn close(&mut self) {
-        self.open = false;
-    }
-
-    pub(crate) fn sync_before_docking(&mut self) {
-        self.dock_state.set_open(self.open);
     }
 
     pub(crate) fn draw(&mut self, ui: &Ui) -> Option<SortTableOutcome> {
@@ -280,30 +265,15 @@ impl Default for GeneralTableExportDialog {
     }
 }
 
-impl DockableWindow for GeneralTableExportDialog {}
+impl crate::dockable_window::DockableWindow for GeneralTableExportDialog {}
+super::impl_table_subdialog!(GeneralTableExportDialog, EXPORT_TABLE_WINDOW);
 
 impl GeneralTableExportDialog {
-    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(EXPORT_TABLE_WINDOW, &self.dock_state)
-    }
-
-    pub(crate) fn is_open(&self) -> bool {
-        self.open
-    }
-
     pub(crate) fn open_for(&mut self, table: &DrawingGeneralTableDefinition) {
         self.file_name = format!("{}.xlsx", table.name);
         self.format = TableExportFormat::Xlsx;
         self.table_name = table.title.clone();
         self.open = true;
-    }
-
-    pub(crate) fn close(&mut self) {
-        self.open = false;
-    }
-
-    pub(crate) fn sync_before_docking(&mut self) {
-        self.dock_state.set_open(self.open);
     }
 
     /// Returns `true` when the user clicks `Options...`.
@@ -387,17 +357,10 @@ impl Default for GeneralTableExportOptions {
     }
 }
 
-impl DockableWindow for GeneralTableExportOptions {}
+impl crate::dockable_window::DockableWindow for GeneralTableExportOptions {}
+super::impl_table_subdialog!(GeneralTableExportOptions, EXPORT_OPTIONS_WINDOW);
 
 impl GeneralTableExportOptions {
-    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(EXPORT_OPTIONS_WINDOW, &self.dock_state)
-    }
-
-    pub(crate) fn is_open(&self) -> bool {
-        self.open
-    }
-
     pub(crate) fn open_for(
         &mut self,
         table: &DrawingGeneralTableDefinition,
@@ -418,14 +381,6 @@ impl GeneralTableExportOptions {
             })
             .collect();
         self.open = true;
-    }
-
-    pub(crate) fn close(&mut self) {
-        self.open = false;
-    }
-
-    pub(crate) fn sync_before_docking(&mut self) {
-        self.dock_state.set_open(self.open);
     }
 
     pub(crate) fn draw(&mut self, ui: &Ui) {

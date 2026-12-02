@@ -96,26 +96,20 @@ impl EditSheetDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if std::mem::take(&mut self.opening) {
-            ui.open_popup(TITLE);
+        let opening = std::mem::take(&mut self.opening);
+        self.open = super::run_sheet_modal(ui, TITLE, [560., 430.], opening, |open| {
             self.open = true;
-        }
-        crate::application::document_saving::folder_browser::center_dialog(ui, [560., 430.]);
-        let Some(_popup) = ui.begin_modal_popup(TITLE) else {
-            self.open = false;
-            return;
-        };
-        self.open = true;
+            ui.columns(2, "edit-sheet-columns", false);
+            ui.set_column_width(0, 260.0);
+            self.draw_format_column(ui);
+            ui.next_column();
+            self.draw_options_column(ui);
+            ui.columns(1, "", false);
 
-        ui.columns(2, "edit-sheet-columns", false);
-        ui.set_column_width(0, 260.0);
-        self.draw_format_column(ui);
-        ui.next_column();
-        self.draw_options_column(ui);
-        ui.columns(1, "", false);
-
-        ui.separator();
-        self.draw_buttons(ui, state, actions);
+            ui.separator();
+            self.draw_buttons(ui, state, actions);
+            *open = self.open;
+        });
     }
 
     fn draw_format_column(&mut self, ui: &Ui) {
@@ -287,38 +281,29 @@ impl EditSheetDialog {
     ) {
         let parsed = self.parsed_mm_dimensions();
         let can_ok = !self.name.trim().is_empty() && parsed.is_some() && state.document.is_some();
-        let disabled = ui.begin_disabled(!can_ok);
-        if ui.button_with_size("OK", [88.0, 0.0])
-            && let (Some(drawing), Some([width_mm, height_mm])) = (state.document, parsed)
-        {
-            let (size, size_preset) = self.size_choice.to_model();
-            actions.push(GuiShellAction::DrawingSheet(
-                GuiDrawingSheetAction::EditSheet(Box::new(GuiDrawingSheetEditRequest {
-                    drawing,
-                    sheet_index: self.sheet_index,
-                    name: self.name.trim().to_owned(),
-                    size,
-                    size_preset: size_preset.to_owned(),
-                    orientation: self.orientation,
-                    width_mm,
-                    height_mm,
-                    revision: self.revision.clone(),
-                    title_block_at: self.title_block_at,
-                    exclude_from_count: self.exclude_from_count,
-                    exclude_from_printing: self.exclude_from_printing,
-                })),
-            ));
-            self.open = false;
-            ui.close_current_popup();
-        }
-        drop(disabled);
-        ui.same_line();
-        if ui.button_with_size("Cancel", [88.0, 0.0])
-            || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-        {
-            self.open = false;
-            ui.close_current_popup();
-        }
+        let mut open = self.open;
+        super::draw_sheet_modal_footer(ui, can_ok, &mut open, || {
+            if let (Some(drawing), Some([width_mm, height_mm])) = (state.document, parsed) {
+                let (size, size_preset) = self.size_choice.to_model();
+                actions.push(GuiShellAction::DrawingSheet(
+                    GuiDrawingSheetAction::EditSheet(Box::new(GuiDrawingSheetEditRequest {
+                        drawing,
+                        sheet_index: self.sheet_index,
+                        name: self.name.trim().to_owned(),
+                        size,
+                        size_preset: size_preset.to_owned(),
+                        orientation: self.orientation,
+                        width_mm,
+                        height_mm,
+                        revision: self.revision.clone(),
+                        title_block_at: self.title_block_at,
+                        exclude_from_count: self.exclude_from_count,
+                        exclude_from_printing: self.exclude_from_printing,
+                    })),
+                ));
+            }
+        });
+        self.open = open;
     }
 
     fn select_size(&mut self, next: SizeChoice) {

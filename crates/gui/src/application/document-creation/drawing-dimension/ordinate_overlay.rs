@@ -15,7 +15,6 @@ use oblikovati_model::drawing::{
 };
 use std::f32::consts::{FRAC_PI_2, PI};
 
-const EDGE_HIGHLIGHT: [f32; 4] = [0.10, 0.45, 0.95, 1.0];
 const ORIGIN_COLOR: [f32; 4] = [0.12, 0.42, 0.85, 1.0];
 const ORIGIN_PLACED_COLOR: [f32; 4] = [0.10, 0.12, 0.16, 1.0];
 const ORD_INK: [f32; 4] = [0.10, 0.12, 0.16, 1.0];
@@ -224,33 +223,13 @@ pub(super) fn draw_ordinate_overlay(
     }
 
     // Highlight selected edges and show the single-edge selection badge.
-    for edge in &tool.selected_edges {
-        for pair in edge.points_mm.windows(2) {
-            let a = screen_point(pair[0], minimum, maximum, dimensions);
-            let b = screen_point(pair[1], minimum, maximum, dimensions);
-            list.add_line(a, b, EDGE_HIGHLIGHT).thickness(3.0).build();
-        }
-    }
-    if tool.selected_edges.len() == 1
-        && let Some(mid) = tool.selected_edges[0]
-            .points_mm
-            .get(tool.selected_edges[0].points_mm.len() / 2)
-    {
-        let pos = screen_point(*mid, minimum, maximum, dimensions);
-        let badge_min = [pos[0] + 6.0, pos[1] - 18.0];
-        let badge_max = [badge_min[0] + 54.0, badge_min[1] + 16.0];
-        list.add_rect(badge_min, badge_max, [0.96, 0.98, 1.0, 0.94])
-            .filled(true)
-            .build();
-        list.add_rect(badge_min, badge_max, EDGE_HIGHLIGHT)
-            .thickness(1.0)
-            .build();
-        list.add_text(
-            [badge_min[0] + 4.0, badge_min[1] + 1.0],
-            EDGE_HIGHLIGHT,
-            "1. Edge",
-        );
-    }
+    super::overlay::draw_selected_edge_highlights(
+        list,
+        &tool.selected_edges,
+        minimum,
+        maximum,
+        dimensions,
+    );
 
     // Draw live coordinate label previews during PickLocation.
     for preview in tool.preview_dimensions(drawing) {

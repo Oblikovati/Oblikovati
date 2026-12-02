@@ -6,7 +6,6 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
@@ -41,16 +40,13 @@ pub(crate) struct InsertIFeatureDialog {
     error_modal: PlacementErrorModal,
 }
 
-impl DockableWindow for InsertIFeatureDialog {}
+impl crate::dockable_window::DockableWindow for InsertIFeatureDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    InsertIFeatureDialog,
+    DIALOG_TITLE
+);
 
 impl InsertIFeatureDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(DIALOG_TITLE, &self.dock)
-    }
-
     pub(crate) fn is_opening(&self) -> bool {
         self.picker.is_opening() || self.error_modal.is_opening()
     }
@@ -120,24 +116,6 @@ impl InsertIFeatureDialog {
         actions.push(GuiShellAction::InsertIFeature(
             GuiInsertIFeatureAction::OpenCatalog(name.to_owned()),
         ));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::InsertIFeature(
-                GuiInsertIFeatureAction::Clear,
-            ));
-        }
-        self.step = GuiInsertIFeatureStep::SelectFile;
-        self.loaded = None;
-        self.face_key = None;
-        self.face_label = None;
-        self.size_parameters.clear();
-        self.last_synced = None;
-        self.last_preview = None;
-        self.picker.close();
-        self.error_modal.close();
     }
 
     pub(crate) fn synchronize(
@@ -240,118 +218,12 @@ impl InsertIFeatureDialog {
 
     fn sync_owner_state(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         let next = self.current_state(state);
-        if next != self.last_synced {
-            self.last_synced = next.clone();
-            if let Some(snapshot) = next {
-                actions.push(GuiShellAction::InsertIFeature(
-                    GuiInsertIFeatureAction::SyncState(Box::new(snapshot)),
-                ));
-            }
-        }
-    }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
-            return;
-        }
-        self.consume_owner_events(state, actions);
-        if self.picker.active {
-            match self.picker.draw(ui) {
-                OpenOutcome::Opened(loaded) => {
-                    self.size_parameters = loaded.size_parameters.clone();
-                    self.loaded = Some(loaded);
-                    self.step = GuiInsertIFeatureStep::Position;
-                    self.dock.set_open(true);
-                }
-                OpenOutcome::Cancelled => {
-                    self.close(actions);
-                    return;
-                }
-                OpenOutcome::Pending => {}
-            }
-            self.sync_owner_state(state, actions);
-            return;
-        }
-        if !self.dock.is_open() {
-            return;
-        }
-        let height = 520.0_f32.min((area.bottom - area.top) - 16.0).max(320.0);
-        widget_abi::fit_viewport_properties(ui, DIALOG_TITLE, area, [430.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut should_close = false;
-        let mut size_changed = false;
-        let mut refresh_clicked = false;
-        let mut finish_clicked = false;
-        Self::dockable_window(ui, DIALOG_TITLE, &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let _ = draw_properties_header(
-                ui,
-                icons,
-                DIALOG_TITLE,
-                "##insert-ifeature-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            self.draw_step_strip(ui);
-            ui.separator();
-            let body_height = (ui.content_region_avail()[1] - 42.0).max(160.0);
-            ui.child_window("##insert-ifeature-body")
-                .size([0., body_height])
-                .border(false)
-                .build(|| match self.step {
-                    GuiInsertIFeatureStep::SelectFile | GuiInsertIFeatureStep::Position => {
-                        self.draw_position_page(ui);
-                    }
-                    GuiInsertIFeatureStep::Size => {
-                        let (changed, refreshed) = self.draw_size_page(ui);
-                        size_changed = changed;
-                        refresh_clicked = refreshed;
-                    }
-                    GuiInsertIFeatureStep::PrecisePos => {
-                        self.draw_precise_pos_page(ui);
-                    }
-                });
-            ui.separator();
-            let (cancelled, finished) = self.draw_footer(ui);
-            should_close = cancelled;
-            finish_clicked = finished;
-            if self.error_modal.draw(ui) {
-                actions.push(GuiShellAction::InsertIFeature(
-                    GuiInsertIFeatureAction::DismissError,
-                ));
-            }
-        });
-        if size_changed {
-            self.emit_preview_if_ready(state, actions);
-        }
-        if refresh_clicked && let Some(request) = self.placement_request(state) {
-            actions.push(GuiShellAction::InsertIFeature(
-                GuiInsertIFeatureAction::Refresh(Box::new(request)),
-            ));
-        }
-        if finish_clicked && let Some(request) = self.placement_request(state) {
-            actions.push(GuiShellAction::InsertIFeature(
-                GuiInsertIFeatureAction::Finish(Box::new(request)),
-            ));
-        }
-        if !open || should_close {
-            self.close(actions);
-        } else {
-            self.sync_owner_state(state, actions);
-        }
+        crate::feature_properties::sync_snapshot_if_changed(
+            &mut self.last_synced,
+            next,
+            actions,
+            |s| GuiShellAction::InsertIFeature(GuiInsertIFeatureAction::SyncState(Box::new(s))),
+        );
     }
 
     fn draw_step_strip(&self, ui: &Ui) {
@@ -486,3 +358,115 @@ impl InsertIFeatureDialog {
         (cancelled, finished)
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    InsertIFeatureDialog,
+    GuiShellAction::InsertIFeature(GuiInsertIFeatureAction::Clear,),
+    |this| {
+        this.step = GuiInsertIFeatureStep::SelectFile;
+        this.loaded = None;
+        this.face_key = None;
+        this.face_label = None;
+        this.size_parameters.clear();
+        this.last_synced = None;
+        this.last_preview = None;
+        this.picker.close();
+        this.error_modal.close();
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    InsertIFeatureDialog,
+    sync: synchronize,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        this.consume_owner_events(state, actions);
+        if this.picker.active {
+            match this.picker.draw(ui) {
+                OpenOutcome::Opened(loaded) => {
+                    this.size_parameters = loaded.size_parameters.clone();
+                    this.loaded = Some(loaded);
+                    this.step = GuiInsertIFeatureStep::Position;
+                    this.dock.set_open(true);
+                }
+                OpenOutcome::Cancelled => {
+                    this.close(actions);
+                    return;
+                }
+                OpenOutcome::Pending => {}
+            }
+            this.sync_owner_state(state, actions);
+            return;
+        }
+        if !this.dock.is_open() {
+            return;
+        }
+        let height = 520.0_f32.min((area.bottom - area.top) - 16.0).max(320.0);
+        widget_abi::fit_viewport_properties(ui, DIALOG_TITLE, area, [430.0, height]);
+        let _border = crate::theme::property_window_border(ui);
+        let mut open = true;
+        let mut should_close = false;
+        let mut size_changed = false;
+        let mut refresh_clicked = false;
+        let mut finish_clicked = false;
+        InsertIFeatureDialog::dockable_window(ui, DIALOG_TITLE, &mut open).build(|| {
+            crate::theme::floating_property_shadow(ui);
+            let _ = draw_properties_header(
+                ui,
+                icons,
+                DIALOG_TITLE,
+                "##insert-ifeature-adv",
+                &mut this.presets_shown,
+                None,
+                |_| {},
+            );
+            ui.separator();
+            this.draw_step_strip(ui);
+            ui.separator();
+            let body_height = (ui.content_region_avail()[1] - 42.0).max(160.0);
+            ui.child_window("##insert-ifeature-body")
+                .size([0., body_height])
+                .border(false)
+                .build(|| match this.step {
+                    GuiInsertIFeatureStep::SelectFile | GuiInsertIFeatureStep::Position => {
+                        this.draw_position_page(ui);
+                    }
+                    GuiInsertIFeatureStep::Size => {
+                        let (changed, refreshed) = this.draw_size_page(ui);
+                        size_changed = changed;
+                        refresh_clicked = refreshed;
+                    }
+                    GuiInsertIFeatureStep::PrecisePos => {
+                        this.draw_precise_pos_page(ui);
+                    }
+                });
+            ui.separator();
+            let (cancelled, finished) = this.draw_footer(ui);
+            should_close = cancelled;
+            finish_clicked = finished;
+            if this.error_modal.draw(ui) {
+                actions.push(GuiShellAction::InsertIFeature(
+                    GuiInsertIFeatureAction::DismissError,
+                ));
+            }
+        });
+        if size_changed {
+            this.emit_preview_if_ready(state, actions);
+        }
+        if refresh_clicked && let Some(request) = this.placement_request(state) {
+            actions.push(GuiShellAction::InsertIFeature(
+                GuiInsertIFeatureAction::Refresh(Box::new(request)),
+            ));
+        }
+        if finish_clicked && let Some(request) = this.placement_request(state) {
+            actions.push(GuiShellAction::InsertIFeature(
+                GuiInsertIFeatureAction::Finish(Box::new(request)),
+            ));
+        }
+        if !open || should_close {
+            this.close(actions);
+        } else {
+            this.sync_owner_state(state, actions);
+        }
+    }
+);

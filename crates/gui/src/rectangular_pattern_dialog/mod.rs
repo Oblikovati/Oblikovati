@@ -6,10 +6,8 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::{draw_properties_footer, draw_properties_header};
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
-use imgui::Ui;
 use modals::{PatternErrorModal, PatternModalOutcome};
 use oblikovati_model::feature::{
     FeatureId,
@@ -120,51 +118,6 @@ impl PartRectangularPatternDialog {
         ));
     }
 
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.preview_hidden = false;
-        self.pending_target = None;
-        self.error_modal.reset();
-        self.consumed_pick_seq = state
-            .rectangular_pattern_pick
-            .as_ref()
-            .map_or(0, |p| p.sequence);
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.part_rectangular_pattern_edits.get(&id))
-        {
-            self.hydrate_from_seed(seed);
-            self.target = GuiPatternSelectionTarget::Features;
-            actions.push(GuiShellAction::RectangularPattern(
-                GuiRectangularPatternAction::OpenEdit(id),
-            ));
-            actions.push(GuiShellAction::RectangularPattern(
-                GuiRectangularPatternAction::SetSelectionTarget(self.target),
-            ));
-            return;
-        }
-        self.reset_create_defaults();
-        if self.document.is_some() {
-            actions.push(GuiShellAction::RectangularPattern(
-                GuiRectangularPatternAction::Open,
-            ));
-            actions.push(GuiShellAction::RectangularPattern(
-                GuiRectangularPatternAction::SetSelectionTarget(self.target),
-            ));
-        }
-    }
-
     fn hydrate_from_seed(&mut self, seed: &GuiRectangularPatternEditSeed) {
         self.mode = seed.mode;
         self.sources = seed.sources.clone();
@@ -202,20 +155,6 @@ impl PartRectangularPatternDialog {
         self.orientation = PatternOrientation::Identical;
         self.boundary = None;
         self.target = GuiPatternSelectionTarget::Features;
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::RectangularPattern(
-                GuiRectangularPatternAction::Clear,
-            ));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.pending_target = None;
-        self.error_modal.reset();
     }
 
     pub(crate) fn synchronize(
@@ -319,23 +258,27 @@ impl PartRectangularPatternDialog {
             b.inclusion == PatternBoundaryInclusion::OccurrenceBase && b.occurrence_base.is_none()
         })
     }
+}
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.synchronize(state, actions);
-        if self.document.is_none() {
-            return;
-        }
-        self.consume_picks(state, actions);
-        let current = self.request(state);
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    PartRectangularPatternDialog,
+    GuiShellAction::RectangularPattern(GuiRectangularPatternAction::Clear,),
+    |this| {
+        this.editing = None;
+        this.attempted = None;
+        this.submitted = None;
+        this.pending_target = None;
+        this.error_modal.reset();
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    PartRectangularPatternDialog,
+    sync: synchronize,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        this.consume_picks(state, actions);
+        let current = this.request(state);
         let current_result = current.as_ref().and_then(|req| {
             state
                 .rectangular_pattern_preview
@@ -343,10 +286,10 @@ impl PartRectangularPatternDialog {
                 .filter(|entry| entry.request == *req)
                 .map(|entry| &entry.result)
         });
-        let has_required_inputs = !self.sources.is_empty()
-            && self.direction_axes[0].is_some()
-            && self.counts_valid()
-            && !self.boundary_base_missing();
+        let has_required_inputs = !this.sources.is_empty()
+            && this.direction_axes[0].is_some()
+            && this.counts_valid()
+            && !this.boundary_base_missing();
         let ok_enabled = has_required_inputs
             && matches!(
                 current_result,
@@ -355,8 +298,8 @@ impl PartRectangularPatternDialog {
                         | GuiRectangularPatternPreview::Failed(_)
                 )
             );
-        if !self.error_modal.is_active() && ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-            self.close(actions);
+        if !this.error_modal.is_active() && ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+            this.close(actions);
             return;
         }
         let mut keep_open = true;
@@ -370,9 +313,9 @@ impl PartRectangularPatternDialog {
             [296.0, height],
         );
         let _border = crate::theme::property_window_border(ui);
-        Self::dockable_window(ui, PART_RECTANGULAR_PATTERN_WINDOW, &mut keep_open).build(|| {
+        PartRectangularPatternDialog::dockable_window(ui, PART_RECTANGULAR_PATTERN_WINDOW, &mut keep_open).build(|| {
             crate::theme::floating_property_shadow(ui);
-            let title = self
+            let title = this
                 .editing
                 .and_then(|id| {
                     state.browser.as_ref().and_then(|b| {
@@ -388,32 +331,32 @@ impl PartRectangularPatternDialog {
                 icons,
                 title,
                 "##rect-pattern-adv",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, ok_enabled || self.preview_hidden)),
+                &mut this.presets_shown,
+                Some((this.preview_hidden, ok_enabled || this.preview_hidden)),
                 |_| {},
             );
             if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
+                this.preview_hidden = !this.preview_hidden;
             }
             let body_height = (ui.content_region_avail()[1] - 44.0).max(120.0);
             {
                 let body = widget_abi::scroll_region(ui, "##rect-pattern-body", [0.0, body_height]);
                 if body.visible {
-                    self.draw_input_section(ui, actions);
+                    this.draw_input_section(ui, actions);
                     ui.separator();
-                    self.draw_direction_section(ui, 0, actions);
+                    this.draw_direction_section(ui, 0, actions);
                     ui.separator();
-                    self.draw_direction_section(ui, 1, actions);
+                    this.draw_direction_section(ui, 1, actions);
                     ui.separator();
-                    self.draw_extents_section(ui, actions);
+                    this.draw_extents_section(ui, actions);
                     ui.separator();
-                    self.draw_advanced_section(ui, state);
+                    this.draw_advanced_section(ui, state);
                 }
             }
             let footer = draw_properties_footer(ui, ok_enabled);
             commit_now = footer.ok;
             close_now = footer.cancel;
-            if !self.error_modal.is_active()
+            if !this.error_modal.is_active()
                 && ok_enabled
                 && (ui.is_key_pressed_no_repeat(imgui::Key::Enter)
                     || ui.is_key_pressed_no_repeat(imgui::Key::KeypadEnter))
@@ -421,14 +364,14 @@ impl PartRectangularPatternDialog {
                 commit_now = true;
             }
         });
-        if let Some(next_target) = self.pending_target.take() {
-            self.set_target(next_target, actions);
+        if let Some(next_target) = this.pending_target.take() {
+            this.set_target(next_target, actions);
         }
         if !keep_open || close_now {
-            self.close(actions);
+            this.close(actions);
             return;
         }
-        let next = self.request(state);
+        let next = this.request(state);
         let mut committed = false;
         if commit_now
             && ok_enabled
@@ -437,21 +380,21 @@ impl PartRectangularPatternDialog {
         {
             match current_result {
                 Some(GuiRectangularPatternPreview::Ready { .. }) => {
-                    self.submitted = Some(req.clone());
+                    this.submitted = Some(req.clone());
                     actions.push(GuiShellAction::RectangularPattern(
                         GuiRectangularPatternAction::Commit(Box::new(req)),
                     ));
                     committed = true;
                 }
                 Some(GuiRectangularPatternPreview::Failed(msg)) => {
-                    self.error_modal.show(msg.clone());
+                    this.error_modal.show(msg.clone());
                 }
                 _ => {}
             }
         }
-        match self.error_modal.draw(ui) {
+        match this.error_modal.draw(ui) {
             PatternModalOutcome::CancelAndClose => {
-                self.close(actions);
+                this.close(actions);
                 return;
             }
             PatternModalOutcome::ReturnToEdit | PatternModalOutcome::None => {}
@@ -459,8 +402,8 @@ impl PartRectangularPatternDialog {
         if committed {
             return;
         }
-        if self.attempted != next {
-            self.attempted = next.clone();
+        if this.attempted != next {
+            this.attempted = next.clone();
             match next {
                 Some(req) => actions.push(GuiShellAction::RectangularPattern(
                     GuiRectangularPatternAction::Preview(Box::new(req)),
@@ -471,4 +414,43 @@ impl PartRectangularPatternDialog {
             }
         }
     }
-}
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    PartRectangularPatternDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.preview_hidden = false;
+        this.pending_target = None;
+        this.error_modal.reset();
+        this.consumed_pick_seq = state
+            .rectangular_pattern_pick
+            .as_ref()
+            .map_or(0, |p| p.sequence);
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.part_rectangular_pattern_edits.get(&id))
+        {
+            this.hydrate_from_seed(seed);
+            this.target = GuiPatternSelectionTarget::Features;
+            actions.push(GuiShellAction::RectangularPattern(
+                GuiRectangularPatternAction::OpenEdit(id),
+            ));
+            actions.push(GuiShellAction::RectangularPattern(
+                GuiRectangularPatternAction::SetSelectionTarget(this.target),
+            ));
+            return;
+        }
+        this.reset_create_defaults();
+        if this.document.is_some() {
+            actions.push(GuiShellAction::RectangularPattern(
+                GuiRectangularPatternAction::Open,
+            ));
+            actions.push(GuiShellAction::RectangularPattern(
+                GuiRectangularPatternAction::SetSelectionTarget(this.target),
+            ));
+        }
+    }
+);

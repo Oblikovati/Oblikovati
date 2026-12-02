@@ -164,17 +164,7 @@ pub(crate) fn handle_sheet_input(
     false
 }
 
-fn screen_point(
-    point: [f64; 2],
-    minimum: [f32; 2],
-    maximum: [f32; 2],
-    dimensions: [f64; 2],
-) -> [f32; 2] {
-    [
-        minimum[0] + (point[0] / dimensions[0]) as f32 * (maximum[0] - minimum[0]),
-        maximum[1] - (point[1] / dimensions[1]) as f32 * (maximum[1] - minimum[1]),
-    ]
-}
+use super::super::super::drawing_lines::screen_point;
 
 fn sheet_point(mouse: [f32; 2], bounds: [[f32; 2]; 2], dimensions: [f64; 2]) -> [f64; 2] {
     let w = (bounds[1][0] - bounds[0][0]).max(1.0);

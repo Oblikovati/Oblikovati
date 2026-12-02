@@ -171,21 +171,16 @@ fn draw_view_sketch(
                 );
             }
             DrawingViewSketchEntity::Rectangle { min_mm, max_mm } => {
-                let a = screen_point(
-                    [vc[0] + min_mm[0], vc[1] + max_mm[1]],
-                    minimum,
-                    maximum,
+                draw_view_rect_mm(
+                    list,
+                    vc,
+                    min_mm,
+                    max_mm,
+                    SKETCH_ENTITY_COLOR,
+                    2.0,
+                    [minimum, maximum],
                     dimensions,
                 );
-                let b = screen_point(
-                    [vc[0] + max_mm[0], vc[1] + min_mm[1]],
-                    minimum,
-                    maximum,
-                    dimensions,
-                );
-                list.add_rect(a, b, SKETCH_ENTITY_COLOR)
-                    .thickness(2.0)
-                    .build();
             }
         }
     }
@@ -258,4 +253,30 @@ fn draw_circle_mm(
             .build();
         prev = next;
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw_view_rect_mm(
+    list: &imgui::DrawListMut<'_>,
+    vc: [f64; 2],
+    min_mm: [f64; 2],
+    max_mm: [f64; 2],
+    color: [f32; 4],
+    thickness: f32,
+    [minimum, maximum]: [[f32; 2]; 2],
+    dimensions: [f64; 2],
+) {
+    let a = screen_point(
+        [vc[0] + min_mm[0], vc[1] + max_mm[1]],
+        minimum,
+        maximum,
+        dimensions,
+    );
+    let b = screen_point(
+        [vc[0] + max_mm[0], vc[1] + min_mm[1]],
+        minimum,
+        maximum,
+        dimensions,
+    );
+    list.add_rect(a, b, color).thickness(thickness).build();
 }

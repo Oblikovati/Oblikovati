@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Delete Face Properties panel (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_model::feature::FeatureId;
 
 /// Saved authored settings of an existing Delete Face feature for browser Edit Feature hydration.
@@ -60,36 +59,12 @@ pub enum GuiDeleteFaceAction {
     Commit(Box<GuiDeleteFaceRequest>),
 }
 
-impl GuiDeleteFaceAction {
-    /// Whether this Delete Face action is enabled in the current desktop command state.
-    pub fn enabled(&self, state: &GuiCommandState) -> bool {
-        let part_open = state.document.is_some()
-            && state.authoring == GuiAuthoringContext::Part
-            && !state.transaction_open;
-        match self {
-            Self::Open => part_open && state.fillet_available,
-            Self::OpenEdit(feature) => {
-                part_open
-                    && state
-                        .browser
-                        .as_ref()
-                        .is_some_and(|browser| browser.delete_face_edits.contains_key(feature))
-            }
-            Self::Clear => true,
-            Self::Preview(request) => {
-                part_open
-                    && state.document == Some(request.document)
-                    && state.document_generation == Some(request.generation)
-            }
-            Self::Commit(request) => {
-                part_open
-                    && state.fillet_available
-                    && state.document == Some(request.document)
-                    && state.delete_face_preview.as_ref().is_some_and(|preview| {
-                        preview.request == **request
-                            && preview.result == GuiDeleteFacePreview::Ready
-                    })
-            }
-        }
-    }
+crate::feature_properties::part_dialog_macros::impl_part_action_enabled_commit_gated! {
+    GuiDeleteFaceAction,
+    open_gated: true,
+    edits_field: delete_face_edits,
+    preview_field: delete_face_preview,
+    ready_pat: GuiDeleteFacePreview::Ready,
+    avail_field: fillet_available,
+    passthrough: []
 }

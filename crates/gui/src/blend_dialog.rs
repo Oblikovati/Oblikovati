@@ -160,18 +160,11 @@ impl BlendDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if self.document.is_some()
-            && (self.document != state.document
-                || !state.fillet_available
-                || state.authoring != crate::GuiAuthoringContext::Part)
-        {
+        if crate::feature_properties::part_fillet_dialog_stale(self.document, state) {
             self.close(actions);
         }
         if self.submitted.as_ref().is_some_and(|request| {
-            state
-                .fillet_selection
-                .as_ref()
-                .is_none_or(|(generation, _)| *generation != request.generation)
+            crate::feature_properties::fillet_generation_changed(state, request.generation)
         }) {
             self.close(actions);
         }

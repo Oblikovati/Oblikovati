@@ -66,6 +66,21 @@ pub(super) fn screen_to_sheet_mm(
     [u * dimensions[0], v * dimensions[1]]
 }
 
+fn parent_view<'a>(
+    sheet: &'a oblikovati_model::drawing::DrawingSheetRecipe,
+    view: &oblikovati_model::drawing::DrawingBaseViewDefinition,
+) -> Option<&'a oblikovati_model::drawing::DrawingBaseViewDefinition> {
+    view.parent_view
+        .as_deref()
+        .and_then(|name| sheet.views.iter().find(|v| v.name == name))
+}
+
+fn update_best(best: &mut Option<(f32, String)>, dist: f32, name: &str) {
+    if best.as_ref().is_none_or(|(d, _)| dist < *d) {
+        *best = Some((dist, name.to_owned()));
+    }
+}
+
 pub(super) fn hit_test_detail_fence(
     pointer: [f32; 2],
     drawing: &DrawingDocument,
@@ -80,14 +95,7 @@ pub(super) fn hit_test_detail_fence(
         if view.kind != DRAWING_VIEW_DETAIL {
             continue;
         }
-        let Some(spec) = view.detail.as_ref() else {
-            continue;
-        };
-        let Some(parent) = view
-            .parent_view
-            .as_deref()
-            .and_then(|name| sheet.views.iter().find(|v| v.name == name))
-        else {
+        let (Some(spec), Some(parent)) = (view.detail.as_ref(), parent_view(sheet, view)) else {
             continue;
         };
         let fence_mm = [
@@ -125,14 +133,7 @@ pub(super) fn hit_test_section_line(
         if view.kind != DRAWING_VIEW_SECTION {
             continue;
         }
-        let Some(spec) = view.section.as_ref() else {
-            continue;
-        };
-        let Some(parent) = view
-            .parent_view
-            .as_deref()
-            .and_then(|name| sheet.views.iter().find(|v| v.name == name))
-        else {
+        let (Some(spec), Some(parent)) = (view.section.as_ref(), parent_view(sheet, view)) else {
             continue;
         };
         let screen_pts: Vec<[f32; 2]> = spec
@@ -149,8 +150,8 @@ pub(super) fn hit_test_section_line(
             .collect();
         for pair in screen_pts.windows(2) {
             let dist = point_to_segment_distance(pointer, pair[0], pair[1]);
-            if dist <= 18.0 && best.as_ref().is_none_or(|(d, _)| dist < *d) {
-                best = Some((dist, view.name.clone()));
+            if dist <= 18.0 {
+                update_best(&mut best, dist, &view.name);
             }
         }
     }
@@ -185,10 +186,11 @@ pub(super) fn hit_test_view(
         {
             let cx = 0.5 * (top_left[0] + bottom_right[0]);
             let cy = 0.5 * (top_left[1] + bottom_right[1]);
-            let dist = (pointer[0] - cx).hypot(pointer[1] - cy);
-            if best.as_ref().is_none_or(|(d, _)| dist < *d) {
-                best = Some((dist, view.name.clone()));
-            }
+            update_best(
+                &mut best,
+                (pointer[0] - cx).hypot(pointer[1] - cy),
+                &view.name,
+            );
         }
     }
     best.map(|(_, name)| name)

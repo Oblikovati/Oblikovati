@@ -5,10 +5,8 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiShellAction};
-use imgui::Ui;
 use oblikovati_model::feature::work_plane::WorkPlaneReference;
 pub use types::{
     GuiFreeformAddDistanceAction, GuiFreeformAddDistancePick, GuiFreeformAddDistancePickTarget,
@@ -48,16 +46,13 @@ impl Default for FreeformAddDistanceDialog {
     }
 }
 
-impl DockableWindow for FreeformAddDistanceDialog {}
+impl crate::dockable_window::DockableWindow for FreeformAddDistanceDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformAddDistanceDialog,
+    "Add Distance"
+);
 
 impl FreeformAddDistanceDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Add Distance", &self.dock)
-    }
-
     pub(crate) fn open(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         if state.document.is_none() || state.authoring != GuiAuthoringContext::Freeform {
             return;
@@ -97,54 +92,6 @@ impl FreeformAddDistanceDialog {
         self.plane_label.clear();
         self.pick_target = GuiFreeformAddDistancePickTarget::Entity;
         self.attempted = None;
-    }
-
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
-            return;
-        }
-        self.consume_pick(state);
-        let height = 228.0_f32.min((area.bottom - area.top) - 12.0).max(180.0);
-        widget_abi::fit_viewport_properties(ui, "Add Distance", area, [312.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        Self::dockable_window(ui, "Add Distance", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            draw_properties_header(
-                ui,
-                icons,
-                "Add Distance",
-                "##freeform-add-distance-adv",
-                &mut self.presets_shown,
-                None,
-                |_| {},
-            );
-            ui.separator();
-            self.draw_body(ui, state, actions);
-            let footer_request = self.current_request(state);
-            self.draw_footer(ui, state, footer_request.as_ref(), actions);
-        });
-        if !open {
-            self.close(actions);
-            return;
-        }
-        if self.document.is_some() {
-            let next_request = self.current_request(state);
-            self.sync_preview(next_request, actions);
-        }
     }
 
     fn consume_pick(&mut self, state: &GuiCommandState) {
@@ -197,3 +144,43 @@ impl FreeformAddDistanceDialog {
         }
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    FreeformAddDistanceDialog,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        if this.document != state.document || state.authoring != GuiAuthoringContext::Freeform {
+            this.close(actions);
+            return;
+        }
+        this.consume_pick(state);
+        let height = 228.0_f32.min((area.bottom - area.top) - 12.0).max(180.0);
+        widget_abi::fit_viewport_properties(ui, "Add Distance", area, [312.0, height]);
+        let _border = crate::theme::property_window_border(ui);
+        let mut open = true;
+        FreeformAddDistanceDialog::dockable_window(ui, "Add Distance", &mut open).build(|| {
+            crate::theme::floating_property_shadow(ui);
+            draw_properties_header(
+                ui,
+                icons,
+                "Add Distance",
+                "##freeform-add-distance-adv",
+                &mut this.presets_shown,
+                None,
+                |_| {},
+            );
+            ui.separator();
+            this.draw_body(ui, state, actions);
+            let footer_request = this.current_request(state);
+            this.draw_footer(ui, state, footer_request.as_ref(), actions);
+        });
+        if !open {
+            this.close(actions);
+            return;
+        }
+        if this.document.is_some() {
+            let next_request = this.current_request(state);
+            this.sync_preview(next_request, actions);
+        }
+    }
+);

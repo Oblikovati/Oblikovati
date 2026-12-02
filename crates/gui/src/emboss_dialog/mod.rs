@@ -6,13 +6,7 @@ pub use types::{
     GuiEmbossAction, GuiEmbossEditSeed, GuiEmbossPreview, GuiEmbossPreviewState, GuiEmbossRequest,
 };
 
-use crate::{
-    GuiAuthoringContext, GuiCommandState, GuiShellAction,
-    dockable_window::DockableWindow,
-    feature_properties::{draw_error_badge, draw_properties_footer, draw_properties_header},
-    icons::GuiRibbonIcons,
-    widget_abi,
-};
+use crate::{GuiCommandState, GuiShellAction, feature_properties::draw_error_badge, widget_abi};
 use imgui::Ui;
 use modals::{EmbossModals, ModalOutcome};
 use oblikovati_model::feature::{FeatureId, sketch_emboss::EmbossType};
@@ -46,44 +40,52 @@ pub(crate) struct EmbossDialog {
     request_sketch_plane: bool,
 }
 
-impl DockableWindow for EmbossDialog {}
+impl crate::dockable_window::DockableWindow for EmbossDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(EmbossDialog, "Emboss");
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    EmbossDialog,
+    GuiShellAction::Emboss(GuiEmbossAction::Clear),
+    |this| {
+        this.submitted = None;
+        this.modals.reset();
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_sketch_part_sync! {
+    dialog: EmbossDialog,
+    action: GuiEmbossAction,
+    preview_field: emboss_preview,
+    wait_sketch: waiting_for_sketch_doc,
+    request_plane: request_sketch_plane,
+    on_commit: |this, _request| {
+        this.document = None;
+        this.modals.reset();
+        this.dock.set_open(false);
+    }
+}
 
 impl EmbossDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Emboss", &self.dock)
-    }
-
-    pub(crate) fn take_sketch_plane_request(&mut self) -> bool {
-        std::mem::take(&mut self.request_sketch_plane)
-    }
-
     pub(super) fn open(&mut self, state: &GuiCommandState, feature: Option<FeatureId>) {
-        let seed =
-            match feature {
-                Some(id) => {
-                    let Some(seed) = state
-                        .browser
-                        .as_ref()
-                        .and_then(|browser| browser.emboss_edits.get(&id))
-                    else {
-                        return;
-                    };
-                    seed.clone()
+        let seed = match feature {
+            Some(id) => {
+                let Some(seed) = state
+                    .browser
+                    .as_ref()
+                    .and_then(|browser| browser.emboss_edits.get(&id))
+                else {
+                    return;
+                };
+                seed.clone()
+            }
+            None => {
+                if crate::feature_properties::has_no_visible_sketch(state) {
+                    self.waiting_for_sketch_doc = state.document;
+                    self.request_sketch_plane = true;
+                    return;
                 }
-                None => {
-                    if state.browser.as_ref().is_some_and(|browser| {
-                        browser.sketches.iter().all(|sketch| !sketch.visible)
-                    }) {
-                        self.waiting_for_sketch_doc = state.document;
-                        self.request_sketch_plane = true;
-                        return;
-                    }
-                    GuiEmbossEditSeed::default()
-                }
-            };
+                GuiEmbossEditSeed::default()
+            }
+        };
         self.feature = feature;
         self.depth = seed.depth;
         self.emboss_type = seed.emboss_type;
@@ -100,59 +102,11 @@ impl EmbossDialog {
         self.waiting_for_sketch_doc = None;
     }
 
-    pub(super) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.submitted = None;
-            self.modals.reset();
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Emboss(GuiEmbossAction::Clear));
-        }
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if let Some(doc) = self.waiting_for_sketch_doc {
-            if state.document != Some(doc) {
-                self.waiting_for_sketch_doc = None;
-            } else if state.authoring == GuiAuthoringContext::Part
-                && state
-                    .browser
-                    .as_ref()
-                    .is_some_and(|browser| browser.sketches.iter().any(|s| s.visible))
-            {
-                self.waiting_for_sketch_doc = None;
-                self.open(state, None);
-            }
-            return;
-        }
-        if self.document.is_none() {
-            return;
-        }
-        if self.document != state.document || !GuiEmbossAction::Open.enabled(state) {
-            self.close(actions);
-            return;
-        }
-        if state.emboss_preview.is_none()
-            && let Some(request) = self.submitted.take()
-            && state.document_generation != Some(request.generation)
-        {
-            self.document = None;
-            self.modals.reset();
-            self.dock.set_open(false);
-        }
-    }
-
     pub(crate) fn panel(
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
+        (area, icons): crate::feature_properties::PanelCtx<'_>,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(document) = self.document else {
@@ -187,44 +141,32 @@ impl EmbossDialog {
                 )
             );
 
-        if !self.modals.any_active() && ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-            self.close(actions);
-            return;
-        }
-
-        let mut keep_open = true;
-        let mut close_now = false;
-        let mut commit_now = false;
         let mut clear_selected_face = false;
-
-        widget_abi::fit_viewport_properties(ui, "Emboss", area, [280., 460.]);
-        let _border = crate::theme::property_window_border(ui);
-        Self::dockable_window(ui, "Emboss", &mut keep_open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
+        let (mut presets_shown, mut preview_hidden) = (self.presets_shown, self.preview_hidden);
+        let mut popup_was_open = self.modals.any_active();
+        let outcome =
+            crate::feature_properties::part_dialog::run_simple_part_properties_panel::<Self>(
                 ui,
-                icons,
+                state,
+                (area, icons),
                 "Emboss",
-                "##emboss-advanced-settings",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, ok_enabled || self.preview_hidden)),
-                |_| {},
+                "emboss",
+                [280., 460.],
+                120.,
+                None,
+                &mut presets_shown,
+                &mut preview_hidden,
+                &mut popup_was_open,
+                ok_enabled,
+                None,
+                |ui| self.draw_body(ui, current_result, &mut clear_selected_face),
             );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            let footer_height = 44.;
-            let body_height = (ui.content_region_avail()[1] - footer_height).max(120.);
-            {
-                let body = widget_abi::scroll_region(ui, "##emboss-body", [0., body_height]);
-                if body.visible {
-                    self.draw_body(ui, current_result, &mut clear_selected_face);
-                }
-            }
-            let footer = draw_properties_footer(ui, ok_enabled);
-            commit_now = footer.ok;
-            close_now = footer.cancel;
-        });
+        self.presets_shown = presets_shown;
+        self.preview_hidden = preview_hidden;
+        let commit_now =
+            outcome == crate::feature_properties::part_dialog::SimplePanelOutcome::Commit;
+        let close_now =
+            outcome == crate::feature_properties::part_dialog::SimplePanelOutcome::Cancel;
 
         if matches!(self.modals.draw(ui), ModalOutcome::CloseEmboss) {
             self.close(actions);
@@ -233,7 +175,7 @@ impl EmbossDialog {
         if clear_selected_face {
             actions.push(GuiShellAction::Emboss(GuiEmbossAction::ClearSelectedFace));
         }
-        if !keep_open || close_now {
+        if close_now {
             self.close(actions);
             return;
         }

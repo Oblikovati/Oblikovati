@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The 2D Sketch Rotate dockable tool window, angle expression menu, and constraint modals.
-use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
 
@@ -20,46 +19,11 @@ pub enum GuiSketchRotateStage {
 }
 
 /// Dimensional constraint relaxation policy for Rotate.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiSketchRotateDimPolicy {
-    #[default]
-    Prompt,
-    Always,
-    Never,
-    IfNoEquation,
-}
-
-impl GuiSketchRotateDimPolicy {
-    pub const ALL: [Self; 4] = [Self::Prompt, Self::Always, Self::Never, Self::IfNoEquation];
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Prompt => "Prompt",
-            Self::Always => "Always",
-            Self::Never => "Never",
-            Self::IfNoEquation => "If No Equation",
-        }
-    }
-}
+/// Dimensional constraint relaxation policy for Rotate.
+pub type GuiSketchRotateDimPolicy = super::scale_tool::GuiSketchScaleDimPolicy;
 
 /// Geometric constraint breaking policy for Rotate.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiSketchRotateGeomPolicy {
-    #[default]
-    Prompt,
-    Always,
-    Never,
-}
-
-impl GuiSketchRotateGeomPolicy {
-    pub const ALL: [Self; 3] = [Self::Prompt, Self::Always, Self::Never];
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Prompt => "Prompt",
-            Self::Always => "Always",
-            Self::Never => "Never",
-        }
-    }
-}
+pub type GuiSketchRotateGeomPolicy = super::scale_tool::GuiSketchScaleGeomPolicy;
 
 /// Current Rotate stage, angle input state, and constraint policies.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -119,22 +83,18 @@ pub(crate) fn panel(
         rejected_rotate_dialog(ui, None, actions);
         return;
     };
-    crate::external_dock_window::ExternalDockWindow::fit_dockable(
+    crate::sketch::constraint_prompts::run_sketch_transform_window(
         ui,
         "Rotate",
-        [1100., 250.],
-        [340., 310.],
+        dock,
+        GuiShellAction::SketchRotate(GuiSketchRotateAction::Done),
+        actions,
+        |actions| draw_body(ui, state, status, precise, parameters, actions),
+        |actions| {
+            constraint_removal_dialog(ui, Some(status), actions);
+            rejected_rotate_dialog(ui, Some(status), actions);
+        },
     );
-    let mut open = true;
-    crate::external_dock_window::ExternalDockWindow::dockable_window(ui, "Rotate", &mut open)
-        .build(|| {
-            draw_body(ui, state, status, precise, parameters, actions);
-        });
-    constraint_removal_dialog(ui, Some(status), actions);
-    rejected_rotate_dialog(ui, Some(status), actions);
-    if !open {
-        actions.push(GuiShellAction::SketchRotate(GuiSketchRotateAction::Done));
-    }
 }
 
 fn draw_body(
@@ -159,16 +119,13 @@ fn draw_body(
     draw_angle_row(ui, status, parameters, actions);
     draw_options(ui, status, precise, actions);
     draw_policies(ui, status, actions);
-    let apply = GuiShellAction::SketchRotate(GuiSketchRotateAction::Apply);
-    let disabled = ui.begin_disabled(!apply.enabled(state));
-    if ui.button("Apply") {
-        actions.push(apply);
-    }
-    drop(disabled);
-    ui.same_line();
-    if ui.button("Done") {
-        actions.push(GuiShellAction::SketchRotate(GuiSketchRotateAction::Done));
-    }
+    crate::sketch::constraint_prompts::draw_apply_done_row(
+        ui,
+        state,
+        GuiShellAction::SketchRotate(GuiSketchRotateAction::Apply),
+        GuiShellAction::SketchRotate(GuiSketchRotateAction::Done),
+        actions,
+    );
 }
 
 fn stage_caption(stage: GuiSketchRotateStage) -> &'static str {
@@ -283,37 +240,14 @@ fn draw_options(
 }
 
 fn draw_policies(ui: &Ui, status: &GuiSketchRotateStatus, actions: &mut Vec<GuiShellAction>) {
-    if !ui.collapsing_header("Constraint Policies", imgui::TreeNodeFlags::empty()) {
-        return;
-    }
-    if let Some(_combo) = ui.begin_combo("Relax Dimensions", status.dim_policy.label()) {
-        for policy in GuiSketchRotateDimPolicy::ALL {
-            if ui
-                .selectable_config(policy.label())
-                .selected(policy == status.dim_policy)
-                .build()
-                && policy != status.dim_policy
-            {
-                actions.push(GuiShellAction::SketchRotate(
-                    GuiSketchRotateAction::SetDimPolicy(policy),
-                ));
-            }
-        }
-    }
-    if let Some(_combo) = ui.begin_combo("Break Constraints", status.geom_policy.label()) {
-        for policy in GuiSketchRotateGeomPolicy::ALL {
-            if ui
-                .selectable_config(policy.label())
-                .selected(policy == status.geom_policy)
-                .build()
-                && policy != status.geom_policy
-            {
-                actions.push(GuiShellAction::SketchRotate(
-                    GuiSketchRotateAction::SetGeomPolicy(policy),
-                ));
-            }
-        }
-    }
+    super::constraint_prompts::draw_constraint_policies(
+        ui,
+        status.dim_policy,
+        status.geom_policy,
+        actions,
+        |policy| GuiShellAction::SketchRotate(GuiSketchRotateAction::SetDimPolicy(policy)),
+        |policy| GuiShellAction::SketchRotate(GuiSketchRotateAction::SetGeomPolicy(policy)),
+    );
 }
 
 fn constraint_removal_dialog(
@@ -355,23 +289,15 @@ fn rejected_rotate_dialog(
     status: Option<&GuiSketchRotateStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let rejected =
-        status.is_some_and(|value| value.stage == GuiSketchRotateStage::ConstrainedRejection);
-    if rejected {
-        ui.open_popup(REJECTION_POPUP);
-    }
-    let Some(_popup) = ui.begin_modal_popup(REJECTION_POPUP) else {
-        return;
-    };
-    if !rejected {
-        ui.close_current_popup();
-        return;
-    }
-    ui.text("The selected geometry could not be rotated.");
-    if ui.button("Cancel") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchRotate(
-            GuiSketchRotateAction::CancelRejection,
-        ));
-    }
+    super::constraint_prompts::draw_rejection_dialog(
+        ui,
+        REJECTION_POPUP,
+        status.is_some_and(|value| value.stage == GuiSketchRotateStage::ConstrainedRejection),
+        "The selected geometry could not be rotated.",
+        || {
+            actions.push(GuiShellAction::SketchRotate(
+                GuiSketchRotateAction::CancelRejection,
+            ))
+        },
+    );
 }

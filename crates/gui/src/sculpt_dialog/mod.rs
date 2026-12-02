@@ -58,76 +58,13 @@ impl Default for SculptDialog {
     }
 }
 
-impl DockableWindow for SculptDialog {}
+impl crate::dockable_window::DockableWindow for SculptDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    SculptDialog,
+    PANEL_WINDOW_TITLE
+);
 
 impl SculptDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(PANEL_WINDOW_TITLE, &self.dock)
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.preview_enabled = true;
-        self.expanded = false;
-        self.consumed_pick_seq = state.sculpt_pick.as_ref().map_or(0, |pick| pick.sequence);
-        self.last_browser_body = state.selected_body_key.clone();
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.sculpt_edits.get(&id))
-        {
-            self.operation = seed.operation;
-            self.surfaces = seed.surfaces.clone();
-            self.surface_names = seed.surface_names.clone();
-            self.target_solid = seed.target_solid.clone();
-            self.target_solid_name = seed.target_solid_name.clone();
-            self.pick_mode = GuiSculptPickMode::Surfaces;
-            actions.push(GuiShellAction::Sculpt(GuiSculptAction::OpenEdit(id)));
-            actions.push(GuiShellAction::Sculpt(GuiSculptAction::SetPickMode(
-                self.pick_mode,
-            )));
-            return;
-        }
-        self.operation = SculptOperation::Fill;
-        self.surfaces.clear();
-        self.surface_names.clear();
-        self.target_solid = None;
-        self.target_solid_name = None;
-        self.pick_mode = GuiSculptPickMode::Surfaces;
-        actions.push(GuiShellAction::Sculpt(GuiSculptAction::Open));
-        actions.push(GuiShellAction::Sculpt(GuiSculptAction::SetPickMode(
-            self.pick_mode,
-        )));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Sculpt(GuiSculptAction::Clear));
-        }
-        self.editing = None;
-        self.surfaces.clear();
-        self.surface_names.clear();
-        self.target_solid = None;
-        self.target_solid_name = None;
-        self.expanded = false;
-        self.attempted = None;
-        self.submitted = None;
-    }
-
     pub(crate) fn synchronize(
         &mut self,
         state: &GuiCommandState,
@@ -326,3 +263,57 @@ fn decode_hex_key(hex: &str) -> Option<Vec<u8>> {
     }
     Some(bytes)
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    SculptDialog,
+    GuiShellAction::Sculpt(GuiSculptAction::Clear),
+    |this| {
+        this.editing = None;
+        this.surfaces.clear();
+        this.surface_names.clear();
+        this.target_solid = None;
+        this.target_solid_name = None;
+        this.expanded = false;
+        this.attempted = None;
+        this.submitted = None;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    SculptDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.preview_enabled = true;
+        this.expanded = false;
+        this.consumed_pick_seq = state.sculpt_pick.as_ref().map_or(0, |pick| pick.sequence);
+        this.last_browser_body = state.selected_body_key.clone();
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.sculpt_edits.get(&id))
+        {
+            this.operation = seed.operation;
+            this.surfaces = seed.surfaces.clone();
+            this.surface_names = seed.surface_names.clone();
+            this.target_solid = seed.target_solid.clone();
+            this.target_solid_name = seed.target_solid_name.clone();
+            this.pick_mode = GuiSculptPickMode::Surfaces;
+            actions.push(GuiShellAction::Sculpt(GuiSculptAction::OpenEdit(id)));
+            actions.push(GuiShellAction::Sculpt(GuiSculptAction::SetPickMode(
+                this.pick_mode,
+            )));
+            return;
+        }
+        this.operation = SculptOperation::Fill;
+        this.surfaces.clear();
+        this.surface_names.clear();
+        this.target_solid = None;
+        this.target_solid_name = None;
+        this.pick_mode = GuiSculptPickMode::Surfaces;
+        actions.push(GuiShellAction::Sculpt(GuiSculptAction::Open));
+        actions.push(GuiShellAction::Sculpt(GuiSculptAction::SetPickMode(
+            this.pick_mode,
+        )));
+    }
+);

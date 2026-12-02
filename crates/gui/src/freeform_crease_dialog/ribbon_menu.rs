@@ -2,8 +2,7 @@
 //! Freeform > Modify > Crease Edges split button and dropdown menu (#3918).
 use crate::{
     GuiCommandState, GuiFreeformAction, GuiShellAction,
-    icons::{GuiRibbonIcons, IconGlyph, IconSize},
-    widget_abi::{self, IconButtonPresentation},
+    icons::{GuiRibbonIcons, IconGlyph},
 };
 use imgui::{StyleColor, Ui};
 
@@ -93,20 +92,13 @@ fn menu_item(
     action: GuiShellAction,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let _disabled = ui.begin_disabled(!action.dispatchable(state));
-    let clicked = widget_abi::icon_button(
+    crate::ribbon_split::popup_menu_item(
         ui,
+        state,
+        icons,
+        (IconGlyph::FreeformCreaseEdges, 200.),
         label,
-        IconButtonPresentation {
-            texture: icons.key(IconGlyph::FreeformCreaseEdges, IconSize::Small),
-            size: icons.cell([200., 22.]),
-            icon: icons.logical[IconSize::Small.index()],
-            large: false,
-            show_caption: true,
-        },
+        action,
+        actions,
     );
-    if clicked {
-        actions.push(action);
-        ui.close_current_popup();
-    }
 }

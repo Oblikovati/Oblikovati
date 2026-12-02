@@ -117,32 +117,11 @@ impl EmbossModals {
     }
 
     fn draw_range_warning(&mut self, ui: &Ui) {
-        if self.range_warning.is_some() && !self.range_warning_open {
-            ui.open_popup(RANGE_WARNING_TITLE);
-        }
-        self.range_warning_open = self.range_warning.is_some();
-        let Some(_popup) = ui
-            .modal_popup_config(RANGE_WARNING_TITLE)
-            .always_auto_resize(true)
-            .begin_popup()
-        else {
-            return;
-        };
-        let Some(message) = self.range_warning.clone() else {
-            ui.close_current_popup();
-            return;
-        };
-        ui.text("The expression is out of the expected range.");
-        if !message.contains("out of the expected range") {
-            ui.text_wrapped(&message);
-        }
-        ui.spacing();
-        if widget_abi::button(ui, "OK", [64., 28.])
-            || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-        {
-            self.range_warning = None;
-            self.range_warning_open = false;
-            ui.close_current_popup();
-        }
+        crate::feature_properties::feature_controls::FeatureEditModals::draw_range_warning_modal(
+            ui,
+            RANGE_WARNING_TITLE,
+            &mut self.range_warning,
+            &mut self.range_warning_open,
+        );
     }
 }

@@ -158,16 +158,7 @@ fn draw_structured_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                 ui.input_text("##structured-delimiter", &mut state.draft.delimiter)
                     .build();
             }
-            ui.separator();
-            if ui.button("OK") {
-                confirm = true;
-                ui.close_current_popup();
-            }
-            ui.same_line();
-            if ui.button("Cancel") {
-                cancel = true;
-                ui.close_current_popup();
-            }
+            draw_modal_ok_cancel(ui, &mut confirm, &mut cancel);
         });
     if confirm && let Some(done) = dialog.modals.structured_props.take() {
         dialog.structured_props = done.draft;
@@ -241,22 +232,26 @@ fn draw_parts_only_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                     }
                 }
             }
-            ui.separator();
-            if ui.button("OK") {
-                confirm = true;
-                ui.close_current_popup();
-            }
-            ui.same_line();
-            if ui.button("Cancel") {
-                cancel = true;
-                ui.close_current_popup();
-            }
+            draw_modal_ok_cancel(ui, &mut confirm, &mut cancel);
         });
     if confirm && let Some(done) = dialog.modals.parts_only_props.take() {
         // Changing numbering mode updates the view configuration without renumbering existing rows.
         dialog.parts_only_props = done.draft;
     } else if cancel {
         dialog.modals.parts_only_props = None;
+    }
+}
+
+pub(super) fn draw_modal_ok_cancel(ui: &Ui, confirm: &mut bool, cancel: &mut bool) {
+    ui.separator();
+    if ui.button("OK") {
+        *confirm = true;
+        ui.close_current_popup();
+    }
+    ui.same_line();
+    if ui.button("Cancel") {
+        *cancel = true;
+        ui.close_current_popup();
     }
 }
 
@@ -290,16 +285,7 @@ fn draw_renumber(ui: &Ui, dialog: &mut AssemblyBomDialog) {
             ui.set_next_item_width(100.);
             ui.input_text("##renumber-increment", &mut state.draft.increment)
                 .build();
-            ui.separator();
-            if ui.button("OK") {
-                confirm = true;
-                ui.close_current_popup();
-            }
-            ui.same_line();
-            if ui.button("Cancel") {
-                cancel = true;
-                ui.close_current_popup();
-            }
+            draw_modal_ok_cancel(ui, &mut confirm, &mut cancel);
         });
     if confirm && let Some(done) = dialog.modals.renumber.take() {
         let selected = done

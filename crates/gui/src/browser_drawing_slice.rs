@@ -41,73 +41,36 @@ fn draw_slice_entry(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let popup_id = format!("##slice-ctx-{id_suffix}");
-    let node = ui
-        .tree_node_config(format!("    {}###{id_suffix}", spec.name))
-        .open_on_arrow(false)
-        .default_open(false);
-    let token = match expansion {
-        Some(open) => node.opened(open, imgui::Condition::Always).push(),
-        None => node.push(),
-    };
-    super::browser_art::prefix(
+    super::browser_drawing_break_out::draw_view_op_node(
         ui,
+        super::browser_drawing_break_out::ViewOpNodeSpec {
+            popup_prefix: "slice",
+            name: &spec.name,
+            glyph: crate::icons::IconGlyph::SliceGraphics,
+            expansion,
+            id_suffix,
+            source_view: &spec.source_view,
+            source_sketch: &spec.source_sketch,
+        },
         view,
-        crate::icons::IconGlyph::SliceGraphics,
-        super::browser_art::tree_label_anchor(ui),
+        |view| {
+            if ui.menu_item("Repeat Slice") {
+                view.repeat_drawing_slice = true;
+            }
+            if ui.menu_item("Delete")
+                && let Some(drawing) = drawing_id
+            {
+                actions.push(GuiShellAction::DrawingSlice(GuiDrawingSliceAction::Delete(
+                    GuiDrawingSliceDeleteRequest {
+                        drawing,
+                        view_name: view_name.to_owned(),
+                        slice_name: spec.name.clone(),
+                    },
+                )));
+            }
+            if ui.menu_item("Edit Slice") {
+                view.edit_drawing_slice = Some((view_name.to_owned(), spec.name.clone()));
+            }
+        },
     );
-    if ui.is_item_hovered() && ui.is_mouse_released(imgui::MouseButton::Right) {
-        ui.open_popup(&popup_id);
-    }
-    draw_slice_context_menu(
-        ui, &popup_id, drawing_id, view_name, &spec.name, view, actions,
-    );
-    if token.is_some() {
-        super::browser_drawing_crop::draw_sketch_row(
-            ui,
-            &spec.source_view,
-            &spec.source_sketch,
-            &format!("{id_suffix}-src"),
-            view,
-        );
-    }
-}
-
-fn draw_slice_context_menu(
-    ui: &imgui::Ui,
-    popup_id: &str,
-    drawing_id: Option<u64>,
-    view_name: &str,
-    slice_name: &str,
-    view: &mut BrowserView,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(_popup) = ui.begin_popup(popup_id) else {
-        return;
-    };
-    if ui.menu_item("Repeat Slice") {
-        view.repeat_drawing_slice = true;
-    }
-    if ui.menu_item("Delete")
-        && let Some(drawing) = drawing_id
-    {
-        actions.push(GuiShellAction::DrawingSlice(GuiDrawingSliceAction::Delete(
-            GuiDrawingSliceDeleteRequest {
-                drawing,
-                view_name: view_name.to_owned(),
-                slice_name: slice_name.to_owned(),
-            },
-        )));
-    }
-    if ui.menu_item("Edit Slice") {
-        view.edit_drawing_slice = Some((view_name.to_owned(), slice_name.to_owned()));
-    }
-    ui.separator();
-    if ui.menu_item("Expand All Children") {
-        view.set_expansion(true);
-    }
-    if ui.menu_item("Collapse All Children") {
-        view.set_expansion(false);
-    }
-    ui.menu_item("How To");
 }

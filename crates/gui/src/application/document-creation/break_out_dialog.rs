@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Break Out dialog for creating and editing drawing view Break Out operations.
 use super::drawing_break_out_overlay::{find_view, format_depth, is_single_part_view, parse_depth};
-use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use crate::{
     GuiCommandState, GuiDrawingBreakOutAction, GuiDrawingBreakOutCreateRequest,
@@ -76,28 +76,10 @@ impl Default for BreakOutDialog {
     }
 }
 
-impl DockableWindow for BreakOutDialog {}
+impl crate::dockable_window::DockableWindow for BreakOutDialog {}
+super::base_view_tabs::impl_drawing_stage_dialog!(BreakOutDialog, BreakOutStage, WINDOW_TITLE);
 
 impl BreakOutDialog {
-    pub(super) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(WINDOW_TITLE, &self.dock_state)
-    }
-
-    pub(super) fn is_active(&self) -> bool {
-        !matches!(self.stage, BreakOutStage::Idle)
-    }
-
-    pub(super) fn is_form_open(&self) -> bool {
-        matches!(
-            self.stage,
-            BreakOutStage::Create { .. } | BreakOutStage::Edit { .. }
-        )
-    }
-
-    pub(super) fn needs_frame(&self) -> bool {
-        self.is_active() || self.redraw_frames > 0
-    }
-
     pub(crate) fn cancel(&mut self) {
         if self.is_active() {
             self.redraw_frames = 2;
@@ -110,14 +92,6 @@ impl BreakOutDialog {
         self.section_all_parts = false;
         self.components_within_section_cut = false;
         self.document = None;
-    }
-
-    pub(super) fn sync_before_docking(&mut self, state: &GuiCommandState) {
-        self.redraw_frames = self.redraw_frames.saturating_sub(1);
-        if self.is_active() && self.document != state.document {
-            self.cancel();
-        }
-        self.dock_state.set_open(self.is_form_open());
     }
 
     pub(super) fn status_prompt(&self) -> Option<&'static str> {

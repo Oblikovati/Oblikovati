@@ -3,7 +3,6 @@
 // Fixed chrome and transient modal file pickers, wizards, confirmations, and help
 // have a separate owner. Every entry is exact, so another window fails the guard.
 pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
-    ("appearance_editor.rs", "modal:Save Edits"),
     ("appearance_editor/image_chooser.rs", "modal:TITLE"),
     ("material_editor.rs", "modal:Save Edits"),
     (
@@ -77,9 +76,6 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:MESSAGE",
     ),
     ("ribbon_panels.rs", "##ribbon-temporary-panel"),
-    ("sketch/chamfer.rs", "modal:WARNING_POPUP"),
-    ("sketch/polygon.rs", "modal:RANGE_POPUP"),
-    ("sketch/polygon.rs", "modal:FAILURE_POPUP"),
     ("sketch/command_alias.rs", "##command-alias"),
     ("sketch/constraint_dialog.rs", "modal:TITLE"),
     ("sketch/line/mod.rs", "##sketch-hud"),
@@ -105,14 +101,6 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     (
         "application/document-creation/insert_dialog.rs",
         "modal:INSERT",
-    ),
-    (
-        "application/document-creation/drawing-sheets/edit_sheet_dialog.rs",
-        "modal:TITLE",
-    ),
-    (
-        "application/document-creation/drawing-sheets/create_format_dialog.rs",
-        "modal:TITLE",
     ),
     (
         "application/project-dialog/project_picker.rs",
@@ -205,16 +193,9 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("sketch/move_tool.rs", "modal:REJECTION_POPUP"),
     ("sketch/move_tool.rs", "modal:CONSTRAINT_REMOVAL_POPUP"),
     // Transient confirmations; the Rotate tool itself remains dockable (#4207).
-    ("sketch/rotate_tool.rs", "modal:REJECTION_POPUP"),
     ("sketch/rotate_tool.rs", "modal:CONSTRAINT_REMOVAL_POPUP"),
     // Transient confirmations; the Scale tool itself remains dockable (#4207).
-    ("sketch/scale_tool.rs", "modal:DIM_RELAX_POPUP"),
-    ("sketch/scale_tool.rs", "modal:GEOM_REMOVE_POPUP"),
-    ("sketch/scale_tool.rs", "modal:REJECTION_POPUP"),
     // Transient confirmations; the Stretch tool itself remains dockable (#4207).
-    ("sketch/stretch_tool.rs", "modal:DIM_RELAX_POPUP"),
-    ("sketch/stretch_tool.rs", "modal:GEOM_REMOVE_POPUP"),
-    ("sketch/stretch_tool.rs", "modal:REJECTION_POPUP"),
     // Cut rejection blocks acceptance while the owning Sweep tool remains dockable (#3917).
     ("sweep_output.rs", "modal:EDIT_WARNING"),
     // The failed edit and intermediate section prompts keep their draft in the dockable Loft.
@@ -223,30 +204,18 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // Emboss diagnostic, failed edit, and range warning prompts keep their draft in dockable Emboss.
     ("content_center_dialog/modals.rs", "modal:ADVANCED_TITLE"),
     ("content_center_dialog/modals.rs", "modal:CATEGORIES_TITLE"),
-    ("derive_dialog/picker.rs", "modal:PICKER_TITLE"),
     ("emboss_dialog/modals.rs", "modal:SKETCH_DOCTOR_TITLE"),
     ("emboss_dialog/modals.rs", "modal:EDIT_FAILED_TITLE"),
-    ("emboss_dialog/modals.rs", "modal:RANGE_WARNING_TITLE"),
     ("rib_dialog/modals.rs", "modal:SKETCH_TIP_TITLE"),
     ("rib_dialog/modals.rs", "modal:CREATE_FAILED_TITLE"),
-    ("rib_dialog/modals.rs", "modal:RANGE_WARNING_TITLE"),
     ("decal_dialog/modals.rs", "modal:IMAGE_TIP_TITLE"),
-    ("import_dialog/picker.rs", "modal:PICKER_TITLE"),
     ("import_dialog/stl_options.rs", "modal:STL_OPTIONS_TITLE"),
     // Transient failure, warning, notice, and tip dialogs whose owning tools remain dockable.
     ("chamfer_panel/controls.rs", "Create Chamfer"),
-    (
-        "circular_pattern_dialog/footer.rs",
-        "modal:EDIT_FAILURE_TITLE",
-    ),
-    ("combine_dialog/controls.rs", "modal:EDIT_ERROR_TITLE"),
     ("delete_face_dialog/controls.rs", "FAILURE_WINDOW_TITLE"),
     ("draft_dialog/controls.rs", "title"),
     ("fillet_panel/controls.rs", "Create Fillet"),
     ("fit_mesh_face_dialog/mod.rs", "Fit Mesh Face"),
-    ("mark_dialog/modals.rs", "modal:EDIT_FAILED_TITLE"),
-    ("mark_dialog/modals.rs", "modal:NOTICE_TITLE"),
-    ("mirror_dialog/controls.rs", "modal:EDIT_FAILURE_TITLE"),
     (
         "rectangular_pattern_dialog/modals.rs",
         "modal:EDIT_FAILED_TITLE",
@@ -255,16 +224,6 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "replace_face_dialog/controls.rs",
         "modal:FAILURE_WINDOW_TITLE",
     ),
-    (
-        "sketch_driven_pattern_dialog/controls.rs",
-        "modal:EDIT_FAILURE_TITLE",
-    ),
-    (
-        "thicken_offset_dialog/controls.rs",
-        "modal:EDIT_ERROR_TITLE",
-    ),
-    ("thread_dialog/modals.rs", "modal:EDIT_FAILED_TITLE"),
-    ("thread_dialog/modals.rs", "modal:NO_FACES_TITLE"),
     ("extract_ifeature_dialog/modals.rs", "modal:SAVE_AS_TITLE"),
     (
         "extract_ifeature_dialog/modals.rs",

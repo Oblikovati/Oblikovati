@@ -39,19 +39,13 @@ pub enum GuiDrawingSliceAction {
 
 impl GuiDrawingSliceAction {
     pub(crate) fn enabled(&self, state: &crate::GuiCommandState) -> bool {
-        let base_ok = |drawing: u64, view_name: &str| {
-            state.document == Some(drawing)
-                && !state.drawing_updates_deferred
-                && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
-                && !state.transaction_open
-                && !view_name.trim().is_empty()
-        };
+        use super::drawing_break::drawing_view_action_ready as ready;
         match self {
             Self::Create(req) => {
                 let [a, b] = req.slice_line_mm;
                 let finite = [a, b].into_iter().flatten().all(f64::is_finite);
                 let len = (b[0] - a[0]).hypot(b[1] - a[1]);
-                base_ok(req.drawing, &req.view_name)
+                ready(state, req.drawing, &req.view_name)
                     && !req.source_view.trim().is_empty()
                     && req.source_view != req.view_name
                     && !req.source_sketch.trim().is_empty()
@@ -59,10 +53,10 @@ impl GuiDrawingSliceAction {
                     && len >= 1e-4
             }
             Self::Edit(req) => {
-                base_ok(req.drawing, &req.view_name) && !req.slice_name.trim().is_empty()
+                ready(state, req.drawing, &req.view_name) && !req.slice_name.trim().is_empty()
             }
             Self::Delete(req) => {
-                base_ok(req.drawing, &req.view_name) && !req.slice_name.trim().is_empty()
+                ready(state, req.drawing, &req.view_name) && !req.slice_name.trim().is_empty()
             }
         }
     }

@@ -34,3 +34,30 @@ pub(crate) fn trigger(ui: &Ui, icons: &GuiRibbonIcons, id: &str, height: f32) ->
     }
     clicked
 }
+
+pub(crate) fn popup_menu_item(
+    ui: &Ui,
+    state: &crate::GuiCommandState,
+    icons: &GuiRibbonIcons,
+    (glyph, width): (crate::icons::IconGlyph, f32),
+    label: &str,
+    action: crate::GuiShellAction,
+    actions: &mut Vec<crate::GuiShellAction>,
+) {
+    let _disabled = ui.begin_disabled(!action.dispatchable(state));
+    let clicked = crate::widget_abi::icon_button(
+        ui,
+        label,
+        crate::widget_abi::IconButtonPresentation {
+            texture: icons.key(glyph, crate::icons::IconSize::Small),
+            size: icons.cell([width, 22.]),
+            icon: icons.logical[crate::icons::IconSize::Small.index()],
+            large: false,
+            show_caption: true,
+        },
+    );
+    if clicked {
+        actions.push(action);
+        ui.close_current_popup();
+    }
+}

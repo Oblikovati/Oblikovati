@@ -36,47 +36,29 @@ impl CreateSheetFormatDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if std::mem::take(&mut self.opening) {
-            ui.open_popup(TITLE);
-            self.open = true;
-        }
-        crate::application::document_saving::folder_browser::center_dialog(ui, [360., 160.]);
-        let Some(_popup) = ui.begin_modal_popup(TITLE) else {
-            self.open = false;
-            return;
-        };
-        self.open = true;
-        ui.text("Format Name");
-        ui.set_next_item_width(-1.0);
-        ui.input_text("##sheet-format-name", &mut self.format_name)
-            .build();
-        ui.spacing();
-        ui.checkbox("Fit views to sheet", &mut self.fit_views_to_sheet);
-        ui.separator();
+        let opening = std::mem::take(&mut self.opening);
+        self.open = super::run_sheet_modal(ui, TITLE, [360., 160.], opening, |open| {
+            ui.text("Format Name");
+            ui.set_next_item_width(-1.0);
+            ui.input_text("##sheet-format-name", &mut self.format_name)
+                .build();
+            ui.spacing();
+            ui.checkbox("Fit views to sheet", &mut self.fit_views_to_sheet);
+            ui.separator();
 
-        let can_confirm = !self.format_name.trim().is_empty() && state.document.is_some();
-        let disabled = ui.begin_disabled(!can_confirm);
-        if ui.button_with_size("OK", [88.0, 0.0])
-            && let Some(drawing) = state.document
-        {
-            actions.push(GuiShellAction::DrawingSheet(
-                GuiDrawingSheetAction::CreateSheetFormat {
-                    drawing,
-                    sheet_index: self.sheet_index,
-                    name: self.format_name.trim().to_owned(),
-                    fit_views_to_sheet: self.fit_views_to_sheet,
-                },
-            ));
-            self.open = false;
-            ui.close_current_popup();
-        }
-        drop(disabled);
-        ui.same_line();
-        if ui.button_with_size("Cancel", [88.0, 0.0])
-            || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-        {
-            self.open = false;
-            ui.close_current_popup();
-        }
+            let can_confirm = !self.format_name.trim().is_empty() && state.document.is_some();
+            super::draw_sheet_modal_footer(ui, can_confirm, open, || {
+                if let Some(drawing) = state.document {
+                    actions.push(GuiShellAction::DrawingSheet(
+                        GuiDrawingSheetAction::CreateSheetFormat {
+                            drawing,
+                            sheet_index: self.sheet_index,
+                            name: self.format_name.trim().to_owned(),
+                            fit_views_to_sheet: self.fit_views_to_sheet,
+                        },
+                    ));
+                }
+            });
+        });
     }
 }

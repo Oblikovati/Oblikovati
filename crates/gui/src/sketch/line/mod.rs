@@ -201,16 +201,12 @@ pub(crate) fn placement_failure_modal(
     let Some(failure) = &state.sketch_placement_failure else {
         return;
     };
-    ui.open_popup(&failure.title);
-    let Some(_popup) = ui.begin_modal_popup(&failure.title) else {
-        return;
-    };
-    ui.text(&failure.message);
-    ui.spacing();
-    if crate::widget_abi::button(ui, "Cancel", [76.0, 24.0])
-        || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-    {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::DismissSketchPlacementFailure);
-    }
+    super::constraint_prompts::draw_dismiss_modal(
+        ui,
+        &failure.title,
+        Some(&failure.message),
+        "Cancel",
+        false,
+        || actions.push(GuiShellAction::DismissSketchPlacementFailure),
+    );
 }

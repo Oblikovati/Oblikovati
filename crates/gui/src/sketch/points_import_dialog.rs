@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Excel point-data file picker (`Open`) and nested `File Open Options` modal for 2D Sketch Insert -> Points.
+//! Excel point-data file picker (`Open`) and nested `File Open Options` modal for 2D/3D Sketch Insert -> Points.
 use crate::application::document_saving::file_list::FileRequest;
 use crate::application::document_saving::folder_browser::{
     FileTypeList, FolderBrowser, center_dialog, file_name_field_focused, file_type_field, full_path,
@@ -54,7 +54,21 @@ impl GuiSketchPointsImportAction {
     }
 }
 
-pub(crate) struct SketchPointsImportDialog {
+pub(crate) enum PointsImportEvent<M> {
+    None,
+    Import { path: String, mode: M },
+    Cancel,
+}
+
+pub(crate) struct PointsImportConfig<M: Copy + 'static> {
+    pub(crate) options_group_id: &'static str,
+    pub(crate) choices: &'static [(M, &'static str)],
+    pub(crate) reset_mode_on_open: Option<M>,
+    pub(crate) validate_slashes: bool,
+    pub(crate) use_history: bool,
+}
+
+pub(crate) struct PointsImportCore<M: Copy + PartialEq> {
     browser: FolderBrowser,
     document: Option<u64>,
     open: bool,
@@ -64,17 +78,17 @@ pub(crate) struct SketchPointsImportDialog {
     file_history: Vec<String>,
     types: FileTypeList,
     file_type: usize,
-    mode: GuiSketchPointImportMode,
+    mode: M,
     options_open: bool,
     options_opening: bool,
-    options_draft: GuiSketchPointImportMode,
+    options_draft: M,
     warning_open: bool,
     warning_opening: bool,
     warning_message: String,
     popup_was_open: bool,
 }
 
-impl Default for SketchPointsImportDialog {
+impl<M: Copy + Default + PartialEq> Default for PointsImportCore<M> {
     fn default() -> Self {
         let mut browser = FolderBrowser::new(Rc::new(NativeFolders));
         browser.folders_select_first = true;
@@ -88,10 +102,10 @@ impl Default for SketchPointsImportDialog {
             file_history: Vec::new(),
             types: FileTypeList::excel_points(),
             file_type: 0,
-            mode: GuiSketchPointImportMode::CreatePoints,
+            mode: M::default(),
             options_open: false,
             options_opening: false,
-            options_draft: GuiSketchPointImportMode::CreatePoints,
+            options_draft: M::default(),
             warning_open: false,
             warning_opening: false,
             warning_message: String::new(),
@@ -100,7 +114,7 @@ impl Default for SketchPointsImportDialog {
     }
 }
 
-impl SketchPointsImportDialog {
+impl<M: Copy + PartialEq> PointsImportCore<M> {
     pub(crate) fn is_opening(&self) -> bool {
         self.open
             && (self.opening
@@ -110,13 +124,10 @@ impl SketchPointsImportDialog {
                 || self.browser.selection_redraw)
     }
 
-    pub(crate) fn open(&mut self, state: &GuiCommandState) {
+    pub(crate) fn open(&mut self, state: &GuiCommandState, reset_mode: Option<M>) {
         let Some(document) = state.document else {
             return;
         };
-        if state.active_sketch.is_none() {
-            return;
-        }
         let initial_dir = state
             .browser
             .as_ref()
@@ -128,6 +139,9 @@ impl SketchPointsImportDialog {
         self.document = Some(document);
         self.file_name.clear();
         self.file_type = 0;
+        if let Some(mode) = reset_mode {
+            self.mode = mode;
+        }
         self.options_open = false;
         self.options_opening = false;
         self.options_draft = self.mode;
@@ -165,49 +179,61 @@ impl SketchPointsImportDialog {
         self.file_history.truncate(MAX_HISTORY);
     }
 
-    fn submit_candidate(&mut self, ui: &Ui, raw: &str, actions: &mut Vec<GuiShellAction>) -> bool {
+    fn submit_candidate(
+        &mut self,
+        ui: &Ui,
+        raw: &str,
+        cfg: &PointsImportConfig<M>,
+    ) -> PointsImportEvent<M> {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
-            return false;
+            return PointsImportEvent::None;
         }
-        if is_invalid_filename_slash(trimmed) {
+        if cfg.validate_slashes && is_invalid_filename_slash(trimmed) {
             self.warning_message = format!("{trimmed}\nThe file name is not valid.");
             self.warning_open = true;
             self.warning_opening = true;
-            return false;
+            return PointsImportEvent::None;
         }
-        let resolved = resolve_import_path(&self.browser.folder, trimmed);
-        self.record_history(trimmed);
-        actions.push(GuiShellAction::SketchPointsImport(
-            GuiSketchPointsImportAction::Import {
-                path: resolved,
-                mode: self.mode,
-            },
-        ));
+        let resolved = if cfg.validate_slashes {
+            resolve_import_path(&self.browser.folder, trimmed)
+        } else if Path::new(trimmed).is_absolute() {
+            trimmed.to_string()
+        } else {
+            full_path(&self.browser.folder, trimmed)
+        };
+        if cfg.use_history {
+            self.record_history(trimmed);
+        }
+        let mode = self.mode;
         ui.close_current_popup();
         self.close();
-        true
+        PointsImportEvent::Import {
+            path: resolved,
+            mode,
+        }
     }
 
     pub(crate) fn draw(
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
+        context_active: bool,
+        cfg: &PointsImportConfig<M>,
+    ) -> PointsImportEvent<M> {
         if !self.open {
-            return;
+            return PointsImportEvent::None;
         }
-        if self.document != state.document || state.active_sketch.is_none() {
+        if self.document != state.document || !context_active {
             self.close();
-            return;
+            return PointsImportEvent::None;
         }
         if std::mem::take(&mut self.opening) {
             ui.open_popup(PICKER_TITLE);
         }
         center_dialog(ui, PICKER_SIZE);
         let Some(_modal) = ui.begin_modal_popup(PICKER_TITLE) else {
-            return;
+            return PointsImportEvent::None;
         };
 
         let filter = self.types.filter(self.file_type);
@@ -216,8 +242,9 @@ impl SketchPointsImportDialog {
         }
         if let FileRequest::Open(file) = self.browser.take_request() {
             self.file_name = file.clone();
-            if self.submit_candidate(ui, &file, actions) {
-                return;
+            let event = self.submit_candidate(ui, &file, cfg);
+            if !matches!(event, PointsImportEvent::None) {
+                return event;
             }
         }
         ui.separator();
@@ -234,7 +261,9 @@ impl SketchPointsImportDialog {
         if ui.is_item_hovered() {
             ui.tooltip_text("Help");
         }
-        self.draw_history_picker(ui);
+        if cfg.use_history {
+            self.draw_history_picker(ui);
+        }
         let buttons_width = 96. + 8. + 84. + 8. + 84.;
         let avail = ui.content_region_avail()[0];
         let right_x = (ui.cursor_pos()[0] + avail - buttons_width).max(ui.cursor_pos()[0] + 40.);
@@ -259,24 +288,27 @@ impl SketchPointsImportDialog {
             self.options_opening = true;
         }
 
-        self.draw_options_modal(ui);
-        self.draw_warning_modal(ui);
+        self.draw_options_modal(ui, cfg);
+        if cfg.validate_slashes {
+            self.draw_warning_modal(ui);
+        }
         self.popup_was_open =
             self.options_open || self.warning_open || widget_abi::nested_popup_open(ui);
 
         if open_clicked && can_open {
-            if self.file_name.trim().is_empty() && self.browser.enter_highlighted_folder() {
-                return;
+            if (!cfg.validate_slashes || self.file_name.trim().is_empty())
+                && self.browser.enter_highlighted_folder()
+            {
+                return PointsImportEvent::None;
             }
             let raw = self.file_name.clone();
-            let _ = self.submit_candidate(ui, &raw, actions);
+            return self.submit_candidate(ui, &raw, cfg);
         } else if cancel_clicked {
-            actions.push(GuiShellAction::SketchPointsImport(
-                GuiSketchPointsImportAction::Cancel,
-            ));
             ui.close_current_popup();
             self.close();
+            return PointsImportEvent::Cancel;
         }
+        PointsImportEvent::None
     }
 
     fn draw_history_picker(&mut self, ui: &Ui) {
@@ -300,7 +332,7 @@ impl SketchPointsImportDialog {
         }
     }
 
-    fn draw_options_modal(&mut self, ui: &Ui) {
+    fn draw_options_modal(&mut self, ui: &Ui, cfg: &PointsImportConfig<M>) {
         if !self.options_open {
             return;
         }
@@ -316,13 +348,13 @@ impl SketchPointsImportDialog {
         };
 
         ui.text("Import Options");
-        ui.child_window("##sketch-point-import-options-group")
+        ui.child_window(cfg.options_group_id)
             .size([240., 96.])
             .border(true)
             .build(|| {
                 let _blue = ui.push_style_color(StyleColor::CheckMark, RADIO_BLUE);
-                for choice in GuiSketchPointImportMode::ALL {
-                    let _ = ui.radio_button(choice.label(), &mut self.options_draft, choice);
+                for &(choice, label) in cfg.choices {
+                    let _ = ui.radio_button(label, &mut self.options_draft, choice);
                 }
             });
 
@@ -376,6 +408,56 @@ impl SketchPointsImportDialog {
     }
 }
 
+const SKETCH_POINTS_CONFIG: PointsImportConfig<GuiSketchPointImportMode> = PointsImportConfig {
+    options_group_id: "##sketch-point-import-options-group",
+    choices: &[
+        (GuiSketchPointImportMode::CreatePoints, "Create points"),
+        (GuiSketchPointImportMode::CreateLines, "Create lines"),
+        (GuiSketchPointImportMode::CreateSpline, "Create spline"),
+    ],
+    reset_mode_on_open: None,
+    validate_slashes: true,
+    use_history: true,
+};
+
+#[derive(Default)]
+pub(crate) struct SketchPointsImportDialog(PointsImportCore<GuiSketchPointImportMode>);
+
+impl SketchPointsImportDialog {
+    pub(crate) fn is_opening(&self) -> bool {
+        self.0.is_opening()
+    }
+    pub(crate) fn open(&mut self, state: &GuiCommandState) {
+        if state.active_sketch.is_some() {
+            self.0.open(state, SKETCH_POINTS_CONFIG.reset_mode_on_open);
+        }
+    }
+    pub(crate) fn close(&mut self) {
+        self.0.close();
+    }
+    pub(crate) fn draw(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let ev = self.0.draw(
+            ui,
+            state,
+            state.active_sketch.is_some(),
+            &SKETCH_POINTS_CONFIG,
+        );
+        let action = match ev {
+            PointsImportEvent::Import { path, mode } => {
+                GuiSketchPointsImportAction::Import { path, mode }
+            }
+            PointsImportEvent::Cancel => GuiSketchPointsImportAction::Cancel,
+            PointsImportEvent::None => return,
+        };
+        actions.push(GuiShellAction::SketchPointsImport(action));
+    }
+}
+
 /// Forward slashes inside a Windows-style or relative filename are invalid in the Open dialog.
 pub(crate) fn is_invalid_filename_slash(raw: &str) -> bool {
     raw.contains('/') && !raw.starts_with('/')
@@ -388,29 +470,26 @@ pub(crate) fn resolve_import_path(folder: &str, raw: &str) -> String {
         return trimmed.to_owned();
     }
     if trimmed.contains('\\') {
-        let stripped = strip_windows_drive(trimmed);
+        let bytes = trimmed.as_bytes();
+        let stripped = if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+            &trimmed[2..]
+        } else {
+            trimmed
+        };
         let posix = stripped.replace('\\', "/");
         if Path::new(&posix).exists() {
             return posix;
         }
         let joined = full_path(folder, posix.trim_start_matches('/'));
-        if Path::new(&joined).exists() {
-            return joined;
-        }
-        return posix;
+        return if Path::new(&joined).exists() {
+            joined
+        } else {
+            posix
+        };
     }
     if Path::new(trimmed).is_absolute() {
         trimmed.to_owned()
     } else {
         full_path(folder, trimmed)
-    }
-}
-
-fn strip_windows_drive(path: &str) -> &str {
-    let bytes = path.as_bytes();
-    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
-        &path[2..]
-    } else {
-        path
     }
 }

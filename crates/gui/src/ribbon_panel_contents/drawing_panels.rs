@@ -10,54 +10,47 @@ pub(super) fn drawing_views(
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
 ) {
     let icons = owners.icons;
-    let (position, size) = icons.appearance.cell(0);
-    icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(state.transaction_open || state.drawing_updates_deferred);
-    if icons.button(ui, "Base View", Glyph::DrawingBase, size) {
+    let dis = state.transaction_open || state.drawing_updates_deferred;
+    if super::cell_icon_button(ui, origin, icons, 0, "Base View", Glyph::DrawingBase, dis) {
         owners.workspaces.request_base_view();
     }
-    drop(disabled);
-    let (position, size) = icons.appearance.cell(1);
-    icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(state.transaction_open || state.drawing_updates_deferred);
-    if icons.button(ui, "Projected View", Glyph::DrawingProjected, size) {
+    if super::cell_icon_button(
+        ui,
+        origin,
+        icons,
+        1,
+        "Projected View",
+        Glyph::DrawingProjected,
+        dis,
+    ) {
         let selected = owners.workspaces.selected_drawing_view().map(str::to_owned);
         owners
             .workspaces
             .request_projected_view(state, selected.as_deref());
     }
-    drop(disabled);
-    let (position, size) = icons.appearance.cell(2);
-    icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(state.transaction_open || state.drawing_updates_deferred);
-    if icons.button(ui, "Auxiliary", Glyph::DrawingAuxiliary, size) {
+    if super::cell_icon_button(
+        ui,
+        origin,
+        icons,
+        2,
+        "Auxiliary",
+        Glyph::DrawingAuxiliary,
+        dis,
+    ) {
         owners.workspaces.request_auxiliary_view(state);
     }
-    let (position, size) = icons.appearance.cell(3);
-    icons.cursor(ui, origin, position);
-    if icons.button(ui, "Detail", Glyph::DrawingDetail, size) {
+    if super::cell_icon_button(ui, origin, icons, 3, "Detail", Glyph::DrawingDetail, dis) {
         owners.workspaces.request_detail_view();
     }
-    let (position, size) = icons.appearance.cell(4);
-    icons.cursor(ui, origin, position);
-    if icons.button(ui, "Section", Glyph::DrawingSection, size) {
+    if super::cell_icon_button(ui, origin, icons, 4, "Section", Glyph::DrawingSection, dis) {
         owners.workspaces.request_section_view(state);
     }
-    let (position, size) = icons.appearance.cell(5);
-    icons.cursor(ui, origin, position);
-    if icons.button(ui, "Overlay", Glyph::DrawingOverlay, size) {
+    if super::cell_icon_button(ui, origin, icons, 5, "Overlay", Glyph::DrawingOverlay, dis) {
         owners.workspaces.request_overlay_view(state);
     }
-    drop(disabled);
 }
 
-pub(super) fn drawing_modify(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
+pub(super) fn drawing_modify((ui, origin, state, owners, actions): super::PanelEnv<'_, '_>) {
     let icons = owners.icons;
     let (position, size) = icons.appearance.cell(0);
     icons.cursor(ui, origin, position);
@@ -109,35 +102,51 @@ pub(super) fn drawing_modify(
             }
         }
     }
-    let (position, size) = icons.appearance.cell(1);
-    icons.cursor(ui, origin, position);
     let can_modify = state.document.is_some() && !state.drawing_updates_deferred;
-    let disabled = ui.begin_disabled(!can_modify);
-    if icons.button(ui, "Break", Glyph::DrawingBreak, size) {
+    if super::cell_icon_button(
+        ui,
+        origin,
+        icons,
+        1,
+        "Break",
+        Glyph::DrawingBreak,
+        !can_modify,
+    ) {
         owners.workspaces.request_break_view(state);
     }
-    drop(disabled);
-    let (position, size) = icons.appearance.cell(2);
-    icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(!can_modify);
-    if icons.button(ui, "Break Out", Glyph::DrawingBreakOut, size) {
+    if super::cell_icon_button(
+        ui,
+        origin,
+        icons,
+        2,
+        "Break Out",
+        Glyph::DrawingBreakOut,
+        !can_modify,
+    ) {
         owners.workspaces.request_break_out(state);
     }
-    drop(disabled);
-    let (position, size) = icons.appearance.cell(3);
-    icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(!can_modify);
-    if icons.button(ui, "Crop", Glyph::DrawingCrop, size) {
+    if super::cell_icon_button(
+        ui,
+        origin,
+        icons,
+        3,
+        "Crop",
+        Glyph::DrawingCrop,
+        !can_modify,
+    ) {
         owners.workspaces.request_crop_view(state, actions);
     }
-    drop(disabled);
-    let (position, size) = icons.appearance.cell(4);
-    icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(!can_modify);
-    if icons.button(ui, "Slice", Glyph::SliceGraphics, size) {
+    if super::cell_icon_button(
+        ui,
+        origin,
+        icons,
+        4,
+        "Slice",
+        Glyph::SliceGraphics,
+        !can_modify,
+    ) {
         owners.workspaces.request_slice_view(state);
     }
-    drop(disabled);
 }
 
 pub(super) fn drawing_sketch(
@@ -178,13 +187,7 @@ pub(super) fn drawing_sheets(
     drop(disabled);
 }
 
-pub(super) fn annotate_dimension(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
-    actions: &mut Vec<GuiShellAction>,
-) {
+pub(super) fn annotate_dimension((ui, origin, state, owners, actions): super::PanelEnv<'_, '_>) {
     let icons = owners.icons;
     let (position, size) = icons.appearance.cell(0);
     icons.cursor(ui, origin, position);

@@ -5,7 +5,7 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
+use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_model::feature::{
     FeatureId,
@@ -51,99 +51,13 @@ impl Default for SurfaceTrimDialog {
     }
 }
 
-impl DockableWindow for SurfaceTrimDialog {}
+impl crate::dockable_window::DockableWindow for SurfaceTrimDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    SurfaceTrimDialog,
+    "Trim Surface"
+);
 
 impl SurfaceTrimDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Trim Surface", &self.dock)
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        state: &GuiCommandState,
-        edit: Option<FeatureId>,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.consumed_pick_seq = state
-            .surface_trim_pick
-            .as_ref()
-            .map_or(0, |pick| pick.sequence);
-        self.last_browser_feature = state.browser.as_ref().and_then(|b| b.selected_feature);
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.surface_trim_edits.get(&id))
-        {
-            self.tool = Some(seed.tool.clone());
-            self.target_body = Some(seed.target_body.clone());
-            self.remove_side = Some(seed.remove_side);
-            self.pick_mode = GuiSurfaceTrimPickMode::Remove;
-            actions.push(GuiShellAction::SurfaceTrim(GuiSurfaceTrimAction::OpenEdit(
-                id,
-            )));
-            actions.push(GuiShellAction::SurfaceTrim(
-                GuiSurfaceTrimAction::SetPickMode(self.pick_mode),
-            ));
-            return;
-        }
-        self.tool = None;
-        self.target_body = None;
-        self.remove_side = None;
-        self.pick_mode = GuiSurfaceTrimPickMode::CuttingTool;
-        actions.push(GuiShellAction::SurfaceTrim(GuiSurfaceTrimAction::Open));
-        actions.push(GuiShellAction::SurfaceTrim(
-            GuiSurfaceTrimAction::SetPickMode(self.pick_mode),
-        ));
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::SurfaceTrim(GuiSurfaceTrimAction::Clear));
-        }
-        self.editing = None;
-        self.tool = None;
-        self.target_body = None;
-        self.remove_side = None;
-        self.pick_mode = GuiSurfaceTrimPickMode::CuttingTool;
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-    }
-
-    pub(crate) fn synchronize(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            if self.reopen_after_commit {
-                self.reopen_after_commit = false;
-                self.open(state, None, actions);
-            } else {
-                self.close(actions);
-            }
-        }
-    }
-
     pub(super) fn set_pick_mode(
         &mut self,
         mode: GuiSurfaceTrimPickMode,
@@ -183,18 +97,11 @@ impl SurfaceTrimDialog {
         {
             self.accept_tool(tool, actions);
         }
-        if let Some(browser) = &state.browser
-            && browser.selected_feature != self.last_browser_feature
-        {
-            self.last_browser_feature = browser.selected_feature;
-            if let Some(id) = browser.selected_feature
-                && browser
-                    .features
-                    .iter()
-                    .any(|f| f.id == id && f.kind == "Work Plane")
-            {
-                self.accept_tool(SurfaceTrimTool::WorkPlane(id), actions);
-            }
+        if let Some(id) = crate::feature_properties::poll_selected_work_plane(
+            state,
+            &mut self.last_browser_feature,
+        ) {
+            self.accept_tool(SurfaceTrimTool::WorkPlane(id), actions);
         }
         let Some(pick) = &state.surface_trim_pick else {
             return;
@@ -266,20 +173,68 @@ impl SurfaceTrimDialog {
             self.close(actions);
         }
     }
+}
 
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::SurfaceTrim(GuiSurfaceTrimAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::SurfaceTrim(
-                    GuiSurfaceTrimAction::Preview(Box::new(req)),
-                )),
-                None => actions.push(GuiShellAction::SurfaceTrim(GuiSurfaceTrimAction::Clear)),
-            }
-        }
+crate::feature_properties::part_dialog_macros::impl_part_simple_sync_and_preview! {
+    SurfaceTrimDialog,
+    sync_fn: synchronize,
+    shell_variant: SurfaceTrim,
+    action: GuiSurfaceTrimAction,
+    reopen_with_actions: |this: &mut SurfaceTrimDialog, state, actions| {
+        this.open(state, None, actions);
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    SurfaceTrimDialog,
+    GuiShellAction::SurfaceTrim(GuiSurfaceTrimAction::Clear),
+    |this| {
+        this.editing = None;
+        this.tool = None;
+        this.target_body = None;
+        this.remove_side = None;
+        this.pick_mode = GuiSurfaceTrimPickMode::CuttingTool;
+        this.attempted = None;
+        this.submitted = None;
+        this.reopen_after_commit = false;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(
+    SurfaceTrimDialog,
+    with_actions,
+    |this, state, edit, actions| {
+        this.reopen_after_commit = false;
+        this.consumed_pick_seq = state
+            .surface_trim_pick
+            .as_ref()
+            .map_or(0, |pick| pick.sequence);
+        this.last_browser_feature = state.browser.as_ref().and_then(|b| b.selected_feature);
+        if let Some(id) = edit
+            && let Some(seed) = state
+                .browser
+                .as_ref()
+                .and_then(|browser| browser.surface_trim_edits.get(&id))
+        {
+            this.tool = Some(seed.tool.clone());
+            this.target_body = Some(seed.target_body.clone());
+            this.remove_side = Some(seed.remove_side);
+            this.pick_mode = GuiSurfaceTrimPickMode::Remove;
+            actions.push(GuiShellAction::SurfaceTrim(GuiSurfaceTrimAction::OpenEdit(
+                id,
+            )));
+            actions.push(GuiShellAction::SurfaceTrim(
+                GuiSurfaceTrimAction::SetPickMode(this.pick_mode),
+            ));
+            return;
+        }
+        this.tool = None;
+        this.target_body = None;
+        this.remove_side = None;
+        this.pick_mode = GuiSurfaceTrimPickMode::CuttingTool;
+        actions.push(GuiShellAction::SurfaceTrim(GuiSurfaceTrimAction::Open));
+        actions.push(GuiShellAction::SurfaceTrim(
+            GuiSurfaceTrimAction::SetPickMode(this.pick_mode),
+        ));
+    }
+);

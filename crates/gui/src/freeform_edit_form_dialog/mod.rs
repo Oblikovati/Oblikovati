@@ -5,10 +5,8 @@ pub mod types;
 
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
-use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFreeformAction, GuiShellAction};
-use imgui::Ui;
 pub use types::{
     GuiFreeformEditFormAction, GuiFreeformEditFormFilter, GuiFreeformEditFormSoftFalloff,
     GuiFreeformEditFormSoftType, GuiFreeformEditFormSpace, GuiFreeformEditFormState,
@@ -81,16 +79,13 @@ impl Default for FreeformEditFormDialog {
     }
 }
 
-impl DockableWindow for FreeformEditFormDialog {}
+impl crate::dockable_window::DockableWindow for FreeformEditFormDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    FreeformEditFormDialog,
+    "Edit Form"
+);
 
 impl FreeformEditFormDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Edit Form", &self.dock)
-    }
-
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
         self.document?;
         Some(self.filter.prompt())
@@ -132,32 +127,22 @@ impl FreeformEditFormDialog {
         self.dock.set_open(true);
         actions.push(GuiShellAction::Freeform(GuiFreeformAction::OpenEditForm));
     }
+}
 
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Freeform(GuiFreeformAction::CloseEditForm));
-        }
-    }
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    FreeformEditFormDialog,
+    GuiShellAction::Freeform(GuiFreeformAction::CloseEditForm)
+);
 
-    pub(crate) fn panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        (area, icons): (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &GuiRibbonIcons,
-        ),
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_none() {
+crate::feature_properties::part_dialog_macros::impl_part_panel!(
+    FreeformEditFormDialog,
+    |this, ui, state, ctx, actions| {
+        let (area, icons) = ctx;
+        if state.document != this.document || state.authoring != GuiAuthoringContext::Freeform {
+            this.close(actions);
             return;
         }
-        if state.document != self.document || state.authoring != GuiAuthoringContext::Freeform {
-            self.close(actions);
-            return;
-        }
-        let target_height: f32 = if self.soft_modification { 520.0 } else { 370.0 };
+        let target_height: f32 = if this.soft_modification { 520.0 } else { 370.0 };
         let height = target_height
             .min((area.bottom - area.top) - 12.0)
             .max(240.0);
@@ -166,37 +151,37 @@ impl FreeformEditFormDialog {
         let mut keep_open = true;
         let mut ok_clicked = false;
         let mut cancel_clicked = false;
-        Self::dockable_window(ui, "Edit Form", &mut keep_open).build(|| {
+        FreeformEditFormDialog::dockable_window(ui, "Edit Form", &mut keep_open).build(|| {
             crate::theme::floating_property_shadow(ui);
             draw_properties_header(
                 ui,
                 icons,
                 "Edit Form",
                 "##freeform-edit-form-adv",
-                &mut self.presets_shown,
+                &mut this.presets_shown,
                 None,
                 |_| {},
             );
             ui.separator();
-            self.draw_body(ui, actions);
+            this.draw_body(ui, actions);
             ui.separator();
-            let (ok, cancel) = self.draw_footer(ui);
+            let (ok, cancel) = this.draw_footer(ui);
             ok_clicked = ok;
             cancel_clicked = cancel;
         });
         if ok_clicked {
             widget_abi::release_keyboard_focus(ui);
-            self.document = None;
-            self.dock.set_open(false);
+            this.document = None;
+            this.dock.set_open(false);
             actions.push(GuiShellAction::Freeform(GuiFreeformAction::EditForm(
                 GuiFreeformEditFormAction::Commit,
             )));
         } else if cancel_clicked || !keep_open {
             widget_abi::release_keyboard_focus(ui);
-            self.close(actions);
+            this.close(actions);
         }
     }
-}
+);
 
 #[cfg(test)]
 mod tests {

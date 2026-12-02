@@ -8,14 +8,13 @@ pub(crate) struct ClearAppearance {
     document: Option<u64>,
     dock_state: crate::dockable_lifecycle::DockableState,
 }
-impl DockableWindow for ClearAppearance {}
+impl crate::dockable_window::DockableWindow for ClearAppearance {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    @reg ClearAppearance,
+    "Clear Appearance",
+    dock_state
+);
 impl ClearAppearance {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Clear Appearance", &self.dock_state)
-    }
     fn set_document(&mut self, document: Option<u64>) {
         self.document = document;
         self.dock_state.set_open(document.is_some());

@@ -68,3 +68,42 @@ fn handle_sheet_shortcuts(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<Gu
         ));
     }
 }
+
+pub(super) fn run_sheet_modal(
+    ui: &imgui::Ui,
+    title: &str,
+    size: [f32; 2],
+    opening: bool,
+    body: impl FnOnce(&mut bool),
+) -> bool {
+    if opening {
+        ui.open_popup(title);
+    }
+    crate::application::document_saving::folder_browser::center_dialog(ui, size);
+    let Some(_popup) = ui.begin_modal_popup(title) else {
+        return false;
+    };
+    let mut open = true;
+    body(&mut open);
+    open
+}
+
+pub(super) fn draw_sheet_modal_footer(
+    ui: &imgui::Ui,
+    can_confirm: bool,
+    open: &mut bool,
+    on_confirm: impl FnOnce(),
+) {
+    let disabled = ui.begin_disabled(!can_confirm);
+    if ui.button_with_size("OK", [88.0, 0.0]) {
+        on_confirm();
+        *open = false;
+        ui.close_current_popup();
+    }
+    drop(disabled);
+    ui.same_line();
+    if ui.button_with_size("Cancel", [88.0, 0.0]) || ui.is_key_pressed_no_repeat(Key::Escape) {
+        *open = false;
+        ui.close_current_popup();
+    }
+}

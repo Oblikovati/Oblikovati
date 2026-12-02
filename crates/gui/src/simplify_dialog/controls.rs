@@ -285,19 +285,18 @@ fn row_label(ui: &Ui, label: &str) {
     ui.same_line_with_pos(LABEL_COL_WIDTH);
 }
 
-fn draw_removal_row(
+fn draw_mode_combo(
     ui: &Ui,
     label: &str,
-    range_label: &str,
     id: &str,
     mode: &mut SimplifyRemovalMode,
-    text: &mut String,
+    options: &[SimplifyRemovalMode],
 ) -> bool {
     let mut changed = false;
     row_label(ui, label);
     ui.set_next_item_width(-1.0);
     if let Some(_combo) = ui.begin_combo(id, mode.label()) {
-        for option in SimplifyRemovalMode::ALL {
+        for &option in options {
             if ui
                 .selectable_config(option.label())
                 .selected(*mode == option)
@@ -308,6 +307,18 @@ fn draw_removal_row(
             }
         }
     }
+    changed
+}
+
+pub(super) fn draw_removal_row(
+    ui: &Ui,
+    label: &str,
+    range_label: &str,
+    id: &str,
+    mode: &mut SimplifyRemovalMode,
+    text: &mut String,
+) -> bool {
+    let mut changed = draw_mode_combo(ui, label, id, mode, &SimplifyRemovalMode::ALL);
     if *mode == SimplifyRemovalMode::Range {
         row_label(ui, range_label);
         ui.set_next_item_width(-1.0);
@@ -319,23 +330,13 @@ fn draw_removal_row(
     changed
 }
 
-fn draw_binary_removal_row(ui: &Ui, label: &str, id: &str, mode: &mut SimplifyRemovalMode) -> bool {
-    let mut changed = false;
-    row_label(ui, label);
-    ui.set_next_item_width(-1.0);
-    if let Some(_combo) = ui.begin_combo(id, mode.label()) {
-        for option in SimplifyRemovalMode::BINARY {
-            if ui
-                .selectable_config(option.label())
-                .selected(*mode == option)
-                .build()
-            {
-                *mode = option;
-                changed = true;
-            }
-        }
-    }
-    changed
+pub(super) fn draw_binary_removal_row(
+    ui: &Ui,
+    label: &str,
+    id: &str,
+    mode: &mut SimplifyRemovalMode,
+) -> bool {
+    draw_mode_combo(ui, label, id, mode, &SimplifyRemovalMode::BINARY)
 }
 
 fn selector_pill(ui: &Ui, label: &str, filled: bool, active: bool, size: [f32; 2]) -> bool {

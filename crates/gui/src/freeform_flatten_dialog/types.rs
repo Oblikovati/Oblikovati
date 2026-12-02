@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, mode, pick-target, and state types for Freeform Flatten (#3918).
-use crate::{GuiAuthoringContext, GuiCommandState, GuiOriginPlaneKind};
+use crate::{GuiCommandState, GuiOriginPlaneKind};
 use oblikovati_model::feature::work_plane::WorkPlaneReference;
 
 /// Minimum number of selected control-cage vertices required by Flatten.
@@ -73,10 +73,7 @@ pub enum GuiFreeformFlattenAction {
 impl GuiFreeformFlattenAction {
     /// Whether this Freeform Flatten action is enabled in the current authoring context.
     pub(crate) fn enabled(&self, state: &GuiCommandState) -> bool {
-        let ready = state.document.is_some()
-            && !state.transaction_open
-            && state.authoring == GuiAuthoringContext::Freeform
-            && state.certified_part_feature_available;
+        let ready = crate::feature_properties::freeform_macros::freeform_only_feature_ready(state);
         match self {
             Self::Open | Self::SetMode(_) | Self::SetPickTarget(_) | Self::PickOriginPlane(_) => {
                 ready
@@ -96,6 +93,7 @@ impl GuiFreeformFlattenAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::GuiAuthoringContext;
 
     fn freeform_state() -> GuiCommandState {
         GuiCommandState {

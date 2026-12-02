@@ -210,50 +210,26 @@ fn draw_sides_menu(
 }
 
 fn range_dialog(ui: &Ui, message: Option<&str>, actions: &mut Vec<GuiShellAction>) {
-    if message.is_some() {
-        ui.open_popup(RANGE_POPUP);
-    }
-    let Some(_popup) = ui.begin_modal_popup(RANGE_POPUP) else {
-        return;
-    };
-    let Some(text) = message else {
-        ui.close_current_popup();
-        return;
-    };
-    ui.text(text);
-    ui.spacing();
-    if crate::widget_abi::button(ui, "OK", [76.0, 24.0])
-        || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-        || ui.is_key_pressed_no_repeat(imgui::Key::Enter)
-    {
-        ui.close_current_popup();
+    super::constraint_prompts::draw_dismiss_modal(ui, RANGE_POPUP, message, "OK", true, || {
         actions.push(GuiShellAction::SketchPolygon(
             GuiSketchPolygonAction::DismissRangeWarning,
         ));
-    }
+    });
 }
 
 fn failure_dialog(ui: &Ui, message: Option<&str>, actions: &mut Vec<GuiShellAction>) {
-    if message.is_some() {
-        ui.open_popup(FAILURE_POPUP);
-    }
-    let Some(_popup) = ui.begin_modal_popup(FAILURE_POPUP) else {
-        return;
-    };
-    let Some(text) = message else {
-        ui.close_current_popup();
-        return;
-    };
-    ui.text(text);
-    ui.spacing();
-    if crate::widget_abi::button(ui, "Cancel", [76.0, 24.0])
-        || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-    {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchPolygon(
-            GuiSketchPolygonAction::CancelCreationFailure,
-        ));
-    }
+    super::constraint_prompts::draw_dismiss_modal(
+        ui,
+        FAILURE_POPUP,
+        message,
+        "Cancel",
+        false,
+        || {
+            actions.push(GuiShellAction::SketchPolygon(
+                GuiSketchPolygonAction::CancelCreationFailure,
+            ));
+        },
+    );
 }
 
 fn size_context_menu(

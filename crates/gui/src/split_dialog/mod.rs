@@ -3,11 +3,9 @@
 mod controls;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::{SessionPresets, draw_properties_header};
+use crate::feature_properties::SessionPresets;
 use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
+use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_model::feature::{
     FeatureId,
@@ -19,7 +17,7 @@ pub use types::{
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct SplitPresetFields {
+pub(crate) struct SplitPresetFields {
     mode: SplitMode,
     all_faces: bool,
     keep_side: SplitKeepSide,
@@ -77,90 +75,10 @@ impl Default for SplitDialog {
     }
 }
 
-impl DockableWindow for SplitDialog {}
+impl crate::dockable_window::DockableWindow for SplitDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(SplitDialog, "Split");
 
 impl SplitDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Split", &self.dock)
-    }
-
-    pub(crate) fn open(&mut self, state: &GuiCommandState, edit: Option<FeatureId>) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-        self.preview_hidden = false;
-        self.input_geometry_open = true;
-        self.consumed_pick_seq = state.split_pick.as_ref().map_or(0, |p| p.sequence);
-        self.last_browser_feature = state.browser.as_ref().and_then(|b| b.selected_feature);
-        self.last_browser_body = state.selected_body_key.clone();
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.split_edits.get(&id))
-        {
-            self.presets.clear_selection();
-            self.mode = seed.mode;
-            self.tool = Some(seed.tool.clone());
-            self.body = Some(seed.body.clone());
-            self.all_faces = seed.all_faces;
-            self.all_faces_count = seed.all_faces_count;
-            self.faces = seed.faces.clone();
-            self.keep_side = seed.keep_side;
-            self.pick_mode = GuiSplitPickMode::Target;
-            return;
-        }
-        self.mode = SplitMode::Faces;
-        self.tool = None;
-        self.body = None;
-        self.all_faces = false;
-        self.all_faces_count = 0;
-        self.faces.clear();
-        self.keep_side = SplitKeepSide::Both;
-        self.pick_mode = GuiSplitPickMode::Tool;
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Split(GuiSplitAction::Clear));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.reopen_after_commit = false;
-    }
-
-    pub(crate) fn sync_before_docking(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            self.presets.record_accepted(self.current_preset());
-            if self.reopen_after_commit {
-                self.reopen_after_commit = false;
-                self.open(state, None);
-            } else {
-                self.close(actions);
-            }
-        }
-    }
-
     fn current_preset(&self) -> SplitPresetFields {
         SplitPresetFields {
             mode: self.mode,
@@ -281,18 +199,11 @@ impl SplitDialog {
         {
             self.accept_tool(tool, None, 0, state, actions);
         }
-        if let Some(browser) = &state.browser
-            && browser.selected_feature != self.last_browser_feature
-        {
-            self.last_browser_feature = browser.selected_feature;
-            if let Some(id) = browser.selected_feature
-                && browser
-                    .features
-                    .iter()
-                    .any(|f| f.id == id && f.kind == "Work Plane")
-            {
-                self.accept_tool(SplitTool::WorkPlane(id), None, 0, state, actions);
-            }
+        if let Some(id) = crate::feature_properties::poll_selected_work_plane(
+            state,
+            &mut self.last_browser_feature,
+        ) {
+            self.accept_tool(SplitTool::WorkPlane(id), None, 0, state, actions);
         }
         if state.selected_body_key != self.last_browser_body {
             self.last_browser_body = state.selected_body_key.clone();
@@ -387,74 +298,96 @@ impl SplitDialog {
             return;
         }
         self.consume_picks(state, browser_plane, actions);
-        let height = ((area.bottom - area.top) - 24.0).clamp(280.0, 440.0);
-        widget_abi::fit_viewport_properties(ui, "Split", area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        Self::dockable_window(ui, "Split", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                "Split",
-                "##split-adv",
-                &mut self.presets.shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            let had_popup = self.presets.popup_open;
-            if let Some(chosen) = self.presets.draw(
-                ui,
-                icons,
-                "split",
-                "New Split Default",
-                Some(self.current_preset()),
-                "Split Preset",
-            ) {
-                self.apply_preset(chosen);
-            }
-            ui.separator();
-            let footer_h = 44.0;
-            let body_h = (ui.content_region_avail()[1] - footer_h).max(110.0);
-            ui.child_window("##split-body")
-                .size([0.0, body_h])
-                .build(|| {
-                    self.draw_input_geometry(ui, state, actions);
-                    if let Some(preview) = &state.split_preview
-                        && let GuiSplitPreview::Failed(msg) = &preview.result
-                    {
-                        ui.spacing();
-                        ui.text_colored([0.92, 0.34, 0.34, 1.0], format!("! {msg}"));
-                    }
-                });
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer_controls(ui, state, had_popup || self.presets.popup_open, actions);
-        });
-        if !open {
+        if !crate::feature_properties::part_dialog::run_standard_part_preset_window(
+            self,
+            ui,
+            state,
+            (area, icons),
+            "Split",
+            "split",
+            (280.0, 440.0, 280.0),
+            110.0,
+            actions,
+        ) {
             self.close(actions);
         }
     }
+}
 
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::Split(GuiSplitAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::Split(GuiSplitAction::Preview(
-                    Box::new(req),
-                ))),
-                None => actions.push(GuiShellAction::Split(GuiSplitAction::Clear)),
-            }
-        }
+crate::feature_properties::part_dialog_macros::impl_part_dialog_sync_and_preview! {
+    SplitDialog,
+    shell_variant: Split,
+    action: GuiSplitAction,
+    reopen_with_actions: |this: &mut SplitDialog, state, _actions| {
+        this.open(state, None);
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_preset_panel! {
+    dialog: SplitDialog,
+    preset: SplitPresetFields,
+    body_out: (),
+    apply_preset: |this, preset, _actions| this.apply_preset(preset),
+    draw_body: |this, ui, state, actions| {
+        this.draw_input_geometry(ui, state, actions);
+        if let Some(preview) = &state.split_preview
+            && let GuiSplitPreview::Failed(msg) = &preview.result
+        {
+            ui.spacing();
+            ui.text_colored([0.92, 0.34, 0.34, 1.0], format!("! {msg}"));
+        }
+    },
+    finish: |this, ui, state, _out, popup_active, actions| {
+        this.refresh_preview(state, actions);
+        ui.separator();
+        this.draw_footer_controls(ui, state, popup_active, actions);
+    }
+}
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    SplitDialog,
+    GuiShellAction::Split(GuiSplitAction::Clear),
+    |this| {
+        this.editing = None;
+        this.attempted = None;
+        this.submitted = None;
+        this.reopen_after_commit = false;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(SplitDialog, |this, state, edit| {
+    this.reopen_after_commit = false;
+    this.preview_hidden = false;
+    this.input_geometry_open = true;
+    this.consumed_pick_seq = state.split_pick.as_ref().map_or(0, |p| p.sequence);
+    this.last_browser_feature = state.browser.as_ref().and_then(|b| b.selected_feature);
+    this.last_browser_body = state.selected_body_key.clone();
+    if let Some(id) = edit
+        && let Some(seed) = state
+            .browser
+            .as_ref()
+            .and_then(|browser| browser.split_edits.get(&id))
+    {
+        this.presets.clear_selection();
+        this.mode = seed.mode;
+        this.tool = Some(seed.tool.clone());
+        this.body = Some(seed.body.clone());
+        this.all_faces = seed.all_faces;
+        this.all_faces_count = seed.all_faces_count;
+        this.faces = seed.faces.clone();
+        this.keep_side = seed.keep_side;
+        this.pick_mode = GuiSplitPickMode::Target;
+        return;
+    }
+    this.mode = SplitMode::Faces;
+    this.tool = None;
+    this.body = None;
+    this.all_faces = false;
+    this.all_faces_count = 0;
+    this.faces.clear();
+    this.keep_side = SplitKeepSide::Both;
+    this.pick_mode = GuiSplitPickMode::Tool;
+});
 
 #[cfg(test)]
 mod tests;

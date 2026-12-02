@@ -95,14 +95,9 @@ impl DetailViewDialog {
     }
 
     pub(super) fn select_parent(&mut self, state: &GuiCommandState, parent_name: &str) {
-        let Some(drawing_id) = state.document else {
-            return;
-        };
-        let Some(drawing) = state.drawing_documents.get(&drawing_id) else {
-            return;
-        };
-        let sheet = &drawing.sheets()[drawing.active_sheet()];
-        let Some(parent) = sheet.views.iter().find(|v| v.name == parent_name) else {
+        let Some((drawing_id, _, sheet, parent)) =
+            super::base_view_tabs::active_sheet_view(state, parent_name)
+        else {
             return;
         };
         self.drawing = Some(drawing_id);
@@ -128,14 +123,9 @@ impl DetailViewDialog {
     }
 
     pub(super) fn open_edit_properties(&mut self, state: &GuiCommandState, view_name: &str) {
-        let Some(drawing_id) = state.document else {
-            return;
-        };
-        let Some(drawing) = state.drawing_documents.get(&drawing_id) else {
-            return;
-        };
-        let sheet = &drawing.sheets()[drawing.active_sheet()];
-        let Some(view) = sheet.views.iter().find(|v| v.name == view_name) else {
+        let Some((drawing_id, _, _, view)) =
+            super::base_view_tabs::active_sheet_view(state, view_name)
+        else {
             return;
         };
         let Some(spec) = view.detail.as_ref() else {

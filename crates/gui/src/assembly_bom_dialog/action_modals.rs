@@ -79,16 +79,7 @@ pub(super) fn draw_sort(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                 }
                 drop(disabled);
             }
-            ui.separator();
-            if ui.button("OK") {
-                confirm = true;
-                ui.close_current_popup();
-            }
-            ui.same_line();
-            if ui.button("Cancel") {
-                cancel = true;
-                ui.close_current_popup();
-            }
+            super::modals::draw_modal_ok_cancel(ui, &mut confirm, &mut cancel);
         });
     if confirm && let Some(done) = dialog.modals.sort.take() {
         dialog.sort_spec = done.draft;

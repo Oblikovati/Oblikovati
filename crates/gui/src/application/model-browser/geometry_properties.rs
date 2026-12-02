@@ -76,14 +76,13 @@ pub(crate) struct GeometryProperties {
     document: Option<u64>,
     dock_state: crate::dockable_lifecycle::DockableState,
 }
-impl DockableWindow for GeometryProperties {}
+impl crate::dockable_window::DockableWindow for GeometryProperties {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(
+    @reg GeometryProperties,
+    TITLE,
+    dock_state
+);
 impl GeometryProperties {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>(TITLE, &self.dock_state)
-    }
     /// Open on a sketch's present style; example: from its row's Properties.
     pub(crate) fn request(&mut self, sketch: DocumentSketchId, style: GuiSketchLineStyle) {
         self.open_target(PropertiesTarget::Sketch(sketch), style, false, false);

@@ -3,11 +3,8 @@
 mod controls;
 pub mod types;
 
-use crate::dockable_window::DockableWindow;
-use crate::feature_properties::draw_properties_header;
 use crate::icons::GuiRibbonIcons;
-use crate::widget_abi;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
+use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_model::feature::{
     FeatureId,
@@ -73,90 +70,17 @@ impl Default for DraftDialog {
     }
 }
 
-impl DockableWindow for DraftDialog {}
+impl crate::dockable_window::DockableWindow for DraftDialog {}
+crate::feature_properties::part_dialog_macros::impl_part_dockable!(DraftDialog, "Draft");
+
+crate::feature_properties::part_dialog_macros::impl_part_simple_sync_and_preview! {
+    DraftDialog,
+    sync_fn: sync_before_docking,
+    shell_variant: Draft,
+    action: GuiDraftAction
+}
 
 impl DraftDialog {
-    pub(crate) fn register_dockable(
-        &self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
-    ) -> Result<(), String> {
-        registry.register::<Self>("Draft", &self.dock)
-    }
-
-    pub(crate) fn open(&mut self, state: &GuiCommandState, edit: Option<FeatureId>) {
-        self.document = state.document;
-        self.editing = edit;
-        self.dock.set_open(self.document.is_some());
-        self.attempted = None;
-        self.submitted = None;
-        self.preview_hidden = false;
-        self.failure_modal = None;
-        self.failure_detail_expanded = false;
-        self.options_expanded = false;
-        self.consumed_pick_seq = state.draft_pick.as_ref().map_or(0, |p| p.sequence);
-        if let Some(id) = edit
-            && let Some(seed) = state
-                .browser
-                .as_ref()
-                .and_then(|browser| browser.draft_edits.get(&id))
-        {
-            self.body = Some(seed.body.clone());
-            self.mode = seed.mode;
-            self.pull_direction =
-                (!seed.pull_direction.is_empty()).then(|| seed.pull_direction.clone());
-            self.parting_tool = seed.parting_tool.clone();
-            self.faces = seed.faces.clone();
-            self.angle = seed.angle.clone();
-            self.angle_mode = seed.angle_mode;
-            self.direction_flipped = seed.direction_flipped;
-            self.automatic_blending = seed.automatic_blending;
-            self.tangent_propagation = seed.tangent_propagation;
-            self.pick_target = GuiDraftPickTarget::Faces;
-            return;
-        }
-        self.body = None;
-        self.mode = DraftMode::FixedEdge;
-        self.pull_direction = None;
-        self.parting_tool = None;
-        self.faces.clear();
-        self.angle = "2.5 deg".into();
-        self.angle_mode = DraftAngleMode::Absolute;
-        self.direction_flipped = false;
-        self.automatic_blending = true;
-        self.tangent_propagation = true;
-        self.pick_target = GuiDraftPickTarget::PullDirection;
-    }
-
-    pub(crate) fn close(&mut self, actions: &mut Vec<GuiShellAction>) {
-        if self.document.take().is_some() {
-            self.dock.set_open(false);
-            actions.push(GuiShellAction::Draft(GuiDraftAction::Clear));
-        }
-        self.editing = None;
-        self.attempted = None;
-        self.submitted = None;
-        self.failure_modal = None;
-        self.failure_detail_expanded = false;
-    }
-
-    pub(crate) fn sync_before_docking(
-        &mut self,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if self.document.is_some()
-            && (self.document != state.document || state.authoring != GuiAuthoringContext::Part)
-        {
-            self.close(actions);
-            return;
-        }
-        if let Some(submitted) = &self.submitted
-            && state.document_generation != Some(submitted.generation)
-        {
-            self.close(actions);
-        }
-    }
-
     pub(super) fn faces_selector_enabled(&self) -> bool {
         match self.mode {
             DraftMode::FixedEdge => self.pull_direction.is_some(),
@@ -292,56 +216,32 @@ impl DraftDialog {
             305.0
         };
         let extra_h: f32 = if self.options_expanded { 104.0 } else { 0.0 };
-        let height = (base_h + extra_h)
-            .min((area.bottom - area.top) - 24.0)
-            .max(240.0);
-        widget_abi::fit_viewport_properties(ui, "Draft", area, [280.0, height]);
-        let _border = crate::theme::property_window_border(ui);
-        let mut open = true;
-        let mut enter_commit = false;
-        Self::dockable_window(ui, "Draft", &mut open).build(|| {
-            crate::theme::floating_property_shadow(ui);
-            let header = draw_properties_header(
-                ui,
-                icons,
-                "Face Draft",
-                "##draft-adv",
-                &mut self.presets_shown,
-                Some((self.preview_hidden, true)),
-                |_| {},
-            );
-            if header.toggle_preview {
-                self.preview_hidden = !self.preview_hidden;
-            }
-            ui.separator();
-            self.draw_mode_buttons(ui);
-            ui.separator();
-            self.draw_selectors(ui);
-            ui.separator();
-            enter_commit = self.draw_angle_and_options(ui);
-            self.refresh_preview(state, actions);
-            ui.separator();
-            self.draw_footer(ui, state, enter_commit, actions);
-        });
+        let (mut presets_shown, mut preview_hidden) = (self.presets_shown, self.preview_hidden);
+        let open = crate::feature_properties::part_dialog::draw_part_properties_window::<Self>(
+            ui,
+            (area, icons),
+            "Draft",
+            "Face Draft",
+            "##draft-adv",
+            (280.0, base_h + extra_h, 240.0),
+            &mut presets_shown,
+            &mut preview_hidden,
+            |ui| {
+                self.draw_mode_buttons(ui);
+                ui.separator();
+                self.draw_selectors(ui);
+                ui.separator();
+                let enter_commit = self.draw_angle_and_options(ui);
+                self.refresh_preview(state, actions);
+                ui.separator();
+                self.draw_footer(ui, state, enter_commit, actions);
+            },
+        );
+        self.presets_shown = presets_shown;
+        self.preview_hidden = preview_hidden;
         self.draw_failure_modal(ui, actions);
         if !open {
             self.close(actions);
-        }
-    }
-
-    fn refresh_preview(&mut self, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-        let request = self.request(state).filter(|req| {
-            GuiShellAction::Draft(GuiDraftAction::Preview(Box::new(req.clone())))
-                .dispatchable(state)
-        });
-        if self.attempted != request {
-            self.attempted = request.clone();
-            match request {
-                Some(req) => actions.push(GuiShellAction::Draft(GuiDraftAction::Preview(
-                    Box::new(req),
-                ))),
-                None => actions.push(GuiShellAction::Draft(GuiDraftAction::Clear)),
-            }
         }
     }
 }
@@ -385,6 +285,57 @@ fn parse_browser_parting_plane(reference: &str) -> Option<DraftPartingTool> {
         None
     }
 }
+
+crate::feature_properties::part_dialog_macros::impl_part_close!(
+    DraftDialog,
+    GuiShellAction::Draft(GuiDraftAction::Clear),
+    |this| {
+        this.editing = None;
+        this.attempted = None;
+        this.submitted = None;
+        this.failure_modal = None;
+        this.failure_detail_expanded = false;
+    }
+);
+
+crate::feature_properties::part_dialog_macros::impl_part_open!(DraftDialog, |this, state, edit| {
+    this.preview_hidden = false;
+    this.failure_modal = None;
+    this.failure_detail_expanded = false;
+    this.options_expanded = false;
+    this.consumed_pick_seq = state.draft_pick.as_ref().map_or(0, |p| p.sequence);
+    if let Some(id) = edit
+        && let Some(seed) = state
+            .browser
+            .as_ref()
+            .and_then(|browser| browser.draft_edits.get(&id))
+    {
+        this.body = Some(seed.body.clone());
+        this.mode = seed.mode;
+        this.pull_direction =
+            (!seed.pull_direction.is_empty()).then(|| seed.pull_direction.clone());
+        this.parting_tool = seed.parting_tool.clone();
+        this.faces = seed.faces.clone();
+        this.angle = seed.angle.clone();
+        this.angle_mode = seed.angle_mode;
+        this.direction_flipped = seed.direction_flipped;
+        this.automatic_blending = seed.automatic_blending;
+        this.tangent_propagation = seed.tangent_propagation;
+        this.pick_target = GuiDraftPickTarget::Faces;
+        return;
+    }
+    this.body = None;
+    this.mode = DraftMode::FixedEdge;
+    this.pull_direction = None;
+    this.parting_tool = None;
+    this.faces.clear();
+    this.angle = "2.5 deg".into();
+    this.angle_mode = DraftAngleMode::Absolute;
+    this.direction_flipped = false;
+    this.automatic_blending = true;
+    this.tangent_propagation = true;
+    this.pick_target = GuiDraftPickTarget::PullDirection;
+});
 
 #[cfg(test)]
 mod tests {
