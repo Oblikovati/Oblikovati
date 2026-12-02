@@ -423,8 +423,8 @@ impl BlendCandidate {
             }
             if !record.deleted {
                 return Err(format!(
-                    "blend input {:?}: expected a preserved name, a split, or kernel deletion",
-                    record.name
+                    "blend input {}: expected a preserved name, a split, or kernel deletion",
+                    super::diagnostics::format_shape_label(None, &record.name, &record.source)
                 ));
             }
             deleted.insert(record.name.clone());
@@ -469,7 +469,8 @@ fn verify_round_trip(
             .kind;
         if !bindings.bind(history, document, key, kind)?.is_same(shape) {
             return Err(format!(
-                "blend name {key:?}: expected exact entity round trip"
+                "blend name {}: expected exact entity round trip",
+                super::diagnostics::format_shape_label(None, key, shape)
             ));
         }
     }

@@ -115,7 +115,8 @@ fn copy_body_and_faces(
         let copies = copier.modified(source).map_err(|cause| cause.to_string())?;
         let Some(copied) = copies.first() else {
             return Err(format!(
-                "Create Replace Face feature failed: missing detached copy for face {key:?}"
+                "Create Replace Face feature failed: missing detached copy for {}",
+                super::diagnostics::format_shape_label(None, key, source)
             ));
         };
         copied_faces.push(copied.clone());

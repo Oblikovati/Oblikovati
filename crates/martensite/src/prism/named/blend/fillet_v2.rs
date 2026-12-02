@@ -83,7 +83,8 @@ fn construct_fillet_v2(
             }
         }
         if variable_ok
-            && let Ok(done) = finish_blend(&mut maker, sources, "fillet", resolved.radius)
+            && let Ok(done) =
+                diagnostics::finish_fillet_blend(&mut maker, sources, edges, resolved.radius)
         {
             return Ok(done);
         }
@@ -94,32 +95,37 @@ fn construct_fillet_v2(
     }
 
     if !resolved.edge_sets.is_empty() {
+        let mut all_edges = Vec::new();
         for (set_edges, set_radius) in &resolved.edge_sets {
             for key in set_edges {
                 let shape = named_edge_source(sources, key)?;
+                let label = diagnostics::format_source_key_label(key, sources);
                 let edge =
                     martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
                 maker.add_with_radius(*set_radius, &edge).map_err(|cause| {
                     format!(
-                        "fillet edge {key:?}, radius {set_radius}: expected an admissible fillet: {cause}"
+                        "fillet {label}, radius {:.2} mm: expected an admissible fillet: {cause}",
+                        set_radius * 10.0
                     )
                 })?;
+                all_edges.push(key.clone());
             }
         }
-        return finish_blend(&mut maker, sources, "fillet", resolved.radius);
+        return diagnostics::finish_fillet_blend(&mut maker, sources, &all_edges, resolved.radius);
     }
 
     for key in edges {
         let shape = named_edge_source(sources, key)?;
+        let label = diagnostics::format_source_key_label(key, sources);
         let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
         maker
             .add_with_radius(resolved.radius, &edge)
             .map_err(|cause| {
                 format!(
-                    "fillet edge {key:?}, radius {}: expected an admissible fillet: {cause}",
-                    resolved.radius
+                    "fillet {label}, radius {:.2} mm: expected an admissible fillet: {cause}",
+                    resolved.radius * 10.0
                 )
             })?;
     }
-    finish_blend(&mut maker, sources, "fillet", resolved.radius)
+    diagnostics::finish_fillet_blend(&mut maker, sources, edges, resolved.radius)
 }

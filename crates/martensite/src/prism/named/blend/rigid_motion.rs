@@ -148,7 +148,10 @@ fn moved_history(
         .into_iter()
         .map(|(name, source)| {
             let output = moved.modified_shape(&source).map_err(|cause| {
-                format!("rigid source {name:?}: expected one transformed entity: {cause}")
+                format!(
+                    "rigid source {}: expected one transformed entity: {cause}",
+                    super::diagnostics::format_shape_label(None, &name, &source)
+                )
             })?;
             Ok(BlendHistoryRecord {
                 name,

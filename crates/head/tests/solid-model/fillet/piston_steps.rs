@@ -2,7 +2,9 @@
 //! Desktop Wayland BDD bindings for Fillet piston requirements (fillet-15..19, #4228).
 
 use super::super::super::*;
-use super::piston_setup::{add_rounded_pocket_cut, click_edge_near, extrude_rect_block};
+use super::piston_setup::{
+    add_rounded_pocket_cut, add_short_edge_tangent_pocket, click_edge_near, extrude_rect_block,
+};
 use super::setup::{
     FILLET_WINDOW, accept_fillet_and_wait, click_any_solid_edge, click_fillet_control,
     open_fillet_fixture, open_fillet_ribbon, replace_fillet_field,
@@ -335,5 +337,60 @@ fn both_fillets_exist_with_radii(world: &mut ApplicationWorld) {
     assert!(
         r2 == "2mm" || r2 == "0.2cm" || r2 == "2.0mm",
         "expected Fillet2 radius 2 mm, got {r2}"
+    );
+}
+
+#[given(
+    "a solid with a rounded pocket whose rim has a 3 mm straight edge tangent to two 15 mm arcs"
+)]
+fn solid_with_short_edge_tangent_pocket(world: &mut ApplicationWorld) {
+    open_fillet_fixture(world, "fixtures/cad/blank-metric-part.opd");
+    extrude_rect_block(world, -35.0, -30.0, 35.0, 30.0, "30 mm");
+    add_short_edge_tangent_pocket(world);
+}
+
+#[when("the user opens Fillet and selects the 3 mm short edge with tangent propagation on")]
+fn open_fillet_and_select_short_edge(world: &mut ApplicationWorld) {
+    open_fillet_ribbon(world);
+    assert!(
+        world.checked("Tangent Propagation"),
+        "expected Tangent Propagation on by default"
+    );
+    click_edge_near(world, [0.0, -1.5, 3.0]);
+}
+
+#[then("all four tangent-continuous edges are highlighted as the selection set")]
+fn four_tangent_edges_selected(world: &mut ApplicationWorld) {
+    assert_eq!(
+        world.state().selected_edge_count,
+        4,
+        "expected 4 tangent-continuous edges selected"
+    );
+    let text = super::super::super::world::squeezed(&world.window_text(FILLET_WINDOW));
+    assert!(
+        text.contains("4Edges"),
+        "expected 4 Edges in Fillet panel, saw {text}"
+    );
+}
+
+#[then("a 10 mm constant radius accepted once rounds the entire tangent chain")]
+fn accept_10mm_rounds_entire_tangent_chain(world: &mut ApplicationWorld) {
+    replace_fillet_field(world, "Radius", "10 mm");
+    accept_fillet_and_wait(world);
+    let browser = world.state().browser.expect("expected browser");
+    let fillet = browser
+        .features
+        .iter()
+        .find(|f| f.name == "Fillet1")
+        .expect("expected Fillet1 in browser");
+    let seed = browser
+        .fillet_edits
+        .get(&fillet.id)
+        .expect("expected Fillet1 edit seed");
+    assert_eq!(seed.edge_count, 4, "expected 4 filleted edges in Fillet1");
+    let r = seed.radius.replace(' ', "");
+    assert!(
+        r == "10mm" || r == "1cm" || r == "10.0mm",
+        "expected Fillet1 radius 10 mm, got {r}"
     );
 }

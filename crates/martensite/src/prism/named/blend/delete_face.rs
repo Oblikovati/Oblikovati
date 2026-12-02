@@ -264,11 +264,12 @@ fn named_face_source<'a>(sources: &'a [(Vec<u8>, Shape)], key: &[u8]) -> Result<
         .collect();
     let [shape] = matches.as_slice() else {
         return Err(format!(
-            "delete face {key:?}, matches {}: expected exactly one named face in the source body",
+            "delete {}, matches {}: expected exactly one named face in the source body",
+            diagnostics::format_key_summary(key),
             matches.len()
         ));
     };
-    topods::face(shape)
-        .map_err(|cause| format!("delete face {key:?}: expected a face: {cause}"))?;
+    let label = diagnostics::format_shape_label(None, key, shape);
+    topods::face(shape).map_err(|cause| format!("delete {label}: expected a face: {cause}"))?;
     Ok(shape)
 }

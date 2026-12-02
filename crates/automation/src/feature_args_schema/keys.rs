@@ -176,6 +176,7 @@ pub(super) const FILLET_KEYS: &[&str] = &[
     "concaveStrategy",
     "edgesGeom",
     "width",
+    "tangentPropagation",
 ];
 
 pub(super) const CHAMFER_KEYS: &[&str] = &[
@@ -189,6 +190,7 @@ pub(super) const CHAMFER_KEYS: &[&str] = &[
     "referenceFace",
     "partialStart",
     "partialLength",
+    "tangentPropagation",
 ];
 
 pub(super) const MOVE_BODY_KEYS: &[&str] = &["bodyIndex", "translation", "operations"];

@@ -235,7 +235,8 @@ impl NamedSolid {
             let copies = copier.modified(source).map_err(|cause| cause.to_string())?;
             let Some(copied) = copies.first() else {
                 return Err(format!(
-                    "thicken/offset face {key:?}: expected one detached face copy"
+                    "thicken/offset {}: expected one detached face copy",
+                    super::diagnostics::format_shape_label(None, key, source)
                 ));
             };
             out.push(copied.clone());

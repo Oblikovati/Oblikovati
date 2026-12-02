@@ -81,7 +81,10 @@ impl CapturedBlendTopology {
                 .bind(history, document, &key, kind)?
                 .is_same(&shape)
             {
-                return Err(format!("blend name {key:?}: expected the captured entity"));
+                return Err(format!(
+                    "blend name {}: expected the captured entity",
+                    super::super::diagnostics::format_shape_label(None, &key, &shape)
+                ));
             }
         }
         Ok(self.assemble(bindings))

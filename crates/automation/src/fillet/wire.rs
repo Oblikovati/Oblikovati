@@ -11,6 +11,25 @@ pub(crate) struct EdgeBlendRequest<'a> {
     pub blend_kind: oblikovati_model::feature::part::PartBlendKind,
     pub edge_refs: Option<&'a [String]>,
     pub edges_geom: Option<&'a [oblikovati_api::wire::featureargs::GeomEdgeSel]>,
+    pub tangent_propagation: bool,
+}
+
+pub(crate) fn extract_tangent_propagation(
+    request: &mut AddFeatureArgs,
+    label: &str,
+    default: bool,
+) -> Result<bool, Error> {
+    let Some(serde_json::Value::Object(map)) = request.args.0.as_mut() else {
+        return Ok(default);
+    };
+    let Some(value) = map.remove("tangentPropagation") else {
+        return Ok(default);
+    };
+    value.as_bool().ok_or_else(|| {
+        Error(format!(
+            "{label} tangentPropagation {value}: expected a boolean"
+        ))
+    })
 }
 
 pub(crate) fn parse_edge_refs(edge_refs: Option<&[String]>) -> Result<Vec<Vec<u8>>, Error> {
@@ -65,6 +84,11 @@ pub(crate) fn apply_edge_blend<O: TransactionObserver, W: WorkspaceObserver, F: 
         }
         None => super::blend_input_body(files, backend, None, document, &edges)?,
     };
+    let edges = if spec.tangent_propagation {
+        super::expand_tangent_edges(files, &mut replay, document, &body, edges)?
+    } else {
+        edges
+    };
     let workspace = files.workspace();
     let session = workspace.session(document).map_err(api_error)?;
     let guid = workspace
@@ -115,8 +139,9 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     files: &mut FileWorkspace<O, W, F>,
     backend: Option<&dyn FilletAccess>,
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
-    request: AddFeatureArgs,
+    mut request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
+    let tangent_propagation = extract_tangent_propagation(&mut request, "fillet", true)?;
     let input: Fillet =
         crate::part_feature_transaction::decode_feature_args(request, "fillet", "Fillet")?;
     require_supported(&input)?;
@@ -130,6 +155,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             blend_kind: oblikovati_model::feature::part::PartBlendKind::Fillet,
             edge_refs: input.edge_refs.as_deref(),
             edges_geom: input.edges_geom.as_deref(),
+            tangent_propagation,
         },
         |snapshot, body, edges| {
             let prepared = prepare_fillet(snapshot, body, edges, &input.radius)?;

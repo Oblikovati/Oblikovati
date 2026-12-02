@@ -399,11 +399,13 @@ fn named_face_source<'a>(sources: &'a [(Vec<u8>, Shape)], key: &[u8]) -> Result<
         .collect();
     let [shape] = matches.as_slice() else {
         return Err(format!(
-            "split face {key:?}, matches {}: expected one named face in source body",
+            "split {}, matches {}: expected one named face in source body",
+            diagnostics::format_key_summary(key),
             matches.len()
         ));
     };
-    topods::face(shape).map_err(|cause| format!("split face {key:?}: expected a face: {cause}"))?;
+    let label = diagnostics::format_shape_label(None, key, shape);
+    topods::face(shape).map_err(|cause| format!("split {label}: expected a face: {cause}"))?;
     Ok(shape)
 }
 

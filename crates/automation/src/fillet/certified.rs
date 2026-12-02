@@ -238,7 +238,8 @@ pub(crate) fn resolve_blend_body(
     match owners.as_slice() {
         [body] => Ok(body.clone()),
         _ => Err(format!(
-            "blend edges {edges:?}, matching bodies {}: expected one current body containing every edge",
+            "blend ({} selected edge(s)), matching bodies {}: expected one current body containing every edge",
+            edges.len(),
             owners.len()
         )),
     }

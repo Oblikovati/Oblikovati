@@ -103,6 +103,7 @@ fn construct_chamfer_v2(
 
     for key in edges {
         let shape = named_edge_source(sources, key)?;
+        let label = diagnostics::format_source_key_label(key, sources);
         let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
         match resolved.mode {
             ChamferMode::EqualDistance => {
@@ -110,8 +111,8 @@ fn construct_chamfer_v2(
                     .add_with_dist(resolved.distance, &edge)
                     .map_err(|cause| {
                         format!(
-                            "chamfer edge {key:?}, distance {}: {cause}",
-                            resolved.distance
+                            "chamfer {label}, distance {:.2} mm: {cause}",
+                            resolved.distance * 10.0
                         )
                     })?;
             }
@@ -125,7 +126,7 @@ fn construct_chamfer_v2(
                 {
                     maker
                         .add_with_dists(resolved.distance, d2, &edge, &face)
-                        .map_err(|cause| format!("chamfer distance-angle {key:?}: {cause}"))?;
+                        .map_err(|cause| format!("chamfer distance-angle {label}: {cause}"))?;
                 }
             }
             ChamferMode::TwoDistances => {
@@ -135,11 +136,11 @@ fn construct_chamfer_v2(
                 let face = resolve_incident_face(body, &edge, explicit_face.as_ref(), false)?;
                 maker
                     .add_with_dists(resolved.distance, d2, &edge, &face)
-                    .map_err(|cause| format!("chamfer two-distances {key:?}: {cause}"))?;
+                    .map_err(|cause| format!("chamfer two-distances {label}: {cause}"))?;
             }
         }
     }
-    finish_blend(&mut maker, sources, "chamfer", resolved.distance)
+    diagnostics::finish_chamfer_blend(&mut maker, sources, edges, resolved.distance)
 }
 
 fn build_partial_chamfer_candidate(
