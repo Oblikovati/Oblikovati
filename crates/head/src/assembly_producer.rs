@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The persisted view is valid only for the binary that produced it.
 use sha2::{Digest, Sha256};
-use std::{
-    io::Read,
-    sync::mpsc::{self, Receiver, TryRecvError},
-};
+use std::io::Read;
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[derive(Default)]
 enum ProducerDigestState {
     #[default]
@@ -17,6 +17,7 @@ enum ProducerDigestState {
 }
 
 /// Asynchronous executable-digest cache so Express opens never block the owner thread (#4083).
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 #[derive(Default)]
 pub(crate) struct AsyncProducerDigest {
     state: ProducerDigestState,
@@ -24,6 +25,7 @@ pub(crate) struct AsyncProducerDigest {
     loader: Option<Box<dyn FnOnce() -> Result<String, String> + Send + 'static>>,
 }
 
+#[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 impl AsyncProducerDigest {
     #[cfg(test)]
     pub(crate) fn set_test_result(&mut self, digest: Result<String, String>) {
