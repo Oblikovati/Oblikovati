@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#[path = "common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 use oblikovati_api::types::{
     INFER_HORIZONTAL, INFER_PARALLEL, INFER_PERPENDICULAR, INFER_VERTICAL,
 };

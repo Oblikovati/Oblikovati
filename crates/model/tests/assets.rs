@@ -5,5 +5,4 @@ mod appearance;
 mod material;
 #[path = "assets/scopes.rs"]
 mod scopes;
-#[path = "assets/support.rs"]
-mod support;
+use crate::assets_support as support;

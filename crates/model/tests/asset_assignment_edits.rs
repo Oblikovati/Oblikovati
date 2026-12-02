@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#[path = "assets/support.rs"]
-mod support;
+use crate::assets_support as support;
 use oblikovati_api::types::{ASSET_BUILTIN, ASSET_DOCUMENT, ASSET_PROJECT};
 use oblikovati_model::assets::*;
 fn physical_record(
