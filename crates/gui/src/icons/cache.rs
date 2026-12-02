@@ -9,7 +9,10 @@ use oblikovati_api::types::{
     TOKEN_CHROME_WINDOW_BG, TOKEN_ICON_BACKGROUND, TOKEN_ICON_PRIMARY, TOKEN_ICON_SECONDARY,
     TOKEN_ICON_TERTIARY,
 };
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex, OnceLock},
+};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum IconSize {
     Small,
@@ -63,6 +66,36 @@ struct IconPreparation {
     edges: [u32; 2],
     colors: [[f32; 4]; 4],
     identity_mode: usize,
+}
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct PreparationKey {
+    edges: [u32; 2],
+    colors: [[u32; 4]; 4],
+    identity_mode: usize,
+}
+impl From<&IconPreparation> for PreparationKey {
+    fn from(preparation: &IconPreparation) -> Self {
+        Self {
+            edges: preparation.edges,
+            colors: preparation.colors.map(|color| color.map(f32::to_bits)),
+            identity_mode: preparation.identity_mode,
+        }
+    }
+}
+type SharedMasks = BTreeMap<(IconGlyph, u32), Arc<IconRoleMasks>>;
+type SharedIdentity = BTreeMap<(IconGlyph, u32, usize), GuiAtlas>;
+type SharedComposed = BTreeMap<PreparationKey, Arc<Vec<(GuiTextureKey, GuiAtlas)>>>;
+fn shared_masks() -> &'static Mutex<SharedMasks> {
+    static CACHE: OnceLock<Mutex<SharedMasks>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
+}
+fn shared_identity() -> &'static Mutex<SharedIdentity> {
+    static CACHE: OnceLock<Mutex<SharedIdentity>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
+}
+fn shared_composed() -> &'static Mutex<SharedComposed> {
+    static CACHE: OnceLock<Mutex<SharedComposed>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
 }
 pub(crate) struct GuiIconCache {
     masks: BTreeMap<(IconGlyph, u32), Arc<IconRoleMasks>>,
@@ -121,6 +154,16 @@ impl GuiIconCache {
         &mut self,
         preparation: &IconPreparation,
     ) -> Result<Vec<(GuiTextureKey, GuiAtlas)>, String> {
+        let key = PreparationKey::from(preparation);
+        if let Some(cached) = shared_composed()
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .get(&key)
+            .cloned()
+        {
+            self.populate_masks_from_shared(preparation.edges);
+            return Ok((*cached).clone());
+        }
         let mut images = Vec::new();
         for glyph in GLYPHS {
             for size in [IconSize::Small, IconSize::Large] {
@@ -129,7 +172,25 @@ impl GuiIconCache {
                 images.push((self.presentation.key(*glyph, size), image));
             }
         }
+        shared_composed()
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .insert(key, Arc::new(images.clone()));
         Ok(images)
+    }
+    fn populate_masks_from_shared(&mut self, edges: [u32; 2]) {
+        let shared = shared_masks()
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        for glyph in GLYPHS {
+            for edge in edges {
+                if let Some(masks) = shared.get(&(*glyph, edge)) {
+                    self.masks
+                        .entry((*glyph, edge))
+                        .or_insert_with(|| masks.clone());
+                }
+            }
+        }
     }
     fn compose_icon(
         &mut self,
@@ -138,6 +199,15 @@ impl GuiIconCache {
         preparation: &IconPreparation,
     ) -> Result<GuiAtlas, String> {
         if let Some(svg) = super::identity_sources::source(glyph, preparation.identity_mode == 1) {
+            let key = (glyph, edge, preparation.identity_mode);
+            if let Some(cached) = shared_identity()
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner())
+                .get(&key)
+                .cloned()
+            {
+                return Ok(cached);
+            }
             let result = if glyph == IconGlyph::BrandWordmark {
                 super::raster::rasterize_identity_at_size(
                     svg,
@@ -147,7 +217,13 @@ impl GuiIconCache {
             } else {
                 super::raster::rasterize_identity(svg, edge, preparation.identity_mode)
             };
-            return result.map_err(|cause| format!("identity icon {:?}: {cause}", glyph.name()));
+            let atlas =
+                result.map_err(|cause| format!("identity icon {:?}: {cause}", glyph.name()))?;
+            shared_identity()
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner())
+                .insert(key, atlas.clone());
+            return Ok(atlas);
         }
         self.masks_for(glyph, edge)?.compose(preparation.colors)
     }
@@ -155,10 +231,23 @@ impl GuiIconCache {
         if let Some(masks) = self.masks.get(&(glyph, edge)) {
             return Ok(masks.clone());
         }
+        if let Some(masks) = shared_masks()
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .get(&(glyph, edge))
+            .cloned()
+        {
+            self.masks.insert((glyph, edge), masks.clone());
+            return Ok(masks);
+        }
         let masks = Arc::new(
             rasterize_roles(glyph.source(), edge)
                 .map_err(|cause| format!("icon {:?}: {cause}", glyph.name()))?,
         );
+        shared_masks()
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .insert((glyph, edge), masks.clone());
         self.masks.insert((glyph, edge), masks.clone());
         Ok(masks)
     }
