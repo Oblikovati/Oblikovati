@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
-#![allow(unsafe_code)]
 use std::{ffi::CStr, sync::Arc, time::Duration};
 use x11_dl::xlib;
 

@@ -45,13 +45,5 @@ unsafe_code = "deny"
 all = "warn"
 
 [[test]]
-name = "native"
-path = "tests/native.rs"
-
-[[test]]
-name = "gui_render"
-path = "tests/gui_render.rs"
-
-[[test]]
-name = "display_lifetime"
-path = "tests/display_lifetime.rs"
+name = "integration"
+path = "tests/main.rs"

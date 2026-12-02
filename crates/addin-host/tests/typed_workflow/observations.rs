@@ -3,7 +3,7 @@ use super::*;
 use oblikovati_model::{history::DocumentSnapshot, identity::IdentityRegistration};
 use oblikovati_session::{TransactionObserver, workspace::WorkspaceObserver};
 #[derive(Default)]
-pub(super) struct WorkflowObserver {
+pub(crate) struct WorkflowObserver {
     events: Vec<String>,
 }
 impl TransactionObserver for WorkflowObserver {
@@ -57,7 +57,7 @@ impl WorkspaceObserver for WorkflowObserver {
         self.events.push("closed".into());
     }
 }
-pub(super) struct WorkflowFactory;
+pub(crate) struct WorkflowFactory;
 impl DocumentObserverFactory for WorkflowFactory {
     type Observer = WorkflowObserver;
     fn create(&mut self) -> Result<Self::Observer, String> {

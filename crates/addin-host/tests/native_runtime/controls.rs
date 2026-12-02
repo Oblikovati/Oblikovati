@@ -11,7 +11,7 @@ impl Caller for RuntimeEcho {
 fn persistent_worker_keeps_foreign_affinity_and_drains_activation_and_cleanup() {
     if isolation::case(
         "OBK_RUNTIME_CASE",
-        "controls::persistent_worker_keeps_foreign_affinity_and_drains_activation_and_cleanup",
+        "native_runtime::controls::persistent_worker_keeps_foreign_affinity_and_drains_activation_and_cleanup",
     ) {
         return;
     }

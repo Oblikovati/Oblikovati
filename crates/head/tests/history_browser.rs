@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
-#[path = "owner/files.rs"]
-mod files;
-use files::{MemoryDocumentFiles, OwnerThreadGuids};
+use crate::files::{MemoryDocumentFiles, OwnerThreadGuids};
 use oblikovati_api::{
     client::Client,
     types::{Variant, VariantValue},

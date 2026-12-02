@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(any(target_os = "linux", target_os = "windows"))]
 use oblikovati_automation::dispatch::PollingDispatchWakeup;
 use oblikovati_head::HeadSketchWork;
 use oblikovati_head::{
@@ -144,4 +143,4 @@ fn verify(owner: &ScriptOwner, window: &ScriptWindow, path: &Path, summary: Head
     assert!(summary.completed > 0 && window.timed_waits > 0);
 }
 
-impl crate::HeadSketchWork for ScriptOwner {}
+impl HeadSketchWork for ScriptOwner {}

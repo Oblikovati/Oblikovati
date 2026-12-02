@@ -5,7 +5,7 @@ use std::sync::{Mutex, mpsc};
 fn runtime_keeps_failed_cleanup_available_until_retry_and_then_joins() {
     if isolation::case(
         "OBK_RUNTIME_CASE",
-        "failures::runtime_keeps_failed_cleanup_available_until_retry_and_then_joins",
+        "native_runtime::failures::runtime_keeps_failed_cleanup_available_until_retry_and_then_joins",
     ) {
         return;
     }
@@ -65,7 +65,7 @@ impl Caller for PanickingModelHost {
 fn owner_panic_declines_foreign_activation_without_unwinding_c() {
     if isolation::case(
         "OBK_RUNTIME_CASE",
-        "failures::owner_panic_declines_foreign_activation_without_unwinding_c",
+        "native_runtime::failures::owner_panic_declines_foreign_activation_without_unwinding_c",
     ) {
         return;
     }
@@ -108,7 +108,7 @@ impl DispatchWakeup for FailedNativeWake {
 fn unexpected_worker_loss_releases_pending_control_and_closes_owner_admission() {
     if isolation::case(
         "OBK_RUNTIME_CASE",
-        "failures::unexpected_worker_loss_releases_pending_control_and_closes_owner_admission",
+        "native_runtime::failures::unexpected_worker_loss_releases_pending_control_and_closes_owner_admission",
     ) {
         return;
     }

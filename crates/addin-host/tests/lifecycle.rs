@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
-#![allow(unsafe_code)]
-#[path = "support/compiler.rs"]
-mod compiler;
-#[path = "lifecycle/go.rs"]
+use crate::compiler::FixtureCompiler;
 mod go;
 #[path = "lifecycle/actions.rs"]
 mod lifecycle_tests;
-use compiler::FixtureCompiler;
 use oblikovati_addin_host::{AddInState, LoadedAddIn, open_addin};
 use oblikovati_api::{API_MAJOR, API_MINOR, ffi};
 use std::{ffi::c_char, path::Path};
@@ -47,6 +42,3 @@ fn free_count(addin: &mut LoadedAddIn) -> usize {
         .parse()
         .unwrap()
 }
-
-#[path = "support/resources.rs"]
-mod resources;

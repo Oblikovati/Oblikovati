@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
-#![allow(unsafe_code)]
+use crate::{compiler, isolation};
 use oblikovati_addin_host::HostCallbackBinding;
 use oblikovati_api::{Error, client::Caller, ffi};
 use std::{ffi::CStr, sync::Arc};
-#[path = "callbacks/cases.rs"]
 mod cases;
-#[path = "support/compiler.rs"]
-mod compiler;
-#[path = "callbacks/queue.rs"]
 mod queue;
 fn isolated_case(test: &str) -> bool {
-    isolation::case("OBK_CALLBACK_CASE", test)
+    isolation::case("OBK_CALLBACK_CASE", &format!("callbacks::{test}"))
 }
 fn callback(
     call: ffi::ObkHostCall,
@@ -46,9 +41,3 @@ impl Caller for EchoCaller {
 fn binding() -> HostCallbackBinding {
     HostCallbackBinding::install(Arc::new(EchoCaller)).unwrap()
 }
-
-#[path = "support/isolation.rs"]
-mod isolation;
-
-#[path = "support/resources.rs"]
-mod resources;

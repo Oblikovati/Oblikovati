@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-pub(super) type WorkflowFiles =
+pub(crate) type WorkflowFiles =
     FileWorkspace<WorkflowObserver, WorkflowObserver, NativeDocumentFiles>;
-pub(super) fn assert_saved_workflow(files: &WorkflowFiles, path: &Path, report: &WorkflowReport) {
+pub(crate) fn assert_saved_workflow(files: &WorkflowFiles, path: &Path, report: &WorkflowReport) {
     assert!(path.is_file());
     let owner = files.workspace().session(report.reopened).unwrap();
     assert!(!files.workspace().needs_save(report.reopened).unwrap());

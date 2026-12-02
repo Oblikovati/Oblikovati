@@ -40,14 +40,8 @@ name = "oblikovati"
 path = "src/main.rs"
 
 [[test]]
-name = "arguments"
-path = "tests/arguments.rs"
-[[test]]
-name = "native"
-path = "tests/native.rs"
-[[test]]
-name = "windows_subsystem"
-path = "tests/windows_subsystem.rs"
+name = "integration"
+path = "tests/main.rs"
 
 [dev-dependencies]
 cucumber = { version = "=0.23.0", features = ["output-json", "output-junit"] }
@@ -69,31 +63,3 @@ accesskit_windows = "=0.35.1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-time = "=1.1.0"
-
-[[test]]
-name = "scripts"
-path = "tests/scripts.rs"
-
-[[test]]
-name = "scripts_native"
-path = "tests/scripts_native.rs"
-
-[[test]]
-name = "addin_startup"
-path = "tests/addin_startup.rs"
-
-[[test]]
-name = "selection_filter"
-path = "tests/selection_filter.rs"
-
-[[test]]
-name = "history_browser"
-path = "tests/history_browser.rs"
-
-[[test]]
-name = "piston_frame_perf"
-path = "tests/piston_frame_perf.rs"
-
-[[test]]
-name = "sketch_drag_frame_perf"
-path = "tests/sketch_drag_frame_perf.rs"

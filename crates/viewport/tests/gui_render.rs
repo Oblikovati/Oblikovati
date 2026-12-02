@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(target_os = "linux")]
+use crate::gui_fixture::{self, atlas};
 use oblikovati_viewport::*;
 use std::sync::Arc;
-#[path = "gui_fixture.rs"]
-mod gui_fixture;
-use gui_fixture::atlas;
 fn colored_quad(color: [u8; 4], clip_rect: [f32; 4]) -> GuiFrame {
     gui_fixture::frame([32; 2], color, clip_rect)
 }

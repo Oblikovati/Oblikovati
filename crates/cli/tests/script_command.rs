@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![cfg(any(target_os = "linux", target_os = "windows"))]
+use crate::fake::{self, RecordedFiles, SequenceGuids};
 use oblikovati_cli::{ScriptSources, run_script_with_files};
 
 use oblikovati_script::{IsolatedLuaEngine, WORKER_ARGUMENT};
@@ -9,9 +9,6 @@ use std::{
     path::{Path, PathBuf},
     rc::Rc,
 };
-#[path = "new_command/fake.rs"]
-mod fake;
-use fake::{RecordedFiles, SequenceGuids};
 struct FakeScriptSources {
     text: String,
     reads: Vec<PathBuf>,

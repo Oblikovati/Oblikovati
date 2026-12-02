@@ -2,7 +2,7 @@
 use oblikovati_gui::GuiFrameEngine;
 use std::process::{Command, Output};
 const PROBE_ENV: &str = "OBLIKOVATI_GUI_ACTIVE_FRAME_PROBE";
-const PROBE_TEST: &str = "context_creation_refusal_keeps_existing_frame_open";
+const PROBE_TEST: &str = "context_ownership::context_creation_refusal_keeps_existing_frame_open";
 #[test]
 fn context_creation_refusal_keeps_existing_frame_open() {
     if let Some(mode) = std::env::var_os(PROBE_ENV) {
