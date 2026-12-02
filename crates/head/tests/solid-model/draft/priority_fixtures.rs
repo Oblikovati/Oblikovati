@@ -121,6 +121,43 @@ pub(super) fn add_vertical_fillets(world: &mut ApplicationWorld, edges: &[[f64; 
     world.pump(Vec::new());
 }
 
+pub(super) fn add_tapered_stadium_extrude(world: &mut ApplicationWorld) {
+    // Center-to-center slot from (10, 10) to (40, 10) mm with width 20 mm (R = 10 mm),
+    // extruded 8 mm with -4 deg taper -> tilted planar flanks tangent to conical ends.
+    let client = Client::new(world.app().owner.document_host());
+    let sk = client
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "XY".into(),
+            ..Default::default()
+        })
+        .expect("create stadium sketch");
+    client
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sk.sketch_index,
+            kind: "slot".into(),
+            points: Some(vec![Some(vec![10.0, 10.0]), Some(vec![40.0, 10.0])]),
+            width: "20 mm".into(),
+            ..Default::default()
+        })
+        .expect("add stadium slot");
+    client
+        .features()
+        .add(&AddFeatureArgs {
+            kind: "extrude".into(),
+            args: JsonValue(Some(json!({
+                "sketchIndex": sk.sketch_index,
+                "profileIndex": 0,
+                "distance": "8 mm",
+                "taper": "-4 deg",
+                "operation": "new",
+            }))),
+        })
+        .expect("extrude tapered stadium");
+    world.pump(Vec::new());
+}
+
 pub(super) fn add_offset_work_plane_z(world: &mut ApplicationWorld, z_mm: f64) -> i64 {
     let wp = Client::new(world.app().owner.document_host())
         .work_planes()
