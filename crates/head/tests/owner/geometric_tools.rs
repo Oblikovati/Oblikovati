@@ -51,8 +51,8 @@ fn assert_tool_active(owner: &TestOwner, active: bool) {
 #[test]
 fn horizontal_and_vertical_line_tools_commit_through_the_typed_host_and_undo() {
     for (choice, points, pixel) in [
-        (Horizontal, [[0., 0.], [100., 10.]], [50, 5]),
-        (Vertical, [[0., 0.], [10., 100.]], [5, 50]),
+        (Horizontal, [[0., 0.], [100., 10.]], [25, 2]),
+        (Vertical, [[0., 0.], [10., 100.]], [2, 25]),
     ] {
         let (mut owner, _, _) = geometric_owner(&points, true);
         let before = inspection(&mut owner).dof;
@@ -299,7 +299,7 @@ fn conflicting_constraints_keep_the_tool_and_do_not_adopt_a_sick_sketch() {
     );
     let history = owner.gui_command_state().unwrap().undo_label;
     owner.constrain_sketch_from_gui(Horizontal).unwrap();
-    deliver(&mut owner, &[button([50, 5], true)]);
+    deliver(&mut owner, &[button([25, 2], true)]);
     let attempted = inspection(&mut owner);
     assert!(
         matches!(
@@ -310,8 +310,13 @@ fn conflicting_constraints_keep_the_tool_and_do_not_adopt_a_sick_sketch() {
         owner.command_notice,
         attempted
     );
-    assert!(
-        matches!(owner.take_command_notice(), Some(DesktopCommandNotice::AuthoringFailed { cause }) if !cause.is_empty())
+    assert_eq!(
+        owner
+            .gui_command_state()
+            .unwrap()
+            .constraint_dialog
+            .map(|dialog| dialog.kind),
+        Some(oblikovati_gui::GuiConstraintDialogKind::FixedOrReference)
     );
     assert_eq!(owner.gui_command_state().unwrap().undo_label, history);
     let observed = inspection(&mut owner);

@@ -39,7 +39,12 @@ fn verify_native_chain_creation(owner: &mut NativeDesktopOwner, kind: &str, poin
         .add_entity(&AddSketchEntityArgs {
             kind: kind.into(),
             closed: true,
-            points: Some(input.iter().map(|point| Some(point.to_vec())).collect()),
+            points: Some(
+                input
+                    .iter()
+                    .map(|point| Some(vec![point[0] * 10.0, point[1] * 10.0]))
+                    .collect(),
+            ),
             ..Default::default()
         })
         .unwrap();

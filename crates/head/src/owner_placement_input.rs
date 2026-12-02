@@ -339,10 +339,20 @@ impl_desktop_owner! {
         let outcome = acquired
             .and_then(|vertex| {
                 tool.cursor_vertex = vertex;
-                if snap_vertex && vertex.is_some() {
-                    Ok(vertex.map(|(position, _)| position))
+                if (snap_vertex || tool.tool == crate::SketchPlacementTool::Point)
+                    && let Some((position, _)) = vertex
+                {
+                    Ok(Some(position))
                 } else {
-                    self.placement_cursor_point(tool, window, pixel)
+                    self.placement_cursor_point(tool, window, pixel).map(|point| {
+                        point.map(|at| {
+                            if tool.tool == crate::SketchPlacementTool::Point {
+                                self.snap_point_to_grid(tool.document, at)
+                            } else {
+                                at
+                            }
+                        })
+                    })
                 }
             })
             .and_then(|point| tool.cursor(point, place, &self.sketch_construction))

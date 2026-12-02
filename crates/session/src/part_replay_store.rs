@@ -150,6 +150,23 @@ impl<O: TransactionObserver> DocumentSession<O> {
         let mut owner = index
             .map(|index| self.part_replay.remove(index))
             .unwrap_or_else(|| DocumentPartReplay::new(policy));
+        let previous_body_features: Option<Vec<_>> = owner
+            .checkpoints
+            .previous_checkpoints(self)
+            .map(|checkpoints| {
+                checkpoints
+                    .result()
+                    .ordered_body_outputs()
+                    .map(|(id, _)| id)
+                    .collect()
+            });
+        let new_body_features: Vec<_> = prepared
+            .result()
+            .ordered_body_outputs()
+            .map(|(id, _)| id)
+            .collect();
+        let bodies_changed =
+            previous_body_features.as_deref() != Some(new_body_features.as_slice());
         crate::part_evaluation::install_prepared_replay(
             self.document,
             self.history.evaluation_scope(),
@@ -157,7 +174,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
             &mut owner.part,
             &mut owner.checkpoints,
         );
-        if evaluated_features > 0 || owner.body_revision == 0 {
+        if evaluated_features > 0 || bodies_changed || owner.body_revision == 0 {
             owner.body_revision = owner.body_revision.wrapping_add(1);
         }
         self.part_replay.push(owner);

@@ -366,6 +366,12 @@ pub(super) const PATTERN_RECT_KEYS: &[&str] = &[
     "midPlaneX",
     "midPlaneY",
     "patternPlacement",
+    "spacingType",
+    "computeType",
+    "orientation",
+    "positioningMethod",
+    "suppressedElements",
+    "boundary",
 ];
 
 pub(super) const PATTERN_CIRC_KEYS: &[&str] = &[
@@ -377,6 +383,12 @@ pub(super) const PATTERN_CIRC_KEYS: &[&str] = &[
     "axisDir",
     "midPlane",
     "patternPlacement",
+    "spacingType",
+    "computeType",
+    "orientation",
+    "positioningMethod",
+    "suppressedElements",
+    "boundary",
 ];
 
 pub(super) const MIRROR_KEYS: &[&str] = &[

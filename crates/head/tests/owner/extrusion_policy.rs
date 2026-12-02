@@ -156,7 +156,7 @@ fn api_rectangle_and_profiles_share_certified_extrusion_indices() {
     let reply = client.sketch().rectangle(&rectangle).unwrap();
     assert_eq!(reply.sketch_index, sketch_index);
     assert_eq!(reply.profiles, 1);
-    for (center, radius) in [([1.0, 1.0], "5 mm"), ([8.0, 8.0], "1 cm")] {
+    for (center, radius) in [([10.0, 10.0], "5 mm"), ([80.0, 80.0], "1 cm")] {
         client
             .sketch()
             .add_entity(&AddSketchEntityArgs {

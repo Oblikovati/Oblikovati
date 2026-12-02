@@ -330,8 +330,8 @@ fn typed_cut_discovers_the_profile_on_a_named_face_offset() {
             sketch_index,
             kind: "rectangle".into(),
             points: Some(vec![
-                Some(center.map(|part| part - 0.125).to_vec()),
-                Some(center.map(|part| part + 0.125).to_vec()),
+                Some(center.map(|part| (part - 0.125) * 10.0).to_vec()),
+                Some(center.map(|part| (part + 0.125) * 10.0).to_vec()),
             ]),
             ..Default::default()
         })
@@ -377,7 +377,7 @@ fn feature_mirror_reflects_a_through_cut_and_preserves_the_body() {
         .add_entity(&AddSketchEntityArgs {
             sketch_index,
             kind: "rectangle".into(),
-            points: Some(vec![Some(vec![0.125, 0.375]), Some(vec![0.375, 0.625])]),
+            points: Some(vec![Some(vec![1.25, 3.75]), Some(vec![3.75, 6.25])]),
             ..Default::default()
         })
         .unwrap();

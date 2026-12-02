@@ -139,10 +139,14 @@ fn two_line_relations_refuse_conflicting_fixed_geometry_without_adoption() {
         let history = owner.gui_command_state().unwrap().undo_label;
         start_first_pick(&mut owner, choice);
         finish_second_pick(&mut owner);
-        assert!(matches!(
-            owner.take_command_notice(),
-            Some(DesktopCommandNotice::AuthoringFailed { .. })
-        ));
+        assert_eq!(
+            owner
+                .gui_command_state()
+                .unwrap()
+                .constraint_dialog
+                .map(|dialog| dialog.kind),
+            Some(oblikovati_gui::GuiConstraintDialogKind::FixedOrReference)
+        );
         assert!(owner.sketch_tool.is_some());
         assert_eq!(inspection(&mut owner), before);
         assert_eq!(owner.gui_command_state().unwrap().undo_label, history);

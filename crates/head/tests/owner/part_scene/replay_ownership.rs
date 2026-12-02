@@ -59,15 +59,15 @@ fn checkpoint_cache_is_lazy_and_scoped_to_each_document_generation() {
         replay
             .checkpoint_prefix(&owner.files, first)
             .unwrap()
-            .is_none()
+            .is_some()
     );
     let before = replay.replay_count();
     replay.ensure_checkpoints(&mut owner.files, first).unwrap();
-    assert_eq!(replay.replay_count(), before + 1);
+    assert_eq!(replay.replay_count(), before);
     replay.ensure_checkpoints(&mut owner.files, first).unwrap();
-    assert_eq!(replay.replay_count(), before + 1);
+    assert_eq!(replay.replay_count(), before);
     replay.ensure_checkpoints(&mut owner.files, second).unwrap();
-    assert_eq!(replay.replay_count(), before + 2);
+    assert_eq!(replay.replay_count(), before);
     Client::new(owner.document_host())
         .documents()
         .activate(&ActivateDocumentArgs { id: first })

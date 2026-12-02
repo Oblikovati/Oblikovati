@@ -19,7 +19,7 @@ fn mouse_drawn_parameter_circle_extrudes_through_the_desktop_owner() {
         .place_sketch_tool_from_gui(GuiSketchTool::Circle)
         .unwrap();
     deliver(&mut owner, &[button([0, 0], true), button([0, 0], false)]);
-    deliver(&mut owner, &[motion([10, 0]), button([10, 0], true)]);
+    deliver(&mut owner, &[motion([50, 0]), button([50, 0], true)]);
     let circle = owner
         .documents()
         .workspace()

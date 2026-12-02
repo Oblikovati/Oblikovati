@@ -57,6 +57,7 @@ pub(super) fn without_tool_state(
     state.sketch_hud = None;
     state.takes_command_alias = false;
     state.repeat_command = None;
+    state.sketch_block.last_circle_tool = None;
     state
 }
 #[test]
