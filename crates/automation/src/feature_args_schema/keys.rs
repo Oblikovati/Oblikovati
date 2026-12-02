@@ -139,6 +139,7 @@ pub(super) const DRAFT_KEYS: &[&str] = &[
     "flipDirection",
     "directionFlipped",
     "automaticBlending",
+    "tangentPropagation",
 ];
 
 pub(super) const DRAFT_FIELDS: &[FieldSpec] = &[
@@ -160,6 +161,7 @@ pub(super) const DRAFT_FIELDS: &[FieldSpec] = &[
     field("flipDirection", "boolean"),
     field("directionFlipped", "boolean"),
     field("automaticBlending", "boolean"),
+    field("tangentPropagation", "boolean"),
 ];
 
 pub(super) const FILLET_KEYS: &[&str] = &[

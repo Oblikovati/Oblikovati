@@ -2,6 +2,7 @@
 //! Desktop Wayland BDD bindings for Part Modify Draft scenarios (draft-01..draft-11, #3918, #4228).
 mod priority;
 mod priority_fixtures;
+mod rod_fixture;
 mod setup;
 
 use super::super::*;

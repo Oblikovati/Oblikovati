@@ -66,37 +66,88 @@ pub(super) fn build_draft_candidate(
     let neutral_plane = resolve_neutral_plane(request, pull_origin, pull_vec)?;
     let angle_rad = request.angle_deg.to_radians();
 
-    let mut maker = BRepOffsetAPIDraftAngle::with_shape(&body)
+    let (maker, shape) = match run_draft_angle_maker(
+        &body,
+        &sources,
+        request,
+        pull_dir,
+        &neutral_plane,
+        angle_rad,
+    ) {
+        Ok(result) => result,
+        Err(err) => {
+            input.source = original_sources;
+            if let Some(Ok(candidate)) = super::draft_fallback::try_topology_changing_draft(
+                input,
+                history,
+                document,
+                request.feature,
+                &body,
+                &sources,
+                request.faces,
+                pull_dir,
+                &neutral_plane,
+                angle_rad,
+            ) {
+                return Ok(candidate);
+            }
+            return Err(err);
+        }
+    };
+    let achieved = if input.resolution.is_some() {
+        Some(super::tolerances::check_budget(
+            &body,
+            &shape,
+            input.resolution,
+            "draft",
+        )?)
+    } else {
+        None
+    };
+    let records = draft_history_records(&maker, &sources)?;
+    Ok(input.into_candidate(history, document, shape, records, achieved))
+}
+
+fn run_draft_angle_maker(
+    body: &Shape,
+    sources: &[(Vec<u8>, Shape)],
+    request: &DraftRequest<'_>,
+    pull_dir: Direction3,
+    neutral_plane: &Plane3,
+    angle_rad: f64,
+) -> Result<(BRepOffsetAPIDraftAngle, Shape), String> {
+    let mut maker = BRepOffsetAPIDraftAngle::with_shape(body)
         .map_err(|cause| format!("draft init: {cause}; errors during the part update"))?;
     for key in request.faces {
-        let shape = named_face_source(&sources, key, "draft face")?;
+        let shape = named_face_source(sources, key, "draft face")?;
+        let face_label = format_face_key_label(key, sources);
         let face = topods::face(shape)
-            .map_err(|cause| format!("draft face {key:?}: expected a face: {cause}"))?;
+            .map_err(|cause| format!("draft {face_label}: expected a face: {cause}"))?;
         maker
             .add(
                 &face,
                 pull_dir,
                 angle_rad,
-                &neutral_plane,
+                neutral_plane,
                 request.tangent_propagation,
             )
             .map_err(|cause| {
                 format!(
-                    "draft face {key:?}, angle {} deg: {cause}; errors during the part update",
+                    "draft {face_label}, angle {} deg: {cause}; errors during the part update",
                     request.angle_deg
                 )
             })?;
         let add_ok = maker.add_done().map_err(|cause| cause.to_string())?;
         if !add_ok {
             let status = maker.status().ok();
-            let detail = describe_problematic_shape(&maker, &body, &sources);
+            let detail = describe_problematic_shape(&maker, body, sources);
             return Err(format!(
-                "draft face {key:?}: cannot draft face ({status:?}, {detail}); errors during the part update"
+                "draft {face_label}: cannot draft face ({status:?}, {detail}); errors during the part update"
             ));
         }
     }
     maker.build(&ProgressRange::default()).map_err(|cause| {
-        let detail = describe_problematic_shape(&maker, &body, &sources);
+        let detail = describe_problematic_shape(&maker, body, sources);
         format!(
             "draft angle {} deg: build failed ({cause}, {detail}); errors during the part update",
             request.angle_deg
@@ -104,22 +155,7 @@ pub(super) fn build_draft_candidate(
     })?;
     if !maker.is_done() {
         let status = maker.status().ok();
-        let detail = describe_problematic_shape(&maker, &body, &sources);
-        input.source = original_sources;
-        if let Some(Ok(candidate)) = super::draft_fallback::try_topology_changing_draft(
-            input,
-            history,
-            document,
-            request.feature,
-            &body,
-            &sources,
-            request.faces,
-            pull_dir,
-            &neutral_plane,
-            angle_rad,
-        ) {
-            return Ok(candidate);
-        }
+        let detail = describe_problematic_shape(&maker, body, sources);
         return Err(format!(
             "draft angle {} deg: operation did not complete ({status:?}, {detail}); errors during the part update",
             request.angle_deg
@@ -134,50 +170,19 @@ pub(super) fn build_draft_candidate(
             )
         })?
         .clone();
-    let geom_ok = crate::checked_shape::require_geometry(&shape, "draft");
-    let topo_ok = geom_ok.as_ref().ok().and_then(|()| {
-        BRepCheckAnalyzer::new(&shape, true, false, false)
-            .and_then(|analyzer| analyzer.is_valid())
-            .ok()
-    });
-    if geom_ok.is_err() || topo_ok != Some(true) {
-        input.source = original_sources;
-        if let Some(Ok(candidate)) = super::draft_fallback::try_topology_changing_draft(
-            input,
-            history,
-            document,
-            request.feature,
-            &body,
-            &sources,
-            request.faces,
-            pull_dir,
-            &neutral_plane,
-            angle_rad,
-        ) {
-            return Ok(candidate);
-        }
-        if let Err(cause) = geom_ok {
-            return Err(format!(
-                "draft geometry validation failed ({cause}); errors during the part update"
-            ));
-        }
+    crate::checked_shape::require_geometry(&shape, "draft").map_err(|cause| {
+        format!("draft geometry validation failed ({cause}); errors during the part update")
+    })?;
+    let topo_ok = BRepCheckAnalyzer::new(&shape, true, false, false)
+        .and_then(|analyzer| analyzer.is_valid())
+        .ok();
+    if topo_ok != Some(true) {
         return Err(format!(
             "draft angle {} deg: resulting solid failed topology validation; errors during the part update",
             request.angle_deg
         ));
     }
-    let achieved = if input.resolution.is_some() {
-        Some(super::tolerances::check_budget(
-            &body,
-            &shape,
-            input.resolution,
-            "draft",
-        )?)
-    } else {
-        None
-    };
-    let records = draft_history_records(&maker, &sources)?;
-    Ok(input.into_candidate(history, document, shape, records, achieved))
+    Ok((maker, shape))
 }
 
 fn resolve_neutral_plane(
@@ -291,14 +296,28 @@ fn named_face_source<'a>(
         .map(|(_, shape)| shape)
         .collect();
     let [shape] = matches.as_slice() else {
+        let face_label = format_face_key_label(key, sources);
         return Err(format!(
-            "draft {label} {key:?}, matches {}: expected exactly one named face in the source body",
+            "draft {label} ({face_label}), matches {}: expected exactly one named face in the source body",
             matches.len()
         ));
     };
+    let face_label = format_face_key_label(key, sources);
     topods::face(shape)
-        .map_err(|cause| format!("draft {label} {key:?}: expected a face: {cause}"))?;
+        .map_err(|cause| format!("draft {label} ({face_label}): expected a face: {cause}"))?;
     Ok(shape)
+}
+
+fn format_face_key_label(key: &[u8], sources: &[(Vec<u8>, Shape)]) -> String {
+    if let Some((idx, (_, shape))) = sources
+        .iter()
+        .enumerate()
+        .find(|(_, (name, _))| name.as_slice() == key)
+    {
+        format!("face#{idx} at {}", shape_midpoint_mm(shape))
+    } else {
+        format!("unmatched face key ({} bytes)", key.len())
+    }
 }
 
 fn describe_problematic_shape(

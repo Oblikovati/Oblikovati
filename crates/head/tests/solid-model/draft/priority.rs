@@ -397,3 +397,61 @@ fn then_draft_60_deg_plane_and_cone_succeed(world: &mut ApplicationWorld) {
         "expected outward 60° draft to enlarge tapered stadium volume, got {vol:.4}"
     );
 }
+
+// --- draft-13: Draft both connecting rod flanks by 60 degrees through the automation bridge ---
+
+#[given("a 3-feature connecting rod solid with 4 degree tapered flanks")]
+fn given_connecting_rod_3_features(world: &mut ApplicationWorld) {
+    open_metric_part(world);
+    super::rod_fixture::build_connecting_rod_3_features(world);
+    assert_all_features_healthy(world);
+    let vol_before = measure_volume(world);
+    assert!(
+        (vol_before - 95.7762).abs() < 0.01,
+        "expected 3-feature connecting rod volume 95.7762 cm3, got {vol_before:.4}"
+    );
+}
+
+#[when(
+    "the automation bridge drafts both positive-side flanks by 60 degrees about the outer planar face"
+)]
+fn when_bridge_drafts_connecting_rod_flanks_60_deg(world: &mut ApplicationWorld) {
+    use oblikovati_api::{client::Client, json::JsonValue, wire::AddFeatureArgs};
+    use serde_json::json;
+
+    let reply = Client::new(world.app().owner.document_host())
+        .features()
+        .add(&AddFeatureArgs {
+            kind: "draft".into(),
+            args: JsonValue(Some(json!({
+                "mode": "fixed-plane",
+                "angle": "60 deg",
+                "facesGeom": [
+                    { "point": [5.7, 14.93, -14.37] },
+                    { "point": [5.7, -14.93, -14.37] }
+                ],
+                "pullFaceGeom": { "point": [9.7, 0.0, 10.0] },
+                "flipDirection": false,
+                "tangentPropagation": true
+            }))),
+        })
+        .expect("bridge draft of connecting rod flanks must succeed");
+    assert_eq!(reply.0.as_ref().expect("draft json")["healthy"], true);
+    world.pump(Vec::new());
+}
+
+#[then("the draft succeeds and the part volume increases by 2.929 cm3")]
+fn then_connecting_rod_draft_increases_volume_by_2_929_cm3(world: &mut ApplicationWorld) {
+    let browser = world.state().browser.expect("expected browser");
+    assert!(
+        browser.features.iter().any(|f| f.name == "FaceDraft1"),
+        "expected FaceDraft1 in browser"
+    );
+    assert_all_features_healthy(world);
+    let vol_after = measure_volume(world);
+    let delta = vol_after - 95.776206;
+    assert!(
+        (delta - 2.9292).abs() < 0.01,
+        "expected connecting rod 60° flank draft ΔV = +2.9292 cm3 (±0.01), got {delta:+.4} (vol_after={vol_after:.4})"
+    );
+}
