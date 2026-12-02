@@ -5,11 +5,23 @@ impl<W: DispatchWakeup> OwnerDispatch<W> {
     /// Run at most the frame budget; zero drains the current admission snapshot, not future arrivals.
     /// Example: `owner.drain(32, &host)?;` keeps the borrowed model on its own thread.
     pub fn drain<C: Caller>(&mut self, limit: usize, caller: &C) -> Result<usize, Error> {
+        self.drain_ready(limit, caller, |_, _| true)
+    }
+    /// Run at most the frame budget, deferring requests for which `ready` returns `false` (#4083).
+    pub fn drain_ready<C: Caller, F>(
+        &mut self,
+        limit: usize,
+        caller: &C,
+        mut ready: F,
+    ) -> Result<usize, Error>
+    where
+        F: FnMut(&str, &[u8]) -> bool,
+    {
         let pending = self.pending()?;
         let budget = drain_budget(limit, pending);
         let mut ran = 0;
         for _ in 0..budget {
-            let Some(request) = self.take_request()? else {
+            let Some(request) = self.take_ready_request(&mut ready)? else {
                 break;
             };
             let _guard = ActiveRequestGuard {
@@ -33,9 +45,28 @@ impl<W: DispatchWakeup> OwnerDispatch<W> {
     pub fn in_progress(&self) -> Result<Option<(String, Duration)>, Error> {
         self.shared.in_progress_snapshot("in-progress query")
     }
-    fn take_request(&self) -> Result<Option<QueuedRequest>, Error> {
+    fn take_ready_request(
+        &self,
+        ready: &mut impl FnMut(&str, &[u8]) -> bool,
+    ) -> Result<Option<QueuedRequest>, Error> {
         let mut status = self.shared.lock("owner drain")?;
-        while let Some(request) = status.requests.pop_front() {
+        let mut index = 0;
+        while index < status.requests.len() {
+            if status.requests[index].state.load(Ordering::Acquire) != STATE_QUEUED {
+                status.requests.remove(index);
+                self.shared.capacity_available.notify_one();
+                continue;
+            }
+            if !ready(
+                &status.requests[index].method,
+                &status.requests[index].arguments,
+            ) {
+                index += 1;
+                continue;
+            }
+            let Some(request) = status.requests.remove(index) else {
+                break;
+            };
             self.shared.capacity_available.notify_one();
             if request
                 .state

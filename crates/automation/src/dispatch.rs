@@ -19,7 +19,7 @@ mod shared;
 pub use caller::QueuedCaller;
 
 /// Wake an idle owner after admission (#1493); implementations must not block or panic.
-pub trait DispatchWakeup: Send + Sync {
+pub trait DispatchWakeup: Send + Sync + 'static {
     /// Signal the native loop or report failure; example: post one empty window event.
     fn wake(&self) -> Result<(), String>;
 }

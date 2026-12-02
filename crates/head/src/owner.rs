@@ -152,6 +152,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     datum_bounds_cache: Option<datum_overlay::DatumBoundsCache>,
     transient_brep: oblikovati_martensite::TransientBrepRegistry,
     document_loading: Option<loading::DocumentLoadingOverlay>,
+    pending_express_opens: std::collections::VecDeque<oblikovati_api::wire::OpenDocumentArgs>,
     work_plane_overlays_hidden: bool,
     window_captures: Option<crate::DesktopWindowCaptures>,
     model_state_table_cache: model_state_table::ModelStateTableCache,
@@ -288,6 +289,7 @@ impl<
             datum_bounds_cache: None,
             transient_brep: Default::default(),
             document_loading: None,
+            pending_express_opens: std::collections::VecDeque::new(),
             work_plane_overlays_hidden: false,
             window_captures: None,
             files,
@@ -396,71 +398,6 @@ impl<
         self.dispatch.close();
         self.files
     }
-    fn finish_owner_poll(&mut self, serviced: usize) -> Result<crate::HeadWorkStatus, String> {
-        let changed = self.factory.take_changed() || serviced != 0;
-        let changed = self.synchronize_sketch_edit() || changed;
-        let changed = self.synchronize_model_pick_cue() || changed;
-        let changed = self.retire_stale_face_properties() || changed;
-        let pending = self.dispatch.pending().map_err(|error| error.to_string())? != 0;
-        Ok(crate::HeadWorkStatus {
-            changed,
-            pending,
-            wake_after: None,
-        })
-    }
-    fn drain_calls(
-        &mut self,
-        budget: usize,
-        display: Option<&mut dyn oblikovati_automation::PartViewDisplayAccess>,
-    ) -> Result<usize, String> {
-        let editing = self.sketch_inspection_edit();
-        let host = owner_host::borrowed_host(
-            &mut self.files,
-            &mut self.guids,
-            &self.version,
-            &mut self.factory,
-            &mut self.part_scenes,
-            &self.sketch_construction,
-            &mut self.window_captures,
-        )
-        .with_drawing_views(&self.drawing_projection_access)
-        .with_sketch_edit(editing)
-        .with_marking_menus(&mut self.marking_menus)
-        .with_keymap(&mut self.keymap)
-        .with_color_schemes(&mut self.color_schemes)
-        .with_startup_projection(self.sketch_options.auto_project_origin);
-        let host = match self.part_store.as_mut() {
-            Some(store) => host.with_part_preferences(store.as_mut()),
-            None => host,
-        };
-        let host = match self.marking_store.as_mut() {
-            Some(store) => host.with_marking_store(store.as_mut()),
-            None => host,
-        };
-        let host = match self.keymap_store.as_mut() {
-            Some(store) => host.with_keymap_store(store.as_mut()),
-            None => host,
-        };
-        let host = match &self.extrusion_access {
-            Some(backend) => host.with_extrusion(backend),
-            None => host,
-        };
-        let host = match &self.fillet_access {
-            Some(backend) => host.with_fillet(backend),
-            None => host,
-        };
-        let host = match &self.themes {
-            Some(library) => host.with_themes(library),
-            None => host,
-        };
-        let host = match display {
-            Some(display) => host.with_part_view_display(display),
-            None => host,
-        };
-        self.dispatch
-            .drain(budget, &host)
-            .map_err(|error| error.to_string())
-    }
 }
 #[path = "owner_themes.rs"]
 mod application_themes;
@@ -478,6 +415,8 @@ pub(crate) mod owner_extrusion;
 mod owner_extrusion_preview;
 #[path = "owner_host.rs"]
 mod owner_host;
+#[path = "owner_poll.rs"]
+mod owner_poll;
 #[path = "owner_prompts.rs"]
 mod owner_prompts;
 #[path = "owner_shortcuts.rs"]

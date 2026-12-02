@@ -74,7 +74,7 @@ pub struct HeadSceneUpdate {
 }
 #[derive(Default)]
 pub(crate) struct DesktopPartScenes {
-    producer_digest: Option<Result<String, String>>,
+    producer_digest: crate::assembly_producer::AsyncProducerDigest,
     source: Option<assembly::SceneSource>,
     scene_failure: Option<(u64, u64, String)>,
     presentation_invalidated: bool,
@@ -95,18 +95,30 @@ pub(crate) struct DesktopPartScenes {
 impl DesktopPartScenes {
     #[cfg(test)]
     pub(crate) fn set_test_producer_digest(&mut self, digest: Result<String, String>) {
-        self.producer_digest = Some(digest);
+        self.producer_digest.set_test_result(digest);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_test_producer_loader(
+        &mut self,
+        loader: impl FnOnce() -> Result<String, String> + Send + 'static,
+    ) {
+        self.producer_digest.set_test_loader(loader);
     }
 
     #[cfg(test)]
     pub(crate) fn has_assembly_producer_digest(&self) -> bool {
-        self.producer_digest.is_some()
+        self.producer_digest.is_started()
+    }
+
+    pub(crate) fn assembly_producer_mut(
+        &mut self,
+    ) -> &mut crate::assembly_producer::AsyncProducerDigest {
+        &mut self.producer_digest
     }
 
     pub(crate) fn assembly_producer_digest(&mut self) -> Result<String, String> {
-        self.producer_digest
-            .get_or_insert_with(crate::assembly_producer::current_executable_digest)
-            .clone()
+        self.producer_digest.blocking_get()
     }
 
     pub(crate) fn sketch_continuity_resolver<
