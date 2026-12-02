@@ -36,6 +36,8 @@ mod replace_face_replay;
 mod ruled_surface_replay;
 #[path = "sculpt_replay.rs"]
 mod sculpt_replay;
+#[path = "seam_split_replay.rs"]
+mod seam_split_replay;
 #[path = "shell_v2.rs"]
 mod shell_v2;
 #[path = "simplify_replay.rs"]

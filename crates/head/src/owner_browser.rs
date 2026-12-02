@@ -271,7 +271,7 @@ fn populate_browser(
                     distance,
                     second_distance,
                     direction: definition.direction(),
-                    taper: prism_taper_expression(snapshot, definition),
+                    taper: prism_taper_expression(snapshot, feature, definition),
                 },
             ))
         })
@@ -280,6 +280,9 @@ fn populate_browser(
 }
 fn prism_taper_expression(
     snapshot: &oblikovati_model::history::DocumentSnapshot,
+    feature: &oblikovati_model::feature::AuthoredFeature<
+        oblikovati_model::feature::part::PartFeatureDefinition,
+    >,
     definition: &oblikovati_model::feature::sketch_prism::SketchPrismDefinition,
 ) -> Option<String> {
     use oblikovati_model::feature::sketch_prism::SketchPrismDirection;
@@ -299,7 +302,18 @@ fn prism_taper_expression(
     let radians = match definition.taper() {
         Some(source) => {
             if let Some(id) = source.parameter_id() {
-                return parameters.get(id).map(|parameter| parameter.name.clone());
+                let parameter = parameters.get(id)?;
+                return Some(
+                    if feature
+                        .owned_scalars()
+                        .iter()
+                        .any(|binding| binding.parameter == id)
+                    {
+                        parameter.source.clone()
+                    } else {
+                        parameter.name.clone()
+                    },
+                );
             }
             source.resolve(parameters).ok()?
         }
