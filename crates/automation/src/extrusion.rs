@@ -12,7 +12,7 @@ use oblikovati_model::{
             PrismBoolean, SketchPrismDefinition, SketchPrismDirection, SketchPrismExtent,
             SketchPrismOutput, SketchPrismSelection,
         },
-        work_geometry::{DatumLength, WorkGeometryEvaluation},
+        work_geometry::{DatumAngle, DatumLength, WorkGeometryEvaluation},
     },
     history::{DocumentSnapshot, RecipeReservations},
     identity::DocumentGuid,
@@ -42,6 +42,7 @@ pub use wire_args::ExtrudeArgs;
 
 pub(super) const DISTANCE_ROLE: &str = "distance";
 pub(super) const SECOND_DISTANCE_ROLE: &str = "distance-b";
+pub(super) const TAPER_ROLE: &str = "taper";
 
 /// A current named result prefix for certified extrusion validation.
 pub type ExtrudeReplayPrefix = oblikovati_session::OwnedPartReplay;
@@ -173,6 +174,7 @@ pub struct PreparedExtrusion {
     definition: SketchPrismDefinition,
     owned_distance: Option<String>,
     owned_second_distance: Option<String>,
+    owned_taper: Option<String>,
 }
 impl PreparedExtrusion {
     /// Create the feature on a caller-owned candidate; example: `prepared.create(candidate, ids)?`.
@@ -185,12 +187,17 @@ impl PreparedExtrusion {
         let first = self
             .owned_distance
             .as_deref()
-            .map(|source| insert_owned_distance(candidate, ids, source))
+            .map(|source| insert_owned_scalar(candidate, ids, source, Dimension::Length))
             .transpose()?;
         let second = self
             .owned_second_distance
             .as_deref()
-            .map(|source| insert_owned_distance(candidate, ids, source))
+            .map(|source| insert_owned_scalar(candidate, ids, source, Dimension::Length))
+            .transpose()?;
+        let taper = self
+            .owned_taper
+            .as_deref()
+            .map(|source| insert_owned_scalar(candidate, ids, source, Dimension::Angle))
             .transpose()?;
         let is_directional = matches!(
             definition.extent(),
@@ -217,10 +224,19 @@ impl PreparedExtrusion {
                     .map_err(api_error)?;
             }
         }
+        if let Some(parameter) = taper {
+            definition = definition
+                .with_taper(Some(DatumAngle::parameter(parameter)))
+                .map_err(api_error)?;
+        }
         let feature = candidate
             .create_sketch_prism(&self.name, definition, ids)
             .map_err(api_error)?;
-        for (role, parameter) in [(DISTANCE_ROLE, first), (SECOND_DISTANCE_ROLE, second)] {
+        for (role, parameter) in [
+            (DISTANCE_ROLE, first),
+            (SECOND_DISTANCE_ROLE, second),
+            (TAPER_ROLE, taper),
+        ] {
             if let Some(parameter) = parameter {
                 candidate
                     .work_geometry
@@ -232,15 +248,16 @@ impl PreparedExtrusion {
     }
 }
 
-fn insert_owned_distance(
+fn insert_owned_scalar(
     candidate: &mut DocumentSnapshot,
     ids: &mut RecipeReservations<'_>,
     source: &str,
+    dimension: Dimension,
 ) -> Result<u64, Error> {
     let parameter = ids.allocate().map_err(api_error)?;
     candidate
         .parameters
-        .insert_auto_model_scalar(parameter, source, Dimension::Length)
+        .insert_auto_model_scalar(parameter, source, dimension)
         .map_err(api_error)?;
     Ok(parameter)
 }
@@ -329,6 +346,9 @@ fn prepare_prism(
             let taper = (!input.taper.trim().is_empty())
                 .then(|| crate::move_body::angle(snapshot, &input.taper, "Extrude Taper A"))
                 .transpose()?;
+            let owned_taper = taper
+                .filter(|angle| angle.parameter_id().is_none())
+                .map(|_| input.taper.trim().to_owned());
             let definition =
                 SketchPrismDefinition::directional(sketch, primary, direction, first, second)
                     .and_then(|def| def.with_taper(taper))
@@ -338,6 +358,7 @@ fn prepare_prism(
                 definition,
                 owned_distance: parsed_extent.owned_first_scalar,
                 owned_second_distance: parsed_extent.owned_second_scalar,
+                owned_taper,
             }
         }
         Some(extent) => {
@@ -350,6 +371,7 @@ fn prepare_prism(
                     .map_err(api_error)?,
                 owned_distance: None,
                 owned_second_distance: None,
+                owned_taper: None,
             }
         }
         None => prepare_distance_prism(
@@ -407,6 +429,9 @@ fn prepare_distance_prism(
     let taper = (!input.taper.trim().is_empty())
         .then(|| crate::move_body::angle(snapshot, &input.taper, "Extrude Taper A"))
         .transpose()?;
+    let owned_taper = taper
+        .filter(|angle| angle.parameter_id().is_none())
+        .map(|_| input.taper.trim().to_owned());
     let definition = match second {
         Some(depth) => definition.with_second_depth(depth),
         None => definition.with_direction(direction),
@@ -419,6 +444,7 @@ fn prepare_distance_prism(
         definition,
         owned_distance,
         owned_second_distance,
+        owned_taper,
     })
 }
 
