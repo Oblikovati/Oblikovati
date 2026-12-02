@@ -145,7 +145,15 @@ fn circular_dimension_domains_and_references_are_named_atomic_errors() {
             parameter: 3,
         },
     );
-    for expression in ["0 cm", "-1 cm", "1 deg"] {
+    parameters.set_expression(3, "0 cm").unwrap();
+    assert!(
+        diameter
+            .solve(&parameters, SolveOptions::default(), || false)
+            .unwrap_err()
+            .to_string()
+            .contains("parameter 3")
+    );
+    for expression in ["-1 cm", "1 deg"] {
         parameters.set_expression(3, expression).unwrap();
         for sketch in [&arc_length, &diameter] {
             assert!(
