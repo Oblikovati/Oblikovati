@@ -122,6 +122,8 @@ fn collect_neighbor_clips(
     let mut ext_lo = 0.0_f64;
     let mut ext_hi = 0.0_f64;
     let max_shift = item.h_far.abs() * tan_draft;
+    let h_lo = item.h_far.min(0.0);
+    let h_hi = item.h_far.max(0.0);
 
     let mut exp = Explorer::new(&item.face, ShapeEnum::Edge, ShapeEnum::Shape).ok()?;
     while exp.more() {
@@ -134,6 +136,10 @@ fn collect_neighbor_clips(
                 let Ok(nb_face) = topods::face(nb_shape) else {
                     continue;
                 };
+                let nb_pts = face_sample_points(&nb_face, frame);
+                if !overlaps_h_slab(&nb_pts, h_lo, h_hi) {
+                    continue;
+                }
                 let nb_clip =
                     if let Some(j) = analyzed.iter().position(|a| a.face.is_same(&nb_face)) {
                         drafted_clip_surface(&analyzed[j].geom, tan_draft)
@@ -148,8 +154,7 @@ fn collect_neighbor_clips(
                         let Ok(tr) = s_live.transformed(loc.transformation()) else {
                             continue;
                         };
-                        let verts = face_sample_points(&nb_face, frame);
-                        match classify_lateral_surface(&tr.into_cast(), ori, &verts, frame) {
+                        match classify_lateral_surface(&tr.into_cast(), ori, &nb_pts, frame) {
                             Some(g) => original_clip_surface(&g),
                             None => continue,
                         }
@@ -163,7 +168,6 @@ fn collect_neighbor_clips(
                     0.5 * (p1.y() + p2.y()),
                     0.5 * (p1.z() + p2.z()),
                 ]);
-                let nb_pts = face_sample_points(&nb_face, frame);
                 let nb_avg = avg_2d(&nb_pts);
                 let to_nb = [nb_avg[0] - e_mid[0], nb_avg[1] - e_mid[1]];
                 let n_item = outward_2d_at(&item.geom, [e_mid[0], e_mid[1]]);
@@ -271,6 +275,15 @@ fn outward_2d_at(geom: &LateralGeom, pt: [f64; 2]) -> [f64; 2] {
             [s * dx / len, s * dy / len]
         }
     }
+}
+
+fn overlaps_h_slab(pts: &[[f64; 3]], h_lo: f64, h_hi: f64) -> bool {
+    if pts.is_empty() {
+        return false;
+    }
+    let nb_lo = pts.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+    let nb_hi = pts.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
+    nb_hi.min(h_hi) - nb_lo.max(h_lo) > 1e-3
 }
 
 fn avg_2d(pts: &[[f64; 3]]) -> [f64; 2] {
