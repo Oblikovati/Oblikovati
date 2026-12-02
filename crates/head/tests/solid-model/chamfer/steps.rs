@@ -3,6 +3,7 @@
 mod bridge_modes_steps;
 mod bridge_steps;
 mod partial_and_layout;
+mod screw_head_chamfer;
 pub(super) mod setup;
 
 use super::super::*;
