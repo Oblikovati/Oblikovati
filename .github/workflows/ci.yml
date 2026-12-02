@@ -36,6 +36,10 @@ jobs:
           ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
           fetch-depth: 0
+      - name: Reclaim unused runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/.ghcup
+          df -h /
       - uses: ./.github/actions/setup
         with:
           quality: 'true'

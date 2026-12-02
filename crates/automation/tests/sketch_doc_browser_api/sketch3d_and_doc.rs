@@ -164,9 +164,14 @@ fn sketch3d_advanced_methods_roundtrip() {
     assert!((rp3.area - 2.0).abs() < 1e-6);
 }
 
+#[cfg(windows)]
+const W2C_DOC_PATH: &str = r"C:\fixtures\w2c_doc.obk";
+#[cfg(not(windows))]
+const W2C_DOC_PATH: &str = "/fixtures/w2c_doc.obk";
+
 #[test]
 fn documents_files_work_surfaces_and_browser_panes() {
-    let doc_path = "/fixtures/w2c_doc.obk";
+    let doc_path = W2C_DOC_PATH;
     let (mut files, mut guids, doc_id) = part_workspace(doc_path);
     let client = Client::new(FileHost::new(&mut files, &mut guids, "test"));
 
