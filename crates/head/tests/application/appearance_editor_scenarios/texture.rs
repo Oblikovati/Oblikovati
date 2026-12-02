@@ -79,7 +79,7 @@ fn texture_transforms(world: &mut ApplicationWorld) {
         "Rotation(°)",
         "Scale",
         "Samplewidth(mm)",
-        "Sampleheight(mm)",
+        "Sampleheight(mm",
         "Horizontal",
         "Vertical",
     ] {

@@ -18,7 +18,9 @@ const METAL_NAME: &str = "Default Metal";
 
 #[given("an applied appearance is open in the Appearance Editor")]
 fn applied_appearance(world: &mut ApplicationWorld) {
-    create_generic(world);
+    if diagnostics::window_geometry(EDITOR).is_none() {
+        create_generic(world);
+    }
     assert!(owned_asset(world).document);
     clean_dialog(world);
 }

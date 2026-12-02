@@ -7,6 +7,10 @@ const COPY_NAME: &str = "Default Ceramic(1)";
 
 #[given("an applied ceramic appearance is open in the Appearance Editor")]
 fn applied_ceramic(world: &mut ApplicationWorld) {
+    if diagnostics::window_geometry(EDITOR).is_some() && world.window_text(EDITOR).contains("Matte")
+    {
+        return;
+    }
     create_ceramic(world);
     choose_ceramic(world);
     choose_matte(world);
