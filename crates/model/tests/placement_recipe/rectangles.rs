@@ -57,9 +57,7 @@ fn rectangles_refuse_collapsed_edges_and_nonfinite_placements_before_commit() {
     }
 }
 
-#[allow(dead_code)]
-#[path = "../common/document_snapshot.rs"]
-mod document_snapshot;
+use crate::document_snapshot;
 pub(super) fn recipe_history(
     recipe: &SketchPlacementRecipe,
     locks: &[Option<oblikovati_model::history::SketchPlacementFieldLock>],

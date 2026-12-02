@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // This model suite uses the common authored inputs without loading kernel test helpers.
-#[allow(dead_code)]
-#[path = "../../../test-utilities/rust/selected_sketch_prism.rs"]
-mod fixture;
+use crate::selected_sketch_prism as fixture;
 use fixture::*;
 use oblikovati_model::{
     feature::{

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::project_paths;
 use oblikovati_persistence::{
     atomic::{AtomicFiles, NativeAtomicFiles, StagedFile},
     load::PackageFileReader,
@@ -6,8 +7,6 @@ use oblikovati_persistence::{
         ProjectConfiguration, create_project_file, read_project_file, write_project_file,
     },
 };
-#[path = "support/project_paths.rs"]
-mod project_paths;
 use project_paths::native_project_fixture_root as root;
 use std::{cell::RefCell, io, path::Path, rc::Rc};
 

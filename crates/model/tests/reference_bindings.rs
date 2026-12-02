@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#[allow(dead_code)]
-#[path = "../../../test-utilities/rust/selected_sketch_prism.rs"]
-mod fixture;
-#[path = "reference/support.rs"]
-mod support;
+use crate::reference_support as support;
+use crate::selected_sketch_prism as fixture;
 use oblikovati_model::{
     history::DocumentEditHistory,
     identity::{
