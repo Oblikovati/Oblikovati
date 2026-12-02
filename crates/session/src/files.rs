@@ -19,6 +19,8 @@ mod error;
 mod history_restore;
 mod name;
 pub use name::derive_document_title;
+mod occurrence_identity;
+pub use occurrence_identity::ResolvedOccurrence;
 mod open;
 mod project;
 mod project_assets;

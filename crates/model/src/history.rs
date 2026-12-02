@@ -139,7 +139,7 @@ pub struct DocumentSnapshot {
 /// Bind an immutable recipe to storage before its save identity is prepared.
 pub trait DocumentSnapshotTarget: crate::identity::DocumentSaveTarget {
     /// Prepare without replacing storage; return the exact candidate recipe digest.
-    /// Example: `let digest = target.prepare(&snapshot, table_mark, parameter_mark, sketch_marks, feature_mark)?;` before identity preparation.
+    /// Example: `let digest = target.prepare(&snapshot, table_mark, parameter_mark, sketch_marks, feature_mark, occurrence_mark)?;` before identity preparation.
     fn prepare(
         &mut self,
         snapshot: &DocumentSnapshot,
@@ -147,9 +147,9 @@ pub trait DocumentSnapshotTarget: crate::identity::DocumentSaveTarget {
         parameter_high_water: u64,
         sketch_marks: SketchReservationMarks,
         feature_high_water: u64,
+        occurrence_high_water: u64,
     ) -> Result<Option<crate::identity::RecipeDigest>, Self::Failure>;
 }
-
 /// A command can reserve identities but cannot replace or rewind the document allocator.
 pub struct RecipeReservations<'a> {
     ids: &'a mut RecipeIdAllocator,

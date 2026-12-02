@@ -237,6 +237,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
             feature_mark,
             sketch_marks,
             prepared.restored.derived_high_water,
+            prepared.occurrence_high_water,
         )?;
         let registration = self
             .workspace

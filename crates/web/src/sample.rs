@@ -50,7 +50,7 @@ pub fn sample_prism_package(name: &str) -> Result<DocumentPackage, String> {
         dimension_names: Default::default(),
     };
     let digest = target
-        .prepare(&snapshot, 0, 3, marks, 1)
+        .prepare(&snapshot, 0, 3, marks, 1, 0)
         .map_err(|err| format!("sample part prepare: {err}"))?;
     let saved_identity = identity
         .prepare_save(digest, "0.1.0-web", &mut guids)

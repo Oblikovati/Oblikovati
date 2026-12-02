@@ -376,8 +376,8 @@ fn canonical_assembly_api_keeps_occurrence_ids_through_edits_and_history() {
         .unwrap()
         .occurrences
         .unwrap();
-    assert_eq!((rows[0].id, rows[0].part_number.as_str()), (1, "B"));
-    assert_eq!((rows[1].id, rows[1].part_number.as_str()), (2, "A"));
+    assert_eq!((rows[0].id, rows[0].part_number.as_str()), (2, "B"));
+    assert_eq!((rows[1].id, rows[1].part_number.as_str()), (1, "A"));
     files
         .commands(root)
         .unwrap()
