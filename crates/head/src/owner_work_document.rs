@@ -53,24 +53,18 @@ macro_rules! desktop_document_work {
             &mut self,
             request: &oblikovati_api::wire::OpenDocumentArgs,
         ) -> Result<bool, String> {
-            let opened = oblikovati_api::client::Client::new(self.document_host())
-                .documents()
-                .open(request)
-                .map_err(|cause| cause.to_string())?;
-            self.begin_document_loading(&request.full_document_name);
-            if let Ok(session) = self.files.workspace().session(opened.id) {
-                self.sketch_memory.image.resolve_link =
-                    crate::owner::sketch_tools_gui::sketch_image::props::check_missing_linked_images(
-                        session.snapshot(),
-                        std::path::Path::new(&request.full_document_name),
-                    );
+            let _ = self.part_scenes.assembly_producer_mut().poll();
+            if request.express
+                && !request.full_document_name.is_empty()
+                && !request.defer_content
+                && !self.part_scenes.assembly_producer_mut().is_ready()
+            {
+                self.ensure_assembly_producer_started();
+                self.pending_express_opens.push_back(request.clone());
+                self.begin_document_loading(&request.full_document_name);
+                return Ok(true);
             }
-            self.note_recent_file(&request.full_document_name);
-            self.command_notice = Some(DesktopCommandNotice::DocumentOpened {
-                document: opened.id,
-                path: request.full_document_name.clone(),
-            });
-            Ok(true)
+            self.complete_gui_open_document(request)
         }
         fn open_deferred_drawing_from_gui(&mut self, path: &str) -> Result<bool, String> {
             let document = self
