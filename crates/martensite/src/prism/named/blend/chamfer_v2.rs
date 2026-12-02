@@ -85,7 +85,16 @@ fn build_chamfer_v2_candidate(
     }
     let (shape, copied) = input.copy_body_and_sources("chamfer v2 input")?;
     let (result_shape, history_records) = construct_chamfer_v2(&shape, &copied, edges, resolved)?;
-    Ok(input.into_candidate(history, document, result_shape, history_records, None))
+    let achieved = diagnostics::check_blend_tolerance_budget(
+        &shape,
+        &result_shape,
+        input.resolution,
+        &copied,
+        edges,
+        "chamfer",
+        resolved.distance,
+    )?;
+    Ok(input.into_candidate(history, document, result_shape, history_records, achieved))
 }
 
 fn construct_chamfer_v2(
