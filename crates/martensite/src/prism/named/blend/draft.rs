@@ -29,19 +29,8 @@ impl NamedPrismSnapshot {
         document: DocumentGuid,
         request: &DraftRequest<'_>,
     ) -> Result<BlendCandidate, String> {
-        let source = self.blend_sources(history, document)?;
-        let body = self.body_reference_key(history, document)?.to_vec();
         build_draft_candidate(
-            BlendInputTopology {
-                body: &self.snapshot.shape,
-                source,
-                source_bodies: vec![body.clone()],
-                body_parent: body.clone(),
-                primary_body: body,
-                inherited_deleted: Vec::new(),
-                inherited_splits: Default::default(),
-                resolution: self.certification.as_ref().map(|value| value.resolution),
-            },
+            self.blend_input_topology(history, document)?,
             history,
             document,
             request,
@@ -50,16 +39,13 @@ impl NamedPrismSnapshot {
 }
 
 pub(super) fn build_draft_candidate(
-    input: BlendInputTopology<'_>,
+    mut input: BlendInputTopology<'_>,
     history: &DocumentEditHistory,
     document: DocumentGuid,
     request: &DraftRequest<'_>,
 ) -> Result<BlendCandidate, String> {
     validate_draft_inputs(&input.source, request)?;
-    let mut copier = crate::checked_shape::copy_shape(input.body, "draft input")
-        .map_err(|cause| cause.to_string())?;
-    let sources = copy_named_sources(&mut copier, input.source)?;
-    let body = copier.shape().map_err(|cause| cause.to_string())?.clone();
+    let (body, sources) = input.copy_body_and_sources("draft input")?;
 
     let (pull_origin, mut pull_vec) = if !request.pull_direction.is_empty() {
         let pull_shape = named_face_source(&sources, request.pull_direction, "pull direction")?;
@@ -153,20 +139,7 @@ pub(super) fn build_draft_candidate(
         None
     };
     let records = draft_history_records(&maker, &sources)?;
-    Ok(BlendCandidate {
-        resolution: input.resolution,
-        achieved_tolerance: achieved,
-        shape,
-        history: records,
-        source_bodies: input.source_bodies,
-        body_parent: input.body_parent,
-        primary_body: input.primary_body,
-        inherited_deleted: input.inherited_deleted,
-        inherited_splits: input.inherited_splits,
-        document,
-        scope: history.evaluation_scope(),
-        cached_properties: None,
-    })
+    Ok(input.into_candidate(history, document, shape, records, achieved))
 }
 
 fn resolve_neutral_plane(

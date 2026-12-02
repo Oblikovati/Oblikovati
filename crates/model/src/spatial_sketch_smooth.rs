@@ -20,25 +20,15 @@ pub struct SpatialSketchSmoothConstraint {
     pub hidden: bool,
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot as dot3;
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use crate::vec3::sub as sub3;
 
-fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
+use crate::vec3::add as add3;
 
-fn scale3(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
-}
+use crate::vec3::scale as scale3;
 
-fn norm3(v: [f64; 3]) -> f64 {
-    dot3(v, v).sqrt()
-}
+use crate::vec3::norm as norm3;
 
 fn normalize3(v: [f64; 3], label: &str) -> Result<[f64; 3], String> {
     if !v.iter().all(|c| c.is_finite()) {
@@ -124,37 +114,13 @@ impl SpatialSketch {
 
     /// Replace points and Smooth (G2) constraints while preserving all other sketch geometry.
     pub fn with_points_and_smooth_constraints(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         smooth_constraints: Vec<SpatialSketchSmoothConstraint>,
     ) -> Result<Self, String> {
-        let on_face = self.on_face_constraints;
-        let dimensions = self.dimensions;
-        let mut built = Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )?;
-        built.set_validated_on_face_constraints(on_face)?;
-        built.set_validated_dimensions(dimensions)?;
-        built.set_validated_smooth_constraints(smooth_constraints)?;
-        Ok(built)
+        self.points = points;
+        self.smooth_constraints = smooth_constraints;
+        self.rebuild_validated()
     }
 
     pub(super) fn set_validated_smooth_constraints(

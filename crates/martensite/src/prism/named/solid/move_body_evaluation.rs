@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Replay a named rigid body replacement (#4097).
+use super::eval_helpers::kernel_refusal;
 use super::*;
 use oblikovati_model::feature::move_body::ResolvedBodyMotion;
 impl CertifiedNamedSolidEvaluator<'_> {
@@ -12,20 +13,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let operations: Vec<_> = motions.iter().map(to_rigid_motion).collect();
         let candidate = body
             .rigid_candidate(self.history, self.document, &operations)
-            .map_err(|message| {
-                PartFeatureFailure::Kernel(
-                    Phase::MoveBody
-                        .refused(Kind::InvalidResult, Entity::Body, message)
-                        .for_feature(feature),
-                )
-            })?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        let result = NamedSolid::Derived(Box::new(named));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+            .map_err(|message| kernel_refusal(Phase::MoveBody, feature, message))?;
+        self.finalize_candidate_with_ref_error(feature, body, candidate)
     }
 }
 

@@ -215,41 +215,13 @@ impl SpatialSketch {
 
     /// Replace points and Equation Curves while preserving all other sketch geometry.
     pub fn with_points_and_equation_curves(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         equation_curves: Vec<SpatialSketchEquationCurve>,
     ) -> Result<Self, String> {
-        let on_face = self.on_face_constraints;
-        let smooth = self.smooth_constraints;
-        let dimensions = self.dimensions;
-        let curves_on_face = self.curves_on_face;
-        let mut built = Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )?;
-        built.set_validated_on_face_constraints(on_face)?;
-        built.set_validated_smooth_constraints(smooth)?;
-        built.set_validated_dimensions(dimensions)?;
-        built.set_validated_curves_on_face(curves_on_face)?;
-        built.set_validated_equation_curves(equation_curves)?;
-        Ok(built)
+        self.points = points;
+        self.equation_curves = equation_curves;
+        self.rebuild_validated()
     }
 
     pub(super) fn set_validated_equation_curves(

@@ -5,8 +5,7 @@ mod helpers;
 
 use self::helpers::{
     body_resolution, build_reflected_draft, find_reflected_blend_edges, fuse_shapes,
-    mirror_failure, mirror_transform, prior_non_body_keys, reflect_solid_shape,
-    reflect_surface_shell,
+    mirror_failure, mirror_transform, reflect_solid_shape, reflect_surface_shell,
 };
 use super::*;
 use oblikovati_model::{
@@ -16,10 +15,7 @@ use oblikovati_model::{
             MirrorComputeMethod, MirrorSolidOperation, ResolvedMirrorFeature,
             ResolvedMirrorFeatureKind, ResolvedMirrorPlane, ResolvedMirrorSolid,
         },
-        sketch_emboss::EmbossType,
-        sketch_prism::{PrismBoolean, ResolvedSketchPrism},
     },
-    history::ResolvedDocumentSketch,
     identity::SemanticReferenceName,
 };
 
@@ -66,7 +62,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 .body_reference_key(self.history, self.document)
                 .map_err(PartFeatureFailure::BodyReference)?
                 .to_vec();
-            let deleted = prior_non_body_keys(solid, self.history, self.document, &primary_body)
+            let deleted = solid
+                .prior_non_body_keys(self.history, self.document, &primary_body)
                 .map_err(failure)?;
             let topology = BlendNamedTopology::from_derived_preserving_body(
                 self.history,
@@ -174,50 +171,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if compute_method == MirrorComputeMethod::Adjust {
             return Err(failure(ADJUST_FAILURE_MSG.into()));
         }
-        let (signed_depth, operation) = match emboss.emboss_type {
-            EmbossType::EmbossFromFace => (
-                if emboss.direction_reversed {
-                    -emboss.depth
-                } else {
-                    emboss.depth
-                },
-                PrismBoolean::Join,
-            ),
-            EmbossType::EngraveFromFace => (
-                if emboss.direction_reversed {
-                    emboss.depth
-                } else {
-                    -emboss.depth
-                },
-                PrismBoolean::Cut,
-            ),
-            EmbossType::EmbossEngraveFromPlane => {
-                return Err(failure(ADJUST_FAILURE_MSG.into()));
-            }
-        };
-        let body_parent = body
-            .body_reference_key(self.history, self.document)
-            .map_err(PartFeatureFailure::BodyReference)?
-            .to_vec();
-        let prism = self
-            .prism
-            .as_mut()
-            .ok_or_else(|| failure("expected certified prism replay".into()))?;
-        let seed = prism
-            .evaluate_prism(
-                source,
-                ResolvedSketchPrism {
-                    sketch: ResolvedDocumentSketch { ..emboss.sketch },
-                    sweep_start: emboss.sketch.plane,
-                    selection: emboss.selection,
-                    additional_outputs: &[],
-                    displacement: [0., 0., signed_depth],
-                    taper_radians: emboss.taper,
-                    symmetric: false,
-                    flip_side_to_cut: false,
-                },
-            )
-            .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;
+        let (body_parent, seed, operation) =
+            self.evaluate_emboss_seed(feature, body, source, emboss, ADJUST_FAILURE_MSG)?;
         let marker = SemanticReferenceName::new(
             self.document,
             feature.0,
@@ -239,16 +194,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 &marker,
             )
             .map_err(failure)?;
-        let result = body
-            .extrusion_boolean_tools(self.history, self.document, vec![tool], operation)
-            .map_err(|cause| failure(format!("mirror emboss {operation}: {cause}")))?
-            .with_body_parent(&body_parent)
-            .name_topology(self.history, self.document, feature)
-            .map_err(failure)?;
-        let result = NamedSolid::Derived(Box::new(result));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.apply_boolean_pattern_tools(
+            feature,
+            body,
+            &body_parent,
+            vec![tool],
+            operation,
+            "mirror emboss",
+        )
     }
 
     fn evaluate_mirror_chamfer(
@@ -275,7 +228,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if compute_method == MirrorComputeMethod::Adjust {
             return Err(mirror_failure(feature, ADJUST_FAILURE_MSG.into()));
         }
-        self.preserve_body_for_mirror(feature, body)
+        self.preserve_body_identity(feature, body)
     }
 
     fn evaluate_mirror_fillet(
@@ -302,7 +255,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if compute_method == MirrorComputeMethod::Adjust {
             return Err(mirror_failure(feature, ADJUST_FAILURE_MSG.into()));
         }
-        self.preserve_body_for_mirror(feature, body)
+        self.preserve_body_identity(feature, body)
     }
 
     fn evaluate_mirror_draft(
@@ -323,28 +276,6 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if compute_method == MirrorComputeMethod::Adjust {
             return Err(mirror_failure(feature, ADJUST_FAILURE_MSG.into()));
         }
-        self.preserve_body_for_mirror(feature, body)
-    }
-
-    fn preserve_body_for_mirror(
-        &self,
-        feature: FeatureId,
-        body: &NamedSolid,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause: String| mirror_failure(feature, cause);
-        let candidate = body
-            .rigid_candidate(
-                self.history,
-                self.document,
-                &[crate::RigidMotion::Translation([0.0, 0.0, 0.0])],
-            )
-            .map_err(failure)?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        let result = NamedSolid::Derived(Box::new(named));
-        self.verify_result_lineage(body, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.preserve_body_identity(feature, body)
     }
 }

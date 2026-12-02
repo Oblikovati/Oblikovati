@@ -161,8 +161,11 @@ fn solver_moves_occurrence_and_detects_angle_conflict() {
     assert!(solver::detect_relationship_conflict(&[flush, mate], &angle).is_some());
 }
 
-#[test]
-fn constraint_set_reference_acceptance_accepts_only_distinct_ucs() {
+fn ucs_fixtures() -> (
+    AssemblyConstraintRef,
+    AssemblyConstraintRef,
+    AssemblyConstraintRef,
+) {
     let asm_ucs = AssemblyConstraintRef::AssemblyUcs {
         name: "UCS1".into(),
         origin: [0.0, 0.0, 0.0],
@@ -170,22 +173,24 @@ fn constraint_set_reference_acceptance_accepts_only_distinct_ucs() {
         y_dir: [0.0, 1.0, 0.0],
         z_dir: [0.0, 0.0, 1.0],
     };
-    let occ2_ucs = AssemblyConstraintRef::OccurrenceUcs {
-        occurrence: "LayoutComponent:2".into(),
+    let occ_ucs = |occurrence: &str| AssemblyConstraintRef::OccurrenceUcs {
+        occurrence: occurrence.into(),
         name: "UCS1".into(),
         origin: [0.0, 0.0, 0.0],
         x_dir: [0.0, 1.0, 0.0],
         y_dir: [-1.0, 0.0, 0.0],
         z_dir: [0.0, 0.0, 1.0],
     };
-    let occ1_ucs = AssemblyConstraintRef::OccurrenceUcs {
-        occurrence: "LayoutComponent:1".into(),
-        name: "UCS1".into(),
-        origin: [0.0, 0.0, 0.0],
-        x_dir: [0.0, 1.0, 0.0],
-        y_dir: [-1.0, 0.0, 0.0],
-        z_dir: [0.0, 0.0, 1.0],
-    };
+    (
+        asm_ucs,
+        occ_ucs("LayoutComponent:2"),
+        occ_ucs("LayoutComponent:1"),
+    )
+}
+
+#[test]
+fn constraint_set_reference_acceptance_accepts_only_distinct_ucs() {
+    let (asm_ucs, occ2_ucs, occ1_ucs) = ucs_fixtures();
     let face = AssemblyConstraintRef::OccurrencePlanarFace {
         occurrence: "LayoutComponent:2".into(),
         face_id: "TopFace".into(),
@@ -242,29 +247,7 @@ fn constraint_set_reference_acceptance_accepts_only_distinct_ucs() {
 #[test]
 fn constraint_set_expands_three_flushes_and_solves_rotation_and_mixed_suppression() {
     use crate::assembly::AssemblyOccurrenceRecipe;
-    let asm_ucs = AssemblyConstraintRef::AssemblyUcs {
-        name: "UCS1".into(),
-        origin: [0.0, 0.0, 0.0],
-        x_dir: [1.0, 0.0, 0.0],
-        y_dir: [0.0, 1.0, 0.0],
-        z_dir: [0.0, 0.0, 1.0],
-    };
-    let occ2_ucs = AssemblyConstraintRef::OccurrenceUcs {
-        occurrence: "LayoutComponent:2".into(),
-        name: "UCS1".into(),
-        origin: [0.0, 0.0, 0.0],
-        x_dir: [0.0, 1.0, 0.0],
-        y_dir: [-1.0, 0.0, 0.0],
-        z_dir: [0.0, 0.0, 1.0],
-    };
-    let occ1_ucs = AssemblyConstraintRef::OccurrenceUcs {
-        occurrence: "LayoutComponent:1".into(),
-        name: "UCS1".into(),
-        origin: [0.0, 0.0, 0.0],
-        x_dir: [0.0, 1.0, 0.0],
-        y_dir: [-1.0, 0.0, 0.0],
-        z_dir: [0.0, 0.0, 1.0],
-    };
+    let (asm_ucs, occ2_ucs, occ1_ucs) = ucs_fixtures();
     let mut next_id = 0u64;
     let mut alloc = || {
         next_id += 1;

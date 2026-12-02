@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Modify Split features (face splits and multi-body solid splits, #3918).
 use super::{
-    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure,
-    body_lineage::BodySlot,
-    body_resolution::{resolve_body_face, resolve_body_slot},
+    PartFeatureEvaluation, PartFeatureEvaluator, PartFeatureFailure, body_lineage::BodySlot,
+    body_resolution::resolve_body_slot,
 };
 use crate::{
-    document_sketch::{DocumentSketchId, SketchPlacement},
+    document_sketch::DocumentSketchId,
     feature::{
         FeatureId,
         hole::HoleOriginPlane,
@@ -72,11 +71,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             backend
                 .verify_body_reference(&result, definition.body())
                 .map_err(PartFeatureFailure::BodyReference)?;
-            self.body_lineage
-                .replace(slot, feature)
-                .map_err(PartFeatureFailure::BodyReference)?;
-            self.bodies.remove(&slot);
-            self.bodies.insert(feature.into(), result);
+            self.commit_replaced_body(slot, feature, result)?;
             return Ok(());
         }
         let slots: Vec<_> = (0..results.len())
@@ -120,33 +115,16 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         sketch_id: DocumentSketchId,
         entity: SketchEntityId,
     ) -> Result<ResolvedSplitCurve, String> {
-        let placed = snapshot
-            .sketches
-            .get(sketch_id)
-            .map_err(|cause| format!("split sketch {sketch_id:?}: {cause}"))?;
-        if let SketchPlacement::Face(face_ref) = placed.placement() {
-            let plane = resolve_body_face(&self.bodies, &self.body_lineage, backend, &face_ref)
-                .map_err(|cause| cause.to_string())?;
-            self.datums.insert_sketch_face(&face_ref, plane);
-        }
-        let resolved = snapshot
-            .require_converged_sketch_with_datums(sketch_id, &self.datums)
-            .map_err(|cause| format!("split sketch {sketch_id:?}: {cause}"))?;
+        let resolved =
+            self.resolve_converged_sketch_with_face(snapshot, backend, sketch_id, "split")?;
         let geometry = resolved.sketch.geometry();
         let plane = resolved.plane;
         if let Ok(line) = geometry.line(entity) {
-            let p0 = geometry
-                .point(line.endpoints[0])
-                .map_err(|cause| cause.to_string())?;
-            let p1 = geometry
-                .point(line.endpoints[1])
-                .map_err(|cause| cause.to_string())?;
-            let start = plane.to_model(p0.position).map_err(|c| c.to_string())?;
-            let end = plane.to_model(p1.position).map_err(|c| c.to_string())?;
+            let (start, end, plane_normal) = Self::resolve_sketch_line_3d(geometry, plane, line)?;
             return Ok(ResolvedSplitCurve::Line {
                 start,
                 end,
-                plane_normal: plane.normal(),
+                plane_normal,
             });
         }
         if let Ok(arc) = geometry.arc(entity) {

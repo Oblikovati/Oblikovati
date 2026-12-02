@@ -12,11 +12,6 @@ use martensite_tkg3d::{
     adaptor3d::Adaptor3dSurface,
     top_abs::{Orientation, ShapeEnum},
 };
-use martensite_tkmath::gp::Point3;
-use martensite_tktopalgo::{
-    brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPIMakeVertex},
-    brep_extrema::BRepExtremaDistShapeShape,
-};
 use oblikovati_model::{
     feature::mark::{MarkType, ResolvedMark},
     history::DocumentEditHistory,
@@ -210,22 +205,7 @@ fn farthest_face_projection(
 }
 
 fn project_point_to_face(point: [f64; 3], face: &Shape) -> Result<Option<(f64, [f64; 3])>, String> {
-    let mut vertex_maker = BRepBuilderAPIMakeVertex::new(Point3::new(point[0], point[1], point[2]))
-        .map_err(|cause| cause.to_string())?;
-    let vertex = vertex_maker
-        .shape()
-        .map_err(|cause| cause.to_string())?
-        .clone();
-    let extrema = BRepExtremaDistShapeShape::with_shapes(&vertex, face, Default::default())
-        .map_err(|cause| cause.to_string())?;
-    if !extrema.is_done() || extrema.nb_solution() == 0 {
-        return Ok(None);
-    }
-    let dist = extrema.value().map_err(|cause| cause.to_string())?;
-    let on_face = extrema
-        .point_on_shape2(1)
-        .map_err(|cause| cause.to_string())?;
-    Ok(Some((dist, [on_face.x(), on_face.y(), on_face.z()])))
+    crate::prism::named::face_geom_match::project_point_to_face(point, face)
 }
 
 fn face_normal_near(face: &Shape) -> Result<[f64; 3], String> {
@@ -280,22 +260,14 @@ fn append_ribbon_triangles(samples: &[([f64; 3], [f64; 3])], out: &mut Vec<Displ
     }
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use oblikovati_model::vec3::dot as dot3;
 
 fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
     let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     dot3(d, d).sqrt()
 }
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use oblikovati_model::vec3::cross as cross3;
 
 fn normalize3(v: [f64; 3]) -> [f64; 3] {
     let len = dot3(v, v).sqrt();
@@ -310,6 +282,7 @@ fn normalize3(v: [f64; 3]) -> [f64; 3] {
 mod tests {
     use super::*;
     use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox;
+    use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 
     #[test]
     fn box_connected_face_chain_reaches_all_six_faces() {

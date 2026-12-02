@@ -190,9 +190,7 @@ pub fn project_segment_onto_plane(
     Ok(vec![pa, pb])
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot as dot3;
 
 fn same_vec3(a: [f64; 3], b: [f64; 3]) -> bool {
     a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())

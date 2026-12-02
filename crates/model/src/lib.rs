@@ -31,6 +31,7 @@ pub mod property;
 pub mod quantity;
 pub mod resource;
 pub mod units;
+pub mod vec3;
 
 pub mod interest;
 pub mod keymap;

@@ -6,13 +6,8 @@ pub(super) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     files: &mut FileWorkspace<O, W, F>,
     request: AddDimensionArgs,
 ) -> Result<Vec<u8>, Error> {
-    let (document, sketch) = active_sketch(files, request.sketch_index)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let geometry = snapshot.sketches.get(sketch).map_err(api_error)?.geometry();
+    let (document, sketch, snapshot, geometry) =
+        super::indices::active_sketch_geometry(files, request.sketch_index)?;
     let scale = snapshot.parameters.units().working_scale();
     let input = inputs::prepare(geometry, scale, &request)?;
     files

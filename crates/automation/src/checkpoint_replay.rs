@@ -62,46 +62,6 @@ pub fn edit_with_owner<
             .map(|reply| (reply, false))
             .map_err(|error| Error(error.to_string()));
     };
-    apply_checkpointed_edit(files, owner, document, label, edit, policy, replay)
-}
-
-pub(crate) fn owner_prefix<
-    O: oblikovati_session::TransactionObserver,
-    W: oblikovati_session::workspace::WorkspaceObserver,
-    F: oblikovati_persistence::file_access::DocumentFiles,
->(
-    files: &oblikovati_session::files::FileWorkspace<O, W, F>,
-    owner: &dyn crate::PartTopologyAccess<O, W, F>,
-    document: u64,
-) -> Result<Option<(PrismResolutionPolicy, CheckpointReplay)>, Error> {
-    let policy = owner.resolution_policy();
-    let prefix = owner
-        .cached_checkpoint_prefix(files, document)
-        .map_err(Error)?;
-    let replay = match prefix.filter(|prefix| prefix.policy == policy) {
-        Some(prefix) => certified_prefix(files, document, prefix)?,
-        None => None,
-    };
-    Ok(policy.zip(replay))
-}
-
-fn apply_checkpointed_edit<
-    R,
-    O: oblikovati_session::TransactionObserver,
-    W: oblikovati_session::workspace::WorkspaceObserver,
-    F: oblikovati_persistence::file_access::DocumentFiles,
->(
-    files: &mut oblikovati_session::files::FileWorkspace<O, W, F>,
-    owner: &mut dyn crate::PartTopologyAccess<O, W, F>,
-    document: u64,
-    label: &str,
-    edit: impl FnOnce(
-        &mut DocumentSnapshot,
-        &mut oblikovati_model::history::RecipeReservations<'_>,
-    ) -> Result<R, Error>,
-    policy: PrismResolutionPolicy,
-    replay: CheckpointReplay,
-) -> Result<(R, bool), Error> {
     let ((reply, candidate), transition) = files
         .commands(document)
         .map_err(|error| Error(error.to_string()))?
@@ -122,6 +82,26 @@ fn apply_checkpointed_edit<
         &transition,
     )?;
     Ok((reply, true))
+}
+
+pub(crate) fn owner_prefix<
+    O: oblikovati_session::TransactionObserver,
+    W: oblikovati_session::workspace::WorkspaceObserver,
+    F: oblikovati_persistence::file_access::DocumentFiles,
+>(
+    files: &oblikovati_session::files::FileWorkspace<O, W, F>,
+    owner: &dyn crate::PartTopologyAccess<O, W, F>,
+    document: u64,
+) -> Result<Option<(PrismResolutionPolicy, CheckpointReplay)>, Error> {
+    let policy = owner.resolution_policy();
+    let prefix = owner
+        .cached_checkpoint_prefix(files, document)
+        .map_err(Error)?;
+    let replay = match prefix.filter(|prefix| prefix.policy == policy) {
+        Some(prefix) => certified_prefix(files, document, prefix)?,
+        None => None,
+    };
+    Ok(policy.zip(replay))
 }
 
 pub(crate) fn publish_checkpoint<

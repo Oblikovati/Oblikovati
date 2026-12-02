@@ -22,27 +22,20 @@ impl NamedSolid {
     ) -> Result<BlendCandidate, String> {
         let achieved = self.achieved_tolerance();
         match self {
-            Self::Prism(prism) => {
-                let body = prism.body_reference_key(history, document)?.to_vec();
-                let topology = BlendInputTopology {
-                    body: &prism.snapshot.shape,
-                    source: prism.blend_sources(history, document)?,
-                    source_bodies: vec![body.clone()],
-                    body_parent: body.clone(),
-                    primary_body: body,
-                    inherited_deleted: Vec::new(),
-                    inherited_splits: Default::default(),
-                    resolution: prism.certification.as_ref().map(|value| value.resolution),
-                };
-                build_direct_edit(topology, history, document, input, achieved)
-            }
+            Self::Prism(prism) => build_direct_edit(
+                prism.blend_input_topology(history, document)?,
+                history,
+                document,
+                input,
+                achieved,
+            ),
             Self::Derived(body) => body.direct_edit_candidate(history, document, input, achieved),
         }
     }
 }
 
 pub(super) fn build_direct_edit(
-    input: BlendInputTopology<'_>,
+    mut input: BlendInputTopology<'_>,
     history: &DocumentEditHistory,
     document: DocumentGuid,
     resolved: &ResolvedDirectEdit,
@@ -51,10 +44,7 @@ pub(super) fn build_direct_edit(
     if resolved.operations.is_empty() {
         return Err("direct edit operations []: expected at least one sub-operation".into());
     }
-    let mut copier = crate::checked_shape::copy_shape(input.body, "direct edit input")
-        .map_err(|cause| cause.to_string())?;
-    let originals = copy_named_sources(&mut copier, input.source)?;
-    let mut shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
+    let (mut shape, originals) = input.copy_body_and_sources("direct edit input")?;
     let mut tracked: Vec<Shape> = originals.iter().map(|(_, s)| s.clone()).collect();
 
     for op in &resolved.operations {
@@ -78,20 +68,7 @@ pub(super) fn build_direct_edit(
         })
         .collect();
 
-    Ok(BlendCandidate {
-        resolution: input.resolution,
-        achieved_tolerance: achieved,
-        shape,
-        history: records,
-        source_bodies: input.source_bodies,
-        body_parent: input.body_parent,
-        primary_body: input.primary_body,
-        inherited_deleted: input.inherited_deleted,
-        inherited_splits: input.inherited_splits,
-        document,
-        scope: history.evaluation_scope(),
-        cached_properties: None,
-    })
+    Ok(input.into_candidate(history, document, shape, records, achieved))
 }
 
 fn apply_operation(

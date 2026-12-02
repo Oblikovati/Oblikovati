@@ -3,30 +3,64 @@ use super::fields::{distance, field};
 use super::*;
 use crate::sketch::SketchSlotPlacement;
 use SketchPlacementBinding::{ArcSweep, Diameter, Distance, LineAngle, Radius, SteeringAngle};
+fn straight_slot_base(
+    layout_members: [SketchPathMember; 4],
+    extra_relations: &[SketchPlacementRelation],
+) -> (Vec<SketchPlacementMember>, Vec<SketchPlacementRelation>) {
+    let mut members: Vec<_> = layout_members.into_iter().map(boundary).collect();
+    members.push(SketchPlacementMember {
+        centerline: false,
+        geometry: SketchPlacementGeometry::Path(SketchPathMember::Line([5, 4])),
+        construction: true,
+    });
+    let mut relations: Vec<_> = [(0, 1), (2, 1), (2, 3), (0, 3)]
+        .into_iter()
+        .map(|(line, curve)| SketchPlacementRelation::LineTangent { line, curve })
+        .collect();
+    relations.extend(extra_relations.iter().copied());
+    (members, relations)
+}
+
+fn straight_slot_driving_fields(
+    span: [[f64; 2]; 2],
+    length_binding: SketchPlacementBinding,
+    width: f64,
+    points: &[[f64; 2]],
+) -> Vec<SketchPlacementField> {
+    let delta = [span[1][0] - span[0][0], span[1][1] - span[0][1]];
+    vec![
+        field("Length", distance(span), span, length_binding),
+        field("Angle", delta[1].atan2(delta[0]), span, LineAngle(4)),
+        field("Width", width, [points[0], points[3]], Diameter(3)),
+    ]
+}
+
+fn slot_recipe(
+    points: Vec<[f64; 2]>,
+    members: Vec<SketchPlacementMember>,
+    relations: Vec<SketchPlacementRelation>,
+    fields: Vec<SketchPlacementField>,
+) -> SketchPlacementRecipe {
+    SketchPlacementRecipe {
+        picked_points: Default::default(),
+        circular_checks: Vec::new(),
+        points,
+        members,
+        relations,
+        fields,
+    }
+}
+
 impl SketchPlacementRecipe {
     /// Build the constrained straight-slot graph; example: `SketchPlacementRecipe::straight_slot([[0.0,0.0],[10.0,0.0]],2.0)?`.
     pub fn straight_slot(centers: [[f64; 2]; 2], width: f64) -> Result<Self, SketchError> {
         let layout = SketchSlotPlacement::Centers(centers).layout(width)?;
-        let mut members: Vec<_> = layout.members.into_iter().map(boundary).collect();
-        members.push(SketchPlacementMember {
-            centerline: false,
-            geometry: SketchPlacementGeometry::Path(SketchPathMember::Line([5, 4])),
-            construction: true,
-        });
-        let mut relations: Vec<_> = [(0, 1), (2, 1), (2, 3), (0, 3)]
-            .into_iter()
-            .map(|(line, curve)| SketchPlacementRelation::LineTangent { line, curve })
-            .collect();
-        relations.push(SketchPlacementRelation::EqualRadius([1, 3]));
+        let (members, relations) = straight_slot_base(
+            layout.members,
+            &[SketchPlacementRelation::EqualRadius([1, 3])],
+        );
         let fields = straight_fields(centers, width, &layout.points);
-        Ok(Self {
-            picked_points: Default::default(),
-            circular_checks: Vec::new(),
-            points: layout.points,
-            members,
-            relations,
-            fields,
-        })
+        Ok(slot_recipe(layout.points, members, relations, fields))
     }
     /// Build a center-to-center straight slot from two cap centers and a point on its boundary.
     /// Uses tangent and parallel relations and binds Length, Angle, and Width as driving dimensions.
@@ -36,36 +70,10 @@ impl SketchPlacementRecipe {
     ) -> Result<Self, SketchError> {
         let width = slot_width_from_point(centers, point_on_slot)?;
         let layout = SketchSlotPlacement::Centers(centers).layout(width)?;
-        let mut members: Vec<_> = layout.members.into_iter().map(boundary).collect();
-        members.push(SketchPlacementMember {
-            centerline: false,
-            geometry: SketchPlacementGeometry::Path(SketchPathMember::Line([5, 4])),
-            construction: true,
-        });
-        let mut relations: Vec<_> = [(0, 1), (2, 1), (2, 3), (0, 3)]
-            .into_iter()
-            .map(|(line, curve)| SketchPlacementRelation::LineTangent { line, curve })
-            .collect();
-        relations.push(SketchPlacementRelation::Parallel([0, 2]));
-        let delta = [centers[1][0] - centers[0][0], centers[1][1] - centers[0][1]];
-        let fields = vec![
-            field("Length", distance(centers), centers, Distance([5, 4])),
-            field("Angle", delta[1].atan2(delta[0]), centers, LineAngle(4)),
-            field(
-                "Width",
-                width,
-                [layout.points[0], layout.points[3]],
-                Diameter(3),
-            ),
-        ];
-        Ok(Self {
-            picked_points: Default::default(),
-            circular_checks: Vec::new(),
-            points: layout.points,
-            members,
-            relations,
-            fields,
-        })
+        let (members, relations) =
+            straight_slot_base(layout.members, &[SketchPlacementRelation::Parallel([0, 2])]);
+        let fields = straight_slot_driving_fields(centers, Distance([5, 4]), width, &layout.points);
+        Ok(slot_recipe(layout.points, members, relations, fields))
     }
     /// Build an overall-length straight slot from two outer cap endpoints and a point on its boundary.
     /// Constrains the outer endpoints to the cap arc midpoints so Length drives overall extent.
@@ -77,41 +85,17 @@ impl SketchPlacementRecipe {
         let mut layout = SketchSlotPlacement::Overall(endpoints).layout(width)?;
         layout.points.push(endpoints[0]);
         layout.points.push(endpoints[1]);
-        let mut members: Vec<_> = layout.members.into_iter().map(boundary).collect();
-        members.push(SketchPlacementMember {
-            centerline: false,
-            geometry: SketchPlacementGeometry::Path(SketchPathMember::Line([5, 4])),
-            construction: true,
-        });
-        let mut relations: Vec<_> = [(0, 1), (2, 1), (2, 3), (0, 3)]
-            .into_iter()
-            .map(|(line, curve)| SketchPlacementRelation::LineTangent { line, curve })
-            .collect();
-        relations.push(SketchPlacementRelation::Parallel([0, 2]));
-        relations.push(SketchPlacementRelation::ArcMidpoint { point: 6, arc: 3 });
-        relations.push(SketchPlacementRelation::ArcMidpoint { point: 7, arc: 1 });
-        let delta = [
-            endpoints[1][0] - endpoints[0][0],
-            endpoints[1][1] - endpoints[0][1],
-        ];
-        let fields = vec![
-            field("Length", distance(endpoints), endpoints, Distance([6, 7])),
-            field("Angle", delta[1].atan2(delta[0]), endpoints, LineAngle(4)),
-            field(
-                "Width",
-                width,
-                [layout.points[0], layout.points[3]],
-                Diameter(3),
-            ),
-        ];
-        Ok(Self {
-            picked_points: Default::default(),
-            circular_checks: Vec::new(),
-            points: layout.points,
-            members,
-            relations,
-            fields,
-        })
+        let (members, relations) = straight_slot_base(
+            layout.members,
+            &[
+                SketchPlacementRelation::Parallel([0, 2]),
+                SketchPlacementRelation::ArcMidpoint { point: 6, arc: 3 },
+                SketchPlacementRelation::ArcMidpoint { point: 7, arc: 1 },
+            ],
+        );
+        let fields =
+            straight_slot_driving_fields(endpoints, Distance([6, 7]), width, &layout.points);
+        Ok(slot_recipe(layout.points, members, relations, fields))
     }
     /// Build a center-point straight slot from its center, one cap center, and a point on its boundary.
     /// Constrains the center as the midpoint of the construction centerline so Length drives half-length.
@@ -127,47 +111,20 @@ impl SketchPlacementRecipe {
         let width = slot_width_from_point([opposite, second_point], point_on_slot)?;
         let mut layout = SketchSlotPlacement::SlotCenter([center, second_point]).layout(width)?;
         layout.points.push(center);
-        let mut members: Vec<_> = layout.members.into_iter().map(boundary).collect();
-        members.push(SketchPlacementMember {
-            centerline: false,
-            geometry: SketchPlacementGeometry::Path(SketchPathMember::Line([5, 4])),
-            construction: true,
-        });
-        let mut relations: Vec<_> = [(0, 1), (2, 1), (2, 3), (0, 3)]
-            .into_iter()
-            .map(|(line, curve)| SketchPlacementRelation::LineTangent { line, curve })
-            .collect();
-        relations.push(SketchPlacementRelation::Parallel([0, 2]));
-        relations.push(SketchPlacementRelation::Midpoint { point: 6, line: 4 });
-        let delta = [second_point[0] - center[0], second_point[1] - center[1]];
-        let fields = vec![
-            field(
-                "Length",
-                distance([center, second_point]),
-                [center, second_point],
-                Distance([6, 4]),
-            ),
-            field(
-                "Angle",
-                delta[1].atan2(delta[0]),
-                [center, second_point],
-                LineAngle(4),
-            ),
-            field(
-                "Width",
-                width,
-                [layout.points[0], layout.points[3]],
-                Diameter(3),
-            ),
-        ];
-        Ok(Self {
-            picked_points: Default::default(),
-            circular_checks: Vec::new(),
-            points: layout.points,
-            members,
-            relations,
-            fields,
-        })
+        let (members, relations) = straight_slot_base(
+            layout.members,
+            &[
+                SketchPlacementRelation::Parallel([0, 2]),
+                SketchPlacementRelation::Midpoint { point: 6, line: 4 },
+            ],
+        );
+        let fields = straight_slot_driving_fields(
+            [center, second_point],
+            Distance([6, 4]),
+            width,
+            &layout.points,
+        );
+        Ok(slot_recipe(layout.points, members, relations, fields))
     }
     /// Build a shared-center arc slot without a redundant centerline arc; example: `SketchPlacementRecipe::arc_slot(center,[start,end],2.0,true)?`.
     pub fn arc_slot(

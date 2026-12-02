@@ -141,18 +141,15 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .map_err(api_error)?
         .snapshot();
     let prepared = prepare_draft_definition(snapshot, &inputs)?;
-    let prefix = owner.candidate_prefix(files, document).map_err(Error)?;
-    let ((reply, candidate), transition) = crate::part_feature_transaction::create(
+    crate::part_feature_transaction::commit_blend_feature(
         files,
+        owner,
         document,
         guid,
         policy,
-        prefix,
         "draft",
         |candidate, ids| prepared.create(candidate, ids),
-    )?;
-    crate::fillet::publish_blend_candidate(files, Some(owner), document, candidate, &transition)?;
-    Ok(reply)
+    )
 }
 
 fn parse_mode(input: &DraftArgs) -> Result<DraftMode, Error> {

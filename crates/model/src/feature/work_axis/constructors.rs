@@ -59,25 +59,13 @@ impl WorkAxisLine {
     }
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot;
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross;
 
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use crate::vec3::sub;
 
-fn scale(v: [f64; 3], factor: f64) -> [f64; 3] {
-    [v[0] * factor, v[1] * factor, v[2] * factor]
-}
+use crate::vec3::scale;
 
 #[cfg(test)]
 mod tests {

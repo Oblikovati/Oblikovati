@@ -54,13 +54,9 @@ pub(super) fn validate_tangent_constraints(
     Ok(())
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot as dot3;
 
-fn norm3(v: [f64; 3]) -> f64 {
-    dot3(v, v).sqrt()
-}
+use crate::vec3::norm as norm3;
 
 fn normalize3(v: [f64; 3], label: &str) -> Result<[f64; 3], String> {
     let len = norm3(v);
@@ -141,30 +137,12 @@ impl SpatialSketch {
 
     /// Replace points and tangent constraints while preserving all other sketch geometry.
     pub fn with_points_and_tangent_constraints(
-        self,
+        mut self,
         points: Vec<SpatialSketchPoint>,
         tangent_constraints: Vec<SpatialSketchTangentConstraint>,
     ) -> Result<Self, String> {
-        Self::build_validated(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
+        self.points = points;
+        self.tangent_constraints = tangent_constraints;
+        self.rebuild_core_validated()
     }
 }

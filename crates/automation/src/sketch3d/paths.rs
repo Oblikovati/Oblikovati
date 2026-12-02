@@ -9,13 +9,7 @@ pub(super) fn paths<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     files: &FileWorkspace<O, W, F>,
     request: Sketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
-    let document = active_host(files)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let sketch = spatial_at(snapshot, request.sketch_index)?;
+    let sketch = active_spatial_sketch(files, request.sketch_index)?;
     let chains = extract_chains(sketch);
     let out = chains
         .iter()
@@ -35,13 +29,7 @@ pub(super) fn profiles<O: TransactionObserver, W: WorkspaceObserver, F: Document
     files: &FileWorkspace<O, W, F>,
     request: Sketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
-    let document = active_host(files)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let sketch = spatial_at(snapshot, request.sketch_index)?;
+    let sketch = active_spatial_sketch(files, request.sketch_index)?;
     let loops = extract_planar_loops(sketch);
     let out = loops
         .into_iter()

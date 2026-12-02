@@ -155,37 +155,20 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
     request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
-    let input =
-        serde_json::from_value::<Rib>(request.args.0.unwrap_or_default()).map_err(|cause| {
-            Error(format!(
-                "rib arguments: expected the canonical Rib object: {cause}"
-            ))
-        })?;
-    let document = crate::part_owner::active_part(files)?;
-    let owner =
-        replay.ok_or_else(|| Error("rib: expected a certified part replay owner".into()))?;
-    let policy = owner
-        .resolution_policy()
-        .ok_or_else(|| Error("rib: expected a certified resolution policy".into()))?;
-    owner.ensure_part(files, document).map_err(Error)?;
-    let datums = owner.datum_evaluation(files, document).map_err(Error)?;
+    let input: Rib = crate::part_feature_transaction::decode_feature_args(request, "rib", "Rib")?;
+    let (document, owner, policy, datums, guid) =
+        crate::part_feature_transaction::prepare_certified_part(files, replay, "rib")?;
     let target_body = crate::sweep::sweep_boolean_target(files, owner, document, None)?;
-    let workspace = files.workspace();
-    let guid = workspace
-        .identity(document)
+    let snapshot = files
+        .workspace()
+        .session(document)
         .map_err(api_error)?
-        .internal_name;
-    let snapshot = workspace.session(document).map_err(api_error)?.snapshot();
-    let sketch = usize::try_from(input.sketch_index)
-        .ok()
-        .and_then(|index| snapshot.sketches.sketches().get(index))
-        .map(|sketch| sketch.id())
-        .ok_or_else(|| {
-            Error(format!(
-                "rib sketch index {}: out of range",
-                input.sketch_index
-            ))
-        })?;
+        .snapshot();
+    let sketch = crate::part_feature_transaction::resolve_sketch_by_index(
+        snapshot,
+        input.sketch_index,
+        "rib",
+    )?;
     let curves = open_profile_lines(snapshot, sketch);
     let curve = usize::try_from(input.profile_index)
         .ok()
@@ -218,18 +201,15 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             target_body,
         },
     )?;
-    let prefix = owner.candidate_prefix(files, document).map_err(Error)?;
-    let ((reply, candidate), transition) = crate::part_feature_transaction::create(
+    crate::part_feature_transaction::commit_blend_feature(
         files,
+        owner,
         document,
         guid,
         policy,
-        prefix,
         "Rib",
         |snapshot, ids| prepared.create(snapshot, ids),
-    )?;
-    crate::fillet::publish_blend_candidate(files, Some(owner), document, candidate, &transition)?;
-    Ok(reply)
+    )
 }
 
 fn parse_thicken_side(raw: &str) -> Result<RibThickenSide, Error> {

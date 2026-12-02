@@ -2,6 +2,7 @@
 //! Wire handlers for `view.getCamera`, `view.setCamera`, `view.setOrientation`,
 //! `view.getDisplayMode`, `view.setDisplayMode`, and `view.listDisplayModes`.
 
+use super::DocAccess;
 use super::views::{ViewsState, default_camera, resolve_doc_id};
 use crate::{decode, encode};
 use oblikovati_api::{
@@ -28,8 +29,6 @@ use oblikovati_api::{
         SetCameraArgs, SetDisplayModeArgs, SetOrientationArgs,
     },
 };
-use oblikovati_persistence::file_access::DocumentFiles;
-use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 
 const ALL_DISPLAY_MODES: [(DisplayModeEnum, &str); 11] = [
     (SHADED_RENDERING, "Shaded"),
@@ -178,9 +177,9 @@ fn orientation_frame(
 }
 
 impl ViewsState {
-    pub(crate) fn get_camera<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn get_camera(
         &self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
@@ -189,7 +188,7 @@ impl ViewsState {
         } else {
             decode(method, request)?
         };
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views(doc_id);
         let camera = dv
             .views
@@ -199,15 +198,15 @@ impl ViewsState {
         encode(&camera)
     }
 
-    pub(crate) fn set_camera<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    pub(crate) fn set_camera(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: SetCameraArgs = decode(method, request)?;
         validate_camera(&args)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views_mut(doc_id);
         let active = dv
             .views
@@ -223,18 +222,14 @@ impl ViewsState {
         encode(&active.camera)
     }
 
-    pub(crate) fn set_orientation<
-        O: TransactionObserver,
-        W: WorkspaceObserver,
-        F: DocumentFiles,
-    >(
+    pub(crate) fn set_orientation(
         &mut self,
-        files: &FileWorkspace<O, W, F>,
+        docs: &dyn DocAccess,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: SetOrientationArgs = decode(method, request)?;
-        let doc_id = resolve_doc_id(files, args.document, method)?;
+        let doc_id = resolve_doc_id(docs, args.document, method)?;
         let dv = self.doc_views_mut(doc_id);
         let active = dv
             .views

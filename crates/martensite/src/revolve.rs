@@ -6,30 +6,7 @@ fn matches_selection(
     region: &martensite_tkbo::profile_extrusion::PlanarRegion,
     selection: &oblikovati_model::feature::sketch_prism::SketchPrismSelection,
 ) -> bool {
-    let boundary = crate::sketch_prism::regions::region_boundary(region);
-    same_loop(&boundary.outer, &selection.outer)
-        && boundary.holes.len() == selection.holes.len()
-        && selection
-            .holes
-            .iter()
-            .all(|exp| boundary.holes.iter().any(|cur| same_loop(cur, exp)))
-}
-
-fn same_loop(
-    current: &[crate::sketch_prism::SketchRegionCurveUse],
-    saved: &[crate::sketch_prism::SketchDirectedCurve],
-) -> bool {
-    let Some(first) = current.first() else {
-        return false;
-    };
-    let Some(start) = saved.iter().position(|item| item.curve == first.curve) else {
-        return false;
-    };
-    current.len() == saved.len()
-        && current
-            .iter()
-            .zip(saved.iter().cycle().skip(start))
-            .all(|(l, r)| l.curve == r.curve && l.reversed == r.reversed)
+    crate::sketch_prism::regions::matches_region_selection(region, selection)
 }
 use crate::{
     EvaluationEntity as Entity, EvaluationFailure, EvaluationFailureKind as Kind,

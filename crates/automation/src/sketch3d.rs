@@ -294,3 +294,31 @@ pub(super) fn vec3_opt(
     }
     Ok([x, y, z])
 }
+
+pub(super) fn active_spatial_sketch_with_doc<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
+    files: &FileWorkspace<O, W, F>,
+    sketch_index: i64,
+) -> Result<(u64, &SpatialSketch), Error> {
+    let document = active_host(files)?;
+    let snapshot = files
+        .workspace()
+        .session(document)
+        .map_err(api_error)?
+        .snapshot();
+    Ok((document, spatial_at(snapshot, sketch_index)?))
+}
+
+pub(super) fn active_spatial_sketch<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
+    files: &FileWorkspace<O, W, F>,
+    sketch_index: i64,
+) -> Result<&SpatialSketch, Error> {
+    Ok(active_spatial_sketch_with_doc(files, sketch_index)?.1)
+}

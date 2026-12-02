@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bind the trims of a single periodic profile independently of shell traversal order.
-use super::super::section_body::name_open_shell_edges;
+use super::super::section_body::{bind_named_faces_and_edges_section_body, name_open_shell_edges};
 use super::*;
 use crate::sweep::SurfaceSweepCandidate;
 
@@ -20,26 +20,19 @@ impl BlendNamedTopology {
             SemanticReferenceName::new(document, feature.0, kind, "surface-sweep", role, &sources)?
                 .encode()
         };
-        let faces = [(name(1, "side")?, face.clone())];
+        let faces = vec![(name(1, "side")?, face.clone())];
         let trims = named_trims(candidate.trims(), &name)?;
         let edges = name_open_shell_edges(candidate.shell(), trims, &name)?;
-        let vertices = incident_names(
-            document,
-            feature,
-            candidate.shell(),
-            ShapeEnum::Vertex,
-            3,
-            &edges,
-        )?;
-        let subentities = faces.into_iter().chain(edges).chain(vertices).collect();
-        bind_section_body(
+        bind_named_faces_and_edges_section_body(
             history,
             document,
+            feature,
             name(4, "body")?,
             candidate.shell().clone(),
             candidate.resolution,
             Some(candidate.achieved_tolerance()),
-            subentities,
+            faces,
+            edges,
         )
     }
 }

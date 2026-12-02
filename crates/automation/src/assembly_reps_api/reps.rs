@@ -144,33 +144,55 @@ fn design_set_visibility<O: TransactionObserver, W: WorkspaceObserver, F: Docume
     files: &mut FileWorkspace<O, W, F>,
     args: SetVisibilityArgs,
 ) -> Result<Vec<u8>, Error> {
-    let owner = active_assembly(files, METHOD_DESIGN_REPS_SET_VISIBILITY)?;
-    let updated = files
-        .commands(owner)
-        .map_err(|cause| Error(cause.to_string()))?
-        .run("Edit Design View", |snapshot, _| {
+    edit_design_view(
+        files,
+        METHOD_DESIGN_REPS_SET_VISIBILITY,
+        "Edit Design View",
+        args.rep,
+        |snapshot, owner, rep| {
             let occ_name = find_occ_name(
                 snapshot,
                 owner,
                 args.occurrence,
                 METHOD_DESIGN_REPS_SET_VISIBILITY,
             )?;
-            let mut state = read_reps_state(snapshot)?;
-            let rep = state
-                .design_views
-                .iter_mut()
-                .find(|d| d.id == args.rep)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "{METHOD_DESIGN_REPS_SET_VISIBILITY}: no design-view representation with id {}",
-                        args.rep
-                    ))
-                })?;
             if args.visible {
                 rep.hidden.remove(&occ_name);
             } else {
                 rep.hidden.insert(occ_name);
             }
+            Ok(())
+        },
+    )
+}
+
+fn edit_design_view<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    method: &str,
+    label: &str,
+    rep_id: u64,
+    mutate: impl FnOnce(
+        &oblikovati_model::history::DocumentSnapshot,
+        u64,
+        &mut StoredDesignView,
+    ) -> Result<(), Error>,
+) -> Result<Vec<u8>, Error> {
+    let owner = active_assembly(files, method)?;
+    let updated = files
+        .commands(owner)
+        .map_err(|cause| Error(cause.to_string()))?
+        .run(label, |snapshot, _| {
+            let mut state = read_reps_state(snapshot)?;
+            let rep = state
+                .design_views
+                .iter_mut()
+                .find(|d| d.id == rep_id)
+                .ok_or_else(|| {
+                    Error(format!(
+                        "{method}: no design-view representation with id {rep_id}"
+                    ))
+                })?;
+            mutate(snapshot, owner, rep)?;
             let out = rep.clone();
             write_reps_state(snapshot, &state)?;
             Ok::<StoredDesignView, Error>(out)
@@ -185,72 +207,42 @@ fn design_set_appearance<O: TransactionObserver, W: WorkspaceObserver, F: Docume
     files: &mut FileWorkspace<O, W, F>,
     args: SetAppearanceArgs,
 ) -> Result<Vec<u8>, Error> {
-    let owner = active_assembly(files, METHOD_DESIGN_REPS_SET_APPEARANCE)?;
-    let updated = files
-        .commands(owner)
-        .map_err(|cause| Error(cause.to_string()))?
-        .run("Edit Design View", |snapshot, _| {
+    edit_design_view(
+        files,
+        METHOD_DESIGN_REPS_SET_APPEARANCE,
+        "Edit Design View",
+        args.rep,
+        |snapshot, owner, rep| {
             let occ_name = find_occ_name(
                 snapshot,
                 owner,
                 args.occurrence,
                 METHOD_DESIGN_REPS_SET_APPEARANCE,
             )?;
-            let mut state = read_reps_state(snapshot)?;
-            let rep = state
-                .design_views
-                .iter_mut()
-                .find(|d| d.id == args.rep)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "{METHOD_DESIGN_REPS_SET_APPEARANCE}: no design-view representation with id {}",
-                        args.rep
-                    ))
-                })?;
             if args.appearance_id.is_empty() {
                 rep.appearance.remove(&occ_name);
             } else {
                 rep.appearance.insert(occ_name, args.appearance_id);
             }
-            let out = rep.clone();
-            write_reps_state(snapshot, &state)?;
-            Ok::<StoredDesignView, Error>(out)
-        })
-        .map_err(|cause| Error(cause.to_string()))?;
-    encode(&DesignViewResult {
-        representation: design_info(&updated),
-    })
+            Ok(())
+        },
+    )
 }
 
 fn design_add_section<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     args: AddSectionArgs,
 ) -> Result<Vec<u8>, Error> {
-    let owner = active_assembly(files, METHOD_DESIGN_REPS_ADD_SECTION)?;
-    let updated = files
-        .commands(owner)
-        .map_err(|cause| Error(cause.to_string()))?
-        .run("Add Section View", |snapshot, _| {
-            let mut state = read_reps_state(snapshot)?;
-            let rep = state
-                .design_views
-                .iter_mut()
-                .find(|d| d.id == args.rep)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "{METHOD_DESIGN_REPS_ADD_SECTION}: no design-view representation with id {}",
-                        args.rep
-                    ))
-                })?;
+    edit_design_view(
+        files,
+        METHOD_DESIGN_REPS_ADD_SECTION,
+        "Add Section View",
+        args.rep,
+        |_, _, rep| {
             rep.sections.push(args.plane);
-            let out = rep.clone();
-            write_reps_state(snapshot, &state)?;
-            Ok::<StoredDesignView, Error>(out)
-        })
-        .map_err(|cause| Error(cause.to_string()))?;
-    encode(&DesignViewResult {
-        representation: design_info(&updated),
-    })
+            Ok(())
+        },
+    )
 }
 
 fn design_info(d: &StoredDesignView) -> DesignViewInfo {

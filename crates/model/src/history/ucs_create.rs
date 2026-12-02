@@ -64,17 +64,11 @@ impl DocumentSnapshot {
     ) -> Result<(), HistoryError> {
         let visible = definition.is_visible();
         let reads = definition.reads();
-        self.work_geometry
-            .replace(
-                feature,
-                PartFeatureDefinition::Ucs(Box::new(definition)),
-                reads,
-            )
-            .map_err(|cause| {
-                HistoryError::PartProgram(crate::feature::part::PartFeatureProgramError::Sequence(
-                    cause,
-                ))
-            })?;
+        self.replace_part_feature(
+            feature,
+            PartFeatureDefinition::Ucs(Box::new(definition)),
+            reads,
+        )?;
         self.work_geometry
             .set_datum_visible(feature, visible)
             .map_err(|cause| {

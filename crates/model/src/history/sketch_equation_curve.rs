@@ -57,20 +57,13 @@ impl DocumentSnapshot {
             Some([start_id, end_id])
         };
         geometry
-            .add_equation_curve(SketchEquationCurve2D {
+            .add_equation_curve(build_equation_curve(
                 id,
                 ordinal,
-                representation: input.representation,
-                coordinate_system: input.coordinate_system,
-                expr_a: input.expr_a,
-                expr_b: input.expr_b,
-                min_expr: input.min_expr,
-                max_expr: input.max_expr,
-                offset: input.offset,
-                rotation_deg: input.rotation_deg,
+                input,
                 endpoints,
-                samples: eval.samples,
-            })
+                eval.samples,
+            ))
             .map_err(Sketch)?;
         self.sketches
             .replace_geometry(sketch, geometry)
@@ -129,24 +122,40 @@ impl DocumentSnapshot {
             Some([start_id, end_id])
         };
         geometry
-            .replace_equation_curve(SketchEquationCurve2D {
+            .replace_equation_curve(build_equation_curve(
                 id,
-                ordinal: existing.ordinal,
-                representation: input.representation,
-                coordinate_system: input.coordinate_system,
-                expr_a: input.expr_a,
-                expr_b: input.expr_b,
-                min_expr: input.min_expr,
-                max_expr: input.max_expr,
-                offset: input.offset,
-                rotation_deg: input.rotation_deg,
+                existing.ordinal,
+                input,
                 endpoints,
-                samples: eval.samples,
-            })
+                eval.samples,
+            ))
             .map_err(Sketch)?;
         self.sketches
             .replace_geometry(sketch, geometry)
             .map_err(Sketch)?;
         Ok(())
+    }
+}
+
+fn build_equation_curve(
+    id: SketchEntityId,
+    ordinal: u64,
+    input: SketchEquationCurveInput,
+    endpoints: Option<[SketchEntityId; 2]>,
+    samples: Vec<[f64; 2]>,
+) -> SketchEquationCurve2D {
+    SketchEquationCurve2D {
+        id,
+        ordinal,
+        representation: input.representation,
+        coordinate_system: input.coordinate_system,
+        expr_a: input.expr_a,
+        expr_b: input.expr_b,
+        min_expr: input.min_expr,
+        max_expr: input.max_expr,
+        offset: input.offset,
+        rotation_deg: input.rotation_deg,
+        endpoints,
+        samples,
     }
 }

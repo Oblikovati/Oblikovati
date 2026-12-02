@@ -128,24 +128,6 @@ pub(super) fn fuse_shapes(a: &Shape, b: &Shape) -> Result<Shape, String> {
     Ok(result)
 }
 
-pub(super) fn prior_non_body_keys(
-    body: &NamedSolid,
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-    primary_body: &[u8],
-) -> Result<Vec<Vec<u8>>, String> {
-    let mut keys = body.reference_keys(history, document)?;
-    keys.extend(body.subentity_reference_keys(history, document)?);
-    if let NamedSolid::Derived(derived) = body {
-        keys.extend(derived.live_keys().iter().cloned());
-        keys.extend(derived.deleted_keys().iter().cloned());
-    }
-    keys.retain(|k| k.as_slice() != primary_body);
-    keys.sort();
-    keys.dedup();
-    Ok(keys)
-}
-
 /// Locate live unblended edges opposite a source Chamfer/Fillet feature's generated faces.
 pub(super) fn find_reflected_blend_edges(
     body: &NamedSolid,
@@ -340,6 +322,4 @@ pub(super) fn build_reflected_draft(
     }))
 }
 
-fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-}
+use oblikovati_model::vec3::dist as dist3;

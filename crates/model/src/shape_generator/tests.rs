@@ -28,8 +28,7 @@ fn single_body_without_loads_or_constraints_reports_both() {
     );
 }
 
-#[test]
-fn load_on_fixed_face_warns_and_produces_no_results() {
+fn fixed_top_force_study() -> ShapeGeneratorStudy {
     let mut study = ShapeGeneratorStudy::default();
     study.constraints.push(StudyConstraint {
         id: 1,
@@ -54,6 +53,12 @@ fn load_on_fixed_face_warns_and_produces_no_results() {
             glyph_scale: 1.0,
         },
     });
+    study
+}
+
+#[test]
+fn load_on_fixed_face_warns_and_produces_no_results() {
+    let study = fixed_top_force_study();
     let readiness = evaluate_readiness(&study, 1);
     assert!(readiness.run_enabled);
     assert!(
@@ -74,30 +79,7 @@ fn load_on_fixed_face_warns_and_produces_no_results() {
 
 #[test]
 fn load_on_opposite_face_produces_reduced_mass_result() {
-    let mut study = ShapeGeneratorStudy::default();
-    study.constraints.push(StudyConstraint {
-        id: 1,
-        name: "Fixed Constraint:1".into(),
-        kind: StudyConstraintKind::Fixed {
-            face_ref: "face-top".into(),
-            face_center: [0.0, 0.0, 2.0],
-            face_normal: [0.0, 0.0, 1.0],
-        },
-    });
-    study.loads.push(StudyLoad {
-        id: 2,
-        name: "Force:1".into(),
-        kind: StudyLoadKind::Force {
-            face_ref: "face-top".into(),
-            face_center: [0.0, 0.0, 2.0],
-            face_normal: [0.0, 0.0, 1.0],
-            magnitude_n: 100.0,
-            use_vector_components: false,
-            components_n: [0.0, 0.0, -100.0],
-            display_glyph: true,
-            glyph_scale: 1.0,
-        },
-    });
+    let mut study = fixed_top_force_study();
     study.loads.push(StudyLoad {
         id: 3,
         name: "Force:2".into(),

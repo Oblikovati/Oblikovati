@@ -238,17 +238,9 @@ fn require_finite(label: &str, v: [f64; 3]) -> Result<(), String> {
     Err(format!("UCS {label} {v:?}: expected finite coordinates"))
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot;
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross;
 
 fn normalize(label: &str, v: [f64; 3]) -> Result<[f64; 3], String> {
     let len = dot(v, v).sqrt();

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified STL and STEP exchange inspection and Martensite shape import.
 use crate::{
-    BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure,
-    EvaluationFailureKind, EvaluationPhase, NamedSolid,
+    BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
+    NamedSolid,
 };
 use martensite_tkbrep::topexp::Explorer;
 use martensite_tkbrep::topods::Shape;
@@ -115,12 +115,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedImportedModel,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind: EvaluationFailureKind, message: String| {
-            PartFeatureFailure::Kernel(
-                EvaluationPhase::Prism
-                    .refused(kind, EvaluationEntity::Body, message)
-                    .for_feature(feature),
-            )
+        let failure = |kind, msg| {
+            crate::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
         };
         let path = Path::new(&input.source_path);
         let raw = match input.file_kind {

@@ -191,11 +191,11 @@ fn occurrence_metadata<O: TransactionObserver, W: WorkspaceObserver, F: Document
     (part_number, description, map, Some(doc_id))
 }
 
-fn build_structured<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+fn assembly_bom_records<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &FileWorkspace<O, W, F>,
     owner: u64,
     depth: usize,
-) -> Result<Vec<BOMRowInfo>, Error> {
+) -> Result<&[AssemblyOccurrenceRecipe], Error> {
     if depth > 64 {
         return Err(Error("assembly BOM: exceeded maximum nesting depth".into()));
     }
@@ -203,11 +203,31 @@ fn build_structured<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .workspace()
         .session(owner)
         .map_err(|cause| Error(cause.to_string()))?;
-    let records = session
+    session
         .snapshot()
         .assembly
         .as_deref()
-        .ok_or_else(|| Error(format!("document {owner}: expected an assembly")))?;
+        .ok_or_else(|| Error(format!("document {owner}: expected an assembly")))
+}
+
+fn is_subassembly<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    target: Option<u64>,
+) -> bool {
+    target.is_some_and(|id| {
+        files
+            .workspace()
+            .session(id)
+            .is_ok_and(|s| s.snapshot().assembly.is_some())
+    })
+}
+
+fn build_structured<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    owner: u64,
+    depth: usize,
+) -> Result<Vec<BOMRowInfo>, Error> {
+    let records = assembly_bom_records(files, owner, depth)?;
     let mut raw = Vec::new();
     for occ in records {
         let structure = effective_structure(occ);
@@ -215,12 +235,7 @@ fn build_structured<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             continue;
         }
         let (part_number, description, properties, target) = occurrence_metadata(files, owner, occ);
-        let is_sub = target.is_some_and(|id| {
-            files
-                .workspace()
-                .session(id)
-                .is_ok_and(|s| s.snapshot().assembly.is_some())
-        });
+        let is_sub = is_subassembly(files, target);
         if structure == "phantom" && is_sub {
             if let Some(sub_id) = target {
                 let sub_rows = build_structured(files, sub_id, depth + 1)?;
@@ -265,30 +280,14 @@ fn collect_parts_only<O: TransactionObserver, W: WorkspaceObserver, F: DocumentF
     depth: usize,
     out: &mut Vec<RawBomRow>,
 ) -> Result<(), Error> {
-    if depth > 64 {
-        return Err(Error("assembly BOM: exceeded maximum nesting depth".into()));
-    }
-    let session = files
-        .workspace()
-        .session(owner)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let records = session
-        .snapshot()
-        .assembly
-        .as_deref()
-        .ok_or_else(|| Error(format!("document {owner}: expected an assembly")))?;
+    let records = assembly_bom_records(files, owner, depth)?;
     for occ in records {
         let structure = effective_structure(occ);
         if is_bom_omitted(occ, &structure) {
             continue;
         }
         let (part_number, description, properties, target) = occurrence_metadata(files, owner, occ);
-        let is_sub = target.is_some_and(|id| {
-            files
-                .workspace()
-                .session(id)
-                .is_ok_and(|s| s.snapshot().assembly.is_some())
-        });
+        let is_sub = is_subassembly(files, target);
         if is_sub && structure != "purchased" && structure != "inseparable" {
             if let Some(sub_id) = target {
                 collect_parts_only(files, sub_id, multiplier, depth + 1, out)?;

@@ -45,19 +45,35 @@ where
         &self,
         id: FeatureId,
     ) -> Result<crate::feature::work_axis::WorkAxisLine, WorkPlaneError> {
-        self.datums.axis(id)
+        DatumFaceResolver {
+            datums: self.datums,
+            resolve_face: self.resolve_face,
+        }
+        .axis(id)
     }
     fn plane(&self, id: FeatureId) -> Result<crate::sketch::SketchPlane, WorkPlaneError> {
-        WorkPlaneResolver::plane(self.datums, id)
+        DatumFaceResolver {
+            datums: self.datums,
+            resolve_face: self.resolve_face,
+        }
+        .plane(id)
     }
     fn point(&self, id: FeatureId) -> Result<[f64; 3], WorkPlaneError> {
-        self.datums.point(id)
+        DatumFaceResolver {
+            datums: self.datums,
+            resolve_face: self.resolve_face,
+        }
+        .point(id)
     }
     fn face(
         &self,
         reference: &WorkPlaneFaceReference,
     ) -> Result<crate::sketch::SketchPlane, WorkPlaneError> {
-        (self.resolve_face)(reference)
+        DatumFaceResolver {
+            datums: self.datums,
+            resolve_face: self.resolve_face,
+        }
+        .face(reference)
     }
     fn topology_origin(
         &self,

@@ -61,13 +61,7 @@ pub(super) fn get<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
     files: &FileWorkspace<O, W, F>,
     request: Sketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
-    let document = active_host(files)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let sketch = spatial_at(snapshot, request.sketch_index)?;
+    let sketch = active_spatial_sketch(files, request.sketch_index)?;
     let index = usize::try_from(request.sketch_index).map_err(|_| {
         Error(format!(
             "3D sketch index {} out of range",
@@ -171,13 +165,7 @@ pub(super) fn solve<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     files: &FileWorkspace<O, W, F>,
     request: Sketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
-    let document = active_host(files)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let sketch = spatial_at(snapshot, request.sketch_index)?;
+    let sketch = active_spatial_sketch(files, request.sketch_index)?;
     let dof = analyze_dof(sketch)?;
     encode(&SolveSketch3DResult {
         sketch_index: request.sketch_index,
@@ -192,13 +180,7 @@ pub(super) fn constraint_status<O: TransactionObserver, W: WorkspaceObserver, F:
     files: &FileWorkspace<O, W, F>,
     request: Sketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
-    let document = active_host(files)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let sketch = spatial_at(snapshot, request.sketch_index)?;
+    let sketch = active_spatial_sketch(files, request.sketch_index)?;
     let dof = analyze_dof(sketch)?;
     encode(&ConstraintStatusResult {
         status: dof.status.to_owned(),
@@ -213,13 +195,7 @@ pub(super) fn reference_key<O: TransactionObserver, W: WorkspaceObserver, F: Doc
     files: &FileWorkspace<O, W, F>,
     request: Sketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
-    let document = active_host(files)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let sketch = spatial_at(snapshot, request.sketch_index)?;
+    let (document, sketch) = active_spatial_sketch_with_doc(files, request.sketch_index)?;
     let guid = files
         .workspace()
         .identity(document)

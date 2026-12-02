@@ -214,9 +214,7 @@ fn polyline_midpoint_and_tangent(segments: &[[[f64; 3]; 2]]) -> Option<([f64; 3]
     ))
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use oblikovati_model::vec3::dot as dot3;
 
 fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
     let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

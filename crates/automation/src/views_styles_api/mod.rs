@@ -96,6 +96,22 @@ pub const MODEL_EXT_METHODS: [&str; 8] = [
     METHOD_MODEL_HIGHLIGHT_SET_LIST,
 ];
 
+pub(super) trait DocAccess {
+    fn active_document(&self) -> Option<u64>;
+    fn has_open_document(&self, id: u64) -> bool;
+}
+
+impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> DocAccess
+    for FileWorkspace<O, W, F>
+{
+    fn active_document(&self) -> Option<u64> {
+        self.workspace().active_document()
+    }
+    fn has_open_document(&self, id: u64) -> bool {
+        self.workspace().session(id).is_ok()
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct ViewsStylesState {
     styles: styles::StylesState,

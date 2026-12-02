@@ -284,21 +284,11 @@ pub(super) fn points_near(a: [f64; 3], b: [f64; 3]) -> bool {
     length3(sub3(a, b)) <= ENDPOINT_TOL
 }
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use oblikovati_model::vec3::sub as sub3;
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use oblikovati_model::vec3::dot as dot3;
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use oblikovati_model::vec3::cross;
 
 fn length3(v: [f64; 3]) -> f64 {
     dot3(v, v).sqrt()

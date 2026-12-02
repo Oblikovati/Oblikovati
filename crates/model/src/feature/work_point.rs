@@ -272,21 +272,11 @@ fn require_finite_point(point: [f64; 3], label: &str) -> Result<[f64; 3], WorkGe
     Ok(point)
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot;
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross;
 
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use crate::vec3::sub;
 
 fn add_scaled(origin: [f64; 3], dir: [f64; 3], scale: f64) -> [f64; 3] {
     [
@@ -296,9 +286,7 @@ fn add_scaled(origin: [f64; 3], dir: [f64; 3], scale: f64) -> [f64; 3] {
     ]
 }
 
-fn norm(v: [f64; 3]) -> f64 {
-    dot(v, v).sqrt()
-}
+use crate::vec3::norm;
 
 #[cfg(test)]
 mod tests {

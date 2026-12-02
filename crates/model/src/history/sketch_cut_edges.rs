@@ -9,7 +9,7 @@ use crate::{
         CutEdgeCurve2D, DocumentSketchId, SketchGeometryProjection, SketchProjectionSource,
     },
     feature::FeatureId,
-    sketch::{PlanarConstraint, Sketch2D, SketchEntityId, SketchPlane, SketchPoint2D},
+    sketch::{Sketch2D, SketchEntityId, SketchPlane, SketchPoint2D},
 };
 
 const MATCH_TOL: f64 = 1e-4;
@@ -294,21 +294,14 @@ fn update_cut_edge_projection(
             update_grounded(dst, cid, &points)
         }
         CutEdgeCurve2D::Circle { center, radius } if proj.points.len() == 1 => {
-            dst.set_position(proj.points[0], center)
-                .map_err(|e| e.to_string())?;
-            dst.set_radius(proj.entity, radius)
-                .map_err(|e| e.to_string())?;
-            let _ = dst.remove_geometric_constraint(cid);
-            dst.add_constraint(
+            crate::history::sketch_spline_edit::sketch_project_geometry_sync::update_grounded_circle(
+                dst,
                 cid,
-                PlanarConstraint::FixCircle {
-                    circle: proj.entity,
-                    center,
-                    radius,
-                },
+                proj.entity,
+                proj.points[0],
+                center,
+                radius,
             )
-            .map_err(|e| e.to_string())?;
-            Ok(true)
         }
         CutEdgeCurve2D::Arc {
             center, start, end, ..
@@ -327,7 +320,9 @@ fn update_cut_edge_projection(
                     position: end,
                 },
             ];
-            update_grounded(dst, cid, &points)
+            crate::history::sketch_spline_edit::sketch_project_geometry_sync::update_grounded_points(
+                dst, cid, &points,
+            )
         }
         _ => Ok(false),
     }
@@ -338,19 +333,9 @@ fn update_grounded(
     cid: crate::sketch::SketchConstraintId,
     points: &[SketchPoint2D],
 ) -> Result<bool, String> {
-    for pt in points {
-        dst.set_position(pt.id, pt.position)
-            .map_err(|e| e.to_string())?;
-    }
-    let _ = dst.remove_geometric_constraint(cid);
-    dst.add_constraint(
-        cid,
-        PlanarConstraint::Ground {
-            points: points.to_vec(),
-        },
+    crate::history::sketch_spline_edit::sketch_project_geometry_sync::update_grounded_points(
+        dst, cid, points,
     )
-    .map_err(|e| e.to_string())?;
-    Ok(true)
 }
 
 fn pt_close(a: [f64; 2], b: [f64; 2]) -> bool {

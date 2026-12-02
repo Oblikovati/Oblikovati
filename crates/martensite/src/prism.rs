@@ -11,7 +11,7 @@ pub use certified::{
     CertifiedPrismSnapshot, PrismAchievedTolerance, retain_certified_profile_prism,
     retain_certified_profile_prisms,
 };
-mod named;
+pub(crate) mod named;
 pub use named::{
     AnalyticEdgeAxis, AnalyticEdgeAxisKind, BlendCandidate, BlendHistoryRecord, BlendNamedTopology,
     CapturedNamedSolid, CertifiedNamedSolidEvaluator, CertifiedPrismEvidence,

@@ -400,28 +400,14 @@ fn make_axis1(origin: [f64; 3], dir: [f64; 3]) -> Result<Axis1, String> {
     Ok(Axis1::new(Point3::new(origin[0], origin[1], origin[2]), d))
 }
 
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use oblikovati_model::vec3::add;
+use oblikovati_model::vec3::sub;
 fn neg(a: [f64; 3]) -> [f64; 3] {
     [-a[0], -a[1], -a[2]]
 }
-fn scale(a: [f64; 3], s: f64) -> [f64; 3] {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use oblikovati_model::vec3::cross;
+use oblikovati_model::vec3::dot;
+use oblikovati_model::vec3::scale;
 fn unit(v: [f64; 3], label: &str) -> Result<[f64; 3], String> {
     let len = dot(v, v).sqrt();
     if !len.is_finite() || len <= 1.0e-9 {

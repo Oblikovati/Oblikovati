@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     result_names::require_unique,
-    section_body::{bind_section_body, incident_names},
+    section_body::{bind_named_faces_and_edges_section_body, incident_names},
     *,
 };
 use crate::revolve::{RevolveCandidate, RevolveFaceRole, SurfaceRevolveCandidate};
@@ -45,23 +45,16 @@ impl BlendNamedTopology {
                 &faces,
             )?,
         };
-        let vertices = incident_names(
-            document,
-            feature,
-            &candidate.shape,
-            ShapeEnum::Vertex,
-            3,
-            &edges,
-        )?;
-        let subentities = faces.into_iter().chain(edges).chain(vertices).collect();
-        bind_section_body(
+        bind_named_faces_and_edges_section_body(
             history,
             document,
+            feature,
             body,
             candidate.shape,
             candidate.resolution,
             achieved_tolerance,
-            subentities,
+            faces,
+            edges,
         )
     }
 
@@ -99,23 +92,16 @@ impl BlendNamedTopology {
             candidate.start_trim.as_ref(),
             candidate.end_trim.as_ref(),
         )?;
-        let vertices = incident_names(
-            document,
-            feature,
-            &candidate.shell,
-            ShapeEnum::Vertex,
-            3,
-            &edges,
-        )?;
-        let subentities = faces.into_iter().chain(edges).chain(vertices).collect();
-        bind_section_body(
+        bind_named_faces_and_edges_section_body(
             history,
             document,
+            feature,
             body,
             candidate.shell,
             candidate.resolution,
             achieved_tolerance,
-            subentities,
+            faces,
+            edges,
         )
     }
 }

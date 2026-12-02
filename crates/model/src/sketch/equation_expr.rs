@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dimensional checker, evaluator, and unit formatter for 2D Sketch Equation Curves.
 #[path = "equation_expr_parse.rs"]
-mod parse;
+pub(crate) mod parse;
 
 use crate::{parameter::ParameterCollection, quantity::Dimension};
 use parse::{ExplicitUnit, ExprNode, parse_expr};

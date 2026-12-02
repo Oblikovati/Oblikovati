@@ -62,7 +62,7 @@ impl NamedSolid {
         }
 
         let primary_body = self.body_reference_key(history, document)?.to_vec();
-        let deleted = collect_prior_non_body_keys(self, history, document, &primary_body)?;
+        let deleted = self.prior_non_body_keys(history, document, &primary_body)?;
         let topology = BlendNamedTopology::from_tagged_preserving_body(
             history,
             document,
@@ -143,24 +143,6 @@ fn copy_replacement_faces(
         out.push(copied);
     }
     Ok(out)
-}
-
-fn collect_prior_non_body_keys(
-    body: &NamedSolid,
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-    primary_body: &[u8],
-) -> Result<Vec<Vec<u8>>, String> {
-    let mut keys = body.reference_keys(history, document)?;
-    keys.extend(body.subentity_reference_keys(history, document)?);
-    if let NamedSolid::Derived(derived) = body {
-        keys.extend(derived.live_keys().iter().cloned());
-        keys.extend(derived.deleted_keys().iter().cloned());
-    }
-    keys.retain(|k| k.as_slice() != primary_body);
-    keys.sort();
-    keys.dedup();
-    Ok(keys)
 }
 
 fn replace_faces_brep(

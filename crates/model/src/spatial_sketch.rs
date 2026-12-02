@@ -21,6 +21,8 @@ pub use dimension::{
     format_rounded_mm, included_angle_deg, parse_spatial_dimension_angle_deg,
     parse_spatial_dimension_length_mm, rotate_connected_endpoint_to_angle,
 };
+#[path = "spatial_sketch_edit_helpers.rs"]
+mod edit_helpers;
 #[path = "spatial_sketch_equal.rs"]
 mod equal;
 pub use equal::{SpatialSketchEqualConstraint, resize_arc_to_radius, resize_segment_to_length};

@@ -15,50 +15,34 @@ use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::W
 pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     backend: Option<&dyn FilletAccess>,
-    mut replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
     request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
-    let input: Chamfer = serde_json::from_value(
-        request.args.0.unwrap_or_else(|| serde_json::json!({})),
-    )
-    .map_err(|cause| {
-        Error(format!(
-            "chamfer arguments: expected the canonical Chamfer object: {cause}"
-        ))
-    })?;
+    let input: Chamfer =
+        crate::part_feature_transaction::decode_feature_args(request, "chamfer", "Chamfer")?;
     validate_options(&input)?;
-    let explicit_edges = parse_edge_refs(&input)?;
-    let geom_selectors = input.edges_geom.as_deref().unwrap_or_default();
-    if explicit_edges.is_empty() && geom_selectors.is_empty() {
-        return Err(Error(format!(
-            "chamfer edgeRefs {:?}: expected one or more exact edge keys or edgesGeom selectors",
-            input.edge_refs
-        )));
-    }
-    let document = crate::part_owner::active_part(files)?;
-    let geom_edges =
-        crate::fillet::resolve_geom_edges(files, &mut replay, document, geom_selectors, "chamfer")?;
-    let edges = crate::fillet::merge_unique_keys(explicit_edges, geom_edges);
-    let backend = backend
-        .ok_or_else(|| Error("chamfer: expected an injected certified geometry service".into()))?;
-    let body = match &mut replay {
-        Some(owner) => {
-            crate::fillet::blend_input_body(files, backend, Some(&mut **owner), document, &edges)?
-        }
-        None => crate::fillet::blend_input_body(files, backend, None, document, &edges)?,
-    };
-    let workspace = files.workspace();
-    let session = workspace.session(document).map_err(api_error)?;
-    let guid = workspace
-        .identity(document)
-        .map_err(api_error)?
-        .internal_name;
-    let prepared = prepare_chamfer(session.snapshot(), body, edges, &input.distance)?;
-    let prefix = crate::fillet::matching_blend_prefix(files, backend, replay.as_deref(), document)?;
-    let ((reply, candidate), transition) =
-        create(files, document, guid, backend, prepared, prefix)?;
-    crate::fillet::publish_blend_candidate(files, replay, document, candidate, &transition)?;
-    Ok(reply)
+    crate::fillet::apply_edge_blend(
+        files,
+        backend,
+        replay,
+        crate::fillet::EdgeBlendRequest {
+            label: "chamfer",
+            command_name: "Create chamfer",
+            blend_kind: oblikovati_model::feature::part::PartBlendKind::Chamfer,
+            edge_refs: input.edge_refs.as_deref(),
+            edges_geom: input.edges_geom.as_deref(),
+        },
+        |snapshot, body, edges| {
+            let prepared = prepare_chamfer(snapshot, body, edges, &input.distance)?;
+            let name = prepared.name.clone();
+            Ok((name, Box::new(move |c, ids| prepared.create(c, ids))))
+        },
+    )
+}
+
+#[cfg(test)]
+fn parse_edge_refs(input: &Chamfer) -> Result<Vec<Vec<u8>>, Error> {
+    crate::fillet::parse_edge_refs(input.edge_refs.as_deref())
 }
 
 fn validate_options(input: &Chamfer) -> Result<(), Error> {
@@ -77,16 +61,6 @@ fn validate_options(input: &Chamfer) -> Result<(), Error> {
         )));
     }
     Ok(())
-}
-
-fn parse_edge_refs(input: &Chamfer) -> Result<Vec<Vec<u8>>, Error> {
-    let Some(edges) = input.edge_refs.as_ref() else {
-        return Ok(Vec::new());
-    };
-    edges
-        .iter()
-        .map(|key| crate::reference_bytes::hex_bytes(key))
-        .collect()
 }
 
 /// A validated draft that can be applied to a private document candidate.
@@ -127,28 +101,6 @@ pub fn prepare_chamfer(
     })
 }
 
-fn create<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &mut FileWorkspace<O, W, F>,
-    document: u64,
-    guid: oblikovati_model::identity::DocumentGuid,
-    backend: &dyn FilletAccess,
-    prepared: PreparedChamfer,
-    prefix: Option<crate::CertifiedPartPrefix>,
-) -> Result<crate::fillet::BlendTransaction, Error> {
-    let name = prepared.name.clone();
-    files.commands(document).map_err(api_error)?.run_private_candidate(
-        "Create chamfer",
-        |candidate, ids| prepared.create(candidate, ids),
-        |candidate, id, history| {
-            let (bodies, captured) = if let Some(prefix) = prefix {
-                backend.capture_with_prefix(oblikovati_model::feature::part::PartBlendKind::Chamfer, history, guid, candidate, id, &prefix).map_err(Error)?
-            } else { (backend.validate_chamfer(guid, candidate, id).map_err(Error)?, None) };
-            let feature = candidate.work_geometry.get(id).map_err(api_error)?;
-            let reply = crate::encode(&serde_json::json!({"id": id.0, "name": feature.name(), "kind": feature.definition().kind(), "suppressed": candidate.feature_suppressed(id).map_err(api_error)?, "health": "", "feature": name, "bodies": bodies, "healthy": true}))?;
-            Ok((reply, captured))
-        },
-    ).map_err(api_error)
-}
 fn api_error(error: impl std::fmt::Display) -> Error {
     Error(error.to_string())
 }

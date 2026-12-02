@@ -17,13 +17,7 @@ pub(super) fn go_prism_frame(native: SketchPlane) -> Result<SketchPlane, WorkPla
         .map_err(WorkPlaneError::Frame)
 }
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross;
 
 #[cfg(test)]
 mod tests {

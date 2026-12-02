@@ -128,17 +128,9 @@ fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     Some([v[0] * inv, v[1] * inv, v[2] * inv])
 }
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use crate::vec3::cross as cross3;
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use crate::vec3::dot as dot3;
 
 fn rotate_around_unit_axis(v: [f64; 3], k: [f64; 3], rad: f64) -> [f64; 3] {
     let (s, c) = rad.sin_cos();

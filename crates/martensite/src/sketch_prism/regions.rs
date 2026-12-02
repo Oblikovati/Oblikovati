@@ -277,10 +277,14 @@ fn map_regions<T>(
     )
 }
 
-pub(crate) fn resolved_region_list(
+fn with_prepared_profile<T>(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::PrismResolutionPolicy,
-) -> Result<Option<std::sync::Arc<super::intersecting::ResolvedRegionList>>, EvaluationFailure> {
+    build: impl FnOnce(
+        &martensite_tkbo::profile_extrusion::SketchProfile,
+        martensite_tkbo::profile_extrusion::Resolution,
+    ) -> Result<T, EvaluationFailure>,
+) -> Result<Option<T>, EvaluationFailure> {
     let sketch_id = sketch.sketch.id();
     let policy = policy.validate().map_err(|cause| {
         Phase::Input
@@ -293,30 +297,31 @@ pub(crate) fn resolved_region_list(
         return Ok(None);
     }
     let resolution = policy.for_sketch(&sketch)?;
-    let regions = super::intersecting::ResolvedRegionList::build(&profile, resolution.kernel())
+    let regions = build(&profile, resolution.kernel())
         .map_err(|cause| cause.with_sketch_identity(sketch_id))?;
     Ok(Some(regions))
+}
+
+pub(crate) fn resolved_region_list(
+    sketch: ResolvedDocumentSketch<'_>,
+    policy: crate::PrismResolutionPolicy,
+) -> Result<Option<std::sync::Arc<super::intersecting::ResolvedRegionList>>, EvaluationFailure> {
+    with_prepared_profile(
+        sketch,
+        policy,
+        super::intersecting::ResolvedRegionList::build,
+    )
 }
 
 pub(crate) fn resolved_regions(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::PrismResolutionPolicy,
 ) -> Result<Option<PlanarRegionSet>, EvaluationFailure> {
-    let sketch_id = sketch.sketch.id();
-    let policy = policy.validate().map_err(|cause| {
-        Phase::Input
-            .refused(Kind::InvalidInput, Entity::Body, cause)
-            .with_sketch_identity(sketch_id)
-    })?;
-    let (profile, _) = input::profile(sketch.sketch.geometry(), sketch.plane)
-        .map_err(|cause| cause.with_sketch_identity(sketch_id))?;
-    if profile.curves.is_empty() {
-        return Ok(None);
-    }
-    let resolution = policy.for_sketch(&sketch)?;
-    let regions = super::profile_decline::build_regions_with_context(&profile, resolution.kernel())
-        .map_err(|cause| cause.with_sketch_identity(sketch_id))?;
-    Ok(Some(regions))
+    with_prepared_profile(
+        sketch,
+        policy,
+        super::profile_decline::build_regions_with_context,
+    )
 }
 fn boundary(loop_: &ProfileLoop) -> Vec<SketchRegionCurveUse> {
     loop_
@@ -327,4 +332,35 @@ fn boundary(loop_: &ProfileLoop) -> Vec<SketchRegionCurveUse> {
             reversed: use_.reversed,
         })
         .collect()
+}
+
+pub(crate) fn matches_region_selection(
+    region: &PlanarRegion,
+    selection: &oblikovati_model::feature::sketch_prism::SketchPrismSelection,
+) -> bool {
+    let boundary = region_boundary(region);
+    same_directed_loop(&boundary.outer, &selection.outer)
+        && boundary.holes.len() == selection.holes.len()
+        && selection.holes.iter().all(|expected| {
+            boundary
+                .holes
+                .iter()
+                .any(|current| same_directed_loop(current, expected))
+        })
+}
+
+fn same_directed_loop(
+    current: &[SketchRegionCurveUse],
+    saved: &[crate::sketch_prism::SketchDirectedCurve],
+) -> bool {
+    current.len() == saved.len()
+        && current.first().is_some_and(|first| {
+            let Some(start) = saved.iter().position(|item| item.curve == first.curve) else {
+                return false;
+            };
+            current
+                .iter()
+                .zip(saved.iter().cycle().skip(start))
+                .all(|(l, r)| l.curve == r.curve && l.reversed == r.reversed)
+        })
 }

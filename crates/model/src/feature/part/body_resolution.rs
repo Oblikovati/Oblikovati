@@ -94,6 +94,49 @@ impl<Body, Failure> super::PartFeatureEvaluation<Body, Failure> {
         resolve_reference(&self.bodies, &self.body_lineage, feature, key, inspect)
             .map(|(_, value)| value)
     }
+
+    pub(super) fn commit_replaced_body(
+        &mut self,
+        slot: BodySlot,
+        feature: FeatureId,
+        result: Body,
+    ) -> Result<(), super::PartFeatureFailure<Failure>> {
+        self.body_lineage
+            .replace(slot, feature)
+            .map_err(super::PartFeatureFailure::BodyReference)?;
+        self.bodies.remove(&slot);
+        self.bodies.insert(feature.into(), result);
+        Ok(())
+    }
+
+    pub(super) fn replace_resolved_body<B: PartFeatureEvaluator<Body = Body, Failure = Failure>>(
+        &mut self,
+        backend: &mut B,
+        feature: FeatureId,
+        body_source: FeatureId,
+        body_key: &[u8],
+        label: &str,
+        evaluate: impl FnOnce(&mut B, &Body) -> Result<Body, super::PartFeatureFailure<Failure>>,
+    ) -> Result<(), super::PartFeatureFailure<Failure>> {
+        let slot = resolve_body_slot(
+            &self.bodies,
+            &self.body_lineage,
+            backend,
+            body_source,
+            body_key,
+        )
+        .map_err(super::PartFeatureFailure::BodyReference)?;
+        let before = self.bodies.get(&slot).ok_or_else(|| {
+            super::PartFeatureFailure::BodyReference(format!(
+                "{label}body slot {slot:?}: expected a current body"
+            ))
+        })?;
+        let result = evaluate(backend, before)?;
+        backend
+            .verify_body_reference(&result, body_key)
+            .map_err(super::PartFeatureFailure::BodyReference)?;
+        self.commit_replaced_body(slot, feature, result)
+    }
 }
 
 fn resolve_reference<Body, Value>(

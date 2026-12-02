@@ -174,9 +174,7 @@ fn quantize(p: [f64; 3]) -> [i64; 3] {
     ]
 }
 
-fn norm3(v: [f64; 3]) -> f64 {
-    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
-}
+use crate::vec3::norm as norm3;
 
 impl SpatialSketch {
     /// Return all 3D Silhouette Curves in this sketch.

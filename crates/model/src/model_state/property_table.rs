@@ -139,18 +139,13 @@ impl ModelStatePropertyTable {
         Ok(())
     }
     pub(super) fn clone_member(&mut self, source: u64, target: u64) {
-        self.forget_member(target);
-        let copied: Vec<_> = self
-            .values
-            .iter()
-            .filter(|value| value.member == source)
-            .cloned()
-            .map(|mut value| {
-                value.member = target;
-                value
-            })
-            .collect();
-        self.values.extend(copied);
+        super::parameter_table::clone_member_rows(
+            &mut self.values,
+            source,
+            target,
+            |v| v.member,
+            |v, m| v.member = m,
+        );
     }
     pub(super) fn forget_member(&mut self, member: u64) {
         self.values.retain(|value| value.member != member);

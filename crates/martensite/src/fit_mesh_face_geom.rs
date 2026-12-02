@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Analytic and Bezier B-rep surface fitting for Part Surface Fit Mesh Face (#3918).
-use martensite_tkbrep::topods::{Builder, Shape, Shell};
+use martensite_tkbrep::topods::Shape;
 use martensite_tkernel::{ncollection::Array2, standard::Handle};
 use martensite_tkg3d::geom::{GeomBezierSurface, GeomSurface};
 use martensite_tkmath::gp::{Axis3, Cone3, Cylinder3, Direction3, Point3, Sphere3, Torus3};
-use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon};
+use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeFace;
 use oblikovati_model::feature::fit_mesh_face::FitMeshFaceType;
 
 const MIN_SPAN: f64 = 1.0e-5;
@@ -187,18 +187,7 @@ fn build_planar_rect(frame: &LocalFrame) -> Result<Shape, String> {
         frame.point(frame.u_max, frame.v_max, 0.0),
         frame.point(frame.u_min, frame.v_max, 0.0),
     ];
-    let mut poly = BRepBuilderAPIMakePolygon::new();
-    for [x, y, z] in corners {
-        poly.add_point(Point3::new(x, y, z))
-            .map_err(|e| e.to_string())?;
-    }
-    poly.close().map_err(|e| e.to_string())?;
-    let wire = poly.wire().map_err(|e| e.to_string())?;
-    let face = BRepBuilderAPIMakeFace::from_wire(&wire, true)
-        .map_err(|e| e.to_string())?
-        .face()
-        .map_err(|e| e.to_string())?;
-    Ok(face.into_shape())
+    crate::boundary_patch::build_planar_face_from_points(&corners)
 }
 
 fn build_cylindrical_patch(frame: &LocalFrame) -> Result<Shape, String> {
@@ -315,12 +304,7 @@ fn make_axis3(origin: [f64; 3], z_dir: [f64; 3], x_dir: [f64; 3]) -> Result<Axis
 }
 
 fn wrap_face_as_shell(face: Shape) -> Result<Shape, String> {
-    let mut shell = Shell::default();
-    let builder = Builder;
-    builder.make_shell(&mut shell);
-    let mut shape = shell.into_shape();
-    builder.add(&mut shape, &face).map_err(|e| e.to_string())?;
-    Ok(shape)
+    crate::boundary_patch::wrap_face_as_shell(face)
 }
 
 fn primary_tangent(verts: &[[f64; 3]], normal: [f64; 3]) -> Result<[f64; 3], String> {
@@ -344,29 +328,15 @@ fn primary_tangent(verts: &[[f64; 3]], normal: [f64; 3]) -> Result<[f64; 3], Str
     normalize(cross(normal, fallback)).ok_or_else(|| "fit mesh face: degenerate frame".into())
 }
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
+use oblikovati_model::vec3::sub as sub3;
 
-fn scale3(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
-}
+use oblikovati_model::vec3::scale as scale3;
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use oblikovati_model::vec3::dot as dot3;
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
+use oblikovati_model::vec3::cross;
 
-fn len3(v: [f64; 3]) -> f64 {
-    dot3(v, v).sqrt()
-}
+use oblikovati_model::vec3::norm as len3;
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let l = len3(v);

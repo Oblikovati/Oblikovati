@@ -16,13 +16,7 @@ pub(super) fn list<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFile
     files: &FileWorkspace<O, W, F>,
     request: Sketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
-    let document = active_host(files)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let sketch = spatial_at(snapshot, request.sketch_index)?;
+    let (document, sketch) = active_spatial_sketch_with_doc(files, request.sketch_index)?;
     let guid = files
         .workspace()
         .identity(document)

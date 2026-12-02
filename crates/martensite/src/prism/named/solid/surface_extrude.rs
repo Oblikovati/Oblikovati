@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Surface- and body-terminated sketch extrusion (`to-face`, `from-to`, directional bounds, #4224, #4228).
 use super::{
-    blend::extrusion_boolean::BooleanTool, extrude_trim_helpers::*,
+    blend::extrusion_boolean::BooleanTool, eval_helpers::prism_refusal, extrude_trim_helpers::*,
     hole_evaluation::analytic_bounds, *,
 };
-use martensite_tkbo::brep_algo_api::BRepAlgoAPISplitter;
 use martensite_tkbrep::topods::Shape;
-use martensite_tkernel::ncollection::List;
 use oblikovati_model::{
     feature::sketch_prism::{
         PrismBoolean, ResolvedSketchPrism, SketchPrismDirection, SketchPrismSelection,
@@ -23,13 +21,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedSketchPrism<'_>,
         bounds: SurfaceExtrudeBounds<'_, NamedSolid>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let fail = |message: String| {
-            PartFeatureFailure::Kernel(
-                Phase::Prism
-                    .refused(Kind::InvalidResult, Entity::Body, message)
-                    .for_feature(feature),
-            )
-        };
+        let fail = |message: String| prism_refusal(feature, message);
         let sketch_id = input.sketch.sketch.id();
         let sketch_plane = input.sketch.plane;
         let origin = sketch_plane.recipe().origin;
@@ -161,10 +153,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 let named = candidate
                     .name_topology(self.history, self.document, feature)
                     .map_err(fail)?;
-                let result = NamedSolid::Derived(Box::new(named));
-                self.verify_result_lineage(body, &result)
-                    .map_err(PartFeatureFailure::BodyReference)?;
-                Ok(result)
+                self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
             }
         }
     }
@@ -185,13 +174,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         is_cut: bool,
     ) -> Result<(Shape, Option<crate::PrismResolution>), PartFeatureFailure<EvaluationFailure>>
     {
-        let fail = |message: String| {
-            PartFeatureFailure::Kernel(
-                Phase::Prism
-                    .refused(Kind::InvalidResult, Entity::Body, message)
-                    .for_feature(feature),
-            )
-        };
+        let fail = |message: String| prism_refusal(feature, message);
         let sign1 = if bounds.direction == SketchPrismDirection::Negative {
             -1.0
         } else {
@@ -253,13 +236,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         is_cut: bool,
     ) -> Result<(Shape, Option<crate::PrismResolution>), PartFeatureFailure<EvaluationFailure>>
     {
-        let fail = |message: String| {
-            PartFeatureFailure::Kernel(
-                Phase::Prism
-                    .refused(Kind::InvalidResult, Entity::Body, message)
-                    .for_feature(feature),
-            )
-        };
+        let fail = |message: String| prism_refusal(feature, message);
         let [b_lo, b_hi] =
             bound_z_interval(self.history, self.document, origin, normal, bound).map_err(fail)?;
         let effective_sign = if sign > 0.0 && b_hi < -1e-4 {
@@ -313,13 +290,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         plane_half_size: f64,
     ) -> Result<(Shape, Option<crate::PrismResolution>), PartFeatureFailure<EvaluationFailure>>
     {
-        let fail = |message: String| {
-            PartFeatureFailure::Kernel(
-                Phase::Prism
-                    .refused(Kind::InvalidResult, Entity::Body, message)
-                    .for_feature(feature),
-            )
-        };
+        let fail = |message: String| prism_refusal(feature, message);
         let is_from_to = bounds.from.is_some() && bounds.to.is_some();
         let (ext_lo, ext_hi) = if is_from_to {
             (z_min.min(0.0) - margin, z_max.max(0.0) + margin)
@@ -375,13 +346,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         ext_hi: f64,
     ) -> Result<(Shape, Option<crate::PrismResolution>), PartFeatureFailure<EvaluationFailure>>
     {
-        let fail = |message: String| {
-            PartFeatureFailure::Kernel(
-                Phase::Prism
-                    .refused(Kind::InvalidResult, Entity::Body, message)
-                    .for_feature(feature),
-            )
-        };
+        let fail = |message: String| prism_refusal(feature, message);
         let (sweep_start, dz) = if input.taper_radians != 0.0 && ext_lo < 0.0 && ext_hi == 0.0 {
             (sketch_plane, ext_lo)
         } else {
@@ -438,37 +403,10 @@ fn split_legacy_solid(
     if !is_from_to {
         return split_keep_near_sketch(over_prism, tool_shapes, origin, normal, ext_lo, ext_hi);
     }
-    let mut splitter = BRepAlgoAPISplitter::new();
-    let mut arguments = List::default();
-    arguments.append(over_prism.clone());
-    let mut tools = List::default();
-    for tool in tool_shapes {
-        tools.append(tool.clone());
-    }
-    splitter.set_arguments(&arguments);
-    splitter.set_tools(&tools);
-    splitter
-        .build()
-        .map_err(|cause| format!("extrude to surface split: {cause}"))?;
-    if !splitter.is_done() || splitter.has_errors() {
-        return Err("extrude to surface: BRepAlgoAPISplitter did not complete cleanly".into());
-    }
-    let solids = collect_solids(splitter.shape())?;
-    if solids.len() < 2 {
-        return Err(format!(
-            "extrude to surface: target face(s) did not intersect and trim the extruded profile (produced {} solid(s))",
-            solids.len()
-        ));
-    }
     let cap_tol = 1e-2;
-    let mut candidates: Vec<(f64, f64, Shape)> = Vec::new();
-    for solid in solids {
-        let Ok(bounds) = analytic_bounds(&solid, "extrude split piece") else {
-            continue;
-        };
-        let [s_lo, s_hi] = project_box_on_axis(bounds, origin, normal);
+    split_and_select_solid(over_prism, tool_shapes, origin, normal, |s_lo, s_hi| {
         if (s_lo - ext_lo).abs() < cap_tol || (s_hi - ext_hi).abs() < cap_tol {
-            continue;
+            return None;
         }
         let mid = 0.5 * (s_lo + s_hi);
         let contains_sketch = if s_lo <= cap_tol && s_hi >= -cap_tol {
@@ -476,15 +414,6 @@ fn split_legacy_solid(
         } else {
             1.0
         };
-        candidates.push((contains_sketch, mid.abs(), solid));
-    }
-    candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
-    candidates
-        .into_iter()
-        .next()
-        .map(|(_, _, solid)| solid)
-        .ok_or_else(|| {
-            "extrude to surface: no bounded solid piece remained between sketch and target face(s)"
-                .into()
-        })
+        Some((contains_sketch, mid.abs()))
+    })
 }

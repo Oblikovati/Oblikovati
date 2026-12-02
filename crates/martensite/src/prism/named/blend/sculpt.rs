@@ -130,7 +130,7 @@ pub(in crate::prism::named) fn evaluate_sculpt_result(
         return Ok(None);
     };
     let primary_body = target_body.body_reference_key(history, document)?.to_vec();
-    let deleted = prior_subentity_keys(target_body, history, document, &primary_body)?;
+    let deleted = target_body.prior_non_body_keys(history, document, &primary_body)?;
     let topology = BlendNamedTopology::from_tagged_preserving_body(
         history,
         document,
@@ -325,22 +325,4 @@ fn body_resolution(body: &NamedSolid) -> Option<PrismResolution> {
         NamedSolid::Prism(prism) => prism.certification.as_ref().map(|c| c.resolution),
         NamedSolid::Derived(derived) => derived.resolution(),
     }
-}
-
-fn prior_subentity_keys(
-    body: &NamedSolid,
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-    primary_body: &[u8],
-) -> Result<Vec<Vec<u8>>, String> {
-    let mut keys = body.reference_keys(history, document)?;
-    keys.extend(body.subentity_reference_keys(history, document)?);
-    if let NamedSolid::Derived(derived) = body {
-        keys.extend(derived.live_keys().iter().cloned());
-        keys.extend(derived.deleted_keys().iter().cloned());
-    }
-    keys.retain(|key| key.as_slice() != primary_body);
-    keys.sort();
-    keys.dedup();
-    Ok(keys)
 }

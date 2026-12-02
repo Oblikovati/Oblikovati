@@ -472,13 +472,9 @@ fn offset_world(pt: [f64; 3], dir: [f64; 3], dist: f64) -> [f64; 3] {
     ]
 }
 
-fn scale3(vec: [f64; 3], factor: f64) -> [f64; 3] {
-    [vec[0] * factor, vec[1] * factor, vec[2] * factor]
-}
+use oblikovati_model::vec3::scale as scale3;
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
+use oblikovati_model::vec3::dot as dot3;
 
 fn dist2(a: [f64; 2], b: [f64; 2]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()

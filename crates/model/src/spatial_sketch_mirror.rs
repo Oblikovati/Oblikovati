@@ -151,27 +151,10 @@ impl SpatialSketch {
             return Ok(None);
         }
 
-        let updated = Self::build_validated(
-            self.id,
-            self.name.clone(),
-            points,
-            lines,
-            self.arcs.clone(),
-            self.splines.clone(),
-            self.center_points.clone(),
-            self.helices.clone(),
-            self.constraints.clone(),
-            self.axis_constraints.clone(),
-            self.fix_constraints.clone(),
-            self.colinear_constraints.clone(),
-            self.equal_constraints.clone(),
-            self.parallel_constraints.clone(),
-            self.perpendicular_constraints.clone(),
-            self.tangent_constraints.clone(),
-            self.length_annotations.clone(),
-            self.radius_annotations.clone(),
-            self.visible,
-        )?;
+        let mut next = self.clone();
+        next.points = points;
+        next.lines = lines;
+        let updated = next.rebuild_core_validated()?;
         Ok(Some((updated, created_line_ids)))
     }
 }
